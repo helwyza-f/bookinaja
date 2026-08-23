@@ -159,16 +159,11 @@ class _AdminShellState extends State<AdminShell> {
     final safeIndex = _index >= dests.length ? 0 : _index;
     final tablet = context.isTablet;
 
-    // Konten menggulir di belakang pill; di tablet/landscape di-center supaya
-    // list tak melar penuh ke tepi.
-    Widget content = IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]);
-    if (tablet) {
-      content = Center(
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kContentMaxWidth), child: content),
-      );
-    }
+    final rawContent = IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]);
 
-    // Floating pill sama di semua ukuran; di layar lebar dibatasi & di-center.
+    // Floating pill sama di semua ukuran; di layar lebar dibatasi lebarnya.
+    // Posisi (bawah-tengah) ditentukan Align di Stack — JANGAN pakai Center di
+    // sini karena Center mengisi penuh & ikut memusatkan vertikal.
     Widget pill = FloatingPillNav(
       destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
       currentIndex: safeIndex,
@@ -178,7 +173,7 @@ class _AdminShellState extends State<AdminShell> {
       onCenter: () => _onCenter(context, actions),
     );
     if (tablet) {
-      pill = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: pill));
+      pill = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: pill);
     }
 
     return Scaffold(
@@ -187,7 +182,18 @@ class _AdminShellState extends State<AdminShell> {
         context,
         Stack(
           children: [
-            Positioned.fill(child: content),
+            // Konten menggulir di belakang pill; di tablet lebar dibatasi &
+            // di-center tapi tetap mengisi tinggi penuh (SizedBox tight).
+            Positioned.fill(
+              child: tablet
+                  ? LayoutBuilder(
+                      builder: (ctx, c) {
+                        final w = c.maxWidth > kContentMaxWidth ? kContentMaxWidth : c.maxWidth;
+                        return Center(child: SizedBox(width: w, height: c.maxHeight, child: rawContent));
+                      },
+                    )
+                  : rawContent,
+            ),
             Align(alignment: Alignment.bottomCenter, child: pill),
           ],
         ),
