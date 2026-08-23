@@ -4,6 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../theme.dart';
 import '../models/booking.dart';
 import '../state/bookings_controller.dart';
+import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
 
@@ -330,7 +331,7 @@ class _AgendaRow extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
       onTap: () async {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: b)));
+        await DetailScope.open(context, BookingDetailScreen(booking: b));
         if (context.mounted) context.read<BookingsController>().load();
       },
       child: BKCard(
@@ -374,7 +375,7 @@ class _BookingRow extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
       onTap: () async {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: b)));
+        await DetailScope.open(context, BookingDetailScreen(booking: b));
         if (context.mounted) context.read<BookingsController>().load();
       },
       child: BKCard(

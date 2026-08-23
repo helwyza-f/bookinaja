@@ -23,7 +23,6 @@ import 'repositories/customer_payment_repository.dart';
 import 'realtime/realtime_channels.dart';
 import 'realtime/realtime_client.dart';
 import 'state/auth_controller.dart';
-import 'models/permissions.dart';
 import 'state/bookings_controller.dart';
 import 'state/dashboard_controller.dart';
 import 'state/pos_controller.dart';
@@ -35,10 +34,7 @@ import 'theme.dart';
 import 'screens/landing_screen.dart';
 import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
-import 'screens/dashboard.dart';
-import 'screens/bookings.dart';
-import 'screens/operations.dart';
-import 'screens/more_hub.dart';
+import 'ui/app_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -177,9 +173,6 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _i = 0;
-  bool? _lastBookingEnabled; // deteksi perubahan mode → reset tab
-
   @override
   void initState() {
     super.initState();
@@ -195,12 +188,6 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
-    // Set tab bergeser saat booking dinyala/matikan (jumlah tab berubah) →
-    // kembalikan ke tab pertama agar tidak menunjuk tab yang salah.
-    if (_lastBookingEnabled != null && _lastBookingEnabled != auth.bookingEnabled) {
-      _i = 0;
-    }
-    _lastBookingEnabled = auth.bookingEnabled;
     final workspaceSlug = auth.workspace?.slug ?? '';
     if (workspaceSlug.isNotEmpty) {
       RealtimeClient.instance.setChannels([
@@ -210,130 +197,8 @@ class _HomeShellState extends State<HomeShell> {
         tenantDevicesChannel(workspaceSlug),
       ], source: 'shell');
     }
-    // Nav dinamis: tab Booking hanya muncul saat booking aktif. Kasir tidak
-    // pernah jadi tab bottom nav — letaknya konsisten sebagai quick action
-    // (dashboard) / tile More hub saja di semua mode aplikasi.
-    // Tab sadar-izin: staff hanya melihat tab yang boleh diakses (owner semua).
-    // Booking butuh bookings.read; Operasional/Kasir butuh bookings.read (mode
-    // booking, papan sesi live) atau pos.read (mode kasir).
-    final showBooking = auth.bookingEnabled && auth.can(Perm.bookingsRead);
-    final showOps = auth.bookingEnabled ? auth.can(Perm.bookingsRead) : auth.can(Perm.posRead);
-    final pages = <Widget>[
-      const DashboardScreen(),
-      if (showBooking) const BookingsScreen(),
-      if (showOps) const OperationsScreen(),
-      const MoreHubScreen(),
-    ];
-    final items = <({IconData off, IconData on, String label})>[
-      _NavBar.home,
-      if (showBooking) _NavBar.booking,
-      // Tanpa booking, "POS" lebih intuitif dinamai "Kasir".
-      if (showOps) (auth.bookingEnabled ? _NavBar.ops : _NavBar.kasir),
-      _NavBar.more,
-    ];
-    final safeIndex = _i >= pages.length ? 0 : _i;
-    return Scaffold(
-      extendBody: true,
-      body: IndexedStack(index: safeIndex, children: pages),
-      bottomNavigationBar: _NavBar(
-        items: items,
-        index: safeIndex,
-        onTap: (v) => setState(() => _i = v),
-      ),
-    );
-  }
-}
-
-/// Bottom nav custom: bar putih + hairline & shadow halus; ikon terpilih di
-/// dalam kotak accentSoft (senada chip/avatar app), label selalu tampil.
-class _NavBar extends StatelessWidget {
-  final List<({IconData off, IconData on, String label})> items;
-  final int index;
-  final ValueChanged<int> onTap;
-  const _NavBar({required this.items, required this.index, required this.onTap});
-
-  static const home = (off: Icons.grid_view_outlined, on: Icons.grid_view_rounded, label: 'Home');
-  static const booking = (off: Icons.event_note_outlined, on: Icons.event_note, label: 'Booking');
-  static const ops = (off: Icons.sensors_outlined, on: Icons.sensors, label: 'POS');
-  static const kasir = (off: Icons.point_of_sale_outlined, on: Icons.point_of_sale, label: 'Kasir');
-  static const more = (off: Icons.more_horiz, on: Icons.more_horiz, label: 'Lainnya');
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: BK.card,
-        border: Border(top: BorderSide(color: BK.line)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0A0D1526),
-            blurRadius: 16,
-            offset: Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
-          child: Row(
-            children: [
-              for (int i = 0; i < items.length; i++) Expanded(child: _item(i)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _item(int i) {
-    final it = items[i];
-    final on = i == index;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => onTap(i),
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: on ? BK.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 44,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: on ? BK.card : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  on ? it.on : it.off,
-                  size: 21,
-                  color: on ? BK.accent : BK.ink3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                it.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                  color: on ? BK.accent : BK.ink3,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    // Chrome navigasi (floating pill di HP / rail + master-detail di tablet)
+    // ditangani AdminShell — sumber tunggal destinasi & aksi utama per mode.
+    return const AdminShell();
   }
 }

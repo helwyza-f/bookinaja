@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
+import '../widgets/master_detail.dart';
 import '../widgets/langganan_hero.dart';
 import 'kasir.dart';
 import 'customers.dart';
@@ -26,8 +27,9 @@ class MoreHubScreen extends StatelessWidget {
     final ws = auth.workspace;
     final owner = auth.isOwner;
 
-    void go(Widget page) =>
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    // Di tablet, tile membuka layar di pane detail (master-detail); di HP tetap
+    // push fullscreen. DetailScope menentukan targetnya.
+    void go(Widget page) => DetailScope.open(context, page);
 
     // KELOLA — data harian, gated per mode + izin peran.
     final kelola = <Widget>[

@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import '../theme.dart';
+
+/// Satu destinasi navigasi.
+typedef PillDest = ({IconData icon, IconData activeIcon, String label});
+
+/// Bottom nav modern berbentuk kapsul melayang dengan tombol aksi utama di
+/// tengah. Destinasi dibagi rata kiri/kanan tombol tengah. Tombol tengah
+/// mode-aware (Booking baru / Order kasir) di-supply oleh shell.
+class FloatingPillNav extends StatelessWidget {
+  const FloatingPillNav({
+    super.key,
+    required this.destinations,
+    required this.currentIndex,
+    required this.onSelect,
+    required this.centerIcon,
+    required this.onCenter,
+    this.centerTooltip,
+  });
+
+  final List<PillDest> destinations;
+  final int currentIndex;
+  final ValueChanged<int> onSelect;
+  final IconData centerIcon;
+  final VoidCallback onCenter;
+  final String? centerTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    // Bagi destinasi rata di kiri & kanan tombol tengah.
+    final half = (destinations.length / 2).ceil();
+    final left = <Widget>[];
+    final right = <Widget>[];
+    for (var i = 0; i < destinations.length; i++) {
+      final w = _NavItem(
+        dest: destinations[i],
+        selected: i == currentIndex,
+        onTap: () => onSelect(i),
+      );
+      (i < half ? left : right).add(w);
+    }
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: Container(
+          height: 64,
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.rPill),
+            border: Border.all(color: BK.line),
+            boxShadow: BK.elev2,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            children: [
+              ...left.map((w) => Expanded(child: w)),
+              _CenterButton(icon: centerIcon, onTap: onCenter, tooltip: centerTooltip),
+              ...right.map((w) => Expanded(child: w)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({required this.dest, required this.selected, required this.onTap});
+  final PillDest dest;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? BK.accent : BK.ink3;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.rPill),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(selected ? dest.activeIcon : dest.icon, size: 22, color: color),
+            const SizedBox(height: 2),
+            Text(
+              dest.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CenterButton extends StatelessWidget {
+  const _CenterButton({required this.icon, required this.onTap, this.tooltip});
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final btn = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.rPill),
+        onTap: onTap,
+        child: Container(
+          width: 50,
+          height: 50,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [BK.accent, Color(0xFF7AA2FF)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(BK.rPill),
+            boxShadow: BK.elev2,
+          ),
+          child: Icon(icon, color: Colors.white, size: 26),
+        ),
+      ),
+    );
+    return tooltip == null ? btn : Tooltip(message: tooltip!, child: btn);
+  }
+}

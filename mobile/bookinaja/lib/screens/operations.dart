@@ -6,6 +6,7 @@ import '../models/pos_action_item.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_feed_controller.dart';
 import '../theme.dart';
+import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
 
@@ -131,11 +132,7 @@ class _OperationsScreenState extends State<OperationsScreen>
 
   void _openItem(BuildContext context, PosActionItem item) {
     if (item.isSalesOrder) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => KasirOrderDetailScreen(orderId: item.id),
-        ),
-      );
+      DetailScope.open(context, KasirOrderDetailScreen(orderId: item.id));
       return;
     }
     final paid = (item.total - item.balanceDue);
@@ -150,9 +147,7 @@ class _OperationsScreenState extends State<OperationsScreen>
       paid: paid > 0 ? paid.round() : 0,
       startAt: item.scheduledAt,
     );
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: booking)),
-    );
+    DetailScope.open(context, BookingDetailScreen(booking: booking));
   }
 }
 

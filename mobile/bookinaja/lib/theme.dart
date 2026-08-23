@@ -21,6 +21,30 @@ class BK {
 
   static const radius = 18.0;
 
+  // --- Skala spacing (kelipatan 4) — pakai untuk padding/gap konsisten. ---
+  static const double s1 = 4;
+  static const double s2 = 8;
+  static const double s3 = 12;
+  static const double s4 = 16;
+  static const double s5 = 24;
+  static const double s6 = 32;
+
+  // --- Radius tambahan (radius=18 tetap default kartu). ---
+  static const double rSm = 12;
+  static const double rLg = 24;
+  static const double rPill = 999;
+
+  // --- Elevasi berjenjang (shadow halus, senada nav lama). ---
+  static const List<BoxShadow> elev1 = [
+    BoxShadow(color: Color(0x0A0D1526), blurRadius: 10, offset: Offset(0, 2)),
+  ];
+  static const List<BoxShadow> elev2 = [
+    BoxShadow(color: Color(0x140D1526), blurRadius: 18, offset: Offset(0, 6)),
+  ];
+  static const List<BoxShadow> elev3 = [
+    BoxShadow(color: Color(0x1F0D1526), blurRadius: 28, offset: Offset(0, 12)),
+  ];
+
   static ThemeData theme() {
     final base = ThemeData(useMaterial3: true, brightness: Brightness.light);
     return base.copyWith(
@@ -44,6 +68,19 @@ class BK {
       ),
     );
   }
+}
+
+/// Skala tipografi kanonik — pakai di layar baru/tersentuh agar konsisten.
+/// Warna default mengacu token ink/ink2/ink3 yang sudah ada.
+class BKText {
+  BKText._();
+  static const h1 = TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BK.ink, height: 1.15);
+  static const h2 = TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink, height: 1.2);
+  static const h3 = TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink, height: 1.25);
+  static const body = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: BK.ink2, height: 1.4);
+  static const bodyStrong = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink, height: 1.4);
+  static const caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: BK.ink3, height: 1.35);
+  static const label = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3);
 }
 
 /// Format angka jadi "1.234.000".
