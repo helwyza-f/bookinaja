@@ -669,37 +669,80 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
 }
 
 void _showResult(BuildContext context, PosController ctrl, PosResult r) {
+  final pending = r.awaitingVerification;
+  final accent = pending ? BK.accent : BK.live;
+  final accentSoft = pending ? BK.accentSoft : BK.liveSoft;
+  final isCash = !pending && r.cashReceived != null;
+
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: BK.card,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: 460),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (sheetCtx) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(r.awaitingVerification ? Icons.hourglass_top_rounded : Icons.check_circle_rounded,
-              color: r.awaitingVerification ? BK.accent : Colors.green, size: 48),
-          const SizedBox(height: 10),
-          Text(r.awaitingVerification ? 'Menunggu verifikasi' : 'Pembayaran diterima',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
-          const SizedBox(height: 4),
-          Text('Order ${r.orderNumber}', style: const TextStyle(fontSize: 13, color: BK.ink3)),
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+          const SizedBox(height: 18),
+          // Badge status
+          Container(
+            width: 72, height: 72,
+            decoration: BoxDecoration(color: accentSoft, shape: BoxShape.circle),
+            child: Icon(pending ? Icons.hourglass_top_rounded : Icons.check_rounded, color: accent, size: 38),
+          ),
           const SizedBox(height: 14),
-          _resultRow('Total', 'Rp${rupiah(r.total)}'),
-          if (!r.awaitingVerification && r.cashReceived != null) ...[
-            _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
-            _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
-          ],
+          Text(pending ? 'Menunggu verifikasi' : 'Pembayaran diterima',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+          const SizedBox(height: 4),
+          Text(pending
+              ? 'Order ${r.orderNumber} · menunggu konfirmasi pembayaran'
+              : 'Order ${r.orderNumber}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+          const SizedBox(height: 18),
+          // Angka hero: kembalian (cash) diutamakan, selain itu total.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+            decoration: BoxDecoration(color: accentSoft, borderRadius: BorderRadius.circular(BK.rLg)),
+            child: Column(children: [
+              Text(isCash ? 'Kembalian' : 'Total dibayar',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: accent)),
+              const SizedBox(height: 4),
+              Text('Rp${rupiah(isCash ? r.change : r.total)}',
+                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: accent, height: 1.1)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          // Rincian
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Column(children: [
+              _resultRow('Total belanja', 'Rp${rupiah(r.total)}'),
+              if (isCash) ...[
+                const Divider(height: 1, color: BK.line),
+                _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
+                const Divider(height: 1, color: BK.line),
+                _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
+              ],
+            ]),
+          ),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
+            height: 52,
             child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.accent,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
               onPressed: () {
                 ctrl.clearResult();
                 Navigator.of(sheetCtx).pop();
               },
-              child: const Text('Selesai', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: const Text('Selesai', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
             ),
           ),
         ]),
@@ -709,10 +752,10 @@ void _showResult(BuildContext context, PosController ctrl, PosResult r) {
 }
 
 Widget _resultRow(String k, String v, {bool strong = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(children: [
-        Text(k, style: const TextStyle(fontSize: 13, color: BK.ink2)),
+        Text(k, style: TextStyle(fontSize: 13, color: strong ? BK.ink : BK.ink2, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
         const Spacer(),
-        Text(v, style: TextStyle(fontSize: strong ? 16 : 14, fontWeight: strong ? FontWeight.w800 : FontWeight.w700, color: BK.ink)),
+        Text(v, style: TextStyle(fontSize: strong ? 15.5 : 13.5, fontWeight: strong ? FontWeight.w900 : FontWeight.w700, color: BK.ink)),
       ]),
     );
