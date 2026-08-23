@@ -6,6 +6,7 @@ import '../models/booking.dart';
 import '../state/bookings_controller.dart';
 import '../ui/responsive.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/responsive_cards.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
@@ -152,11 +153,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
               }
               return RefreshIndicator(
                 onRefresh: ctrl.load,
-                child: ListView.separated(
+                child: responsiveCardColumns(
+                  context,
+                  [for (final b in list) _BookingRow(b)],
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingNavReserve),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _BookingRow(list[i]),
                 ),
               );
             },
