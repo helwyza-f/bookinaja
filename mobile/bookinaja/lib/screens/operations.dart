@@ -21,7 +21,11 @@ class OperationsScreen extends StatefulWidget {
 class _OperationsScreenState extends State<OperationsScreen>
     with SingleTickerProviderStateMixin {
   String _query = '';
-  late final TabController _tabController = TabController(length: 4, vsync: this);
+  // Mode kasir-saja (pos_only): tak ada booking, jadi lane Live/Siap (sesi &
+  // booking terjadwal) selalu kosong. Tampilkan hanya Prioritas & Lainnya.
+  late final bool _posOnly = !context.read<AuthController>().bookingEnabled;
+  late final TabController _tabController =
+      TabController(length: _posOnly ? 2 : 4, vsync: this);
 
   @override
   void initState() {
@@ -53,13 +57,14 @@ class _OperationsScreenState extends State<OperationsScreen>
         elevation: 0,
         centerTitle: false,
         titleSpacing: 16,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('POS', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
-            SizedBox(height: 2),
-            Text('Perlu ditindak sekarang', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),
+            Text(_posOnly ? 'Kasir' : 'POS',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 2),
+            const Text('Perlu ditindak sekarang', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),
           ],
         ),
       ),
@@ -86,6 +91,7 @@ class _OperationsScreenState extends State<OperationsScreen>
                 child: _LaneTabs(
                   controller: _tabController,
                   lanes: lanes,
+                  posOnly: _posOnly,
                   onOpen: (it) => _openItem(context, it),
                   refresh: ctrl.load,
                 ),
@@ -101,7 +107,7 @@ class _OperationsScreenState extends State<OperationsScreen>
     return TextField(
       onChanged: (v) => setState(() => _query = v),
       decoration: InputDecoration(
-        hintText: 'Cari customer, WA, atau unit...',
+        hintText: _posOnly ? 'Cari customer atau WA...' : 'Cari customer, WA, atau unit...',
         prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
         isDense: true,
         filled: true,
@@ -255,34 +261,39 @@ typedef _Lanes = ({
 class _LaneTabs extends StatelessWidget {
   final TabController controller;
   final _Lanes lanes;
+  final bool posOnly;
   final void Function(PosActionItem) onOpen;
   final Future<void> Function() refresh;
 
   const _LaneTabs({
     required this.controller,
     required this.lanes,
+    required this.posOnly,
     required this.onOpen,
     required this.refresh,
   });
 
   @override
   Widget build(BuildContext context) {
+    // Mode kasir-saja: lane Live/Siap (sesi & booking) tak berlaku — sisakan
+    // Prioritas (perlu bayar/verifikasi) & Lainnya saja. Urutan harus cocok
+    // dengan panjang TabController (2 vs 4).
     final tabs = <({String label, List<PosActionItem> items, Color accent, String emptyTitle, String emptyHint})>[
       (
         label: 'Prioritas',
         items: lanes.prioritas,
         accent: BK.pend,
         emptyTitle: 'Tidak ada prioritas',
-        emptyHint: 'Tak ada transaksi mendesak.',
+        emptyHint: posOnly ? 'Tak ada order yang perlu dibayar.' : 'Tak ada transaksi mendesak.',
       ),
-      (
+      if (!posOnly) (
         label: 'Live',
         items: lanes.live,
         accent: BK.live,
         emptyTitle: 'Belum ada sesi aktif',
         emptyHint: 'Sesi berjalan akan muncul di sini.',
       ),
-      (
+      if (!posOnly) (
         label: 'Siap',
         items: lanes.siap,
         accent: BK.accent,
