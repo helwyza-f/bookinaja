@@ -8,14 +8,27 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 )
 
-type Service struct {
-	repo *Repository
+// realtimeBroadcaster mempublikasikan event realtime (opsional; nil = mati).
+type realtimeBroadcaster interface {
+	Publish(channel string, event platformrealtime.Event) error
 }
 
-func NewService(repo *Repository) *Service {
-	return &Service{repo: repo}
+type Service struct {
+	repo     *Repository
+	realtime realtimeBroadcaster
+}
+
+// NewService — realtime opsional (varargs supaya pemanggil lama tetap valid).
+func NewService(repo *Repository, realtime ...realtimeBroadcaster) *Service {
+	var rt realtimeBroadcaster
+	if len(realtime) > 0 {
+		rt = realtime[0]
+	}
+	return &Service{repo: repo, realtime: rt}
 }
 
 // AddItem sekarang mendukung Description dan inisialisasi CreatedAt
@@ -41,7 +54,22 @@ func (s *Service) AddItem(ctx context.Context, tenantID uuid.UUID, req UpsertIte
 		fmt.Printf("❌ SERVICE_ERROR (AddItem): %v\n", err)
 		return nil, err
 	}
+	s.emitMenuChanged(tenantID)
 	return &item, nil
+}
+
+// emitMenuChanged memberi tahu klien (kasir) bahwa katalog F&B berubah, supaya
+// menu di-refresh realtime. Dikirim di channel dashboard & orders yang sudah
+// di-subscribe shell/kasir. Best-effort — kegagalan diabaikan.
+func (s *Service) emitMenuChanged(tenantID uuid.UUID) {
+	if s.realtime == nil {
+		return
+	}
+	ev := platformrealtime.NewEvent("fnb.changed")
+	ev.TenantID = tenantID.String()
+	ev.EntityType = "fnb"
+	_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(tenantID.String()), ev)
+	_ = s.realtime.Publish(platformrealtime.TenantOrdersChannel(tenantID.String()), ev)
 }
 
 // GetMenu mendukung parameter Search (pencarian nama/deskripsi)
@@ -79,12 +107,17 @@ func (s *Service) UpdateItem(ctx context.Context, id, tenantID uuid.UUID, req Up
 		fmt.Printf("❌ SERVICE_ERROR (UpdateItem): %v\n", err)
 		return nil, err
 	}
+	s.emitMenuChanged(tenantID)
 	return curr, nil
 }
 
 // RemoveItem menghapus menu dari katalog
 func (s *Service) RemoveItem(ctx context.Context, id, tenantID uuid.UUID) error {
-	return s.repo.Delete(ctx, id, tenantID)
+	if err := s.repo.Delete(ctx, id, tenantID); err != nil {
+		return err
+	}
+	s.emitMenuChanged(tenantID)
+	return nil
 }
 
 func (s *Service) CreateOrder(ctx context.Context, tenantID uuid.UUID, userID string, req CreateOrderReq) (*Order, error) {

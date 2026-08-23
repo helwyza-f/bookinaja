@@ -144,7 +144,7 @@ func main() {
 	resourceSvc := resource.NewService(resourceRepo)
 	realtimeHub := platformrealtime.NewHub()
 	salesSvc := sales.NewService(salesRepo, resourceRepo, billingRepo, customerSvc, db, realtimeHub)
-	fnbSvc := fnb.NewService(fnbRepo)
+	fnbSvc := fnb.NewService(fnbRepo, realtimeHub)
 	promoSvc := promo.NewService(promoRepo)
 	smartDeviceSvc := smartdevice.NewService(smartDeviceRepo, mqttClient, realtimeHub)
 	reservationSvc := reservation.NewService(reservationRepo, resourceRepo, customerSvc, fnbSvc, promoSvc, smartDeviceSvc, realtimeHub)

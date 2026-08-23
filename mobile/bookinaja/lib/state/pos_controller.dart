@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import '../repositories/pos_repository.dart';
 import 'async_value.dart';
 
@@ -24,11 +27,35 @@ class PosResult {
 /// (tunai atau non-tunai dengan bukti). Order dibuat sekali lalu dipakai
 /// ulang saat retry agar tidak menumpuk order duplikat.
 class PosController extends ChangeNotifier {
-  PosController(this._repo);
+  PosController(this._repo) {
+    // Menu kasir ikut ter-refresh realtime saat katalog F&B berubah di layar/
+    // perangkat lain (event `fnb.changed` dari backend).
+    _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
+  }
   final PosRepository _repo;
+
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+  Timer? _menuRefreshDebounce;
 
   AsyncValue<List<MenuItem>> _menu = const AsyncValue.loading();
   AsyncValue<List<MenuItem>> get menu => _menu;
+
+  void _onRealtimeEvent(RealtimeEvent event) {
+    final type = event.type.toLowerCase();
+    if (type != 'fnb.changed' && (event.entityType ?? '').toLowerCase() != 'fnb') return;
+    // Debounce: beberapa perubahan beruntun → satu reload.
+    _menuRefreshDebounce?.cancel();
+    _menuRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (_menu.hasData) load(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    _menuRefreshDebounce?.cancel();
+    super.dispose();
+  }
 
   final Map<String, CartLine> _cart = {};
   String category = 'Semua';
