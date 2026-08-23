@@ -19,6 +19,10 @@ const double kContentMaxWidth = 820;
 /// item terakhir tak tertutup pill. ~tinggi pill + jarak melayang.
 const double kFloatingNavReserve = 96;
 
+/// Lebar maksimum floating pill di layar lebar (tablet/landscape) supaya tak
+/// melar; pill di-center. Di HP lebar layar < ini jadi tak berpengaruh.
+const double kPillMaxWidth = 520;
+
 FormFactor formFactorOf(BuildContext context) {
   final w = MediaQuery.sizeOf(context).width;
   if (w >= kDesktopBreakpoint) return FormFactor.desktop;

@@ -38,9 +38,9 @@ class _Action {
   final Widget Function() page;
 }
 
-/// Shell admin adaptif: floating pill nav (HP) atau NavigationRail + konten
-/// ter-center (tablet/iPad). Sumber tunggal destinasi & aksi utama untuk kedua
-/// layout, dihitung dari Mode Aplikasi + izin peran.
+/// Shell admin adaptif: floating pill nav yang sama di semua ukuran. Di
+/// tablet/landscape konten & pill di-center (dibatasi lebar) supaya tak melar.
+/// Sumber tunggal destinasi & aksi utama, dihitung dari Mode Aplikasi + izin.
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
 
@@ -157,10 +157,42 @@ class _AdminShellState extends State<AdminShell> {
     final dests = _destinations(auth);
     final actions = _actions(auth);
     final safeIndex = _index >= dests.length ? 0 : _index;
+    final tablet = context.isTablet;
 
-    return context.isTablet
-        ? _buildTablet(context, dests, actions, safeIndex)
-        : _buildPhone(context, dests, actions, safeIndex);
+    // Konten menggulir di belakang pill; di tablet/landscape di-center supaya
+    // list tak melar penuh ke tepi.
+    Widget content = IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]);
+    if (tablet) {
+      content = Center(
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kContentMaxWidth), child: content),
+      );
+    }
+
+    // Floating pill sama di semua ukuran; di layar lebar dibatasi & di-center.
+    Widget pill = FloatingPillNav(
+      destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
+      currentIndex: safeIndex,
+      onSelect: (v) => setState(() => _index = v),
+      centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
+      centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
+      onCenter: () => _onCenter(context, actions),
+    );
+    if (tablet) {
+      pill = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: pill));
+    }
+
+    return Scaffold(
+      backgroundColor: BK.bg,
+      body: _detailScope(
+        context,
+        Stack(
+          children: [
+            Positioned.fill(child: content),
+            Align(alignment: Alignment.bottomCenter, child: pill),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Opener detail: selalu fullscreen ke root Navigator (HP & tablet).
@@ -170,114 +202,4 @@ class _AdminShellState extends State<AdminShell> {
         },
         child: child,
       );
-
-  // --- HP: floating pill nav benar-benar melayang di atas konten ---
-  Widget _buildPhone(BuildContext context, List<_Dest> dests, List<_Action> actions, int safeIndex) {
-    return Scaffold(
-      backgroundColor: BK.bg,
-      body: _detailScope(
-        context,
-        Stack(
-          children: [
-            // Konten penuh — menggulir di belakang pill yang melayang. Tiap
-            // list memberi padding bawah sendiri (lihat kFloatingNavReserve)
-            // supaya item terakhir bisa digulir ke atas pill.
-            Positioned.fill(
-              child: IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]),
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: FloatingPillNav(
-                destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
-                currentIndex: safeIndex,
-                onSelect: (v) => setState(() => _index = v),
-                centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
-                centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
-                onCenter: () => _onCenter(context, actions),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // --- Tablet/iPad: NavigationRail + konten ter-center (bukan master-detail) ---
-  Widget _buildTablet(BuildContext context, List<_Dest> dests, List<_Action> actions, int safeIndex) {
-    final dest = dests[safeIndex];
-    return Scaffold(
-      backgroundColor: BK.bg,
-      body: Row(
-        children: [
-          _Rail(
-            destinations: dests,
-            currentIndex: safeIndex,
-            onSelect: (v) => setState(() => _index = v),
-            centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
-            onCenter: () => _onCenter(context, actions),
-          ),
-          const VerticalDivider(width: 1, thickness: 1, color: BK.line),
-          Expanded(
-            child: SafeArea(
-              right: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
-                  child: _detailScope(context, dest.body()),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Rail extends StatelessWidget {
-  const _Rail({
-    required this.destinations,
-    required this.currentIndex,
-    required this.onSelect,
-    required this.centerIcon,
-    required this.onCenter,
-  });
-  final List<_Dest> destinations;
-  final int currentIndex;
-  final ValueChanged<int> onSelect;
-  final IconData centerIcon;
-  final VoidCallback onCenter;
-
-  @override
-  Widget build(BuildContext context) {
-    return NavigationRail(
-      backgroundColor: BK.card,
-      selectedIndex: currentIndex,
-      onDestinationSelected: onSelect,
-      labelType: NavigationRailLabelType.all,
-      indicatorColor: BK.accentSoft,
-      leading: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: FloatingActionButton(
-          heroTag: 'rail-action',
-          elevation: 0,
-          backgroundColor: BK.accent,
-          onPressed: onCenter,
-          child: Icon(centerIcon, color: Colors.white),
-        ),
-      ),
-      selectedIconTheme: const IconThemeData(color: BK.accent),
-      unselectedIconTheme: const IconThemeData(color: BK.ink3),
-      selectedLabelTextStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.accent),
-      unselectedLabelTextStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: BK.ink3),
-      destinations: [
-        for (final d in destinations)
-          NavigationRailDestination(
-            icon: Icon(d.icon),
-            selectedIcon: Icon(d.activeIcon),
-            label: Text(d.label),
-          ),
-      ],
-    );
-  }
 }
