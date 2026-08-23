@@ -26,7 +26,9 @@ class _KasirScreenState extends State<KasirScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = context.read<PosController>();
-      if (!c.menu.hasData) c.load();
+      // Selalu refresh saat kasir dibuka supaya item F&B yang baru ditambah
+      // langsung muncul; silent (tanpa kedip) bila menu lama masih ada.
+      c.load(silent: c.menu.hasData);
     });
   }
 

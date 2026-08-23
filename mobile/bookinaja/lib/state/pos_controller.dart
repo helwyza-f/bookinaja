@@ -123,9 +123,14 @@ class PosController extends ChangeNotifier {
     _repo.cancelOrder(id).catchError((_) {});
   }
 
-  Future<void> load() async {
-    _menu = const AsyncValue.loading();
-    notifyListeners();
+  /// [silent] = refresh di latar tanpa mengosongkan menu (hindari kedip saat
+  /// kasir dibuka ulang). Dipakai agar item F&B baru langsung muncul tanpa
+  /// menampilkan spinner bila menu lama masih ada.
+  Future<void> load({bool silent = false}) async {
+    if (!silent || !_menu.hasData) {
+      _menu = const AsyncValue.loading();
+      notifyListeners();
+    }
     try {
       _menu = AsyncValue.data(await _repo.listMenu());
     } catch (e) {
