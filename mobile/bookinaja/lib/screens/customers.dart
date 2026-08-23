@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../models/customer.dart';
 import '../state/customers_controller.dart';
+import '../widgets/adaptive_page.dart';
 import 'customer_detail.dart';
 
 class CustomersScreen extends StatefulWidget {
@@ -121,7 +122,7 @@ class _CustomerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CustomerDetailScreen(customer: c))),
+      onTap: () => Navigator.of(context).push(adaptiveRoute(CustomerDetailScreen(customer: c))),
       child: BKCard(
         child: Row(children: [
           Container(

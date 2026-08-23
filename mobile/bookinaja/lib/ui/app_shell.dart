@@ -6,6 +6,7 @@ import '../models/permissions.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
 import '../ui/responsive.dart';
+import '../widgets/adaptive_page.dart';
 import '../widgets/floating_pill_nav.dart';
 import '../widgets/grace_banner.dart';
 import '../widgets/master_detail.dart';
@@ -102,7 +103,7 @@ class _AdminShellState extends State<AdminShell> {
 
   void _runAction(BuildContext context, _Action a) {
     if (!guardCanTransact(context, action: a.label.toLowerCase())) return;
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => a.page()));
+    Navigator.of(context, rootNavigator: true).push(adaptiveRoute(a.page()));
   }
 
   void _onCenter(BuildContext context, List<_Action> actions) {
@@ -204,7 +205,7 @@ class _AdminShellState extends State<AdminShell> {
   /// Opener detail: selalu fullscreen ke root Navigator (HP & tablet).
   DetailScope _detailScope(BuildContext context, Widget child) => DetailScope(
         opener: (page) async {
-          await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
+          await Navigator.of(context, rootNavigator: true).push(adaptiveRoute(page));
         },
         child: child,
       );

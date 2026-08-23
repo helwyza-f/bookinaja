@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../models/booking.dart';
 import '../state/bookings_controller.dart';
 import '../ui/responsive.dart';
+import '../widgets/adaptive_page.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
@@ -43,7 +44,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               const Spacer(),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateBookingScreen())),
+                onPressed: () => Navigator.of(context).push(adaptiveRoute(const CreateBookingScreen())),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Baru'),
               ),
