@@ -586,17 +586,19 @@ class _CartBody extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: SizedBox(
-                    height: 52,
-                    child: OutlinedButton.icon(
+                    height: 50,
+                    child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: BK.ink,
+                        padding: EdgeInsets.zero,
                         side: const BorderSide(color: BK.line),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: empty ? null : onOpenBon,
-                      icon: const Icon(Icons.table_restaurant_rounded, size: 18),
-                      label: const Text('Buka bon',
-                          maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Buka bon', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      ),
                     ),
                   ),
                 ),
@@ -604,16 +606,18 @@ class _CartBody extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: SizedBox(
-                    height: 52,
-                    child: FilledButton.icon(
+                    height: 50,
+                    child: FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: BK.accent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: empty ? null : onPay,
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                      label: const Text('Ke pembayaran',
-                          maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Ke pembayaran', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      ),
                     ),
                   ),
                 ),
