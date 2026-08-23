@@ -6,6 +6,7 @@ import '../models/pos_action_item.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_feed_controller.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
@@ -474,7 +475,7 @@ class _LanePanel extends StatelessWidget {
       onRefresh: refresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-        padding: const EdgeInsets.only(bottom: 18),
+        padding: const EdgeInsets.only(bottom: kFloatingNavReserve),
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (_, i) => _PosActionCard(item: items[i], onTap: () => onOpen(items[i])),

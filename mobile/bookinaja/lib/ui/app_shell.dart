@@ -179,13 +179,11 @@ class _AdminShellState extends State<AdminShell> {
         context,
         Stack(
           children: [
-            // Konten penuh; sisakan ruang bawah supaya item terakhir tak
-            // tertutup pill yang melayang di atasnya.
+            // Konten penuh — menggulir di belakang pill yang melayang. Tiap
+            // list memberi padding bawah sendiri (lihat kFloatingNavReserve)
+            // supaya item terakhir bisa digulir ke atas pill.
             Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: kFloatingNavReserve),
-                child: IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]),
-              ),
+              child: IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]),
             ),
             Align(
               alignment: Alignment.bottomCenter,

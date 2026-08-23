@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
+import '../ui/responsive.dart';
 import '../widgets/master_detail.dart';
 import '../widgets/langganan_hero.dart';
 import 'kasir.dart';
@@ -27,8 +28,7 @@ class MoreHubScreen extends StatelessWidget {
     final ws = auth.workspace;
     final owner = auth.isOwner;
 
-    // Di tablet, tile membuka layar di pane detail (master-detail); di HP tetap
-    // push fullscreen. DetailScope menentukan targetnya.
+    // Buka layar: fullscreen (HP) / di area konten (tablet) lewat DetailScope.
     void go(Widget page) => DetailScope.open(context, page);
 
     // KELOLA — data harian, gated per mode + izin peran.
@@ -59,7 +59,7 @@ class MoreHubScreen extends StatelessWidget {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, kFloatingNavReserve),
         children: [
           const Text('Lainnya', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BK.ink)),
           const SizedBox(height: 4),

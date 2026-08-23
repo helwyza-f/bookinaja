@@ -12,6 +12,7 @@ import '../state/reports_controller.dart';
 import '../models/subscription_view.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
 import '../widgets/grace_banner.dart';
 import 'booking_detail.dart';
 import 'paywall_screen.dart';
@@ -38,7 +39,7 @@ class DashboardScreen extends StatelessWidget {
         color: BK.accent,
         onRefresh: () => context.read<DashboardController>().load(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, kFloatingNavReserve),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             const _Header(),
@@ -778,7 +779,7 @@ class _KasirDashboardView extends StatelessWidget {
         color: BK.accent,
         onRefresh: () => reports.refresh(ReportPeriod.today),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, kFloatingNavReserve),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             const _Header(),
