@@ -649,6 +649,9 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
     context: context,
     backgroundColor: BK.card,
     isScrollControlled: true,
+    // Batasi lebar di layar lebar (tablet) → sheet ter-center, tak melar penuh.
+    // Di HP lebar layar < 520 jadi tak berpengaruh.
+    constraints: const BoxConstraints(maxWidth: 520),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (_) => ChangeNotifierProvider<PosController>.value(
       value: ctrl,
