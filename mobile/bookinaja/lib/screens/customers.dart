@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../ui/mascot.dart';
 import '../models/customer.dart';
 import '../state/customers_controller.dart';
 import '../widgets/adaptive_page.dart';
@@ -81,6 +82,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 final searching = ctrl.query.trim().isNotEmpty;
                 return StateView(
                   icon: searching ? Icons.person_search_outlined : Icons.people_outline,
+                  mascot: searching ? MascotPose.noResult : MascotPose.empty,
                   color: BK.ink3,
                   title: searching ? 'Tidak ada hasil' : 'Belum ada customer',
                   hint: searching ? 'Coba kata kunci lain.' : 'Customer akan muncul setelah ada booking.',

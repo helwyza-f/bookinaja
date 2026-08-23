@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
 import 'data/token_store.dart';
+import 'data/feedback_settings.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/billing_repository.dart';
 import 'repositories/customer_auth_repository.dart';
@@ -36,8 +37,9 @@ import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
 import 'ui/app_shell.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await BkFeedbackSettings.instance.load(); // preferensi haptic/suara lokal
   final api = ApiClient();
   final tokenStore = TokenStore();
 

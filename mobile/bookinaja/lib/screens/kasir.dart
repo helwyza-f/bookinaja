@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/responsive.dart';
+import '../ui/status.dart';
+import '../ui/mascot.dart';
 import '../models/menu_item.dart';
 import '../state/pos_controller.dart';
 import 'kasir_open_orders.dart';
@@ -100,6 +102,7 @@ class _KasirScreenState extends State<KasirScreen> {
               child: ctrl.visibleMenu.isEmpty
                   ? StateView(
                       icon: Icons.restaurant_menu_rounded,
+                      mascot: ctrl.query.isEmpty ? MascotPose.working : MascotPose.noResult,
                       color: BK.ink3,
                       title: ctrl.query.isEmpty ? 'Menu kosong' : 'Tidak ada hasil',
                       hint: ctrl.query.isEmpty ? 'Tambahkan item F&B lewat pengaturan.' : 'Coba kata kunci lain.',
@@ -674,81 +677,42 @@ void _showResult(BuildContext context, PosController ctrl, PosResult r) {
   final accentSoft = pending ? BK.accentSoft : BK.liveSoft;
   final isCash = !pending && r.cashReceived != null;
 
-  showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: BK.card,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 460),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (sheetCtx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-          const SizedBox(height: 18),
-          // Badge status
-          Container(
-            width: 72, height: 72,
-            decoration: BoxDecoration(color: accentSoft, shape: BoxShape.circle),
-            child: Icon(pending ? Icons.hourglass_top_rounded : Icons.check_rounded, color: accent, size: 38),
-          ),
-          const SizedBox(height: 14),
-          Text(pending ? 'Menunggu verifikasi' : 'Pembayaran diterima',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+  // Sistem status terpusat → maskot + haptic + suara sesuai jenis.
+  BkStatus.sheet<void>(
+    context,
+    kind: pending ? BkStatusKind.info : BkStatusKind.success,
+    title: pending ? 'Menunggu verifikasi' : 'Pembayaran diterima',
+    message: pending ? 'Order ${r.orderNumber} · menunggu konfirmasi pembayaran' : 'Order ${r.orderNumber}',
+    primaryLabel: 'Selesai',
+    content: Column(children: [
+      // Angka hero: kembalian (cash) diutamakan, selain itu total.
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+        decoration: BoxDecoration(color: accentSoft, borderRadius: BorderRadius.circular(BK.rLg)),
+        child: Column(children: [
+          Text(isCash ? 'Kembalian' : 'Total dibayar',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: accent)),
           const SizedBox(height: 4),
-          Text(pending
-              ? 'Order ${r.orderNumber} · menunggu konfirmasi pembayaran'
-              : 'Order ${r.orderNumber}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
-          const SizedBox(height: 18),
-          // Angka hero: kembalian (cash) diutamakan, selain itu total.
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
-            decoration: BoxDecoration(color: accentSoft, borderRadius: BorderRadius.circular(BK.rLg)),
-            child: Column(children: [
-              Text(isCash ? 'Kembalian' : 'Total dibayar',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: accent)),
-              const SizedBox(height: 4),
-              Text('Rp${rupiah(isCash ? r.change : r.total)}',
-                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: accent, height: 1.1)),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          // Rincian
-          BKCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Column(children: [
-              _resultRow('Total belanja', 'Rp${rupiah(r.total)}'),
-              if (isCash) ...[
-                const Divider(height: 1, color: BK.line),
-                _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
-                const Divider(height: 1, color: BK.line),
-                _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
-              ],
-            ]),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: BK.accent,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              onPressed: () {
-                ctrl.clearResult();
-                Navigator.of(sheetCtx).pop();
-              },
-              child: const Text('Selesai', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-            ),
-          ),
+          Text('Rp${rupiah(isCash ? r.change : r.total)}',
+              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: accent, height: 1.1)),
         ]),
       ),
-    ),
-  );
+      const SizedBox(height: 12),
+      BKCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Column(children: [
+          _resultRow('Total belanja', 'Rp${rupiah(r.total)}'),
+          if (isCash) ...[
+            const Divider(height: 1, color: BK.line),
+            _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
+            const Divider(height: 1, color: BK.line),
+            _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
+          ],
+        ]),
+      ),
+    ]),
+  ).whenComplete(() => ctrl.clearResult());
 }
 
 Widget _resultRow(String k, String v, {bool strong = false}) => Padding(

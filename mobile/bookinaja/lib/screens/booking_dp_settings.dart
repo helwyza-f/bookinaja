@@ -318,33 +318,3 @@ class LoadingList extends StatelessWidget {
     );
   }
 }
-
-class StateView extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String hint;
-  final Widget? action;
-
-  const StateView({super.key, required this.icon, required this.color, required this.title, required this.hint, this.action});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 48, color: color),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
-          const SizedBox(height: 6),
-          Text(hint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: BK.ink3)),
-          if (action != null) ...[
-            const SizedBox(height: 16),
-            action!,
-          ]
-        ],
-      ),
-    );
-  }
-}
