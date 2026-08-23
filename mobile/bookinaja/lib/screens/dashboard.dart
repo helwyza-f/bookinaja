@@ -34,6 +34,42 @@ class DashboardScreen extends StatelessWidget {
     final auth = context.watch<AuthController>();
     // Mode kasir-saja: dashboard fokus omzet/transaksi kasir, tanpa booking.
     if (!auth.bookingEnabled) return const _KasirDashboard();
+
+    final quick = _bookingQuick(context, auth);
+    final quickBlock = quick.isEmpty
+        ? null
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const _SectionLabel('AKSI CEPAT'),
+            const SizedBox(height: 9),
+            Row(children: _withGaps(quick)),
+          ]);
+    // Kartu setup — hanya owner (publish & setup = area owner).
+    final setupBlock = auth.isOwner ? const _SetupStatusCard() : null;
+    final listsBlock = _listsBlock(context, dash);
+
+    final tablet = context.isTablet;
+    // Tablet/landscape: dua kolom — kiri aksi & setup, kanan daftar sesi/agenda
+    // — supaya lebar termanfaatkan (bukan sekadar konten ter-center).
+    final Widget lower = tablet
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (quickBlock != null) ...[quickBlock, const SizedBox(height: 18)],
+                  ?setupBlock,
+                ]),
+              ),
+              const SizedBox(width: 20),
+              Expanded(child: listsBlock),
+            ],
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (quickBlock != null) ...[quickBlock, const SizedBox(height: 18)],
+            ?setupBlock,
+            listsBlock,
+          ]);
+
     return SafeArea(
       child: RefreshIndicator(
         color: BK.accent,
@@ -46,60 +82,56 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _Hero(dash: dash),
             const SizedBox(height: 16),
-            if (_bookingQuick(context, auth).isNotEmpty) ...[
-              const _SectionLabel('AKSI CEPAT'),
-              const SizedBox(height: 9),
-              Row(children: _withGaps(_bookingQuick(context, auth))),
-              const SizedBox(height: 18),
-            ],
-            // Kartu setup — hanya owner (publish & setup = area owner).
-            if (auth.isOwner) const _SetupStatusCard(),
-            if (dash.error != null && !dash.loading)
-              _ErrorCard(onRetry: () => context.read<DashboardController>().load())
-            else ...[
-              if (dash.loading) ...[
-                const _SectionLabel('BERIKUTNYA'),
-                const SizedBox(height: 9),
-                const _ListSkeleton(),
-              ] else ...[
-                if (dash.live.isNotEmpty) ...[
-                  _SectionLabel('SESI AKTIF', count: dash.live.length, countColor: BK.live),
-                  const SizedBox(height: 9),
-                  BKCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < dash.live.length; i++) ...[
-                          _LiveRow(dash.live[i]),
-                          if (i < dash.live.length - 1) const Divider(height: 1, color: BK.line),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                ],
-                _SectionLabel('BERIKUTNYA', count: dash.upcoming.length),
-                const SizedBox(height: 9),
-                if (dash.upcoming.isEmpty)
-                  const _EmptyCard('Belum ada agenda berikutnya', 'Booking mendatang akan tampil di sini.')
-                else
-                  BKCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < dash.upcoming.length; i++) ...[
-                          _UpcomingRow(dash.upcoming[i]),
-                          if (i < dash.upcoming.length - 1) const Divider(height: 1, color: BK.line),
-                        ],
-                      ],
-                    ),
-                  ),
-              ],
-            ],
+            lower,
           ],
         ),
       ),
     );
+  }
+
+  /// Blok daftar (sesi aktif + berikutnya) — dipakai satu-kolom (HP) atau kolom
+  /// kanan (tablet). Menangani state loading/error/data.
+  Widget _listsBlock(BuildContext context, DashboardController dash) {
+    if (dash.error != null && !dash.loading) {
+      return _ErrorCard(onRetry: () => context.read<DashboardController>().load());
+    }
+    if (dash.loading) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+        _SectionLabel('BERIKUTNYA'),
+        SizedBox(height: 9),
+        _ListSkeleton(),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (dash.live.isNotEmpty) ...[
+        _SectionLabel('SESI AKTIF', count: dash.live.length, countColor: BK.live),
+        const SizedBox(height: 9),
+        BKCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Column(children: [
+            for (int i = 0; i < dash.live.length; i++) ...[
+              _LiveRow(dash.live[i]),
+              if (i < dash.live.length - 1) const Divider(height: 1, color: BK.line),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 18),
+      ],
+      _SectionLabel('BERIKUTNYA', count: dash.upcoming.length),
+      const SizedBox(height: 9),
+      if (dash.upcoming.isEmpty)
+        const _EmptyCard('Belum ada agenda berikutnya', 'Booking mendatang akan tampil di sini.')
+      else
+        BKCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Column(children: [
+            for (int i = 0; i < dash.upcoming.length; i++) ...[
+              _UpcomingRow(dash.upcoming[i]),
+              if (i < dash.upcoming.length - 1) const Divider(height: 1, color: BK.line),
+            ],
+          ]),
+        ),
+    ]);
   }
 }
 

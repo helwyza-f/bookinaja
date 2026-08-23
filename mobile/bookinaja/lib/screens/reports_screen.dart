@@ -5,6 +5,7 @@ import '../models/report.dart';
 import '../repositories/reports_repository.dart';
 import '../state/reports_controller.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/report_export.dart';
 
@@ -208,92 +209,82 @@ class _PeriodPanelState extends State<_PeriodPanel>
 }
 
 Widget _content(BuildContext context, ReportBundle b) {
-  return ListView(
+  final tablet = context.isTablet;
+
+  Widget statCard(String label, int value, Color color, IconData icon) => _statCard(label, value, color, icon);
+
+  final txnSection = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionLabel('TRANSAKSI', b.transaksi),
+    const SizedBox(height: 8),
+    if (b.transactions.isEmpty)
+      _empty('Belum ada transaksi pada periode ini.')
+    else
+      BKCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        child: Column(children: [
+          for (int i = 0; i < b.transactions.length; i++) ...[
+            _TxnRowTile(b.transactions[i]),
+            if (i < b.transactions.length - 1) const Divider(height: 1, color: BK.line),
+          ],
+        ]),
+      ),
+  ]);
+
+  final expSection = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionLabel('BIAYA OPERASIONAL', b.expenses.length),
+    const SizedBox(height: 8),
+    if (b.expenses.isEmpty)
+      _empty('Belum ada biaya tercatat pada periode ini.')
+    else
+      BKCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        child: Column(children: [
+          for (int i = 0; i < b.expenses.length; i++) ...[
+            _ExpenseRowTile(b.expenses[i]),
+            if (i < b.expenses.length - 1) const Divider(height: 1, color: BK.line),
+          ],
+        ]),
+      ),
+  ]);
+
+  // Tablet/landscape: transaksi & biaya berdampingan; di HP menumpuk.
+  final lists = tablet
+      ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: txnSection),
+          const SizedBox(width: 20),
+          Expanded(child: expSection),
+        ])
+      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          txnSection,
+          const SizedBox(height: 22),
+          expSection,
+        ]);
+
+  final list = ListView(
     padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
     children: [
       _labaHero(b),
       const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: _statCard(
-              'Omzet',
-              b.omzet,
-              BK.accent,
-              Icons.trending_up_rounded,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _statCard(
-              'Biaya',
-              b.biaya,
-              BK.crit,
-              Icons.trending_down_rounded,
-            ),
-          ),
-        ],
-      ),
+      Row(children: [
+        Expanded(child: statCard('Omzet', b.omzet, BK.accent, Icons.trending_up_rounded)),
+        const SizedBox(width: 10),
+        Expanded(child: statCard('Biaya', b.biaya, BK.crit, Icons.trending_down_rounded)),
+      ]),
       const SizedBox(height: 10),
-      Row(
-        children: [
-          Expanded(
-            child: _statCard(
-              'Diterima',
-              b.diterima,
-              BK.live,
-              Icons.check_circle_outline,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _statCard(
-              'Piutang',
-              b.piutang,
-              BK.pend,
-              Icons.hourglass_bottom_rounded,
-            ),
-          ),
-        ],
-      ),
+      Row(children: [
+        Expanded(child: statCard('Diterima', b.diterima, BK.live, Icons.check_circle_outline)),
+        const SizedBox(width: 10),
+        Expanded(child: statCard('Piutang', b.piutang, BK.pend, Icons.hourglass_bottom_rounded)),
+      ]),
       const SizedBox(height: 22),
-      _sectionLabel('TRANSAKSI', b.transaksi),
-      const SizedBox(height: 8),
-      if (b.transactions.isEmpty)
-        _empty('Belum ada transaksi pada periode ini.')
-      else
-        BKCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: Column(
-            children: [
-              for (int i = 0; i < b.transactions.length; i++) ...[
-                _TxnRowTile(b.transactions[i]),
-                if (i < b.transactions.length - 1)
-                  const Divider(height: 1, color: BK.line),
-              ],
-            ],
-          ),
-        ),
-      const SizedBox(height: 22),
-      _sectionLabel('BIAYA OPERASIONAL', b.expenses.length),
-      const SizedBox(height: 8),
-      if (b.expenses.isEmpty)
-        _empty('Belum ada biaya tercatat pada periode ini.')
-      else
-        BKCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: Column(
-            children: [
-              for (int i = 0; i < b.expenses.length; i++) ...[
-                _ExpenseRowTile(b.expenses[i]),
-                if (i < b.expenses.length - 1)
-                  const Divider(height: 1, color: BK.line),
-              ],
-            ],
-          ),
-        ),
+      lists,
     ],
   );
+
+  // Route fullscreen (tanpa shell) → batasi lebar di tablet supaya tak melar.
+  return tablet
+      ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kContentMaxWidth), child: list))
+      : list;
 }
 
 Widget _labaHero(ReportBundle b) {
