@@ -13,7 +13,11 @@ const double kTabletBreakpoint = 600;
 const double kDesktopBreakpoint = 1024;
 
 /// Lebar konten maksimum di layar lebar supaya teks/konten tak melar penuh.
-const double kContentMaxWidth = 900;
+const double kContentMaxWidth = 820;
+
+/// Ruang yang disisakan di bawah konten untuk floating pill nav (HP) supaya
+/// item terakhir tak tertutup pill. ~tinggi pill + jarak melayang.
+const double kFloatingNavReserve = 96;
 
 FormFactor formFactorOf(BuildContext context) {
   final w = MediaQuery.sizeOf(context).width;

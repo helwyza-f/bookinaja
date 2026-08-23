@@ -23,26 +23,23 @@ class _Dest {
     required this.activeIcon,
     required this.label,
     required this.body,
-    required this.hasDetail,
   });
   final IconData icon;
   final IconData activeIcon;
   final String label;
   final Widget Function() body;
-  final bool hasDetail; // true → master-detail di tablet
 }
 
 /// Aksi utama (tombol tengah / FAB rail), mode + izin aware.
 class _Action {
-  const _Action({required this.label, required this.icon, required this.page, required this.perm});
+  const _Action({required this.label, required this.icon, required this.page});
   final String label;
   final IconData icon;
   final Widget Function() page;
-  final String perm;
 }
 
-/// Shell admin adaptif: floating pill nav (HP) atau NavigationRail + master-
-/// detail (tablet/iPad). Sumber tunggal destinasi & aksi utama untuk kedua
+/// Shell admin adaptif: floating pill nav (HP) atau NavigationRail + konten
+/// ter-center (tablet/iPad). Sumber tunggal destinasi & aksi utama untuk kedua
 /// layout, dihitung dari Mode Aplikasi + izin peran.
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
@@ -66,7 +63,6 @@ class _AdminShellState extends State<AdminShell> {
         activeIcon: Icons.grid_view_rounded,
         label: 'Home',
         body: () => const DashboardScreen(),
-        hasDetail: false,
       ),
       if (showBooking)
         _Dest(
@@ -74,7 +70,6 @@ class _AdminShellState extends State<AdminShell> {
           activeIcon: Icons.event_note,
           label: 'Booking',
           body: () => const BookingsScreen(),
-          hasDetail: true,
         ),
       if (showOps)
         _Dest(
@@ -82,14 +77,12 @@ class _AdminShellState extends State<AdminShell> {
           activeIcon: auth.bookingEnabled ? Icons.sensors : Icons.point_of_sale,
           label: auth.bookingEnabled ? 'POS' : 'Kasir',
           body: () => const OperationsScreen(),
-          hasDetail: true,
         ),
       _Dest(
         icon: Icons.more_horiz,
         activeIcon: Icons.more_horiz,
         label: 'Lainnya',
         body: () => const MoreHubScreen(),
-        hasDetail: true,
       ),
     ];
   }
@@ -99,10 +92,10 @@ class _AdminShellState extends State<AdminShell> {
   List<_Action> _actions(AuthController auth) {
     final out = <_Action>[];
     if (auth.bookingEnabled && auth.can(Perm.bookingsCreate)) {
-      out.add(_Action(label: 'Booking baru', icon: Icons.event_available_outlined, page: () => const CreateBookingScreen(), perm: Perm.bookingsCreate));
+      out.add(_Action(label: 'Booking baru', icon: Icons.event_available_outlined, page: () => const CreateBookingScreen()));
     }
     if (auth.kasirEnabled && auth.can(Perm.posRead)) {
-      out.add(_Action(label: 'Order kasir', icon: Icons.shopping_cart_outlined, page: () => const KasirScreen(), perm: Perm.posRead));
+      out.add(_Action(label: 'Order kasir', icon: Icons.shopping_cart_outlined, page: () => const KasirScreen()));
     }
     return out;
   }
@@ -170,46 +163,50 @@ class _AdminShellState extends State<AdminShell> {
         : _buildPhone(context, dests, actions, safeIndex);
   }
 
-  // --- HP: floating pill nav + body fullscreen (detail via root Navigator) ---
-  Widget _buildPhone(BuildContext context, List<_Dest> dests, List<_Action> actions, int safeIndex) {
-    return Scaffold(
-      backgroundColor: BK.bg,
-      extendBody: true,
-      body: DetailScope(
+  /// Opener detail: selalu fullscreen ke root Navigator (HP & tablet).
+  DetailScope _detailScope(BuildContext context, Widget child) => DetailScope(
         opener: (page) async {
           await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
         },
-        child: IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]),
-      ),
-      bottomNavigationBar: FloatingPillNav(
-        destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
-        currentIndex: safeIndex,
-        onSelect: (v) => setState(() => _index = v),
-        centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
-        centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
-        onCenter: () => _onCenter(context, actions),
+        child: child,
+      );
+
+  // --- HP: floating pill nav benar-benar melayang di atas konten ---
+  Widget _buildPhone(BuildContext context, List<_Dest> dests, List<_Action> actions, int safeIndex) {
+    return Scaffold(
+      backgroundColor: BK.bg,
+      body: _detailScope(
+        context,
+        Stack(
+          children: [
+            // Konten penuh; sisakan ruang bawah supaya item terakhir tak
+            // tertutup pill yang melayang di atasnya.
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: kFloatingNavReserve),
+                child: IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]),
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: FloatingPillNav(
+                destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
+                currentIndex: safeIndex,
+                onSelect: (v) => setState(() => _index = v),
+                centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
+                centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
+                onCenter: () => _onCenter(context, actions),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // --- Tablet: NavigationRail + master-detail ---
+  // --- Tablet/iPad: NavigationRail + konten ter-center (bukan master-detail) ---
   Widget _buildTablet(BuildContext context, List<_Dest> dests, List<_Action> actions, int safeIndex) {
     final dest = dests[safeIndex];
-    final Widget content = dest.hasDetail
-        ? MasterDetailPane(master: dest.body())
-        : Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
-              // Non-detail (Home): fullscreen detail via root Navigator.
-              child: DetailScope(
-                opener: (page) async {
-          await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
-        },
-                child: dest.body(),
-              ),
-            ),
-          );
-
     return Scaffold(
       backgroundColor: BK.bg,
       body: Row(
@@ -222,7 +219,17 @@ class _AdminShellState extends State<AdminShell> {
             onCenter: () => _onCenter(context, actions),
           ),
           const VerticalDivider(width: 1, thickness: 1, color: BK.line),
-          Expanded(child: SafeArea(right: false, child: content)),
+          Expanded(
+            child: SafeArea(
+              right: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+                  child: _detailScope(context, dest.body()),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

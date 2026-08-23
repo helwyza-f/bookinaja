@@ -43,14 +43,14 @@ class FloatingPillNav extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
         child: Container(
           height: 64,
           decoration: BoxDecoration(
             color: BK.card,
             borderRadius: BorderRadius.circular(BK.rPill),
             border: Border.all(color: BK.line),
-            boxShadow: BK.elev2,
+            boxShadow: BK.elev3,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
