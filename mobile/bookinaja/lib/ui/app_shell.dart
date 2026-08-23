@@ -33,10 +33,13 @@ class _Dest {
 
 /// Aksi utama (tombol tengah / FAB rail), mode + izin aware.
 class _Action {
-  const _Action({required this.label, required this.icon, required this.page});
+  const _Action({required this.label, required this.icon, required this.page, this.adaptive = true});
   final String label;
   final IconData icon;
   final Widget Function() page;
+  // adaptive=false → buka full-width di tablet (mis. Kasir/POS yang butuh lebar
+  // penuh untuk katalog + panel cart), bukan dibatasi lebar seperti form.
+  final bool adaptive;
 }
 
 /// Shell admin adaptif: floating pill nav yang sama di semua ukuran. Di
@@ -96,14 +99,17 @@ class _AdminShellState extends State<AdminShell> {
       out.add(_Action(label: 'Booking baru', icon: Icons.event_available_outlined, page: () => const CreateBookingScreen()));
     }
     if (auth.kasirEnabled && auth.can(Perm.posRead)) {
-      out.add(_Action(label: 'Order kasir', icon: Icons.shopping_cart_outlined, page: () => const KasirScreen()));
+      out.add(_Action(label: 'Order kasir', icon: Icons.shopping_cart_outlined, page: () => const KasirScreen(), adaptive: false));
     }
     return out;
   }
 
   void _runAction(BuildContext context, _Action a) {
     if (!guardCanTransact(context, action: a.label.toLowerCase())) return;
-    Navigator.of(context, rootNavigator: true).push(adaptiveRoute(a.page()));
+    final route = a.adaptive
+        ? adaptiveRoute(a.page())
+        : MaterialPageRoute<void>(builder: (_) => a.page());
+    Navigator.of(context, rootNavigator: true).push(route);
   }
 
   void _onCenter(BuildContext context, List<_Action> actions) {
