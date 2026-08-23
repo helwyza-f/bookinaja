@@ -103,13 +103,19 @@ class _KasirScreenState extends State<KasirScreen> {
                       title: ctrl.query.isEmpty ? 'Menu kosong' : 'Tidak ada hasil',
                       hint: ctrl.query.isEmpty ? 'Tambahkan item F&B lewat pengaturan.' : 'Coba kata kunci lain.',
                     )
-                  : GridView.count(
-                      crossAxisCount: 2,
+                  : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(16, _kHeaderHeight + 4, 16, 16),
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 0.64,
-                      children: [for (final m in ctrl.visibleMenu) _MenuCard(m)],
+                      // Tinggi cell TETAP (mainAxisExtent) supaya konten kartu
+                      // tak pernah overflow di layar sempit / font besar; kolom
+                      // menyesuaikan lebar (2 di HP, lebih di tablet).
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 240,
+                        mainAxisExtent: 252,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                      ),
+                      itemCount: ctrl.visibleMenu.length,
+                      itemBuilder: (_, i) => _MenuCard(ctrl.visibleMenu[i]),
                     ),
             ),
           ),
@@ -281,8 +287,9 @@ class _MenuCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
-                child: AspectRatio(
-                  aspectRatio: 1,
+                child: SizedBox(
+                  height: 132,
+                  width: double.infinity,
                   child: m.hasImage
                       ? Image.network(
                           m.imageUrl,

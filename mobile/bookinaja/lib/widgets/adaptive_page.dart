@@ -15,11 +15,23 @@ class AdaptivePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!context.isTablet) return child;
+    // Row(stretch) + Spacer supaya halaman dapat lebar dibatasi TAPI tinggi
+    // tetap penuh (tight). Hindari Align/Center yang melonggarkan tinggi →
+    // Scaffold detail bisa error "unbounded height".
     return ColoredBox(
       color: BK.bg,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final w = c.maxWidth > maxWidth ? maxWidth : c.maxWidth;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              SizedBox(width: w, child: child),
+              const Spacer(),
+            ],
+          );
+        },
       ),
     );
   }
