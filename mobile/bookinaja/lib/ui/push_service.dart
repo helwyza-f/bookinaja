@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../api/api_client.dart';
+import '../screens/kasir_order_detail.dart';
 
 /// Push notification (FCM). Best-effort: bila Firebase belum terkonfigurasi di
 /// platform (mis. plist iOS belum di target, atau APNs belum siap), init gagal
@@ -16,6 +18,9 @@ class PushService {
   ApiClient? _api;
   final FlutterLocalNotificationsPlugin _local = FlutterLocalNotificationsPlugin();
   bool _ready = false;
+
+  /// Dipasang ke MaterialApp.navigatorKey → navigasi dari luar widget (tap notif).
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   static const _channel = AndroidNotificationChannel(
     'bk_orders', 'Pesanan & Booking',
@@ -38,7 +43,10 @@ class PushService {
     try {
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       const iosInit = DarwinInitializationSettings();
-      await _local.initialize(settings: const InitializationSettings(android: androidInit, iOS: iosInit));
+      await _local.initialize(
+        settings: const InitializationSettings(android: androidInit, iOS: iosInit),
+        onDidReceiveNotificationResponse: (resp) => _handlePayload(resp.payload),
+      );
       await _local
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_channel);
@@ -50,6 +58,13 @@ class PushService {
 
       FirebaseMessaging.onMessage.listen(_showForeground);
       FirebaseMessaging.instance.onTokenRefresh.listen(_register);
+      // Tap notifikasi saat app di background → buka layar terkait.
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => _handleData(m.data));
+      // App dibuka dari keadaan mati oleh notifikasi.
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _handleData(initial.data));
+      }
       _ready = true;
     } catch (e) {
       debugPrint('PushService: setup gagal: $e');
@@ -101,11 +116,32 @@ class PushService {
       id: n.hashCode,
       title: n.title,
       body: n.body,
+      payload: m.data.isEmpty ? null : jsonEncode(m.data),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(_channel.id, _channel.name,
             channelDescription: _channel.description, importance: Importance.high, priority: Priority.high),
         iOS: const DarwinNotificationDetails(),
       ),
     );
+  }
+
+  void _handlePayload(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    try {
+      final data = Map<String, dynamic>.from(jsonDecode(payload) as Map);
+      _handleData(data);
+    } catch (_) {}
+  }
+
+  /// Rute berdasar data notifikasi. order_id → detail order kasir; lainnya →
+  /// cukup buka app (belum ada layar detail by-id).
+  void _handleData(Map<String, dynamic> data) {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    final orderId = '${data['order_id'] ?? ''}';
+    if (orderId.isNotEmpty) {
+      nav.push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: orderId)));
+    }
+    // booking_id: belum ada layar detail by-id → app terbuka ke layar aktif.
   }
 }

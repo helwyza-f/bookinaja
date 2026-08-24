@@ -142,6 +142,7 @@ class BookinajaAdmin extends StatelessWidget {
       child: MaterialApp(
         title: 'Bookinaja',
         debugShowCheckedModeBanner: false,
+        navigatorKey: PushService.instance.navigatorKey,
         theme: BK.theme(),
         // Tutup keyboard saat tap di area kosong (penting di iOS yang tak
         // menyediakan tombol "done" bawaan pada keyboard).

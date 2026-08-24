@@ -920,6 +920,7 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 	}
 
 	// Push "pesanan masuk" ke staff tenant untuk order BARU (best-effort, async).
+	// Kecualikan pelaku (kasir yang membuat) agar tak menotifikasi diri sendiri.
 	if s.notifier != nil && strings.Contains(strings.ToLower(eventType), "created") {
 		title := "Pesanan baru"
 		body := order.ResourceName
@@ -929,8 +930,12 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 		if order.GrandTotal > 0 {
 			body = fmt.Sprintf("%s · Rp%.0f", body, order.GrandTotal)
 		}
+		exclude := ""
+		if order.CreatedByUserID != nil {
+			exclude = order.CreatedByUserID.String()
+		}
 		data := map[string]string{"type": eventType, "order_id": order.ID.String()}
-		go s.notifier.NotifyTenantStaff(context.Background(), tenantID, "", title, body, data)
+		go s.notifier.NotifyTenantStaff(context.Background(), tenantID, exclude, title, body, data)
 	}
 }
 
