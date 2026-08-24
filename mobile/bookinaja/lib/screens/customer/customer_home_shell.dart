@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/push_service.dart';
 import 'package:provider/provider.dart';
 import '../../theme.dart';
 import '../../state/auth_controller.dart';
@@ -20,6 +21,9 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
   void initState() {
     super.initState();
     CustomerShellTab.index.addListener(_onTabChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      PushService.instance.syncToken(); // daftarkan token FCM customer
+    });
   }
 
   void _onTabChanged() {

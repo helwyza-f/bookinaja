@@ -7,6 +7,7 @@ import '../models/workspace.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/customer_auth_repository.dart';
 import '../ui/google_auth_service.dart';
+import '../ui/push_service.dart';
 import 'async_value.dart';
 
 export '../repositories/customer_auth_repository.dart' show GoogleLoginOutcome;
@@ -417,6 +418,7 @@ class AuthController extends ChangeNotifier {
   // ---------------- Umum ----------------
 
   Future<void> logout() async {
+    await PushService.instance.unregister(); // lepas token FCM perangkat ini
     await GoogleAuthService.signOut(); // lepas sesi Google lokal bila ada
     await _repo.logout();
     _account = null;

@@ -36,12 +36,17 @@ import 'screens/landing_screen.dart';
 import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
 import 'ui/app_shell.dart';
+import 'ui/push_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await BkFeedbackSettings.instance.load(); // preferensi haptic/suara lokal
   final api = ApiClient();
   final tokenStore = TokenStore();
+
+  // Push notification (FCM) — best-effort; gagal init tak menghentikan app.
+  PushService.instance.bindApi(api);
+  await PushService.instance.init();
 
   runApp(
     BookinajaAdmin(
@@ -184,6 +189,7 @@ class _HomeShellState extends State<HomeShell> {
         context.read<BookingsController>().load();
       }
       context.read<DashboardController>().load();
+      PushService.instance.syncToken(); // daftarkan token FCM staff
     });
   }
 
