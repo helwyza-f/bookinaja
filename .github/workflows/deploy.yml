@@ -22,6 +22,10 @@ jobs:
             printf 'MQTT_CA_CERT_PATH=\n' >> backend/.env
             printf 'MQTT_CA_CERT_PEM=%s\n' "${{ secrets.BE_MQTT_CA_CERT_PEM }}" >> backend/.env
           fi
+          if [ -n "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" ]; then
+            sed -i '/^FCM_SERVICE_ACCOUNT_B64=/d' backend/.env
+            printf 'FCM_SERVICE_ACCOUNT_B64=%s\n' "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" >> backend/.env
+          fi
 
       # --- 2. BUILD BACKEND (GO) ---
       - name: Setup Go
