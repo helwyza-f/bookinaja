@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/platform/bookingslot"
 	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
 )
@@ -165,6 +166,9 @@ func (r *Repository) UpdateOrderFromMidtrans(ctx context.Context, exec sqlx.ExtC
 }
 
 func (r *Repository) UpdateBookingPaymentFromMidtrans(ctx context.Context, exec sqlx.ExtContext, bookingID uuid.UUID, status string, transactionID *string, paymentType *string, raw map[string]any) error {
+	if err := bookingslot.Lock(ctx, exec, bookingID); err != nil {
+		return err
+	}
 	_, err := exec.ExecContext(ctx, `
 		UPDATE bookings
 		SET payment_status = CASE
@@ -173,9 +177,12 @@ func (r *Repository) UpdateBookingPaymentFromMidtrans(ctx context.Context, exec 
 				ELSE $2::text
 			END,
 			status = CASE
+				WHEN status = 'pending' AND $2::text IN ('paid', 'settled') AND `+bookingslot.CommittedOverlapSQL+` THEN 'rejected'
 				WHEN status = 'pending' AND $2::text IN ('paid', 'settled') THEN 'confirmed'
 				ELSE status
 			END,
+			needs_refund = CASE WHEN status = 'pending' AND $2::text IN ('paid', 'settled') AND `+bookingslot.CommittedOverlapSQL+` THEN TRUE ELSE needs_refund END,
+			needs_refund_reason = CASE WHEN status = 'pending' AND $2::text IN ('paid', 'settled') AND `+bookingslot.CommittedOverlapSQL+` THEN '`+bookingslot.LostReason+`' ELSE needs_refund_reason END,
 			payment_method = COALESCE($3::text, payment_method),
 			paid_amount = CASE
 				WHEN $2::text IN ('paid', 'settled') AND balance_due > 0 THEN deposit_amount

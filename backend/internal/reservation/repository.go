@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/helwiza/backend/internal/platform/audit"
+	"github.com/helwiza/backend/internal/platform/bookingslot"
 	"github.com/helwiza/backend/internal/tenant"
 )
 
@@ -250,11 +252,12 @@ func (r *Repository) GetOrCreateCustomer(ctx context.Context, tenantID uuid.UUID
 // CheckAvailability memastikan tidak ada bentrokan waktu pada resource tertentu
 func (r *Repository) CheckAvailability(ctx context.Context, resourceID uuid.UUID, start, end time.Time) (bool, error) {
 	var count int
+	// 'pending' tidak mengunci slot: hanya booking "committed" yang menghalangi.
 	query := `
-		SELECT COUNT(*) 
-		FROM bookings 
-		WHERE resource_id = $1 
-		AND status NOT IN ('cancelled', 'rejected')
+		SELECT COUNT(*)
+		FROM bookings
+		WHERE resource_id = $1
+		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
 		AND (start_time, end_time) OVERLAPS ($2, $3)`
 
 	err := r.db.GetContext(ctx, &count, query, resourceID, start, end)
@@ -272,9 +275,9 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 	// 1. Validasi ketersediaan slot tambahan agar tidak menabrak booking lain
 	var count int
 	checkQuery := `
-		SELECT COUNT(*) FROM bookings 
-		WHERE resource_id = $1 AND id != $2 
-		AND status NOT IN ('cancelled', 'rejected')
+		SELECT COUNT(*) FROM bookings
+		WHERE resource_id = $1 AND id != $2
+		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
 		AND start_time < $4 AND end_time > $3`
 
 	err = tx.GetContext(ctx, &count, checkQuery, resourceID, bID, currentEnd, newEnd)
@@ -1247,7 +1250,7 @@ func (r *Repository) RescheduleBooking(ctx context.Context, id, tenantID uuid.UU
 	checkQuery := `
 		SELECT COUNT(*) FROM bookings
 		WHERE resource_id = $1 AND id != $2 AND tenant_id = $3
-		AND status NOT IN ('cancelled', 'rejected')
+		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
 		AND start_time < $5 AND end_time > $4`
 	if err := tx.GetContext(ctx, &count, checkQuery, before.ResourceID, id, tenantID, newStart, newEnd); err != nil {
 		return err
@@ -1395,6 +1398,21 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 	var before Booking
 	if err := tx.GetContext(ctx, &before, `SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 LIMIT 1`, id, tenantID); err != nil {
 		return err
+	}
+
+	// 'pending' tidak mengunci slot: pastikan slot belum diambil booking committed
+	// lain sebelum admin mengonfirmasi lewat pencatatan DP.
+	if err := bookingslot.Lock(ctx, tx, id); err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(before.Status), "pending") {
+		taken, err := bookingslot.Taken(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return errors.New("SLOT SUDAH TERISI OLEH BOOKING LAIN")
+		}
 	}
 
 	now := time.Now().UTC()
@@ -1687,7 +1705,12 @@ func (r *Repository) MarkReminderSent(ctx context.Context, id, tenantID uuid.UUI
 
 func (r *Repository) ListUpcoming(ctx context.Context, resourceID uuid.UUID, from time.Time) ([]Booking, error) {
 	var bookings []Booking
-	query := `SELECT * FROM bookings WHERE resource_id = $1 AND end_time > $2 AND status != 'cancelled' ORDER BY start_time ASC`
+	// Hanya booking "committed" yang ditandai sibuk di kalender — 'pending' kini
+	// tidak mengunci slot (bisa diserobot sampai ada yang confirmed).
+	query := `SELECT * FROM bookings
+		WHERE resource_id = $1 AND end_time > $2
+		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
+		ORDER BY start_time ASC`
 	err := r.db.SelectContext(ctx, &bookings, query, resourceID, from)
 	return bookings, err
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/access"
+	"github.com/helwiza/backend/internal/platform/bookingslot"
 	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
 )
@@ -265,6 +266,9 @@ func (r *Repository) GetTenantIDByBookingID(ctx context.Context, exec sqlx.ExtCo
 }
 
 func (r *Repository) ApplyManualDepositPayment(ctx context.Context, exec sqlx.ExtContext, bookingID uuid.UUID, methodCode string) error {
+	if err := bookingslot.Lock(ctx, exec, bookingID); err != nil {
+		return err
+	}
 	_, err := exec.ExecContext(ctx, `
 		UPDATE bookings
 		SET payment_status = CASE
@@ -273,9 +277,12 @@ func (r *Repository) ApplyManualDepositPayment(ctx context.Context, exec sqlx.Ex
 				ELSE 'paid'
 			END,
 			status = CASE
+				WHEN status = 'pending' AND `+bookingslot.CommittedOverlapSQL+` THEN 'rejected'
 				WHEN status = 'pending' THEN 'confirmed'
 				ELSE status
 			END,
+			needs_refund = CASE WHEN status = 'pending' AND `+bookingslot.CommittedOverlapSQL+` THEN TRUE ELSE needs_refund END,
+			needs_refund_reason = CASE WHEN status = 'pending' AND `+bookingslot.CommittedOverlapSQL+` THEN '`+bookingslot.LostReason+`' ELSE needs_refund_reason END,
 			payment_method = $2,
 			paid_amount = GREATEST(paid_amount, deposit_amount),
 			balance_due = GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0),
@@ -301,13 +308,19 @@ func (r *Repository) ApplyManualDepositPayment(ctx context.Context, exec sqlx.Ex
 }
 
 func (r *Repository) ApplyManualSettlementPayment(ctx context.Context, exec sqlx.ExtContext, bookingID uuid.UUID, methodCode string) error {
+	if err := bookingslot.Lock(ctx, exec, bookingID); err != nil {
+		return err
+	}
 	_, err := exec.ExecContext(ctx, `
 		UPDATE bookings
 		SET payment_status = 'settled',
 			status = CASE
+				WHEN status = 'pending' AND `+bookingslot.CommittedOverlapSQL+` THEN 'rejected'
 				WHEN status IN ('pending', 'confirmed', 'active') THEN 'completed'
 				ELSE status
 			END,
+			needs_refund = CASE WHEN status = 'pending' AND `+bookingslot.CommittedOverlapSQL+` THEN TRUE ELSE needs_refund END,
+			needs_refund_reason = CASE WHEN status = 'pending' AND `+bookingslot.CommittedOverlapSQL+` THEN '`+bookingslot.LostReason+`' ELSE needs_refund_reason END,
 			payment_method = $2,
 			paid_amount = grand_total,
 			balance_due = 0,
