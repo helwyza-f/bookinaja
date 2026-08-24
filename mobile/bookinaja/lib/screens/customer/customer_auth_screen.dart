@@ -130,10 +130,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
           onChanged: (v) => setState(() => _emailMode = v),
         ),
         const SizedBox(height: 18),
-        if (!_emailMode)
-          ..._whatsappForm(submitting)
-        else
-          ..._emailForm(submitting),
+        _animatedForm(submitting),
         if (AppConfig.googleEnabled) ...[
           const SizedBox(height: 16),
           const BkAuthDivider(),
@@ -158,6 +155,44 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Transisi halus antar mode WhatsApp/Email: slide (arah ikut pilihan) + fade,
+  /// tinggi dianimasikan supaya tak "ngeblink" saat berganti.
+  Widget _animatedForm(bool submitting) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        // Tampilkan hanya child aktif (yang keluar mengambang di atasnya) supaya
+        // tak saling tumpuk/menggeser tinggi.
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        transitionBuilder: (child, anim) {
+          final incoming = child.key == ValueKey(_emailMode);
+          final dir = _emailMode ? 1.0 : -1.0; // email dari kanan, WA dari kiri
+          final begin = Offset((incoming ? dir : -dir) * 0.12, 0);
+          return FadeTransition(
+            opacity: anim,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: begin, end: Offset.zero).animate(anim),
+              child: child,
+            ),
+          );
+        },
+        child: Column(
+          key: ValueKey(_emailMode),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _emailMode ? _emailForm(submitting) : _whatsappForm(submitting),
+        ),
       ),
     );
   }
