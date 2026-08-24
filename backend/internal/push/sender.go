@@ -3,6 +3,7 @@ package push
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -30,6 +31,16 @@ type Sender struct {
 
 func NewSenderFromEnv() *Sender {
 	raw := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_JSON"))
+	// Base64 dari JSON — paling praktis untuk secret satu-baris (Docker/.env).
+	if raw == "" {
+		if b64 := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_B64")); b64 != "" {
+			if dec, err := base64.StdEncoding.DecodeString(b64); err == nil {
+				raw = string(dec)
+			} else {
+				log.Printf("fcm: FCM_SERVICE_ACCOUNT_B64 gagal di-decode: %v", err)
+			}
+		}
+	}
 	if raw == "" {
 		if p := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_FILE")); p != "" {
 			if b, err := os.ReadFile(p); err == nil {
