@@ -118,7 +118,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
         _popToRoot();
       } else {
         Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => _GoogleClaimScreen(
+          builder: (_) => CustomerGoogleClaimScreen(
             claimToken: outcome.claimToken ?? '',
             suggestedName: outcome.suggestedName,
           ),
@@ -366,16 +366,16 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
 
 /// Melengkapi login Google customer yang belum tertaut: minta nomor WhatsApp
 /// (→ /customer/google/claim, backend kirim OTP) lalu verifikasi OTP → masuk.
-class _GoogleClaimScreen extends StatefulWidget {
-  const _GoogleClaimScreen({required this.claimToken, this.suggestedName});
+class CustomerGoogleClaimScreen extends StatefulWidget {
+  const CustomerGoogleClaimScreen({super.key, required this.claimToken, this.suggestedName});
   final String claimToken;
   final String? suggestedName;
 
   @override
-  State<_GoogleClaimScreen> createState() => _GoogleClaimScreenState();
+  State<CustomerGoogleClaimScreen> createState() => CustomerGoogleClaimScreenState();
 }
 
-class _GoogleClaimScreenState extends State<_GoogleClaimScreen> {
+class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
   late final TextEditingController _name =
       TextEditingController(text: widget.suggestedName ?? '');
   final _phone = TextEditingController();
@@ -556,5 +556,52 @@ class _CustomerForgotPasswordScreenState extends State<CustomerForgotPasswordScr
         ],
       ],
     );
+  }
+}
+
+/// Tombol "Lanjutkan dengan Google" pelanggan yang mandiri — mengelola loading
+/// & seluruh alur (sign-in → login/daftar → claim WA bila akun baru). Dipakai
+/// di CustomerAuthScreen maupun Landing. Google **login = register**: akun baru
+/// otomatis dibuat backend saat pertama kali.
+class CustomerGoogleButton extends StatefulWidget {
+  const CustomerGoogleButton({super.key});
+  @override
+  State<CustomerGoogleButton> createState() => _CustomerGoogleButtonState();
+}
+
+class _CustomerGoogleButtonState extends State<CustomerGoogleButton> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    setState(() => _busy = true);
+    try {
+      final idToken = await GoogleAuthService.signInIdToken();
+      if (idToken == null || !mounted) return; // dibatalkan
+      final outcome = await context.read<AuthController>().customerGoogleLogin(idToken);
+      if (!mounted) return;
+      if (outcome.isAuthenticated) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      } else {
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => CustomerGoogleClaimScreen(
+            claimToken: outcome.claimToken ?? '',
+            suggestedName: outcome.suggestedName,
+          ),
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        BkStatus.sheet<void>(context, kind: BkStatusKind.error,
+            title: 'Google Sign-In gagal', message: '$e', primaryLabel: 'Tutup');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AppConfig.googleEnabled) return const SizedBox.shrink();
+    return BkGoogleButton(loading: _busy, onPressed: _run);
   }
 }
