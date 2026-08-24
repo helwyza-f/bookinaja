@@ -29,6 +29,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			}
 		}
 
+		// Registrasi token perangkat (FCM) — semua peran (account/admin/customer).
+		if cfg.PushHandler != nil {
+			protected.POST("/devices", cfg.PushHandler.Register)
+			protected.DELETE("/devices", cfg.PushHandler.Unregister)
+		}
+
 		platformProtected := protected.Group("/platform")
 		platformProtected.Use(middleware.PlatformOnly())
 		{

@@ -30,7 +30,17 @@ type Service struct {
 	db           *sqlx.DB
 	http         *http.Client
 	realtime     realtimeBroadcaster
+	notifier     StaffNotifier
 }
+
+// StaffNotifier mengirim push "pesanan masuk" ke perangkat staff tenant.
+// Diimplementasi oleh push.Service; di-set via SetStaffNotifier (opsional).
+type StaffNotifier interface {
+	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
+}
+
+// SetStaffNotifier menyuntik notifier push (best-effort; boleh nil).
+func (s *Service) SetStaffNotifier(n StaffNotifier) { s.notifier = n }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
@@ -907,6 +917,20 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 		customerID := order.CustomerID.String()
 		_ = s.realtime.Publish(platformrealtime.CustomerOrdersChannel(customerID), event)
 		_ = s.realtime.Publish(platformrealtime.CustomerOrderChannel(customerID, order.ID.String()), event)
+	}
+
+	// Push "pesanan masuk" ke staff tenant untuk order BARU (best-effort, async).
+	if s.notifier != nil && strings.Contains(strings.ToLower(eventType), "created") {
+		title := "Pesanan baru"
+		body := order.ResourceName
+		if body == "" {
+			body = "Ada pesanan baru masuk."
+		}
+		if order.GrandTotal > 0 {
+			body = fmt.Sprintf("%s · Rp%.0f", body, order.GrandTotal)
+		}
+		data := map[string]string{"type": eventType, "order_id": order.ID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), tenantID, "", title, body, data)
 	}
 }
 

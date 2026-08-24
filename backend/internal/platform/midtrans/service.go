@@ -25,7 +25,17 @@ type Service struct {
 	db            *sqlx.DB
 	realtime      realtimeBroadcaster
 	customerCache customerPortalInvalidator
+	notifier      StaffNotifier
 }
+
+// StaffNotifier mengirim push "pesanan masuk" ke staff tenant (diimplementasi
+// push.Service). Di-set via SetStaffNotifier (opsional, best-effort).
+type StaffNotifier interface {
+	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
+}
+
+// SetStaffNotifier menyuntik notifier push.
+func (s *Service) SetStaffNotifier(n StaffNotifier) { s.notifier = n }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
@@ -587,6 +597,12 @@ func (s *Service) emitBookingPaymentRealtime(eventType string, info BookingNotif
 	_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(info.TenantID.String()), event)
 	_ = s.realtime.Publish(platformrealtime.CustomerBookingsChannel(info.CustomerID.String()), event)
 	_ = s.realtime.Publish(platformrealtime.CustomerBookingChannel(info.CustomerID.String(), info.BookingID.String()), event)
+
+	// Booking/pembayaran online dari customer → push ke staff (best-effort, async).
+	if s.notifier != nil {
+		data := map[string]string{"type": eventType, "booking_id": info.BookingID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), info.TenantID.String(), "", "Booking baru", "Ada booking/pembayaran baru masuk.", data)
+	}
 }
 
 func (s *Service) emitSalesOrderRealtime(eventType string, info SalesOrderRealtimeContext) {

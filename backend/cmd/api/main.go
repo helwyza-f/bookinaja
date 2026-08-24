@@ -30,6 +30,7 @@ import (
 	"github.com/helwiza/backend/internal/reservation"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/sales"
+	"github.com/helwiza/backend/internal/push"
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/joho/godotenv"
@@ -173,6 +174,14 @@ func main() {
 	midtransSvc := midtranssvc.NewService(db, midtransRepo, realtimeHub, customerSvc)
 	midtransHdl := midtranssvc.NewHandler(midtransSvc)
 	smartDeviceHdl := smartdevice.NewHandler(smartDeviceSvc)
+
+	// Push notification (FCM). Sender nil bila belum dikonfigurasi → best-effort.
+	pushRepo := push.NewRepository(db)
+	pushSvc := push.NewService(pushRepo, push.NewSenderFromEnv())
+	pushHdl := push.NewHandler(pushSvc)
+	// Hubungkan notifier ke service yang menerbitkan event "pesanan masuk".
+	salesSvc.SetStaffNotifier(pushSvc)
+	midtransSvc.SetStaffNotifier(pushSvc)
 	realtimeHdl := platformrealtime.NewHandler(realtimeHub, accountRepo)
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 
@@ -192,6 +201,7 @@ func main() {
 		PlatformHandler:       platformHdl,
 		MidtransHandler:       midtransHdl,
 		SmartDeviceHandler:    smartDeviceHdl,
+		PushHandler:           pushHdl,
 		RealtimeHandler:       realtimeHdl,
 		PaymentGatewayHandler: paymentGatewayHdl,
 	}

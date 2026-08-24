@@ -1,0 +1,53 @@
+package push
+
+import (
+	"context"
+	"log"
+)
+
+type Service struct {
+	repo   *Repository
+	sender *Sender // opsional; nil bila FCM belum dikonfigurasi
+}
+
+func NewService(repo *Repository, sender *Sender) *Service {
+	return &Service{repo: repo, sender: sender}
+}
+
+func (s *Service) Register(ctx context.Context, ownerType, ownerID string, tenantID *string, req RegisterReq) error {
+	return s.repo.Upsert(ctx, DeviceToken{
+		OwnerType:  ownerType,
+		OwnerID:    ownerID,
+		TenantID:   tenantID,
+		FCMToken:   req.Token,
+		Platform:   req.Platform,
+		AppVersion: req.AppVersion,
+	})
+}
+
+func (s *Service) Unregister(ctx context.Context, token string) error {
+	return s.repo.DeleteByToken(ctx, token)
+}
+
+// NotifyTenantStaff mengirim push ke semua perangkat staff/owner tenant.
+// [excludeOwnerID] menyaring pelaku aksi sendiri (anti bunyi untuk diri sendiri).
+// Best-effort: diam bila sender belum dikonfigurasi / tak ada token.
+func (s *Service) NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string) {
+	if s == nil || s.sender == nil || tenantID == "" {
+		return
+	}
+	toks, err := s.repo.TokensForTenant(ctx, tenantID, excludeOwnerID)
+	if err != nil || len(toks) == 0 {
+		return
+	}
+	list := make([]string, 0, len(toks))
+	for _, t := range toks {
+		list = append(list, t.FCMToken)
+	}
+	invalid := s.sender.Send(ctx, list, title, body, data)
+	if len(invalid) > 0 {
+		if err := s.repo.DeleteTokens(ctx, invalid); err != nil {
+			log.Printf("fcm: gagal bersihkan token invalid: %v", err)
+		}
+	}
+}
