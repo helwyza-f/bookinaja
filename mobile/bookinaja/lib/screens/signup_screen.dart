@@ -103,7 +103,7 @@ class _SignupScreenState extends State<SignupScreen> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.email, AutofillHints.username],
-            validator: (v) => (v == null || !v.contains('@')) ? 'Email tidak valid' : null,
+            validator: bkValidateEmail,
           ),
           const SizedBox(height: 12),
           BkAuthField(

@@ -238,6 +238,10 @@ class AuthController extends ChangeNotifier {
   /// Kirim ulang email verifikasi akun.
   Future<void> resendStaffEmailVerification(String email) => _repo.resendEmailVerification(email);
 
+  /// Minta reset password owner (kirim link ke email). Reset staff belum
+  /// didukung backend (endpoint owner-only).
+  Future<void> requestOwnerPasswordReset(String email) => _repo.requestOwnerPasswordReset(email);
+
   /// Setelah login: kalau ada last workspace & masih ada di daftar, pilih otomatis
   /// (skip layar pemilihan). Kalau tidak, biarkan picker yang tampil.
   Future<void> _autoSelectLastWorkspace() async {

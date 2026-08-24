@@ -7,6 +7,19 @@ import 'mascot.dart';
 /// Design system auth — dipakai bersama layar login/register (staff & customer)
 /// agar konsisten: header maskot beranimasi, field seragam, tombol + loading.
 
+/// Regex email sederhana tapi masuk akal: ada local-part, `@`, domain bertitik.
+/// Cukup menolak input jelas invalid (`a@`, `abc`) tanpa over-strict.
+final RegExp _kEmailRe = RegExp(r'^[\w.!#$%&*+/=?^`{|}~-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$');
+
+/// Validator email untuk Form auth. Kembalikan pesan error atau null bila valid.
+/// [required] menentukan apakah kosong dianggap error.
+String? bkValidateEmail(String? v, {bool required = true}) {
+  final s = (v ?? '').trim();
+  if (s.isEmpty) return required ? 'Email wajib diisi' : null;
+  if (!_kEmailRe.hasMatch(s)) return 'Format email tidak valid';
+  return null;
+}
+
 /// Kerangka layar auth: header (maskot sapaan + judul + subjudul) lalu konten
 /// form yang bisa di-scroll. Maskot muncul dengan animasi lembut.
 class BkAuthScaffold extends StatelessWidget {

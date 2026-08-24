@@ -216,6 +216,12 @@ class AuthRepository {
   Future<void> resendEmailVerification(String email) =>
       _api.post('/auth/email/verify/request', body: {'email': email.trim()});
 
+  /// Minta reset password owner — POST /admin/password/reset/request {email}.
+  /// Backend mengirim link reset ke email (verify dilakukan lewat link, bukan
+  /// di app). Respons selalu sukses-samar (tak membocorkan keterdaftaran email).
+  Future<void> requestOwnerPasswordReset(String email) =>
+      _api.post('/admin/password/reset/request', body: {'email': email.trim()});
+
   /// Langkah 2 — GET /app/workspaces (bearer account token) → {items:[...]}.
   Future<List<Workspace>> workspaces() async {
     final res = await _api.get('/app/workspaces');

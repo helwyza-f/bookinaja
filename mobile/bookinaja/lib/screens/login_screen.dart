@@ -7,6 +7,7 @@ import '../ui/google_auth_service.dart';
 import '../ui/status.dart';
 import '../state/auth_controller.dart';
 import 'signup_screen.dart';
+import 'forgot_password_screen.dart';
 
 /// Langkah 1: login account (email + password). Pilih workspace di layar berikutnya.
 class LoginScreen extends StatefulWidget {
@@ -85,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.username, AutofillHints.email],
-            validator: (v) => (v == null || v.trim().isEmpty) ? 'Email wajib diisi' : null,
+            validator: bkValidateEmail,
           ),
           const SizedBox(height: 12),
           BkAuthField(
@@ -98,7 +99,17 @@ class _LoginScreenState extends State<LoginScreen> {
             onSubmitted: submitting ? null : _submit,
             validator: (v) => (v == null || v.isEmpty) ? 'Password wajib diisi' : null,
           ),
-          const SizedBox(height: 20),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim()))),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+              child: const Text('Lupa password?',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: BK.accent)),
+            ),
+          ),
+          const SizedBox(height: 8),
           BkAuthButton(
             label: 'Masuk',
             loading: submitting,
