@@ -9,7 +9,10 @@ class AppConfig {
 
   /// Data (booking, kasir, customer) kini memakai API asli by default.
   /// Set true untuk balik ke data demo: flutter run --dart-define=DEMO_DATA=true
-  static const bool useDemoData = bool.fromEnvironment('DEMO_DATA', defaultValue: false);
+  static const bool useDemoData = bool.fromEnvironment(
+    'DEMO_DATA',
+    defaultValue: false,
+  );
 
   static const Duration requestTimeout = Duration(seconds: 20);
 
@@ -21,13 +24,19 @@ class AppConfig {
     'GOOGLE_WEB_CLIENT_ID',
     // Web client ID (publik, bukan rahasia) — jadi default agar `flutter run`
     // biasa langsung mengaktifkan Google Sign-In tanpa --dart-define.
-    defaultValue: '39127355505-5jgdqha8s8tmp35gs7bns2kam5vt7ds9.apps.googleusercontent.com',
+    // HARUS = Web client (client_type 3) di google-services.json & backend
+    // GOOGLE_CLIENT_ID_WEB — audience idToken divalidasi ke sini.
+    defaultValue:
+        '39127355505-5jgdqha8s8tmp35gs7bns2kam5vt7ds9.apps.googleusercontent.com',
   );
 
   /// Google Sign-In — iOS client ID (dari GoogleService-Info.plist). Opsional;
   /// bila kosong, plugin membaca dari plist.
   ///   --dart-define=GOOGLE_IOS_CLIENT_ID=xxxx.apps.googleusercontent.com
-  static const String googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID', defaultValue: '');
+  static const String googleIosClientId = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+    defaultValue: '',
+  );
 
   /// True bila Google Sign-In dikonfigurasi (tombol Google ditampilkan).
   static bool get googleEnabled => googleWebClientId.isNotEmpty;
