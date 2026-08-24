@@ -19,6 +19,17 @@ import (
 	"github.com/helwiza/backend/internal/tenant"
 )
 
+// holdMinutes = lama booking 'pending' memegang slot sebelum kedaluwarsa.
+const holdMinutes = 15
+
+// occupiedSlotSQL = predikat "booking ini mengunci slot": committed, ATAU
+// pending yang masih dalam masa hold / sedang menunggu verifikasi pembayaran.
+// Dipakai bare (tanpa alias) pada query single-table bookings.
+const occupiedSlotSQL = `(
+	status IN ('confirmed','active','ongoing','completed','no_show')
+	OR (status = 'pending' AND (hold_until > NOW() OR payment_status = 'awaiting_verification'))
+)`
+
 type Repository struct {
 	db  *sqlx.DB
 	rdb *redis.Client
@@ -252,12 +263,12 @@ func (r *Repository) GetOrCreateCustomer(ctx context.Context, tenantID uuid.UUID
 // CheckAvailability memastikan tidak ada bentrokan waktu pada resource tertentu
 func (r *Repository) CheckAvailability(ctx context.Context, resourceID uuid.UUID, start, end time.Time) (bool, error) {
 	var count int
-	// 'pending' tidak mengunci slot: hanya booking "committed" yang menghalangi.
+	// Slot dianggap terisi bila committed ATAU pending yang masih memegang hold.
 	query := `
 		SELECT COUNT(*)
 		FROM bookings
 		WHERE resource_id = $1
-		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
+		AND ` + occupiedSlotSQL + `
 		AND (start_time, end_time) OVERLAPS ($2, $3)`
 
 	err := r.db.GetContext(ctx, &count, query, resourceID, start, end)
@@ -277,7 +288,7 @@ func (r *Repository) ExtendSessionWithValidation(ctx context.Context, bID uuid.U
 	checkQuery := `
 		SELECT COUNT(*) FROM bookings
 		WHERE resource_id = $1 AND id != $2
-		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
+		AND ` + occupiedSlotSQL + `
 		AND start_time < $4 AND end_time > $3`
 
 	err = tx.GetContext(ctx, &count, checkQuery, resourceID, bID, currentEnd, newEnd)
@@ -355,13 +366,13 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			id, tenant_id, customer_id, resource_id, start_time, end_time, access_token,
 			status, promo_id, promo_code, original_grand_total, discount_amount, promo_snapshot,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
-			session_activated_at, last_status_changed_at, created_at
+			session_activated_at, last_status_changed_at, hold_until, created_at
 		)
 		VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
 			:status, :promo_id, :promo_code, :original_grand_total, :discount_amount, :promo_snapshot,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
-			:session_activated_at, :last_status_changed_at, :created_at
+			:session_activated_at, :last_status_changed_at, :hold_until, :created_at
 		)`
 
 	_, err = tx.NamedExecContext(ctx, queryBooking, b)
@@ -1250,7 +1261,7 @@ func (r *Repository) RescheduleBooking(ctx context.Context, id, tenantID uuid.UU
 	checkQuery := `
 		SELECT COUNT(*) FROM bookings
 		WHERE resource_id = $1 AND id != $2 AND tenant_id = $3
-		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
+		AND ` + occupiedSlotSQL + `
 		AND start_time < $5 AND end_time > $4`
 	if err := tx.GetContext(ctx, &count, checkQuery, before.ResourceID, id, tenantID, newStart, newEnd); err != nil {
 		return err
@@ -1703,13 +1714,40 @@ func (r *Repository) MarkReminderSent(ctx context.Context, id, tenantID uuid.UUI
 	return nil
 }
 
+// ExpiredHold = booking yang dibatalkan karena hold-nya kedaluwarsa.
+type ExpiredHold struct {
+	ID         uuid.UUID `db:"id"`
+	TenantID   uuid.UUID `db:"tenant_id"`
+	ResourceID uuid.UUID `db:"resource_id"`
+}
+
+// ExpireHeldBookings membatalkan booking 'pending' yang masa hold-nya sudah
+// lewat dan TIDAK sedang menunggu verifikasi pembayaran. Slot pun kembali bebas.
+func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, error) {
+	var out []ExpiredHold
+	err := r.db.SelectContext(ctx, &out, `
+		UPDATE bookings
+		SET status = 'cancelled',
+			cancelled_at = NOW(),
+			cancelled_by = 'system',
+			cancellation_reason = 'Hold kedaluwarsa — belum dibayar dalam batas waktu.',
+			last_status_changed_at = NOW()
+		WHERE status = 'pending'
+		  AND hold_until IS NOT NULL
+		  AND hold_until <= NOW()
+		  AND payment_status <> 'awaiting_verification'
+		  AND resource_id IS NOT NULL
+		RETURNING id, tenant_id, resource_id
+	`)
+	return out, err
+}
+
 func (r *Repository) ListUpcoming(ctx context.Context, resourceID uuid.UUID, from time.Time) ([]Booking, error) {
 	var bookings []Booking
-	// Hanya booking "committed" yang ditandai sibuk di kalender — 'pending' kini
-	// tidak mengunci slot (bisa diserobot sampai ada yang confirmed).
+	// Busy di kalender = committed ATAU pending yang masih memegang hold.
 	query := `SELECT * FROM bookings
 		WHERE resource_id = $1 AND end_time > $2
-		AND status IN ('confirmed', 'active', 'ongoing', 'completed', 'no_show')
+		AND ` + occupiedSlotSQL + `
 		ORDER BY start_time ASC`
 	err := r.db.SelectContext(ctx, &bookings, query, resourceID, from)
 	return bookings, err

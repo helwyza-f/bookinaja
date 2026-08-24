@@ -148,6 +148,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   const SizedBox(height: 12),
                   _refundBanner(d),
                 ],
+                if (_holdActive(d)) ...[
+                  const SizedBox(height: 12),
+                  _holdBanner(d),
+                ],
                 if (d.isActive) ...[
                   const SizedBox(height: 12),
                   _liveBanner(d),
@@ -468,6 +472,46 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       return 'Booking selesai dan tidak ada langkah yang tertinggal.';
     }
     return 'Pantau status terbaru booking di halaman ini.';
+  }
+
+  // --- Banner batas waktu hold (pending belum bayar) ---
+  bool _holdActive(BookingDetail d) =>
+      d.statusRaw == 'pending' && !d.hasPaidDp && d.holdUntil != null && d.holdUntil!.isAfter(DateTime.now());
+
+  Widget _holdBanner(BookingDetail d) {
+    final until = d.holdUntil!;
+    final hh = until.hour.toString().padLeft(2, '0');
+    final mm = until.minute.toString().padLeft(2, '0');
+    final mins = until.difference(DateTime.now()).inMinutes;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.pendSoft,
+        borderRadius: BorderRadius.circular(BK.radius),
+        border: Border.all(color: BK.pend.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.lock_clock_outlined, color: Color(0xFFB8860B), size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Slot dikunci sementara',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFFB8860B))),
+                const SizedBox(height: 3),
+                Text(
+                  'Selesaikan pembayaran sebelum $hh:$mm${mins >= 0 ? ' (±$mins menit lagi)' : ''}, atau slot dilepas otomatis untuk orang lain.',
+                  style: const TextStyle(fontSize: 12.5, height: 1.5, color: BK.ink2),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // --- Banner "perlu refund" (kalah balapan slot) ---

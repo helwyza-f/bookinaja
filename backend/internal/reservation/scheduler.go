@@ -66,6 +66,21 @@ func (s *Scheduler) Stop() {
 func (s *Scheduler) runOnce(ctx context.Context) {
 	now := time.Now().UTC()
 
+	// Bebaskan slot dari booking 'pending' yang hold-nya kedaluwarsa.
+	if expired, err := s.repo.ExpireHeldBookings(ctx); err != nil {
+		log.Printf("[SCHEDULER] expire holds failed: %v", err)
+	} else {
+		for _, e := range expired {
+			s.repo.InvalidateBookingCacheByID(ctx, e.ID)
+			if s.deviceSvc != nil {
+				_ = s.deviceSvc.EnqueueStandbyByResource(ctx, e.TenantID.String(), e.ResourceID.String())
+			}
+		}
+		if len(expired) > 0 {
+			log.Printf("[SCHEDULER] %d booking pending kedaluwarsa dibatalkan (hold habis)", len(expired))
+		}
+	}
+
 	var jobs []sessionJob
 	err := s.db.SelectContext(ctx, &jobs, `
 		SELECT b.id, b.tenant_id, t.name AS tenant_name, t.slug AS tenant_slug, COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') AS timezone, c.name AS customer_name, c.phone AS customer_phone,

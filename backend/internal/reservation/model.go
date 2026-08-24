@@ -50,6 +50,7 @@ type Booking struct {
 	NoShowAt              *time.Time `db:"no_show_at" json:"no_show_at,omitempty"`
 	NeedsRefund           bool       `db:"needs_refund" json:"needs_refund"`
 	NeedsRefundReason     string     `db:"needs_refund_reason" json:"needs_refund_reason"`
+	HoldUntil             *time.Time `db:"hold_until" json:"hold_until,omitempty"`
 }
 
 type BookingOption struct {

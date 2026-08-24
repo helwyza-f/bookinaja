@@ -562,6 +562,13 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		sessionActivatedAt = &nowUTC
 		lastStatusChangedAt = &nowUTC
 	}
+	// Booking 'pending' memegang slot sementara (hold). Lewat masa ini tanpa
+	// bayar → scheduler membatalkannya & slot kembali bebas.
+	var holdUntil *time.Time
+	if bookingStatus == "pending" {
+		h := nowUTC.Add(holdMinutes * time.Minute)
+		holdUntil = &h
+	}
 
 	// 8. KONSTRUKSI MODEL BOOKING
 	newBooking := Booking{
@@ -587,6 +594,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		PaymentMode:         paymentMode,
 		SessionActivatedAt:  sessionActivatedAt,
 		LastStatusChangedAt: lastStatusChangedAt,
+		HoldUntil:           holdUntil,
 		CreatedAt:           time.Now().UTC(),
 	}
 

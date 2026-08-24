@@ -188,6 +188,7 @@ class BookingDetail {
   final int rescheduleCount;
   final bool needsRefund; // kalah balapan slot → perlu refund manual
   final String needsRefundReason;
+  final DateTime? holdUntil; // batas waktu hold slot (pending belum bayar)
   // Add-on/layanan resource yang bisa ditambahkan saat sesi (id, nama, harga).
   final List<ResourceAddonSimple> resourceAddons;
   // Gating pembatalan oleh customer (khusus endpoint /user/me/bookings/:id) —
@@ -229,6 +230,7 @@ class BookingDetail {
     this.rescheduleCount = 0,
     this.needsRefund = false,
     this.needsRefundReason = '',
+    this.holdUntil,
     this.resourceAddons = const [],
     this.canCustomerCancel = false,
     this.cancelRequireReason = false,
@@ -356,6 +358,7 @@ class BookingDetail {
       rescheduleCount: (j['reschedule_count'] is num) ? (j['reschedule_count'] as num).toInt() : 0,
       needsRefund: j['needs_refund'] == true,
       needsRefundReason: '${j['needs_refund_reason'] ?? ''}',
+      holdUntil: j['hold_until'] != null ? DateTime.tryParse('${j['hold_until']}')?.toLocal() : null,
       resourceAddons: asList(j['resource_addons'])
           .whereType<Map>()
           .map((e) => ResourceAddonSimple.fromJson(Map<String, dynamic>.from(e)))

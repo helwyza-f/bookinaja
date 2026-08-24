@@ -774,7 +774,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Slot belum terkunci sampai kamu membayar. Kalau ada yang membayar lebih dulu untuk jam yang sama, slot jadi miliknya — jadi selesaikan pembayaran segera ya.',
+                'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
                 style: TextStyle(fontSize: 12, height: 1.5, color: BK.ink2),
               ),
             ),
