@@ -26,6 +26,8 @@ const accountEmailActionTTL = 30 * time.Minute
 
 const accountEmailActionVerify = "verify-email"
 
+const accountEmailActionReset = "reset-password"
+
 var errAccountEmailNotVerified = errors.New("email akun belum diverifikasi")
 
 type Service struct {
@@ -239,6 +241,62 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) (*EmailVerifica
 		Email:   account.Email,
 		Message: "Email akun berhasil diverifikasi. Sekarang kamu bisa login.",
 	}, nil
+}
+
+// RequestPasswordReset mengirim link reset password ke email akun (owner MAUPUN
+// staff — keduanya account). Respons selalu sukses-samar (tak membocorkan
+// keterdaftaran email). Link mengarah ke /reset-password?token=… (deep-link app).
+func (s *Service) RequestPasswordReset(ctx context.Context, email string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return errors.New("email wajib diisi")
+	}
+	account, err := s.repo.GetAccountByEmail(ctx, email)
+	if err != nil {
+		return errors.New("permintaan reset belum bisa diproses")
+	}
+	if account == nil || strings.TrimSpace(account.PasswordHash) == "" {
+		// Tak terdaftar / akun tanpa password (Google) → diam (anti-enumerasi).
+		return nil
+	}
+	token := uuid.NewString()
+	if err := s.storeEmailAction(ctx, accountEmailActionReset, token, map[string]any{
+		"account_id": account.ID.String(),
+		"email":      email,
+	}); err != nil {
+		return errors.New("kami belum bisa menyiapkan reset saat ini")
+	}
+	resetURL := accountResetPasswordURL(token)
+	html := fmt.Sprintf(
+		"<p>Halo %s,</p><p>Kami menerima permintaan reset password akun Bookinaja kamu.</p><p><a href=\"%s\">Atur password baru</a></p><p>Link ini berlaku 30 menit. Abaikan bila bukan kamu.</p>",
+		safeAccountHTML(account.Name), resetURL,
+	)
+	text := fmt.Sprintf(
+		"Halo %s,\n\nAtur password baru akun Bookinaja kamu (berlaku 30 menit):\n%s\n\nAbaikan bila bukan kamu.",
+		account.Name, resetURL,
+	)
+	return s.sendAccountAuthEmail(ctx, email, "Reset password Bookinaja", html, text, "account_reset_password", "account_reset_password")
+}
+
+// VerifyPasswordReset menyetel password akun baru dari token link email.
+func (s *Service) VerifyPasswordReset(ctx context.Context, token, newPassword string) error {
+	newPassword = strings.TrimSpace(newPassword)
+	if len(newPassword) < 6 {
+		return errors.New("password baru minimal 6 karakter")
+	}
+	payload, err := s.consumeEmailAction(ctx, accountEmailActionReset, strings.TrimSpace(token))
+	if err != nil {
+		return err
+	}
+	accountID, err := uuid.Parse(fmt.Sprintf("%v", payload["account_id"]))
+	if err != nil {
+		return errors.New("token reset tidak valid")
+	}
+	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return errors.New("gagal mengamankan password")
+	}
+	return s.repo.UpdateAccountPassword(ctx, accountID, string(hashed))
 }
 
 func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthResponse, error) {
@@ -554,6 +612,10 @@ func accountEmailActionRedisKey(action, token string) string {
 
 func accountEmailVerifyURL(token string) string {
 	return platformenv.PlatformURL("/verify-email?token=" + url.QueryEscape(strings.TrimSpace(token)))
+}
+
+func accountResetPasswordURL(token string) string {
+	return platformenv.PlatformURL("/reset-password?token=" + url.QueryEscape(strings.TrimSpace(token)))
 }
 
 func safeAccountHTML(value string) string {

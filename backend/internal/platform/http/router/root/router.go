@@ -12,6 +12,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		r.POST("/auth/google", cfg.AccountHandler.GoogleAuth)
 		r.POST("/auth/email/verify/request", cfg.AccountHandler.RequestEmailVerification)
 		r.POST("/auth/email/verify", cfg.AccountHandler.VerifyEmail)
+		// Reset password akun (owner & staff) — berbasis accounts, via email link.
+		r.POST("/auth/password/reset/request", cfg.AccountHandler.RequestPasswordReset)
+		r.POST("/auth/password/reset/verify", cfg.AccountHandler.VerifyPasswordReset)
 	}
 	r.POST("/register", cfg.TenantHandler.Register)
 	r.POST("/register/google/identity", cfg.TenantHandler.GoogleIdentity)

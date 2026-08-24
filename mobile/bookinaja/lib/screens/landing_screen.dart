@@ -17,14 +17,16 @@ class LandingScreen extends StatelessWidget {
       mascotSize: 112,
       fields: [
         BkAuthButton(
-          label: 'Mulai sebagai pelanggan',
-          onPressed: () => _goCustomer(context),
+          label: 'Masuk sebagai pelanggan',
+          onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CustomerAuthScreen())),
         ),
         const SizedBox(height: 10),
         BkAuthButton(
-          label: 'Masuk dengan WhatsApp / Email',
+          label: 'Daftar akun baru',
           filled: false,
-          onPressed: () => _goCustomer(context),
+          onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CustomerRegisterScreen())),
         ),
       ],
       footer: Column(
@@ -40,9 +42,5 @@ class LandingScreen extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  void _goCustomer(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerAuthScreen()));
   }
 }

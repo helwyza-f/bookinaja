@@ -34,7 +34,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await context.read<AuthController>().verifyOwnerPasswordReset(
+      await context.read<AuthController>().verifyPasswordReset(
             token: widget.token,
             newPassword: _password.text,
           );
@@ -69,7 +69,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       key: _formKey,
       child: BkAuthScaffold(
         title: 'Atur password baru',
-        subtitle: 'Buat password baru untuk akun owner-mu.',
+        subtitle: 'Buat password baru untuk akunmu.',
         pose: MascotPose.thinking,
         showBack: true,
         fields: [

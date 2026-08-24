@@ -238,13 +238,12 @@ class AuthController extends ChangeNotifier {
   /// Kirim ulang email verifikasi akun.
   Future<void> resendStaffEmailVerification(String email) => _repo.resendEmailVerification(email);
 
-  /// Minta reset password owner (kirim link ke email). Reset staff belum
-  /// didukung backend (endpoint owner-only).
-  Future<void> requestOwnerPasswordReset(String email) => _repo.requestOwnerPasswordReset(email);
+  /// Minta reset password akun (owner & staff) — kirim link ke email.
+  Future<void> requestPasswordReset(String email) => _repo.requestPasswordReset(email);
 
-  /// Deep-link: set password owner baru dari token link email.
-  Future<void> verifyOwnerPasswordReset({required String token, required String newPassword}) =>
-      _repo.verifyOwnerPasswordReset(token: token, newPassword: newPassword);
+  /// Deep-link: set password akun baru dari token link email.
+  Future<void> verifyPasswordReset({required String token, required String newPassword}) =>
+      _repo.verifyPasswordReset(token: token, newPassword: newPassword);
 
   /// Deep-link: verifikasi email dari token link ([owner] = link admin).
   Future<void> verifyEmailToken(String token, {required bool owner}) =>

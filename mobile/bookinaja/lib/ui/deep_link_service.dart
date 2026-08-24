@@ -17,7 +17,7 @@ import 'toast.dart';
 /// Pola tautan yang dikenali:
 ///   - `bookinaja://order/<id>`  atau data FCM {order_id}      → detail order kasir
 ///   - `.../verify-email?token=` (akun) / `.../admin/verify-email?token=` (owner)
-///   - `.../admin/reset-password?token=`                       → set password baru
+///   - `.../reset-password?token=`                       → set password baru
 class DeepLinkService {
   DeepLinkService._();
   static final DeepLinkService instance = DeepLinkService._();

@@ -7,7 +7,7 @@
         "paths": [
           "/verify-email*",
           "/admin/verify-email*",
-          "/admin/reset-password*"
+          "/reset-password*"
         ]
       }
     ]

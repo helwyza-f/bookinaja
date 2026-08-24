@@ -62,7 +62,7 @@
                 <data android:scheme="https" android:host="bookinaja.com"
                       android:pathPrefix="/admin/verify-email"/>
                 <data android:scheme="https" android:host="bookinaja.com"
-                      android:pathPrefix="/admin/reset-password"/>
+                      android:pathPrefix="/reset-password"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

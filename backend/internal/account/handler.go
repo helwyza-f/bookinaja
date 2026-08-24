@@ -100,6 +100,32 @@ func (h *Handler) VerifyEmail(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+func (h *Handler) RequestPasswordReset(c *gin.Context) {
+	var req PasswordResetRequestReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "email wajib diisi"})
+		return
+	}
+	if err := h.service.RequestPasswordReset(c.Request.Context(), req.Email); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Jika email terdaftar, link reset password sudah dikirim"})
+}
+
+func (h *Handler) VerifyPasswordReset(c *gin.Context) {
+	var req PasswordResetVerifyReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "token & password baru wajib diisi (min 6 karakter)"})
+		return
+	}
+	if err := h.service.VerifyPasswordReset(c.Request.Context(), req.Token, req.NewPassword); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Password berhasil diperbarui"})
+}
+
 func (h *Handler) Me(c *gin.Context) {
 	accountID, ok := accountIDFromContext(c)
 	if !ok {

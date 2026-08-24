@@ -10,7 +10,7 @@ tautan masuk (app_links) **dan** notifikasi FCM ([lib/ui/push_service.dart] →
 | `bookinaja://order/<id>` atau data FCM `{order_id}` | Detail order kasir |
 | `https://bookinaja.com/verify-email?token=…` | Verifikasi email akun → login |
 | `https://bookinaja.com/admin/verify-email?token=…` | Verifikasi email owner → login |
-| `https://bookinaja.com/admin/reset-password?token=…` | Layar set password baru |
+| `https://bookinaja.com/reset-password?token=…` | Layar set password baru |
 | FCM data `{deep_link: "bookinaja://..."}` | Diarahkan ke tautan tsb |
 
 ## Yang SUDAH jalan tanpa konfigurasi tambahan
@@ -64,6 +64,6 @@ fallback ke web bila tidak. Tak perlu ubah backend.
 
 ## Uji
 - Custom scheme (langsung): `adb shell am start -a android.intent.action.VIEW -d "bookinaja://order/123"`
-- App Links (setelah hosting): buka `https://bookinaja.com/admin/reset-password?token=x`
+- App Links (setelah hosting): buka `https://bookinaja.com/reset-password?token=x`
   dari catatan/WA di device → harus tawarkan/masuk app.
 - iOS: kirim link ke Notes, tap.

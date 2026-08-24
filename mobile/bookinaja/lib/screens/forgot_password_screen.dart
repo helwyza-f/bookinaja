@@ -6,9 +6,9 @@ import '../ui/status.dart';
 import '../ui/toast.dart';
 import '../state/auth_controller.dart';
 
-/// Lupa password owner: masukkan email → backend kirim link reset (verifikasi
-/// dilakukan lewat link di email, bukan di app). Reset staff belum didukung
-/// backend; pesan sengaja samar (tak membocorkan keterdaftaran email).
+/// Lupa password akun (owner & staff): masukkan email → backend kirim link
+/// reset ke email → deep-link buka [ResetPasswordScreen]. Pesan sengaja samar
+/// (tak membocorkan keterdaftaran email).
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key, this.initialEmail = ''});
   final String initialEmail;
@@ -33,7 +33,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await context.read<AuthController>().requestOwnerPasswordReset(_email.text.trim());
+      await context.read<AuthController>().requestPasswordReset(_email.text.trim());
       if (mounted) setState(() => _sent = true);
     } catch (e) {
       if (mounted) {
@@ -49,7 +49,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (_sent) {
       return BkAuthScaffold(
         title: 'Cek email kamu',
-        subtitle: 'Kalau ${_email.text.trim()} terdaftar sebagai owner, kami kirim link untuk atur password baru. Link berlaku 30 menit.',
+        subtitle: 'Kalau ${_email.text.trim()} terdaftar, kami kirim link untuk atur password baru. Link berlaku 30 menit.',
         pose: MascotPose.success,
         showBack: true,
         fields: [
@@ -69,13 +69,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       key: _formKey,
       child: BkAuthScaffold(
         title: 'Lupa password',
-        subtitle: 'Masukkan email owner-mu. Kami kirim link untuk atur password baru.',
+        subtitle: 'Masukkan email akunmu. Kami kirim link untuk atur password baru.',
         pose: MascotPose.thinking,
         showBack: true,
         fields: [
           BkAuthField(
             controller: _email,
-            label: 'Email owner',
+            label: 'Email',
             icon: Icons.mail_outline,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,

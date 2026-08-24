@@ -114,6 +114,15 @@ type EmailVerificationVerifyReq struct {
 	Token string `json:"token" binding:"required"`
 }
 
+type PasswordResetRequestReq struct {
+	Email string `json:"email" binding:"required,email"`
+}
+
+type PasswordResetVerifyReq struct {
+	Token       string `json:"token" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required,min=6"`
+}
+
 type AuthResponse struct {
 	Token   string  `json:"token"`
 	Account Account `json:"account"`

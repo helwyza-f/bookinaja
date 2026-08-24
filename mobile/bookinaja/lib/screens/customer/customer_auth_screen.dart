@@ -87,8 +87,13 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   }
 
   Future<void> _loginEmail() async {
-    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
-      _err('Email & password wajib diisi');
+    final emailErr = bkValidateEmail(_email.text);
+    if (emailErr != null) {
+      _err(emailErr);
+      return;
+    }
+    if (_password.text.isEmpty) {
+      _err('Password wajib diisi');
       return;
     }
     final auth = context.read<AuthController>();
@@ -276,6 +281,12 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   Future<void> _register() async {
     if (_name.text.trim().isEmpty || _phone.text.trim().length < 8) {
       _err('Nama & nomor WhatsApp wajib diisi');
+      return;
+    }
+    // Email opsional — validasi hanya bila diisi.
+    final emailErr = bkValidateEmail(_email.text, required: false);
+    if (emailErr != null) {
+      _err(emailErr);
       return;
     }
     setState(() => _busy = true);

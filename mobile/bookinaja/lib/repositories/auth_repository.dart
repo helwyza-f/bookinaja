@@ -216,16 +216,15 @@ class AuthRepository {
   Future<void> resendEmailVerification(String email) =>
       _api.post('/auth/email/verify/request', body: {'email': email.trim()});
 
-  /// Minta reset password owner — POST /admin/password/reset/request {email}.
-  /// Backend mengirim link reset ke email (verify dilakukan lewat link, bukan
-  /// di app). Respons selalu sukses-samar (tak membocorkan keterdaftaran email).
-  Future<void> requestOwnerPasswordReset(String email) =>
-      _api.post('/admin/password/reset/request', body: {'email': email.trim()});
+  /// Minta reset password akun (owner & staff) — POST /auth/password/reset/request
+  /// {email}. Backend kirim link ke email; respons sukses-samar (anti-enumerasi).
+  Future<void> requestPasswordReset(String email) =>
+      _api.post('/auth/password/reset/request', body: {'email': email.trim()});
 
-  /// Deep-link: set password owner baru pakai token dari link email —
-  /// POST /admin/password/reset/verify {token, new_password}.
-  Future<void> verifyOwnerPasswordReset({required String token, required String newPassword}) =>
-      _api.post('/admin/password/reset/verify', body: {'token': token, 'new_password': newPassword});
+  /// Deep-link: set password akun baru pakai token dari link email —
+  /// POST /auth/password/reset/verify {token, new_password}.
+  Future<void> verifyPasswordReset({required String token, required String newPassword}) =>
+      _api.post('/auth/password/reset/verify', body: {'token': token, 'new_password': newPassword});
 
   /// Deep-link: verifikasi email akun via token — POST /auth/email/verify {token}.
   Future<void> verifyAccountEmail(String token) =>
