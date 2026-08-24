@@ -162,36 +162,42 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   /// Transisi halus antar mode WhatsApp/Email: slide (arah ikut pilihan) + fade,
   /// tinggi dianimasikan supaya tak "ngeblink" saat berganti.
   Widget _animatedForm(bool submitting) {
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOut,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        // Tampilkan hanya child aktif (yang keluar mengambang di atasnya) supaya
-        // tak saling tumpuk/menggeser tinggi.
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.topCenter,
-          children: [...previous, ?current],
-        ),
-        transitionBuilder: (child, anim) {
-          final incoming = child.key == ValueKey(_emailMode);
-          final dir = _emailMode ? 1.0 : -1.0; // email dari kanan, WA dari kiri
-          final begin = Offset((incoming ? dir : -dir) * 0.12, 0);
-          return FadeTransition(
-            opacity: anim,
-            child: SlideTransition(
+    return ClipRect(
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeIn,
+          // Child aktif ditaruh paling atas (menutupi yang keluar).
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topCenter,
+            children: [...previous, ?current],
+          ),
+          transitionBuilder: (child, anim) {
+            final incoming = child.key == ValueKey(_emailMode);
+            if (!incoming) {
+              // Yang keluar cukup memudar cepat di belakang (tak ikut menggeser).
+              return FadeTransition(opacity: anim, child: child);
+            }
+            // Yang masuk: slide dari arah sesuai pilihan, dgn background opaque
+            // supaya menutupi form lama → tak "ngeblink".
+            final begin = Offset(_emailMode ? 0.18 : -0.18, 0);
+            return SlideTransition(
               position: Tween<Offset>(begin: begin, end: Offset.zero).animate(anim),
-              child: child,
+              child: FadeTransition(opacity: anim, child: child),
+            );
+          },
+          child: ColoredBox(
+            key: ValueKey(_emailMode),
+            color: BK.bg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _emailMode ? _emailForm(submitting) : _whatsappForm(submitting),
             ),
-          );
-        },
-        child: Column(
-          key: ValueKey(_emailMode),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: _emailMode ? _emailForm(submitting) : _whatsappForm(submitting),
+          ),
         ),
       ),
     );
