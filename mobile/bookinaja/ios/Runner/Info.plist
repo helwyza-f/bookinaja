@@ -30,6 +30,14 @@
 				<string>com.googleusercontent.apps.39127355505-5bo9aoic38hju016d3o3r21vduc660hg</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.bookinaja.deeplink</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>bookinaja</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>

@@ -242,6 +242,14 @@ class AuthController extends ChangeNotifier {
   /// didukung backend (endpoint owner-only).
   Future<void> requestOwnerPasswordReset(String email) => _repo.requestOwnerPasswordReset(email);
 
+  /// Deep-link: set password owner baru dari token link email.
+  Future<void> verifyOwnerPasswordReset({required String token, required String newPassword}) =>
+      _repo.verifyOwnerPasswordReset(token: token, newPassword: newPassword);
+
+  /// Deep-link: verifikasi email dari token link ([owner] = link admin).
+  Future<void> verifyEmailToken(String token, {required bool owner}) =>
+      owner ? _repo.verifyOwnerEmail(token) : _repo.verifyAccountEmail(token);
+
   /// Setelah login: kalau ada last workspace & masih ada di daftar, pilih otomatis
   /// (skip layar pemilihan). Kalau tidak, biarkan picker yang tampil.
   Future<void> _autoSelectLastWorkspace() async {

@@ -5,7 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../api/api_client.dart';
-import '../screens/kasir_order_detail.dart';
+import 'deep_link_service.dart';
+import 'nav_key.dart';
 
 /// Push notification (FCM). Best-effort: bila Firebase belum terkonfigurasi di
 /// platform (mis. plist iOS belum di target, atau APNs belum siap), init gagal
@@ -20,7 +21,7 @@ class PushService {
   bool _ready = false;
 
   /// Dipasang ke MaterialApp.navigatorKey → navigasi dari luar widget (tap notif).
-  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  GlobalKey<NavigatorState> get navigatorKey => appNavigatorKey;
 
   static const _channel = AndroidNotificationChannel(
     'bk_orders', 'Pesanan & Booking',
@@ -133,15 +134,6 @@ class PushService {
     } catch (_) {}
   }
 
-  /// Rute berdasar data notifikasi. order_id → detail order kasir; lainnya →
-  /// cukup buka app (belum ada layar detail by-id).
-  void _handleData(Map<String, dynamic> data) {
-    final nav = navigatorKey.currentState;
-    if (nav == null) return;
-    final orderId = '${data['order_id'] ?? ''}';
-    if (orderId.isNotEmpty) {
-      nav.push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: orderId)));
-    }
-    // booking_id: belum ada layar detail by-id → app terbuka ke layar aktif.
-  }
+  /// Rute tap notifikasi → router deep-link terpusat (satu logika dgn app_links).
+  void _handleData(Map<String, dynamic> data) => DeepLinkService.instance.handleFcmData(data);
 }

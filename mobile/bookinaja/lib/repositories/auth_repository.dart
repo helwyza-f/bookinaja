@@ -222,6 +222,19 @@ class AuthRepository {
   Future<void> requestOwnerPasswordReset(String email) =>
       _api.post('/admin/password/reset/request', body: {'email': email.trim()});
 
+  /// Deep-link: set password owner baru pakai token dari link email —
+  /// POST /admin/password/reset/verify {token, new_password}.
+  Future<void> verifyOwnerPasswordReset({required String token, required String newPassword}) =>
+      _api.post('/admin/password/reset/verify', body: {'token': token, 'new_password': newPassword});
+
+  /// Deep-link: verifikasi email akun via token — POST /auth/email/verify {token}.
+  Future<void> verifyAccountEmail(String token) =>
+      _api.post('/auth/email/verify', body: {'token': token});
+
+  /// Deep-link: verifikasi email owner via token — POST /admin/email/verify {token}.
+  Future<void> verifyOwnerEmail(String token) =>
+      _api.post('/admin/email/verify', body: {'token': token});
+
   /// Langkah 2 — GET /app/workspaces (bearer account token) → {items:[...]}.
   Future<List<Workspace>> workspaces() async {
     final res = await _api.get('/app/workspaces');

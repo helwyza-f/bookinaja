@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'api/api_client.dart';
 import 'data/token_store.dart';
 import 'data/feedback_settings.dart';
+import 'ui/deep_link_service.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/billing_repository.dart';
 import 'repositories/customer_auth_repository.dart';
@@ -44,16 +45,22 @@ void main() async {
   final api = ApiClient();
   final tokenStore = TokenStore();
 
+  final authController = AuthController(
+    AuthRepository(api, tokenStore),
+    CustomerAuthRepository(api, tokenStore),
+  )..bootstrap();
+
   // Push notification (FCM) — best-effort; gagal init tak menghentikan app.
   PushService.instance.bindApi(api);
   await PushService.instance.init();
 
+  // Deep-link (app_links + FCM) — router terpusat ke layar.
+  DeepLinkService.instance.bind(authController);
+  await DeepLinkService.instance.init();
+
   runApp(
     BookinajaAdmin(
-      authController: AuthController(
-        AuthRepository(api, tokenStore),
-        CustomerAuthRepository(api, tokenStore),
-      )..bootstrap(),
+      authController: authController,
       bookingRepo: BookingRepository(api),
       billingRepo: BillingRepository(api),
       posRepo: PosRepository(api),

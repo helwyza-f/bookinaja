@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "REPLACE_WITH_APPLE_TEAM_ID.id.bookinaja.app",
+        "paths": [
+          "/verify-email*",
+          "/admin/verify-email*",
+          "/admin/reset-password*"
+        ]
+      }
+    ]
+  }
+}
