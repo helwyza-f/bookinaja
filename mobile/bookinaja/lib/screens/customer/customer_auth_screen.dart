@@ -31,7 +31,6 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
-  bool _googleBusy = false;
 
   @override
   void dispose() {
@@ -106,31 +105,6 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     }
   }
 
-  Future<void> _google() async {
-    setState(() => _googleBusy = true);
-    try {
-      final idToken = await GoogleAuthService.signInIdToken();
-      if (idToken == null || !mounted) return; // dibatalkan
-      final auth = context.read<AuthController>();
-      final outcome = await auth.customerGoogleLogin(idToken);
-      if (!mounted) return;
-      if (outcome.isAuthenticated) {
-        _popToRoot();
-      } else {
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => CustomerGoogleClaimScreen(
-            claimToken: outcome.claimToken ?? '',
-            suggestedName: outcome.suggestedName,
-          ),
-        ));
-      }
-    } catch (e) {
-      if (mounted) _err('Google Sign-In gagal', '$e');
-    } finally {
-      if (mounted) setState(() => _googleBusy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final submitting = context.watch<AuthController>().submitting;
@@ -153,7 +127,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
           const SizedBox(height: 16),
           const BkAuthDivider(),
           const SizedBox(height: 16),
-          BkGoogleButton(loading: _googleBusy, onPressed: _google),
+          const CustomerGoogleButton(),
         ],
       ],
       footer: Row(

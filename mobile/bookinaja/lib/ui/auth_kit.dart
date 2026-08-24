@@ -316,18 +316,25 @@ class BkGoogleButton extends StatelessWidget {
         child: loading
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
             : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                // Ikon G sederhana (aset logo Google resmi bisa menyusul).
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    color: Colors.white,
-                    border: Border.all(color: BK.line),
+                // Logo Google resmi (assets/branding/google_g.png). Fallback ke
+                // badge "G" bila aset belum ada. Unduh logo resmi di:
+                // developers.google.com/identity/branding-guidelines
+                Image.asset(
+                  'assets/branding/google_g.png',
+                  width: 20,
+                  height: 20,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      color: Colors.white,
+                      border: Border.all(color: BK.line),
+                    ),
+                    child: const Text('G',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF4285F4))),
                   ),
-                  child: const Text('G',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF4285F4))),
                 ),
                 const SizedBox(width: 10),
                 Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
