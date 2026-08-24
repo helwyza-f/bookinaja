@@ -154,6 +154,16 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 ],
                 const SizedBox(height: 12),
                 _scheduleCard(d),
+                if (d.statusRaw == 'pending' || d.statusRaw == 'confirmed') ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: BK.accent, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(46)),
+                    onPressed: () => _rescheduleSheet(d),
+                    icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                    label: const Text('Ubah jadwal', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ],
                 if (d.statusRaw != 'cancelled') ...[
                   const SizedBox(height: 12),
                   _stepsCard(d),
@@ -495,6 +505,43 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           );
         },
       );
+
+  // --- Ubah jadwal (customer) ---
+  Future<void> _rescheduleSheet(BookingDetail d) async {
+    final curStart = DateTime.tryParse(d.startTime)?.toLocal();
+    final curEnd = DateTime.tryParse(d.endTime)?.toLocal();
+    if (curStart == null || curEnd == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jadwal saat ini tidak valid.')));
+      return;
+    }
+    final duration = curEnd.difference(curStart);
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: curStart.isBefore(now) ? now : curStart,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 180)),
+      helpText: 'Pilih tanggal baru',
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(curStart),
+      helpText: 'Pilih jam mulai baru',
+    );
+    if (time == null || !mounted) return;
+    final newStart = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final newEnd = newStart.add(duration);
+    try {
+      await context.read<CustomerBookingRepository>().reschedule(widget.bookingId, start: newStart, end: newEnd);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jadwal berhasil diubah.')));
+      setState(() => _future = context.read<CustomerBookingRepository>().detail(widget.bookingId));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
 
   Future<void> _openReview(Review? existing) async {
     final ok = await showReviewSheet(

@@ -28,15 +28,25 @@ import (
 )
 
 type Service struct {
-	db       *sqlx.DB
-	repo     *Repository
-	http     *http.Client
-	realtime realtimeBroadcaster
+	db           *sqlx.DB
+	repo         *Repository
+	http         *http.Client
+	realtime     realtimeBroadcaster
+	custNotifier CustomerNotifier
 }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
 }
+
+// CustomerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
+// notification.Service). Best-effort, opsional.
+type CustomerNotifier interface {
+	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
+}
+
+// SetCustomerNotifier menyuntik notifier inbox customer.
+func (s *Service) SetCustomerNotifier(n CustomerNotifier) { s.custNotifier = n }
 
 func NewService(db *sqlx.DB, repo *Repository, realtime ...realtimeBroadcaster) *Service {
 	var broadcaster realtimeBroadcaster
@@ -400,6 +410,21 @@ func (s *Service) VerifyManualBookingPayment(ctx context.Context, tenantID, atte
 	}
 	if info != nil {
 		s.emitManualPaymentRealtime(eventType, *info, paymentScope, "", PaymentMethodOption{})
+	}
+	// Notifikasi inbox customer atas hasil verifikasi pembayaran manual.
+	if s.custNotifier != nil && info != nil && info.CustomerID != uuid.Nil {
+		data := map[string]string{"booking_id": info.BookingID.String()}
+		if approve {
+			go s.custNotifier.NotifyCustomer(context.Background(), info.CustomerID, "payment_verified",
+				"Pembayaran diverifikasi", "Bukti pembayaranmu sudah disetujui tenant. Terima kasih!", data)
+		} else {
+			body := "Bukti pembayaranmu ditolak tenant. Silakan cek detail booking & coba lagi."
+			if n := strings.TrimSpace(notes); n != "" {
+				body = "Bukti pembayaranmu ditolak: " + n
+			}
+			go s.custNotifier.NotifyCustomer(context.Background(), info.CustomerID, "payment_rejected",
+				"Pembayaran ditolak", body, data)
+		}
 	}
 	return nil
 }

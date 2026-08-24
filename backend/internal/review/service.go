@@ -66,6 +66,10 @@ func (s *Service) Aggregate(ctx context.Context, tenantID uuid.UUID) (Aggregate,
 	return s.repo.Aggregate(ctx, tenantID)
 }
 
+func (s *Service) AggregateBatch(ctx context.Context, tenantIDs []string) (map[string]Aggregate, error) {
+	return s.repo.AggregateBatch(ctx, tenantIDs)
+}
+
 func (s *Service) ListMine(ctx context.Context, customerID uuid.UUID) ([]Review, error) {
 	items, err := s.repo.ListMine(ctx, customerID)
 	if err != nil {

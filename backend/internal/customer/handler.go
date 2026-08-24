@@ -757,6 +757,27 @@ func (h *Handler) GetPoints(c *gin.Context) {
 	c.JSON(http.StatusOK, points)
 }
 
+// GetMyPoints GET /user/me/points — riwayat poin lintas-tenant customer login.
+func (h *Handler) GetMyPoints(c *gin.Context) {
+	customerIDStr, exists := c.Get("customerID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid, silakan login kembali"})
+		return
+	}
+	limit := 30
+	if raw := c.Query("limit"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			limit = parsed
+		}
+	}
+	events, err := h.service.GetMyPointActivity(c.Request.Context(), customerIDStr.(string), limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": events})
+}
+
 // SearchByPhone digunakan untuk pencarian instan di POS kasir
 func (h *Handler) SearchByPhone(c *gin.Context) {
 	phone := c.Query("phone")

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -99,6 +100,28 @@ func (h *Handler) GetForBooking(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"review": rv})
+}
+
+// PublicAggregates GET /public/tenants/review-aggregates?ids=a,b,c
+// Agregat rating banyak tenant untuk kartu discover (satu request).
+func (h *Handler) PublicAggregates(c *gin.Context) {
+	raw := strings.Split(c.Query("ids"), ",")
+	ids := make([]string, 0, len(raw))
+	for _, s := range raw {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if _, err := uuid.Parse(s); err == nil {
+			ids = append(ids, s)
+		}
+	}
+	aggs, err := h.service.AggregateBatch(c.Request.Context(), ids)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"aggregates": aggs})
 }
 
 // PublicList GET /public/tenants/:tenantId/reviews — ulasan + agregat rating.

@@ -3,12 +3,41 @@ import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../state/auth_controller.dart';
+import '../../models/point_event.dart';
+import '../../repositories/loyalty_repository.dart';
 
-/// Ringkasan loyalitas customer: tier saat ini, total poin, dan penjelasan
-/// tingkatan. Data poin/tier berasal dari [AuthController.customer] (global,
-/// lintas tenant). Riwayat poin per-transaksi belum ditampilkan di sini.
-class CustomerLoyaltyScreen extends StatelessWidget {
+/// Ringkasan loyalitas customer: tier saat ini, total poin, penjelasan
+/// tingkatan, dan riwayat poin lintas-tenant.
+class CustomerLoyaltyScreen extends StatefulWidget {
   const CustomerLoyaltyScreen({super.key});
+
+  @override
+  State<CustomerLoyaltyScreen> createState() => _CustomerLoyaltyScreenState();
+}
+
+class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
+  List<PointEvent> _history = [];
+  bool _loadingHistory = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final items = await context.read<LoyaltyRepository>().pointHistory();
+      if (!mounted) return;
+      setState(() {
+        _history = items;
+        _loadingHistory = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingHistory = false);
+    }
+  }
 
   static const _tiers = <_TierInfo>[
     _TierInfo('NEW', 'Baru', 'Pelanggan baru bergabung.', Color(0xFF8A93A8)),
@@ -82,6 +111,48 @@ class CustomerLoyaltyScreen extends StatelessWidget {
           const Text('Tingkatan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
           const SizedBox(height: 10),
           for (final t in _tiers) _tierRow(t, isActive: t.code == tierCode),
+          const SizedBox(height: 22),
+          const Text('Riwayat poin', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+          const SizedBox(height: 10),
+          if (_loadingHistory)
+            const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+          else if (_history.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+              child: const Text('Belum ada aktivitas poin.', style: TextStyle(fontSize: 13, color: BK.ink3)),
+            )
+          else
+            for (final e in _history) _historyRow(e),
+        ],
+      ),
+    );
+  }
+
+  Widget _historyRow(PointEvent e) {
+    final positive = e.points >= 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.description.isNotEmpty ? e.description : (e.tenantName.isNotEmpty ? e.tenantName : 'Aktivitas poin'),
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                const SizedBox(height: 2),
+                Text('${e.tenantName.isNotEmpty ? '${e.tenantName} · ' : ''}${e.createdAt.day}/${e.createdAt.month}/${e.createdAt.year}',
+                    style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text('${positive ? '+' : ''}${e.points}',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: positive ? BK.live : BK.crit)),
         ],
       ),
     );

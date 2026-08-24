@@ -35,6 +35,23 @@ class ReviewsRepository {
     return items.map((e) => PendingReview.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
 
+  /// Agregat rating banyak tenant sekaligus (untuk kartu discover).
+  /// Mengembalikan map tenantId → (average, count).
+  Future<Map<String, ({double average, int count})>> aggregates(List<String> tenantIds) async {
+    if (tenantIds.isEmpty) return {};
+    final res = await _api.get('/public/reviews/aggregates?ids=${tenantIds.join(',')}');
+    final map = (res is Map ? res['aggregates'] : null) as Map? ?? const {};
+    final out = <String, ({double average, int count})>{};
+    map.forEach((k, v) {
+      if (v is Map) {
+        final avg = (v['average'] is num) ? (v['average'] as num).toDouble() : 0.0;
+        final cnt = (v['count'] is num) ? (v['count'] as num).toInt() : 0;
+        out['$k'] = (average: avg, count: cnt);
+      }
+    });
+    return out;
+  }
+
   /// Ulasan saya untuk satu booking (null bila belum ada).
   Future<Review?> forBooking(String bookingId) async {
     final res = await _api.get('/user/me/bookings/$bookingId/review');

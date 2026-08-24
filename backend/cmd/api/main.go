@@ -194,6 +194,7 @@ func main() {
 	// Inbox customer di-notify saat pembayaran diterima / booking berubah status.
 	midtransSvc.SetCustomerNotifier(notificationSvc)
 	reservationSvc.SetCustomerNotifier(notificationSvc)
+	billingSvc.SetCustomerNotifier(notificationSvc)
 	realtimeHdl := platformrealtime.NewHandler(realtimeHub, accountRepo)
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 

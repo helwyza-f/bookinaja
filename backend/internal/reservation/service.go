@@ -1053,6 +1053,41 @@ func (s *Service) CancelForCustomer(ctx context.Context, bookingID, tenantID, cu
 	return s.GetDetailForCustomer(ctx, bookingID, detail.TenantID.String(), customerID)
 }
 
+// RescheduleForCustomer memindah jadwal booking oleh customer sendiri. Gate:
+// self-service pembatalan aktif (dipakai sbg izin ubah jadwal), status masih
+// pending/confirmed, dan belum lewat cutoff. Ketersediaan slot dicek klien via
+// endpoint availability sebelum submit.
+func (s *Service) RescheduleForCustomer(ctx context.Context, bookingID, tenantID, customerID string, newStart, newEnd time.Time, reason string) (*BookingDetail, error) {
+	detail, err := s.GetDetailForCustomer(ctx, bookingID, tenantID, customerID)
+	if err != nil {
+		return nil, err
+	}
+
+	policy, err := s.repo.GetCancellationPolicy(ctx, detail.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	if !policy.CustomerCancelEnabled {
+		return nil, errors.New("UBAH JADWAL MANDIRI TIDAK DIAKTIFKAN OLEH BISNIS")
+	}
+
+	status := strings.ToLower(strings.TrimSpace(detail.Status))
+	if status != "pending" && status != "confirmed" {
+		return nil, errors.New("BOOKING PADA STATUS INI TIDAK BISA DIJADWAL ULANG")
+	}
+	if policy.CutoffHours > 0 {
+		cutoff := detail.StartTime.Add(-time.Duration(policy.CutoffHours) * time.Hour)
+		if time.Now().UTC().After(cutoff) {
+			return nil, errors.New("SUDAH MELEWATI BATAS WAKTU UBAH JADWAL")
+		}
+	}
+
+	if err := s.Reschedule(ctx, bookingID, detail.TenantID.String(), newStart, newEnd, strings.TrimSpace(reason), ActorContext{Type: "customer", Name: detail.CustomerName}); err != nil {
+		return nil, err
+	}
+	return s.GetDetailForCustomer(ctx, bookingID, detail.TenantID.String(), customerID)
+}
+
 func (s *Service) CompleteForCustomer(ctx context.Context, bookingID, tenantID, customerID string) (*BookingDetail, error) {
 	detail, err := s.GetDetailForCustomer(ctx, bookingID, tenantID, customerID)
 	if err != nil {

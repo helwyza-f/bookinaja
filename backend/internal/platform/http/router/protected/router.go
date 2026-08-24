@@ -138,6 +138,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				user.GET("/me/reviews/pending", cfg.ReviewHandler.ListPending)
 				user.GET("/me/bookings/:id/review", cfg.ReviewHandler.GetForBooking)
 			}
+
+			// Riwayat poin loyalti (lintas-tenant).
+			user.GET("/me/points", cfg.CustomerHandler.GetMyPoints)
+			// Ubah jadwal booking oleh customer.
+			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
 		}
 
 		customerArea := protected.Group("/customer")
@@ -163,6 +168,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			customerArea.POST("/bookings/:id/orders", cfg.ReservationHandler.CustomerAddOrder)
 			customerArea.POST("/bookings/:id/addons", cfg.ReservationHandler.CustomerAddAddonItem)
 			customerArea.POST("/bookings/:id/cancel", cfg.ReservationHandler.CustomerCancel)
+			customerArea.POST("/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
 		}
 
 		adminArea := protected.Group("/")

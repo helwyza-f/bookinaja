@@ -31,6 +31,10 @@ class PushService {
 
   void bindApi(ApiClient api) => _api = api;
 
+  /// Callback opsional saat pesan push masuk (foreground) → dipakai untuk
+  /// menyegarkan badge notifikasi (realtime-ish). Di-set dari app root.
+  VoidCallback? onMessageReceived;
+
   /// Inisialisasi Firebase + local notifications + listener. Aman dipanggil
   /// sekali di main(); gagal → no-op.
   Future<void> init() async {
@@ -111,6 +115,7 @@ class PushService {
   }
 
   void _showForeground(RemoteMessage m) {
+    onMessageReceived?.call(); // segarkan badge notifikasi
     final n = m.notification;
     if (n == null) return;
     _local.show(

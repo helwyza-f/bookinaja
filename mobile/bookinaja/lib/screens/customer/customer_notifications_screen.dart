@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../theme.dart';
 import '../../models/app_notification.dart';
 import '../../repositories/notifications_repository.dart';
+import '../../state/notifications_controller.dart';
 import 'customer_booking_detail_screen.dart';
 
 /// Inbox notifikasi in-app customer. Menampilkan riwayat notifikasi, menandai
@@ -39,6 +40,7 @@ class _CustomerNotificationsScreenState extends State<CustomerNotificationsScree
         _items = res.items;
         _loading = false;
       });
+      context.read<NotificationsController>().setUnread(res.unread);
     } catch (e) {
       if (!mounted) return;
       setState(() {

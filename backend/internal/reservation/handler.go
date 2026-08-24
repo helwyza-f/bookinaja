@@ -582,6 +582,39 @@ func (h *Handler) CustomerCancel(c *gin.Context) {
 	c.JSON(http.StatusOK, booking)
 }
 
+// CustomerReschedule memindah jadwal booking oleh customer sendiri.
+func (h *Handler) CustomerReschedule(c *gin.Context) {
+	bookingID := c.Param("id")
+	tenantID := optionalTenantID(c)
+	customerIDValue, exists := c.Get("customerID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	customerID, ok := customerIDValue.(string)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+
+	var req struct {
+		StartTime time.Time `json:"start_time" binding:"required"`
+		EndTime   time.Time `json:"end_time" binding:"required"`
+		Reason    string    `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Jadwal baru tidak valid"})
+		return
+	}
+
+	booking, err := h.service.RescheduleForCustomer(c.Request.Context(), bookingID, tenantID, customerID, req.StartTime, req.EndTime, req.Reason)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, booking)
+}
+
 func (h *Handler) CustomerCompleteSession(c *gin.Context) {
 	bookingID := c.Param("id")
 	tenantID := optionalTenantID(c)

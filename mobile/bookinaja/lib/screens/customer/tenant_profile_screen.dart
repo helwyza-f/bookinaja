@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -53,6 +54,15 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   void _reload() => setState(() {
     _future = context.read<DiscoveryRepository>().tenantProfile(widget.slug);
   });
+
+  /// Bagikan tenant: salin tautan publik ke clipboard (tanpa plugin share).
+  Future<void> _shareTenant(TenantProfile p) async {
+    final link = 'https://bookinaja.com/${p.slug}';
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) {
+      BkToast.success(context, 'Tautan disalin', subtitle: link);
+    }
+  }
 
   Future<void> _jumpTo(GlobalKey key) async {
     final ctx = key.currentContext;
@@ -132,6 +142,18 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             shape: BoxShape.circle,
                           ),
                           child: FavoriteHeart(tenantId: p.id),
+                        ),
+                        Container(
+                          margin: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.30),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Icons.share_outlined),
+                            tooltip: 'Bagikan',
+                            onPressed: () => _shareTenant(p),
+                          ),
                         ),
                       ],
                       flexibleSpace: FlexibleSpaceBar(

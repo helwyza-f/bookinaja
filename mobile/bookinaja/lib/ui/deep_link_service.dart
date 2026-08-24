@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../state/auth_controller.dart';
 import '../screens/kasir_order_detail.dart';
+import '../screens/customer/customer_booking_detail_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/reset_password_screen.dart';
 import 'nav_key.dart';
@@ -58,8 +59,12 @@ class DeepLinkService {
       }
     }
     final orderId = '${data['order_id'] ?? ''}'.trim();
-    if (orderId.isNotEmpty) handleUri(Uri.parse('bookinaja://order/$orderId'));
-    // booking_id: belum ada layar detail by-id → biarkan app ke layar aktif.
+    if (orderId.isNotEmpty) {
+      handleUri(Uri.parse('bookinaja://order/$orderId'));
+      return;
+    }
+    final bookingId = '${data['booking_id'] ?? ''}'.trim();
+    if (bookingId.isNotEmpty) handleUri(Uri.parse('bookinaja://booking/$bookingId'));
   }
 
   void handleUri(Uri uri) {
@@ -90,6 +95,13 @@ class DeepLinkService {
     final oi = segs.indexOf('order');
     if (oi >= 0 && oi + 1 < segs.length) {
       nav.push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: segs[oi + 1])));
+      return;
+    }
+
+    // Detail booking customer.
+    final bi = segs.indexOf('booking');
+    if (bi >= 0 && bi + 1 < segs.length) {
+      nav.push(MaterialPageRoute(builder: (_) => CustomerBookingDetailScreen(bookingId: segs[bi + 1])));
       return;
     }
   }

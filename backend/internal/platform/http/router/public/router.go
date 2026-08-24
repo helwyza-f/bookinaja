@@ -32,6 +32,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.GET("/promos/active", cfg.PromoHandler.PublicListActive)
 		if cfg.ReviewHandler != nil {
 			public.GET("/tenants/:tenantId/reviews", cfg.ReviewHandler.PublicList)
+			public.GET("/reviews/aggregates", cfg.ReviewHandler.PublicAggregates)
 		}
 		public.POST("/bookings/exchange", cfg.ReservationHandler.ExchangeAccessToken)
 		public.GET("/payment-methods", cfg.BillingHandler.ListTenantPaymentMethods)

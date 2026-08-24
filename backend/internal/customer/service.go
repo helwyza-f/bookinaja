@@ -1578,6 +1578,23 @@ func (s *Service) GetTransactionHistory(ctx context.Context, id, tenantID string
 	return s.repo.GetTransactionHistory(ctx, cID, tID, limit)
 }
 
+// GetMyPointActivity mengembalikan riwayat poin lintas-tenant untuk customer
+// yang sedang login (dipakai layar loyalty mobile).
+func (s *Service) GetMyPointActivity(ctx context.Context, customerID string, limit int) ([]CustomerPointEvent, error) {
+	cid, err := uuid.Parse(customerID)
+	if err != nil {
+		return nil, errors.New("ID pelanggan tidak valid")
+	}
+	events, err := s.repo.ListPointActivity(ctx, cid, nil, limit)
+	if err != nil {
+		return nil, err
+	}
+	if events == nil {
+		events = []CustomerPointEvent{}
+	}
+	return events, nil
+}
+
 func (s *Service) GetPointSummary(ctx context.Context, id, tenantID string, limit int) (*CustomerPointSummary, error) {
 	cID, err := uuid.Parse(id)
 	if err != nil {

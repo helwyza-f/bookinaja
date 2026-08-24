@@ -80,6 +80,37 @@ func (r *Repository) Aggregate(ctx context.Context, tenantID uuid.UUID) (Aggrega
 	return agg, err
 }
 
+// AggregateBatch mengembalikan agregat rating untuk beberapa tenant sekaligus
+// (untuk kartu discover). Key map = tenant_id string.
+func (r *Repository) AggregateBatch(ctx context.Context, tenantIDs []string) (map[string]Aggregate, error) {
+	out := map[string]Aggregate{}
+	if len(tenantIDs) == 0 {
+		return out, nil
+	}
+	q, args, err := sqlx.In(`
+		SELECT tenant_id::text AS tid, COALESCE(ROUND(AVG(rating)::numeric, 2), 0)::float8 AS average, COUNT(*) AS count
+		FROM tenant_reviews WHERE tenant_id IN (?)
+		GROUP BY tenant_id
+	`, tenantIDs)
+	if err != nil {
+		return out, err
+	}
+	rows, err := r.db.QueryxContext(ctx, r.db.Rebind(q), args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tid string
+		var agg Aggregate
+		if err := rows.Scan(&tid, &agg.Average, &agg.Count); err != nil {
+			return out, err
+		}
+		out[tid] = agg
+	}
+	return out, rows.Err()
+}
+
 func (r *Repository) ListMine(ctx context.Context, customerID uuid.UUID) ([]Review, error) {
 	var out []Review
 	err := r.db.SelectContext(ctx, &out, `

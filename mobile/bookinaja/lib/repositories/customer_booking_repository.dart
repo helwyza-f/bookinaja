@@ -52,6 +52,15 @@ class CustomerBookingRepository {
         body: {if (reason.isNotEmpty) 'reason': reason});
   }
 
+  /// POST /user/me/bookings/:id/reschedule → ubah jadwal (start/end UTC ISO).
+  Future<void> reschedule(String id, {required DateTime start, required DateTime end, String reason = ''}) async {
+    await _api.post('/user/me/bookings/$id/reschedule', body: {
+      'start_time': start.toUtc().toIso8601String(),
+      'end_time': end.toUtc().toIso8601String(),
+      if (reason.isNotEmpty) 'reason': reason,
+    });
+  }
+
   // --- Order (F&B / direct sale) ---
 
   /// GET /user/me/orders/:id → detail order milik customer.
