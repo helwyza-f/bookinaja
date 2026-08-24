@@ -1,4 +1,5 @@
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter/foundation.dart';
 import '../config.dart';
 
 /// Pembungkus Google Sign-In (paket v7, singleton + initialize/authenticate).
@@ -16,8 +17,12 @@ class GoogleAuthService {
   static Future<void> _ensureInit() async {
     if (_initialized) return;
     await GoogleSignIn.instance.initialize(
-      serverClientId: AppConfig.googleWebClientId.isEmpty ? null : AppConfig.googleWebClientId,
-      clientId: AppConfig.googleIosClientId.isEmpty ? null : AppConfig.googleIosClientId,
+      serverClientId: AppConfig.googleWebClientId.isEmpty
+          ? null
+          : AppConfig.googleWebClientId,
+      clientId: AppConfig.googleIosClientId.isEmpty
+          ? null
+          : AppConfig.googleIosClientId,
     );
     _initialized = true;
   }
@@ -30,11 +35,17 @@ class GoogleAuthService {
       throw Exception('Google Sign-In tidak didukung di platform ini.');
     }
     try {
-      final account = await GoogleSignIn.instance.authenticate(scopeHint: const ['email', 'profile']);
+      final account = await GoogleSignIn.instance.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
+      debugPrint('GoogleAuthService: account selected=${account.email}');
       final idToken = account.authentication.idToken;
       if (idToken == null || idToken.isEmpty) {
-        throw Exception('Google tidak mengirim idToken. Pastikan Web client ID (serverClientId) benar.');
+        throw Exception(
+          'Google tidak mengirim idToken. Pastikan Web client ID (serverClientId) benar.',
+        );
       }
+      debugPrint('GoogleAuthService: idToken received, len=${idToken.length}');
       return idToken;
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return null;

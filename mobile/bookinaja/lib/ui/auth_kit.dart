@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../theme.dart';
 import 'haptics.dart';
 import 'mascot.dart';
@@ -9,7 +10,9 @@ import 'mascot.dart';
 
 /// Regex email sederhana tapi masuk akal: ada local-part, `@`, domain bertitik.
 /// Cukup menolak input jelas invalid (`a@`, `abc`) tanpa over-strict.
-final RegExp _kEmailRe = RegExp(r'^[\w.!#$%&*+/=?^`{|}~-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$');
+final RegExp _kEmailRe = RegExp(
+  r'^[\w.!#$%&*+/=?^`{|}~-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$',
+);
 
 /// Validator email untuk Form auth. Kembalikan pesan error atau null bila valid.
 /// [required] menentukan apakah kosong dianggap error.
@@ -49,7 +52,11 @@ class BkAuthScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: showBack
-          ? AppBar(backgroundColor: BK.bg, elevation: 0, foregroundColor: BK.ink)
+          ? AppBar(
+              backgroundColor: BK.bg,
+              elevation: 0,
+              foregroundColor: BK.ink,
+            )
           : null,
       body: SafeArea(
         child: Center(
@@ -62,21 +69,30 @@ class BkAuthScaffold extends StatelessWidget {
                 children: [
                   _AnimatedMascotHeader(pose: pose, size: mascotSize),
                   const SizedBox(height: 18),
-                  Text(title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: BK.ink)),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w900,
+                      color: BK.ink,
+                    ),
+                  ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 6),
-                    Text(subtitle!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13.5, color: BK.ink3, height: 1.4)),
+                    Text(
+                      subtitle!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: BK.ink3,
+                        height: 1.4,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 24),
                   ...fields,
-                  if (footer != null) ...[
-                    const SizedBox(height: 18),
-                    footer!,
-                  ],
+                  if (footer != null) ...[const SizedBox(height: 18), footer!],
                 ],
               ),
             ),
@@ -103,7 +119,10 @@ class _AnimatedMascotHeaderState extends State<_AnimatedMascotHeader>
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 620))..forward();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 620),
+    )..forward();
   }
 
   @override
@@ -119,17 +138,27 @@ class _AnimatedMascotHeaderState extends State<_AnimatedMascotHeader>
       child: SizedBox(
         width: widget.size + 28,
         height: widget.size + 28,
-        child: Stack(alignment: Alignment.center, children: [
-          Container(
-            width: widget.size + 28,
-            height: widget.size + 28,
-            decoration: BoxDecoration(color: BK.accent.withValues(alpha: .08), shape: BoxShape.circle),
-          ),
-          ScaleTransition(
-            scale: scale,
-            child: Mascot(pose: widget.pose, size: widget.size, tint: BK.accent),
-          ),
-        ]),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: widget.size + 28,
+              height: widget.size + 28,
+              decoration: BoxDecoration(
+                color: BK.accent.withValues(alpha: .08),
+                shape: BoxShape.circle,
+              ),
+            ),
+            ScaleTransition(
+              scale: scale,
+              child: Mascot(
+                pose: widget.pose,
+                size: widget.size,
+                tint: BK.accent,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -150,6 +179,7 @@ class BkAuthField extends StatefulWidget {
     this.textInputAction,
     this.onSubmitted,
     this.autofillHints,
+    this.helperText,
   });
 
   final TextEditingController controller;
@@ -162,6 +192,7 @@ class BkAuthField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final VoidCallback? onSubmitted;
   final List<String>? autofillHints;
+  final String? helperText;
 
   @override
   State<BkAuthField> createState() => _BkAuthFieldState();
@@ -184,25 +215,51 @@ class _BkAuthFieldState extends State<BkAuthField> {
       style: const TextStyle(fontSize: 14.5, color: BK.ink),
       decoration: InputDecoration(
         labelText: widget.label,
+        helperText: widget.helperText,
+        floatingLabelBehavior: FloatingLabelBehavior.auto,
+        floatingLabelStyle: const TextStyle(
+          color: BK.accent,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
+        ),
         prefixIcon: Icon(widget.icon, size: 20, color: BK.ink3),
         suffixIcon: widget.isPassword
             ? IconButton(
-                icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                    size: 20, color: BK.ink3),
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                  color: BK.ink3,
+                ),
                 onPressed: () => setState(() => _obscure = !_obscure),
-                tooltip: _obscure ? 'Tampilkan password' : 'Sembunyikan password',
+                tooltip: _obscure
+                    ? 'Tampilkan password'
+                    : 'Sembunyikan password',
               )
             : null,
         filled: true,
         fillColor: BK.card,
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          borderSide: const BorderSide(color: BK.line),
+        ),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          borderSide: const BorderSide(color: BK.line),
+        ),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.4)),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          borderSide: const BorderSide(color: BK.accent, width: 1.4),
+        ),
         disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          borderSide: const BorderSide(color: BK.line),
+        ),
       ),
     );
   }
@@ -233,8 +290,18 @@ class BkAuthButton extends StatelessWidget {
     }
 
     final child = loading
-        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-        : Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15));
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
+            ),
+          )
+        : Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          );
 
     if (filled) {
       return SizedBox(
@@ -243,10 +310,14 @@ class BkAuthButton extends StatelessWidget {
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: BK.accent,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
           onPressed: (loading || onPressed == null) ? null : handle,
-          icon: (icon != null && !loading) ? Icon(icon, size: 20) : const SizedBox.shrink(),
+          icon: (icon != null && !loading)
+              ? Icon(icon, size: 20)
+              : const SizedBox.shrink(),
           label: child,
         ),
       );
@@ -258,13 +329,28 @@ class BkAuthButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: BK.ink,
           side: const BorderSide(color: BK.line),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
         onPressed: (loading || onPressed == null) ? null : handle,
-        icon: (icon != null && !loading) ? Icon(icon, size: 20) : const SizedBox.shrink(),
+        icon: (icon != null && !loading)
+            ? Icon(icon, size: 20)
+            : const SizedBox.shrink(),
         label: loading
-            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-            : Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(
+                label,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: BK.ink,
+                ),
+              ),
       ),
     );
   }
@@ -277,68 +363,130 @@ class BkAuthDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      const Expanded(child: Divider(color: BK.line)),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Text(label, style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600)),
-      ),
-      const Expanded(child: Divider(color: BK.line)),
-    ]);
+    return Row(
+      children: [
+        const Expanded(child: Divider(color: BK.line)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: BK.ink3,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const Expanded(child: Divider(color: BK.line)),
+      ],
+    );
   }
 }
 
 /// Tombol "Lanjut dengan Google" — putih, border, ikon G. Tampil hanya bila
 /// Google Sign-In dikonfigurasi (dicek pemanggil via AppConfig.googleEnabled).
-class BkGoogleButton extends StatelessWidget {
-  const BkGoogleButton({super.key, required this.onPressed, this.loading = false, this.label = 'Lanjut dengan Google'});
+class BkGoogleButton extends StatefulWidget {
+  const BkGoogleButton({
+    super.key,
+    required this.onPressed,
+    this.loading = false,
+    this.label = 'Sign in with Google',
+  });
   final VoidCallback? onPressed;
   final bool loading;
   final String label;
 
   @override
+  State<BkGoogleButton> createState() => _BkGoogleButtonState();
+}
+
+class _BkGoogleButtonState extends State<BkGoogleButton> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    const assetPath = 'assets/branding/google-icon-logo-svgrepo-com.svg';
     return SizedBox(
       width: double.infinity,
       height: 52,
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          backgroundColor: BK.card,
-          side: const BorderSide(color: BK.line),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        onPressed: (loading || onPressed == null)
-            ? null
-            : () {
-                BkHaptic.selection();
-                onPressed!();
-              },
-        child: loading
-            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-            : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                // Logo Google resmi (assets/branding/google_g.png). Fallback ke
-                // badge "G" bila aset belum ada. Unduh logo resmi di:
-                // developers.google.com/identity/branding-guidelines
-                Image.asset(
-                  'assets/branding/google_g.png',
-                  width: 20,
-                  height: 20,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
+      child: Semantics(
+        button: true,
+        label: widget.label,
+        enabled: !widget.loading && widget.onPressed != null,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTapDown: (_) {
+              if (!widget.loading && widget.onPressed != null) {
+                setState(() => _pressed = true);
+              }
+            },
+            onTapCancel: () {
+              if (_pressed) setState(() => _pressed = false);
+            },
+            onTap: (widget.loading || widget.onPressed == null)
+                ? null
+                : () async {
+                    setState(() => _pressed = false);
+                    BkHaptic.selection();
+                    widget.onPressed!();
+                  },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      color: Colors.white,
+                      color: BK.card,
                       border: Border.all(color: BK.line),
                     ),
-                    child: const Text('G',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF4285F4))),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
-              ]),
+                  AnimatedSlide(
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    offset: _pressed ? const Offset(0, 0.02) : Offset.zero,
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SvgPicture.asset(
+                            assetPath,
+                            width: 18,
+                            height: 18,
+                            fit: BoxFit.contain,
+                            semanticsLabel: 'Google',
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            widget.label,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              color: BK.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (widget.loading)
+                    Container(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      child: const Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -363,38 +511,100 @@ class BkAuthSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget seg(String label, IconData icon, bool selected, VoidCallback onTap) => Expanded(
-          child: GestureDetector(
-            onTap: () {
-              BkHaptic.selection();
-              onTap();
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(
-                color: selected ? BK.card : Colors.transparent,
-                borderRadius: BorderRadius.circular(11),
-                boxShadow: selected ? BK.elev1 : null,
-              ),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(icon, size: 17, color: selected ? BK.accent : BK.ink3),
-                const SizedBox(width: 7),
-                Text(label,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 13.5, color: selected ? BK.ink : BK.ink3)),
-              ]),
-            ),
-          ),
-        );
-
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        seg(leftLabel, leftIcon, !rightSelected, () => onChanged(false)),
-        seg(rightLabel, rightIcon, rightSelected, () => onChanged(true)),
-      ]),
+      decoration: BoxDecoration(
+        color: BK.card2,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: rightSelected
+                ? Alignment.centerRight
+                : Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              child: Container(
+                height: 42,
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: BK.elev1,
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: _SegmentHit(
+                  label: leftLabel,
+                  icon: leftIcon,
+                  selected: !rightSelected,
+                  onTap: () => onChanged(false),
+                ),
+              ),
+              Expanded(
+                child: _SegmentHit(
+                  label: rightLabel,
+                  icon: rightIcon,
+                  selected: rightSelected,
+                  onTap: () => onChanged(true),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentHit extends StatelessWidget {
+  const _SegmentHit({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        BkHaptic.selection();
+        onTap();
+      },
+      child: SizedBox(
+        height: 42,
+        child: Center(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17, color: selected ? BK.accent : BK.ink3),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  color: selected ? BK.ink : BK.ink3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "39127355505-6aljog9080vvr5sfvo5luhv2ctjl06gb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.bookinaja.app",
+            "certificate_hash": "5cc379ee854b3ebba609c30b8dc1cc3c297be830"
+          }
+        },
+        {
           "client_id": "39127355505-mac0ketoh0a8t72d1v7lg9fkov4iined.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

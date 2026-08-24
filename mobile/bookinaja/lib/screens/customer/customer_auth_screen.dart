@@ -129,7 +129,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
           rightSelected: _emailMode,
           onChanged: (v) => setState(() => _emailMode = v),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         _animatedForm(submitting),
         if (AppConfig.googleEnabled) ...[
           const SizedBox(height: 16),
@@ -162,41 +162,40 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   /// Transisi halus antar mode WhatsApp/Email: slide (arah ikut pilihan) + fade,
   /// tinggi dianimasikan supaya tak "ngeblink" saat berganti.
   Widget _animatedForm(bool submitting) {
-    return ClipRect(
-      child: AnimatedSize(
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 260),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeIn,
-          // Child aktif ditaruh paling atas (menutupi yang keluar).
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.topCenter,
-            children: [...previous, ?current],
-          ),
-          transitionBuilder: (child, anim) {
-            final incoming = child.key == ValueKey(_emailMode);
-            if (!incoming) {
-              // Yang keluar cukup memudar cepat di belakang (tak ikut menggeser).
-              return FadeTransition(opacity: anim, child: child);
-            }
-            // Yang masuk: slide dari arah sesuai pilihan, dgn background opaque
-            // supaya menutupi form lama → tak "ngeblink".
-            final begin = Offset(_emailMode ? 0.18 : -0.18, 0);
-            return SlideTransition(
-              position: Tween<Offset>(begin: begin, end: Offset.zero).animate(anim),
-              child: FadeTransition(opacity: anim, child: child),
-            );
-          },
-          child: ColoredBox(
-            key: ValueKey(_emailMode),
-            color: BK.bg,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _emailMode ? _emailForm(submitting) : _whatsappForm(submitting),
-            ),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeIn,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, if (current != null) current],
+        ),
+        transitionBuilder: (child, anim) {
+          final incoming = child.key == ValueKey(_emailMode);
+          final begin = Offset(_emailMode ? 0.18 : -0.18, 0);
+          if (!incoming) {
+            return FadeTransition(opacity: anim, child: child);
+          }
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: begin,
+              end: Offset.zero,
+            ).animate(anim),
+            child: FadeTransition(opacity: anim, child: child),
+          );
+        },
+        child: ColoredBox(
+          key: ValueKey(_emailMode),
+          color: BK.bg,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _emailMode
+                ? _emailForm(submitting)
+                : _whatsappForm(submitting),
           ),
         ),
       ),
@@ -458,9 +457,11 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
                       await context
                           .read<AuthController>()
                           .resendCustomerRegistrationOtp(_phone.text.trim());
-                      if (!mounted) return;
-                      // ignore: use_build_context_synchronously
-                      BkToast.success(context, 'Kode aktivasi sudah dikirim ulang');
+                      if (!context.mounted) return;
+                      BkToast.success(
+                        context,
+                        'Kode aktivasi sudah dikirim ulang',
+                      );
                     } catch (e) {
                       if (mounted) _err('Gagal kirim ulang kode', '$e');
                     } finally {
