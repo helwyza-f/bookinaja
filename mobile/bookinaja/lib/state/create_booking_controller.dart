@@ -4,6 +4,7 @@ import '../models/catalog.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
+import '../utils/slot_engine.dart';
 import 'async_value.dart';
 
 /// Status validasi nomor WA di form booking (mengikuti flow customer web).
@@ -110,11 +111,12 @@ class CreateBookingController extends ChangeNotifier {
   /// `past` = slot sudah lewat (dibedakan visual dari `busy`).
   List<({String label, bool available, bool past})> get slots {
     if (pkg == null || isInterday) return const [];
-    final step = unitMinutes;
+    final window = unitMinutes; // durasi 1 unit = window overlap
+    final startStep = slotStartStep(unitMinutes); // jam-mulai per jam utk paket >1 jam
     final out = <({String label, bool available, bool past})>[];
     final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
-    for (int s = _openMin; s + step <= _closeMin; s += step) {
-      final end = s + step;
+    for (int s = _openMin; s + window <= _closeMin; s += startStep) {
+      final end = s + window;
       final overlaps = _busy.any((b) => s < b.endMin && end > b.startMin);
       final past = isToday && s < nowMin;
       out.add((label: _fmt(s), available: !overlaps && !past, past: past));

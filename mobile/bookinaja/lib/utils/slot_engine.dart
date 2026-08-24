@@ -33,22 +33,37 @@ class DaySlot {
   return (open: open, close: close);
 }
 
-/// Bangun daftar slot (per 1 unit) untuk satu hari.
+/// Granularitas jam mulai (menit antar-slot) — TIDAK sama dengan durasi paket.
+/// Paket berdurasi >1 jam tetap boleh mulai per jam (mis. 3 jam bisa mulai
+/// 09:00/10:00/11:00…), bukan hanya kelipatan durasinya. Paket <1 jam memakai
+/// durasinya sendiri sebagai granularitas.
+int slotStartStep(int unitMinutes) {
+  final u = unitMinutes > 0 ? unitMinutes : 60;
+  return u <= 60 ? u : 60;
+}
+
+/// Bangun daftar slot mulai untuk satu hari.
+/// [stepMin] = durasi 1 unit paket (window yang dicek overlap-nya, dan minimal
+/// yang harus muat sebelum jam tutup). [startStepMin] = jarak antar jam-mulai
+/// (default: [slotStartStep]). Slot tersedia bila window [s, s+stepMin) muat &
+/// tidak menabrak busy.
 List<DaySlot> buildDaySlots({
   required int openMin,
   required int closeMin,
   required int stepMin,
   required DateTime date,
   required List<BusySlot> busy,
+  int? startStepMin,
   DateTime? now,
 }) {
-  final step = stepMin > 0 ? stepMin : 60;
+  final window = stepMin > 0 ? stepMin : 60;
+  final startStep = (startStepMin != null && startStepMin > 0) ? startStepMin : slotStartStep(window);
   final n = now ?? DateTime.now();
   final isToday = date.year == n.year && date.month == n.month && date.day == n.day;
   final nowMin = n.hour * 60 + n.minute;
   final out = <DaySlot>[];
-  for (var s = openMin; s + step <= closeMin; s += step) {
-    final end = s + step;
+  for (var s = openMin; s + window <= closeMin; s += startStep) {
+    final end = s + window;
     final overlaps = busy.any((b) => s < b.endMin && end > b.startMin);
     final past = isToday && s < nowMin;
     out.add(DaySlot(
