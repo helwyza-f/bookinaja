@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/admin_resource.dart';
@@ -8,6 +7,7 @@ import '../state/resource_admin_controller.dart';
 import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
+import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import 'resource_detail_screen.dart';
 
@@ -110,7 +110,7 @@ class _View extends StatelessWidget {
   }
 
   Future<void> _toggle(BuildContext context, ResourcesController c, ResourceListItem item) async {
-    HapticFeedback.selectionClick();
+    BkHaptic.selection();
     final ok = await c.toggleStatus(item);
     if (!context.mounted) return;
     if (!ok) BkToast.error(context, c.error ?? 'Gagal mengubah status');

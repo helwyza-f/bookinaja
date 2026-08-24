@@ -4,6 +4,7 @@ import '../models/menu_item.dart';
 import '../models/pos_order.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
+import '../ui/haptics.dart';
 import '../repositories/pos_repository.dart';
 import 'async_value.dart';
 
@@ -106,6 +107,7 @@ class PosController extends ChangeNotifier {
   }
 
   void add(MenuItem item) {
+    BkHaptic.selection();
     _discardPendingOrder();
     _cart.update(item.id, (l) {
       l.qty++;
@@ -117,6 +119,7 @@ class PosController extends ChangeNotifier {
   void remove(MenuItem item) {
     final line = _cart[item.id];
     if (line == null) return;
+    BkHaptic.selection();
     _discardPendingOrder();
     if (line.qty <= 1) {
       _cart.remove(item.id);

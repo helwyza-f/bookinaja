@@ -11,6 +11,7 @@ import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
 import 'promo_settings_screen.dart';
 import 'receipt_settings_screen.dart';
+import 'feedback_settings_screen.dart';
 
 /// Pengaturan lanjutan tenant — config sekali-atur (mode aplikasi, pembayaran,
 /// nota, kebijakan booking, promo). Item akun yang sering disentuh (Langganan,
@@ -40,6 +41,11 @@ class SettingsHubScreen extends StatelessWidget {
               'Booking, kasir, atau keduanya', () {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const AppModeSettingsScreen()));
+          }),
+          _tile(context, Icons.notifications_active_outlined, 'Umpan balik & suara',
+              'Getar (haptic) & suara efek', () {
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const FeedbackSettingsScreen()));
           }),
           const SizedBox(height: 18),
 

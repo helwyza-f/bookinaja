@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +9,7 @@ import '../state/fnb_menu_controller.dart';
 import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
+import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../utils/fnb_category.dart';
 
@@ -199,7 +199,7 @@ class _View extends StatelessWidget {
   }
 
   Future<void> _toggle(BuildContext context, FnbMenuController c, FnbItem item) async {
-    HapticFeedback.selectionClick();
+    BkHaptic.selection();
     final ok = await c.toggleAvailability(item);
     if (!context.mounted) return;
     if (!ok) BkToast.error(context, c.error ?? 'Gagal mengubah status');

@@ -7,6 +7,7 @@ import '../state/bookings_controller.dart';
 import '../ui/responsive.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/responsive_cards.dart';
+import '../ui/mascot.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
@@ -149,7 +150,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             data: (_) {
               final list = ctrl.filtered;
               if (list.isEmpty) {
-                return const StateView(icon: Icons.event_busy, color: BK.ink3, title: 'Tidak ada booking', hint: 'Belum ada booking di filter ini.');
+                return const StateView(icon: Icons.event_busy, mascot: MascotPose.empty, color: BK.ink3, title: 'Tidak ada booking', hint: 'Belum ada booking di filter ini.');
               }
               return RefreshIndicator(
                 onRefresh: ctrl.load,

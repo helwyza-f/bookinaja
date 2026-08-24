@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ui/mascot.dart';
+
 /// Bookinaja design tokens — sinyal, bukan dekorasi.
 class BK {
   static const accent = Color(0xFF2F6BFF);
@@ -153,6 +155,9 @@ class StateView extends StatelessWidget {
   final String? hint;
   final Color color;
   final Widget? action;
+  /// Bila diisi, maskot menggantikan badge ikon (fallback ikon otomatis bila
+  /// aset belum ada). Empty/error state jadi lebih hidup.
+  final MascotPose? mascot;
   const StateView({
     super.key,
     required this.icon,
@@ -160,6 +165,7 @@ class StateView extends StatelessWidget {
     this.hint,
     this.color = BK.accent,
     this.action,
+    this.mascot,
   });
 
   @override
@@ -168,11 +174,14 @@ class StateView extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(28),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 56, height: 56,
-            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(16)),
-            child: Icon(icon, color: color),
-          ),
+          if (mascot != null)
+            Mascot(pose: mascot!, size: 104, tint: color)
+          else
+            Container(
+              width: 56, height: 56,
+              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(16)),
+              child: Icon(icon, color: color),
+            ),
           const SizedBox(height: 14),
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
           if (hint != null) ...[
