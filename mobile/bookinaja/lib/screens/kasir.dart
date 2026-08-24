@@ -17,7 +17,7 @@ import '../widgets/adaptive_page.dart';
 /// agar item pertama tak tertutup header yang mengambang.
 const double _kHeaderHeight = 112;
 
-class KasirScreen extends StatefulWidget {
+class KasirScreen extends StatefulWidget with FullWidthPage {
   const KasirScreen({super.key});
   @override
   State<KasirScreen> createState() => _KasirScreenState();

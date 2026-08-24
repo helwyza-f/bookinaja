@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
 
+/// Penanda: halaman yang MINTA lebar penuh di tablet (tak di-cap AdaptivePage).
+/// Mis. Kasir/POS yang butuh katalog selebar mungkin. Pasang di widget layar:
+/// `class KasirScreen extends StatefulWidget with FullWidthPage`.
+mixin FullWidthPage {}
+
 /// Membungkus halaman fullscreen (route yang di-push) supaya di tablet/landscape
 /// kontennya di-center & dibatasi lebar — bukan melar penuh ke tepi. Di HP
 /// tak berpengaruh (lebar layar < batas). Area sisi (gutter) diberi warna bg
@@ -14,7 +19,8 @@ class AdaptivePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.isTablet) return child;
+    // HP, atau halaman yang minta full-width → tak dibatasi.
+    if (!context.isTablet || child is FullWidthPage) return child;
     // Row(stretch) + Spacer supaya halaman dapat lebar dibatasi TAPI tinggi
     // tetap penuh (tight). Hindari Align/Center yang melonggarkan tinggi →
     // Scaffold detail bisa error "unbounded height".
