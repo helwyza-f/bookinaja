@@ -5,8 +5,7 @@
       "namespace": "android_app",
       "package_name": "id.bookinaja.app",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_RELEASE_SHA256_FINGERPRINT",
-        "REPLACE_WITH_UPLOAD_KEY_SHA256_IF_USING_PLAY_APP_SIGNING"
+        "B1:11:71:0D:0E:8C:8A:87:50:D4:77:3E:89:82:9C:81:BE:3B:76:B6:12:01:D5:57:2D:A2:4B:AA:9D:41:67:95"
       ]
     }
   }
