@@ -6,6 +6,7 @@ import '../state/pos_controller.dart';
 import '../theme.dart';
 import 'kasir_order_detail.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 class KasirHistoryScreen extends StatefulWidget {
   const KasirHistoryScreen({super.key});
@@ -100,9 +101,7 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
                   borderRadius: BorderRadius.circular(20),
                   onTap: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => KasirOrderDetailScreen(orderId: o.id),
-                      ),
+                      adaptiveRoute(KasirOrderDetailScreen(orderId: o.id),),
                     );
                   },
                   child: Container(

@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import 'payment_gateway_settings.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Layar admin: kelola metode pembayaran tenant. Dikelompokkan per jenis
 /// (tunai / transfer manual / online) dengan status yang jelas. Metode manual
@@ -232,7 +233,7 @@ class _View extends StatelessWidget {
       child: GestureDetector(
         onTap: () async {
           await Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PaymentGatewaySettingsScreen()));
+              adaptiveRoute(const PaymentGatewaySettingsScreen()));
           await c.refreshGateway();
         },
         child: Container(
@@ -510,7 +511,7 @@ class _MethodCardState extends State<_MethodCard> {
     return GestureDetector(
       onTap: () async {
         await Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const PaymentGatewaySettingsScreen()));
+            .push(adaptiveRoute(const PaymentGatewaySettingsScreen()));
         if (!mounted) return;
         // Perbarui status gateway agar metode ter-unlock bila baru di-setup.
         await context.read<PaymentMethodsController>().refreshGateway();

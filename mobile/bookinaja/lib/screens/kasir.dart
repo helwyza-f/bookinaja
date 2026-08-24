@@ -11,6 +11,7 @@ import '../models/menu_item.dart';
 import '../state/pos_controller.dart';
 import 'kasir_open_orders.dart';
 import 'pos_payment_sheet.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Perkiraan tinggi header (search + chip) — dipakai sebagai padding atas grid
 /// agar item pertama tak tertutup header yang mengambang.
@@ -267,9 +268,7 @@ class _KasirScreenState extends State<KasirScreen> {
 
   Future<void> _openOpenOrders(BuildContext context) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const KasirOpenOrdersScreen(),
-      ),
+      adaptiveRoute(const KasirOpenOrdersScreen(),),
     );
   }
 }

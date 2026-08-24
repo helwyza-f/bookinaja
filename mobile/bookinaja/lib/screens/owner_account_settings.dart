@@ -7,6 +7,7 @@ import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Akun Owner — identitas, keamanan (password), akun terhubung, & hapus akun.
 /// Endpoint owner-only: /admin/account, /admin/account/password/*.
@@ -68,9 +69,7 @@ class _View extends StatelessWidget {
           title: account.hasPassword ? 'Ubah password' : 'Buat password',
           subtitle: account.hasPassword ? 'Ganti kata sandi akunmu' : 'Amankan akun dengan kata sandi',
           onTap: () async {
-            final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
-              builder: (_) => _ChangePasswordScreen(controller: c, hasPassword: account.hasPassword),
-            ));
+            final ok = await Navigator.of(context).push<bool>(adaptiveRoute(_ChangePasswordScreen(controller: c, hasPassword: account.hasPassword),));
             if (ok == true && context.mounted) BkToast.success(context, 'Password diperbarui');
           },
         ),
@@ -82,9 +81,7 @@ class _View extends StatelessWidget {
         const SizedBox(height: 28),
 
         _DangerZone(
-          onDelete: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => _DeleteAccountScreen(controller: c, hasPassword: account.hasPassword),
-          )),
+          onDelete: () => Navigator.of(context).push(adaptiveRoute(_DeleteAccountScreen(controller: c, hasPassword: account.hasPassword),)),
         ),
       ],
     );

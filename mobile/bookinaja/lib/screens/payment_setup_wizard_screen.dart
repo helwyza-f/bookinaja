@@ -7,6 +7,7 @@ import '../state/async_value.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_methods_settings.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Payment setup wizard — progress tracking untuk konfigurasi payment.
 /// Endpoint: GET /admin/payment-setup/status
@@ -61,7 +62,7 @@ class _View extends StatelessWidget {
     final ready = status.isReady;
 
     Future<void> openThenReload(Widget screen) async {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+      await Navigator.of(context).push(adaptiveRoute(screen));
       await c.load(); // auto-refresh progres begitu balik dari layar setting
     }
 

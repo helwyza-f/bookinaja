@@ -451,9 +451,23 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(m.label,
-                  style: TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
+              Row(children: [
+                Flexible(
+                  child: Text(m.label,
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
+                ),
+                if (m.value == 'booking_pos') ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: BK.live, borderRadius: BorderRadius.circular(6)),
+                    child: const Text('Direkomendasikan',
+                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: .2)),
+                  ),
+                ],
+              ]),
               const SizedBox(height: 2),
               Text(m.desc, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
             ]),

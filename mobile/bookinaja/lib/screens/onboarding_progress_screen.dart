@@ -15,6 +15,7 @@ import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
 import 'resources_screen.dart';
 import 'fnb_menu_screen.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Setup Bisnis — gerbang menuju "tayang". Menampilkan langkah wajib/opsional
 /// (actionable: tap membuka layar terkait), lalu tombol Terbitkan begitu semua
@@ -69,7 +70,7 @@ class _View extends StatelessWidget {
 
     Future<void> openThenReload(Widget? screen) async {
       if (screen == null) return;
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+      await Navigator.of(context).push(adaptiveRoute(screen));
       await c.load();
     }
 

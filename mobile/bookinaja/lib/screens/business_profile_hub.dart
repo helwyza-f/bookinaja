@@ -12,6 +12,7 @@ import 'business_identity_screen.dart';
 import 'business_landing_screen.dart';
 import 'business_theme_screen.dart';
 import 'landing_preview_screen.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Hub Profil Bisnis — pintu ke pengaturan presence tenant, disusun per *intent*
 /// (bukan meniru section web). Di atas ada preview landing/booking site langsung.
@@ -100,7 +101,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             title: 'Identitas & kontak',
             sub: 'Nama, slogan, kontak, jam, fitur, tombol booking',
             onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BusinessIdentityScreen())),
+                adaptiveRoute(const BusinessIdentityScreen())),
           ),
           _tile(
             context,
@@ -116,7 +117,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             title: 'Tema',
             sub: 'Preset, warna aksen, sudut tampilan',
             onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BusinessThemeScreen())),
+                adaptiveRoute(const BusinessThemeScreen())),
           ),
           _tile(
             context,
@@ -124,7 +125,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             title: 'Halaman landing',
             sub: 'Susun & atur section booking site',
             onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BusinessLandingScreen())),
+                adaptiveRoute(const BusinessLandingScreen())),
           ),
           // TODO: aktifkan (buang soon + wire ke BusinessDiscoveryScreen) begitu
           // feed Explore Bookinaja sudah berjalan. Layar sudah siap.

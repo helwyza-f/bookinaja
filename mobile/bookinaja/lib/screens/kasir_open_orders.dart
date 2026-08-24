@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'kasir_history.dart';
 import 'kasir_order_detail.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Daftar pesanan terbuka (bon berjalan) — dine-in / self-order yang belum
 /// ditutup. Ketuk untuk membuka detail & aksinya (tambah item, bayar & tutup).
@@ -49,7 +50,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
         actions: [
           TextButton.icon(
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const KasirHistoryScreen()),
+              adaptiveRoute(const KasirHistoryScreen()),
             ),
             style: TextButton.styleFrom(foregroundColor: BK.accent),
             icon: const Icon(Icons.history_rounded, size: 18),
@@ -117,7 +118,7 @@ class _OpenOrderCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(BK.radius),
       onTap: () async {
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: order.id)),
+          adaptiveRoute(KasirOrderDetailScreen(orderId: order.id)),
         );
         onChanged(); // segarkan daftar setelah aksi di detail
       },

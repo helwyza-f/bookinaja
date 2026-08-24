@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import 'promo_form_screen.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Daftar promo/voucher tenant. Cari, filter status, aktif/nonaktif cepat,
 /// ketuk untuk edit, atau buat baru.
@@ -82,7 +83,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
 
   Future<void> _openForm([Promo? p]) async {
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => PromoFormScreen(promoId: p?.id)),
+      adaptiveRoute(PromoFormScreen(promoId: p?.id)),
     );
     if (changed == true) _load();
   }

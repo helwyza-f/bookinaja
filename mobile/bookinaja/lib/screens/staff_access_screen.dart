@@ -7,6 +7,7 @@ import '../state/auth_controller.dart';
 import '../state/staff_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Staff & akses — kelola anggota tim dan peran (kumpulan izin). Desain native
 /// mobile: satu layar dengan dua segmen (Tim / Peran), FAB kontekstual, form
@@ -230,15 +231,11 @@ class _StaffViewState extends State<_StaffView> {
 
   // ── Navigasi ke form (dengan meneruskan controller lewat provider.value) ────
   void _openStaffForm(BuildContext context, StaffController c, StaffMember? s) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ChangeNotifierProvider.value(value: c, child: _StaffFormScreen(existing: s)),
-    ));
+    Navigator.of(context).push(adaptiveRoute(ChangeNotifierProvider.value(value: c, child: _StaffFormScreen(existing: s)),));
   }
 
   void _openRoleEditor(BuildContext context, StaffController c, StaffRole? r) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ChangeNotifierProvider.value(value: c, child: _RoleEditorScreen(existing: r)),
-    ));
+    Navigator.of(context).push(adaptiveRoute(ChangeNotifierProvider.value(value: c, child: _RoleEditorScreen(existing: r)),));
   }
 
   // ── State helpers ────────────────────────────────────────────────────────────

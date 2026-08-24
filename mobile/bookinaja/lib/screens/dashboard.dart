@@ -24,6 +24,7 @@ import 'expenses_screen.dart';
 import 'subscription_screen.dart';
 import 'onboarding_progress_screen.dart';
 import '../repositories/settings_repository.dart';
+import '../widgets/adaptive_page.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -233,7 +234,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
       padding: const EdgeInsets.only(bottom: 18),
       child: GestureDetector(
         onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OnboardingProgressScreen()));
+          await Navigator.of(context).push(adaptiveRoute(const OnboardingProgressScreen()));
           _load(); // refresh saat kembali (mungkin sudah terbit / selesai)
         },
         child: BKCard(
@@ -296,7 +297,7 @@ class _Header extends StatelessWidget {
         ] else if (auth.isOwner && auth.trialDaysLeft != null && auth.trialDaysLeft! <= 7) ...[
           GestureDetector(
             onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SubscriptionScreen())),
+                adaptiveRoute(const SubscriptionScreen())),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
               decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(20)),
@@ -737,7 +738,7 @@ Widget _statusPill(BookingStatus status) {
   );
 }
 
-void _go(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => page));
+void _go(BuildContext c, Widget page) => Navigator.of(c).push(adaptiveRoute(page));
 
 /// Sisipkan jarak 9px antar quick action (masing-masing Expanded).
 List<Widget> _withGaps(List<Widget> items) {

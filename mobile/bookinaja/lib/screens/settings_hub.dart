@@ -12,6 +12,7 @@ import 'payment_setup_wizard_screen.dart';
 import 'promo_settings_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'feedback_settings_screen.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Pengaturan lanjutan tenant — config sekali-atur (mode aplikasi, pembayaran,
 /// nota, kebijakan booking, promo). Item akun yang sering disentuh (Langganan,
@@ -39,21 +40,18 @@ class SettingsHubScreen extends StatelessWidget {
           _section('APLIKASI'),
           _tile(context, Icons.dashboard_customize_outlined, 'Mode Aplikasi',
               'Booking, kasir, atau keduanya', () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const AppModeSettingsScreen()));
+            Navigator.of(context).push(adaptiveRoute(const AppModeSettingsScreen()));
           }),
           _tile(context, Icons.notifications_active_outlined, 'Umpan balik & suara',
               'Getar (haptic) & suara efek', () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const FeedbackSettingsScreen()));
+            Navigator.of(context).push(adaptiveRoute(const FeedbackSettingsScreen()));
           }),
           const SizedBox(height: 18),
 
           _section('PEMBAYARAN'),
           _tile(context, Icons.checklist_rtl, 'Setup wizard',
               'Panduan setup pembayaran step-by-step', () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const PaymentSetupWizardScreen()));
+            Navigator.of(context).push(adaptiveRoute(const PaymentSetupWizardScreen()));
           }),
           _tile(context, Icons.account_balance_wallet_outlined, 'Metode pembayaran',
               'Transfer, e-wallet, QRIS, tunai', () {
@@ -62,13 +60,11 @@ class SettingsHubScreen extends StatelessWidget {
           }),
           _tile(context, Icons.vpn_key_outlined, 'Payment gateway',
               'Midtrans / Xendit otomatis', () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const PaymentGatewaySettingsScreen()));
+            Navigator.of(context).push(adaptiveRoute(const PaymentGatewaySettingsScreen()));
           }),
           _tile(context, Icons.receipt_long_outlined, 'Nota / struk',
               'Branding, template & printer', () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const ReceiptSettingsScreen()));
+            Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen()));
           }),
           const SizedBox(height: 18),
 
@@ -77,18 +73,15 @@ class SettingsHubScreen extends StatelessWidget {
             _section('BOOKING'),
             _tile(context, Icons.payments_outlined, 'Kebijakan DP',
                 'Jaminan pembayaran dimuka', () {
-              Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const BookingDpSettingsScreen()));
+              Navigator.of(context).push(adaptiveRoute(const BookingDpSettingsScreen()));
             }),
             _tile(context, Icons.event_busy_outlined, 'Kebijakan pembatalan',
                 'Cancel, cutoff, refund DP', () {
-              Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const CancellationSettingsScreen()));
+              Navigator.of(context).push(adaptiveRoute(const CancellationSettingsScreen()));
             }),
             _tile(context, Icons.local_offer_outlined, 'Promo & voucher',
                 'Diskon & kode promo', () {
-              Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const PromoSettingsScreen()));
+              Navigator.of(context).push(adaptiveRoute(const PromoSettingsScreen()));
             }),
             const SizedBox(height: 18),
           ],
