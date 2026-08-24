@@ -157,8 +157,12 @@ func (r *Repository) LinkGoogleAccount(ctx context.Context, accountID uuid.UUID,
 // ketersediaan alamat saat membuat workspace).
 func (r *Repository) SlugExists(ctx context.Context, slug string) (bool, error) {
 	var exists bool
+	// workspaces.slug adalah kolom UNIQUE (sumber bentrok saat create); tenants
+	// disertakan agar konsisten. Cek keduanya.
 	err := r.db.GetContext(ctx, &exists, `
 		SELECT EXISTS(
+			SELECT 1 FROM workspaces WHERE LOWER(TRIM(slug)) = $1
+			UNION ALL
 			SELECT 1 FROM tenants WHERE LOWER(TRIM(slug)) = $1
 		)
 	`, strings.ToLower(strings.TrimSpace(slug)))

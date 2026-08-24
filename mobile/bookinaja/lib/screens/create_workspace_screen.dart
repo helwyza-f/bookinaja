@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../state/auth_controller.dart';
+import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 
 /// Buat workspace baru — wizard 2 langkah:
@@ -185,11 +186,19 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       await context.read<AuthController>().createWorkspace(name, appMode: _mode, slug: _slugCtrl.text.trim());
       if (mounted) Navigator.of(context).pop(); // root beralih ke dashboard sendiri
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = '$e'.replaceFirst('Exception: ', '');
-        });
+      if (!mounted) return;
+      final msg = '$e'.replaceFirst('Exception: ', '');
+      setState(() => _busy = false);
+      // Error bisa terjadi saat user di step mode → tampilkan toast (kelihatan
+      // di step mana pun). Kalau soal alamat/slug, balik ke step 1 & re-check.
+      if (msg.toLowerCase().contains('slug') || msg.toLowerCase().contains('alamat')) {
+        BkToast.error(context, 'Alamat sudah dipakai', subtitle: 'Pilih alamat lain lalu lanjut lagi.');
+        _goTo(0);
+        _slugEdited = true;
+        _scheduleSlugCheck();
+      } else {
+        BkToast.error(context, 'Gagal membuat workspace', subtitle: msg);
+        setState(() => _error = msg);
       }
     }
   }
