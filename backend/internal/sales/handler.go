@@ -143,12 +143,9 @@ func (h *Handler) PublicCreate(c *gin.Context) {
 		return
 	}
 
-	tenantSlugVal, _ := c.Get("tenantSlug")
-	tenantSlug, _ := tenantSlugVal.(string)
+	// Portal customer ada di domain platform (route /user/*), jadi redirect ini
+	// platform-relative — tak perlu slug tenant.
 	redirectURL := "/user/verify?kind=order&next=payment&code=" + order.AccessToken.String()
-	if strings.TrimSpace(tenantSlug) != "" {
-		redirectURL = redirectURL
-	}
 
 	c.JSON(http.StatusCreated, gin.H{
 		"message":      "ORDER BERHASIL DIBUAT",

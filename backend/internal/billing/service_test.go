@@ -63,18 +63,18 @@ func expectTenantGateway(t *testing.T, mock sqlmock.Sqlmock, tenantID uuid.UUID)
 	t.Setenv("PAYMENT_SECRET_KEY", testGatewayKeyB64)
 	cols := []string{
 		"id", "tenant_id", "provider", "environment", "server_key_enc", "client_key",
-		"callback_secret_enc", "status", "last_error", "verified_at", "created_at", "updated_at",
+		"callback_secret_enc", "status", "last_error", "verified_at", "is_active", "created_at", "updated_at",
 	}
 	mock.ExpectQuery(regexp.QuoteMeta(`
 		SELECT id, tenant_id, provider, environment, server_key_enc, client_key,
-			callback_secret_enc, status, last_error, verified_at, created_at, updated_at
+			callback_secret_enc, status, last_error, verified_at, is_active, created_at, updated_at
 		FROM tenant_payment_gateways
-		WHERE tenant_id = $1
+		WHERE tenant_id = $1 AND is_active = true
 		LIMIT 1`)).
 		WithArgs(tenantID).
 		WillReturnRows(sqlmock.NewRows(cols).AddRow(
 			uuid.New(), tenantID, "midtrans", "sandbox", sealGatewayKey(t, "server-key"), "",
-			[]byte(nil), "verified", "", nil, time.Now(), time.Now(),
+			[]byte(nil), "verified", "", nil, true, time.Now(), time.Now(),
 		))
 }
 
