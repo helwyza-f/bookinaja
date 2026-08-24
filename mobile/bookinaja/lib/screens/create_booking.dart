@@ -1362,9 +1362,9 @@ class _FlowState extends State<_Flow> {
       fg = Colors.white;
       border = BK.accent;
     } else if (inSpan) {
-      bg = BK.accent.withValues(alpha: 0.16);
-      fg = BK.accent;
-      border = BK.accent.withValues(alpha: 0.55);
+      bg = BK.accent.withValues(alpha: 0.34);
+      fg = BK.ink;
+      border = BK.accent;
     } else if (past) {
       // Lewat waktu → abu-abu netral (beda dari "penuh").
       bg = BK.card2;
@@ -1389,7 +1389,7 @@ class _FlowState extends State<_Flow> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: border, width: selected ? 1.5 : 1),
+            border: Border.all(color: border, width: (selected || inSpan) ? 1.5 : 1),
             boxShadow: selected
                 ? [
                     BoxShadow(
