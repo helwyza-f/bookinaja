@@ -227,6 +227,15 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Daftar akun staff/owner. Tak login otomatis — backend kirim verifikasi
+  /// email; user verifikasi lalu login. Mengembalikan pesan backend. Melempar
+  /// bila gagal (mis. email sudah terdaftar).
+  Future<String> signupStaff({required String name, required String email, required String password}) =>
+      _repo.signup(name: name, email: email, password: password);
+
+  /// Kirim ulang email verifikasi akun.
+  Future<void> resendStaffEmailVerification(String email) => _repo.resendEmailVerification(email);
+
   /// Setelah login: kalau ada last workspace & masih ada di daftar, pilih otomatis
   /// (skip layar pemilihan). Kalau tidak, biarkan picker yang tampil.
   Future<void> _autoSelectLastWorkspace() async {
@@ -325,6 +334,13 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> resendCustomerRegistrationOtp(String phone) => _customerRepo.resendRegistrationOtp(phone);
+
+  /// Lupa password customer (WA OTP) — minta kode.
+  Future<void> requestCustomerPasswordReset(String phone) => _customerRepo.requestPasswordResetOtp(phone);
+
+  /// Lupa password customer (WA OTP) — verifikasi + set password baru.
+  Future<void> verifyCustomerPasswordReset({required String phone, required String code, required String newPassword}) =>
+      _customerRepo.verifyPasswordResetOtp(phone: phone, code: code, newPassword: newPassword);
 
   /// Login Google (customer). Bila langsung terautentikasi, set sesi & masuk.
   /// Bila belum tertaut, kembalikan outcome `needsPhone` (claimToken) untuk UI

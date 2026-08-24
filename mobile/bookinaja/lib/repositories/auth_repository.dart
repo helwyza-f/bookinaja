@@ -188,6 +188,23 @@ class AuthRepository {
     return result.account;
   }
 
+  /// Daftar akun baru (account-first) — POST /auth/signup {name,email,password}.
+  /// Tidak menerbitkan token: backend kirim link verifikasi email; user
+  /// verifikasi lewat email lalu login. Mengembalikan pesan dari backend.
+  Future<String> signup({required String name, required String email, required String password}) async {
+    final res = await _api.post('/auth/signup', body: {
+      'name': name.trim(),
+      'email': email.trim(),
+      'password': password,
+    });
+    final m = Map<String, dynamic>.from(res as Map);
+    return '${m['message'] ?? 'Akun dibuat. Cek email untuk verifikasi sebelum login.'}';
+  }
+
+  /// Kirim ulang email verifikasi akun — POST /auth/email/verify/request {email}.
+  Future<void> resendEmailVerification(String email) =>
+      _api.post('/auth/email/verify/request', body: {'email': email.trim()});
+
   /// Langkah 2 — GET /app/workspaces (bearer account token) → {items:[...]}.
   Future<List<Workspace>> workspaces() async {
     final res = await _api.get('/app/workspaces');

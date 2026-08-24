@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config.dart';
+import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/google_auth_service.dart';
 import '../ui/status.dart';
 import '../state/auth_controller.dart';
+import 'signup_screen.dart';
 
 /// Langkah 1: login account (email + password). Pilih workspace di layar berikutnya.
 class LoginScreen extends StatefulWidget {
@@ -109,6 +111,16 @@ class _LoginScreenState extends State<LoginScreen> {
             BkGoogleButton(loading: _googleBusy, onPressed: _google),
           ],
         ],
+        footer: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Belum punya akun?', style: TextStyle(color: BK.ink3, fontSize: 13)),
+            TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignupScreen())),
+              child: const Text('Daftar', style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../config.dart';
 import '../../theme.dart';
 import '../../ui/auth_kit.dart';
+import '../../ui/mascot.dart';
 import '../../ui/google_auth_service.dart';
 import '../../ui/status.dart';
 import '../../ui/toast.dart';
@@ -224,7 +225,15 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
           autofillHints: const [AutofillHints.password],
           onSubmitted: submitting ? null : _loginEmail,
         ),
-        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CustomerForgotPasswordScreen())),
+            child: const Text('Lupa password?', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          ),
+        ),
+        const SizedBox(height: 8),
         BkAuthButton(label: 'Masuk', loading: submitting, onPressed: _loginEmail),
       ];
 }
@@ -436,6 +445,103 @@ class _GoogleClaimScreenState extends State<_GoogleClaimScreen> {
           BkAuthField(controller: _otp, label: 'Kode OTP', icon: Icons.password_outlined, keyboardType: TextInputType.number, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.oneTimeCode], onSubmitted: submitting ? null : _verify),
           const SizedBox(height: 16),
           BkAuthButton(label: 'Verifikasi & masuk', loading: submitting, onPressed: _verify),
+        ],
+      ],
+    );
+  }
+}
+
+/// Lupa password pelanggan via WhatsApp OTP: nomor WA → kode OTP + password
+/// baru → selesai. Fully in-app (identitas utama customer = nomor WA).
+class CustomerForgotPasswordScreen extends StatefulWidget {
+  const CustomerForgotPasswordScreen({super.key});
+  @override
+  State<CustomerForgotPasswordScreen> createState() => _CustomerForgotPasswordScreenState();
+}
+
+class _CustomerForgotPasswordScreenState extends State<CustomerForgotPasswordScreen> {
+  final _phone = TextEditingController();
+  final _otp = TextEditingController();
+  final _newPass = TextEditingController();
+  bool _sent = false;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    _otp.dispose();
+    _newPass.dispose();
+    super.dispose();
+  }
+
+  void _err(String title, [String? sub]) => BkStatus.sheet<void>(
+        context, kind: BkStatusKind.error, title: title, message: sub, primaryLabel: 'Coba lagi');
+
+  Future<void> _request() async {
+    if (_phone.text.trim().length < 8) {
+      _err('Nomor WhatsApp belum benar');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthController>().requestCustomerPasswordReset(_phone.text.trim());
+      if (!mounted) return;
+      setState(() => _sent = true);
+      BkToast.success(context, 'Kode reset dikirim ke WhatsApp');
+    } catch (e) {
+      if (mounted) _err('Gagal mengirim kode', '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verify() async {
+    if (_otp.text.trim().length < 4) {
+      _err('Kode OTP belum lengkap');
+      return;
+    }
+    if (_newPass.text.length < 6) {
+      _err('Password baru minimal 6 karakter');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthController>().verifyCustomerPasswordReset(
+            phone: _phone.text.trim(), code: _otp.text.trim(), newPassword: _newPass.text);
+      if (!mounted) return;
+      BkToast.success(context, 'Password diperbarui. Silakan masuk.');
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) _err('Gagal reset password', '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BkAuthScaffold(
+      title: 'Lupa password',
+      subtitle: _sent
+          ? 'Masukkan kode dari WhatsApp ${_phone.text.trim()} & password baru.'
+          : 'Kami kirim kode reset ke WhatsApp kamu.',
+      pose: MascotPose.thinking,
+      showBack: true,
+      fields: [
+        if (!_sent) ...[
+          BkAuthField(controller: _phone, label: 'Nomor WhatsApp', icon: Icons.phone_outlined, keyboardType: TextInputType.phone, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.telephoneNumber], onSubmitted: _busy ? null : _request),
+          const SizedBox(height: 16),
+          BkAuthButton(label: 'Kirim kode', loading: _busy, onPressed: _request),
+        ] else ...[
+          BkAuthField(controller: _otp, label: 'Kode OTP', icon: Icons.password_outlined, keyboardType: TextInputType.number, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.oneTimeCode]),
+          const SizedBox(height: 12),
+          BkAuthField(controller: _newPass, label: 'Password baru (min. 6)', icon: Icons.lock_outline, isPassword: true, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.newPassword], onSubmitted: _busy ? null : _verify),
+          const SizedBox(height: 16),
+          BkAuthButton(label: 'Simpan password', loading: _busy, onPressed: _verify),
+          TextButton(
+            onPressed: _busy ? null : _request,
+            child: const Text('Kirim ulang kode', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          ),
         ],
       ],
     );

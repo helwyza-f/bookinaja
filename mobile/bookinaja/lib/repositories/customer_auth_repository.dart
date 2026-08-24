@@ -66,6 +66,21 @@ class CustomerAuthRepository {
     await _api.post('/public/customer/register/resend', body: {'phone': phone.trim()});
   }
 
+  /// Lupa password (WA OTP) — minta kode. POST /public/customer/password/reset/request.
+  Future<void> requestPasswordResetOtp(String phone) async {
+    await _api.post('/public/customer/password/reset/request', body: {'phone': phone.trim()});
+  }
+
+  /// Lupa password (WA OTP) — verifikasi kode + set password baru.
+  /// POST /public/customer/password/reset/verify {phone, code, new_password}.
+  Future<void> verifyPasswordResetOtp({required String phone, required String code, required String newPassword}) async {
+    await _api.post('/public/customer/password/reset/verify', body: {
+      'phone': phone.trim(),
+      'code': code.trim(),
+      'new_password': newPassword,
+    });
+  }
+
   /// Login Google (customer) — POST /public/customer/google/login {id_token}.
   /// Dua kemungkinan:
   ///   - status 'authenticated' → token + profil; sesi disimpan, siap masuk.
