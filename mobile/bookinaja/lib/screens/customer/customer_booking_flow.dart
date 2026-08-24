@@ -222,6 +222,8 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   _promoRow(c),
                   _label('RINGKASAN'),
                   _summary(c),
+                  const SizedBox(height: 10),
+                  _slotLockNote(),
                 ],
               ],
             ],
@@ -756,6 +758,29 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       c.applyPromo(selected);
     }
   }
+
+  /// Info: slot belum terkunci sampai DP dibayar (aturan first-confirmed-wins).
+  Widget _slotLockNote() => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: BK.pendSoft,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.pend.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Icon(Icons.lock_clock_outlined, size: 18, color: Color(0xFFB8860B)),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Slot belum terkunci sampai kamu membayar. Kalau ada yang membayar lebih dulu untuk jam yang sama, slot jadi miliknya — jadi selesaikan pembayaran segera ya.',
+                style: TextStyle(fontSize: 12, height: 1.5, color: BK.ink2),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _promoRow(CustomerBookingController c) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

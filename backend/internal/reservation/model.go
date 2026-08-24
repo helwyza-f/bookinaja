@@ -48,6 +48,8 @@ type Booking struct {
 	RescheduledAt         *time.Time `db:"rescheduled_at" json:"rescheduled_at,omitempty"`
 	RescheduleCount       int        `db:"reschedule_count" json:"reschedule_count"`
 	NoShowAt              *time.Time `db:"no_show_at" json:"no_show_at,omitempty"`
+	NeedsRefund           bool       `db:"needs_refund" json:"needs_refund"`
+	NeedsRefundReason     string     `db:"needs_refund_reason" json:"needs_refund_reason"`
 }
 
 type BookingOption struct {

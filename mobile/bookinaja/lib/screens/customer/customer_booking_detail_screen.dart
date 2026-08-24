@@ -144,6 +144,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 _hero(d),
+                if (d.needsRefund) ...[
+                  const SizedBox(height: 12),
+                  _refundBanner(d),
+                ],
                 if (d.isActive) ...[
                   const SizedBox(height: 12),
                   _liveBanner(d),
@@ -465,6 +469,39 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     }
     return 'Pantau status terbaru booking di halaman ini.';
   }
+
+  // --- Banner "perlu refund" (kalah balapan slot) ---
+  Widget _refundBanner(BookingDetail d) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BK.critSoft,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.crit.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.info_outline, color: BK.crit, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Pembayaran akan direfund',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.crit)),
+                  const SizedBox(height: 3),
+                  Text(
+                    d.needsRefundReason.isNotEmpty
+                        ? d.needsRefundReason
+                        : 'Slot keburu diambil booking lain. Tenant akan memproses pengembalian danamu.',
+                    style: const TextStyle(fontSize: 12.5, height: 1.5, color: BK.ink2),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 
   // --- Ajakan/tampilan ulasan (booking selesai) ---
   Widget _reviewCta(BookingDetail d) => FutureBuilder<Review?>(
