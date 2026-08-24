@@ -197,7 +197,7 @@ func buildReceiptLineItems(receipt *ReceiptContext) string {
 		}
 	}
 
-	if len(addonItems) > 0 {
+	if len(addonItems) > 0 && receipt.ReceiptShowAddons {
 		if len(lines) > 0 {
 			lines = append(lines, "")
 		}

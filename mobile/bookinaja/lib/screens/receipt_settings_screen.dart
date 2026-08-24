@@ -27,7 +27,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   bool _saving = false;
   bool _locked = false; // plan tenant belum mendukung branding nota
   String? _error;
-  bool _editingTemplate = false;
   bool _connecting = false;
   bool _printing = false;
 
@@ -35,7 +34,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   final _subtitle = TextEditingController();
   final _footer = TextEditingController();
   final _waText = TextEditingController();
-  final _template = TextEditingController();
 
   @override
   void initState() {
@@ -46,7 +44,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _subtitle, _footer, _waText, _template]) {
+    for (final c in [_title, _subtitle, _footer, _waText]) {
       c.dispose();
     }
     super.dispose();
@@ -58,7 +56,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     _subtitle.text = s.subtitle;
     _footer.text = s.footer;
     _waText.text = s.whatsappText;
-    _template.text = s.template;
   }
 
   ReceiptSettings _collect() => _s.copyWith(
@@ -66,7 +63,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         subtitle: _subtitle.text,
         footer: _footer.text,
         whatsappText: _waText.text,
-        template: _template.text,
       );
 
   Future<void> _load() async {
@@ -92,7 +88,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
             title: 'Struk Bookinaja',
             subtitle: 'Bukti transaksi resmi',
             footer: 'Terima kasih sudah berkunjung',
-            template: ReceiptSettings.defaultTemplate,
           ));
           _locked = true;
           _loading = false;
@@ -125,13 +120,32 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       setState(() {
         _bind(saved);
         _saving = false;
-        _editingTemplate = false;
       });
       BkToast.success(context, 'Pengaturan nota disimpan');
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
       BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+    }
+  }
+
+  /// Simpan senyap untuk perubahan toggle (tanpa tombol Simpan & tanpa toast
+  /// sukses). Tidak me-rebind controller teks agar edit branding yang belum
+  /// disimpan tak hilang. Saat plan terkunci → cukup update lokal utk preview.
+  Future<void> _autoSaveToggle() async {
+    if (_locked) return;
+    try {
+      final saved = await _repo.saveReceiptSettings(_collect());
+      if (!mounted) return;
+      // Ambil hanya field non-teks dari hasil server; controller teks dibiarkan.
+      setState(() => _s = _s.copyWith(
+            showCashier: saved.showCashier,
+            showDeposit: saved.showDeposit,
+            showPayment: saved.showPayment,
+            showAddons: saved.showAddons,
+          ));
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
     }
   }
 
@@ -262,8 +276,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
                     if (_locked) _lockedBanner(),
-                    _printerCard(),
-                    const SizedBox(height: 16),
+                    _label('TAMPILAN STRUK'),
+                    _preview(),
+                    const SizedBox(height: 18),
                     _label('BRANDING'),
                     _field('Judul nota', _title, hint: 'Struk Bookinaja', onChanged: _touch),
                     const SizedBox(height: 10),
@@ -274,10 +289,16 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     _field('Teks WhatsApp', _waText,
                         hint: 'Pesan pengiring saat struk dikirim via WhatsApp', maxLines: 2, onChanged: _touch),
                     const SizedBox(height: 18),
-                    _templateSection(),
+                    Row(children: [
+                      _label('YANG DITAMPILKAN'),
+                      const Icon(Icons.bolt_rounded, size: 13, color: BK.ink3),
+                      const Text('otomatis tersimpan',
+                          style: TextStyle(fontSize: 10.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+                    ]),
+                    _togglesCard(),
                     const SizedBox(height: 18),
-                    _label('PREVIEW'),
-                    _preview(),
+                    _label('PRINTER'),
+                    _printerCard(),
                   ],
                 ),
       bottomNavigationBar: _loading || _error != null
@@ -406,59 +427,93 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     );
   }
 
-  Widget _templateSection() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: _label('TEMPLATE CETAK')),
-        TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: BK.accent, padding: EdgeInsets.zero),
-          onPressed: () => setState(() => _editingTemplate = !_editingTemplate),
-          icon: Icon(_editingTemplate ? Icons.check_rounded : Icons.edit_outlined, size: 16),
-          label: Text(_editingTemplate ? 'Selesai' : 'Edit'),
+  /// Toggle manusiawi yang menggantikan editor template mentah. Setiap ubahan
+  /// langsung memperbarui preview & template yang akan dikirim ke backend.
+  Widget _togglesCard() {
+    return BKCard(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Column(children: [
+        _toggleRow(
+          icon: Icons.badge_outlined,
+          title: 'Nama kasir',
+          subtitle: 'Tampilkan siapa yang melayani transaksi.',
+          value: _s.showCashier,
+          onChanged: (v) => _onToggle(_s.copyWith(showCashier: v)),
+        ),
+        _divider(),
+        _toggleRow(
+          icon: Icons.account_balance_wallet_outlined,
+          title: 'Rincian DP & sisa',
+          subtitle: 'Baris DP, sudah dibayar, dan sisa tagihan.',
+          value: _s.showDeposit,
+          onChanged: (v) => _onToggle(_s.copyWith(showDeposit: v)),
+        ),
+        _divider(),
+        _toggleRow(
+          icon: Icons.add_shopping_cart_outlined,
+          title: 'Detail add-on',
+          subtitle: 'Rincian item tambahan (mis. sewa bola).',
+          value: _s.showAddons,
+          onChanged: (v) => _onToggle(_s.copyWith(showAddons: v)),
+        ),
+        _divider(),
+        _toggleRow(
+          icon: Icons.payments_outlined,
+          title: 'Metode & status bayar',
+          subtitle: 'Baris metode pembayaran dan status lunas.',
+          value: _s.showPayment,
+          onChanged: (v) => _onToggle(_s.copyWith(showPayment: v)),
         ),
       ]),
-      if (_editingTemplate) ...[
-        TextField(
-          controller: _template,
-          maxLines: 12,
-          onChanged: (_) => _touch(),
-          style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: BK.ink),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: BK.card2,
-            contentPadding: const EdgeInsets.all(12),
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Placeholder: {tenant_name} {receipt_title} {receipt_subtitle} {booking_id} '
-          '{booking_time} {customer_name} {resource_name} {cashier_name} {line_items} '
-          '{grand_total} {deposit_amount} {paid_amount} {balance_due} {payment_method} '
-          '{payment_status} {receipt_footer}',
-          style: TextStyle(fontSize: 10.5, color: BK.ink3, height: 1.4),
-        ),
-      ] else
-        Text('Ketuk "Edit" untuk ubah tata letak baris struk.',
-            style: TextStyle(fontSize: 12, color: BK.ink3)),
-    ]);
+    );
   }
 
+  /// Terapkan perubahan toggle langsung ke UI lalu simpan senyap.
+  void _onToggle(ReceiptSettings next) {
+    setState(() => _s = next);
+    _autoSaveToggle();
+  }
+
+  Widget _divider() => const Divider(height: 1, thickness: 1, color: BK.line, indent: 12, endIndent: 12);
+
+  Widget _toggleRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      activeThumbColor: BK.accent,
+      value: value,
+      onChanged: onChanged,
+      secondary: Icon(icon, size: 20, color: value ? BK.accent : BK.ink3),
+      title: Text(title,
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+    );
+  }
+
+  /// Preview mirip kertas struk thermal (58mm) agar pemilik langsung paham hasil.
   Widget _preview() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
-      child: Text(
-        _collect().renderPreview(),
-        style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: BK.ink, height: 1.5),
+    return Center(
+      child: Container(
+        width: 260,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: BK.line),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Text(
+          _collect().renderPreview(),
+          style: const TextStyle(
+              fontSize: 10.5, fontFamily: 'monospace', color: Color(0xFF1A1A1A), height: 1.55),
+        ),
       ),
     );
   }

@@ -1,0 +1,2 @@
+ALTER TABLE tenants
+    ADD COLUMN IF NOT EXISTS receipt_show_addons BOOLEAN NOT NULL DEFAULT TRUE;

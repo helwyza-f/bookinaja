@@ -850,6 +850,10 @@ func isDiscoverySchemaError(err error) bool {
 }
 
 func (r *Repository) CreateWithAdmin(ctx context.Context, t Tenant, u User) error {
+	// Default nota baru: rincian add-on ditampilkan (samakan dgn DEFAULT kolom;
+	// tanpa ini zero-value bool `false` akan menimpa default TRUE saat INSERT).
+	t.ReceiptShowAddons = true
+
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -865,7 +869,7 @@ func (r *Repository) CreateWithAdmin(ctx context.Context, t Tenant, u User) erro
 			landing_page_config, landing_theme_config, booking_form_config,
 			discovery_headline, discovery_subheadline, discovery_tags, discovery_badges, promo_label, featured_image_url, highlight_copy,
 			discovery_featured, discovery_promoted, discovery_priority, promo_starts_at, promo_ends_at,
-			receipt_title, receipt_subtitle, receipt_footer, receipt_whatsapp_text, receipt_template,
+			receipt_title, receipt_subtitle, receipt_footer, receipt_whatsapp_text, receipt_template, receipt_show_addons,
 			receipt_channel, printer_enabled, printer_name, printer_mode, printer_endpoint, printer_auto_print, printer_status,
 			referral_code, referred_by_tenant_id,
 			created_at
@@ -877,7 +881,7 @@ func (r *Repository) CreateWithAdmin(ctx context.Context, t Tenant, u User) erro
 			:landing_page_config, :landing_theme_config, :booking_form_config,
 			:discovery_headline, :discovery_subheadline, :discovery_tags, :discovery_badges, :promo_label, :featured_image_url, :highlight_copy,
 			:discovery_featured, :discovery_promoted, :discovery_priority, :promo_starts_at, :promo_ends_at,
-			:receipt_title, :receipt_subtitle, :receipt_footer, :receipt_whatsapp_text, :receipt_template,
+			:receipt_title, :receipt_subtitle, :receipt_footer, :receipt_whatsapp_text, :receipt_template, :receipt_show_addons,
 			:receipt_channel, :printer_enabled, :printer_name, :printer_mode, :printer_endpoint, :printer_auto_print, :printer_status,
 			:referral_code, :referred_by_tenant_id,
 			:created_at
@@ -952,7 +956,8 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
             discovery_priority=:discovery_priority,
             promo_starts_at=:promo_starts_at, promo_ends_at=:promo_ends_at,
             receipt_title=:receipt_title, receipt_subtitle=:receipt_subtitle, receipt_footer=:receipt_footer,
-            receipt_whatsapp_text=:receipt_whatsapp_text, receipt_template=:receipt_template, receipt_channel=:receipt_channel,
+            receipt_whatsapp_text=:receipt_whatsapp_text, receipt_template=:receipt_template,
+            receipt_show_addons=:receipt_show_addons, receipt_channel=:receipt_channel,
             printer_enabled=:printer_enabled, printer_name=:printer_name, printer_mode=:printer_mode,
 			printer_endpoint=:printer_endpoint, printer_auto_print=:printer_auto_print, printer_status=:printer_status,
             referral_code=:referral_code, referred_by_tenant_id=:referred_by_tenant_id,

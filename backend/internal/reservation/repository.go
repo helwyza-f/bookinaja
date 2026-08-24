@@ -2003,6 +2003,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 			t.receipt_footer,
 			t.receipt_whatsapp_text,
 			t.receipt_template,
+			t.receipt_show_addons,
 			c.name AS customer_name,
 			c.phone AS customer_phone,
 			res.name AS resource_name,

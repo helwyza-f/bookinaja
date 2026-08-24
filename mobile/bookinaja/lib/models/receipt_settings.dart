@@ -1,6 +1,11 @@
 /// Pengaturan nota/struk tenant (`/admin/receipt-settings`). Backend menerima
 /// objek Tenant utuh tapi hanya field nota/printer yang diproses; kita cukup
 /// kirim subset ini.
+///
+/// Tata letak baris struk TIDAK lagi diedit manual (template mentah). Sebagai
+/// gantinya pemilik cukup memilih apa yang tampil lewat sejumlah toggle; string
+/// `template` di-generate otomatis dari toggle itu (lihat [composedTemplate]),
+/// jadi backend tetap menerima kontrak yang sama.
 class ReceiptSettings {
   final String title;
   final String subtitle;
@@ -8,6 +13,13 @@ class ReceiptSettings {
   final String whatsappText;
   final String template;
   final String channel; // 'whatsapp' | 'printer'
+
+  // --- Toggle tampilan struk (menggantikan editor template mentah) ---
+  final bool showCashier; // baris "Kasir : ..."
+  final bool showDeposit; // baris DP / Dibayar / Sisa
+  final bool showPayment; // baris Metode / Status
+  final bool showAddons; // rincian ADD-ON (dikontrol backend via receipt_show_addons)
+
   final bool printerEnabled;
   final String printerName;
   final String printerMode; // 'bluetooth'
@@ -23,6 +35,10 @@ class ReceiptSettings {
     this.whatsappText = '',
     this.template = '',
     this.channel = 'whatsapp',
+    this.showCashier = true,
+    this.showDeposit = true,
+    this.showPayment = true,
+    this.showAddons = true,
     this.printerEnabled = false,
     this.printerName = '',
     this.printerMode = 'bluetooth',
@@ -32,30 +48,56 @@ class ReceiptSettings {
     this.whatsappNumber = '',
   });
 
-  static const defaultTemplate = '{tenant_name}\n'
-      '{receipt_title}\n'
-      '{receipt_subtitle}\n'
-      '--------------------------------\n'
-      'No. Booking : {booking_id}\n'
-      'Tanggal     : {booking_time}\n'
-      'Pelanggan   : {customer_name}\n'
-      'Unit        : {resource_name}\n'
-      'Kasir       : {cashier_name}\n'
-      '\n'
-      '{line_items}\n'
-      '--------------------------------\n'
-      'Total      : {grand_total}\n'
-      'DP         : {deposit_amount}\n'
-      'Dibayar    : {paid_amount}\n'
-      'Sisa       : {balance_due}\n'
-      'Metode     : {payment_method}\n'
-      'Status     : {payment_status}\n'
-      '\n'
-      '--------------------------------\n'
-      '{receipt_footer}';
+  static const _divider = '--------------------------------';
+
+  /// Susun template baris struk dari pilihan toggle. Ini satu-satunya sumber
+  /// tata letak sejak editor mentah dihapus.
+  static String buildTemplate({
+    bool cashier = true,
+    bool deposit = true,
+    bool payment = true,
+  }) {
+    final lines = <String>[
+      '{tenant_name}',
+      '{receipt_title}',
+      '{receipt_subtitle}',
+      _divider,
+      'No. Booking : {booking_id}',
+      'Tanggal     : {booking_time}',
+      'Pelanggan   : {customer_name}',
+      'Unit        : {resource_name}',
+      if (cashier) 'Kasir       : {cashier_name}',
+      '',
+      '{line_items}',
+      _divider,
+      'Total      : {grand_total}',
+      if (deposit) 'DP         : {deposit_amount}',
+      if (deposit) 'Dibayar    : {paid_amount}',
+      if (deposit) 'Sisa       : {balance_due}',
+      if (payment) 'Metode     : {payment_method}',
+      if (payment) 'Status     : {payment_status}',
+      '',
+      _divider,
+      '{receipt_footer}',
+    ];
+    return lines.join('\n');
+  }
+
+  /// Template default (semua baris tampil) — dipakai backend saat kosong.
+  static final String defaultTemplate = buildTemplate();
+
+  /// Template efektif yang dikirim ke backend, dirakit dari toggle saat ini.
+  String get composedTemplate => buildTemplate(
+        cashier: showCashier,
+        deposit: showDeposit,
+        payment: showPayment,
+      );
 
   factory ReceiptSettings.fromJson(Map<String, dynamic> j) {
     String s(String k) => '${j[k] ?? ''}';
+    final tmpl = s('receipt_template');
+    // Turunkan status toggle dari template tersimpan (kompat dgn data lama).
+    bool has(String token) => tmpl.isEmpty || tmpl.contains(token);
     return ReceiptSettings(
       title: s('receipt_title').isEmpty ? 'Struk Bookinaja' : s('receipt_title'),
       subtitle: s('receipt_subtitle').isEmpty ? 'Bukti transaksi resmi' : s('receipt_subtitle'),
@@ -63,8 +105,12 @@ class ReceiptSettings {
       whatsappText: s('receipt_whatsapp_text').isEmpty
           ? 'Berikut struk transaksi Anda dari Bookinaja.'
           : s('receipt_whatsapp_text'),
-      template: s('receipt_template').isEmpty ? defaultTemplate : s('receipt_template'),
+      template: tmpl.isEmpty ? defaultTemplate : tmpl,
       channel: s('receipt_channel').isEmpty ? 'whatsapp' : s('receipt_channel'),
+      showCashier: has('{cashier_name}'),
+      showDeposit: has('{deposit_amount}'),
+      showPayment: has('{payment_method}'),
+      showAddons: j['receipt_show_addons'] == null ? true : j['receipt_show_addons'] == true,
       printerEnabled: j['printer_enabled'] == true,
       printerName: s('printer_name'),
       printerMode: s('printer_mode').isEmpty ? 'bluetooth' : s('printer_mode'),
@@ -80,7 +126,8 @@ class ReceiptSettings {
         'receipt_subtitle': subtitle,
         'receipt_footer': footer,
         'receipt_whatsapp_text': whatsappText,
-        'receipt_template': template,
+        'receipt_template': composedTemplate,
+        'receipt_show_addons': showAddons,
         'receipt_channel': printerEnabled ? 'printer' : 'whatsapp',
         'printer_enabled': printerEnabled,
         'printer_name': printerName,
@@ -95,8 +142,11 @@ class ReceiptSettings {
     String? subtitle,
     String? footer,
     String? whatsappText,
-    String? template,
     String? channel,
+    bool? showCashier,
+    bool? showDeposit,
+    bool? showPayment,
+    bool? showAddons,
     bool? printerEnabled,
     String? printerName,
     bool? printerAutoPrint,
@@ -107,8 +157,12 @@ class ReceiptSettings {
         subtitle: subtitle ?? this.subtitle,
         footer: footer ?? this.footer,
         whatsappText: whatsappText ?? this.whatsappText,
-        template: template ?? this.template,
+        template: template,
         channel: channel ?? this.channel,
+        showCashier: showCashier ?? this.showCashier,
+        showDeposit: showDeposit ?? this.showDeposit,
+        showPayment: showPayment ?? this.showPayment,
+        showAddons: showAddons ?? this.showAddons,
         printerEnabled: printerEnabled ?? this.printerEnabled,
         printerName: printerName ?? this.printerName,
         printerMode: printerMode,
@@ -118,8 +172,13 @@ class ReceiptSettings {
         whatsappNumber: whatsappNumber,
       );
 
-  /// Render template dengan data contoh untuk preview.
+  /// Render struk dengan data contoh untuk preview.
   String renderPreview() {
+    final addonBlock = showAddons
+        ? '\n\nADD-ON\n'
+            'Sewa Bola               Rp 30.000\n'
+            '  1 x Rp 30.000'
+        : '';
     final sample = <String, String>{
       'tenant_name': tenantName.isEmpty ? 'Bookinaja Arena' : tenantName,
       'receipt_title': title,
@@ -131,11 +190,8 @@ class ReceiptSettings {
       'booking_time': '15 Mei 2026 19:00-20:00',
       'line_items': 'RINCIAN\n'
           'Lapangan Futsal        Rp 120.000\n'
-          '  1 x Rp 120.000\n'
-          '\n'
-          'ADD-ON\n'
-          'Sewa Bola               Rp 30.000\n'
-          '  1 x Rp 30.000',
+          '  1 x Rp 120.000'
+          '$addonBlock',
       'grand_total': 'Rp 150.000',
       'deposit_amount': 'Rp 50.000',
       'paid_amount': 'Rp 150.000',
@@ -144,7 +200,7 @@ class ReceiptSettings {
       'payment_status': 'Lunas',
       'receipt_footer': footer,
     };
-    var out = template.isEmpty ? defaultTemplate : template;
+    var out = composedTemplate;
     sample.forEach((k, v) => out = out.replaceAll('{$k}', v));
     return out;
   }

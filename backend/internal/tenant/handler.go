@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/env"
@@ -1000,10 +1001,18 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 	tID, _ := uuid.Parse(tIDRaw.(string))
 	actorID, _ := uuid.Parse(actorRaw)
 	var req Tenant
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBindBodyWith(&req, binding.JSON); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Format data tidak valid"})
 		return
 	}
+	// Kolom baru: client lama (web) tak mengirim `receipt_show_addons`. Perlakukan
+	// key yang absen sebagai TRUE (default kolom & perilaku lama = add-on tampil);
+	// hanya nilai `false` eksplisit dari mobile yang menyembunyikan rincian add-on.
+	var probe struct {
+		ReceiptShowAddons *bool `json:"receipt_show_addons"`
+	}
+	_ = c.ShouldBindBodyWith(&probe, binding.JSON)
+	req.ReceiptShowAddons = probe.ReceiptShowAddons == nil || *probe.ReceiptShowAddons
 
 	updated, err := h.service.UpdateReceiptSettings(c.Request.Context(), actorID, tID, req)
 	if err != nil {

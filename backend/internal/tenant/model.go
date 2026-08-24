@@ -640,6 +640,7 @@ type Tenant struct {
 	ReceiptFooter       string     `db:"receipt_footer" json:"receipt_footer"`
 	ReceiptWhatsAppText string     `db:"receipt_whatsapp_text" json:"receipt_whatsapp_text"`
 	ReceiptTemplate     string     `db:"receipt_template" json:"receipt_template"`
+	ReceiptShowAddons   bool       `db:"receipt_show_addons" json:"receipt_show_addons"`
 	ReceiptChannel      string     `db:"receipt_channel" json:"receipt_channel"`
 	PrinterEnabled      bool       `db:"printer_enabled" json:"printer_enabled"`
 	PrinterName         string     `db:"printer_name" json:"printer_name"`
