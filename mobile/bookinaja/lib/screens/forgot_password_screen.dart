@@ -19,9 +19,12 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _email = TextEditingController(text: widget.initialEmail);
+  late final TextEditingController _email = TextEditingController(
+    text: widget.initialEmail,
+  );
   bool _busy = false;
   bool _sent = false;
+  bool _resending = false;
 
   @override
   void dispose() {
@@ -33,14 +36,35 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await context.read<AuthController>().requestPasswordReset(_email.text.trim());
+      await context.read<AuthController>().requestPasswordReset(
+        _email.text.trim(),
+      );
       if (mounted) setState(() => _sent = true);
     } catch (e) {
       if (mounted) {
-        BkStatus.sheet<void>(context, kind: BkStatusKind.error, title: 'Gagal memproses', message: '$e', primaryLabel: 'Tutup');
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Gagal memproses',
+          message: '$e',
+          primaryLabel: 'Tutup',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    if (_resending) return;
+    setState(() => _resending = true);
+    try {
+      await _submit();
+      if (mounted) {
+        BkToast.success(context, 'Link reset dikirim ulang');
+      }
+    } finally {
+      if (mounted) setState(() => _resending = false);
     }
   }
 
@@ -49,18 +73,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (_sent) {
       return BkAuthScaffold(
         title: 'Cek email kamu',
-        subtitle: 'Kalau ${_email.text.trim()} terdaftar, kami kirim link untuk atur password baru. Link berlaku 30 menit.',
+        subtitle: 'Kalau terdaftar, link reset dikirim ke ${_email.text.trim()}.',
         pose: MascotPose.success,
         showBack: true,
         fields: [
-          BkAuthButton(label: 'Kembali ke masuk', onPressed: () => Navigator.of(context).pop()),
+          BkAuthButton(
+            label: 'Kembali ke masuk',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
           const SizedBox(height: 10),
           TextButton(
-            onPressed: () {
-              setState(() => _sent = false);
-              BkToast.info(context, 'Masukkan email lagi untuk kirim ulang');
-            },
-            child: const Text('Belum menerima? Coba lagi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            onPressed: _resending ? null : _resend,
+            child: Text(
+              _resending ? 'Mengirim ulang...' : 'Belum menerima? Kirim ulang',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
           ),
         ],
       );
@@ -69,7 +96,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       key: _formKey,
       child: BkAuthScaffold(
         title: 'Lupa password',
-        subtitle: 'Masukkan email akunmu. Kami kirim link untuk atur password baru.',
+        subtitle: 'Kami kirim link reset ke emailmu.',
         pose: MascotPose.thinking,
         showBack: true,
         fields: [
@@ -84,7 +111,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             validator: bkValidateEmail,
           ),
           const SizedBox(height: 20),
-          BkAuthButton(label: 'Kirim link reset', loading: _busy, onPressed: _submit),
+          BkAuthButton(
+            label: 'Kirim link reset',
+            loading: _busy,
+            onPressed: _submit,
+          ),
         ],
       ),
     );

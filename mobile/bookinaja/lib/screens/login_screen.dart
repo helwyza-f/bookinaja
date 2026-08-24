@@ -32,7 +32,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthController>();
-    final ok = await auth.login(email: _email.text.trim(), password: _password.text);
+    final ok = await auth.login(
+      email: _email.text.trim(),
+      password: _password.text,
+    );
     if (!mounted) return;
     if (ok) {
       // Tutup layar login (di-push di atas Landing) agar AuthGate menampilkan
@@ -60,10 +63,24 @@ class _LoginScreenState extends State<LoginScreen> {
       if (ok) {
         Navigator.of(context).popUntil((r) => r.isFirst);
       } else {
-        BkStatus.sheet<void>(context, kind: BkStatusKind.error, title: 'Gagal masuk dengan Google', message: auth.error, primaryLabel: 'Tutup');
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Gagal masuk dengan Google',
+          message: auth.error,
+          primaryLabel: 'Tutup',
+        );
       }
     } catch (e) {
-      if (mounted) BkStatus.sheet<void>(context, kind: BkStatusKind.error, title: 'Google Sign-In gagal', message: '$e', primaryLabel: 'Tutup');
+      if (mounted) {
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Google Sign-In gagal',
+          message: '$e',
+          primaryLabel: 'Tutup',
+        );
+      }
     } finally {
       if (mounted) setState(() => _googleBusy = false);
     }
@@ -76,7 +93,8 @@ class _LoginScreenState extends State<LoginScreen> {
       key: _formKey,
       child: BkAuthScaffold(
         title: 'Masuk ke akun',
-        subtitle: 'Kelola bisnismu — pilih workspace setelah masuk.',
+        subtitle:
+            'Owner atau staff.',
         showBack: true,
         fields: [
           BkAuthField(
@@ -97,21 +115,34 @@ class _LoginScreenState extends State<LoginScreen> {
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.password],
             onSubmitted: submitting ? null : _submit,
-            validator: (v) => (v == null || v.isEmpty) ? 'Password wajib diisi' : null,
+            validator: (v) =>
+                (v == null || v.isEmpty) ? 'Password wajib diisi' : null,
           ),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim()))),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-              child: const Text('Lupa password?',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: BK.accent)),
+                MaterialPageRoute(
+                  builder: (_) =>
+                      ForgotPasswordScreen(initialEmail: _email.text.trim()),
+                ),
+              ),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              child: const Text(
+                'Lupa password?',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                  color: BK.accent,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
           BkAuthButton(
-            label: 'Masuk',
+            label: 'Masuk ke workspace',
             loading: submitting,
             onPressed: _submit,
           ),
@@ -125,10 +156,18 @@ class _LoginScreenState extends State<LoginScreen> {
         footer: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('Belum punya akun?', style: TextStyle(color: BK.ink3, fontSize: 13)),
+            const Text(
+              'Belum punya akun?',
+              style: TextStyle(color: BK.ink3, fontSize: 13),
+            ),
             TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignupScreen())),
-              child: const Text('Daftar', style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SignupScreen())),
+              child: const Text(
+                'Daftar',
+                style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent),
+              ),
             ),
           ],
         ),

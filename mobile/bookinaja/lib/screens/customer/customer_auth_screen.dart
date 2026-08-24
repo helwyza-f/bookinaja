@@ -26,11 +26,11 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   final _otp = TextEditingController();
   bool _otpSent = false;
   bool _sendingOtp = false;
+  bool _resendingOtp = false;
 
   // Email
   final _email = TextEditingController();
   final _password = TextEditingController();
-
 
   @override
   void dispose() {
@@ -44,14 +44,14 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   void _popToRoot() => Navigator.of(context).popUntil((r) => r.isFirst);
 
   void _err(String title, [String? sub]) => BkStatus.sheet<void>(
-        context,
-        kind: BkStatusKind.error,
-        title: title,
-        message: sub,
-        primaryLabel: 'Coba lagi',
-      );
+    context,
+    kind: BkStatusKind.error,
+    title: title,
+    message: sub,
+    primaryLabel: 'Coba lagi',
+  );
 
-  Future<void> _sendOtp() async {
+  Future<void> _sendOtp({bool silent = false}) async {
     final phone = _phone.text.trim();
     if (phone.length < 8) {
       _err('Nomor WhatsApp belum benar');
@@ -62,7 +62,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       await context.read<AuthController>().requestCustomerLoginOtp(phone);
       if (!mounted) return;
       setState(() => _otpSent = true);
-      BkToast.success(context, 'Kode OTP dikirim ke WhatsApp');
+      if (!silent) {
+        BkToast.success(context, 'Kode OTP dikirim ke WhatsApp');
+      }
     } catch (e) {
       if (mounted) _err('Gagal mengirim OTP', '$e');
     } finally {
@@ -76,7 +78,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       return;
     }
     final auth = context.read<AuthController>();
-    final ok = await auth.verifyCustomerOtp(phone: _phone.text.trim(), code: _otp.text.trim());
+    final ok = await auth.verifyCustomerOtp(
+      phone: _phone.text.trim(),
+      code: _otp.text.trim(),
+    );
     if (!mounted) return;
     if (ok) {
       _popToRoot();
@@ -96,7 +101,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       return;
     }
     final auth = context.read<AuthController>();
-    final ok = await auth.loginCustomerEmail(email: _email.text.trim(), password: _password.text);
+    final ok = await auth.loginCustomerEmail(
+      email: _email.text.trim(),
+      password: _password.text,
+    );
     if (!mounted) return;
     if (ok) {
       _popToRoot();
@@ -122,7 +130,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
           onChanged: (v) => setState(() => _emailMode = v),
         ),
         const SizedBox(height: 18),
-        if (!_emailMode) ..._whatsappForm(submitting) else ..._emailForm(submitting),
+        if (!_emailMode)
+          ..._whatsappForm(submitting)
+        else
+          ..._emailForm(submitting),
         if (AppConfig.googleEnabled) ...[
           const SizedBox(height: 16),
           const BkAuthDivider(),
@@ -133,11 +144,18 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text('Belum punya akun?', style: TextStyle(color: BK.ink3, fontSize: 13)),
+          const Text(
+            'Belum punya akun?',
+            style: TextStyle(color: BK.ink3, fontSize: 13),
+          ),
           TextButton(
             onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CustomerRegisterScreen())),
-            child: const Text('Daftar', style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+              MaterialPageRoute(builder: (_) => const CustomerRegisterScreen()),
+            ),
+            child: const Text(
+              'Daftar',
+              style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent),
+            ),
           ),
         ],
       ),
@@ -145,76 +163,100 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   }
 
   List<Widget> _whatsappForm(bool submitting) => [
-        BkAuthField(
-          controller: _phone,
-          label: 'Nomor WhatsApp',
-          icon: Icons.phone_outlined,
-          keyboardType: TextInputType.phone,
-          enabled: !_otpSent,
-          autofillHints: const [AutofillHints.telephoneNumber],
+    BkAuthField(
+      controller: _phone,
+      label: 'Nomor WhatsApp',
+      icon: Icons.phone_outlined,
+      keyboardType: TextInputType.phone,
+      enabled: !_otpSent,
+      autofillHints: const [AutofillHints.telephoneNumber],
+    ),
+    if (_otpSent) ...[
+      const SizedBox(height: 12),
+      BkAuthField(
+        controller: _otp,
+        label: 'Kode OTP',
+        icon: Icons.password_outlined,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        onSubmitted: submitting ? null : _verifyOtp,
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: (_sendingOtp || _resendingOtp)
+              ? null
+              : () async {
+                  setState(() => _resendingOtp = true);
+                  try {
+                    await _sendOtp(silent: true);
+                    if (mounted) {
+                      BkToast.success(context, 'Kode baru sudah dikirim');
+                    }
+                  } finally {
+                    if (mounted) setState(() => _resendingOtp = false);
+                  }
+                },
+          child: Text(
+            _resendingOtp ? 'Mengirim ulang...' : 'Kirim ulang kode',
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
         ),
-        if (_otpSent) ...[
-          const SizedBox(height: 12),
-          BkAuthField(
-            controller: _otp,
-            label: 'Kode OTP',
-            icon: Icons.password_outlined,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            onSubmitted: submitting ? null : _verifyOtp,
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _sendingOtp ? null : _sendOtp,
-              child: const Text('Kirim ulang kode', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        BkAuthButton(
-          label: _otpSent ? 'Verifikasi & masuk' : 'Kirim OTP',
-          loading: submitting || _sendingOtp,
-          onPressed: _otpSent ? _verifyOtp : _sendOtp,
+      ),
+    ],
+    const SizedBox(height: 14),
+    BkAuthButton(
+      label: _otpSent ? 'Verifikasi & masuk' : 'Kirim OTP',
+      loading: submitting || _sendingOtp,
+      onPressed: _otpSent ? _verifyOtp : _sendOtp,
+    ),
+    if (_otpSent)
+      TextButton(
+        onPressed: () => setState(() => _otpSent = false),
+        child: const Text(
+          'Ganti nomor',
+          style: TextStyle(fontSize: 12.5, color: BK.ink3),
         ),
-        if (_otpSent)
-          TextButton(
-            onPressed: () => setState(() => _otpSent = false),
-            child: const Text('Ganti nomor', style: TextStyle(fontSize: 12.5, color: BK.ink3)),
-          ),
-      ];
+      ),
+  ];
 
   List<Widget> _emailForm(bool submitting) => [
-        BkAuthField(
-          controller: _email,
-          label: 'Email',
-          icon: Icons.mail_outline,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.username, AutofillHints.email],
-        ),
-        const SizedBox(height: 12),
-        BkAuthField(
-          controller: _password,
-          label: 'Password',
-          icon: Icons.lock_outline,
-          isPassword: true,
-          textInputAction: TextInputAction.done,
-          autofillHints: const [AutofillHints.password],
-          onSubmitted: submitting ? null : _loginEmail,
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CustomerForgotPasswordScreen())),
-            child: const Text('Lupa password?', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+    BkAuthField(
+      controller: _email,
+      label: 'Email',
+      icon: Icons.mail_outline,
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.next,
+      autofillHints: const [AutofillHints.username, AutofillHints.email],
+    ),
+    const SizedBox(height: 12),
+    BkAuthField(
+      controller: _password,
+      label: 'Password',
+      icon: Icons.lock_outline,
+      isPassword: true,
+      textInputAction: TextInputAction.done,
+      autofillHints: const [AutofillHints.password],
+      onSubmitted: submitting ? null : _loginEmail,
+    ),
+    Align(
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const CustomerForgotPasswordScreen(),
           ),
         ),
-        const SizedBox(height: 8),
-        BkAuthButton(label: 'Masuk', loading: submitting, onPressed: _loginEmail),
-      ];
+        child: const Text(
+          'Lupa password?',
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+        ),
+      ),
+    ),
+    const SizedBox(height: 8),
+    BkAuthButton(label: 'Masuk', loading: submitting, onPressed: _loginEmail),
+  ];
 }
 
 /// Pendaftaran pelanggan baru: nama + WhatsApp (email & password opsional).
@@ -245,12 +287,12 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   }
 
   void _err(String title, [String? sub]) => BkStatus.sheet<void>(
-        context,
-        kind: BkStatusKind.error,
-        title: title,
-        message: sub,
-        primaryLabel: 'Coba lagi',
-      );
+    context,
+    kind: BkStatusKind.error,
+    title: title,
+    message: sub,
+    primaryLabel: 'Coba lagi',
+  );
 
   Future<void> _register() async {
     if (_name.text.trim().isEmpty || _phone.text.trim().length < 8) {
@@ -266,11 +308,11 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
     setState(() => _busy = true);
     try {
       await context.read<AuthController>().startCustomerRegistration(
-            name: _name.text,
-            phone: _phone.text,
-            email: _email.text.trim().isEmpty ? null : _email.text,
-            password: _password.text.isEmpty ? null : _password.text,
-          );
+        name: _name.text,
+        phone: _phone.text,
+        email: _email.text.trim().isEmpty ? null : _email.text,
+        password: _password.text.isEmpty ? null : _password.text,
+      );
       if (!mounted) return;
       setState(() => _sent = true);
       BkToast.success(context, 'Kode aktivasi dikirim ke WhatsApp');
@@ -287,7 +329,10 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
       return;
     }
     final auth = context.read<AuthController>();
-    final ok = await auth.verifyCustomerOtp(phone: _phone.text.trim(), code: _otp.text.trim());
+    final ok = await auth.verifyCustomerOtp(
+      phone: _phone.text.trim(),
+      code: _otp.text.trim(),
+    );
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).popUntil((r) => r.isFirst);
@@ -302,20 +347,51 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
     return BkAuthScaffold(
       title: _sent ? 'Verifikasi nomor' : 'Buat akun',
       subtitle: _sent
-          ? 'Masukkan kode OTP yang dikirim ke ${_phone.text.trim()}.'
-          : 'Daftar cepat pakai WhatsApp — email & password opsional.',
+          ? 'Kode OTP dikirim ke ${_phone.text.trim()}.'
+          : 'Pakai WhatsApp. Email & password opsional.',
       showBack: true,
       fields: [
         if (!_sent) ...[
-          BkAuthField(controller: _name, label: 'Nama lengkap', icon: Icons.person_outline, keyboardType: TextInputType.name, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.name]),
+          BkAuthField(
+            controller: _name,
+            label: 'Nama lengkap',
+            icon: Icons.person_outline,
+            keyboardType: TextInputType.name,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.name],
+          ),
           const SizedBox(height: 12),
-          BkAuthField(controller: _phone, label: 'Nomor WhatsApp', icon: Icons.phone_outlined, keyboardType: TextInputType.phone, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.telephoneNumber]),
+          BkAuthField(
+            controller: _phone,
+            label: 'Nomor WhatsApp',
+            icon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.telephoneNumber],
+          ),
           const SizedBox(height: 12),
-          BkAuthField(controller: _email, label: 'Email (opsional)', icon: Icons.mail_outline, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.email]),
+          BkAuthField(
+            controller: _email,
+            label: 'Email (opsional)',
+            icon: Icons.mail_outline,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.email],
+          ),
           const SizedBox(height: 12),
-          BkAuthField(controller: _password, label: 'Password (opsional)', icon: Icons.lock_outline, isPassword: true, autofillHints: const [AutofillHints.newPassword]),
+          BkAuthField(
+            controller: _password,
+            label: 'Password (opsional)',
+            icon: Icons.lock_outline,
+            isPassword: true,
+            autofillHints: const [AutofillHints.newPassword],
+          ),
           const SizedBox(height: 16),
-          BkAuthButton(label: 'Daftar & kirim OTP', loading: _busy, onPressed: _register),
+          BkAuthButton(
+            label: 'Daftar & kirim OTP',
+            loading: _busy,
+            onPressed: _register,
+          ),
         ] else ...[
           BkAuthField(
             controller: _otp,
@@ -327,10 +403,33 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
             onSubmitted: submitting ? null : _verify,
           ),
           const SizedBox(height: 16),
-          BkAuthButton(label: 'Verifikasi & masuk', loading: submitting, onPressed: _verify),
+          BkAuthButton(
+            label: 'Verifikasi & masuk',
+            loading: submitting,
+            onPressed: _verify,
+          ),
           TextButton(
-            onPressed: _busy ? null : () => context.read<AuthController>().resendCustomerRegistrationOtp(_phone.text.trim()),
-            child: const Text('Kirim ulang kode', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    try {
+                      await context
+                          .read<AuthController>()
+                          .resendCustomerRegistrationOtp(_phone.text.trim());
+                      if (!mounted) return;
+                      // ignore: use_build_context_synchronously
+                      BkToast.success(context, 'Kode aktivasi sudah dikirim ulang');
+                    } catch (e) {
+                      if (mounted) _err('Gagal kirim ulang kode', '$e');
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  },
+            child: const Text(
+              'Kirim ulang kode',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ],
@@ -341,17 +440,23 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
 /// Melengkapi login Google customer yang belum tertaut: minta nomor WhatsApp
 /// (→ /customer/google/claim, backend kirim OTP) lalu verifikasi OTP → masuk.
 class CustomerGoogleClaimScreen extends StatefulWidget {
-  const CustomerGoogleClaimScreen({super.key, required this.claimToken, this.suggestedName});
+  const CustomerGoogleClaimScreen({
+    super.key,
+    required this.claimToken,
+    this.suggestedName,
+  });
   final String claimToken;
   final String? suggestedName;
 
   @override
-  State<CustomerGoogleClaimScreen> createState() => CustomerGoogleClaimScreenState();
+  State<CustomerGoogleClaimScreen> createState() =>
+      CustomerGoogleClaimScreenState();
 }
 
 class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.suggestedName ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.suggestedName ?? '',
+  );
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   bool _sent = false;
@@ -366,12 +471,12 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
   }
 
   void _err(String title, [String? sub]) => BkStatus.sheet<void>(
-        context,
-        kind: BkStatusKind.error,
-        title: title,
-        message: sub,
-        primaryLabel: 'Coba lagi',
-      );
+    context,
+    kind: BkStatusKind.error,
+    title: title,
+    message: sub,
+    primaryLabel: 'Coba lagi',
+  );
 
   Future<void> _claim() async {
     if (_phone.text.trim().length < 8) {
@@ -381,10 +486,10 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
     setState(() => _busy = true);
     try {
       await context.read<AuthController>().customerGoogleClaim(
-            claimToken: widget.claimToken,
-            phone: _phone.text.trim(),
-            name: _name.text.trim().isEmpty ? null : _name.text.trim(),
-          );
+        claimToken: widget.claimToken,
+        phone: _phone.text.trim(),
+        name: _name.text.trim().isEmpty ? null : _name.text.trim(),
+      );
       if (!mounted) return;
       setState(() => _sent = true);
       BkToast.success(context, 'Kode OTP dikirim ke WhatsApp');
@@ -401,7 +506,10 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
       return;
     }
     final auth = context.read<AuthController>();
-    final ok = await auth.verifyCustomerOtp(phone: _phone.text.trim(), code: _otp.text.trim());
+    final ok = await auth.verifyCustomerOtp(
+      phone: _phone.text.trim(),
+      code: _otp.text.trim(),
+    );
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).popUntil((r) => r.isFirst);
@@ -417,19 +525,46 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
       title: _sent ? 'Verifikasi nomor' : 'Satu langkah lagi',
       subtitle: _sent
           ? 'Masukkan kode OTP yang dikirim ke ${_phone.text.trim()}.'
-          : 'Hubungkan akun Google-mu dengan nomor WhatsApp.',
+          : 'Tautkan nomor WhatsApp-mu.',
       showBack: true,
       fields: [
         if (!_sent) ...[
-          BkAuthField(controller: _name, label: 'Nama lengkap', icon: Icons.person_outline, keyboardType: TextInputType.name, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.name]),
+          BkAuthField(
+            controller: _name,
+            label: 'Nama lengkap',
+            icon: Icons.person_outline,
+            keyboardType: TextInputType.name,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.name],
+          ),
           const SizedBox(height: 12),
-          BkAuthField(controller: _phone, label: 'Nomor WhatsApp', icon: Icons.phone_outlined, keyboardType: TextInputType.phone, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.telephoneNumber], onSubmitted: _busy ? null : _claim),
+          BkAuthField(
+            controller: _phone,
+            label: 'Nomor WhatsApp',
+            icon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            onSubmitted: _busy ? null : _claim,
+          ),
           const SizedBox(height: 16),
           BkAuthButton(label: 'Kirim OTP', loading: _busy, onPressed: _claim),
         ] else ...[
-          BkAuthField(controller: _otp, label: 'Kode OTP', icon: Icons.password_outlined, keyboardType: TextInputType.number, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.oneTimeCode], onSubmitted: submitting ? null : _verify),
+          BkAuthField(
+            controller: _otp,
+            label: 'Kode OTP',
+            icon: Icons.password_outlined,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            onSubmitted: submitting ? null : _verify,
+          ),
           const SizedBox(height: 16),
-          BkAuthButton(label: 'Verifikasi & masuk', loading: submitting, onPressed: _verify),
+          BkAuthButton(
+            label: 'Verifikasi & masuk',
+            loading: submitting,
+            onPressed: _verify,
+          ),
         ],
       ],
     );
@@ -441,10 +576,12 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
 class CustomerForgotPasswordScreen extends StatefulWidget {
   const CustomerForgotPasswordScreen({super.key});
   @override
-  State<CustomerForgotPasswordScreen> createState() => _CustomerForgotPasswordScreenState();
+  State<CustomerForgotPasswordScreen> createState() =>
+      _CustomerForgotPasswordScreenState();
 }
 
-class _CustomerForgotPasswordScreenState extends State<CustomerForgotPasswordScreen> {
+class _CustomerForgotPasswordScreenState
+    extends State<CustomerForgotPasswordScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _newPass = TextEditingController();
@@ -460,7 +597,12 @@ class _CustomerForgotPasswordScreenState extends State<CustomerForgotPasswordScr
   }
 
   void _err(String title, [String? sub]) => BkStatus.sheet<void>(
-        context, kind: BkStatusKind.error, title: title, message: sub, primaryLabel: 'Coba lagi');
+    context,
+    kind: BkStatusKind.error,
+    title: title,
+    message: sub,
+    primaryLabel: 'Coba lagi',
+  );
 
   Future<void> _request() async {
     if (_phone.text.trim().length < 8) {
@@ -469,7 +611,9 @@ class _CustomerForgotPasswordScreenState extends State<CustomerForgotPasswordScr
     }
     setState(() => _busy = true);
     try {
-      await context.read<AuthController>().requestCustomerPasswordReset(_phone.text.trim());
+      await context.read<AuthController>().requestCustomerPasswordReset(
+        _phone.text.trim(),
+      );
       if (!mounted) return;
       setState(() => _sent = true);
       BkToast.success(context, 'Kode reset dikirim ke WhatsApp');
@@ -492,7 +636,10 @@ class _CustomerForgotPasswordScreenState extends State<CustomerForgotPasswordScr
     setState(() => _busy = true);
     try {
       await context.read<AuthController>().verifyCustomerPasswordReset(
-            phone: _phone.text.trim(), code: _otp.text.trim(), newPassword: _newPass.text);
+        phone: _phone.text.trim(),
+        code: _otp.text.trim(),
+        newPassword: _newPass.text,
+      );
       if (!mounted) return;
       BkToast.success(context, 'Password diperbarui. Silakan masuk.');
       Navigator.of(context).pop();
@@ -508,24 +655,67 @@ class _CustomerForgotPasswordScreenState extends State<CustomerForgotPasswordScr
     return BkAuthScaffold(
       title: 'Lupa password',
       subtitle: _sent
-          ? 'Masukkan kode dari WhatsApp ${_phone.text.trim()} & password baru.'
+          ? 'Kode WhatsApp + password baru.'
           : 'Kami kirim kode reset ke WhatsApp kamu.',
       pose: MascotPose.thinking,
       showBack: true,
       fields: [
         if (!_sent) ...[
-          BkAuthField(controller: _phone, label: 'Nomor WhatsApp', icon: Icons.phone_outlined, keyboardType: TextInputType.phone, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.telephoneNumber], onSubmitted: _busy ? null : _request),
+          BkAuthField(
+            controller: _phone,
+            label: 'Nomor WhatsApp',
+            icon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            onSubmitted: _busy ? null : _request,
+          ),
           const SizedBox(height: 16),
-          BkAuthButton(label: 'Kirim kode', loading: _busy, onPressed: _request),
+          BkAuthButton(
+            label: 'Kirim kode',
+            loading: _busy,
+            onPressed: _request,
+          ),
         ] else ...[
-          BkAuthField(controller: _otp, label: 'Kode OTP', icon: Icons.password_outlined, keyboardType: TextInputType.number, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.oneTimeCode]),
+          BkAuthField(
+            controller: _otp,
+            label: 'Kode OTP',
+            icon: Icons.password_outlined,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.oneTimeCode],
+          ),
           const SizedBox(height: 12),
-          BkAuthField(controller: _newPass, label: 'Password baru (min. 6)', icon: Icons.lock_outline, isPassword: true, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.newPassword], onSubmitted: _busy ? null : _verify),
+          BkAuthField(
+            controller: _newPass,
+            label: 'Password baru (min. 6)',
+            icon: Icons.lock_outline,
+            isPassword: true,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.newPassword],
+            onSubmitted: _busy ? null : _verify,
+          ),
           const SizedBox(height: 16),
-          BkAuthButton(label: 'Simpan password', loading: _busy, onPressed: _verify),
+          BkAuthButton(
+            label: 'Simpan password',
+            loading: _busy,
+            onPressed: _verify,
+          ),
           TextButton(
-            onPressed: _busy ? null : _request,
-            child: const Text('Kirim ulang kode', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    try {
+                      await _request();
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  },
+            child: const Text(
+              'Kirim ulang kode',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ],
@@ -551,22 +741,31 @@ class _CustomerGoogleButtonState extends State<CustomerGoogleButton> {
     try {
       final idToken = await GoogleAuthService.signInIdToken();
       if (idToken == null || !mounted) return; // dibatalkan
-      final outcome = await context.read<AuthController>().customerGoogleLogin(idToken);
+      final outcome = await context.read<AuthController>().customerGoogleLogin(
+        idToken,
+      );
       if (!mounted) return;
       if (outcome.isAuthenticated) {
         Navigator.of(context).popUntil((r) => r.isFirst);
       } else {
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => CustomerGoogleClaimScreen(
-            claimToken: outcome.claimToken ?? '',
-            suggestedName: outcome.suggestedName,
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CustomerGoogleClaimScreen(
+              claimToken: outcome.claimToken ?? '',
+              suggestedName: outcome.suggestedName,
+            ),
           ),
-        ));
+        );
       }
     } catch (e) {
       if (mounted) {
-        BkStatus.sheet<void>(context, kind: BkStatusKind.error,
-            title: 'Google Sign-In gagal', message: '$e', primaryLabel: 'Tutup');
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Google Sign-In gagal',
+          message: '$e',
+          primaryLabel: 'Tutup',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
