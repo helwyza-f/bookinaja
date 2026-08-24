@@ -1,0 +1,115 @@
+import 'dart:async';
+import 'package:app_links/app_links.dart';
+import 'package:flutter/material.dart';
+
+import '../state/auth_controller.dart';
+import '../screens/kasir_order_detail.dart';
+import '../screens/login_screen.dart';
+import '../screens/reset_password_screen.dart';
+import 'nav_key.dart';
+import 'toast.dart';
+
+/// Router deep-link terpusat — SATU tempat memetakan tautan/notifikasi ke
+/// layar. Sumbernya dua: (1) tautan masuk (app_links: custom scheme `bookinaja://`
+/// & App/Universal Links `https://bookinaja.com/...`), (2) data payload FCM
+/// (dari [PushService]). Keduanya diarahkan ke [handleUri].
+///
+/// Pola tautan yang dikenali:
+///   - `bookinaja://order/<id>`  atau data FCM {order_id}      → detail order kasir
+///   - `.../verify-email?token=` (akun) / `.../admin/verify-email?token=` (owner)
+///   - `.../admin/reset-password?token=`                       → set password baru
+class DeepLinkService {
+  DeepLinkService._();
+  static final DeepLinkService instance = DeepLinkService._();
+
+  /// Navigator global (dibagi dengan PushService) → dipasang di MaterialApp.
+  GlobalKey<NavigatorState> get navigatorKey => appNavigatorKey;
+
+  final _appLinks = AppLinks();
+  StreamSubscription<Uri>? _sub;
+  AuthController? _auth;
+  bool _ready = false;
+
+  void bind(AuthController auth) => _auth = auth;
+
+  /// Mulai dengarkan tautan masuk + tangani tautan yang membuka app dari mati.
+  Future<void> init() async {
+    if (_ready) return;
+    _ready = true;
+    try {
+      _sub = _appLinks.uriLinkStream.listen(handleUri, onError: (_) {});
+      final initial = await _appLinks.getInitialLink();
+      if (initial != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => handleUri(initial));
+      }
+    } catch (e) {
+      debugPrint('DeepLinkService: init gagal: $e');
+    }
+  }
+
+  /// Konversi data payload FCM → Uri lalu diarahkan lewat jalur yang sama.
+  void handleFcmData(Map<String, dynamic> data) {
+    final link = '${data['deep_link'] ?? data['link'] ?? ''}'.trim();
+    if (link.isNotEmpty) {
+      final uri = Uri.tryParse(link);
+      if (uri != null) {
+        handleUri(uri);
+        return;
+      }
+    }
+    final orderId = '${data['order_id'] ?? ''}'.trim();
+    if (orderId.isNotEmpty) handleUri(Uri.parse('bookinaja://order/$orderId'));
+    // booking_id: belum ada layar detail by-id → biarkan app ke layar aktif.
+  }
+
+  void handleUri(Uri uri) {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+
+    // Segmen non-kosong: custom scheme pakai host sbg segmen pertama.
+    final segs = <String>[
+      if (uri.scheme == 'bookinaja' && uri.host.isNotEmpty) uri.host,
+      ...uri.pathSegments,
+    ].where((s) => s.isNotEmpty).toList();
+    if (segs.isEmpty) return;
+    final token = uri.queryParameters['token']?.trim() ?? '';
+
+    // Reset password owner → layar set password baru.
+    if (segs.contains('reset-password') && token.isNotEmpty) {
+      nav.push(MaterialPageRoute(builder: (_) => ResetPasswordScreen(token: token)));
+      return;
+    }
+
+    // Verifikasi email (akun / owner) → panggil endpoint, lalu arahkan ke login.
+    if (segs.contains('verify-email') && token.isNotEmpty) {
+      _verifyEmail(nav, token, owner: segs.contains('admin'));
+      return;
+    }
+
+    // Detail order kasir.
+    final oi = segs.indexOf('order');
+    if (oi >= 0 && oi + 1 < segs.length) {
+      nav.push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: segs[oi + 1])));
+      return;
+    }
+  }
+
+  Future<void> _verifyEmail(NavigatorState nav, String token, {required bool owner}) async {
+    final auth = _auth;
+    if (auth == null) return;
+    try {
+      await auth.verifyEmailToken(token, owner: owner);
+      // context di-fetch fresh dari navigator global (bukan captured) → aman.
+      final ctx = navigatorKey.currentContext;
+      // ignore: use_build_context_synchronously
+      if (ctx != null) BkToast.success(ctx, 'Email terverifikasi', subtitle: 'Silakan masuk.');
+      nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => r.isFirst);
+    } catch (_) {
+      final ctx = navigatorKey.currentContext;
+      // ignore: use_build_context_synchronously
+      if (ctx != null) BkToast.error(ctx, 'Verifikasi gagal', subtitle: 'Link mungkin kedaluwarsa.');
+    }
+  }
+
+  void dispose() => _sub?.cancel();
+}
