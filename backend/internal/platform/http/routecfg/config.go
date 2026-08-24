@@ -6,16 +6,19 @@ import (
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/expense"
+	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	midtranssvc "github.com/helwiza/backend/internal/platform/midtrans"
 	"github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/promo"
+	"github.com/helwiza/backend/internal/push"
 	"github.com/helwiza/backend/internal/reservation"
 	"github.com/helwiza/backend/internal/resource"
+	"github.com/helwiza/backend/internal/review"
 	"github.com/helwiza/backend/internal/sales"
-	"github.com/helwiza/backend/internal/push"
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/jmoiron/sqlx"
@@ -40,4 +43,7 @@ type Config struct {
 	RealtimeHandler       *realtime.Handler
 	PromoHandler          *promo.Handler
 	PaymentGatewayHandler *paymentgateway.Handler
+	FavoriteHandler       *favorite.Handler
+	NotificationHandler   *notification.Handler
+	ReviewHandler         *review.Handler
 }

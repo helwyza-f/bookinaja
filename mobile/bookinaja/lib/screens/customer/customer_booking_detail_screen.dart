@@ -11,8 +11,12 @@ import '../../realtime/realtime_channels.dart';
 import '../../realtime/realtime_client.dart';
 import '../../realtime/realtime_event.dart';
 import '../../repositories/customer_booking_repository.dart';
+import '../../repositories/reviews_repository.dart';
+import '../../models/review.dart';
 import '../../ui/session_widgets.dart';
 import 'customer_payment_screen.dart';
+import 'review_form.dart';
+import 'review_widgets.dart';
 
 /// Detail satu booking milik customer: jadwal, rincian pesanan, status & riwayat
 /// pembayaran, lalu aksi customer (lanjut bayar / batalkan). Read-only untuk data;
@@ -167,6 +171,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 if (d.cancellationReason.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _cancelReasonCard(d),
+                ],
+                if (d.statusRaw == 'completed') ...[
+                  const SizedBox(height: 12),
+                  _reviewCta(d),
                 ],
               ],
             ),
@@ -446,6 +454,59 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       return 'Booking selesai dan tidak ada langkah yang tertinggal.';
     }
     return 'Pantau status terbaru booking di halaman ini.';
+  }
+
+  // --- Ajakan/tampilan ulasan (booking selesai) ---
+  Widget _reviewCta(BookingDetail d) => FutureBuilder<Review?>(
+        future: context.read<ReviewsRepository>().forBooking(widget.bookingId),
+        builder: (context, snap) {
+          final existing = snap.data;
+          return BKCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _cardTitle(Icons.rate_review_outlined, 'Ulasan'),
+                const SizedBox(height: 10),
+                if (existing != null) ...[
+                  RatingStars(value: existing.rating, size: 20),
+                  if (existing.comment.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(existing.comment, style: const TextStyle(fontSize: 13, height: 1.45, color: BK.ink2)),
+                  ],
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(foregroundColor: BK.accent, side: const BorderSide(color: BK.line)),
+                    onPressed: () => _openReview(existing),
+                    child: const Text('Ubah ulasan'),
+                  ),
+                ] else ...[
+                  const Text('Bagaimana pengalamanmu? Bantu tenant & customer lain dengan ulasanmu.',
+                      style: TextStyle(fontSize: 13, color: BK.ink2)),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                    onPressed: () => _openReview(null),
+                    icon: const Icon(Icons.star_outline_rounded, size: 18),
+                    label: const Text('Beri ulasan', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      );
+
+  Future<void> _openReview(Review? existing) async {
+    final ok = await showReviewSheet(
+      context,
+      bookingId: widget.bookingId,
+      initialRating: existing?.rating ?? 0,
+      initialComment: existing?.comment ?? '',
+    );
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terima kasih atas ulasannya!')));
+      setState(() {});
+    }
   }
 
   // --- Rincian pesanan ---

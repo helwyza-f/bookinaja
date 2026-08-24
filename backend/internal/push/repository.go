@@ -46,6 +46,18 @@ func (r *Repository) DeleteTokens(ctx context.Context, tokens []string) error {
 	return err
 }
 
+// TokensForOwner mengambil semua token milik satu pemilik (mis. seorang
+// customer di banyak perangkat) untuk push personal.
+func (r *Repository) TokensForOwner(ctx context.Context, ownerType, ownerID string) ([]DeviceToken, error) {
+	var out []DeviceToken
+	err := r.db.SelectContext(ctx, &out, `
+		SELECT id, owner_type, owner_id, tenant_id, fcm_token, platform, app_version, last_seen_at, created_at, updated_at
+		FROM device_tokens
+		WHERE owner_type = $1 AND owner_id::text = $2
+	`, ownerType, ownerID)
+	return out, err
+}
+
 // TokensForTenant mengambil token milik staff/owner tenant (untuk notifikasi
 // "pesanan masuk"). [excludeOwnerID] menyaring pelaku aksi sendiri.
 func (r *Repository) TokensForTenant(ctx context.Context, tenantID, excludeOwnerID string) ([]DeviceToken, error) {

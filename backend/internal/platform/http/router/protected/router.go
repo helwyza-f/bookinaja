@@ -114,6 +114,30 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			user.POST("/me/bookings/:id/extend", cfg.ReservationHandler.CustomerExtendSession)
 			user.POST("/me/bookings/:id/orders", cfg.ReservationHandler.CustomerAddOrder)
 			user.POST("/me/bookings/:id/addons", cfg.ReservationHandler.CustomerAddAddonItem)
+
+			// Favorit tenant.
+			if cfg.FavoriteHandler != nil {
+				user.GET("/me/favorites", cfg.FavoriteHandler.List)
+				user.GET("/me/favorite-ids", cfg.FavoriteHandler.IDs)
+				user.POST("/me/favorites/:tenantId", cfg.FavoriteHandler.Add)
+				user.DELETE("/me/favorites/:tenantId", cfg.FavoriteHandler.Remove)
+			}
+
+			// Inbox notifikasi.
+			if cfg.NotificationHandler != nil {
+				user.GET("/me/notifications", cfg.NotificationHandler.List)
+				user.GET("/me/notifications/unread-count", cfg.NotificationHandler.UnreadCount)
+				user.POST("/me/notifications/read-all", cfg.NotificationHandler.MarkAllRead)
+				user.POST("/me/notifications/read", cfg.NotificationHandler.MarkRead)
+			}
+
+			// Ulasan customer.
+			if cfg.ReviewHandler != nil {
+				user.POST("/me/reviews", cfg.ReviewHandler.Create)
+				user.GET("/me/reviews", cfg.ReviewHandler.ListMine)
+				user.GET("/me/reviews/pending", cfg.ReviewHandler.ListPending)
+				user.GET("/me/bookings/:id/review", cfg.ReviewHandler.GetForBooking)
+			}
 		}
 
 		customerArea := protected.Group("/customer")

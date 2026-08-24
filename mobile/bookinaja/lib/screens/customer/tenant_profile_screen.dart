@@ -12,6 +12,7 @@ import '../../theme.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
 import '../../ui/mascot.dart';
+import 'review_widgets.dart';
 
 /// Tenant detail sebagai landing mini: orientasi, trust, lalu pilih resource.
 class TenantProfileScreen extends StatefulWidget {
@@ -123,6 +124,16 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                           onPressed: () => Navigator.of(context).pop(),
                         ),
                       ),
+                      actions: [
+                        Container(
+                          margin: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.30),
+                            shape: BoxShape.circle,
+                          ),
+                          child: FavoriteHeart(tenantId: p.id),
+                        ),
+                      ],
                       flexibleSpace: FlexibleSpaceBar(
                         title: const SizedBox.shrink(),
                         background: Stack(
@@ -233,6 +244,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                 ),
                               ),
                             ],
+                            const SizedBox(height: 16),
+                            TenantReviewsSection(tenantId: p.id, tenantName: p.name),
                             if (galleryImages.isNotEmpty) ...[
                               const SizedBox(height: 16),
                               _section(

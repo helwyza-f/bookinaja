@@ -26,6 +26,7 @@ type Service struct {
 	realtime      realtimeBroadcaster
 	customerCache customerPortalInvalidator
 	notifier      StaffNotifier
+	custNotifier  CustomerNotifier
 }
 
 // StaffNotifier mengirim push "pesanan masuk" ke staff tenant (diimplementasi
@@ -34,8 +35,17 @@ type StaffNotifier interface {
 	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
 }
 
+// CustomerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
+// notification.Service). Di-set via SetCustomerNotifier (opsional, best-effort).
+type CustomerNotifier interface {
+	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
+}
+
 // SetStaffNotifier menyuntik notifier push.
 func (s *Service) SetStaffNotifier(n StaffNotifier) { s.notifier = n }
+
+// SetCustomerNotifier menyuntik notifier inbox customer.
+func (s *Service) SetCustomerNotifier(n CustomerNotifier) { s.custNotifier = n }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
@@ -602,6 +612,13 @@ func (s *Service) emitBookingPaymentRealtime(eventType string, info BookingNotif
 	if s.notifier != nil {
 		data := map[string]string{"type": eventType, "booking_id": info.BookingID.String()}
 		go s.notifier.NotifyTenantStaff(context.Background(), info.TenantID.String(), "", "Booking baru", "Ada booking/pembayaran baru masuk.", data)
+	}
+
+	// Konfirmasi pembayaran → notifikasi ke inbox customer (best-effort, async).
+	if s.custNotifier != nil && info.CustomerID != uuid.Nil {
+		data := map[string]string{"booking_id": info.BookingID.String()}
+		go s.custNotifier.NotifyCustomer(context.Background(), info.CustomerID, "booking_paid",
+			"Pembayaran diterima", "Pembayaran booking kamu sudah kami terima. Sampai jumpa!", data)
 	}
 }
 

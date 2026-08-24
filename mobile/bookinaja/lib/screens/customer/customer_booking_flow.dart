@@ -683,6 +683,80 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     );
   }
 
+  /// Bottom sheet daftar promo aktif tenant. Pilih → isi kode & validasi.
+  Future<void> _showPromoList(CustomerBookingController c) async {
+    final repo = context.read<CustomerReservationRepository>();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: BK.card,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => FutureBuilder<List<({String code, String name, String description, String label})>>(
+        future: repo.activePromos(tenantId: c.tenant.id, resourceId: c.resource.id),
+        builder: (ctx, snap) {
+          Widget body;
+          if (snap.connectionState != ConnectionState.done) {
+            body = const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+          } else if (snap.hasError) {
+            body = const Padding(padding: EdgeInsets.all(30), child: Text('Gagal memuat promo.', style: TextStyle(color: BK.ink3)));
+          } else {
+            final promos = snap.data ?? const [];
+            if (promos.isEmpty) {
+              body = const Padding(
+                padding: EdgeInsets.all(30),
+                child: Center(child: Text('Belum ada promo aktif untuk resource ini.', style: TextStyle(color: BK.ink3))),
+              );
+            } else {
+              body = Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final p in promos)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+                      child: ListTile(
+                        leading: const Icon(Icons.local_offer_outlined, color: BK.accent),
+                        title: Text(p.name.isEmpty ? p.code : p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                        subtitle: Text(
+                          [if (p.label.isNotEmpty) p.label, if (p.description.isNotEmpty) p.description].join(' · '),
+                          maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: BK.ink3),
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(8)),
+                          child: Text(p.code, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: BK.accent)),
+                        ),
+                        onTap: () => Navigator.pop(ctx, p.code),
+                      ),
+                    ),
+                ],
+              );
+            }
+          }
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Promo tersedia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+                  const SizedBox(height: 12),
+                  body,
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (selected != null && selected.isNotEmpty) {
+      _promo.text = selected;
+      c.applyPromo(selected);
+    }
+  }
+
   Widget _promoRow(CustomerBookingController c) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -758,6 +832,16 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             ),
         ],
       ),
+      if (!(c.promo?.valid ?? false))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(padding: const EdgeInsets.only(top: 4), foregroundColor: BK.accent),
+            onPressed: () => _showPromoList(c),
+            icon: const Icon(Icons.local_offer_outlined, size: 16),
+            label: const Text('Lihat promo tersedia', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+        ),
       if (c.promo != null && !c.promo!.valid && c.promo!.message.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 6, left: 2),

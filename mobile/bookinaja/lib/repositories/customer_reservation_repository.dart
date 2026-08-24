@@ -104,6 +104,28 @@ class CustomerReservationRepository {
     );
   }
 
+  /// GET /public/promos/active — daftar promo aktif tenant (opsional resource).
+  /// Dipakai untuk "lihat promo tersedia" agar customer tinggal pilih kodenya.
+  Future<List<({String code, String name, String description, String label})>> activePromos({
+    required String tenantId,
+    String resourceId = '',
+  }) async {
+    if (tenantId.isEmpty) return const [];
+    final q = StringBuffer('/public/promos/active?tenant_id=$tenantId');
+    if (resourceId.isNotEmpty) q.write('&resource_id=$resourceId');
+    final res = await _api.get(q.toString());
+    final items = (res is Map) ? _asList(res['items']) : const [];
+    return items.whereType<Map>().map((e) {
+      final m = Map<String, dynamic>.from(e);
+      return (
+        code: '${m['code'] ?? ''}',
+        name: '${m['name'] ?? ''}',
+        description: '${m['description'] ?? ''}',
+        label: '${m['label'] ?? ''}',
+      );
+    }).toList();
+  }
+
   /// POST /public/bookings/preview — total + DP server-authoritative untuk
   /// pilihan saat ini (tanpa membuat booking).
   Future<BookingPreview> preview({

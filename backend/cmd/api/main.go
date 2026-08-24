@@ -16,7 +16,9 @@ import (
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/expense"
+	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	"github.com/helwiza/backend/internal/platform/database"
 	"github.com/helwiza/backend/internal/platform/http"
@@ -27,10 +29,11 @@ import (
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/promo"
+	"github.com/helwiza/backend/internal/push"
 	"github.com/helwiza/backend/internal/reservation"
 	"github.com/helwiza/backend/internal/resource"
+	"github.com/helwiza/backend/internal/review"
 	"github.com/helwiza/backend/internal/sales"
-	"github.com/helwiza/backend/internal/push"
 	"github.com/helwiza/backend/internal/smartdevice"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/joho/godotenv"
@@ -182,6 +185,15 @@ func main() {
 	// Hubungkan notifier ke service yang menerbitkan event "pesanan masuk".
 	salesSvc.SetStaffNotifier(pushSvc)
 	midtransSvc.SetStaffNotifier(pushSvc)
+
+	// Fitur customer: favorit, notifikasi inbox, ulasan.
+	favoriteHdl := favorite.NewHandler(favorite.NewService(favorite.NewRepository(db)))
+	notificationSvc := notification.NewService(notification.NewRepository(db), pushSvc)
+	notificationHdl := notification.NewHandler(notificationSvc)
+	reviewHdl := review.NewHandler(review.NewService(review.NewRepository(db)))
+	// Inbox customer di-notify saat pembayaran diterima / booking berubah status.
+	midtransSvc.SetCustomerNotifier(notificationSvc)
+	reservationSvc.SetCustomerNotifier(notificationSvc)
 	realtimeHdl := platformrealtime.NewHandler(realtimeHub, accountRepo)
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 
@@ -204,6 +216,9 @@ func main() {
 		PushHandler:           pushHdl,
 		RealtimeHandler:       realtimeHdl,
 		PaymentGatewayHandler: paymentGatewayHdl,
+		FavoriteHandler:       favoriteHdl,
+		NotificationHandler:   notificationHdl,
+		ReviewHandler:         reviewHdl,
 	}
 
 	r := http.NewRouter(routerConfig, db, rdb)

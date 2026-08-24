@@ -1,0 +1,38 @@
+/// Satu notifikasi inbox customer (GET /user/me/notifications).
+class AppNotification {
+  final String id;
+  final String type; // booking_paid | booking_cancelled | booking_completed | general
+  final String title;
+  final String body;
+  final Map<String, dynamic> data;
+  final DateTime? readAt;
+  final DateTime createdAt;
+
+  const AppNotification({
+    required this.id,
+    required this.type,
+    required this.title,
+    this.body = '',
+    this.data = const {},
+    this.readAt,
+    required this.createdAt,
+  });
+
+  bool get isRead => readAt != null;
+
+  /// booking_id yang tertaut (bila ada) untuk navigasi ke detail.
+  String get bookingId => '${data['booking_id'] ?? ''}';
+
+  factory AppNotification.fromJson(Map<String, dynamic> j) {
+    DateTime? parse(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+    return AppNotification(
+      id: '${j['id'] ?? ''}',
+      type: '${j['type'] ?? 'general'}',
+      title: '${j['title'] ?? ''}',
+      body: '${j['body'] ?? ''}',
+      data: (j['data'] is Map) ? Map<String, dynamic>.from(j['data'] as Map) : const {},
+      readAt: parse(j['read_at']),
+      createdAt: parse(j['created_at']) ?? DateTime.now(),
+    );
+  }
+}

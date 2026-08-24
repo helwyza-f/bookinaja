@@ -30,7 +30,17 @@ type Service struct {
 	promoService    *promo.Service
 	deviceService   deviceAutomation
 	realtime        realtimeBroadcaster
+	custNotifier    customerNotifier
 }
+
+// customerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
+// notification.Service). Best-effort, opsional.
+type customerNotifier interface {
+	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
+}
+
+// SetCustomerNotifier menyuntik notifier inbox customer.
+func (s *Service) SetCustomerNotifier(n customerNotifier) { s.custNotifier = n }
 
 type deviceAutomation interface {
 	EnqueueSessionStart(ctx context.Context, tenantID, bookingID string) error
@@ -703,6 +713,19 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 
 	if status == "cancelled" && s.deviceService != nil {
 		_ = s.deviceService.EnqueueStandbyByResource(ctx, tID.String(), booking.ResourceID.String())
+	}
+
+	// Notifikasi inbox customer untuk transisi penting (best-effort, async).
+	if s.custNotifier != nil && booking.CustomerID != uuid.Nil {
+		data := map[string]string{"booking_id": bID.String()}
+		switch status {
+		case "cancelled":
+			go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_cancelled",
+				"Booking dibatalkan", "Booking kamu telah dibatalkan. Cek detail di aplikasi.", data)
+		case "completed":
+			go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_completed",
+				"Sesi selesai", "Terima kasih! Yuk beri ulasan untuk pengalaman kamu.", data)
+		}
 	}
 
 	return nil

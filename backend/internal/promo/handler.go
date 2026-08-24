@@ -33,6 +33,70 @@ func (h *Handler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// PublicPromo = DTO ringkas promo aktif untuk ditampilkan ke customer.
+type PublicPromo struct {
+	Code              string `json:"code"`
+	Name              string `json:"name"`
+	Description       string `json:"description"`
+	DiscountType      string `json:"discount_type"`
+	DiscountValue     int64  `json:"discount_value"`
+	MaxDiscountAmount *int64 `json:"max_discount_amount,omitempty"`
+	MinBookingAmount  *int64 `json:"min_booking_amount,omitempty"`
+	Label             string `json:"label"`
+}
+
+// PublicListActive GET /public/promos/active?tenant_id=&resource_id=
+// Daftar promo aktif tenant untuk dipilih customer saat booking. Bila
+// resource_id diberikan, promo yang dibatasi resource lain disaring.
+func (h *Handler) PublicListActive(c *gin.Context) {
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Query("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	var resourceID *uuid.UUID
+	if raw := strings.TrimSpace(c.Query("resource_id")); raw != "" {
+		if rid, e := uuid.Parse(raw); e == nil {
+			resourceID = &rid
+		}
+	}
+	items, err := h.service.List(c.Request.Context(), tenantID, ListFilter{Status: "active"})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil promo"})
+		return
+	}
+	out := make([]PublicPromo, 0, len(items))
+	for i := range items {
+		p := &items[i]
+		if resourceID != nil && len(p.ResourceIDs) > 0 {
+			eligible := false
+			for _, rid := range p.ResourceIDs {
+				if rid == *resourceID {
+					eligible = true
+					break
+				}
+			}
+			if !eligible {
+				continue
+			}
+		}
+		if p.UsageLimitTotal != nil && p.UsageCount >= *p.UsageLimitTotal {
+			continue
+		}
+		out = append(out, PublicPromo{
+			Code:              p.Code,
+			Name:              p.Name,
+			Description:       p.Description,
+			DiscountType:      p.DiscountType,
+			DiscountValue:     p.DiscountValue,
+			MaxDiscountAmount: p.MaxDiscountAmount,
+			MinBookingAmount:  p.MinBookingAmount,
+			Label:             promoLabel(p),
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"items": out})
+}
+
 func (h *Handler) GetByID(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)
 	if !ok {

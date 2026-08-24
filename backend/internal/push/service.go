@@ -29,6 +29,29 @@ func (s *Service) Unregister(ctx context.Context, token string) error {
 	return s.repo.DeleteByToken(ctx, token)
 }
 
+// PushToCustomer mengirim push ke semua perangkat satu customer. Best-effort:
+// diam bila sender belum dikonfigurasi / tak ada token. Membersihkan token
+// yang ditolak FCM.
+func (s *Service) PushToCustomer(ctx context.Context, customerID, title, body string, data map[string]string) {
+	if s == nil || s.sender == nil || customerID == "" {
+		return
+	}
+	toks, err := s.repo.TokensForOwner(ctx, "customer", customerID)
+	if err != nil || len(toks) == 0 {
+		return
+	}
+	list := make([]string, 0, len(toks))
+	for _, t := range toks {
+		list = append(list, t.FCMToken)
+	}
+	invalid := s.sender.Send(ctx, list, title, body, data)
+	if len(invalid) > 0 {
+		if err := s.repo.DeleteTokens(ctx, invalid); err != nil {
+			log.Printf("fcm: gagal bersihkan token invalid: %v", err)
+		}
+	}
+}
+
 // NotifyTenantStaff mengirim push ke semua perangkat staff/owner tenant.
 // [excludeOwnerID] menyaring pelaku aksi sendiri (anti bunyi untuk diri sendiri).
 // Best-effort: diam bila sender belum dikonfigurasi / tak ada token.
