@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import '../ui/haptics.dart';
 
 /// Satu destinasi navigasi.
 typedef PillDest = ({IconData icon, IconData activeIcon, String label});
@@ -35,7 +36,10 @@ class FloatingPillNav extends StatelessWidget {
       final w = _NavItem(
         dest: destinations[i],
         selected: i == currentIndex,
-        onTap: () => onSelect(i),
+        onTap: () {
+          if (i != currentIndex) BkHaptic.selection();
+          onSelect(i);
+        },
       );
       (i < half ? left : right).add(w);
     }
@@ -56,7 +60,13 @@ class FloatingPillNav extends StatelessWidget {
           child: Row(
             children: [
               ...left.map((w) => Expanded(child: w)),
-              _CenterButton(icon: centerIcon, onTap: onCenter, tooltip: centerTooltip),
+              _CenterButton(
+                  icon: centerIcon,
+                  onTap: () {
+                    BkHaptic.light();
+                    onCenter();
+                  },
+                  tooltip: centerTooltip),
               ...right.map((w) => Expanded(child: w)),
             ],
           ),

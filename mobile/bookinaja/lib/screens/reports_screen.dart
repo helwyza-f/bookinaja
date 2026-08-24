@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/report_export.dart';
+import '../ui/mascot.dart';
 
 /// Layar admin: laporan tenant. Ringkasan omzet/biaya/laba per periode + daftar
 /// transaksi & biaya. Read-only.
@@ -190,6 +191,7 @@ class _PeriodPanelState extends State<_PeriodPanel>
               children: [
                 const SizedBox(height: 40),
                 StateView(
+                  mascot: MascotPose.error,
                   icon: Icons.wifi_off_rounded,
                   color: BK.crit,
                   title: 'Gagal memuat laporan',

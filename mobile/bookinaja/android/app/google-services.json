@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "39127355505",
+    "project_id": "bookinaja",
+    "storage_bucket": "bookinaja.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:39127355505:android:f5d70d685aaa8ef59ecbd0",
+        "android_client_info": {
+          "package_name": "id.bookinaja.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "39127355505-mac0ketoh0a8t72d1v7lg9fkov4iined.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.bookinaja.app",
+            "certificate_hash": "5681dae47a1bd5dad0423fe7bf36a964e4408790"
+          }
+        },
+        {
+          "client_id": "39127355505-5jgdqha8s8tmp35gs7bns2kam5vt7ds9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLtfpuu7I0nCaszjNXZ8EV4umcYvP_TEs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "39127355505-5jgdqha8s8tmp35gs7bns2kam5vt7ds9.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "39127355505-5bo9aoic38hju016d3o3r21vduc660hg.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "id.bookinaja.app"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

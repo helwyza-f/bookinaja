@@ -7,6 +7,7 @@ import '../repositories/resource_admin_repository.dart';
 import '../state/resource_admin_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/mascot.dart';
 
 /// Detail/edit satu resource. Fokus: opsi harga (yang bikin resource bisa
 /// dibooking) + addon. Pengaturan lain disembunyikan di panel lanjutan.
@@ -66,6 +67,7 @@ class _ViewState extends State<_View> {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat',

@@ -1,0 +1,54 @@
+import 'package:google_sign_in/google_sign_in.dart';
+import '../config.dart';
+
+/// Pembungkus Google Sign-In (paket v7, singleton + initialize/authenticate).
+/// Menghasilkan `idToken` Google yang lalu dikirim ke backend:
+///   - staff  → POST /auth/google
+///   - customer → POST /customer/google/login
+///
+/// idToken ber-audience = serverClientId (Web client ID), yang divalidasi
+/// backend (GOOGLE_CLIENT_ID_WEB). Bila belum dikonfigurasi
+/// ([AppConfig.googleEnabled] false), jangan panggil ini — tombol disembunyikan.
+class GoogleAuthService {
+  GoogleAuthService._();
+  static bool _initialized = false;
+
+  static Future<void> _ensureInit() async {
+    if (_initialized) return;
+    await GoogleSignIn.instance.initialize(
+      serverClientId: AppConfig.googleWebClientId.isEmpty ? null : AppConfig.googleWebClientId,
+      clientId: AppConfig.googleIosClientId.isEmpty ? null : AppConfig.googleIosClientId,
+    );
+    _initialized = true;
+  }
+
+  /// Mulai alur sign-in interaktif. Mengembalikan idToken, atau **null** bila
+  /// pengguna membatalkan. Melempar untuk error lain (mis. konfigurasi salah).
+  static Future<String?> signInIdToken() async {
+    await _ensureInit();
+    if (!GoogleSignIn.instance.supportsAuthenticate()) {
+      throw Exception('Google Sign-In tidak didukung di platform ini.');
+    }
+    try {
+      final account = await GoogleSignIn.instance.authenticate(scopeHint: const ['email', 'profile']);
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Google tidak mengirim idToken. Pastikan Web client ID (serverClientId) benar.');
+      }
+      return idToken;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      rethrow;
+    }
+  }
+
+  /// Lepas sesi Google lokal (dipanggil saat logout app).
+  static Future<void> signOut() async {
+    if (!_initialized) return;
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Best-effort — logout app tetap lanjut.
+    }
+  }
+}

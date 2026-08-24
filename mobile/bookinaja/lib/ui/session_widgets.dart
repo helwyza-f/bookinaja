@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../models/booking_detail.dart';
 import '../models/catalog.dart';
+import 'mascot.dart';
 
 /// Widget sesi berjalan yang dipakai bersama oleh Booking Detail sisi admin &
 /// customer. Sengaja dilepas dari repo/controller manapun — sumber data
@@ -302,7 +303,7 @@ class CartPickerSheetState<T> extends State<CartPickerSheet<T>> {
             Flexible(child: _items == null
                 ? const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
                 : filtered.isEmpty
-                    ? StateView(icon: q.isEmpty ? Icons.inbox : Icons.search_off, color: BK.ink3, title: q.isEmpty ? 'Kosong' : 'Tidak ketemu', hint: q.isEmpty ? 'Belum ada item.' : 'Coba kata kunci lain.')
+                    ? StateView(mascot: q.isEmpty ? MascotPose.empty : MascotPose.noResult, icon: q.isEmpty ? Icons.inbox : Icons.search_off, color: BK.ink3, title: q.isEmpty ? 'Kosong' : 'Tidak ketemu', hint: q.isEmpty ? 'Belum ada item.' : 'Coba kata kunci lain.')
                     : ListView.separated(
                         shrinkWrap: true,
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

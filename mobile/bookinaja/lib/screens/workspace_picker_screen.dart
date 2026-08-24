@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../models/workspace.dart';
 import '../state/auth_controller.dart';
 import 'create_workspace_screen.dart';
+import '../ui/mascot.dart';
 
 /// Langkah 2: pilih workspace setelah login account.
 class WorkspacePickerScreen extends StatefulWidget {
@@ -71,6 +72,7 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
             child: auth.workspaces.when(
               loading: () => const LoadingList(),
               error: (e) => StateView(
+                mascot: MascotPose.error,
                 icon: Icons.wifi_off_rounded,
                 color: BK.crit,
                 title: 'Gagal memuat workspace',

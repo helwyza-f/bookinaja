@@ -14,6 +14,7 @@ import 'business_profile_hub.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
 import 'resources_screen.dart';
 import 'fnb_menu_screen.dart';
+import '../ui/mascot.dart';
 
 /// Setup Bisnis — gerbang menuju "tayang". Menampilkan langkah wajib/opsional
 /// (actionable: tap membuka layar terkait), lalu tombol Terbitkan begitu semua
@@ -46,6 +47,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat',

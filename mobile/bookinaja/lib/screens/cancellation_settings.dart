@@ -5,6 +5,7 @@ import '../ui/toast.dart';
 import '../models/cancellation_policy.dart';
 import '../repositories/settings_repository.dart';
 import '../state/settings_controller.dart';
+import '../ui/mascot.dart';
 
 /// Layar admin: atur kebijakan pembatalan per tenant.
 class CancellationSettingsScreen extends StatelessWidget {
@@ -31,6 +32,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded, color: BK.crit, title: 'Gagal memuat', hint: '$e',
           action: FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.accent), onPressed: c.load, child: const Text('Coba lagi')),
         ),

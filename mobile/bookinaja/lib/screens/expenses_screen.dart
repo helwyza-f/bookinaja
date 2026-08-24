@@ -8,6 +8,7 @@ import '../repositories/expense_repository.dart';
 import '../state/expense_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/mascot.dart';
 
 const _monthShort = [
   '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
@@ -60,6 +61,7 @@ class _View extends StatelessWidget {
           child: c.state.when(
             loading: () => const LoadingList(),
             error: (e) => StateView(
+              mascot: MascotPose.error,
               icon: Icons.wifi_off_rounded,
               color: BK.crit,
               title: 'Gagal memuat pengeluaran',
@@ -74,6 +76,7 @@ class _View extends StatelessWidget {
               final items = c.filtered;
               if (items.isEmpty) {
                 return StateView(
+                  mascot: MascotPose.empty,
                   icon: Icons.receipt_long_outlined,
                   color: BK.ink3,
                   title: c.isFilterActive ? 'Tidak ada hasil' : 'Belum ada pengeluaran',

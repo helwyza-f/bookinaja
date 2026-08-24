@@ -137,6 +137,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           child: ctrl.state.when(
             loading: () => const LoadingList(),
             error: (e) => StateView(
+              mascot: MascotPose.error,
               icon: Icons.wifi_off_rounded,
               color: BK.crit,
               title: 'Gagal memuat booking',
@@ -172,6 +173,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     return ctrl.state.when(
       loading: () => const LoadingList(),
       error: (e) => StateView(
+        mascot: MascotPose.error,
         icon: Icons.wifi_off_rounded,
         color: BK.crit,
         title: 'Gagal memuat booking',

@@ -177,6 +177,17 @@ class AuthRepository {
     return result.account;
   }
 
+  /// Login Google (account) — POST /auth/google {id_token} → token account.
+  /// idToken dari GoogleAuthService. Sama seperti [login], set token & simpan.
+  Future<Account> loginWithGoogle(String idToken) async {
+    final res = await _api.post('/auth/google', body: {'id_token': idToken});
+    final result = AuthResult.fromJson(Map<String, dynamic>.from(res as Map));
+    _api.setToken(result.token);
+    RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
+    await _store.saveAccount(token: result.token, name: result.account.name, email: result.account.email);
+    return result.account;
+  }
+
   /// Langkah 2 — GET /app/workspaces (bearer account token) → {items:[...]}.
   Future<List<Workspace>> workspaces() async {
     final res = await _api.get('/app/workspaces');

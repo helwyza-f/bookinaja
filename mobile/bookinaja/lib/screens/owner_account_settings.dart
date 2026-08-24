@@ -6,6 +6,7 @@ import '../state/async_value.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/mascot.dart';
 
 /// Akun Owner — identitas, keamanan (password), akun terhubung, & hapus akun.
 /// Endpoint owner-only: /admin/account, /admin/account/password/*.
@@ -37,6 +38,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat',

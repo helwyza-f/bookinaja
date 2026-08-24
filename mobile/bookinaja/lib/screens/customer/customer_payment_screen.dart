@@ -10,6 +10,7 @@ import '../../models/customer_payment.dart';
 import '../../repositories/customer_payment_repository.dart';
 import '../../state/customer_shell_tab.dart';
 import '../../state/my_bookings_controller.dart';
+import '../../ui/mascot.dart';
 
 /// Pembayaran manual booking customer: pilih metode (transfer/QRIS), lihat
 /// instruksi, upload bukti, kirim untuk diverifikasi admin.
@@ -234,6 +235,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
           if (snap.hasError) {
             return SafeArea(
               child: StateView(
+                mascot: MascotPose.error,
                 icon: Icons.wifi_off_rounded,
                 color: BK.crit,
                 title: 'Gagal memuat pembayaran',

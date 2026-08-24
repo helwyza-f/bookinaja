@@ -11,6 +11,7 @@ import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../utils/slot_engine.dart';
 import 'customer_booking_flow.dart';
+import '../../ui/mascot.dart';
 
 class ResourceDetailScreen extends StatefulWidget {
   const ResourceDetailScreen({
@@ -118,6 +119,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             backgroundColor: BK.bg,
             body: SafeArea(
               child: StateView(
+                mascot: MascotPose.error,
                 icon: Icons.wifi_off_rounded,
                 color: BK.crit,
                 title: 'Gagal memuat detail resource',

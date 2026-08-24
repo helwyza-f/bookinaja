@@ -4,6 +4,7 @@ import '../../theme.dart';
 import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
 import 'tenant_profile_screen.dart';
+import '../../ui/mascot.dart';
 
 /// Layar Discover: cari & pilih tenant. Ketuk kartu → profil tenant.
 class DiscoverScreen extends StatefulWidget {
@@ -66,6 +67,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               child: c.state.when(
                 loading: () => const LoadingList(),
                 error: (e) => StateView(
+                  mascot: MascotPose.error,
                   icon: Icons.wifi_off_rounded,
                   color: BK.crit,
                   title: 'Gagal memuat tenant',
@@ -79,7 +81,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 data: (_) {
                   final list = c.visible;
                   if (list.isEmpty) {
-                    return const StateView(icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci lain.');
+                    return const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci lain.');
                   }
                   return RefreshIndicator(
                     color: BK.accent,

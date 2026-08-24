@@ -12,4 +12,18 @@ class AppConfig {
   static const bool useDemoData = bool.fromEnvironment('DEMO_DATA', defaultValue: false);
 
   static const Duration requestTimeout = Duration(seconds: 20);
+
+  /// Google Sign-In — Web client ID (dari Firebase/Google Cloud). Dipakai
+  /// sebagai `serverClientId` agar idToken ber-audience yang divalidasi backend
+  /// (GOOGLE_CLIENT_ID_WEB). Isi lewat:
+  ///   --dart-define=GOOGLE_WEB_CLIENT_ID=xxxx.apps.googleusercontent.com
+  static const String googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID', defaultValue: '');
+
+  /// Google Sign-In — iOS client ID (dari GoogleService-Info.plist). Opsional;
+  /// bila kosong, plugin membaca dari plist.
+  ///   --dart-define=GOOGLE_IOS_CLIENT_ID=xxxx.apps.googleusercontent.com
+  static const String googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID', defaultValue: '');
+
+  /// True bila Google Sign-In dikonfigurasi (tombol Google ditampilkan).
+  static bool get googleEnabled => googleWebClientId.isNotEmpty;
 }

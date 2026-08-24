@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Pose maskot Bookinaja. Nama = nama file di `assets/mascot/<pose>.png`.
+/// Pose maskot Bookinaja. Nama = nama file di `assets/mascot/<pose>.webp`.
 enum MascotPose {
   happy('happy', Icons.emoji_emotions_outlined),
   empty('empty', Icons.inbox_outlined),
@@ -15,7 +15,7 @@ enum MascotPose {
   final String file;
   final IconData fallbackIcon;
 
-  String get asset => 'assets/mascot/$file.png';
+  String get asset => 'assets/mascot/$file.webp';
 }
 
 /// Menampilkan maskot untuk sebuah pose. Bila aset belum ada (folder/file

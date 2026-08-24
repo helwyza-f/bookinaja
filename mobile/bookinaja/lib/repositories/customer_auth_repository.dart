@@ -4,6 +4,19 @@ import '../data/token_store.dart';
 import '../models/customer_account.dart';
 import '../realtime/realtime_client.dart';
 
+/// Hasil login Google customer: langsung masuk, atau butuh nomor WA (claim).
+class GoogleLoginOutcome {
+  const GoogleLoginOutcome._(this.account, this.claimToken, this.suggestedName);
+  final CustomerAccount? account;
+  final String? claimToken;
+  final String? suggestedName;
+
+  bool get isAuthenticated => account != null;
+  factory GoogleLoginOutcome.authenticated(CustomerAccount a) => GoogleLoginOutcome._(a, null, null);
+  factory GoogleLoginOutcome.needsPhone({required String claimToken, String? suggestedName}) =>
+      GoogleLoginOutcome._(null, claimToken, suggestedName);
+}
+
 /// Autentikasi pelanggan (customer) lewat endpoint `/public/customer/*`.
 /// Token yang diterbitkan membawa claim `customer_id` — backend memisahkan
 /// customer dari staff berdasarkan claim ini. Tidak perlu memilih tenant:
@@ -51,6 +64,38 @@ class CustomerAuthRepository {
   /// Kirim ulang OTP aktivasi pendaftaran. POST /public/customer/register/resend.
   Future<void> resendRegistrationOtp(String phone) async {
     await _api.post('/public/customer/register/resend', body: {'phone': phone.trim()});
+  }
+
+  /// Login Google (customer) — POST /public/customer/google/login {id_token}.
+  /// Dua kemungkinan:
+  ///   - status 'authenticated' → token + profil; sesi disimpan, siap masuk.
+  ///   - status 'needs_phone'   → belum tertaut; balik claimToken + profil.
+  ///     Lanjut [claimGoogle] (minta nomor WA) → backend kirim OTP →
+  ///     verifikasi via [verifyOtp].
+  Future<GoogleLoginOutcome> loginWithGoogle(String idToken) async {
+    final res = await _api.post('/public/customer/google/login', body: {'id_token': idToken});
+    final map = Map<String, dynamic>.from(res as Map);
+    final status = '${map['status'] ?? ''}';
+    if (status == 'authenticated' && map['customer'] is Map && '${map['token'] ?? ''}'.isNotEmpty) {
+      final account = await _persist(CustomerAuthResult.fromJson(map));
+      return GoogleLoginOutcome.authenticated(account);
+    }
+    // needs_phone (atau status lain) → butuh claim.
+    final profile = map['profile'] is Map ? Map<String, dynamic>.from(map['profile'] as Map) : const <String, dynamic>{};
+    return GoogleLoginOutcome.needsPhone(
+      claimToken: '${map['claim_token'] ?? ''}',
+      suggestedName: '${profile['name'] ?? ''}',
+    );
+  }
+
+  /// Tautkan akun Google ke nomor WA — POST /public/customer/google/claim
+  /// {claim_token, phone, name?}. Backend mengirim OTP ke WA; lanjut [verifyOtp].
+  Future<void> claimGoogle({required String claimToken, required String phone, String? name}) async {
+    await _api.post('/public/customer/google/claim', body: {
+      'claim_token': claimToken,
+      'phone': phone.trim(),
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+    });
   }
 
   /// Restore sesi customer tersimpan. Mengembalikan null bila peran tersimpan

@@ -7,6 +7,7 @@ import '../state/pos_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'pos_payment_sheet.dart';
+import '../ui/mascot.dart';
 
 /// Satu entri pada timeline riwayat transaksi.
 class _TlEvent {
@@ -84,6 +85,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ? const LoadingList(count: 3)
           : _error != null
               ? StateView(
+                  mascot: MascotPose.error,
                   icon: Icons.wifi_off_rounded,
                   color: BK.crit,
                   title: 'Gagal memuat detail',
@@ -96,6 +98,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                 )
               : order == null
                   ? const StateView(
+                      mascot: MascotPose.noResult,
                       icon: Icons.receipt_long_rounded,
                       color: BK.ink3,
                       title: 'Data tidak ditemukan',
@@ -171,6 +174,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               const SizedBox(height: 10),
               if (items.isEmpty)
                 const StateView(
+                  mascot: MascotPose.empty,
                   icon: Icons.shopping_bag_outlined,
                   color: BK.ink3,
                   title: 'Item belum tersedia',
@@ -908,6 +912,7 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
             Expanded(
               child: menu.isEmpty
                   ? const StateView(
+                      mascot: MascotPose.noResult,
                       icon: Icons.restaurant_menu_rounded,
                       color: BK.ink3,
                       title: 'Tidak ada menu',

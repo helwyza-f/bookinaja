@@ -11,6 +11,7 @@ import '../widgets/responsive_cards.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
+import '../ui/mascot.dart';
 
 /// POS "action desk" — daftar **transaksi** (booking + sales-order) yang perlu
 /// ditindak. Beranchor per-transaksi: dua booking berbeda pada resource yang
@@ -74,6 +75,7 @@ class _OperationsScreenState extends State<OperationsScreen>
       body: ctrl.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat POS',

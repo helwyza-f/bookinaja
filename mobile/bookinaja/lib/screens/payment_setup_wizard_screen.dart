@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../state/async_value.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_methods_settings.dart';
+import '../ui/mascot.dart';
 
 /// Payment setup wizard — progress tracking untuk konfigurasi payment.
 /// Endpoint: GET /admin/payment-setup/status
@@ -37,6 +38,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat',

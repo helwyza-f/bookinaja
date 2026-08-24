@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 import '../state/async_value.dart';
+import '../ui/mascot.dart';
 
 /// Pengaturan DP (Down Payment) global untuk booking — persentase atau nominal
 /// yang wajib dibayar customer saat booking. Hanya tampil saat booking aktif.
@@ -36,6 +37,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat',

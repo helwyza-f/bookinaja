@@ -32,41 +32,44 @@ Semua **infra + wiring sudah jadi & jalan dengan fallback** — tinggal aset
 
 `flutter analyze` bersih (hanya 5 info lama pra-ada).
 
-## ⬜ Belum — ASET (dibuat user, tinggal drop-in)
-Sistem baca aset yang **ada**; yang belum ada otomatis fallback (ikon / diam).
+## ✅ ASET — sudah terisi
+Format webp/mp3 (dioptimalkan). Sumber hi-res disimpan di `_src/` (gitignore).
 
-**Maskot** → `assets/mascot/<pose>.png`, PNG transparan **512×512**:
-- [ ] `empty.png`      (prioritas — empty state umum)
-- [ ] `success.png`    (prioritas — bayar diterima / terbit)
-- [ ] `error.png`      (prioritas — gagal / koneksi putus)
-- [ ] `happy.png`      (prioritas — sapaan)
-- [ ] `no_result.png`  (hasil cari kosong)
-- [ ] `working.png`    (kasir/katalog kosong)
-- [ ] `thinking.png`   (loading/memproses)
-- [ ] `sleeping.png`   (idle/offline)
+**Maskot** → `assets/mascot/<pose>.webp` (tinggi 512px, rasio dijaga):
+- [x] `empty` `success` `error` `happy` `no_result` `working` `thinking`
+- [ ] `sleeping` — belum ada pose tidur → fallback ikon (aman)
 
-**Suara** → `assets/sound/<event>.mp3`, < 1 dtk, lembut:
-- [ ] `success.mp3`
-- [ ] `error.mp3`
-- [ ] `notify.mp3`
+**Suara** → `assets/sound/<event>.mp3` (mono, dinormalisasi −15 LUFS):
+- [x] `success.mp3` (~1.0s) · `error.mp3` (~0.5s) · `notify.mp3` (~1.0s)
 
-> Nama file HARUS sama dengan enum di `lib/ui/mascot.dart` & `lib/ui/sound.dart`.
-> Setelah taruh file → `flutter pub get` → langsung muncul/berbunyi (suara perlu
-> di-ON-kan di Pengaturan > Umpan balik & suara).
+> Nama file HARUS sama dengan enum di `lib/ui/mascot.dart` (webp) &
+> `lib/ui/sound.dart` (mp3). Suara perlu di-ON-kan di Pengaturan > Umpan balik.
 
-## ⬜ Belum — WIRING lanjutan (opsional, kode)
-- [ ] Hook suara **"pesanan masuk" (notify)** via realtime di
-      `pos_feed_controller.dart` (hati-hati: jangan bunyi untuk aksi sendiri).
-- [ ] Sematkan maskot di lebih banyak empty state (operations/POS, reports,
-      activity log, staff, dll).
-- [ ] Haptic di titik lain: checkout sukses/gagal (via `BkStatus` sudah dapat),
-      ganti tab nav, pull-to-refresh, tekan CTA utama.
-- [ ] Pertimbangkan maskot di hero: onboarding, dashboard kosong, "bisnis
-      tayang".
+## ✅ WIRING lanjutan — selesai
+- [x] Hook **notify** "pesanan masuk" via realtime di
+      `pos_feed_controller.dart` (`_onRealtimeEvent`): bunyi hanya untuk event
+      `*.created` / `payment.received/succeeded`, dengan **mute window 5 dtk**
+      (`PosFeedController.muteIncomingSound()`) yang dipasang `pos_controller`
+      di tiap aksi tulis lokal → tak bunyi untuk aksi sendiri.
+- [x] Maskot di **semua 49 StateView** (empty/no_result/error) di seluruh app —
+      audit tuntas, tak ada yang tersisa.
+- [x] **Success screen design system** — `lib/ui/success_screen.dart`
+      (`BkSuccess.show`): layar sukses penuh, maskot beranimasi (elastic in) +
+      ring, confetti lembut sekali jalan (CustomPainter, tanpa dependency),
+      angka hero opsional, kartu rincian, aksi (filled/outlined). Memicu
+      haptic+suara sukses. Dipakai untuk "momen menang"; umpan balik ringan
+      tetap `BkStatus.sheet`. Konsumer pertama: pembayaran lunas kasir
+      (`kasir.dart _showResult`); pending tetap sheet info.
+- [x] Haptic ganti-tab nav (`selection`) + tombol tengah (`light`) di
+      `floating_pill_nav.dart`; checkout sukses/gagal sudah via `BkStatus`.
 
-## Cara lanjut
-1. Buat aset sesuai checklist → taruh di `assets/mascot/` & `assets/sound/`.
-2. `flutter pub get` lalu jalankan; cek empty state & sheet status.
-3. Kerjakan WIRING lanjutan bila perlu.
-4. Merge `feat/emotional-ux` → `main` saat puas (A–C tak butuh aset; suara bisa
-   menyusul).
+## ⬜ Belum — opsional (lanjutan)
+- [ ] Haptic pull-to-refresh (banyak `RefreshIndicator`, perlu wrapper terpusat).
+- [ ] Maskot di hero: onboarding, dashboard kosong, "bisnis tayang".
+- [ ] Pose `sleeping.webp` bila mau (idle/offline).
+- [ ] Naikkan momen dari `BkToast` → `BkStatus.sheet` agar berbunyi (create
+      booking, pembayaran customer, dll).
+
+## Status
+`flutter analyze` bersih (hanya 5 info lama pra-ada). Aset + wiring inti jadi;
+sisanya opsional. Siap di-merge / dipakai.

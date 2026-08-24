@@ -11,6 +11,7 @@ import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
+import '../../ui/mascot.dart';
 
 /// Tenant detail sebagai landing mini: orientasi, trust, lalu pilih resource.
 class TenantProfileScreen extends StatefulWidget {
@@ -79,6 +80,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           if (snap.hasError) {
             return SafeArea(
               child: StateView(
+                mascot: MascotPose.error,
                 icon: Icons.wifi_off_rounded,
                 color: BK.crit,
                 title: 'Gagal memuat profil',

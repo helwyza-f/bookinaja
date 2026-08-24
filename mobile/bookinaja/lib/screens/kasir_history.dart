@@ -5,6 +5,7 @@ import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import 'kasir_order_detail.dart';
+import '../ui/mascot.dart';
 
 class KasirHistoryScreen extends StatefulWidget {
   const KasirHistoryScreen({super.key});
@@ -63,6 +64,7 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
           }
           if (snap.hasError) {
             return StateView(
+              mascot: MascotPose.error,
               icon: Icons.wifi_off_rounded,
               color: BK.crit,
               title: 'Gagal memuat riwayat',
@@ -77,6 +79,7 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
           final orders = snap.data ?? const [];
           if (orders.isEmpty) {
             return const StateView(
+              mascot: MascotPose.empty,
               icon: Icons.receipt_long_rounded,
               color: BK.ink3,
               title: 'Belum ada transaksi',

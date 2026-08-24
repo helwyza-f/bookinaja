@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../utils/fnb_category.dart';
+import '../ui/mascot.dart';
 
 /// Layar admin: kelola menu F&B. Fokus operasional — toggle Ready/Habis cepat
 /// per item, plus tambah/edit lewat form ringkas.
@@ -55,6 +56,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat menu',
@@ -78,6 +80,7 @@ class _View extends StatelessWidget {
         Expanded(
           child: c.items.isEmpty
               ? StateView(
+                  mascot: MascotPose.empty,
                   icon: Icons.ramen_dining_outlined,
                   color: BK.ink3,
                   title: 'Belum ada menu',
@@ -93,6 +96,7 @@ class _View extends StatelessWidget {
                 )
               : grouped.isEmpty
                   ? const StateView(
+                      mascot: MascotPose.noResult,
                       icon: Icons.search_off_rounded,
                       color: BK.ink3,
                       title: 'Tidak ada hasil',

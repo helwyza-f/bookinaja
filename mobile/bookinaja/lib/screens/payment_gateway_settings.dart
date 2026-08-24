@@ -5,6 +5,7 @@ import '../models/payment_gateway.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/mascot.dart';
 
 /// Setup BYO payment gateway (Midtrans / Xendit). Kredensial server key tak
 /// pernah ditarik balik dari server (hanya status ter-mask); biarkan kosong
@@ -230,6 +231,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
           ? const LoadingList()
           : _error != null
               ? StateView(
+                  mascot: MascotPose.error,
                   icon: Icons.wifi_off_rounded,
                   color: BK.crit,
                   title: 'Gagal memuat',

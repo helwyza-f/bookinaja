@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import 'resource_detail_screen.dart';
+import '../ui/mascot.dart';
 
 /// Layar admin: daftar resource (unit/tempat yang dibooking). Kartu ringkas
 /// dengan toggle Aktif/Nonaktif + badge jumlah opsi & addon. Buat baru cukup
@@ -54,6 +55,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat resource',
@@ -66,6 +68,7 @@ class _View extends StatelessWidget {
         ),
         data: (items) => items.isEmpty
             ? StateView(
+                mascot: MascotPose.empty,
                 icon: Icons.storefront_outlined,
                 color: BK.ink3,
                 title: 'Belum ada resource',

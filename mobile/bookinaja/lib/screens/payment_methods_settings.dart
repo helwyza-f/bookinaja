@@ -11,6 +11,7 @@ import '../state/settings_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'payment_gateway_settings.dart';
+import '../ui/mascot.dart';
 
 /// Layar admin: kelola metode pembayaran tenant. Dikelompokkan per jenis
 /// (tunai / transfer manual / online) dengan status yang jelas. Metode manual
@@ -77,6 +78,7 @@ class _View extends StatelessWidget {
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat',
@@ -89,6 +91,7 @@ class _View extends StatelessWidget {
         ),
         data: (items) => items.isEmpty
             ? const StateView(
+                mascot: MascotPose.empty,
                 icon: Icons.account_balance_wallet_outlined,
                 color: BK.ink3,
                 title: 'Belum ada metode',

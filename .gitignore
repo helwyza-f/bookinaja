@@ -9,3 +9,9 @@ tmp-*.jpeg
 device-simulator/.env
 device-simulator/*.exe
 device-simulator/device-simulator
+
+# Secrets produksi — jangan commit (pakai GitHub Secrets)
+backend/.env.prod
+
+# Flutter Android build artifacts
+mobile/bookinaja/android/build/

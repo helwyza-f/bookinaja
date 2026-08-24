@@ -6,6 +6,7 @@ import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'promo_form_screen.dart';
+import '../ui/mascot.dart';
 
 /// Daftar promo/voucher tenant. Cari, filter status, aktif/nonaktif cepat,
 /// ketuk untuk edit, atau buat baru.
@@ -137,6 +138,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
               ? const LoadingList()
               : _error != null
                   ? StateView(
+                      mascot: MascotPose.error,
                       icon: Icons.wifi_off_rounded,
                       color: BK.crit,
                       title: 'Gagal memuat',
@@ -149,6 +151,9 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
                     )
                   : _items.isEmpty
                       ? StateView(
+                          mascot: (_search.text.isNotEmpty || _status.isNotEmpty)
+                              ? MascotPose.noResult
+                              : MascotPose.empty,
                           icon: Icons.local_offer_outlined,
                           color: BK.ink3,
                           title: _search.text.isNotEmpty || _status.isNotEmpty

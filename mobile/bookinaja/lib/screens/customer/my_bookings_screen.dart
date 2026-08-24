@@ -15,6 +15,7 @@ import '../../state/my_bookings_controller.dart';
 import 'customer_booking_detail_screen.dart';
 import 'customer_order_detail_screen.dart';
 import 'customer_payment_screen.dart';
+import '../../ui/mascot.dart';
 
 /// "Booking Saya" — tab Aktif & Riwayat (read-only, Fase 1).
 class MyBookingsScreen extends StatefulWidget {
@@ -101,6 +102,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     return state.when(
       loading: () => const LoadingList(),
       error: (e) => StateView(
+        mascot: MascotPose.error,
         icon: Icons.wifi_off_rounded,
         color: BK.crit,
         title: 'Gagal memuat',
@@ -109,7 +111,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       ),
       data: (items) {
         if (items.isEmpty) {
-          return StateView(icon: Icons.event_available_outlined, color: BK.ink3, title: 'Kosong', hint: emptyHint);
+          return StateView(mascot: MascotPose.empty, icon: Icons.event_available_outlined, color: BK.ink3, title: 'Kosong', hint: emptyHint);
         }
         return RefreshIndicator(
           color: BK.accent,

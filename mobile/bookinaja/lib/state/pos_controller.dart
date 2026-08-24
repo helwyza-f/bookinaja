@@ -7,6 +7,7 @@ import '../realtime/realtime_event.dart';
 import '../ui/haptics.dart';
 import '../repositories/pos_repository.dart';
 import 'async_value.dart';
+import 'pos_feed_controller.dart';
 
 /// Hasil transaksi kasir terakhir (untuk layar ringkasan).
 class PosResult {
@@ -264,12 +265,15 @@ class PosController extends ChangeNotifier {
     for (final l in lines) {
       await _repo.addItem(orderId, name: l.item.name, qty: l.qty, unitPrice: l.item.price);
     }
+    PosFeedController.muteIncomingSound();
   }
 
   /// Bayar tunai pesanan terbuka. [keepOpen]=true → prabayar: catat pelunasan
   /// tapi bon tetap terbuka; false → auto-close (bayar & tutup).
-  Future<void> settleOpenCash(String orderId, {bool keepOpen = false}) =>
-      _repo.settleCash(orderId, keepOpen: keepOpen);
+  Future<void> settleOpenCash(String orderId, {bool keepOpen = false}) async {
+    await _repo.settleCash(orderId, keepOpen: keepOpen);
+    PosFeedController.muteIncomingSound();
+  }
 
   /// Bayar non-tunai (dicatat kasir → auto-verified) pesanan terbuka. Bisa
   /// membawa bukti (foto transfer/QRIS). [keepOpen] sama seperti [settleOpenCash].
@@ -280,10 +284,14 @@ class PosController extends ChangeNotifier {
       url = await _repo.uploadProof(proofPath);
     }
     await _repo.submitManual(orderId, method: method, proofUrl: url, note: note, keepOpen: keepOpen);
+    PosFeedController.muteIncomingSound();
   }
 
   /// Tutup pesanan terbuka yang tagihannya sudah lunas (mis. prabayar).
-  Future<void> closeOpenOrder(String orderId) => _repo.closeOrder(orderId);
+  Future<void> closeOpenOrder(String orderId) async {
+    await _repo.closeOrder(orderId);
+    PosFeedController.muteIncomingSound();
+  }
 
   /// Riwayat transaksi kasir (untuk sheet riwayat).
   Future<List<PosOrder>> fetchHistory() => _repo.listRecentOrders();
@@ -292,7 +300,10 @@ class PosController extends ChangeNotifier {
   Future<PosOrder> fetchOrderDetail(String orderId) => _repo.getOrder(orderId);
 
   /// Batalkan order yang belum terbayar (mis. pembayaran manual ditolak).
-  Future<void> cancelOrder(String orderId) => _repo.cancelOrder(orderId);
+  Future<void> cancelOrder(String orderId) async {
+    await _repo.cancelOrder(orderId);
+    PosFeedController.muteIncomingSound();
+  }
 
   Future<bool> _run(Future<void> Function() op) async {
     submitting = true;
@@ -300,6 +311,9 @@ class PosController extends ChangeNotifier {
     notifyListeners();
     try {
       await op();
+      // Aksi lokal sukses → bungkam notify agar event realtime dari aksi
+      // sendiri tidak ikut berbunyi "pesanan masuk".
+      PosFeedController.muteIncomingSound();
       submitting = false;
       notifyListeners();
       return true;

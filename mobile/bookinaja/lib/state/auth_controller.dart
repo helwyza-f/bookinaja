@@ -6,7 +6,10 @@ import '../models/subscription_view.dart';
 import '../models/workspace.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/customer_auth_repository.dart';
+import '../ui/google_auth_service.dart';
 import 'async_value.dart';
+
+export '../repositories/customer_auth_repository.dart' show GoogleLoginOutcome;
 
 /// Peran sesi aktif. Satu app melayani dua dunia: staff tenant & pelanggan.
 enum AuthRole { none, tenantStaff, customer }
@@ -203,6 +206,27 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Login Google (staff/account). idToken dari GoogleAuthService. Sama seperti
+  /// [login]: sukses → auto-pilih last workspace bila ada.
+  Future<bool> loginStaffGoogle(String idToken) async {
+    _submitting = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _account = await _repo.loginWithGoogle(idToken);
+      _role = AuthRole.tenantStaff;
+      await _autoSelectLastWorkspace();
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _submitting = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Setelah login: kalau ada last workspace & masih ada di daftar, pilih otomatis
   /// (skip layar pemilihan). Kalau tidak, biarkan picker yang tampil.
   Future<void> _autoSelectLastWorkspace() async {
@@ -302,6 +326,23 @@ class AuthController extends ChangeNotifier {
 
   Future<void> resendCustomerRegistrationOtp(String phone) => _customerRepo.resendRegistrationOtp(phone);
 
+  /// Login Google (customer). Bila langsung terautentikasi, set sesi & masuk.
+  /// Bila belum tertaut, kembalikan outcome `needsPhone` (claimToken) untuk UI
+  /// meminta nomor WA → [customerGoogleClaim]. Melempar bila gagal.
+  Future<GoogleLoginOutcome> customerGoogleLogin(String idToken) async {
+    final outcome = await _customerRepo.loginWithGoogle(idToken);
+    if (outcome.isAuthenticated) {
+      _customer = outcome.account;
+      _role = AuthRole.customer;
+      notifyListeners();
+    }
+    return outcome;
+  }
+
+  /// Tautkan Google ke nomor WA → backend kirim OTP. Lanjut [verifyCustomerOtp].
+  Future<void> customerGoogleClaim({required String claimToken, required String phone, String? name}) =>
+      _customerRepo.claimGoogle(claimToken: claimToken, phone: phone, name: name);
+
   Future<bool> _runCustomerAuth(Future<CustomerAccount> Function() action) async {
     _submitting = true;
     _error = null;
@@ -356,6 +397,7 @@ class AuthController extends ChangeNotifier {
   // ---------------- Umum ----------------
 
   Future<void> logout() async {
+    await GoogleAuthService.signOut(); // lepas sesi Google lokal bila ada
     await _repo.logout();
     _account = null;
     _workspace = null;

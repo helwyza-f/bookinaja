@@ -7,6 +7,7 @@ import '../realtime/realtime_channels.dart';
 import '../realtime/realtime_client.dart';
 import '../realtime/realtime_event.dart';
 import '../repositories/pos_feed_repository.dart';
+import '../ui/sound.dart';
 import 'async_value.dart';
 
 /// State POS "action desk" — daftar transaksi (booking + sales-order) yang
@@ -110,10 +111,31 @@ class PosFeedController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bungkam suara "pesanan masuk" sampai waktu ini — dipasang saat kasir
+  /// melakukan aksi lokal (bayar/buka bon), supaya event realtime dari aksi
+  /// sendiri tak ikut berbunyi. Statis: PosController tak perlu referensi
+  /// instance feed.
+  static DateTime _muteNotifyUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Panggil setelah aksi tulis lokal (checkout, buka/ubah bon) agar notify
+  /// pesanan masuk tidak berbunyi untuk aksi sendiri.
+  static void muteIncomingSound([Duration window = const Duration(seconds: 5)]) {
+    _muteNotifyUntil = DateTime.now().add(window);
+  }
+
+  /// Event yang berarti "transaksi/booking BARU masuk" → layak bunyi notify.
+  bool _isIncomingNew(String type) =>
+      type.endsWith('.created') ||
+      type == 'payment.received' ||
+      type == 'payment.succeeded';
+
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     if (!_isRelevantEvent(type, event)) return;
+    if (_isIncomingNew(type) && DateTime.now().isAfter(_muteNotifyUntil)) {
+      BkSound.play(BkSoundEvent.notify);
+    }
     _scheduleReload();
   }
 

@@ -7,6 +7,7 @@ import '../repositories/settings_repository.dart';
 import '../services/thermal_printer.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/mascot.dart';
 
 /// Pengaturan nota/struk: branding (judul/subjudul/footer), template cetak,
 /// preview, dan printer thermal Bluetooth (Android + iOS).
@@ -246,6 +247,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           ? const LoadingList()
           : _error != null
               ? StateView(
+                  mascot: MascotPose.error,
                   icon: Icons.wifi_off_rounded,
                   color: BK.crit,
                   title: 'Gagal memuat',

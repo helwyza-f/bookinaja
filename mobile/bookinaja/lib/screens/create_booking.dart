@@ -9,6 +9,7 @@ import '../repositories/customers_repository.dart';
 import '../state/create_booking_controller.dart';
 import '../state/bookings_controller.dart';
 import '../ui/toast.dart';
+import '../ui/mascot.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
 class CreateBookingScreen extends StatelessWidget {
@@ -211,6 +212,7 @@ class _FlowState extends State<_Flow> {
     return c.resources.when(
       loading: () => const LoadingList(),
       error: (e) => StateView(
+        mascot: MascotPose.error,
         icon: Icons.wifi_off_rounded,
         color: BK.crit,
         title: 'Gagal memuat resource',
@@ -224,6 +226,7 @@ class _FlowState extends State<_Flow> {
       data: (list) {
         if (list.isEmpty) {
           return const StateView(
+            mascot: MascotPose.empty,
             icon: Icons.inventory_2_outlined,
             color: BK.ink3,
             title: 'Belum ada resource',
@@ -270,6 +273,7 @@ class _FlowState extends State<_Flow> {
             Expanded(
               child: filtered.isEmpty
                   ? const StateView(
+                      mascot: MascotPose.noResult,
                       icon: Icons.search_off,
                       color: BK.ink3,
                       title: 'Tidak ketemu',

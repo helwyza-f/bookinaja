@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/responsive.dart';
 import '../ui/status.dart';
+import '../ui/success_screen.dart';
 import '../ui/mascot.dart';
 import '../models/menu_item.dart';
 import '../state/pos_controller.dart';
@@ -83,6 +84,7 @@ class _KasirScreenState extends State<KasirScreen> {
       body: ctrl.menu.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
           title: 'Gagal memuat menu',
@@ -673,45 +675,59 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
 
 void _showResult(BuildContext context, PosController ctrl, PosResult r) {
   final pending = r.awaitingVerification;
-  final accent = pending ? BK.accent : BK.live;
-  final accentSoft = pending ? BK.accentSoft : BK.liveSoft;
   final isCash = !pending && r.cashReceived != null;
 
-  // Sistem status terpusat → maskot + haptic + suara sesuai jenis.
-  BkStatus.sheet<void>(
-    context,
-    kind: pending ? BkStatusKind.info : BkStatusKind.success,
-    title: pending ? 'Menunggu verifikasi' : 'Pembayaran diterima',
-    message: pending ? 'Order ${r.orderNumber} · menunggu konfirmasi pembayaran' : 'Order ${r.orderNumber}',
-    primaryLabel: 'Selesai',
-    content: Column(children: [
-      // Angka hero: kembalian (cash) diutamakan, selain itu total.
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
-        decoration: BoxDecoration(color: accentSoft, borderRadius: BorderRadius.circular(BK.rLg)),
-        child: Column(children: [
-          Text(isCash ? 'Kembalian' : 'Total dibayar',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: accent)),
-          const SizedBox(height: 4),
-          Text('Rp${rupiah(isCash ? r.change : r.total)}',
-              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: accent, height: 1.1)),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      BKCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Column(children: [
-          _resultRow('Total belanja', 'Rp${rupiah(r.total)}'),
-          if (isCash) ...[
-            const Divider(height: 1, color: BK.line),
-            _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
-            const Divider(height: 1, color: BK.line),
-            _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
-          ],
-        ]),
-      ),
+  // Kartu rincian dipakai di sheet (pending) maupun success screen (lunas).
+  final detail = BKCard(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    child: Column(children: [
+      _resultRow('Total belanja', 'Rp${rupiah(r.total)}'),
+      if (isCash) ...[
+        const Divider(height: 1, color: BK.line),
+        _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
+        const Divider(height: 1, color: BK.line),
+        _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
+      ],
     ]),
+  );
+
+  if (pending) {
+    // Menunggu verifikasi → sheet info (umpan balik ringan, bukan momen menang).
+    BkStatus.sheet<void>(
+      context,
+      kind: BkStatusKind.info,
+      title: 'Menunggu verifikasi',
+      message: 'Order ${r.orderNumber} · menunggu konfirmasi pembayaran',
+      primaryLabel: 'Selesai',
+      content: Column(children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rLg)),
+          child: Column(children: [
+            const Text('Total dibayar',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent)),
+            const SizedBox(height: 4),
+            Text('Rp${rupiah(r.total)}',
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: BK.accent, height: 1.1)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        detail,
+      ]),
+    ).whenComplete(() => ctrl.clearResult());
+    return;
+  }
+
+  // Pembayaran lunas → "momen menang": success screen penuh (maskot + confetti).
+  BkSuccess.show<void>(
+    context,
+    title: 'Pembayaran diterima',
+    message: 'Order ${r.orderNumber}',
+    heroLabel: isCash ? 'Kembalian' : 'Total dibayar',
+    heroValue: 'Rp${rupiah(isCash ? r.change : r.total)}',
+    content: detail,
+    actions: const [BkSuccessAction('Selesai')],
   ).whenComplete(() => ctrl.clearResult());
 }
 

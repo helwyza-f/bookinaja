@@ -16,6 +16,7 @@ import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../ui/session_widgets.dart';
 import '../ui/toast.dart';
+import '../ui/mascot.dart';
 
 class BookingDetailScreen extends StatelessWidget {
   final Booking booking;
@@ -167,6 +168,7 @@ class _DetailView extends StatelessWidget {
       body: c.state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e) => StateView(
+          mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded, color: BK.crit, title: 'Gagal memuat detail', hint: '$e',
           action: FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.accent), onPressed: c.load, child: const Text('Coba lagi')),
         ),

@@ -6,6 +6,7 @@ import '../state/pos_controller.dart';
 import '../theme.dart';
 import 'kasir_history.dart';
 import 'kasir_order_detail.dart';
+import '../ui/mascot.dart';
 
 /// Daftar pesanan terbuka (bon berjalan) — dine-in / self-order yang belum
 /// ditutup. Ketuk untuk membuka detail & aksinya (tambah item, bayar & tutup).
@@ -65,6 +66,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
           }
           if (snap.hasError) {
             return StateView(
+              mascot: MascotPose.error,
               icon: Icons.wifi_off_rounded,
               color: BK.crit,
               title: 'Gagal memuat',
@@ -79,6 +81,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
           final orders = snap.data ?? const [];
           if (orders.isEmpty) {
             return const StateView(
+              mascot: MascotPose.empty,
               icon: Icons.table_restaurant_outlined,
               color: BK.ink3,
               title: 'Tidak ada pesanan terbuka',
