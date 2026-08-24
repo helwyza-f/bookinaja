@@ -151,6 +151,17 @@ func (h *Handler) ListWorkspaces(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": res.Workspaces})
 }
 
+// CheckSlug — GET /app/workspaces/slug-check?slug=... → validasi format &
+// ketersediaan alamat (untuk pratinjau live saat membuat workspace).
+func (h *Handler) CheckSlug(c *gin.Context) {
+	res, err := h.service.CheckSlug(c.Request.Context(), c.Query("slug"))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memeriksa alamat"})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 func (h *Handler) CreateWorkspace(c *gin.Context) {
 	accountID, ok := accountIDFromContext(c)
 	if !ok {

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../state/auth_controller.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Buat workspace baru — wizard 2 langkah:
 ///   1. Nama bisnis (+ preview slug live)
@@ -43,36 +45,102 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   static const _totalSteps = 2;
 
   final _name = TextEditingController();
+  final _slugCtrl = TextEditingController();
   final _page = PageController();
   int _step = 0; // 0 = nama, 1 = mode
   String _mode = 'booking_pos';
   bool _busy = false;
   String? _error;
 
+  // Live-check alamat (slug)
+  bool _slugEdited = false; // true bila user mengedit slug manual
+  bool _slugChecking = false;
+  bool _slugUnknown = false; // endpoint tak tersedia/offline → fail-open
+  SlugCheck? _slugResult;
+  Timer? _slugDebounce;
+
   @override
   void initState() {
     super.initState();
-    _name.addListener(() => setState(() {}));
+    _name.addListener(_onNameChanged);
   }
 
   @override
   void dispose() {
+    _slugDebounce?.cancel();
     _name.dispose();
+    _slugCtrl.dispose();
     _page.dispose();
     super.dispose();
   }
 
-  bool get _hasName => _name.text.trim().isNotEmpty;
-
-  /// Preview slug — cerminan dari yang backend hasilkan dari nama.
-  String get _slug {
-    final s = _name.text
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9\s-]'), '')
-        .trim()
-        .replaceAll(RegExp(r'[\s-]+'), '-');
-    return s;
+  void _onNameChanged() {
+    // Sinkron slug dari nama selama user belum mengedit slug manual.
+    if (!_slugEdited) {
+      final derived = _slugify(_name.text);
+      if (_slugCtrl.text != derived) {
+        _slugCtrl.text = derived;
+        _scheduleSlugCheck();
+      }
+    }
+    setState(() {});
   }
+
+  void _onSlugChanged(String v) {
+    _slugEdited = true;
+    _scheduleSlugCheck();
+    setState(() {});
+  }
+
+  String _slugify(String v) => v
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9\s-]'), '')
+      .trim()
+      .replaceAll(RegExp(r'[\s-]+'), '-');
+
+  void _scheduleSlugCheck() {
+    _slugDebounce?.cancel();
+    final slug = _slugCtrl.text.trim();
+    setState(() {
+      _slugResult = null;
+      _slugUnknown = false;
+      _slugChecking = slug.length >= 3;
+    });
+    if (slug.length < 3) {
+      setState(() => _slugChecking = false);
+      return;
+    }
+    _slugDebounce = Timer(const Duration(milliseconds: 450), () async {
+      try {
+        final res = await context.read<AuthController>().checkWorkspaceSlug(slug);
+        if (!mounted || res.slug != _slugify(_slugCtrl.text.trim())) return;
+        setState(() {
+          _slugResult = res;
+          _slugChecking = false;
+        });
+      } catch (_) {
+        // Endpoint belum ada / offline → fail-open: izinkan lanjut, backend
+        // tetap memvalidasi slug saat create.
+        if (mounted) {
+          setState(() {
+            _slugUnknown = true;
+            _slugChecking = false;
+          });
+        }
+      }
+    });
+  }
+
+  void _useSuggestion(String s) {
+    _slugEdited = true;
+    _slugCtrl.text = s;
+    _scheduleSlugCheck();
+    setState(() {});
+  }
+
+  bool get _slugOk => _slugResult?.ok == true || _slugUnknown;
+
+  bool get _hasName => _name.text.trim().isNotEmpty;
 
   void _goTo(int step) {
     setState(() => _step = step);
@@ -86,6 +154,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         setState(() => _error = 'Nama bisnis wajib diisi');
         return;
       }
+      if (!_slugOk) return; // tombol seharusnya nonaktif; jaga-jaga
       FocusScope.of(context).unfocus();
       _goTo(1);
     } else {
@@ -113,7 +182,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthController>().createWorkspace(name, appMode: _mode);
+      await context.read<AuthController>().createWorkspace(name, appMode: _mode, slug: _slugCtrl.text.trim());
       if (mounted) Navigator.of(context).pop(); // root beralih ke dashboard sendiri
     } catch (e) {
       if (mounted) {
@@ -216,29 +285,101 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                 borderSide: const BorderSide(color: BK.crit, width: 1.6)),
           ),
         ),
-        // Live slug preview — bikin terasa "pintar".
-        AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          child: _hasName
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Row(children: [
-                    const Icon(Icons.link_rounded, size: 15, color: BK.ink3),
-                    const SizedBox(width: 6),
-                    const Text('Alamat: ', style: TextStyle(fontSize: 12.5, color: BK.ink3)),
-                    Flexible(
-                      child: Text('$_slug.bookinaja.com',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent)),
-                    ),
-                  ]),
-                )
-              : const SizedBox.shrink(),
+        const SizedBox(height: 22),
+        const Text('ALAMAT HALAMAN',
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: BK.ink3)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _slugCtrl,
+          enabled: !_busy,
+          onChanged: _onSlugChanged,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => _next(),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: BK.ink),
+          decoration: InputDecoration(
+            hintText: 'sport-center',
+            hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w500),
+            prefixIcon: const Icon(Icons.link_rounded, size: 18, color: BK.ink3),
+            suffixText: '.bookinaja.com',
+            suffixStyle: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
+            filled: true,
+            fillColor: BK.card,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: _slugOk ? BK.live : BK.accent, width: 1.6)),
+          ),
         ),
+        const SizedBox(height: 8),
+        _slugStatus(),
       ],
     );
+  }
+
+  /// Baris status ketersediaan alamat: memeriksa / tersedia / dipakai (+ saran).
+  Widget _slugStatus() {
+    if (_slugCtrl.text.trim().length < 3) {
+      return const Text('Minimal 3 karakter (huruf, angka, tanda -).',
+          style: TextStyle(fontSize: 12, color: BK.ink3));
+    }
+    if (_slugChecking) {
+      return const Row(children: [
+        SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2)),
+        SizedBox(width: 8),
+        Text('Memeriksa ketersediaan…', style: TextStyle(fontSize: 12, color: BK.ink3)),
+      ]);
+    }
+    if (_slugUnknown) {
+      return Row(children: [
+        const Icon(Icons.link_rounded, size: 15, color: BK.ink3),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text('${_slugify(_slugCtrl.text.trim())}.bookinaja.com',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent)),
+        ),
+      ]);
+    }
+    final r = _slugResult;
+    if (r == null) return const SizedBox(height: 4);
+    if (r.ok) {
+      return Row(children: [
+        const Icon(Icons.check_circle_rounded, size: 15, color: BK.live),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text('${r.slug}.bookinaja.com tersedia',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.live)),
+        ),
+      ]);
+    }
+    // Tidak tersedia / tidak valid.
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.cancel_rounded, size: 15, color: BK.crit),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(r.reason.isNotEmpty ? r.reason : 'Alamat tidak tersedia.',
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.crit)),
+        ),
+      ]),
+      if (r.suggestion.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4, left: 21),
+          child: GestureDetector(
+            onTap: () => _useSuggestion(r.suggestion),
+            child: Text.rich(TextSpan(children: [
+              const TextSpan(text: 'Coba: ', style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+              TextSpan(
+                  text: r.suggestion,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent)),
+            ])),
+          ),
+        ),
+    ]);
   }
 
   // ── Step 2: mode aplikasi ───────────────────────────────────────────────────
@@ -327,8 +468,10 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canNext = _step == 0 ? _hasName : true;
-    return Scaffold(
+    final canNext = _step == 0 ? (_hasName && _slugOk && !_slugChecking) : true;
+    return AdaptivePage(
+      maxWidth: 560,
+      child: Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg,
@@ -376,6 +519,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
         ),
       ),
+    ),
     );
   }
 }

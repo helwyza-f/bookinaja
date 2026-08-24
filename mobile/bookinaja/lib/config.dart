@@ -17,7 +17,12 @@ class AppConfig {
   /// sebagai `serverClientId` agar idToken ber-audience yang divalidasi backend
   /// (GOOGLE_CLIENT_ID_WEB). Isi lewat:
   ///   --dart-define=GOOGLE_WEB_CLIENT_ID=xxxx.apps.googleusercontent.com
-  static const String googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID', defaultValue: '');
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    // Web client ID (publik, bukan rahasia) — jadi default agar `flutter run`
+    // biasa langsung mengaktifkan Google Sign-In tanpa --dart-define.
+    defaultValue: '39127355505-5jgdqha8s8tmp35gs7bns2kam5vt7ds9.apps.googleusercontent.com',
+  );
 
   /// Google Sign-In — iOS client ID (dari GoogleService-Info.plist). Opsional;
   /// bila kosong, plugin membaca dari plist.

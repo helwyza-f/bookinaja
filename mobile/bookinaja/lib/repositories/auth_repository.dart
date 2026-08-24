@@ -161,6 +161,17 @@ class BootstrapResult {
   });
 }
 
+/// Hasil cek ketersediaan alamat (slug) workspace.
+class SlugCheck {
+  const SlugCheck({required this.slug, required this.valid, required this.available, this.suggestion = '', this.reason = ''});
+  final String slug;
+  final bool valid;
+  final bool available;
+  final String suggestion;
+  final String reason;
+  bool get ok => valid && available;
+}
+
 /// Autentikasi account-first: login → daftar workspace → pilih workspace.
 class AuthRepository {
   AuthRepository(this._api, this._store);
@@ -221,10 +232,11 @@ class AuthRepository {
   /// [appMode] = Mode Aplikasi awal (booking_pos | booking_only | pos_only).
   /// Ditulis ke booking_form_config tenant sejak dibuat, jadi setup & onboarding
   /// langsung menyesuaikan.
-  Future<String> createWorkspace(String name, {String appMode = 'booking_pos'}) async {
+  Future<String> createWorkspace(String name, {String appMode = 'booking_pos', String? slug}) async {
     final res = await _api.post('/app/workspaces', body: {
       'name': name.trim(),
       'app_mode': appMode,
+      if (slug != null && slug.trim().isNotEmpty) 'slug': slug.trim(),
     });
     final ws = (res is Map && res['workspace'] is Map) ? res['workspace'] as Map : const {};
     return '${ws['slug'] ?? ''}';
@@ -247,6 +259,20 @@ class AuthRepository {
 
   /// Slug workspace terakhir yang dibuka (buat auto-pilih saat login).
   Future<String?> lastWorkspaceSlug() => _store.lastWorkspaceSlug();
+
+  /// Cek ketersediaan alamat (slug) — GET /app/slug-check?slug=...
+  /// → {slug, valid, available, suggestion, reason}.
+  Future<SlugCheck> checkSlug(String slug) async {
+    final res = await _api.get('/app/slug-check?slug=${Uri.encodeQueryComponent(slug.trim())}');
+    final m = Map<String, dynamic>.from(res as Map);
+    return SlugCheck(
+      slug: '${m['slug'] ?? ''}',
+      valid: m['valid'] == true,
+      available: m['available'] == true,
+      suggestion: '${m['suggestion'] ?? ''}',
+      reason: '${m['reason'] ?? ''}',
+    );
+  }
 
   /// GET /admin/me/bootstrap — ambil fitur tenant aktif untuk menentukan
   /// gating Mode Aplikasi (booking / kasir A / kasir B). Default [AppModeConfig.fallback]

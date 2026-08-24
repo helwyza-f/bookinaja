@@ -738,6 +738,45 @@ func (s *Service) ensureWorkspaceAccess(ctx context.Context, accountID, workspac
 	return nil
 }
 
+// SlugCheckResult = hasil validasi ketersediaan alamat (slug) workspace.
+type SlugCheckResult struct {
+	Slug       string `json:"slug"`             // slug ternormalisasi
+	Valid      bool   `json:"valid"`            // lolos format
+	Available  bool   `json:"available"`        // belum dipakai
+	Suggestion string `json:"suggestion,omitempty"` // saran bila tidak tersedia
+	Reason     string `json:"reason,omitempty"` // alasan bila tidak valid
+}
+
+// CheckSlug memvalidasi format & ketersediaan slug untuk pratinjau live saat
+// membuat workspace. Bila terpakai, memberi saran alternatif (slug-2, dst).
+func (s *Service) CheckSlug(ctx context.Context, raw string) (*SlugCheckResult, error) {
+	slug := normalizeSlug(raw)
+	if len(slug) < 3 {
+		return &SlugCheckResult{Slug: slug, Valid: false, Available: false, Reason: "Alamat minimal 3 karakter (huruf/angka)."}, nil
+	}
+	exists, err := s.repo.SlugExists(ctx, slug)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return &SlugCheckResult{Slug: slug, Valid: true, Available: true}, nil
+	}
+	// Cari saran alternatif yang belum dipakai.
+	suggestion := ""
+	for i := 2; i <= 20; i++ {
+		cand := fmt.Sprintf("%s-%d", slug, i)
+		taken, err := s.repo.SlugExists(ctx, cand)
+		if err != nil {
+			return nil, err
+		}
+		if !taken {
+			suggestion = cand
+			break
+		}
+	}
+	return &SlugCheckResult{Slug: slug, Valid: true, Available: false, Suggestion: suggestion, Reason: "Alamat ini sudah dipakai."}, nil
+}
+
 func normalizeSlug(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	var builder strings.Builder

@@ -20,6 +20,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			{
 				appArea.POST("/account/password", cfg.AccountHandler.ChangePassword)
 				appArea.GET("/workspaces", cfg.AccountHandler.ListWorkspaces)
+				// Di luar prefix /workspaces/ agar tak bentrok wildcard :workspaceId.
+				appArea.GET("/slug-check", cfg.AccountHandler.CheckSlug)
 				appArea.POST("/workspaces", cfg.AccountHandler.CreateWorkspace)
 				appArea.GET("/workspaces/:workspaceId/onboarding", cfg.AccountHandler.GetOnboarding)
 				appArea.PUT("/workspaces/:workspaceId/onboarding/:step", cfg.AccountHandler.UpdateOnboardingStep)

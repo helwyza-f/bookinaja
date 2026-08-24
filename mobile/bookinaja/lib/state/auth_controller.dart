@@ -10,6 +10,7 @@ import '../ui/google_auth_service.dart';
 import 'async_value.dart';
 
 export '../repositories/customer_auth_repository.dart' show GoogleLoginOutcome;
+export '../repositories/auth_repository.dart' show SlugCheck;
 
 /// Peran sesi aktif. Satu app melayani dua dunia: staff tenant & pelanggan.
 enum AuthRole { none, tenantStaff, customer }
@@ -278,11 +279,11 @@ class AuthController extends ChangeNotifier {
   /// Buat workspace baru lalu langsung pilih → masuk operasional (dashboard
   /// akan menuntun lengkapi setup lewat gerbang publikasi). Melempar exception
   /// dengan pesan backend bila gagal (mis. slug sudah dipakai) agar UI tampil.
-  Future<void> createWorkspace(String name, {String appMode = 'booking_pos'}) async {
-    final slug = await _repo.createWorkspace(name, appMode: appMode);
+  Future<void> createWorkspace(String name, {String appMode = 'booking_pos', String? slug}) async {
+    final createdSlug = await _repo.createWorkspace(name, appMode: appMode, slug: slug);
     final list = await _repo.workspaces();
     _workspaces = AsyncValue.data(list);
-    final match = list.where((w) => w.slug == slug).toList();
+    final match = list.where((w) => w.slug == createdSlug).toList();
     final chosen = match.isNotEmpty ? match.first : (list.isNotEmpty ? list.last : null);
     if (chosen != null) {
       await selectWorkspace(chosen); // notify + refresh app mode
@@ -290,6 +291,9 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Cek ketersediaan alamat (slug) workspace untuk pratinjau live.
+  Future<SlugCheck> checkWorkspaceSlug(String slug) => _repo.checkSlug(slug);
 
   /// Ganti password akun (owner/staff). Melempar exception dgn pesan backend
   /// bila gagal (mis. password lama salah) agar UI bisa menampilkannya.

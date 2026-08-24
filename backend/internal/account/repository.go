@@ -153,6 +153,21 @@ func (r *Repository) LinkGoogleAccount(ctx context.Context, accountID uuid.UUID,
 	return &item, nil
 }
 
+// SlugExists mengecek apakah slug tenant sudah dipakai (untuk validasi
+// ketersediaan alamat saat membuat workspace).
+func (r *Repository) SlugExists(ctx context.Context, slug string) (bool, error) {
+	var exists bool
+	err := r.db.GetContext(ctx, &exists, `
+		SELECT EXISTS(
+			SELECT 1 FROM tenants WHERE LOWER(TRIM(slug)) = $1
+		)
+	`, strings.ToLower(strings.TrimSpace(slug)))
+	if err != nil {
+		return false, err
+	}
+	return exists, nil
+}
+
 func (r *Repository) GetTenantIDByReferralCode(ctx context.Context, code string) (*uuid.UUID, error) {
 	var id uuid.UUID
 	err := r.db.GetContext(ctx, &id, `
