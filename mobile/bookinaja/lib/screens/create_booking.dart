@@ -1323,16 +1323,29 @@ class _FlowState extends State<_Flow> {
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
           ),
-          itemBuilder: (_, i) => _slotChip(
-            slots[i].label,
-            available: slots[i].available,
-            past: slots[i].past,
-            selected: c.slot == slots[i].label,
-            onTap: () => c.selectSlot(slots[i].label),
-          ),
+          itemBuilder: (_, i) {
+            final selStart = c.slot != null ? _labelMin(c.slot!) : null;
+            final spanEnd = selStart != null ? selStart + c.unitMinutes * c.duration : null;
+            final sMin = _labelMin(slots[i].label);
+            return _slotChip(
+              slots[i].label,
+              available: slots[i].available,
+              past: slots[i].past,
+              selected: c.slot == slots[i].label,
+              inSpan: spanEnd != null && selStart != null && sMin > selStart && sMin < spanEnd,
+              onTap: () => c.selectSlot(slots[i].label),
+            );
+          },
         ),
       ],
     );
+  }
+
+  // Parse "HH:mm" → menit dari 00:00 (untuk hitung rentang durasi di picker).
+  int _labelMin(String hm) {
+    final p = hm.split(':');
+    if (p.length < 2) return 0;
+    return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
   }
 
   Widget _slotChip(
@@ -1340,6 +1353,7 @@ class _FlowState extends State<_Flow> {
     required bool available,
     required bool past,
     required bool selected,
+    bool inSpan = false,
     required VoidCallback onTap,
   }) {
     final Color bg, fg, border;
@@ -1347,6 +1361,10 @@ class _FlowState extends State<_Flow> {
       bg = BK.accent;
       fg = Colors.white;
       border = BK.accent;
+    } else if (inSpan) {
+      bg = BK.accent.withValues(alpha: 0.16);
+      fg = BK.accent;
+      border = BK.accent.withValues(alpha: 0.55);
     } else if (past) {
       // Lewat waktu → abu-abu netral (beda dari "penuh").
       bg = BK.card2;

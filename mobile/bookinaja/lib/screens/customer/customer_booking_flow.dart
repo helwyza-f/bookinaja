@@ -433,6 +433,18 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       );
     }
     final avail = slots.where((s) => s.available).length;
+    // Rentang jam yang akan terpakai oleh pilihan (mulai + durasi) → ditandai
+    // di picker agar user lihat slot mana yang bakal occupied.
+    int? selStart;
+    if (c.slot != null) {
+      for (final s in slots) {
+        if (s.label == c.slot) {
+          selStart = s.startMin;
+          break;
+        }
+      }
+    }
+    final spanEnd = selStart != null ? selStart + c.unitMinutes * c.duration : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -472,6 +484,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           itemBuilder: (_, i) => _slotChip(
             slots[i].label,
             selected: c.slot == slots[i].label,
+            inSpan: spanEnd != null && selStart != null && slots[i].startMin > selStart && slots[i].startMin < spanEnd,
             available: slots[i].available,
             past: slots[i].past,
             onTap: () => c.selectSlot(slots[i].label),
@@ -1067,6 +1080,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     required bool selected,
     required bool available,
     required bool past,
+    bool inSpan = false,
     VoidCallback? onTap,
   }) {
     final Color bg, fg, border;
@@ -1074,6 +1088,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       bg = BK.accent;
       fg = Colors.white;
       border = BK.accent;
+    } else if (inSpan) {
+      // Jam yang akan ikut terpakai oleh durasi terpilih (occupied nanti).
+      bg = BK.accent.withValues(alpha: 0.16);
+      fg = BK.accent;
+      border = BK.accent.withValues(alpha: 0.55);
     } else if (past) {
       // Lewat waktu → abu-abu netral (beda dari "penuh").
       bg = BK.card2;
