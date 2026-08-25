@@ -9,8 +9,10 @@ import '../ui/success_screen.dart';
 import '../ui/mascot.dart';
 import '../models/menu_item.dart';
 import '../state/pos_controller.dart';
+import '../state/cash_controller.dart';
 import 'kasir_open_orders.dart';
 import 'pos_payment_sheet.dart';
+import 'cash_session_sheet.dart';
 import '../widgets/adaptive_page.dart';
 
 /// Perkiraan tinggi header (search + chip) — dipakai sebagai padding atas grid
@@ -34,6 +36,8 @@ class _KasirScreenState extends State<KasirScreen> {
       // Selalu refresh saat kasir dibuka supaya item F&B yang baru ditambah
       // langsung muncul; silent (tanpa kedip) bila menu lama masih ada.
       c.load(silent: c.menu.hasData);
+      // Muat setelan cash drawer/sesi kas (opt-in; senyap bila fitur mati).
+      context.read<CashController>().ensureLoaded();
     });
   }
 
@@ -65,6 +69,12 @@ class _KasirScreenState extends State<KasirScreen> {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink),
         ),
         actions: [
+          if (context.watch<CashController>().anyFeatureOn)
+            IconButton(
+              tooltip: 'Kas',
+              onPressed: () => showCashSheet(context),
+              icon: const Icon(Icons.account_balance_wallet_outlined, color: BK.ink),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: TextButton.icon(

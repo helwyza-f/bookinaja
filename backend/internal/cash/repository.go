@@ -1,0 +1,144 @@
+package cash
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+
+	"github.com/helwiza/backend/internal/platform/audit"
+)
+
+type Repository struct {
+	db *sqlx.DB
+}
+
+func NewRepository(db *sqlx.DB) *Repository {
+	return &Repository{db: db}
+}
+
+func (r *Repository) LogAudit(ctx context.Context, tenantID uuid.UUID, actorUserID *uuid.UUID, action, resourceType string, resourceID *uuid.UUID, metadata map[string]any) {
+	audit.Log(ctx, r.db, tenantID, actorUserID, action, resourceType, resourceID, metadata)
+}
+
+// --- Settings (disimpan di kolom tenants) ---
+
+func (r *Repository) GetSettings(ctx context.Context, tenantID uuid.UUID) (Settings, error) {
+	var s Settings
+	err := r.db.GetContext(ctx, &s, `
+		SELECT cash_drawer_enabled, cash_drawer_pin, cash_drawer_open_on_cash,
+		       cash_drawer_open_on_print, cash_session_enabled
+		FROM tenants WHERE id = $1`, tenantID)
+	return s, err
+}
+
+func (r *Repository) UpdateSettings(ctx context.Context, tenantID uuid.UUID, s Settings) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE tenants SET
+			cash_drawer_enabled = $2,
+			cash_drawer_pin = $3,
+			cash_drawer_open_on_cash = $4,
+			cash_drawer_open_on_print = $5,
+			cash_session_enabled = $6
+		WHERE id = $1`,
+		tenantID, s.DrawerEnabled, s.DrawerPin, s.DrawerOpenOnCash, s.DrawerOpenOnPrint, s.SessionEnabled)
+	return err
+}
+
+// --- Sessions ---
+
+// CurrentSession mengembalikan shift terbuka tenant, atau nil bila tak ada.
+func (r *Repository) CurrentSession(ctx context.Context, tenantID uuid.UUID) (*Session, error) {
+	var s Session
+	err := r.db.GetContext(ctx, &s, `
+		SELECT * FROM cash_sessions
+		WHERE tenant_id = $1 AND status = 'open'
+		ORDER BY opened_at DESC LIMIT 1`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+func (r *Repository) GetSession(ctx context.Context, tenantID, id uuid.UUID) (*Session, error) {
+	var s Session
+	err := r.db.GetContext(ctx, &s, `
+		SELECT * FROM cash_sessions WHERE id = $1 AND tenant_id = $2 LIMIT 1`, id, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// OpenSession menyisipkan shift baru. Unique index mencegah shift ganda; error
+// pelanggaran unik dipetakan ke ErrSessionAlreadyOpen oleh service.
+func (r *Repository) OpenSession(ctx context.Context, s Session) (*Session, error) {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO cash_sessions (id, tenant_id, opened_by, opening_float, status, opened_at, note)
+		VALUES (:id, :tenant_id, :opened_by, :opening_float, 'open', :opened_at, :note)`, s)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// CloseSession menyetel counted/variance/expected & status closed dalam satu update.
+func (r *Repository) CloseSession(ctx context.Context, tenantID, id uuid.UUID, closedBy uuid.UUID, expected, counted, variance int64, note string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE cash_sessions SET
+			status = 'closed',
+			closed_by = $3,
+			expected_amount = $4,
+			counted_amount = $5,
+			variance = $6,
+			closed_at = NOW(),
+			note = CASE WHEN $7 <> '' THEN $7 ELSE note END
+		WHERE id = $1 AND tenant_id = $2 AND status = 'open'`,
+		id, tenantID, closedBy, expected, counted, variance, note)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("shift tidak ditemukan atau sudah ditutup")
+	}
+	return nil
+}
+
+// --- Movements ---
+
+func (r *Repository) AddMovement(ctx context.Context, m Movement) (*Movement, error) {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO cash_movements (id, session_id, tenant_id, kind, amount, booking_id, reason, created_by, created_at)
+		VALUES (:id, :session_id, :tenant_id, :kind, :amount, :booking_id, :reason, :created_by, :created_at)`, m)
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (Totals, error) {
+	var t Totals
+	err := r.db.GetContext(ctx, &t, `
+		SELECT
+			COALESCE(SUM(amount) FILTER (WHERE kind = 'sale'), 0)      AS sales,
+			COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_in'), 0)   AS cash_in,
+			COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_out'), 0)  AS cash_out,
+			COALESCE(COUNT(*) FILTER (WHERE kind = 'drawer_open'), 0)  AS drawer_open
+		FROM cash_movements WHERE session_id = $1`, sessionID)
+	return t, err
+}
+
+func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Movement, error) {
+	var out []Movement
+	err := r.db.SelectContext(ctx, &out, `
+		SELECT * FROM cash_movements
+		WHERE session_id = $1 AND tenant_id = $2
+		ORDER BY created_at ASC`, sessionID, tenantID)
+	return out, err
+}

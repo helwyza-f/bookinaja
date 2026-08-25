@@ -88,4 +88,15 @@ class ThermalPrinter {
     bytes += gen.cut();
     return PrintBluetoothThermal.writeBytes(bytes);
   }
+
+  /// Buka cash drawer yang tersambung ke printer via port RJ11/RJ12 (kirim
+  /// ESC/POS kick command). [pin] = 2 atau 5 (beda merek). Return false bila
+  /// printer tak terhubung — pemanggil menangani fallback secara senyap.
+  Future<bool> openDrawer({int pin = 2}) async {
+    if (!await isConnected) return false;
+    final profile = await CapabilityProfile.load();
+    final gen = Generator(PaperSize.mm58, profile);
+    final which = pin == 5 ? PosDrawer.pin5 : PosDrawer.pin2;
+    return PrintBluetoothThermal.writeBytes(gen.drawer(pin: which));
+  }
 }

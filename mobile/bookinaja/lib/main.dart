@@ -14,6 +14,8 @@ import 'repositories/customers_repository.dart';
 import 'repositories/pos_feed_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'repositories/settings_repository.dart';
+import 'repositories/cash_repository.dart';
+import 'state/cash_controller.dart';
 import 'repositories/fnb_repository.dart';
 import 'repositories/expense_repository.dart';
 import 'repositories/reports_repository.dart';
@@ -77,6 +79,7 @@ void main() async {
       posFeedRepo: PosFeedRepository(api),
       catalogRepo: CatalogRepository(api),
       settingsRepo: SettingsRepository(api),
+      cashRepo: CashRepository(api),
       fnbRepo: FnbRepository(api),
       reportsRepo: ReportsRepository(api),
       expenseRepo: ExpenseRepository(api),
@@ -103,6 +106,7 @@ class BookinajaAdmin extends StatelessWidget {
   final PosFeedRepository posFeedRepo;
   final CatalogRepository catalogRepo;
   final SettingsRepository settingsRepo;
+  final CashRepository cashRepo;
   final FnbRepository fnbRepo;
   final ReportsRepository reportsRepo;
   final ExpenseRepository expenseRepo;
@@ -126,6 +130,7 @@ class BookinajaAdmin extends StatelessWidget {
     required this.posFeedRepo,
     required this.catalogRepo,
     required this.settingsRepo,
+    required this.cashRepo,
     required this.fnbRepo,
     required this.reportsRepo,
     required this.expenseRepo,
@@ -151,6 +156,7 @@ class BookinajaAdmin extends StatelessWidget {
         Provider<PosRepository>.value(value: posRepo),
         Provider<CustomersRepository>.value(value: customersRepo),
         Provider<SettingsRepository>.value(value: settingsRepo),
+        Provider<CashRepository>.value(value: cashRepo),
         Provider<FnbRepository>.value(value: fnbRepo),
         Provider<ReportsRepository>.value(value: reportsRepo),
         Provider<ExpenseRepository>.value(value: expenseRepo),
@@ -174,6 +180,7 @@ class BookinajaAdmin extends StatelessWidget {
           create: (_) => CustomersController(customersRepo),
         ),
         ChangeNotifierProvider(create: (_) => PosFeedController(posFeedRepo)),
+        ChangeNotifierProvider(create: (_) => CashController(cashRepo)),
       ],
       child: MaterialApp(
         title: 'Bookinaja',

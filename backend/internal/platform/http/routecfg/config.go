@@ -4,6 +4,7 @@ import (
 	"github.com/helwiza/backend/internal/account"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
+	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
@@ -34,6 +35,7 @@ type Config struct {
 	AuthHandler           *auth.Handler
 	FnbHandler            *fnb.Handler
 	ExpenseHandler        *expense.Handler
+	CashHandler           *cash.Handler
 	SalesHandler          *sales.Handler
 	BillingHandler        *billing.Handler
 	PlatformHandler       *platformadmin.Handler

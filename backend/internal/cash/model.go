@@ -1,0 +1,69 @@
+package cash
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Settings = setelan cash drawer & sesi kas per-tenant. Semua opt-in; default
+// menonaktifkan fitur sehingga POS berjalan seperti tanpa laci kas.
+type Settings struct {
+	DrawerEnabled     bool  `db:"cash_drawer_enabled" json:"cash_drawer_enabled"`
+	DrawerPin         int16 `db:"cash_drawer_pin" json:"cash_drawer_pin"` // 2 atau 5
+	DrawerOpenOnCash  bool  `db:"cash_drawer_open_on_cash" json:"cash_drawer_open_on_cash"`
+	DrawerOpenOnPrint bool  `db:"cash_drawer_open_on_print" json:"cash_drawer_open_on_print"`
+	SessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
+}
+
+// Session = satu shift kas. Hanya satu yang berstatus 'open' per tenant.
+type Session struct {
+	ID             uuid.UUID  `db:"id" json:"id"`
+	TenantID       uuid.UUID  `db:"tenant_id" json:"tenant_id"`
+	OpenedBy       uuid.UUID  `db:"opened_by" json:"opened_by"`
+	ClosedBy       *uuid.UUID `db:"closed_by" json:"closed_by,omitempty"`
+	OpeningFloat   int64      `db:"opening_float" json:"opening_float"`
+	ExpectedAmount int64      `db:"expected_amount" json:"expected_amount"`
+	CountedAmount  *int64     `db:"counted_amount" json:"counted_amount,omitempty"`
+	Variance       *int64     `db:"variance" json:"variance,omitempty"`
+	Status         string     `db:"status" json:"status"`
+	OpenedAt       time.Time  `db:"opened_at" json:"opened_at"`
+	ClosedAt       *time.Time `db:"closed_at" json:"closed_at,omitempty"`
+	Note           string     `db:"note" json:"note"`
+}
+
+// Movement = mutasi kas dalam sebuah shift.
+type Movement struct {
+	ID        uuid.UUID  `db:"id" json:"id"`
+	SessionID uuid.UUID  `db:"session_id" json:"session_id"`
+	TenantID  uuid.UUID  `db:"tenant_id" json:"tenant_id"`
+	Kind      string     `db:"kind" json:"kind"` // sale | cash_in | cash_out | drawer_open
+	Amount    int64      `db:"amount" json:"amount"`
+	BookingID *uuid.UUID `db:"booking_id" json:"booking_id,omitempty"`
+	Reason    string     `db:"reason" json:"reason"`
+	CreatedBy uuid.UUID  `db:"created_by" json:"created_by"`
+	CreatedAt time.Time  `db:"created_at" json:"created_at"`
+}
+
+// Kind mutasi kas yang valid.
+const (
+	KindSale       = "sale"
+	KindCashIn     = "cash_in"
+	KindCashOut    = "cash_out"
+	KindDrawerOpen = "drawer_open"
+)
+
+// Totals = ringkasan agregat mutasi tunai dalam satu shift (untuk expected & Z-report).
+type Totals struct {
+	Sales      int64 `db:"sales" json:"sales"`
+	CashIn     int64 `db:"cash_in" json:"cash_in"`
+	CashOut    int64 `db:"cash_out" json:"cash_out"`
+	DrawerOpen int64 `db:"drawer_open" json:"drawer_open"` // jumlah kali laci dibuka manual
+}
+
+// SessionView = shift + ringkasan, dikembalikan ke client.
+type SessionView struct {
+	Session
+	Totals   Totals `json:"totals"`
+	Expected int64  `json:"expected"` // float + sales + cash_in - cash_out (shift terbuka)
+}

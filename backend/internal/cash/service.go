@@ -1,0 +1,193 @@
+package cash
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Service struct {
+	repo *Repository
+}
+
+func NewService(repo *Repository) *Service {
+	return &Service{repo: repo}
+}
+
+var (
+	ErrNoOpenSession = errors.New("belum ada shift kas terbuka")
+	ErrInvalidKind   = errors.New("jenis mutasi kas tidak valid")
+	ErrInvalidAmount = errors.New("jumlah harus lebih dari nol")
+)
+
+// --- Settings ---
+
+func (s *Service) GetSettings(ctx context.Context, tenantID uuid.UUID) (Settings, error) {
+	return s.repo.GetSettings(ctx, tenantID)
+}
+
+func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, in Settings) (Settings, error) {
+	// Pin laci hanya 2 atau 5 (beda merek); default aman 2.
+	if in.DrawerPin != 5 {
+		in.DrawerPin = 2
+	}
+	if err := s.repo.UpdateSettings(ctx, tenantID, in); err != nil {
+		return Settings{}, err
+	}
+	s.repo.LogAudit(ctx, tenantID, actor, "cash_settings_updated", "cash_settings", nil, map[string]any{
+		"drawer_enabled":  in.DrawerEnabled,
+		"session_enabled": in.SessionEnabled,
+	})
+	return in, nil
+}
+
+// --- Sessions ---
+
+// CurrentSessionView mengembalikan shift terbuka (dengan ringkasan) atau nil.
+func (s *Service) CurrentSessionView(ctx context.Context, tenantID uuid.UUID) (*SessionView, error) {
+	sess, err := s.repo.CurrentSession(ctx, tenantID)
+	if err != nil || sess == nil {
+		return nil, err
+	}
+	return s.buildView(ctx, sess)
+}
+
+func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, error) {
+	totals, err := s.repo.SessionTotals(ctx, sess.ID)
+	if err != nil {
+		return nil, err
+	}
+	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut
+	return &SessionView{Session: *sess, Totals: totals, Expected: expected}, nil
+}
+
+func (s *Service) OpenSession(ctx context.Context, tenantID, openedBy uuid.UUID, openingFloat int64, note string) (*SessionView, error) {
+	if openingFloat < 0 {
+		return nil, ErrInvalidAmount
+	}
+	// Cegah shift ganda lebih awal (unique index tetap jadi jaring pengaman).
+	if existing, _ := s.repo.CurrentSession(ctx, tenantID); existing != nil {
+		return nil, errors.New("masih ada shift kas terbuka; tutup dulu sebelum membuka yang baru")
+	}
+	sess := Session{
+		ID:           uuid.New(),
+		TenantID:     tenantID,
+		OpenedBy:     openedBy,
+		OpeningFloat: openingFloat,
+		Status:       "open",
+		OpenedAt:     time.Now(),
+		Note:         strings.TrimSpace(note),
+	}
+	created, err := s.repo.OpenSession(ctx, sess)
+	if err != nil {
+		return nil, errors.New("gagal membuka shift; mungkin sudah ada shift terbuka")
+	}
+	s.repo.LogAudit(ctx, tenantID, &openedBy, "cash_session_opened", "cash_session", &created.ID,
+		map[string]any{"opening_float": openingFloat})
+	return s.buildView(ctx, created)
+}
+
+// CloseSession menghitung expected (server-authoritative) & variance, lalu tutup.
+func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID, countedAmount int64, note string) (*SessionView, error) {
+	sess, err := s.repo.CurrentSession(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if sess == nil {
+		return nil, ErrNoOpenSession
+	}
+	totals, err := s.repo.SessionTotals(ctx, sess.ID)
+	if err != nil {
+		return nil, err
+	}
+	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut
+	variance := countedAmount - expected
+	if err := s.repo.CloseSession(ctx, tenantID, sess.ID, closedBy, expected, countedAmount, variance, strings.TrimSpace(note)); err != nil {
+		return nil, err
+	}
+	s.repo.LogAudit(ctx, tenantID, &closedBy, "cash_session_closed", "cash_session", &sess.ID,
+		map[string]any{"expected": expected, "counted": countedAmount, "variance": variance})
+	closed, err := s.repo.GetSession(ctx, tenantID, sess.ID)
+	if err != nil {
+		return nil, err
+	}
+	return s.buildView(ctx, closed)
+}
+
+// --- Movements ---
+
+// RecordMovement mencatat mutasi kas. sale/cash_in/cash_out butuh shift terbuka.
+// drawer_open selalu diaudit; movement-nya hanya dicatat bila ada shift terbuka
+// (agar buka-laci manual tanpa shift tetap punya jejak audit).
+func (s *Service) RecordMovement(ctx context.Context, tenantID, actor uuid.UUID, kind string, amount int64, bookingID *uuid.UUID, reason string) (*Movement, error) {
+	kind = strings.TrimSpace(kind)
+	switch kind {
+	case KindSale, KindCashIn, KindCashOut, KindDrawerOpen:
+	default:
+		return nil, ErrInvalidKind
+	}
+
+	if kind == KindDrawerOpen {
+		amount = 0
+		// Buka laci selalu diaudit (peristiwa sensitif, anti kebocoran kas).
+		s.repo.LogAudit(ctx, tenantID, &actor, "cash_drawer_opened", "cash_drawer", nil,
+			map[string]any{"reason": strings.TrimSpace(reason)})
+	} else if amount <= 0 {
+		return nil, ErrInvalidAmount
+	}
+
+	sess, err := s.repo.CurrentSession(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if sess == nil {
+		if kind == KindDrawerOpen {
+			return nil, nil // tak ada shift → cukup audit, tanpa movement
+		}
+		return nil, ErrNoOpenSession
+	}
+
+	m := Movement{
+		ID:        uuid.New(),
+		SessionID: sess.ID,
+		TenantID:  tenantID,
+		Kind:      kind,
+		Amount:    amount,
+		BookingID: bookingID,
+		Reason:    strings.TrimSpace(reason),
+		CreatedBy: actor,
+		CreatedAt: time.Now(),
+	}
+	created, err := s.repo.AddMovement(ctx, m)
+	if err != nil {
+		return nil, err
+	}
+	if kind == KindCashIn || kind == KindCashOut {
+		s.repo.LogAudit(ctx, tenantID, &actor, "cash_movement_"+kind, "cash_movement", &created.ID,
+			map[string]any{"amount": amount, "reason": m.Reason})
+	}
+	return created, nil
+}
+
+func (s *Service) SessionMovements(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Movement, error) {
+	return s.repo.SessionMovements(ctx, tenantID, sessionID)
+}
+
+func (s *Service) SessionReport(ctx context.Context, tenantID, sessionID uuid.UUID) (*SessionView, []Movement, error) {
+	sess, err := s.repo.GetSession(ctx, tenantID, sessionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	view, err := s.buildView(ctx, sess)
+	if err != nil {
+		return nil, nil, err
+	}
+	moves, err := s.repo.SessionMovements(ctx, tenantID, sessionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return view, moves, nil
+}

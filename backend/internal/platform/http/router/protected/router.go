@@ -381,6 +381,18 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				pos.GET("/action-feed", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ActionFeed)
 			}
 
+			// Cash drawer & sesi kas (opt-in; setelan MATI by default).
+			cashGroup := adminArea.Group("/cash")
+			{
+				cashGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.GetSettings)
+				cashGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.UpdateSettings)
+				cashGroup.GET("/session/current", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.CurrentSession)
+				cashGroup.POST("/session/open", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.OpenSession)
+				cashGroup.POST("/session/close", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.CloseSession)
+				cashGroup.GET("/session/:id/report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.SessionReport)
+				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
+			}
+
 			reports := adminArea.Group("/reports")
 			reports.Use(middleware.RequirePermission(tenant.PermissionReportsRead))
 			{

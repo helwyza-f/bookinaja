@@ -1,0 +1,217 @@
+package cash
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+type Handler struct {
+	service *Service
+}
+
+func NewHandler(s *Service) *Handler {
+	return &Handler{service: s}
+}
+
+func tenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
+	raw, ok := c.Get("tenantID")
+	if !ok {
+		return uuid.Nil, false
+	}
+	str, ok := raw.(string)
+	if !ok || strings.TrimSpace(str) == "" {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(str)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func actorID(c *gin.Context) (uuid.UUID, bool) {
+	raw := strings.TrimSpace(c.GetString("userID"))
+	if raw == "" {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// GET /admin/cash/settings
+func (h *Handler) GetSettings(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	s, err := h.service.GetSettings(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+// PUT /admin/cash/settings
+func (h *Handler) UpdateSettings(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req Settings
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	var actor *uuid.UUID
+	if id, ok := actorID(c); ok {
+		actor = &id
+	}
+	saved, err := h.service.UpdateSettings(c.Request.Context(), tenantID, actor, req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, saved)
+}
+
+// GET /admin/cash/session/current  (body null bila tak ada shift terbuka)
+func (h *Handler) CurrentSession(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	view, err := h.service.CurrentSessionView(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"session": view})
+}
+
+type openReq struct {
+	OpeningFloat int64  `json:"opening_float"`
+	Note         string `json:"note"`
+}
+
+// POST /admin/cash/session/open
+func (h *Handler) OpenSession(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	actor, ok := actorID(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "userID invalid"})
+		return
+	}
+	var req openReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	view, err := h.service.OpenSession(c.Request.Context(), tenantID, actor, req.OpeningFloat, req.Note)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"session": view})
+}
+
+type closeReq struct {
+	CountedAmount int64  `json:"counted_amount"`
+	Note          string `json:"note"`
+}
+
+// POST /admin/cash/session/close
+func (h *Handler) CloseSession(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	actor, ok := actorID(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "userID invalid"})
+		return
+	}
+	var req closeReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	view, err := h.service.CloseSession(c.Request.Context(), tenantID, actor, req.CountedAmount, req.Note)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"session": view})
+}
+
+type movementReq struct {
+	Kind      string `json:"kind"`
+	Amount    int64  `json:"amount"`
+	BookingID string `json:"booking_id"`
+	Reason    string `json:"reason"`
+}
+
+// POST /admin/cash/movement
+func (h *Handler) RecordMovement(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	actor, ok := actorID(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "userID invalid"})
+		return
+	}
+	var req movementReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	var bookingID *uuid.UUID
+	if s := strings.TrimSpace(req.BookingID); s != "" {
+		if id, err := uuid.Parse(s); err == nil {
+			bookingID = &id
+		}
+	}
+	m, err := h.service.RecordMovement(c.Request.Context(), tenantID, actor, req.Kind, req.Amount, bookingID, req.Reason)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"movement": m})
+}
+
+// GET /admin/cash/session/:id/report
+func (h *Handler) SessionReport(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "session id invalid"})
+		return
+	}
+	view, moves, err := h.service.SessionReport(c.Request.Context(), tenantID, id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "shift tidak ditemukan"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"session": view, "movements": moves})
+}

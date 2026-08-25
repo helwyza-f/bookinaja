@@ -15,6 +15,7 @@ import (
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/customer"
+	"github.com/helwiza/backend/internal/cash"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
@@ -112,6 +113,7 @@ func main() {
 	accountRepo := account.NewRepository(db, rdb)
 	customerRepo := customer.NewRepository(db, rdb)
 	expenseRepo := expense.NewRepository(db)
+	cashRepo := cash.NewRepository(db)
 	resourceRepo := resource.NewRepository(db, rdb)
 	salesRepo := sales.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
@@ -145,6 +147,7 @@ func main() {
 		customer.WithEmailAudit(platformRepo),
 	)
 	expenseSvc := expense.NewService(expenseRepo)
+	cashSvc := cash.NewService(cashRepo)
 	resourceSvc := resource.NewService(resourceRepo)
 	realtimeHub := platformrealtime.NewHub()
 	salesSvc := sales.NewService(salesRepo, resourceRepo, billingRepo, customerSvc, db, realtimeHub)
@@ -166,6 +169,7 @@ func main() {
 	accountHdl := account.NewHandler(accountSvc)
 	customerHdl := customer.NewHandler(customerSvc)
 	expenseHdl := expense.NewHandler(expenseSvc)
+	cashHdl := cash.NewHandler(cashSvc)
 	tenantHdl := tenant.NewHandler(tenantSvc)
 	resourceHdl := resource.NewHandler(resourceSvc)
 	salesHdl := sales.NewHandler(salesSvc)
@@ -209,6 +213,7 @@ func main() {
 		FnbHandler:            fnbHdl,
 		PromoHandler:          promoHdl,
 		ExpenseHandler:        expenseHdl,
+		CashHandler:           cashHdl,
 		SalesHandler:          salesHdl,
 		BillingHandler:        billingHdl,
 		PlatformHandler:       platformHdl,

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
+import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 
@@ -74,6 +75,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
 
   Future<void> _confirm() async {
     final ctrl = context.read<PosController>();
+    final cash = context.read<CashController>();
     final m = _method!;
     final orderId = widget.orderId;
     setState(() => _busy = true);
@@ -102,6 +104,12 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       }
     } catch (e) {
       if (mounted) BkToast.error(context, 'Pembayaran gagal', subtitle: '$e');
+    }
+    // Cash drawer & sesi kas (opt-in, best-effort, tak pernah memblok checkout):
+    // catat penjualan tunai bila ada shift terbuka & pop laci bila diaktifkan.
+    if (ok && m.isCash) {
+      final saleAmount = _keepOpen ? 0 : widget.total; // prabayar → hanya pop, tanpa sale
+      cash.onCashSettled(amount: saleAmount);
     }
     if (!mounted) return;
     setState(() => _busy = false);

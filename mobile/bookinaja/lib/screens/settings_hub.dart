@@ -11,6 +11,8 @@ import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
 import 'promo_settings_screen.dart';
 import 'receipt_settings_screen.dart';
+import 'cash_drawer_settings_screen.dart';
+import '../models/permissions.dart';
 import 'feedback_settings_screen.dart';
 import '../widgets/adaptive_page.dart';
 
@@ -66,6 +68,11 @@ class SettingsHubScreen extends StatelessWidget {
               'Branding, template & printer', () {
             Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen()));
           }),
+          if (auth.can(Perm.posCashSettle))
+            _tile(context, Icons.point_of_sale_outlined, 'Cash drawer',
+                'Laci kas & sesi shift (opsional)', () {
+              Navigator.of(context).push(adaptiveRoute(const CashDrawerSettingsScreen()));
+            }),
           const SizedBox(height: 18),
 
           // Section booking disembunyikan utuh saat mode kasir-saja.
