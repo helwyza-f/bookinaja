@@ -184,6 +184,32 @@ func (s *Service) ChangePassword(ctx context.Context, accountID uuid.UUID, oldPa
 	return s.repo.UpdateAccountPassword(ctx, accountID, string(hashed))
 }
 
+// SetupPassword menyetel password akun pertama kali TANPA password lama. Hanya
+// diizinkan saat akun memang belum punya password sendiri (PasswordSetupRequired,
+// mis. baru daftar via Google). Setelah ini akun bisa login via email+password;
+// flag di-nolkan oleh UpdateAccountPassword.
+func (s *Service) SetupPassword(ctx context.Context, accountID uuid.UUID, newPassword string) error {
+	newPassword = strings.TrimSpace(newPassword)
+	if len(newPassword) < 6 {
+		return errors.New("password minimal 6 karakter")
+	}
+	account, err := s.repo.GetAccountByID(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	if account == nil {
+		return errors.New("akun tidak ditemukan")
+	}
+	if !account.PasswordSetupRequired {
+		return errors.New("akun ini sudah punya password. Pakai ganti password (butuh password lama)")
+	}
+	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	return s.repo.UpdateAccountPassword(ctx, accountID, string(hashed))
+}
+
 func (s *Service) RequestEmailVerification(ctx context.Context, email string) (*EmailVerificationResponse, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {
@@ -255,10 +281,13 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 	if err != nil {
 		return errors.New("permintaan reset belum bisa diproses")
 	}
-	if account == nil || strings.TrimSpace(account.PasswordHash) == "" {
-		// Tak terdaftar / akun tanpa password (Google) → diam (anti-enumerasi).
+	if account == nil {
+		// Email tak terdaftar → diam saja (anti-enumerasi akun).
 		return nil
 	}
+	// Catatan: akun Google (password acak / password_setup_required) TETAP boleh
+	// reset — inilah jalan masuk bagi owner yang kehilangan akses Google untuk
+	// menyetel password lalu login via email.
 	token := uuid.NewString()
 	if err := s.storeEmailAction(ctx, accountEmailActionReset, token, map[string]any{
 		"account_id": account.ID.String(),
@@ -331,12 +360,17 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 			}
 			subject := identity.Subject
 			account, err = s.repo.CreateAccount(ctx, Account{
-				ID:              uuid.New(),
-				Name:            identity.Name,
-				Email:           identity.Email,
-				PasswordHash:    string(passwordHash),
-				GoogleSubject:   &subject,
+				ID:            uuid.New(),
+				Name:          identity.Name,
+				Email:         identity.Email,
+				PasswordHash:  string(passwordHash),
+				GoogleSubject: &subject,
+				// Email Google sudah terverifikasi Google → tandai verified.
 				EmailVerifiedAt: &now,
+				// Password di atas ACAK (hanya utk memenuhi NOT NULL). Tandai
+				// bahwa akun ini belum punya password sendiri, supaya app bisa
+				// menuntun alur "Buat password" & login email bisa dipakai nanti.
+				PasswordSetupRequired: true,
 			})
 			if err != nil {
 				return nil, err
@@ -817,11 +851,11 @@ func (s *Service) ensureWorkspaceAccess(ctx context.Context, accountID, workspac
 
 // SlugCheckResult = hasil validasi ketersediaan alamat (slug) workspace.
 type SlugCheckResult struct {
-	Slug       string `json:"slug"`             // slug ternormalisasi
-	Valid      bool   `json:"valid"`            // lolos format
-	Available  bool   `json:"available"`        // belum dipakai
+	Slug       string `json:"slug"`                 // slug ternormalisasi
+	Valid      bool   `json:"valid"`                // lolos format
+	Available  bool   `json:"available"`            // belum dipakai
 	Suggestion string `json:"suggestion,omitempty"` // saran bila tidak tersedia
-	Reason     string `json:"reason,omitempty"` // alasan bila tidak valid
+	Reason     string `json:"reason,omitempty"`     // alasan bila tidak valid
 }
 
 // CheckSlug memvalidasi format & ketersediaan slug untuk pratinjau live saat

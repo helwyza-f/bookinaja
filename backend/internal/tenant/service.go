@@ -2376,7 +2376,12 @@ func (s *Service) ChangeOwnerPassword(ctx context.Context, actorUserID, tenantID
 	if err != nil {
 		return fmt.Errorf("gagal mengamankan password owner")
 	}
-	return s.repo.SetOwnerPassword(ctx, actorUserID, tenantID, string(hashed))
+	if err := s.repo.SetOwnerPassword(ctx, actorUserID, tenantID, string(hashed)); err != nil {
+		return err
+	}
+	// Sinkronkan ke tabel accounts (gerbang login app). Tanpa ini, ganti password
+	// dari pengaturan owner tak mengubah password login app — desync klasik.
+	return s.repo.SyncLinkedAccountPassword(ctx, actorUserID, tenantID, string(hashed))
 }
 
 func (s *Service) RequestOwnerPasswordReset(ctx context.Context, email string) error {

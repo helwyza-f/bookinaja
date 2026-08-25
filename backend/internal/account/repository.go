@@ -32,10 +32,10 @@ func NewRepository(db *sqlx.DB, rdb ...*redis.Client) *Repository {
 func (r *Repository) CreateAccount(ctx context.Context, item Account) (*Account, error) {
 	var created Account
 	err := r.db.GetContext(ctx, &created, `
-		INSERT INTO accounts (id, name, email, password_hash, google_subject, email_verified_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, name, email, password_hash, google_subject, email_verified_at, created_at, updated_at
-	`, item.ID, item.Name, item.Email, item.PasswordHash, item.GoogleSubject, item.EmailVerifiedAt)
+		INSERT INTO accounts (id, name, email, password_hash, google_subject, email_verified_at, password_setup_required)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
+	`, item.ID, item.Name, item.Email, item.PasswordHash, item.GoogleSubject, item.EmailVerifiedAt, item.PasswordSetupRequired)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func (r *Repository) CreateAccount(ctx context.Context, item Account) (*Account,
 func (r *Repository) GetAccountByEmail(ctx context.Context, email string) (*Account, error) {
 	var item Account
 	err := r.db.GetContext(ctx, &item, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, created_at, updated_at
+		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE email = $1
 	`, email)
@@ -61,7 +61,7 @@ func (r *Repository) GetAccountByEmail(ctx context.Context, email string) (*Acco
 func (r *Repository) GetAccountByGoogleSubject(ctx context.Context, subject string) (*Account, error) {
 	var item Account
 	err := r.db.GetContext(ctx, &item, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, created_at, updated_at
+		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE google_subject = $1
 	`, subject)
@@ -77,7 +77,7 @@ func (r *Repository) GetAccountByGoogleSubject(ctx context.Context, subject stri
 func (r *Repository) GetAccountByID(ctx context.Context, id uuid.UUID) (*Account, error) {
 	var item Account
 	err := r.db.GetContext(ctx, &item, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, created_at, updated_at
+		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE id = $1
 	`, id)
@@ -100,7 +100,7 @@ func (r *Repository) UpdateAccountPassword(ctx context.Context, accountID uuid.U
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE accounts SET password_hash = $2, updated_at = NOW() WHERE id = $1`,
+		`UPDATE accounts SET password_hash = $2, password_setup_required = FALSE, updated_at = NOW() WHERE id = $1`,
 		accountID, newHash); err != nil {
 		return err
 	}
@@ -123,7 +123,7 @@ func (r *Repository) MarkAccountEmailVerified(ctx context.Context, accountID uui
 			updated_at = NOW()
 		WHERE id = $1
 		  AND LOWER(BTRIM(email)) = LOWER(BTRIM($2))
-		RETURNING id, name, email, password_hash, google_subject, email_verified_at, created_at, updated_at
+		RETURNING id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 	`, accountID, email)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -145,7 +145,7 @@ func (r *Repository) LinkGoogleAccount(ctx context.Context, accountID uuid.UUID,
 			email_verified_at = CASE WHEN $5::timestamptz IS NOT NULL THEN $5 ELSE email_verified_at END,
 			updated_at = NOW()
 		WHERE id = $1
-		RETURNING id, name, email, password_hash, google_subject, email_verified_at, created_at, updated_at
+		RETURNING id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 	`, accountID, subject, name, email, verifiedAt)
 	if err != nil {
 		return nil, err
@@ -198,7 +198,7 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 
 	var owner Account
 	if err := tx.GetContext(ctx, &owner, `
-		SELECT id, name, email, password_hash, google_subject, email_verified_at, created_at, updated_at
+		SELECT id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
 		FROM accounts
 		WHERE id = $1
 	`, accountID); err != nil {

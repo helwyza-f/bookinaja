@@ -19,6 +19,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			appArea.Use(middleware.AccountOnly())
 			{
 				appArea.POST("/account/password", cfg.AccountHandler.ChangePassword)
+				appArea.POST("/account/password/setup", cfg.AccountHandler.SetupPassword)
 				appArea.GET("/workspaces", cfg.AccountHandler.ListWorkspaces)
 				// Di luar prefix /workspaces/ agar tak bentrok wildcard :workspaceId.
 				appArea.GET("/slug-check", cfg.AccountHandler.CheckSlug)

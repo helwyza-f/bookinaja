@@ -14,8 +14,11 @@ type Account struct {
 	PasswordHash    string     `db:"password_hash" json:"-"`
 	GoogleSubject   *string    `db:"google_subject" json:"google_subject,omitempty"`
 	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at,omitempty"`
-	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
-	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
+	// PasswordSetupRequired = akun ini belum pernah set password sendiri (mis.
+	// baru daftar via Google). App memakainya untuk menuntun "Buat password".
+	PasswordSetupRequired bool      `db:"password_setup_required" json:"password_setup_required"`
+	CreatedAt             time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt             time.Time `db:"updated_at" json:"updated_at"`
 }
 
 type Workspace struct {
@@ -126,6 +129,12 @@ type PasswordResetVerifyReq struct {
 type AuthResponse struct {
 	Token   string  `json:"token"`
 	Account Account `json:"account"`
+}
+
+// PasswordSetupReq = buat password pertama kali (tanpa password lama). Hanya
+// boleh saat Account.PasswordSetupRequired == true (mis. akun Google).
+type PasswordSetupReq struct {
+	NewPassword string `json:"new_password" binding:"required,min=6"`
 }
 
 type EmailVerificationResponse struct {

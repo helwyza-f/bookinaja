@@ -162,6 +162,26 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Password diperbarui"})
 }
 
+// SetupPassword — buat password pertama kali (tanpa password lama). Untuk akun
+// yang login via Google & belum pernah menyetel password sendiri.
+func (h *Handler) SetupPassword(c *gin.Context) {
+	accountID, ok := accountIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "akun tidak valid"})
+		return
+	}
+	var req PasswordSetupReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "password baru wajib diisi (min 6 karakter)"})
+		return
+	}
+	if err := h.service.SetupPassword(c.Request.Context(), accountID, req.NewPassword); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Password berhasil dibuat. Kini kamu bisa login pakai email & password."})
+}
+
 func (h *Handler) ListWorkspaces(c *gin.Context) {
 	accountID, ok := accountIDFromContext(c)
 	if !ok {

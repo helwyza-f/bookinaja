@@ -62,6 +62,31 @@ class _View extends StatelessWidget {
         _ProfileHeader(account: account),
         const SizedBox(height: 22),
 
+        // Nudge: akun login via Google belum punya password sendiri. Menyetel
+        // password membuat login via email bisa dipakai walau tanpa akses Google.
+        if (!account.hasPassword) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: BK.accent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: BK.accent.withValues(alpha: 0.25)),
+            ),
+            child: Row(children: [
+              const Icon(Icons.info_outline_rounded, size: 20, color: BK.accent),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Kamu masuk pakai Google & belum punya password. Buat password '
+                  'agar tetap bisa masuk lewat email walau tanpa akses Google.',
+                  style: TextStyle(fontSize: 12.5, height: 1.4, color: BK.ink2),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 18),
+        ],
+
         _label('KEAMANAN'),
         const SizedBox(height: 8),
         _NavTile(

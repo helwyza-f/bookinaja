@@ -1377,13 +1377,13 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 
 	return &AdminBootstrapResponse{
 		User: AdminBootstrapUser{
-			ID:                    item.UserID,
-			Name:                  item.UserName,
-			Email:                 item.UserEmail,
-			Role:                  item.UserRole,
+			ID:    item.UserID,
+			Name:  item.UserName,
+			Email: item.UserEmail,
+			Role:  item.UserRole,
 			// Expand implikasi (mis. receipts.print → bookings.read/pos.read) supaya
 			// gating klien cocok persis dgn enforcement middleware.
-			PermissionKeys: ExpandPermissionKeys([]string(item.PermissionKeys)),
+			PermissionKeys:        ExpandPermissionKeys([]string(item.PermissionKeys)),
 			EmailVerifiedAt:       item.UserEmailVerifiedAt,
 			PasswordSetupRequired: item.UserPasswordSetupReq,
 			GoogleLinked:          item.UserGoogleSubject != nil && strings.TrimSpace(*item.UserGoogleSubject) != "",
@@ -1413,6 +1413,7 @@ func (r *Repository) GetOwnerAccountSettings(ctx context.Context, userID, tenant
 		UserPassword         string     `db:"user_password"`
 		UserGoogleSubject    *string    `db:"user_google_subject"`
 		AccountGoogleSubject *string    `db:"account_google_subject"`
+		AccountSetupReq      *bool      `db:"account_password_setup_required"`
 		UserEmailVerifiedAt  *time.Time `db:"user_email_verified_at"`
 		UserPasswordSetupReq bool       `db:"user_password_setup_required"`
 		TenantID             uuid.UUID  `db:"tenant_id"`
@@ -1430,6 +1431,7 @@ func (r *Repository) GetOwnerAccountSettings(ctx context.Context, userID, tenant
 			u.password AS user_password,
 			u.google_subject AS user_google_subject,
 			linked_account.google_subject AS account_google_subject,
+			linked_account.password_setup_required AS account_password_setup_required,
 			u.email_verified_at AS user_email_verified_at,
 			COALESCE(u.password_setup_required, FALSE) AS user_password_setup_required,
 			t.id AS tenant_id,
@@ -1438,7 +1440,7 @@ func (r *Repository) GetOwnerAccountSettings(ctx context.Context, userID, tenant
 		FROM users u
 		JOIN tenants t ON t.id = u.tenant_id
 		LEFT JOIN LATERAL (
-			SELECT a.google_subject
+			SELECT a.google_subject, a.password_setup_required
 			FROM workspace_memberships wm
 			JOIN workspaces w ON w.id = wm.workspace_id
 			JOIN accounts a ON a.id = wm.account_id
@@ -1469,7 +1471,17 @@ func (r *Repository) GetOwnerAccountSettings(ctx context.Context, userID, tenant
 		accountGoogleSubject = strings.TrimSpace(*item.AccountGoogleSubject)
 	}
 	hasGoogle := userGoogleSubject != "" || accountGoogleSubject != ""
-	hasPassword := strings.TrimSpace(item.UserPassword) != "" && !item.UserPasswordSetupReq
+
+	// Sumber kebenaran "perlu buat password" = akun tertaut (accounts), karena
+	// itulah yang dipakai login app. Baris users bisa menyesatkan: owner hasil
+	// signup Google punya users.password berisi hash acak & password_setup_required
+	// FALSE, sehingga tampak "punya password" padahal ownernya tak pernah tahu
+	// password apa pun. Fallback ke flag users bila account belum tertaut.
+	setupRequired := item.UserPasswordSetupReq
+	if item.AccountSetupReq != nil {
+		setupRequired = *item.AccountSetupReq
+	}
+	hasPassword := !setupRequired && strings.TrimSpace(item.UserPassword) != ""
 
 	return &OwnerAccountSettingsResponse{
 		User: OwnerAccountUser{
@@ -1487,7 +1499,7 @@ func (r *Repository) GetOwnerAccountSettings(ctx context.Context, userID, tenant
 		Auth: OwnerAccountAuthState{
 			GoogleLinked:          hasGoogle,
 			HasPassword:           hasPassword,
-			PasswordSetupRequired: item.UserPasswordSetupReq,
+			PasswordSetupRequired: setupRequired,
 			EmailVerified:         item.UserEmailVerifiedAt != nil,
 			EmailVerifiedAt:       item.UserEmailVerifiedAt,
 		},
@@ -1556,6 +1568,7 @@ func (r *Repository) SyncLinkedAccountPassword(ctx context.Context, userID, tena
 		UPDATE accounts a
 		SET
 			password_hash = $3,
+			password_setup_required = FALSE,
 			updated_at = NOW()
 		FROM workspace_memberships wm
 		JOIN workspaces w ON w.id = wm.workspace_id

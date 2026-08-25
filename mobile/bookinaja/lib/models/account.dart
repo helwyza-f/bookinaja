@@ -4,12 +4,23 @@ class Account {
   final String name;
   final String email;
 
-  const Account({required this.id, required this.name, required this.email});
+  /// True bila akun belum pernah menyetel password sendiri (mis. baru daftar
+  /// via Google). Dipakai untuk menuntun alur "Buat password" agar login email
+  /// bisa dipakai walau tanpa akses Google.
+  final bool passwordSetupRequired;
+
+  const Account({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.passwordSetupRequired = false,
+  });
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
         id: '${j['id'] ?? ''}',
         name: '${j['name'] ?? j['email'] ?? 'Admin'}',
         email: '${j['email'] ?? ''}',
+        passwordSetupRequired: j['password_setup_required'] == true,
       );
 }
 
