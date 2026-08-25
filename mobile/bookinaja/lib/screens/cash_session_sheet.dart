@@ -139,6 +139,14 @@ class _CashSheet extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.radius)),
         child: Column(children: [
+          if (s.openedAt != null) ...[
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Shift dibuka', style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+              Text(_fmtDateTime(s.openedAt!),
+                  style: const TextStyle(fontSize: 12.5, color: BK.ink, fontWeight: FontWeight.w700)),
+            ]),
+            const Divider(height: 18, color: BK.line),
+          ],
           _row('Modal awal', s.openingFloat),
           _row('Penjualan tunai', s.totals.sales),
           _row('Kas masuk', s.totals.cashIn),
@@ -259,6 +267,16 @@ class _CashSheet extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: BK.ink, fontWeight: bold ? FontWeight.w900 : FontWeight.w700)),
         ]),
       );
+}
+
+const _months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/// Format waktu lokal ringkas: "19 Agu, 11:19".
+String _fmtDateTime(DateTime dt) {
+  final t = dt.toLocal();
+  final hh = t.hour.toString().padLeft(2, '0');
+  final mm = t.minute.toString().padLeft(2, '0');
+  return '${t.day} ${_months[t.month]}, $hh:$mm';
 }
 
 /// Formatter ribuan: 30000 → 30.000 saat mengetik.
