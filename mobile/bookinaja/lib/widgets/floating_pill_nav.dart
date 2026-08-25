@@ -17,6 +17,7 @@ class FloatingPillNav extends StatelessWidget {
     required this.centerIcon,
     required this.onCenter,
     this.centerTooltip,
+    this.centerExpanded = false,
   });
 
   final List<PillDest> destinations;
@@ -25,6 +26,8 @@ class FloatingPillNav extends StatelessWidget {
   final IconData centerIcon;
   final VoidCallback onCenter;
   final String? centerTooltip;
+  // true saat menu speed-dial terbuka → tombol tengah berputar 45° (+ jadi ×).
+  final bool centerExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +65,7 @@ class FloatingPillNav extends StatelessWidget {
               ...left.map((w) => Expanded(child: w)),
               _CenterButton(
                   icon: centerIcon,
+                  expanded: centerExpanded,
                   onTap: () {
                     BkHaptic.light();
                     onCenter();
@@ -110,10 +114,11 @@ class _NavItem extends StatelessWidget {
 }
 
 class _CenterButton extends StatelessWidget {
-  const _CenterButton({required this.icon, required this.onTap, this.tooltip});
+  const _CenterButton({required this.icon, required this.onTap, this.tooltip, this.expanded = false});
   final IconData icon;
   final VoidCallback onTap;
   final String? tooltip;
+  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +139,13 @@ class _CenterButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(BK.rPill),
             boxShadow: BK.elev2,
           ),
-          child: Icon(icon, color: Colors.white, size: 26),
+          // + berputar 45° jadi × saat menu speed-dial terbuka.
+          child: AnimatedRotation(
+            turns: expanded ? 0.125 : 0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            child: Icon(icon, color: Colors.white, size: 26),
+          ),
         ),
       ),
     );

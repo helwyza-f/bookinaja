@@ -52,9 +52,32 @@ class AdminShell extends StatefulWidget {
   State<AdminShell> createState() => _AdminShellState();
 }
 
-class _AdminShellState extends State<AdminShell> {
+class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateMixin {
   int _index = 0;
   bool? _lastBookingEnabled;
+
+  // Speed-dial menu tombol tengah (mode reservasi+kasir, ≥2 aksi). Mengembang
+  // dari tombol, tanpa overlay gelap — bukan bottom sheet.
+  late final AnimationController _menuCtrl;
+  bool get _menuOpen => _menuCtrl.value > 0.5;
+
+  @override
+  void initState() {
+    super.initState();
+    _menuCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 240))
+      ..addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _menuCtrl.dispose();
+    super.dispose();
+  }
+
+  void _toggleMenu() => _menuOpen ? _menuCtrl.reverse() : _menuCtrl.forward();
+  void _closeMenu() {
+    if (_menuCtrl.value > 0) _menuCtrl.reverse();
+  }
 
   List<_Dest> _destinations(AuthController auth) {
     final showBooking = auth.bookingEnabled && auth.can(Perm.bookingsRead);
@@ -121,32 +144,90 @@ class _AdminShellState extends State<AdminShell> {
       _runAction(context, actions.first);
       return;
     }
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
-      builder: (sheetCtx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill))),
-            const SizedBox(height: 8),
-            for (final a in actions)
-              ListTile(
-                leading: Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-                  child: Icon(a.icon, color: BK.accent, size: 20),
-                ),
-                title: Text(a.label, style: const TextStyle(fontWeight: FontWeight.w700, color: BK.ink)),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  _runAction(context, a);
-                },
+    _toggleMenu();
+  }
+
+  void _pickAction(BuildContext context, _Action a) {
+    _menuCtrl.reverse();
+    _runAction(context, a);
+  }
+
+  /// Overlay speed-dial: kartu aksi mengembang dari tombol tengah ke atas.
+  /// Tanpa scrim gelap — hanya penangkap ketukan transparan untuk menutup.
+  /// [bottomOffset] = ruang dari tepi bawah sampai di atas pill.
+  Widget _speedDial(BuildContext context, List<_Action> actions, double bottomOffset) {
+    final t = _menuCtrl.value;
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          // Penangkap ketukan (transparan, tanpa gelap) untuk menutup menu.
+          Positioned.fill(
+            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _closeMenu),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: bottomOffset, left: 24, right: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < actions.length; i++) ...[
+                    _speedDialItem(context, actions[i], i, actions.length, t),
+                    if (i != actions.length - 1) const SizedBox(height: 10),
+                  ],
+                ],
               ),
-            const SizedBox(height: 8),
-          ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _speedDialItem(BuildContext context, _Action a, int index, int count, double t) {
+    // Stagger: item terbawah (dekat tombol) muncul lebih dulu.
+    final order = count - 1 - index;
+    final start = (order * 0.08).clamp(0.0, 0.6);
+    final local = ((t - start) / (1 - start)).clamp(0.0, 1.0);
+    final eased = Curves.easeOutBack.transform(local);
+    final scale = 0.7 + 0.3 * eased;
+    return Opacity(
+      opacity: local.clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: Offset(0, (1 - eased) * 12),
+        child: Transform.scale(
+          scale: scale,
+          alignment: Alignment.bottomCenter,
+          child: Material(
+            color: BK.card,
+            elevation: 6,
+            shadowColor: Colors.black26,
+            borderRadius: BorderRadius.circular(BK.rPill),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(BK.rPill),
+              onTap: () => _pickAction(context, a),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 32, height: 32,
+                      decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+                      child: Icon(a.icon, color: BK.accent, size: 18),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(a.label, style: const TextStyle(fontWeight: FontWeight.w700, color: BK.ink, fontSize: 13.5)),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -171,12 +252,21 @@ class _AdminShellState extends State<AdminShell> {
     // Floating pill sama di semua ukuran; di layar lebar dibatasi lebarnya.
     // Posisi (bawah-tengah) ditentukan Align di Stack — JANGAN pakai Center di
     // sini karena Center mengisi penuh & ikut memusatkan vertikal.
+    // Menu ekstra hanya relevan saat ≥2 aksi. Bila berubah, pastikan tertutup.
+    if (actions.length < 2 && _menuCtrl.value > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _menuCtrl.value = 0);
+    }
+
     Widget pill = FloatingPillNav(
       destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
       currentIndex: safeIndex,
-      onSelect: (v) => setState(() => _index = v),
+      onSelect: (v) {
+        _closeMenu();
+        setState(() => _index = v);
+      },
       centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
       centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
+      centerExpanded: actions.length >= 2 && _menuOpen,
       onCenter: () => _onCenter(context, actions),
     );
     if (tablet) {
@@ -201,6 +291,10 @@ class _AdminShellState extends State<AdminShell> {
                     )
                   : rawContent,
             ),
+            // Speed-dial di atas konten tapi di bawah pill (pill tetap bisa
+            // ditekan untuk menutup). Hanya dibangun saat sedang animasi/terbuka.
+            if (actions.length >= 2 && _menuCtrl.value > 0)
+              _speedDial(context, actions, MediaQuery.of(context).viewPadding.bottom + 90),
             Align(alignment: Alignment.bottomCenter, child: pill),
           ],
         ),
