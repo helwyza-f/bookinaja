@@ -18,11 +18,26 @@ class BookingsScreen extends StatefulWidget {
   State<BookingsScreen> createState() => _BookingsScreenState();
 }
 
-class _BookingsScreenState extends State<BookingsScreen> {
-  bool _calendar = false; // false = List, true = Kalender
+class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProviderStateMixin {
+  // Tab List | Kalender via TabController → konten meng-slide (bukan swap keras
+  // yang ngeblink), pola sama dengan tab di layar Operasi/POS.
+  late final TabController _tab = TabController(length: 2, vsync: this)
+    ..addListener(_onTab);
+  bool get _calendar => _tab.index == 1;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   CalendarFormat _format = CalendarFormat.month;
+
+  // Rebuild saat indeks berubah agar segmen aktif langsung ter-highlight
+  // (indeks sudah menuju target begitu animateTo dimulai).
+  void _onTab() => setState(() {});
+
+  @override
+  void dispose() {
+    _tab.removeListener(_onTab);
+    _tab.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +72,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
             child: _viewToggle(),
           ),
           const SizedBox(height: 8),
-          Expanded(child: _calendar ? _calendarView(ctrl) : _listView(ctrl)),
+          Expanded(
+            child: TabBarView(
+              controller: _tab,
+              // Swipe dimatikan agar tak bentrok dgn geser bulan TableCalendar;
+              // perpindahan tab via toggle tetap meng-slide (animateTo).
+              physics: const NeverScrollableScrollPhysics(),
+              children: [_listView(ctrl), _calendarView(ctrl)],
+            ),
+          ),
         ],
       ),
     );
@@ -69,7 +92,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       final on = _calendar == cal;
       return Expanded(
         child: GestureDetector(
-          onTap: () => setState(() => _calendar = cal),
+          onTap: () => _tab.animateTo(cal ? 1 : 0),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(vertical: 8),
