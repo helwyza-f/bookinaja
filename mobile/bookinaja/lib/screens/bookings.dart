@@ -338,15 +338,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     );
   }
 
-  String _agendaLabel(DateTime d) {
-    final today = DateUtils.dateOnly(DateTime.now());
-    if (DateUtils.isSameDay(d, today)) return 'Hari ini';
-    if (DateUtils.isSameDay(d, today.add(const Duration(days: 1)))) return 'Besok';
-    if (DateUtils.isSameDay(d, today.subtract(const Duration(days: 1)))) return 'Kemarin';
-    const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}';
-  }
+  String _agendaLabel(DateTime d) => bookingDateLabel(d);
 }
 
 /// Baris agenda kalender — menonjolkan jam, lalu customer & resource.
@@ -394,12 +386,21 @@ class _AgendaRow extends StatelessWidget {
   }
 }
 
+/// Kartu list booking — lebih kaya dari agenda kalender karena di sini booking
+/// dari BANYAK hari tercampur, jadi tanggal + jadwal wajib terlihat agar mudah
+/// discan. (Bandingkan [_AgendaRow] yang tanpa tanggal karena konteksnya sudah
+/// dari kalender.)
 class _BookingRow extends StatelessWidget {
   final Booking b;
   const _BookingRow(this.b);
 
   @override
   Widget build(BuildContext context) {
+    final dateLabel = bookingDateLabel(b.startAt);
+    final schedule = b.startAt != null
+        ? [if (dateLabel.isNotEmpty) dateLabel, b.clockRange].where((e) => e.isNotEmpty).join(' · ')
+        : b.time;
+    final remaining = b.total - b.paid;
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
       onTap: () async {
@@ -407,25 +408,62 @@ class _BookingRow extends StatelessWidget {
         if (context.mounted) context.read<BookingsController>().load();
       },
       child: BKCard(
-        child: Row(children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _avatar(b.customer),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.customer, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+              Row(children: [
+                Expanded(
+                  child: Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                ),
+                const SizedBox(width: 8),
+                statusPill(b.status),
+              ]),
+              const SizedBox(height: 5),
+              _line(Icons.event_outlined, schedule),
               const SizedBox(height: 2),
-              Text('${b.resource} · ${b.time}', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              _line(Icons.place_outlined, b.resource),
+              const SizedBox(height: 7),
+              Row(children: [
+                Text('#${b.code}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.ink3, letterSpacing: .3)),
+                const Spacer(),
+                Text('Rp ${rupiah(b.total)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: BK.ink)),
+                if (remaining > 0) ...[
+                  const SizedBox(width: 6),
+                  Text('sisa Rp ${rupiah(remaining)}',
+                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.pend)),
+                ],
+              ]),
             ]),
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            statusPill(b.status),
-            const SizedBox(height: 4),
-            Text('Rp${(b.total / 1000).round()}rb', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: BK.ink2)),
-          ]),
         ]),
       ),
     );
   }
+
+  Widget _line(IconData icon, String text) => Row(children: [
+        Icon(icon, size: 13, color: BK.ink3),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.5, color: BK.ink2, fontWeight: FontWeight.w500)),
+        ),
+      ]);
+}
+
+/// Label tanggal ringkas berbahasa Indonesia (Hari ini / Besok / Kemarin /
+/// "Sen, 25 Agu"). Dipakai kartu list booking.
+String bookingDateLabel(DateTime? d) {
+  if (d == null) return '';
+  final today = DateUtils.dateOnly(DateTime.now());
+  if (DateUtils.isSameDay(d, today)) return 'Hari ini';
+  if (DateUtils.isSameDay(d, today.add(const Duration(days: 1)))) return 'Besok';
+  if (DateUtils.isSameDay(d, today.subtract(const Duration(days: 1)))) return 'Kemarin';
+  const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}';
 }
 
 /// Avatar inisial customer (menggantikan kotak gradient generik).
