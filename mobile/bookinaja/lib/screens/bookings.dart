@@ -76,15 +76,19 @@ class _BookingsScreenState extends State<BookingsScreen> {
               transitionBuilder: (child, anim) {
                 final incoming = child.key == ValueKey(_index);
                 // Slide dari kanan saat ke Kalender, dari kiri saat ke List.
-                final begin = Offset(_index == 1 ? 0.15 : -0.15, 0);
+                final begin = Offset(_index == 1 ? 0.25 : -0.25, 0);
                 if (!incoming) return FadeTransition(opacity: anim, child: child);
                 return SlideTransition(
                   position: Tween<Offset>(begin: begin, end: Offset.zero).animate(anim),
                   child: FadeTransition(opacity: anim, child: child),
                 );
               },
-              child: KeyedSubtree(
+              // Bungkus opaque (seperti tab login customer) agar panel masuk
+              // MENUTUPI panel keluar saat slide — tanpa ini dua panel transparan
+              // saling tumpuk & terbaca seperti "blink".
+              child: ColoredBox(
                 key: ValueKey(_index),
+                color: BK.bg,
                 child: _index == 0 ? _listView(ctrl) : _calendarView(ctrl),
               ),
             ),
