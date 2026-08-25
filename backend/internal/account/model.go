@@ -198,4 +198,9 @@ type CreateWorkspaceResponse struct {
 	Workspace       Workspace           `json:"workspace"`
 	Membership      WorkspaceMembership `json:"membership"`
 	OnboardingState OnboardingState     `json:"onboarding_state"`
+	// Token sesi yang SUDAH ter-scope ke tenant/workspace baru. Client adopsi
+	// token ini setelah membuat workspace agar endpoint admin (mis.
+	// /admin/profile) langsung jalan tanpa perlu switch/relogin. Token akun
+	// (Google/email) tidak membawa tenant_id sehingga profil 404 tanpa ini.
+	Token string `json:"token,omitempty"`
 }

@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+import { setAdminAuthCookie } from "@/lib/tenant-session";
 
 export type WorkspaceListItem = {
   id: string;
@@ -61,7 +62,15 @@ export async function createWorkspace(input: {
 }) {
   const res = await api.post<{
     workspace: WorkspaceListItem;
+    token?: string;
   }>("/app/workspaces", input);
+  // Backend mengembalikan token yang SUDAH ter-scope ke tenant/workspace baru.
+  // Adopsi sebagai auth_token admin supaya endpoint /admin/* (mis. /admin/profile)
+  // langsung jalan tanpa switch/relogin. Token akun (Google/email) tak membawa
+  // tenant_id, sehingga tanpa ini onboarding "gagal mengambil profil" (404).
+  if (res.data.token) {
+    setAdminAuthCookie(res.data.token);
+  }
   return res.data.workspace;
 }
 

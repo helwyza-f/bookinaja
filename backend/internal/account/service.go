@@ -690,10 +690,25 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		return nil, err
 	}
 
+	// Terbitkan token yang sudah ter-scope ke tenant/workspace baru supaya client
+	// bisa langsung memakai endpoint admin tanpa switch/relogin. Best-effort:
+	// bila gagal, response tetap dikembalikan (client fallback ke switch manual).
+	var scopedToken string
+	if s.authSvc != nil {
+		role := strings.TrimSpace(membership.Role)
+		if role == "" {
+			role = "owner"
+		}
+		if tok, tokErr := s.authSvc.GenerateToken(createdWorkspace.OwnerUserID, createdWorkspace.TenantID, role); tokErr == nil {
+			scopedToken = tok
+		}
+	}
+
 	return &CreateWorkspaceResponse{
 		Workspace:       *createdWorkspace,
 		Membership:      *membership,
 		OnboardingState: *state,
+		Token:           scopedToken,
 	}, nil
 }
 
