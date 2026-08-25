@@ -383,7 +383,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			}
 
 			// Cash drawer & sesi kas (opt-in; setelan MATI by default).
-			cashGroup := adminArea.Group("/cash")
+			cashGroup := adminArea.Group("/admin/cash")
 			{
 				cashGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.GetSettings)
 				cashGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.UpdateSettings)
