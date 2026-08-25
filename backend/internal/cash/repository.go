@@ -166,20 +166,34 @@ func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID u
 func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start, end time.Time) (*DailyReport, error) {
 	rep := &DailyReport{Payments: []PaymentLine{}, Products: []ProductLine{}}
 
-	// 1. Penerimaan per metode bayar (label dari tenant_payment_methods).
+	// 1. Penerimaan per metode bayar, MENYATUKAN dua sumber (otomatis mode-aware:
+	//    pos_only → hanya baris sales; booking_only → hanya baris booking):
+	//    - POS/menu: sales_order_events(event_type='payment'), waktu = created_at.
+	//    - Booking: booking_payment_attempts terverifikasi, waktu = verified_at.
 	if err := r.db.SelectContext(ctx, &rep.Payments, `
+		WITH paid AS (
+			SELECT e.method_code AS method_code, e.amount AS amount
+			FROM sales_order_events e
+			WHERE e.tenant_id = $1
+			  AND e.event_type = 'payment'
+			  AND e.created_at >= $2 AND e.created_at < $3
+			UNION ALL
+			SELECT a.method_code AS method_code, a.amount AS amount
+			FROM booking_payment_attempts a
+			WHERE a.tenant_id = $1
+			  AND a.status = 'verified'
+			  AND COALESCE(a.verified_at, a.created_at) >= $2
+			  AND COALESCE(a.verified_at, a.created_at) < $3
+		)
 		SELECT
-			e.method_code AS method_code,
-			COALESCE(NULLIF(BTRIM(pm.display_name), ''), e.method_code) AS label,
-			COALESCE(SUM(e.amount), 0) AS amount
-		FROM sales_order_events e
+			paid.method_code AS method_code,
+			COALESCE(NULLIF(BTRIM(pm.display_name), ''), paid.method_code) AS label,
+			COALESCE(SUM(paid.amount), 0) AS amount
+		FROM paid
 		LEFT JOIN tenant_payment_methods pm
-			ON pm.tenant_id = e.tenant_id AND pm.code = e.method_code
-		WHERE e.tenant_id = $1
-		  AND e.event_type = 'payment'
-		  AND e.created_at >= $2 AND e.created_at < $3
-		GROUP BY e.method_code, label
-		HAVING COALESCE(SUM(e.amount), 0) <> 0
+			ON pm.tenant_id = $1 AND pm.code = paid.method_code
+		GROUP BY paid.method_code, label
+		HAVING COALESCE(SUM(paid.amount), 0) <> 0
 		ORDER BY amount DESC`, tenantID, start, end); err != nil {
 		return nil, err
 	}
@@ -203,18 +217,26 @@ func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start,
 		rep.TotalItems += p.Qty
 	}
 
-	// 3. Hitungan transaksi: terbayar penuh (paid/settled) vs masih menunggak.
+	// 3. Hitungan transaksi (sales + booking): terbayar penuh (paid/settled) vs
+	//    masih menunggak. Order/booking dibatalkan dikecualikan. Bucket per
+	//    created_at record (mode-aware: sumber yang tak dipakai menghasilkan 0).
 	var counts struct {
 		Done   int64 `db:"done"`
 		Unpaid int64 `db:"unpaid"`
 	}
 	if err := r.db.GetContext(ctx, &counts, `
+		WITH tx AS (
+			SELECT payment_status, status, created_at
+			FROM sales_orders WHERE tenant_id = $1
+			UNION ALL
+			SELECT payment_status, status, created_at
+			FROM bookings WHERE tenant_id = $1
+		)
 		SELECT
 			COUNT(*) FILTER (WHERE payment_status IN ('paid', 'settled')) AS done,
 			COUNT(*) FILTER (WHERE payment_status NOT IN ('paid', 'settled', 'cancelled')) AS unpaid
-		FROM sales_orders
-		WHERE tenant_id = $1
-		  AND created_at >= $2 AND created_at < $3
+		FROM tx
+		WHERE created_at >= $2 AND created_at < $3
 		  AND status <> 'cancelled'`, tenantID, start, end); err != nil {
 		return nil, err
 	}

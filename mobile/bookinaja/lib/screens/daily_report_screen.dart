@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
+import '../services/thermal_printer.dart';
 import '../theme.dart';
+import '../ui/toast.dart';
 
 /// Laporan Harian (tutup buku per hari) — ringkasan penerimaan per metode bayar,
 /// produk terjual, dan jumlah transaksi. Mandiri: tak butuh sesi kas aktif.
@@ -55,6 +57,64 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
     }
   }
 
+  bool _printing = false;
+
+  // Baris monospace 32 kolom (kertas 58mm): label kiri, nilai kanan.
+  static String _ln(String left, String right) {
+    const w = 32;
+    if (right.isEmpty) return left;
+    final pad = w - left.length - right.length;
+    if (pad < 1) return '$left $right';
+    return left + ' ' * pad + right;
+  }
+
+  Future<void> _print() async {
+    final rep = _rep;
+    if (rep == null) return;
+    setState(() => _printing = true);
+    try {
+      final b = StringBuffer();
+      b.writeln(_ln('Tanggal', _dateStr));
+      b.writeln('');
+      b.writeln('PENERIMAAN');
+      if (rep.payments.isEmpty) {
+        b.writeln('(tidak ada)');
+      } else {
+        for (final p in rep.payments) {
+          b.writeln(_ln(p.label, rupiah(p.amount)));
+        }
+      }
+      b.writeln(_ln('Total', rupiah(rep.totalReceived)));
+      b.writeln('');
+      b.writeln('TRANSAKSI');
+      b.writeln(_ln('Selesai', '${rep.transactionsCompleted}'));
+      if (rep.transactionsUnpaid > 0) {
+        b.writeln(_ln('Belum bayar', '${rep.transactionsUnpaid}'));
+      }
+      if (rep.products.isNotEmpty) {
+        b.writeln('');
+        b.writeln('PRODUK TERJUAL');
+        for (final p in rep.products) {
+          b.writeln(_ln(p.name, '${p.qty}'));
+        }
+        b.writeln(_ln('Total item', '${rep.totalItems}'));
+      }
+
+      final ok = await ThermalPrinter.instance.printReceipt(
+        title: 'LAPORAN HARIAN',
+        body: b.toString(),
+      );
+      if (!mounted) return;
+      ok
+          ? BkToast.success(context, 'Laporan tercetak')
+          : BkToast.error(context, 'Printer belum terhubung', subtitle: 'Sambungkan printer thermal lalu coba lagi.');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal mencetak', subtitle: '$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
   void _shiftDay(int deltaDays) {
     final next = _day.add(Duration(days: deltaDays));
     if (next.isAfter(DateTime.now())) return; // tak boleh ke masa depan
@@ -77,6 +137,15 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
         centerTitle: false,
         title: const Text('Laporan Harian',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        actions: [
+          IconButton(
+            tooltip: 'Cetak',
+            onPressed: (_loading || _printing || _rep == null) ? null : _print,
+            icon: _printing
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.print_outlined, color: BK.ink),
+          ),
+        ],
       ),
       body: Column(children: [
         _dateBar(),
