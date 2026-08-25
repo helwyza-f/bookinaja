@@ -261,32 +261,80 @@ class _CashSheet extends StatelessWidget {
       );
 }
 
+/// Formatter ribuan: 30000 → 30.000 saat mengetik.
+class _ThousandsFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return const TextEditingValue(text: '');
+    final n = int.tryParse(digits) ?? 0;
+    final formatted = rupiah(n);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
 /// Dialog input angka (rupiah). Return null bila batal.
 Future<int?> _askAmount(BuildContext context, {required String title, required String label, bool allowZero = false}) {
   final ctrl = TextEditingController();
+  int parse() => int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
   return showDialog<int>(
     context: context,
     builder: (dctx) => AlertDialog(
       backgroundColor: BK.card,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 16)),
-      content: TextField(
-        controller: ctrl,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink),
-        decoration: InputDecoration(labelText: label, prefixText: 'Rp '),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [_ThousandsFormatter()],
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: BK.card2,
+            hintText: '0',
+            hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w900),
+            prefixIcon: const Padding(
+              padding: EdgeInsets.only(left: 14, right: 6),
+              child: Text('Rp', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink2)),
+            ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: BK.line),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: BK.accent, width: 1.5),
+            ),
+          ),
+        ),
+      ]),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       actions: [
-        TextButton(onPressed: () => Navigator.of(dctx).pop(), child: const Text('Batal')),
+        TextButton(
+          onPressed: () => Navigator.of(dctx).pop(),
+          style: TextButton.styleFrom(foregroundColor: BK.ink3),
+          child: const Text('Batal'),
+        ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: BK.accent),
+          style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size(96, 44)),
           onPressed: () {
-            final v = int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+            final v = parse();
             if (v <= 0 && !allowZero) return;
             Navigator.of(dctx).pop(v);
           },
-          child: const Text('Simpan'),
+          child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
     ),
@@ -300,19 +348,42 @@ Future<String?> _askText(BuildContext context, {required String title, required 
     context: context,
     builder: (dctx) => AlertDialog(
       backgroundColor: BK.card,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
       content: TextField(
         controller: ctrl,
         autofocus: true,
-        style: const TextStyle(fontSize: 14, color: BK.ink),
-        decoration: InputDecoration(hintText: label),
+        style: const TextStyle(fontSize: 15, color: BK.ink),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: BK.card2,
+          hintText: label,
+          hintStyle: const TextStyle(color: BK.ink3),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: BK.line),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: BK.accent, width: 1.5),
+          ),
+        ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       actions: [
-        TextButton(onPressed: () => Navigator.of(dctx).pop(''), child: const Text('Lewati')),
+        TextButton(
+          onPressed: () => Navigator.of(dctx).pop(''),
+          style: TextButton.styleFrom(foregroundColor: BK.ink3),
+          child: const Text('Lewati'),
+        ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: BK.accent),
+          style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size(96, 44)),
           onPressed: () => Navigator.of(dctx).pop(ctrl.text.trim()),
-          child: const Text('Simpan'),
+          child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
     ),

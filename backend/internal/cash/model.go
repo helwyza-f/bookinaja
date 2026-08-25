@@ -61,15 +61,15 @@ type DailyReport struct {
 
 // PaymentLine = penerimaan per metode bayar dalam business-day.
 type PaymentLine struct {
-	MethodCode string `json:"method_code"`
-	Label      string `json:"label"`
-	Amount     int64  `json:"amount"`
+	MethodCode string `db:"method_code" json:"method_code"`
+	Label      string `db:"label" json:"label"`
+	Amount     int64  `db:"amount" json:"amount"`
 }
 
 // ProductLine = kuantitas produk/menu terjual dalam business-day.
 type ProductLine struct {
-	Name string `json:"name"`
-	Qty  int64  `json:"qty"`
+	Name string `db:"name" json:"name"`
+	Qty  int64  `db:"qty" json:"qty"`
 }
 
 // Kind mutasi kas yang valid.
