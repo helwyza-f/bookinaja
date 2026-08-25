@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../ui/push_service.dart';
+import '../../ui/responsive.dart';
 import '../../state/customer_shell_tab.dart';
 import '../../state/notifications_controller.dart';
+import '../../theme.dart';
+import '../../widgets/customer_floating_nav.dart';
 import 'customer_profile_screen.dart';
 import 'discover_screen.dart';
 import 'my_bookings_screen.dart';
@@ -53,27 +56,29 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
     ];
     final i = CustomerShellTab.index.value;
     final unread = context.watch<NotificationsController>().unread;
+    final tablet = context.isTablet;
+
+    Widget nav = CustomerFloatingNav(
+      currentIndex: i,
+      onSelect: CustomerShellTab.go,
+      destinations: [
+        (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Discover', badge: 0),
+        (icon: Icons.event_note_outlined, activeIcon: Icons.event_note, label: 'Booking', badge: 0),
+        (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: unread),
+      ],
+    );
+    if (tablet) {
+      nav = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: nav);
+    }
+
     return Scaffold(
-      body: IndexedStack(index: i, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: i,
-        onDestinationSelected: CustomerShellTab.go,
-        destinations: [
-          const NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
-          const NavigationDestination(icon: Icon(Icons.event_note_outlined), selectedIcon: Icon(Icons.event_note), label: 'Booking'),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text(unread > 9 ? '9+' : '$unread'),
-              child: const Icon(Icons.person_outline),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text(unread > 9 ? '9+' : '$unread'),
-              child: const Icon(Icons.person),
-            ),
-            label: 'Profil',
-          ),
+      backgroundColor: BK.bg,
+      // Pill mengambang di atas konten (konten menyisakan kFloatingNavReserve
+      // di bawah) — pola sama dengan shell admin.
+      body: Stack(
+        children: [
+          Positioned.fill(child: IndexedStack(index: i, children: pages)),
+          Align(alignment: Alignment.bottomCenter, child: nav),
         ],
       ),
     );

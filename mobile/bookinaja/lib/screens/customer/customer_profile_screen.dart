@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart';
+import '../../ui/responsive.dart';
 import '../../state/auth_controller.dart';
 import 'customer_account_screen.dart';
 import 'customer_favorites_screen.dart';
@@ -26,7 +27,7 @@ class CustomerProfileScreen extends StatelessWidget {
     final c = auth.customer;
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, kFloatingNavReserve),
         children: [
           // --- Header identitas ---
           Row(

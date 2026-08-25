@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../theme.dart';
+import '../../ui/responsive.dart';
 import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
 import '../../repositories/favorites_repository.dart';
@@ -150,7 +151,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                   await c.load();
                                 },
                                 child: ListView.separated(
-                                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                                  padding: const EdgeInsets.fromLTRB(16, 6, 16, kFloatingNavReserve),
                                   physics: const AlwaysScrollableScrollPhysics(),
                                   itemCount: list.length,
                                   separatorBuilder: (_, _) => const SizedBox(height: 12),
