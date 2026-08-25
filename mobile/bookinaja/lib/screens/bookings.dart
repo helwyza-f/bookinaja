@@ -18,18 +18,30 @@ class BookingsScreen extends StatefulWidget {
   State<BookingsScreen> createState() => _BookingsScreenState();
 }
 
-class _BookingsScreenState extends State<BookingsScreen> {
-  // Tab List | Kalender via AnimatedSwitcher + SlideTransition (pola yang sama
-  // dengan tab WhatsApp/Email di login customer yang sudah mulus). Bukan
-  // PageView — physics-nya justru bikin animasi programatik ngeblink; dan
-  // AnimatedSwitcher tak menyentuh gesture kalender sama sekali.
+class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProviderStateMixin {
+  // Tab List | Kalender: slider manual (Transform) yang MENJAGA kedua panel
+  // tetap hidup & hanya menggesernya. Pendekatan PageView/AnimatedSwitcher
+  // ngeblink di sini karena panel berat (TableCalendar/list) di-build ulang saat
+  // transisi. Slider manual = geser mulus tanpa rebuild, tanpa gesture yang
+  // bentrok dgn geser-bulan kalender.
+  late final AnimationController _slide =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
   int _index = 0;
   bool get _calendar => _index == 1;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   CalendarFormat _format = CalendarFormat.month;
 
-  void _goTab(bool cal) => setState(() => _index = cal ? 1 : 0);
+  void _goTab(bool cal) {
+    setState(() => _index = cal ? 1 : 0); // highlight pill langsung
+    _slide.animateTo(_index.toDouble(), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,31 +77,23 @@ class _BookingsScreenState extends State<BookingsScreen> {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeIn,
-              layoutBuilder: (current, previous) => Stack(
-                fit: StackFit.expand,
-                children: [...previous, ?current],
-              ),
-              transitionBuilder: (child, anim) {
-                final incoming = child.key == ValueKey(_index);
-                // Slide dari kanan saat ke Kalender, dari kiri saat ke List.
-                final begin = Offset(_index == 1 ? 0.25 : -0.25, 0);
-                if (!incoming) return FadeTransition(opacity: anim, child: child);
-                return SlideTransition(
-                  position: Tween<Offset>(begin: begin, end: Offset.zero).animate(anim),
-                  child: FadeTransition(opacity: anim, child: child),
-                );
-              },
-              // Bungkus opaque (seperti tab login customer) agar panel masuk
-              // MENUTUPI panel keluar saat slide — tanpa ini dua panel transparan
-              // saling tumpuk & terbaca seperti "blink".
-              child: ColoredBox(
-                key: ValueKey(_index),
-                color: BK.bg,
-                child: _index == 0 ? _listView(ctrl) : _calendarView(ctrl),
+            child: ClipRect(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final w = c.maxWidth;
+                  final list = _listView(ctrl);
+                  final cal = _calendarView(ctrl);
+                  return AnimatedBuilder(
+                    animation: _slide,
+                    builder: (context, _) {
+                      final t = _slide.value; // 0 = List, 1 = Kalender
+                      return Stack(children: [
+                        Positioned(top: 0, bottom: 0, left: -t * w, width: w, child: list),
+                        Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: cal),
+                      ]);
+                    },
+                  );
+                },
               ),
             ),
           ),
