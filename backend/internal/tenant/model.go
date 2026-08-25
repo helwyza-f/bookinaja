@@ -657,6 +657,17 @@ type Tenant struct {
 
 	PaymentSetupSnoozedAt *time.Time `db:"payment_setup_snoozed_at" json:"payment_setup_snoozed_at,omitempty"`
 
+	// Cash drawer & sesi kas (migration 000076). WAJIB dipetakan: GetByID memakai
+	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field
+	// tujuan membuat seluruh scan gagal ("missing destination name
+	// cash_drawer_enabled"), jadi /admin/profile 404 untuk tenant yang belum
+	// ter-cache (mis. onboarding workspace baru).
+	CashDrawerEnabled     bool  `db:"cash_drawer_enabled" json:"cash_drawer_enabled"`
+	CashDrawerPin         int16 `db:"cash_drawer_pin" json:"cash_drawer_pin"`
+	CashDrawerOpenOnCash  bool  `db:"cash_drawer_open_on_cash" json:"cash_drawer_open_on_cash"`
+	CashDrawerOpenOnPrint bool  `db:"cash_drawer_open_on_print" json:"cash_drawer_open_on_print"`
+	CashSessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
+
 	// Gerbang publikasi (migration 000066). WAJIB dipetakan: GetByID memakai
 	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field
 	// tujuan membuat seluruh scan gagal ("missing destination name is_published").
