@@ -718,7 +718,12 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 
 	createdWorkspace, membership, state, err := s.repo.CreateWorkspaceWithOwner(ctx, workspace, accountID, bookingFormConfig)
 	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "duplicate") || strings.Contains(strings.ToLower(err.Error()), "unique") {
+		// Hanya petakan ke pesan slug bila constraint yang bentrok memang soal
+		// slug (nama constraint pg disertakan di err, mis. workspaces_slug_key).
+		// Error unik lain (mis. google_subject, referral_code) JANGAN disamarkan
+		// jadi "slug sudah dipakai" — itu menyesatkan & menyembunyikan bug.
+		low := strings.ToLower(err.Error())
+		if strings.Contains(low, "slug") {
 			return nil, fmt.Errorf("slug workspace sudah dipakai")
 		}
 		return nil, err
