@@ -96,7 +96,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       children: [
                         Text('Jelajahi', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
                         SizedBox(height: 2),
-                        Text('Tenant & layanan siap kamu booking', style: TextStyle(fontSize: 13, color: BK.ink3)),
+                        Text('Tempat & layanan siap kamu booking', style: TextStyle(fontSize: 13, color: BK.ink3)),
                       ],
                     ),
                   ),
@@ -108,7 +108,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               child: TextField(
                 onChanged: c.setQuery,
                 decoration: InputDecoration(
-                  hintText: 'Cari tenant / kategori…',
+                  hintText: 'Cari tempat / kategori…',
                   prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
                   isDense: true,
                   filled: true,
@@ -286,7 +286,7 @@ class _TenantCard extends StatelessWidget {
                         child: Text(
                           [
                             if (t.businessCategory.isNotEmpty) t.businessCategory,
-                            if (t.resourceCount > 0) '${t.resourceCount} resource',
+                            if (t.resourceCount > 0) '${t.resourceCount} unit',
                           ].join(' · '),
                           style: const TextStyle(fontSize: 12, color: BK.ink3),
                         ),

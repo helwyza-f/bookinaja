@@ -176,7 +176,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 const Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
-                    'Resource ini belum punya paket yang didukung booking mobile. Coba resource lain atau gunakan web.',
+                    'Unit ini belum punya paket yang didukung booking mobile. Coba unit lain atau gunakan web.',
                     style: TextStyle(fontSize: 13, color: BK.ink3),
                   ),
                 )
@@ -719,7 +719,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             if (promos.isEmpty) {
               body = const Padding(
                 padding: EdgeInsets.all(30),
-                child: Center(child: Text('Belum ada promo aktif untuk resource ini.', style: TextStyle(color: BK.ink3))),
+                child: Center(child: Text('Belum ada promo aktif untuk unit ini.', style: TextStyle(color: BK.ink3))),
               );
             } else {
               body = Column(

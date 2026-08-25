@@ -293,7 +293,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               child: featured.isEmpty
                                   ? const BKCard(
                                       child: Text(
-                                        'Belum ada resource.',
+                                        'Belum ada unit.',
                                         style: TextStyle(
                                           fontSize: 13.5,
                                           color: BK.ink3,

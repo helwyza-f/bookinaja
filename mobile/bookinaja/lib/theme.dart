@@ -96,6 +96,22 @@ String rupiah(int v) {
   return buf.toString();
 }
 
+/// Label tanggal ringkas & manusiawi: Hari ini / Besok / Kemarin / "Sen, 25 Agu".
+/// Dipakai kartu customer & admin biar konsisten (bukan dd/mm/yyyy mentah).
+String bkDateShort(DateTime? d) {
+  if (d == null) return '-';
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(d.year, d.month, d.day);
+  final diff = day.difference(today).inDays;
+  if (diff == 0) return 'Hari ini';
+  if (diff == 1) return 'Besok';
+  if (diff == -1) return 'Kemarin';
+  const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}';
+}
+
 /// Status pill kecil — bentuk + warna (aman untuk aksesibilitas).
 class Pill extends StatelessWidget {
   final String label;
