@@ -16,6 +16,7 @@ import '../screens/operations.dart';
 import '../screens/more_hub.dart';
 import '../screens/create_booking.dart';
 import '../screens/kasir.dart';
+import '../screens/kasir_open_orders.dart';
 
 /// Satu destinasi shell (Home/Booking/POS/Lainnya).
 class _Dest {
@@ -104,6 +105,16 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
           activeIcon: auth.bookingEnabled ? Icons.sensors : Icons.point_of_sale,
           label: auth.bookingEnabled ? 'POS' : 'Kasir',
           body: () => const OperationsScreen(),
+        ),
+      // Mode POS-only tak punya tab Booking → tambah "Order" (daftar pesanan/bon)
+      // agar jumlah destinasi genap (2 kiri + 2 kanan mengapit tombol tengah),
+      // seimbang seperti mode booking. Mode booking sudah 4 destinasi.
+      if (!auth.bookingEnabled && showOps)
+        _Dest(
+          icon: Icons.receipt_long_outlined,
+          activeIcon: Icons.receipt_long,
+          label: 'Order',
+          body: () => const KasirOpenOrdersScreen(),
         ),
       _Dest(
         icon: Icons.more_horiz,
