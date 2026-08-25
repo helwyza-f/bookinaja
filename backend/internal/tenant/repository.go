@@ -670,6 +670,18 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			ORDER BY tenant_id, created_at DESC, name ASC
 		) top_resource ON top_resource.tenant_id = tenants.id
 		WHERE COALESCE(tenants.is_published, false) = true
+			-- Hanya tampilkan tenant yang benar-benar bisa dibooking: punya
+			-- minimal 1 resource (belum dihapus) dengan minimal 1 paket
+			-- (resource_items). Tanpa ini tenant "kosong" muncul di Jelajah
+			-- lalu gagal saat customer coba booking.
+			AND EXISTS (
+				SELECT 1 FROM resources r2
+				JOIN resource_items ri2 ON ri2.resource_id = r2.id
+				WHERE r2.tenant_id = tenants.id AND r2.status <> 'deleted'
+			)
+			-- Kontak wajib: tanpa nomor WhatsApp, customer tak bisa
+			-- konfirmasi/bayar manual. Bagian dari kriteria "tenant lengkap".
+			AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
 		ORDER BY tenants.discovery_priority DESC, tenants.created_at DESC, tenants.name ASC`)
 	if err != nil {
 		if isDiscoverySchemaError(err) {
@@ -746,6 +758,18 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			ORDER BY tenant_id, created_at DESC, name ASC
 		) top_resource ON top_resource.tenant_id = tenants.id
 		WHERE COALESCE(tenants.is_published, false) = true
+			-- Hanya tampilkan tenant yang benar-benar bisa dibooking: punya
+			-- minimal 1 resource (belum dihapus) dengan minimal 1 paket
+			-- (resource_items). Tanpa ini tenant "kosong" muncul di Jelajah
+			-- lalu gagal saat customer coba booking.
+			AND EXISTS (
+				SELECT 1 FROM resources r2
+				JOIN resource_items ri2 ON ri2.resource_id = r2.id
+				WHERE r2.tenant_id = tenants.id AND r2.status <> 'deleted'
+			)
+			-- Kontak wajib: tanpa nomor WhatsApp, customer tak bisa
+			-- konfirmasi/bayar manual. Bagian dari kriteria "tenant lengkap".
+			AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
 		ORDER BY tenants.created_at DESC, tenants.name ASC`)
 	return items, err
 }
