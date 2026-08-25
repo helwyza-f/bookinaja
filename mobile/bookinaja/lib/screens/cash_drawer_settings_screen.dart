@@ -197,13 +197,26 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
   Widget _sessionCard() {
     return BKCard(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      child: _switch(
-        icon: Icons.inventory_2_outlined,
-        title: 'Aktifkan sesi kas (shift)',
-        subtitle: 'Catat modal awal, kas masuk/keluar, dan selisih saat tutup shift.',
-        value: _draft.sessionEnabled,
-        onChanged: (v) => setState(() => _draft = _draft.copyWith(sessionEnabled: v)),
-      ),
+      child: Column(children: [
+        _switch(
+          icon: Icons.inventory_2_outlined,
+          title: 'Aktifkan sesi kas (shift)',
+          subtitle: 'Catat modal awal, kas masuk/keluar, dan selisih saat tutup shift.',
+          value: _draft.sessionEnabled,
+          onChanged: (v) => setState(() => _draft = _draft.copyWith(sessionEnabled: v)),
+        ),
+        if (_draft.sessionEnabled) ...[
+          _divider(),
+          _switch(
+            icon: Icons.event_repeat_outlined,
+            title: 'Wajib tutup buku tiap hari',
+            subtitle: 'Kasir diingatkan menutup sesi bila terlewat ganti hari, '
+                'sehingga tiap hari punya laporan tutup buku.',
+            value: _draft.requireDailyClose,
+            onChanged: (v) => setState(() => _draft = _draft.copyWith(requireDailyClose: v)),
+          ),
+        ],
+      ]),
     );
   }
 

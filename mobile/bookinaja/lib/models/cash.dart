@@ -7,12 +7,16 @@ class CashSettings {
   final bool drawerOpenOnPrint;
   final bool sessionEnabled;
 
+  /// Owner mewajibkan tutup buku (tutup sesi kas) tiap hari buka.
+  final bool requireDailyClose;
+
   const CashSettings({
     this.drawerEnabled = false,
     this.drawerPin = 2,
     this.drawerOpenOnCash = true,
     this.drawerOpenOnPrint = false,
     this.sessionEnabled = false,
+    this.requireDailyClose = false,
   });
 
   factory CashSettings.fromJson(Map<String, dynamic> j) => CashSettings(
@@ -21,6 +25,7 @@ class CashSettings {
         drawerOpenOnCash: j['cash_drawer_open_on_cash'] == null ? true : j['cash_drawer_open_on_cash'] == true,
         drawerOpenOnPrint: j['cash_drawer_open_on_print'] == true,
         sessionEnabled: j['cash_session_enabled'] == true,
+        requireDailyClose: j['cash_session_require_daily_close'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -29,6 +34,7 @@ class CashSettings {
         'cash_drawer_open_on_cash': drawerOpenOnCash,
         'cash_drawer_open_on_print': drawerOpenOnPrint,
         'cash_session_enabled': sessionEnabled,
+        'cash_session_require_daily_close': requireDailyClose,
       };
 
   CashSettings copyWith({
@@ -37,6 +43,7 @@ class CashSettings {
     bool? drawerOpenOnCash,
     bool? drawerOpenOnPrint,
     bool? sessionEnabled,
+    bool? requireDailyClose,
   }) =>
       CashSettings(
         drawerEnabled: drawerEnabled ?? this.drawerEnabled,
@@ -44,6 +51,7 @@ class CashSettings {
         drawerOpenOnCash: drawerOpenOnCash ?? this.drawerOpenOnCash,
         drawerOpenOnPrint: drawerOpenOnPrint ?? this.drawerOpenOnPrint,
         sessionEnabled: sessionEnabled ?? this.sessionEnabled,
+        requireDailyClose: requireDailyClose ?? this.requireDailyClose,
       );
 }
 
@@ -74,6 +82,10 @@ class CashSession {
   final DateTime? closedAt;
   final CashTotals totals;
 
+  /// Sesi terbuka sudah melewati batas hari & owner mewajibkan tutup harian →
+  /// tampilkan pengingat/gerbang "tutup buku kemarin dulu".
+  final bool needsDailyClose;
+
   const CashSession({
     required this.id,
     this.openingFloat = 0,
@@ -84,6 +96,7 @@ class CashSession {
     this.openedAt,
     this.closedAt,
     this.totals = const CashTotals(),
+    this.needsDailyClose = false,
   });
 
   bool get isOpen => status == 'open';
@@ -98,6 +111,67 @@ class CashSession {
         openedAt: _date(j['opened_at']),
         closedAt: _date(j['closed_at']),
         totals: j['totals'] is Map ? CashTotals.fromJson(Map<String, dynamic>.from(j['totals'])) : const CashTotals(),
+        needsDailyClose: j['needs_daily_close'] == true,
+      );
+}
+
+/// Ringkasan penjualan satu hari (laporan tutup buku mandiri) dari
+/// GET /admin/cash/daily-report.
+class DailyReport {
+  final String date;
+  final List<CashPaymentLine> payments;
+  final int totalReceived;
+  final List<CashProductLine> products;
+  final int totalItems;
+  final int transactionsCompleted;
+  final int transactionsUnpaid;
+
+  const DailyReport({
+    this.date = '',
+    this.payments = const [],
+    this.totalReceived = 0,
+    this.products = const [],
+    this.totalItems = 0,
+    this.transactionsCompleted = 0,
+    this.transactionsUnpaid = 0,
+  });
+
+  factory DailyReport.fromJson(Map<String, dynamic> j) => DailyReport(
+        date: '${j['date'] ?? ''}',
+        payments: (j['payments'] is List ? j['payments'] as List : const [])
+            .whereType<Map>()
+            .map((e) => CashPaymentLine.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        totalReceived: _int(j['total_received']),
+        products: (j['products'] is List ? j['products'] as List : const [])
+            .whereType<Map>()
+            .map((e) => CashProductLine.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        totalItems: _int(j['total_items']),
+        transactionsCompleted: _int(j['transactions_completed']),
+        transactionsUnpaid: _int(j['transactions_unpaid']),
+      );
+}
+
+class CashPaymentLine {
+  final String methodCode;
+  final String label;
+  final int amount;
+  const CashPaymentLine({this.methodCode = '', this.label = '', this.amount = 0});
+  factory CashPaymentLine.fromJson(Map<String, dynamic> j) => CashPaymentLine(
+        methodCode: '${j['method_code'] ?? ''}',
+        label: '${j['label'] ?? j['method_code'] ?? ''}',
+        amount: _int(j['amount']),
+      );
+}
+
+class CashProductLine {
+  final String name;
+  final int qty;
+  const CashProductLine({this.name = '', this.qty = 0});
+  factory CashProductLine.fromJson(Map<String, dynamic> j) => CashProductLine(
+        name: '${j['name'] ?? ''}',
+        qty: _int(j['qty']),
       );
 }
 

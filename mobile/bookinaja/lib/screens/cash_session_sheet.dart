@@ -6,6 +6,7 @@ import '../models/cash.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import 'daily_report_screen.dart';
 
 /// Sheet operasi kas untuk Kasir: buka laci, buka/tutup shift, kas masuk/keluar.
 /// Hanya dipanggil bila fitur cash drawer/sesi kas aktif.
@@ -43,6 +44,28 @@ class _CashSheet extends StatelessWidget {
           const Text('Kas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: BK.ink)),
           const SizedBox(height: 14),
 
+          if (s != null && s.needsDailyClose) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: BK.crit.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: BK.crit.withValues(alpha: 0.28)),
+              ),
+              child: Row(children: const [
+                Icon(Icons.warning_amber_rounded, size: 20, color: BK.crit),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Sesi kemarin belum ditutup. Tutup buku dulu agar tiap hari punya laporan.',
+                    style: TextStyle(fontSize: 12.5, height: 1.35, color: BK.ink2),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+          ],
+
           if (ctrl.drawerEnabled) ...[
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
@@ -63,6 +86,16 @@ class _CashSheet extends StatelessWidget {
           if (ctrl.sessionEnabled) ...[
             if (s == null) _noShift(context, ctrl) else _openShift(context, ctrl, s),
           ],
+
+          const SizedBox(height: 8),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const DailyReportScreen()),
+            ),
+            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            label: const Text('Lihat laporan harian'),
+          ),
         ]),
       ),
     );

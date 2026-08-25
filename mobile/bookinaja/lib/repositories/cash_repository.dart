@@ -17,6 +17,14 @@ class CashRepository {
     return CashSettings.fromJson(res is Map ? Map<String, dynamic>.from(res) : s.toJson());
   }
 
+  /// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
+  /// [date] format YYYY-MM-DD; kosong = hari ini (timezone tenant).
+  Future<DailyReport> dailyReport({String date = ''}) async {
+    final path = date.isEmpty ? '/admin/cash/daily-report' : '/admin/cash/daily-report?date=$date';
+    final res = await _api.get(path);
+    return DailyReport.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
   /// Shift terbuka saat ini, atau null bila tak ada.
   Future<CashSession?> currentSession() async {
     final res = await _api.get('/admin/cash/session/current');
