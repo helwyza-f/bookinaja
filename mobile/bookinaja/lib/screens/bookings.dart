@@ -18,24 +18,27 @@ class BookingsScreen extends StatefulWidget {
   State<BookingsScreen> createState() => _BookingsScreenState();
 }
 
-class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProviderStateMixin {
-  // Tab List | Kalender via TabController → konten meng-slide (bukan swap keras
-  // yang ngeblink), pola sama dengan tab di layar Operasi/POS.
-  late final TabController _tab = TabController(length: 2, vsync: this)
-    ..addListener(_onTab);
-  bool get _calendar => _tab.index == 1;
+class _BookingsScreenState extends State<BookingsScreen> {
+  // Tab List | Kalender via PageView → konten meng-slide saat tab ditekan
+  // (bukan swap keras yang ngeblink). PageController.animateToPage tetap
+  // beranimasi walau physics NeverScrollable (swipe user dimatikan agar tak
+  // bentrok dgn gesture geser-bulan TableCalendar).
+  final PageController _page = PageController();
+  int _index = 0;
+  bool get _calendar => _index == 1;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   CalendarFormat _format = CalendarFormat.month;
 
-  // Rebuild saat indeks berubah agar segmen aktif langsung ter-highlight
-  // (indeks sudah menuju target begitu animateTo dimulai).
-  void _onTab() => setState(() {});
+  void _goTab(bool cal) {
+    setState(() => _index = cal ? 1 : 0); // highlight pill langsung pindah
+    _page.animateToPage(_index,
+        duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+  }
 
   @override
   void dispose() {
-    _tab.removeListener(_onTab);
-    _tab.dispose();
+    _page.dispose();
     super.dispose();
   }
 
@@ -73,11 +76,12 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: TabBarView(
-              controller: _tab,
-              // Swipe dimatikan agar tak bentrok dgn geser bulan TableCalendar;
-              // perpindahan tab via toggle tetap meng-slide (animateTo).
+            child: PageView(
+              controller: _page,
+              // Swipe user dimatikan (biar gesture kalender tetap utuh);
+              // perpindahan lewat toggle memakai animateToPage → slide.
               physics: const NeverScrollableScrollPhysics(),
+              onPageChanged: (i) => setState(() => _index = i),
               children: [_listView(ctrl), _calendarView(ctrl)],
             ),
           ),
@@ -92,7 +96,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       final on = _calendar == cal;
       return Expanded(
         child: GestureDetector(
-          onTap: () => _tab.animateTo(cal ? 1 : 0),
+          onTap: () => _goTab(cal),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(vertical: 8),

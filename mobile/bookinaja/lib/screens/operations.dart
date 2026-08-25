@@ -440,34 +440,13 @@ class _LanePanel extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
           children: [
-            const SizedBox(height: 72),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 86,
-                    height: 86,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(26),
-                    ),
-                    child: Icon(Icons.inbox_outlined, size: 40, color: accent),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    emptyTitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    emptyHint,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.35),
-                  ),
-                ],
-              ),
+            const SizedBox(height: 48),
+            StateView(
+              mascot: MascotPose.empty,
+              icon: Icons.inbox_outlined,
+              color: accent,
+              title: emptyTitle,
+              hint: emptyHint,
             ),
           ],
         ),
