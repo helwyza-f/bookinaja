@@ -667,6 +667,8 @@ type Tenant struct {
 	CashDrawerOpenOnCash  bool  `db:"cash_drawer_open_on_cash" json:"cash_drawer_open_on_cash"`
 	CashDrawerOpenOnPrint bool  `db:"cash_drawer_open_on_print" json:"cash_drawer_open_on_print"`
 	CashSessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
+	// Wajib tutup buku (tutup sesi kas) tiap hari — migration 000080.
+	CashSessionRequireDailyClose bool `db:"cash_session_require_daily_close" json:"cash_session_require_daily_close"`
 
 	// Gerbang publikasi (migration 000066). WAJIB dipetakan: GetByID memakai
 	// `SELECT * FROM tenants` dan sqlx berjalan mode aman — kolom tanpa field

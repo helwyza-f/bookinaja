@@ -14,6 +14,8 @@ type Settings struct {
 	DrawerOpenOnCash  bool  `db:"cash_drawer_open_on_cash" json:"cash_drawer_open_on_cash"`
 	DrawerOpenOnPrint bool  `db:"cash_drawer_open_on_print" json:"cash_drawer_open_on_print"`
 	SessionEnabled    bool  `db:"cash_session_enabled" json:"cash_session_enabled"`
+	// RequireDailyClose = owner mewajibkan tutup buku (tutup sesi) tiap hari buka.
+	RequireDailyClose bool `db:"cash_session_require_daily_close" json:"cash_session_require_daily_close"`
 }
 
 // Session = satu shift kas. Hanya satu yang berstatus 'open' per tenant.
@@ -66,4 +68,8 @@ type SessionView struct {
 	Session
 	Totals   Totals `json:"totals"`
 	Expected int64  `json:"expected"` // float + sales + cash_in - cash_out (shift terbuka)
+	// NeedsDailyClose = sesi ini terbuka & sudah melewati batas hari (business-day
+	// timezone tenant) sementara owner mewajibkan tutup buku harian. Dipakai
+	// client untuk banner pengingat & gerbang "tutup buku kemarin dulu".
+	NeedsDailyClose bool `json:"needs_daily_close"`
 }

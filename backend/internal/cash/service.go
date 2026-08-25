@@ -38,8 +38,9 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 		return Settings{}, err
 	}
 	s.repo.LogAudit(ctx, tenantID, actor, "cash_settings_updated", "cash_settings", nil, map[string]any{
-		"drawer_enabled":  in.DrawerEnabled,
-		"session_enabled": in.SessionEnabled,
+		"drawer_enabled":      in.DrawerEnabled,
+		"session_enabled":     in.SessionEnabled,
+		"require_daily_close": in.RequireDailyClose,
 	})
 	return in, nil
 }
@@ -61,7 +62,34 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 		return nil, err
 	}
 	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut
-	return &SessionView{Session: *sess, Totals: totals, Expected: expected}, nil
+	return &SessionView{
+		Session:         *sess,
+		Totals:          totals,
+		Expected:        expected,
+		NeedsDailyClose: s.computeNeedsDailyClose(ctx, sess),
+	}, nil
+}
+
+// computeNeedsDailyClose: sesi terbuka yang sudah melewati batas hari (business-day
+// timezone tenant) sementara owner mewajibkan tutup buku harian. Untuk sesi yang
+// sudah tertutup selalu false.
+func (s *Service) computeNeedsDailyClose(ctx context.Context, sess *Session) bool {
+	if sess.Status != "open" {
+		return false
+	}
+	settings, err := s.repo.GetSettings(ctx, sess.TenantID)
+	if err != nil || !settings.SessionEnabled || !settings.RequireDailyClose {
+		return false
+	}
+	tz, _ := s.repo.GetTenantTimezone(ctx, sess.TenantID)
+	loc, err := time.LoadLocation(strings.TrimSpace(tz))
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+	const day = "2006-01-02"
+	openedDay := sess.OpenedAt.In(loc).Format(day)
+	today := time.Now().In(loc).Format(day)
+	return openedDay < today
 }
 
 func (s *Service) OpenSession(ctx context.Context, tenantID, openedBy uuid.UUID, openingFloat int64, note string) (*SessionView, error) {

@@ -29,7 +29,8 @@ func (r *Repository) GetSettings(ctx context.Context, tenantID uuid.UUID) (Setti
 	var s Settings
 	err := r.db.GetContext(ctx, &s, `
 		SELECT cash_drawer_enabled, cash_drawer_pin, cash_drawer_open_on_cash,
-		       cash_drawer_open_on_print, cash_session_enabled
+		       cash_drawer_open_on_print, cash_session_enabled,
+		       cash_session_require_daily_close
 		FROM tenants WHERE id = $1`, tenantID)
 	return s, err
 }
@@ -41,10 +42,22 @@ func (r *Repository) UpdateSettings(ctx context.Context, tenantID uuid.UUID, s S
 			cash_drawer_pin = $3,
 			cash_drawer_open_on_cash = $4,
 			cash_drawer_open_on_print = $5,
-			cash_session_enabled = $6
+			cash_session_enabled = $6,
+			cash_session_require_daily_close = $7
 		WHERE id = $1`,
-		tenantID, s.DrawerEnabled, s.DrawerPin, s.DrawerOpenOnCash, s.DrawerOpenOnPrint, s.SessionEnabled)
+		tenantID, s.DrawerEnabled, s.DrawerPin, s.DrawerOpenOnCash, s.DrawerOpenOnPrint, s.SessionEnabled, s.RequireDailyClose)
 	return err
+}
+
+// GetTenantTimezone mengembalikan timezone IANA tenant (fallback Asia/Jakarta).
+func (r *Repository) GetTenantTimezone(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	var tz string
+	err := r.db.GetContext(ctx, &tz,
+		`SELECT COALESCE(NULLIF(BTRIM(timezone), ''), 'Asia/Jakarta') FROM tenants WHERE id = $1`, tenantID)
+	if err != nil {
+		return "Asia/Jakarta", err
+	}
+	return tz, nil
 }
 
 // --- Sessions ---
