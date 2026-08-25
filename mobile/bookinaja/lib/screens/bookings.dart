@@ -18,6 +18,18 @@ class BookingsScreen extends StatefulWidget {
   State<BookingsScreen> createState() => _BookingsScreenState();
 }
 
+/// Physics untuk PageView tab: menolak gesture/drag dari user (jadi swipe tak
+/// bentrok dgn gesture kalender) namun animateToPage programatik tetap jalan
+/// (beda dgn NeverScrollableScrollPhysics yang memblok keduanya → blink).
+class _LockedScrollPhysics extends ScrollPhysics {
+  const _LockedScrollPhysics({super.parent});
+  @override
+  _LockedScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _LockedScrollPhysics(parent: buildParent(ancestor));
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) => false;
+}
+
 class _BookingsScreenState extends State<BookingsScreen> {
   // Tab List | Kalender via PageView → konten meng-slide saat tab ditekan
   // (bukan swap keras yang ngeblink). PageController.animateToPage tetap
@@ -78,9 +90,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
           Expanded(
             child: PageView(
               controller: _page,
-              // Swipe user dimatikan (biar gesture kalender tetap utuh);
-              // perpindahan lewat toggle memakai animateToPage → slide.
-              physics: const NeverScrollableScrollPhysics(),
+              // Physics kustom: TOLAK drag user (biar gesture geser-bulan
+              // TableCalendar utuh) TAPI tetap izinkan animateToPage → slide.
+              // NeverScrollableScrollPhysics keliru: ia memblokir animasi
+              // programatik juga sehingga terkesan ngeblink.
+              physics: const _LockedScrollPhysics(),
               onPageChanged: (i) => setState(() => _index = i),
               children: [_listView(ctrl), _calendarView(ctrl)],
             ),
