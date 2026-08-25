@@ -343,19 +343,23 @@ export default function NewManualBookingPage() {
   // 4. Time Slots Generator
   const availableSlots = useMemo(() => {
     if (!selectedItem || isInterday) return [];
-    const step = selectedItem.unit_duration || 60;
+    // Window = durasi 1 unit paket; granularitas jam-mulai dipisah agar paket
+    // >1 jam tetap bisa mulai per jam (mis. paket 3 jam mulai 09/10/11…), bukan
+    // hanya kelipatan durasinya. Samakan dgn slotStartStep() di mobile.
+    const window = selectedItem.unit_duration || 60;
+    const startStep = window <= 60 ? window : 60;
     const slots: string[] = [];
     let current = parse(tenantOpenTime, "HH:mm", new Date());
     const end = parse(
       minutesToClock(
-        Math.max(operatingWindow.openMinutes + step, operatingWindow.closeMinutes),
+        Math.max(operatingWindow.openMinutes + window, operatingWindow.closeMinutes),
       ),
       "HH:mm",
       new Date(),
     );
-    while (isBefore(addMinutes(current, step - 1), end)) {
+    while (isBefore(addMinutes(current, window - 1), end)) {
       slots.push(format(current, "HH:mm"));
-      current = addMinutes(current, step);
+      current = addMinutes(current, startStep);
     }
     return slots;
   }, [selectedItem, isInterday, tenantOpenTime, operatingWindow]);
@@ -381,6 +385,16 @@ export default function NewManualBookingPage() {
   useEffect(() => {
     if (durationValue > maxAvailableSessions) setDurationValue(1);
   }, [durationValue, maxAvailableSessions]);
+
+  // Rentang jam yang akan terpakai oleh pilihan (jam mulai + durasi) → menandai
+  // slot yang "akan occupied" oleh booking ini di grid.
+  const selectedRange = useMemo(() => {
+    if (!selectedTime || !selectedItem || isInterday) return null;
+    const [h, m] = selectedTime.split(":").map(Number);
+    const startMin = h * 60 + m;
+    const durationMin = (selectedItem.unit_duration || 60) * durationValue;
+    return { startMin, endMin: startMin + durationMin };
+  }, [selectedTime, selectedItem, durationValue, isInterday]);
 
   useEffect(() => {
     if (bookingMode !== "walkin") return;
@@ -736,6 +750,16 @@ export default function NewManualBookingPage() {
                           isSameDay(date!, tenantToday) &&
                           isBefore(parse(t, "HH:mm", date!), tenantNow);
                         const isSel = selectedTime === t;
+                        const tm =
+                          Number(t.split(":")[0]) * 60 +
+                          Number(t.split(":")[1]);
+                        const inRange =
+                          !isSel &&
+                          !isBusy &&
+                          !isPast &&
+                          selectedRange !== null &&
+                          tm > selectedRange.startMin &&
+                          tm < selectedRange.endMin;
 
                         return (
                           <button
@@ -748,8 +772,20 @@ export default function NewManualBookingPage() {
                                 ? "z-10 border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white shadow-sm"
                                 : isBusy || isPast
                                   ? "cursor-not-allowed border-slate-100 bg-slate-100 text-slate-300 dark:border-white/5 dark:bg-[#111]"
-                                  : "border-slate-200 bg-white text-slate-600 shadow-sm hover:border-[var(--bookinaja-600)] dark:border-white/5 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white",
+                                  : inRange
+                                    ? "text-slate-900 dark:text-white"
+                                    : "border-slate-200 bg-white text-slate-600 shadow-sm hover:border-[var(--bookinaja-600)] dark:border-white/5 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white",
                             )}
+                            style={
+                              inRange
+                                ? {
+                                    borderColor:
+                                      "color-mix(in srgb, var(--bookinaja-600) 45%, transparent)",
+                                    backgroundColor:
+                                      "color-mix(in srgb, var(--bookinaja-600) 14%, transparent)",
+                                  }
+                                : undefined
+                            }
                           >
                             {t}
                           </button>

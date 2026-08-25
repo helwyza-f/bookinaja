@@ -390,8 +390,14 @@ export default function ResourceBookingDetail() {
     if (!selectedItem || !profile || isInterday) return [];
     // Paket dikunci ke hari tertentu dan tanggal ini tidak termasuk → tanpa slot.
     if (!dayLockAllowed) return [];
-    const step =
+    // Window = durasi 1 unit paket (yang harus muat sebelum tutup & dicek
+    // overlap). Granularitas jam-mulai DIPISAH: paket >1 jam tetap boleh mulai
+    // per jam (mis. paket 3 jam bisa mulai 09/10/11…), bukan hanya kelipatan
+    // durasinya. Paket <1 jam pakai durasinya sendiri sebagai step. Samakan
+    // dengan slotStartStep() di mobile (lib/utils/slot_engine.dart).
+    const window =
       selectedItem.unit_duration > 0 ? selectedItem.unit_duration : 60;
+    const startStep = window <= 60 ? window : 60;
     const operatingWindow = getOperatingWindow(
       profile.open_time || "08:00",
       profile.close_time || "22:00",
@@ -406,9 +412,9 @@ export default function ResourceBookingDetail() {
     const slots = [];
     let currentMinutes = startMinutes;
 
-    while (currentMinutes + step <= endMinutes) {
+    while (currentMinutes + window <= endMinutes) {
       slots.push(minutesToClock(currentMinutes));
-      currentMinutes += step;
+      currentMinutes += startStep;
     }
     return slots;
   }, [selectedItem, profile, isInterday, packageTimeWindow, dayLockAllowed]);
@@ -486,6 +492,15 @@ export default function ResourceBookingDetail() {
     );
     return { isPast, isBusy };
   }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday]);
+
+  // Rentang jam yang akan terpakai oleh pilihan saat ini (jam mulai + durasi).
+  // Dipakai menandai slot yang "akan occupied" oleh booking ini di grid.
+  const selectedRange = useMemo(() => {
+    if (!selectedTime || !selectedItem || isInterday) return null;
+    const startMin = clockToMinutes(selectedTime);
+    const durationMin = (selectedItem.unit_duration || 60) * durationValue;
+    return { startMin, endMin: startMin + durationMin };
+  }, [selectedTime, selectedItem, durationValue, isInterday]);
 
   const calculateTotal = () => {
     if (!selectedItem) return 0;
@@ -877,6 +892,16 @@ export default function ResourceBookingDetail() {
                       })(time);
 
                       const isSel = selectedTime === time;
+                      // Slot yang akan terpakai oleh durasi pilihan (bukan jam
+                      // mulainya) → ditandai sebagai bagian dari rentang booking.
+                      const totalMin = clockToMinutes(time);
+                      const inRange =
+                        !isSel &&
+                        !isBusy &&
+                        !isPast &&
+                        selectedRange !== null &&
+                        totalMin > selectedRange.startMin &&
+                        totalMin < selectedRange.endMin;
                       return (
                         <button
                           key={time}
@@ -890,7 +915,9 @@ export default function ResourceBookingDetail() {
                                 ? "opacity-35 cursor-not-allowed grayscale"
                                 : isBusy
                                   ? "border-red-500/25 bg-red-50/40 text-red-500/70 dark:bg-red-500/10 dark:text-red-300/80 cursor-not-allowed"
-                                  : "bg-white dark:bg-[#111] border-slate-100 dark:border-white/5 text-slate-900 dark:text-white",
+                                  : inRange
+                                    ? "text-slate-900 dark:text-white"
+                                    : "bg-white dark:bg-[#111] border-slate-100 dark:border-white/5 text-slate-900 dark:text-white",
                           )}
                           style={
                             isSel
@@ -898,7 +925,12 @@ export default function ResourceBookingDetail() {
                                   borderColor: activeTheme.primary_color,
                                   backgroundColor: activeTheme.primary_color,
                                 }
-                              : undefined
+                              : inRange
+                                ? {
+                                    borderColor: `color-mix(in srgb, ${activeTheme.primary_color} 45%, transparent)`,
+                                    backgroundColor: `color-mix(in srgb, ${activeTheme.primary_color} 14%, transparent)`,
+                                  }
+                                : undefined
                           }
                         >
                           {time}
