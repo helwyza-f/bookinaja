@@ -129,6 +129,11 @@ class _CashSheet extends StatelessWidget {
   }
 
   Widget _openShift(BuildContext context, CashController ctrl, CashSession s) {
+    // Gerbang tutup-dulu (Level 1): sesi yang melewati batas hari & owner
+    // mewajibkan tutup harian hanya boleh DITUTUP — kas masuk/keluar dinonaktifkan
+    // sampai sesi kemarin ditutup (menghasilkan Z-report harian). Tidak memblokir
+    // penjualan POS; hanya operasi sesi kas.
+    final gated = s.needsDailyClose;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         padding: const EdgeInsets.all(14),
@@ -143,34 +148,49 @@ class _CashSheet extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-                foregroundColor: BK.live, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(44)),
-            onPressed: () => _movement(context, ctrl, isIn: true),
-            icon: const Icon(Icons.south_west_rounded, size: 17),
-            label: const Text('Kas masuk'),
-          ),
+      if (gated) ...[
+        const Text(
+          'Sesi ini dibuka hari sebelumnya. Tutup buku dulu untuk mengunci laporan '
+          'harian, lalu buka sesi baru untuk hari ini.',
+          style: TextStyle(fontSize: 12.5, height: 1.4, color: BK.ink2),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-                foregroundColor: BK.crit, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(44)),
-            onPressed: () => _movement(context, ctrl, isIn: false),
-            icon: const Icon(Icons.north_east_rounded, size: 17),
-            label: const Text('Kas keluar'),
-          ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
+          onPressed: () => _closeShift(context, ctrl, s),
+          icon: const Icon(Icons.event_available_outlined, size: 18),
+          label: const Text('Tutup buku kemarin'),
         ),
-      ]),
-      const SizedBox(height: 10),
-      FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: BK.ink, minimumSize: const Size.fromHeight(48)),
-        onPressed: () => _closeShift(context, ctrl, s),
-        icon: const Icon(Icons.stop_circle_outlined, size: 18),
-        label: const Text('Tutup shift'),
-      ),
+      ] else ...[
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: BK.live, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(44)),
+              onPressed: () => _movement(context, ctrl, isIn: true),
+              icon: const Icon(Icons.south_west_rounded, size: 17),
+              label: const Text('Kas masuk'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: BK.crit, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(44)),
+              onPressed: () => _movement(context, ctrl, isIn: false),
+              icon: const Icon(Icons.north_east_rounded, size: 17),
+              label: const Text('Kas keluar'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: BK.ink, minimumSize: const Size.fromHeight(48)),
+          onPressed: () => _closeShift(context, ctrl, s),
+          icon: const Icon(Icons.stop_circle_outlined, size: 18),
+          label: const Text('Tutup shift'),
+        ),
+      ],
     ]);
   }
 

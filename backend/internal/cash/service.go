@@ -18,9 +18,10 @@ func NewService(repo *Repository) *Service {
 }
 
 var (
-	ErrNoOpenSession = errors.New("belum ada shift kas terbuka")
-	ErrInvalidKind   = errors.New("jenis mutasi kas tidak valid")
-	ErrInvalidAmount = errors.New("jumlah harus lebih dari nol")
+	ErrNoOpenSession      = errors.New("belum ada shift kas terbuka")
+	ErrInvalidKind        = errors.New("jenis mutasi kas tidak valid")
+	ErrInvalidAmount      = errors.New("jumlah harus lebih dari nol")
+	ErrDailyCloseRequired = errors.New("tutup buku sesi kemarin dulu sebelum mencatat kas")
 )
 
 // --- Settings ---
@@ -210,6 +211,14 @@ func (s *Service) RecordMovement(ctx context.Context, tenantID, actor uuid.UUID,
 			return nil, nil // tak ada shift → cukup audit, tanpa movement
 		}
 		return nil, ErrNoOpenSession
+	}
+
+	// Gerbang tutup-dulu (Level 1): pada sesi yang wajib ditutup harian & sudah
+	// melewati batas hari, blokir kas masuk/keluar MANUAL agar kasir menutup dulu.
+	// Sengaja TIDAK memblokir 'sale' (biar penjualan POS tak tersandera) maupun
+	// 'drawer_open'.
+	if (kind == KindCashIn || kind == KindCashOut) && s.computeNeedsDailyClose(ctx, sess) {
+		return nil, ErrDailyCloseRequired
 	}
 
 	m := Movement{
