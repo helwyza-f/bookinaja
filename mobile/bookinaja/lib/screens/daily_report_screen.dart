@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
 import '../services/thermal_printer.dart';
+import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 
@@ -73,8 +74,16 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
     if (rep == null) return;
     setState(() => _printing = true);
     try {
+      final now = DateTime.now();
+      final printedAt =
+          '${now.day} ${_months[now.month]} ${now.year}, ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+      final bizName = context.read<AuthController>().workspace?.name.trim() ?? '';
+
       final b = StringBuffer();
+      b.writeln('LAPORAN HARIAN');
+      b.writeln('');
       b.writeln(_ln('Tanggal', _dateStr));
+      b.writeln(_ln('Dicetak', printedAt));
       b.writeln('');
       b.writeln('PENERIMAAN');
       if (rep.payments.isEmpty) {
@@ -101,7 +110,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
       }
 
       final ok = await ThermalPrinter.instance.printReceipt(
-        title: 'LAPORAN HARIAN',
+        title: bizName.isEmpty ? 'LAPORAN HARIAN' : bizName,
         body: b.toString(),
       );
       if (!mounted) return;
