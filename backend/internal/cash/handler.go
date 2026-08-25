@@ -215,3 +215,18 @@ func (h *Handler) SessionReport(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"session": view, "movements": moves})
 }
+
+// GET /admin/cash/daily-report?date=YYYY-MM-DD (date opsional → hari ini)
+func (h *Handler) DailyReport(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	rep, err := h.service.DailyReport(c.Request.Context(), tenantID, c.Query("date"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, rep)
+}

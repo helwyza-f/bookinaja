@@ -45,6 +45,40 @@ func (s *Service) UpdateSettings(ctx context.Context, tenantID uuid.UUID, actor 
 	return in, nil
 }
 
+// --- Daily report ---
+
+// DailyReport mengembalikan ringkasan penjualan satu business-day tenant. dateStr
+// kosong = hari ini (timezone tenant). Format dateStr: YYYY-MM-DD.
+func (s *Service) DailyReport(ctx context.Context, tenantID uuid.UUID, dateStr string) (*DailyReport, error) {
+	tz, _ := s.repo.GetTenantTimezone(ctx, tenantID)
+	loc, err := time.LoadLocation(strings.TrimSpace(tz))
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+
+	const day = "2006-01-02"
+	var d time.Time
+	if strings.TrimSpace(dateStr) == "" {
+		now := time.Now().In(loc)
+		d = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	} else {
+		parsed, perr := time.ParseInLocation(day, strings.TrimSpace(dateStr), loc)
+		if perr != nil {
+			return nil, errors.New("format tanggal harus YYYY-MM-DD")
+		}
+		d = parsed
+	}
+	start := d
+	end := d.AddDate(0, 0, 1)
+
+	rep, err := s.repo.DailyReport(ctx, tenantID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	rep.Date = d.Format(day)
+	return rep, nil
+}
+
 // --- Sessions ---
 
 // CurrentSessionView mengembalikan shift terbuka (dengan ringkasan) atau nil.

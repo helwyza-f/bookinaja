@@ -47,6 +47,31 @@ type Movement struct {
 	CreatedAt time.Time  `db:"created_at" json:"created_at"`
 }
 
+// DailyReport = ringkasan penjualan satu business-day (tak bergantung sesi kas).
+// Sumber: sales_orders + sales_order_events (pembayaran) + sales_order_items.
+type DailyReport struct {
+	Date               string        `json:"date"` // YYYY-MM-DD (business-day tenant)
+	Payments           []PaymentLine `json:"payments"`
+	TotalReceived      int64         `json:"total_received"`
+	Products           []ProductLine `json:"products"`
+	TotalItems         int64         `json:"total_items"`
+	TransactionsDone   int64         `json:"transactions_completed"`
+	TransactionsUnpaid int64         `json:"transactions_unpaid"`
+}
+
+// PaymentLine = penerimaan per metode bayar dalam business-day.
+type PaymentLine struct {
+	MethodCode string `json:"method_code"`
+	Label      string `json:"label"`
+	Amount     int64  `json:"amount"`
+}
+
+// ProductLine = kuantitas produk/menu terjual dalam business-day.
+type ProductLine struct {
+	Name string `json:"name"`
+	Qty  int64  `json:"qty"`
+}
+
 // Kind mutasi kas yang valid.
 const (
 	KindSale       = "sale"

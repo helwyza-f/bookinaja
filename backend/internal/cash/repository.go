@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -154,4 +155,71 @@ func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID u
 		WHERE session_id = $1 AND tenant_id = $2
 		ORDER BY created_at ASC`, sessionID, tenantID)
 	return out, err
+}
+
+// --- Daily report (standalone, tak bergantung sesi kas) ---
+
+// DailyReport merakit ringkasan penjualan pada rentang [start, end) (UTC, sudah
+// dihitung dari business-day tenant). Penerimaan dari sales_order_events
+// (event_type='payment'); produk dari sales_order_items; hitungan transaksi dari
+// sales_orders. Order berstatus 'cancelled' dikecualikan.
+func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start, end time.Time) (*DailyReport, error) {
+	rep := &DailyReport{Payments: []PaymentLine{}, Products: []ProductLine{}}
+
+	// 1. Penerimaan per metode bayar (label dari tenant_payment_methods).
+	if err := r.db.SelectContext(ctx, &rep.Payments, `
+		SELECT
+			e.method_code AS method_code,
+			COALESCE(NULLIF(BTRIM(pm.display_name), ''), e.method_code) AS label,
+			COALESCE(SUM(e.amount), 0) AS amount
+		FROM sales_order_events e
+		LEFT JOIN tenant_payment_methods pm
+			ON pm.tenant_id = e.tenant_id AND pm.code = e.method_code
+		WHERE e.tenant_id = $1
+		  AND e.event_type = 'payment'
+		  AND e.created_at >= $2 AND e.created_at < $3
+		GROUP BY e.method_code, label
+		HAVING COALESCE(SUM(e.amount), 0) <> 0
+		ORDER BY amount DESC`, tenantID, start, end); err != nil {
+		return nil, err
+	}
+	for _, p := range rep.Payments {
+		rep.TotalReceived += p.Amount
+	}
+
+	// 2. Produk/menu terjual (kuantitas), kecuali order dibatalkan.
+	if err := r.db.SelectContext(ctx, &rep.Products, `
+		SELECT i.item_name AS name, COALESCE(SUM(i.quantity), 0) AS qty
+		FROM sales_order_items i
+		JOIN sales_orders o ON o.id = i.sales_order_id
+		WHERE o.tenant_id = $1
+		  AND o.created_at >= $2 AND o.created_at < $3
+		  AND o.status <> 'cancelled'
+		GROUP BY i.item_name
+		ORDER BY qty DESC, name ASC`, tenantID, start, end); err != nil {
+		return nil, err
+	}
+	for _, p := range rep.Products {
+		rep.TotalItems += p.Qty
+	}
+
+	// 3. Hitungan transaksi: terbayar penuh (paid/settled) vs masih menunggak.
+	var counts struct {
+		Done   int64 `db:"done"`
+		Unpaid int64 `db:"unpaid"`
+	}
+	if err := r.db.GetContext(ctx, &counts, `
+		SELECT
+			COUNT(*) FILTER (WHERE payment_status IN ('paid', 'settled')) AS done,
+			COUNT(*) FILTER (WHERE payment_status NOT IN ('paid', 'settled', 'cancelled')) AS unpaid
+		FROM sales_orders
+		WHERE tenant_id = $1
+		  AND created_at >= $2 AND created_at < $3
+		  AND status <> 'cancelled'`, tenantID, start, end); err != nil {
+		return nil, err
+	}
+	rep.TransactionsDone = counts.Done
+	rep.TransactionsUnpaid = counts.Unpaid
+
+	return rep, nil
 }
