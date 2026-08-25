@@ -17,7 +17,7 @@ import 'resources_screen.dart';
 import 'owner_account_settings.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
-import 'activity_log_screen.dart';
+import 'promo_settings_screen.dart';
 
 class MoreHubScreen extends StatelessWidget {
   const MoreHubScreen({super.key});
@@ -57,6 +57,15 @@ class MoreHubScreen extends StatelessWidget {
             () => go(const ExpensesScreen())),
     ];
 
+    // PEMASARAN — tuas pertumbuhan (owner). Promo dinaikkan ke sini karena
+    // di-edit rutin & berdampak ke pendapatan (dulu terkubur di Pengaturan
+    // lanjutan > BOOKING).
+    final pemasaran = <Widget>[
+      if (owner && auth.bookingEnabled)
+        _tile(context, Icons.local_offer_outlined, 'Promo & voucher', 'Diskon & kode promo',
+            () => go(const PromoSettingsScreen())),
+    ];
+
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, kFloatingNavReserve),
@@ -84,6 +93,12 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
+          if (pemasaran.isNotEmpty) ...[
+            const _SectionLabel('PEMASARAN'),
+            ...pemasaran,
+            const SizedBox(height: 18),
+          ],
+
           // Staff: hanya akun sendiri (ganti password). Area owner disembunyikan.
           if (!owner) ...[
             const _SectionLabel('AKUN'),
@@ -102,9 +117,7 @@ class MoreHubScreen extends StatelessWidget {
                 () => go(const OwnerAccountSettingsScreen())),
             _tile(context, Icons.group_outlined, 'Staff & akses', 'Anggota tim & peran',
                 () => go(const StaffAccessScreen())),
-            _tile(context, Icons.history, 'Log aktivitas', 'Siapa mengubah apa & kapan',
-                () => go(const ActivityLogScreen())),
-            _tile(context, Icons.tune, 'Pengaturan lanjutan', 'Mode aplikasi, pembayaran, nota, promo',
+            _tile(context, Icons.tune, 'Pengaturan lanjutan', 'Mode, pembayaran, nota, kebijakan, keamanan',
                 () => go(const SettingsHubScreen())),
             const SizedBox(height: 18),
           ],

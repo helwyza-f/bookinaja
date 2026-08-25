@@ -9,10 +9,11 @@ import 'app_mode_settings.dart';
 import 'payment_methods_settings.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
-import 'promo_settings_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'cash_drawer_settings_screen.dart';
+import 'activity_log_screen.dart';
 import '../models/permissions.dart';
+import '../repositories/settings_repository.dart';
 import 'feedback_settings_screen.dart';
 import '../widgets/adaptive_page.dart';
 
@@ -51,10 +52,9 @@ class SettingsHubScreen extends StatelessWidget {
           const SizedBox(height: 18),
 
           _section('PEMBAYARAN'),
-          _tile(context, Icons.checklist_rtl, 'Setup wizard',
-              'Panduan setup pembayaran step-by-step', () {
-            Navigator.of(context).push(adaptiveRoute(const PaymentSetupWizardScreen()));
-          }),
+          // Wizard hanya tampil selama pembayaran belum siap (kontekstual);
+          // begitu terkonfigurasi, tile ini hilang agar tak jadi clutter.
+          const _WizardTile(),
           _tile(context, Icons.account_balance_wallet_outlined, 'Metode pembayaran',
               'Transfer, e-wallet, QRIS, tunai', () {
             Navigator.of(context).push(MaterialPageRoute(
@@ -86,12 +86,15 @@ class SettingsHubScreen extends StatelessWidget {
                 'Cancel, cutoff, refund DP', () {
               Navigator.of(context).push(adaptiveRoute(const CancellationSettingsScreen()));
             }),
-            _tile(context, Icons.local_offer_outlined, 'Promo & voucher',
-                'Diskon & kode promo', () {
-              Navigator.of(context).push(adaptiveRoute(const PromoSettingsScreen()));
-            }),
             const SizedBox(height: 18),
           ],
+
+          // KEAMANAN — audit jarang dibuka; diturunkan ke sini dari hub Lainnya.
+          _section('KEAMANAN'),
+          _tile(context, Icons.history, 'Log aktivitas', 'Siapa mengubah apa & kapan', () {
+            Navigator.of(context).push(adaptiveRoute(const ActivityLogScreen()));
+          }),
+          const SizedBox(height: 18),
         ],
       ),
     );
@@ -139,6 +142,66 @@ class SettingsHubScreen extends StatelessWidget {
                 const Icon(Icons.chevron_right, color: BK.ink3),
             ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tile Setup wizard pembayaran yang KONTEKSTUAL: hanya muncul selama
+/// pembayaran belum siap (`needs_setup`). Begitu terkonfigurasi, tile hilang
+/// agar tak jadi clutter permanen di puncak section Pembayaran.
+class _WizardTile extends StatefulWidget {
+  const _WizardTile();
+  @override
+  State<_WizardTile> createState() => _WizardTileState();
+}
+
+class _WizardTileState extends State<_WizardTile> {
+  bool _show = false; // sembunyi sampai status terbukti butuh setup
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final status = await context.read<SettingsRepository>().getPaymentSetupStatus();
+    if (!mounted) return;
+    // Tampilkan bila backend bilang butuh setup. Status kosong (gagal fetch) →
+    // sembunyikan; metode pembayaran tetap bisa diatur manual di bawah.
+    setState(() => _show = status['needs_setup'] == true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_show) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: () => Navigator.of(context).push(adaptiveRoute(const PaymentSetupWizardScreen())),
+        child: BKCard(
+          color: BK.accentSoft,
+          border: BK.accent,
+          child: Row(children: [
+            Container(
+              width: 40, height: 40,
+              decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(11)),
+              child: const Icon(Icons.checklist_rtl, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Selesaikan setup pembayaran',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: BK.ink)),
+                Text('Aktifkan agar bisa terima pembayaran',
+                    style: TextStyle(fontSize: 11.5, color: BK.ink2)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: BK.accent),
+          ]),
         ),
       ),
     );
