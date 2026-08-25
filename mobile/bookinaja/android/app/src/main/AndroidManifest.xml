@@ -3,6 +3,10 @@
          ini otomatis, tapi release TIDAK — tanpa ini login "gagal terhubung"). -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!-- Push notification (FCM). Android 13+ (API 33) butuh izin runtime ini;
+         tanpa deklarasi, prompt tak muncul & notifikasi terblokir. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <!-- Printer thermal Bluetooth. Android <=11 pakai BLUETOOTH/ADMIN + lokasi
          (syarat scan BLE). Android 12+ (API 31) pakai BLUETOOTH_SCAN/CONNECT;
          neverForLocation menegaskan scan bukan untuk melacak lokasi. -->
@@ -65,6 +69,12 @@
                       android:pathPrefix="/reset-password"/>
             </intent-filter>
         </activity>
+        <!-- Channel default untuk notifikasi FCM saat app di background/mati.
+             Samakan dengan channel yang dibuat app (bk_orders) agar konsisten. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="@string/default_notification_channel_id" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

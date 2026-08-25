@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Channel default notifikasi FCM (background/terminated). Harus sama dgn
+         channel yang dibuat app di push_service.dart (_channel id 'bk_orders'). -->
+    <string name="default_notification_channel_id">bk_orders</string>
+</resources>
