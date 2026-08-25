@@ -18,41 +18,18 @@ class BookingsScreen extends StatefulWidget {
   State<BookingsScreen> createState() => _BookingsScreenState();
 }
 
-/// Physics untuk PageView tab: menolak gesture/drag dari user (jadi swipe tak
-/// bentrok dgn gesture kalender) namun animateToPage programatik tetap jalan
-/// (beda dgn NeverScrollableScrollPhysics yang memblok keduanya → blink).
-class _LockedScrollPhysics extends ScrollPhysics {
-  const _LockedScrollPhysics({super.parent});
-  @override
-  _LockedScrollPhysics applyTo(ScrollPhysics? ancestor) =>
-      _LockedScrollPhysics(parent: buildParent(ancestor));
-  @override
-  bool shouldAcceptUserOffset(ScrollMetrics position) => false;
-}
-
 class _BookingsScreenState extends State<BookingsScreen> {
-  // Tab List | Kalender via PageView → konten meng-slide saat tab ditekan
-  // (bukan swap keras yang ngeblink). PageController.animateToPage tetap
-  // beranimasi walau physics NeverScrollable (swipe user dimatikan agar tak
-  // bentrok dgn gesture geser-bulan TableCalendar).
-  final PageController _page = PageController();
+  // Tab List | Kalender via AnimatedSwitcher + SlideTransition (pola yang sama
+  // dengan tab WhatsApp/Email di login customer yang sudah mulus). Bukan
+  // PageView — physics-nya justru bikin animasi programatik ngeblink; dan
+  // AnimatedSwitcher tak menyentuh gesture kalender sama sekali.
   int _index = 0;
   bool get _calendar => _index == 1;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   CalendarFormat _format = CalendarFormat.month;
 
-  void _goTab(bool cal) {
-    setState(() => _index = cal ? 1 : 0); // highlight pill langsung pindah
-    _page.animateToPage(_index,
-        duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
-  }
-
-  @override
-  void dispose() {
-    _page.dispose();
-    super.dispose();
-  }
+  void _goTab(bool cal) => setState(() => _index = cal ? 1 : 0);
 
   @override
   Widget build(BuildContext context) {
@@ -88,15 +65,28 @@ class _BookingsScreenState extends State<BookingsScreen> {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: PageView(
-              controller: _page,
-              // Physics kustom: TOLAK drag user (biar gesture geser-bulan
-              // TableCalendar utuh) TAPI tetap izinkan animateToPage → slide.
-              // NeverScrollableScrollPhysics keliru: ia memblokir animasi
-              // programatik juga sehingga terkesan ngeblink.
-              physics: const _LockedScrollPhysics(),
-              onPageChanged: (i) => setState(() => _index = i),
-              children: [_listView(ctrl), _calendarView(ctrl)],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeIn,
+              layoutBuilder: (current, previous) => Stack(
+                fit: StackFit.expand,
+                children: [...previous, ?current],
+              ),
+              transitionBuilder: (child, anim) {
+                final incoming = child.key == ValueKey(_index);
+                // Slide dari kanan saat ke Kalender, dari kiri saat ke List.
+                final begin = Offset(_index == 1 ? 0.15 : -0.15, 0);
+                if (!incoming) return FadeTransition(opacity: anim, child: child);
+                return SlideTransition(
+                  position: Tween<Offset>(begin: begin, end: Offset.zero).animate(anim),
+                  child: FadeTransition(opacity: anim, child: child),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey(_index),
+                child: _index == 0 ? _listView(ctrl) : _calendarView(ctrl),
+              ),
             ),
           ),
         ],
