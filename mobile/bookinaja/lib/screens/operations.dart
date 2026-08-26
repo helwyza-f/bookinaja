@@ -159,9 +159,8 @@ class _OperationsScreenState extends State<OperationsScreen>
   }
 }
 
-/// "HH:mm - HH:mm" dari scheduled/end; "Direct sale" untuk sales-order.
+/// "HH:mm - HH:mm" dari scheduled/end.
 String _windowLabel(PosActionItem item) {
-  if (item.isSalesOrder) return 'Direct sale';
   final s = item.scheduledAt;
   final e = item.endTime;
   String hhmm(DateTime d) =>
@@ -182,7 +181,6 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return const _StatusMeta('Menunggu bayar', BK.pend);
     if (s == 'paid') return const _StatusMeta('Lunas', Color(0xFF1D4ED8));
-    if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58));
     if (s == 'cancelled') return const _StatusMeta('Dibatalkan', BK.crit);
     return const _StatusMeta('Transaksi', BK.accent);
   }
@@ -218,7 +216,6 @@ String _conditionLabel(PosActionItem it, DateTime now) {
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return 'Tunggu pembayaran';
     if (s == 'paid') return 'Menunggu tutup';
-    if (s == 'completed') return 'Sudah selesai';
     if (s == 'cancelled') return 'Transaksi batal';
     return 'Transaksi';
   }
@@ -244,7 +241,6 @@ String _shortAction(PosActionItem it, DateTime now) {
   if (it.isSalesOrder) {
     final s = it.status.toLowerCase();
     if (s == 'paid') return 'Tutup';
-    if (s == 'completed') return 'Lihat';
     if (s == 'cancelled') return 'Arsip';
     if (s == 'pending_payment') return 'Tuntaskan';
     return 'Lengkapi';
@@ -275,7 +271,7 @@ bool _isPosOnlyPriority(PosActionItem it) {
 
 bool _isPosOnlyFinal(PosActionItem it) {
   if (!it.isSalesOrder) return false;
-  return const {'paid', 'completed', 'cancelled'}.contains(it.status.toLowerCase());
+  return const {'paid', 'cancelled'}.contains(it.status.toLowerCase());
 }
 
 class _LaneTabs extends StatelessWidget {
@@ -331,7 +327,7 @@ class _LaneTabs extends StatelessWidget {
         items: posOnly ? posOnlyTransaksi : lanes.lainnya,
         accent: BK.ink3,
         emptyTitle: posOnly ? 'Tidak ada transaksi' : 'Kosong',
-        emptyHint: posOnly ? 'Belum ada transaksi final hari ini.' : 'Tidak ada item tambahan.',
+        emptyHint: posOnly ? 'Belum ada transaksi final yang perlu ditampilkan.' : 'Tidak ada item tambahan.',
       ),
     ];
 
@@ -503,11 +499,7 @@ class _PosActionCard extends StatelessWidget {
     final isSales = item.isSalesOrder;
     final showBalance = item.balanceDue > 0;
     final amount = showBalance ? item.balanceDue : item.total;
-    final unit = item.resourceName.isNotEmpty
-        ? item.resourceName
-        : (isSales ? 'Kasir' : 'Unit');
-    final orderNumber = item.orderNumber.isNotEmpty ? item.orderNumber : item.id;
-    final timestamp = _transactionTimestamp(item, now);
+    final unit = item.resourceName.isNotEmpty ? item.resourceName : 'Unit';
 
     return InkWell(
       onTap: onTap,
@@ -551,15 +543,9 @@ class _PosActionCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          // Badge "Booking" redundan (semua booking) — tag hanya
-                          // dipakai untuk membedakan order kasir/direct-sale.
-                          if (isSales) ...[
-                            _kindTag(),
-                            const SizedBox(width: 6),
-                          ],
                           Flexible(
                             child: Text(
-                              unit,
+                              isSales ? 'Kasir' : unit,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -568,30 +554,6 @@ class _PosActionCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (isSales) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          '#$orderNumber',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: BK.ink2,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          timestamp,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: BK.ink3,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -600,15 +562,17 @@ class _PosActionCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            // Baris 2 — jadwal & countdown.
-            Row(
-              children: [
-                _infoPill(Icons.schedule_rounded, _windowLabel(item)),
-                const SizedBox(width: 8),
-                _infoPill(Icons.timelapse_rounded, _conditionLabel(item, now)),
-              ],
-            ),
-            const SizedBox(height: 12),
+            if (!isSales) ...[
+              // Baris 2 — jadwal & countdown untuk booking saja.
+              Row(
+                children: [
+                  _infoPill(Icons.schedule_rounded, _windowLabel(item)),
+                  const SizedBox(width: 8),
+                  _infoPill(Icons.timelapse_rounded, _conditionLabel(item, now)),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Divider(height: 1, color: BK.line),
             const SizedBox(height: 10),
             // Baris 3 — nominal & aksi.
@@ -670,20 +634,6 @@ class _PosActionCard extends StatelessWidget {
     );
   }
 
-  Widget _kindTag() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: BK.ink.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: const Text(
-        'Kasir',
-        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: BK.ink2),
-      ),
-    );
-  }
-
   Widget _infoPill(IconData icon, String text) {
     return Expanded(
       child: Container(
@@ -721,10 +671,4 @@ Color _soft(Color c) {
   if (c == BK.crit) return BK.critSoft;
   if (c == BK.accent) return BK.accentSoft;
   return BK.card2;
-}
-
-String _transactionTimestamp(PosActionItem item, DateTime now) {
-  final ts = item.completedAt ?? item.createdAt ?? item.scheduledAt ?? now;
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${two(ts.day)}/${two(ts.month)}/${ts.year} ${two(ts.hour)}:${two(ts.minute)}';
 }
