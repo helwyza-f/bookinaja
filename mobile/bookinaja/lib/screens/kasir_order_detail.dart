@@ -286,12 +286,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             ),
           ),
         const SizedBox(height: 18),
-        _sectionHeader(
-          'Riwayat',
-          subtitle: 'Jejak status dan aktivitas pesanan',
-          trailing: _timelineCount(order),
-        ),
-        const SizedBox(height: 10),
         ..._timelineSection(order),
       ],
     );
@@ -335,15 +329,11 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final hiddenCount = events.length - shown.length;
     return [
       const SizedBox(height: 18),
-      Row(children: [
-        const Text('Riwayat', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: BK.ink)),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(999)),
-          child: Text('${events.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.ink3)),
-        ),
-      ]),
+      _sectionHeader(
+        'Riwayat',
+        subtitle: 'Jejak status dan aktivitas pesanan',
+        trailing: _timelineCount(order),
+      ),
       const SizedBox(height: 12),
       if (collapsed)
         _timelineToggle('Lihat $hiddenCount kejadian sebelumnya', Icons.expand_more_rounded,
@@ -533,13 +523,25 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           border: Border(top: BorderSide(color: BK.line)),
         ),
         child: Row(children: [
-          // Sekunder: tambah item (ikon-only agar CTA utama punya ruang lega).
-          _SquareAction(
-            icon: Icons.add_rounded,
-            tooltip: 'Tambah item',
-            onTap: _acting ? null : () => _addItems(order),
+          Expanded(
+            child: SizedBox(
+              height: 52,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: BK.accent,
+                  side: BorderSide(color: BK.accent.withValues(alpha: .35)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                onPressed: _acting ? null : () => _addItems(order),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text(
+                  'Tambah item',
+                  maxLines: 1,
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+              ),
+            ),
           ),
-          // Sekunder: batalkan — hanya bila belum ada uang masuk.
           if (!prepaid) ...[
             const SizedBox(width: 10),
             _SquareAction(
@@ -549,8 +551,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               onTap: _acting ? null : () => _cancelOrder(order),
             ),
           ],
-          const SizedBox(width: 12),
-          // CTA utama.
+          const SizedBox(width: 10),
           Expanded(
             child: SizedBox(
               height: 52,
@@ -1097,9 +1098,41 @@ class _AddItemsSheet extends StatefulWidget {
 class _AddItemsSheetState extends State<_AddItemsSheet> {
   final Map<String, CartLine> _picked = {};
   String _query = '';
+  bool _loadingMenu = true;
+  Object? _menuError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureMenu());
+  }
 
   int get _count => _picked.values.fold(0, (a, l) => a + l.qty);
   int get _total => _picked.values.fold(0, (a, l) => a + l.subtotal);
+
+  Future<void> _ensureMenu() async {
+    final ctrl = context.read<PosController>();
+    if (ctrl.menu.hasData) {
+      if (mounted) setState(() => _loadingMenu = false);
+      return;
+    }
+    try {
+      await ctrl.load(silent: false);
+      if (mounted) {
+        setState(() {
+          _loadingMenu = false;
+          _menuError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingMenu = false;
+          _menuError = e;
+        });
+      }
+    }
+  }
 
   void _inc(MenuItem m) => setState(() {
         _picked.update(m.id, (l) { l.qty++; return l; }, ifAbsent: () => CartLine(m));
@@ -1163,21 +1196,31 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
               ),
             ),
             Expanded(
-              child: menu.isEmpty
-                  ? const StateView(
-                      mascot: MascotPose.noResult,
-                      icon: Icons.restaurant_menu_rounded,
-                      color: BK.ink3,
-                      title: 'Tidak ada menu',
-                      hint: 'Coba kata kunci lain.',
-                    )
-                  : ListView.separated(
-                      controller: scrollCtrl,
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                      itemCount: menu.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) => _row(menu[i]),
-                    ),
+              child: _loadingMenu
+                  ? const Center(child: CircularProgressIndicator())
+                  : _menuError != null
+                      ? StateView(
+                          mascot: MascotPose.error,
+                          icon: Icons.wifi_off_rounded,
+                          color: BK.crit,
+                          title: 'Gagal memuat menu',
+                          hint: '$_menuError',
+                        )
+                      : menu.isEmpty
+                          ? const StateView(
+                              mascot: MascotPose.noResult,
+                              icon: Icons.restaurant_menu_rounded,
+                              color: BK.ink3,
+                              title: 'Tidak ada menu',
+                              hint: 'Coba kata kunci lain.',
+                            )
+                          : ListView.separated(
+                              controller: scrollCtrl,
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                              itemCount: menu.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 8),
+                              itemBuilder: (_, i) => _row(menu[i]),
+                            ),
             ),
             SafeArea(
               top: false,
