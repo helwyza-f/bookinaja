@@ -461,7 +461,7 @@ func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) er
 		UPDATE sales_orders
 		SET
 			status = 'cancelled',
-			payment_status = 'cancelled',
+			payment_status = 'unpaid',
 			updated_at = NOW()
 		WHERE id = $1
 		  AND tenant_id = $2

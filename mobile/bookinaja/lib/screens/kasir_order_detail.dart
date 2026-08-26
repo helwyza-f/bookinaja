@@ -515,6 +515,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // menutup bon (/close), bukan membayar lagi — settle manual akan ditolak
     // karena balance sudah 0.
     final prepaid = order.isPrepaidSettled;
+    final canCancel = order.canCancel;
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -523,7 +524,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           border: Border(top: BorderSide(color: BK.line)),
         ),
         child: Row(children: [
-          if (!prepaid) ...[
+          if (canCancel) ...[
             _SquareAction(
               icon: Icons.delete_outline_rounded,
               tooltip: 'Batalkan',

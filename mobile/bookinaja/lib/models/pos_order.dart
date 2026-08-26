@@ -138,6 +138,16 @@ class PosOrder {
   /// tagihan saat ini lunas namun status masih terbuka.
   bool get isPrepaidSettled => paidAmount > 0 && balanceDue <= 0;
 
+  /// Order masih aman untuk dibatalkan secara operasional.
+  /// Ini sengaja ketat: hanya bon yang belum punya pembayaran final.
+  bool get canCancel {
+    final s = status.toLowerCase();
+    final p = paymentStatus.toLowerCase();
+    final hasMoneyIn = paidAmount > 0 || p == 'partial_paid' || p == 'settled';
+    if (hasMoneyIn) return false;
+    return s == 'open' || s == 'pending_payment';
+  }
+
   factory PosOrder.fromJson(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     final rawMethods = j['payment_methods'];
