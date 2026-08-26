@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/pos_order.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import 'kasir_history.dart';
@@ -20,21 +23,46 @@ class KasirOpenOrdersScreen extends StatefulWidget {
 
 class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
   late Future<List<PosOrder>> _future;
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+  Timer? _refreshDebounce;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<PosController>().fetchOpenOrders();
+    _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
   }
 
   void _reload() {
     setState(() => _future = context.read<PosController>().fetchOpenOrders());
   }
 
+  void _onRealtimeEvent(RealtimeEvent event) {
+    final type = event.type.toLowerCase();
+    if (type.isEmpty) return;
+    if (!(type.startsWith('booking.') ||
+        type.startsWith('payment.') ||
+        type.startsWith('session.') ||
+        type.startsWith('order.'))) {
+      return;
+    }
+    _refreshDebounce?.cancel();
+    _refreshDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _reload();
+    });
+  }
+
   String _time(DateTime? d) {
     if (d == null) return '';
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  @override
+  void dispose() {
+    _refreshDebounce?.cancel();
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   @override

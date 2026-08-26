@@ -23,6 +23,14 @@ func TestApplyManualDepositPaymentRedeemsPromo(t *testing.T) {
 	bookingID := uuid.New()
 
 	mock.ExpectExec(regexp.QuoteMeta(`
+		SELECT pg_advisory_xact_lock(hashtext('bkslot:' || resource_id::text)::bigint)
+		FROM bookings
+		WHERE id = $1 AND resource_id IS NOT NULL
+	`)).
+		WithArgs(bookingID).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	mock.ExpectExec(regexp.QuoteMeta(`
 		UPDATE bookings
 		SET payment_status = CASE
 				WHEN GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0) <= 0 THEN 'settled'
@@ -30,9 +38,27 @@ func TestApplyManualDepositPaymentRedeemsPromo(t *testing.T) {
 				ELSE 'paid'
 			END,
 			status = CASE
+				WHEN status = 'pending' AND EXISTS (
+					SELECT 1 FROM bookings o
+					WHERE o.resource_id = bookings.resource_id AND o.id <> bookings.id
+					  AND o.status IN ('confirmed','active','ongoing','completed','no_show')
+					  AND o.start_time < bookings.end_time AND o.end_time > bookings.start_time
+				) THEN 'rejected'
 				WHEN status = 'pending' THEN 'confirmed'
 				ELSE status
 			END,
+			needs_refund = CASE WHEN status = 'pending' AND EXISTS (
+				SELECT 1 FROM bookings o
+				WHERE o.resource_id = bookings.resource_id AND o.id <> bookings.id
+				  AND o.status IN ('confirmed','active','ongoing','completed','no_show')
+				  AND o.start_time < bookings.end_time AND o.end_time > bookings.start_time
+			) THEN TRUE ELSE needs_refund END,
+			needs_refund_reason = CASE WHEN status = 'pending' AND EXISTS (
+				SELECT 1 FROM bookings o
+				WHERE o.resource_id = bookings.resource_id AND o.id <> bookings.id
+				  AND o.status IN ('confirmed','active','ongoing','completed','no_show')
+				  AND o.start_time < bookings.end_time AND o.end_time > bookings.start_time
+			) THEN 'Slot keburu diambil booking lain — pembayaran perlu direfund.' ELSE needs_refund_reason END,
 			payment_method = $2,
 			paid_amount = GREATEST(paid_amount, deposit_amount),
 			balance_due = GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0),

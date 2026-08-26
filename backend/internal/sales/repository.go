@@ -680,6 +680,19 @@ func (r *Repository) UpdateSettlementFromGateway(ctx context.Context, orderID uu
 }
 
 func (r *Repository) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, limit int, windowMinutes int, search string) ([]POSActionFeedItem, error) {
+	return r.listPOSActionFeed(ctx, tenantID, limit, windowMinutes, search, false)
+}
+
+// ListPOSActionFeedPosOnly mengembalikan feed khusus mode kasir-saja:
+// - Prioritas = pembayaran manual yang menunggu verifikasi atau order paid yang
+//   perlu ditutup
+// - Transaksi = histori transaksi hari ini yang sudah completed/cancelled/paid
+//   tanpa mengulang order open (karena itu sudah ada di layar Order)
+func (r *Repository) ListPOSActionFeedPosOnly(ctx context.Context, tenantID uuid.UUID, limit int, search string) ([]POSActionFeedItem, error) {
+	return r.listPOSActionFeed(ctx, tenantID, limit, 0, search, true)
+}
+
+func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, limit int, windowMinutes int, search string, posOnly bool) ([]POSActionFeedItem, error) {
 	if limit <= 0 {
 		limit = 40
 	}
@@ -691,6 +704,50 @@ func (r *Repository) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 	}
 
 	search = strings.TrimSpace(search)
+
+	orderStatusFilter := "AND COALESCE(so.status, '') IN ('open', 'pending_payment', 'paid')"
+	orderPrioritySQL := `
+				CASE
+					WHEN EXISTS (
+						SELECT 1
+						FROM sales_order_payment_attempts sopa
+						WHERE sopa.sales_order_id = so.id
+						  AND sopa.verification_type = 'manual'
+						  AND sopa.status IN ('submitted', 'awaiting_verification')
+					) THEN 'Review bukti bayar'
+					WHEN COALESCE(so.status, '') = 'paid' THEN 'Tutup transaksi'
+					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 'Tuntaskan pembayaran'
+					WHEN COALESCE(so.status, '') = 'open' THEN 'Lengkapi order'
+					ELSE 'Review transaksi'
+				END AS action_label,
+				CASE
+					WHEN EXISTS (
+						SELECT 1
+						FROM sales_order_payment_attempts sopa
+						WHERE sopa.sales_order_id = so.id
+						  AND sopa.verification_type = 'manual'
+						  AND sopa.status IN ('submitted', 'awaiting_verification')
+					) THEN 5
+					WHEN COALESCE(so.status, '') = 'paid' THEN 15
+					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 25
+					ELSE 35
+				END AS priority,`
+	if posOnly {
+		orderStatusFilter = "AND COALESCE(so.status, '') IN ('paid', 'completed', 'cancelled')"
+		orderPrioritySQL = `
+				CASE
+					WHEN COALESCE(so.status, '') = 'paid' THEN 'Siap ditutup'
+					WHEN COALESCE(so.status, '') = 'completed' THEN 'Transaksi selesai'
+					WHEN COALESCE(so.status, '') = 'cancelled' THEN 'Transaksi dibatalkan'
+					ELSE 'Review transaksi'
+				END AS action_label,
+				CASE
+					WHEN COALESCE(so.status, '') = 'paid' THEN 15
+					WHEN COALESCE(so.status, '') = 'completed' THEN 25
+					WHEN COALESCE(so.status, '') = 'cancelled' THEN 35
+					ELSE 40
+				END AS priority,`
+	}
 
 	query := `
 		WITH booking_candidates AS (
@@ -759,31 +816,7 @@ func (r *Repository) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 					) THEN 'awaiting_verification'
 					ELSE COALESCE(so.payment_status, '')
 				END AS payment_status,
-				CASE
-					WHEN EXISTS (
-						SELECT 1
-						FROM sales_order_payment_attempts sopa
-						WHERE sopa.sales_order_id = so.id
-						  AND sopa.verification_type = 'manual'
-						  AND sopa.status IN ('submitted', 'awaiting_verification')
-					) THEN 'Review bukti bayar'
-					WHEN COALESCE(so.status, '') = 'open' THEN 'Lengkapi order'
-					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 'Tuntaskan pembayaran'
-					WHEN COALESCE(so.status, '') = 'paid' THEN 'Tutup transaksi'
-					ELSE 'Review transaksi'
-				END AS action_label,
-				CASE
-					WHEN EXISTS (
-						SELECT 1
-						FROM sales_order_payment_attempts sopa
-						WHERE sopa.sales_order_id = so.id
-						  AND sopa.verification_type = 'manual'
-						  AND sopa.status IN ('submitted', 'awaiting_verification')
-					) THEN 5
-					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 15
-					WHEN COALESCE(so.status, '') = 'paid' THEN 25
-					ELSE 35
-				END AS priority,
+				` + orderPrioritySQL + `
 				NULL::timestamptz AS scheduled_at,
 				NULL::timestamptz AS end_time,
 				COALESCE(so.grand_total, 0) AS total,
@@ -794,7 +827,7 @@ func (r *Repository) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			LEFT JOIN resources r ON r.id = so.resource_id
 			LEFT JOIN customers c ON c.id = so.customer_id
 			WHERE so.tenant_id = $1
-			  AND COALESCE(so.status, '') IN ('open', 'pending_payment', 'paid')
+			  ` + orderStatusFilter + `
 		),
 		merged AS (
 			SELECT * FROM booking_candidates
@@ -810,7 +843,7 @@ func (r *Repository) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			OR customer_name ILIKE '%' || $2 || '%'
 			OR customer_phone ILIKE '%' || $2 || '%'
 		)
-		ORDER BY priority ASC, sort_at ASC
+		ORDER BY priority ASC, sort_at DESC
 		LIMIT $3`
 
 	var items []POSActionFeedItem

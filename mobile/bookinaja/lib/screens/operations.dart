@@ -26,7 +26,7 @@ class _OperationsScreenState extends State<OperationsScreen>
     with SingleTickerProviderStateMixin {
   String _query = '';
   // Mode kasir-saja (pos_only): tak ada booking, jadi lane Live/Siap (sesi &
-  // booking terjadwal) selalu kosong. Tampilkan hanya Prioritas & Lainnya.
+  // booking terjadwal) selalu kosong. Tampilkan hanya Prioritas & Transaksi.
   late final bool _posOnly = !context.read<AuthController>().bookingEnabled;
   late final TabController _tabController =
       TabController(length: _posOnly ? 2 : 4, vsync: this);
@@ -35,7 +35,11 @@ class _OperationsScreenState extends State<OperationsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => context.read<PosFeedController>().load(),
+      (_) {
+        final ctrl = context.read<PosFeedController>();
+        ctrl.setMode(posOnly: _posOnly);
+        ctrl.load(posOnly: _posOnly);
+      },
     );
   }
 
@@ -98,7 +102,7 @@ class _OperationsScreenState extends State<OperationsScreen>
                   lanes: lanes,
                   posOnly: _posOnly,
                   onOpen: (it) => _openItem(context, it),
-                  refresh: ctrl.load,
+                  refresh: () => ctrl.load(posOnly: _posOnly),
                 ),
               ),
             ],
@@ -275,7 +279,7 @@ class _LaneTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Mode kasir-saja: lane Live/Siap (sesi & booking) tak berlaku — sisakan
-    // Prioritas (perlu bayar/verifikasi) & Lainnya saja. Urutan harus cocok
+    // Prioritas (perlu bayar/verifikasi) & Transaksi saja. Urutan harus cocok
     // dengan panjang TabController (2 vs 4).
     final tabs = <({String label, List<PosActionItem> items, Color accent, String emptyTitle, String emptyHint})>[
       (
@@ -300,11 +304,11 @@ class _LaneTabs extends StatelessWidget {
         emptyHint: 'Booking terjadwal muncul otomatis.',
       ),
       (
-        label: 'Lainnya',
+        label: posOnly ? 'Transaksi' : 'Lainnya',
         items: lanes.lainnya,
         accent: BK.ink3,
-        emptyTitle: 'Kosong',
-        emptyHint: 'Tidak ada item tambahan.',
+        emptyTitle: posOnly ? 'Tidak ada transaksi' : 'Kosong',
+        emptyHint: posOnly ? 'Belum ada transaksi non-prioritas hari ini.' : 'Tidak ada item tambahan.',
       ),
     ];
 
@@ -394,7 +398,7 @@ class _TabLabel extends StatelessWidget {
               style: const TextStyle(letterSpacing: -0.1),
             ),
           ),
-          if (count > 0 && label != 'Lainnya') ...[
+          if (count > 0) ...[
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

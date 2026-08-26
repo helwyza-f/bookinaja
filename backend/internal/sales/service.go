@@ -360,6 +360,10 @@ func (s *Service) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, lim
 	return s.repo.ListPOSActionFeed(ctx, tenantID, limit, windowMinutes, search)
 }
 
+func (s *Service) ListPOSActionFeedPosOnly(ctx context.Context, tenantID uuid.UUID, limit int, search string) ([]POSActionFeedItem, error) {
+	return s.repo.ListPOSActionFeedPosOnly(ctx, tenantID, limit, search)
+}
+
 // AddItem menambah item ke order lalu mencatat event 'item_added' (dipakai
 // endpoint kasir untuk menambah pesanan ke bon berjalan). Pembuatan order awal
 // memakai addItemInternal agar item awal tidak jadi event terpisah.

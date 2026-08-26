@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/report.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import '../repositories/reports_repository.dart';
 import 'async_value.dart';
 
@@ -19,12 +22,15 @@ extension ReportPeriodLabel on ReportPeriod {
 /// kunjungan pertama memuat, berikutnya instan dari cache.
 class ReportsController extends ChangeNotifier {
   ReportsController(this._repo) {
+    _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
     ensureLoaded(period);
   }
   final ReportsRepository _repo;
 
   ReportPeriod period = ReportPeriod.today;
   final Map<ReportPeriod, AsyncValue<ReportBundle>> _cache = {};
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+  Timer? _refreshDebounce;
 
   /// State untuk satu periode (loading bila belum pernah dimuat).
   AsyncValue<ReportBundle> stateFor(ReportPeriod p) =>
@@ -60,6 +66,33 @@ class ReportsController extends ChangeNotifier {
   /// data (hindari kedip), data lama dipertahankan sampai yang baru datang.
   Future<void> refresh(ReportPeriod p) => _fetch(p, keepWhileLoading: true);
 
+  void _onRealtimeEvent(RealtimeEvent event) {
+    final type = event.type.toLowerCase();
+    if (type.isEmpty) return;
+    if (!(type.startsWith('booking.') ||
+        type.startsWith('payment.') ||
+        type.startsWith('session.') ||
+        type.startsWith('order.') ||
+        type.startsWith('cash.') ||
+        type.startsWith('expense.'))) {
+      return;
+    }
+    _scheduleReload();
+  }
+
+  void _scheduleReload() {
+    _refreshDebounce?.cancel();
+    _refreshDebounce = Timer(const Duration(milliseconds: 500), () {
+      // Home hanya menampilkan ringkasan "hari ini", jadi reload periode aktif
+      // sudah cukup untuk menjaga angka tetap segar.
+      if (_cache[period] != null) {
+        refresh(period);
+      } else {
+        ensureLoaded(period);
+      }
+    });
+  }
+
   Future<void> _fetch(ReportPeriod p, {bool keepWhileLoading = false}) async {
     if (!keepWhileLoading || _cache[p] == null) {
       _cache[p] = const AsyncValue.loading();
@@ -72,5 +105,12 @@ class ReportsController extends ChangeNotifier {
       _cache[p] = AsyncValue.error(e);
     }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _refreshDebounce?.cancel();
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 }

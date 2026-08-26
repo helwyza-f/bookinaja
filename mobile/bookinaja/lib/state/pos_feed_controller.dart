@@ -29,8 +29,13 @@ class PosFeedController extends ChangeNotifier {
   List<PosActionItem> get items => _state.data ?? const [];
 
   String _tenantSlug = '';
+  bool _posOnly = false;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
+
+  void setMode({required bool posOnly}) {
+    _posOnly = posOnly;
+  }
 
   void bindTenant(String tenantSlug) {
     final slug = tenantSlug.trim();
@@ -100,11 +105,13 @@ class PosFeedController extends ChangeNotifier {
     return ad.compareTo(bd);
   }
 
-  Future<void> load() async {
+  Future<void> load({bool? posOnly}) async {
+    final effectivePosOnly = posOnly ?? _posOnly;
+    _posOnly = effectivePosOnly;
     _state = const AsyncValue.loading();
     notifyListeners();
     try {
-      _state = AsyncValue.data(await _repo.actionFeed(windowMinutes: windowMinutes));
+      _state = AsyncValue.data(await _repo.actionFeed(windowMinutes: windowMinutes, posOnly: effectivePosOnly));
     } catch (e) {
       _state = AsyncValue.error(e);
     }

@@ -300,7 +300,17 @@ func (h *Handler) ActionFeed(c *gin.Context) {
 			windowMinutes = parsed
 		}
 	}
-	items, err := h.service.ListPOSActionFeed(c.Request.Context(), tenantID, limit, windowMinutes, c.Query("search"))
+	posOnly := strings.EqualFold(strings.TrimSpace(c.Query("pos_only")), "1") ||
+		strings.EqualFold(strings.TrimSpace(c.Query("pos_only")), "true")
+	var (
+		items []POSActionFeedItem
+		err   error
+	)
+	if posOnly {
+		items, err = h.service.ListPOSActionFeedPosOnly(c.Request.Context(), tenantID, limit, c.Query("search"))
+	} else {
+		items, err = h.service.ListPOSActionFeed(c.Request.Context(), tenantID, limit, windowMinutes, c.Query("search"))
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

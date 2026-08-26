@@ -13,10 +13,12 @@ class PosFeedRepository {
     String search = '',
     int windowMinutes = 360,
     int limit = 80,
+    bool posOnly = false,
   }) async {
     final query = <String, String>{
       'window_minutes': '$windowMinutes',
       'limit': '$limit',
+      if (posOnly) 'pos_only': 'true',
       if (search.trim().isNotEmpty) 'search': search.trim(),
     };
     final path = Uri(path: '/pos/action-feed', queryParameters: query).toString();
