@@ -186,19 +186,30 @@ func main() {
 	pushRepo := push.NewRepository(db)
 	pushSvc := push.NewService(pushRepo, push.NewSenderFromEnv())
 	pushHdl := push.NewHandler(pushSvc)
-	// Hubungkan notifier ke service yang menerbitkan event "pesanan masuk".
-	salesSvc.SetStaffNotifier(pushSvc)
-	midtransSvc.SetStaffNotifier(pushSvc)
 
 	// Fitur customer: favorit, notifikasi inbox, ulasan.
 	favoriteHdl := favorite.NewHandler(favorite.NewService(favorite.NewRepository(db)))
 	notificationSvc := notification.NewService(notification.NewRepository(db), pushSvc)
+	// Notifikasi staff kini lewat notificationSvc: tersimpan ke inbox tenant +
+	// push. push.Service jadi transport push staff.
+	notificationSvc.SetStaffPusher(pushSvc)
 	notificationHdl := notification.NewHandler(notificationSvc)
-	reviewHdl := review.NewHandler(review.NewService(review.NewRepository(db)))
+	reviewSvc := review.NewService(review.NewRepository(db))
+	reviewSvc.SetStaffNotifier(notificationSvc)
+	reviewHdl := review.NewHandler(reviewSvc)
+	// Hubungkan notifier "pesanan masuk" → inbox tenant + push staff.
+	salesSvc.SetStaffNotifier(notificationSvc)
+	midtransSvc.SetStaffNotifier(notificationSvc)
 	// Inbox customer di-notify saat pembayaran diterima / booking berubah status.
 	midtransSvc.SetCustomerNotifier(notificationSvc)
 	reservationSvc.SetCustomerNotifier(notificationSvc)
 	billingSvc.SetCustomerNotifier(notificationSvc)
+	// Notifier staff untuk event baru (perlu verifikasi, booking baru, ulasan).
+	billingSvc.SetStaffNotifier(notificationSvc)
+	reservationSvc.SetStaffNotifier(notificationSvc)
+	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
+	// booking kedaluwarsa (dua sisi).
+	scheduler.SetNotifiers(notificationSvc, notificationSvc)
 	realtimeHdl := platformrealtime.NewHandler(realtimeHub, accountRepo)
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 

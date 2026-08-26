@@ -9,6 +9,8 @@ import '../state/async_value.dart';
 import '../state/auth_controller.dart';
 import '../state/dashboard_controller.dart';
 import '../state/reports_controller.dart';
+import '../state/admin_notifications_controller.dart';
+import 'admin_notifications_screen.dart';
 import '../models/subscription_view.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
@@ -258,6 +260,46 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
   }
 }
 
+/// Lonceng notifikasi staff dengan badge unread. Buka inbox tenant.
+class _NotifBell extends StatelessWidget {
+  const _NotifBell();
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.watch<AdminNotificationsController>().unread;
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AdminNotificationsScreen()),
+        );
+        if (context.mounted) context.read<AdminNotificationsController>().refresh();
+      },
+      child: Stack(clipBehavior: Clip.none, children: [
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
+          child: const Icon(Icons.notifications_none_rounded, color: BK.ink2, size: 22),
+        ),
+        if (unread > 0)
+          Positioned(
+            top: -3,
+            right: -3,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+              decoration: BoxDecoration(color: BK.crit, borderRadius: BorderRadius.circular(9), border: Border.all(color: BK.bg, width: 1.5)),
+              child: Text(unread > 99 ? '99+' : '$unread',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.3)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header();
 
@@ -311,7 +353,9 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 8),
         ],
-        const SizedBox(width: 10),
+        const SizedBox(width: 6),
+        const _NotifBell(),
+        const SizedBox(width: 8),
         PopupMenuButton<String>(
           onSelected: (v) {
             if (v == 'logout') context.read<AuthController>().logout();

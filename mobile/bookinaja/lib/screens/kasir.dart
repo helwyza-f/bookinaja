@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../utils/cdn_image.dart';
 import '../ui/toast.dart';
 import '../ui/responsive.dart';
 import '../ui/status.dart';
@@ -335,7 +336,7 @@ class _MenuCard extends StatelessWidget {
                   aspectRatio: 1,
                   child: m.hasImage
                       ? Image.network(
-                          m.imageUrl,
+                          cdnImage(m.imageUrl, width: 320),
                           fit: BoxFit.cover,
                           loadingBuilder: (ctx, child, progress) =>
                               progress == null ? child : const _MenuThumbPlaceholder(loading: true),

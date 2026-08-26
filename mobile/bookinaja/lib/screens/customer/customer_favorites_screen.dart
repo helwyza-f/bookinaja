@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme.dart';
+import '../../utils/cdn_image.dart';
 import '../../models/favorite_tenant.dart';
 import '../../repositories/favorites_repository.dart';
 import 'tenant_profile_screen.dart';
@@ -116,7 +117,7 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
                     height: 56,
                     color: BK.card2,
                     child: t.logoUrl.isNotEmpty
-                        ? Image.network(t.logoUrl, fit: BoxFit.cover,
+                        ? Image.network(cdnImage(t.logoUrl, width: 56), fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => const Icon(Icons.storefront, color: BK.ink3))
                         : const Icon(Icons.storefront, color: BK.ink3),
                   ),

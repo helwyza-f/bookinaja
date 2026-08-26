@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../theme.dart';
+import '../../utils/cdn_image.dart';
 import '../../ui/responsive.dart';
 import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
@@ -239,7 +240,7 @@ class _TenantCard extends StatelessWidget {
                   child: AspectRatio(
                     aspectRatio: 16 / 8,
                     child: t.heroImage.isNotEmpty
-                        ? Image.network(t.heroImage, fit: BoxFit.cover, errorBuilder: (_, _, _) => _imgFallback())
+                        ? Image.network(cdnImage(t.heroImage, width: 800), fit: BoxFit.cover, errorBuilder: (_, _, _) => _imgFallback())
                         : _imgFallback(),
                   ),
                 ),

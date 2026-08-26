@@ -3,7 +3,9 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import '../state/auth_controller.dart';
+import '../models/booking.dart';
 import '../screens/kasir_order_detail.dart';
+import '../screens/booking_detail.dart';
 import '../screens/customer/customer_booking_detail_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/reset_password_screen.dart';
@@ -98,10 +100,28 @@ class DeepLinkService {
       return;
     }
 
-    // Detail booking customer.
+    // Detail booking — sesi admin (punya workspace) → layar admin; selain itu
+    // → layar customer. Ini memperbaiki tap notif staff yang dulu selalu
+    // mendarat di layar customer.
     final bi = segs.indexOf('booking');
     if (bi >= 0 && bi + 1 < segs.length) {
-      nav.push(MaterialPageRoute(builder: (_) => CustomerBookingDetailScreen(bookingId: segs[bi + 1])));
+      final id = segs[bi + 1];
+      if (_auth?.workspace != null) {
+        nav.push(MaterialPageRoute(builder: (_) => BookingDetailScreen(
+              booking: Booking(
+                id: id,
+                code: id.length >= 8 ? id.substring(0, 8).toUpperCase() : id,
+                customer: '',
+                resource: '',
+                time: '',
+                status: BookingStatus.pending,
+                total: 0,
+                paid: 0,
+              ),
+            )));
+      } else {
+        nav.push(MaterialPageRoute(builder: (_) => CustomerBookingDetailScreen(bookingId: id)));
+      }
       return;
     }
   }

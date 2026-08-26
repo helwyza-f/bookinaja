@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../utils/fnb_category.dart';
+import '../utils/cdn_image.dart';
 import '../ui/mascot.dart';
 
 /// Layar admin: kelola menu F&B. Fokus operasional — toggle Ready/Habis cepat
@@ -299,7 +300,7 @@ class _ItemRow extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(11),
-      child: Image.network(url, width: 44, height: 44, fit: BoxFit.cover,
+      child: Image.network(cdnImage(url, width: 44), width: 44, height: 44, fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
                 width: 44,
                 height: 44,
@@ -361,7 +362,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
 
   Future<void> _pickImage() async {
     try {
-      final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 75, maxWidth: 1400);
+      // maxWidth 1080: Cloudflare resize di edge menangani downscale per konteks,
+      // jadi original tak perlu besar — hemat upload & storage.
+      final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1080);
       if (x == null) return;
       setState(() {
         _uploading = true;
@@ -477,13 +480,33 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      _imagePicker(),
+                    // Foto (kotak) + ajakan di sampingnya.
+                    Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                      _imageZone(),
                       const SizedBox(width: 14),
-                      Expanded(child: _field('Nama item', _name, hint: 'mis. Nasi Goreng Spesial')),
+                      if (_imageUrl == null && _localPreview == null && !_uploading)
+                        Expanded(
+                          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                            Text('Tambah foto menu',
+                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.accent)),
+                            SizedBox(height: 3),
+                            Text('Menu berfoto lebih menonjol di katalog kasir',
+                                style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+                          ]),
+                        )
+                      else
+                        const Expanded(
+                          child: Text('Ketuk foto untuk ganti atau hapus',
+                              style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+                        ),
                     ]),
                     const SizedBox(height: 14),
-                    _field('Harga (Rp)', _price, hint: '25.000', keyboard: TextInputType.number, onChanged: _onPriceChanged),
+                    // Nama & Harga sebaris (kiri–kanan).
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(flex: 3, child: _field('Nama item', _name, hint: 'mis. Nasi Goreng')),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 2, child: _field('Harga (Rp)', _price, hint: '25.000', keyboard: TextInputType.number, onChanged: _onPriceChanged)),
+                    ]),
                     const SizedBox(height: 14),
                     _categorySelector(),
                     const SizedBox(height: 14),
@@ -530,33 +553,69 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     );
   }
 
-  Widget _imagePicker() {
+  /// Zona foto full-width. Kosong → area besar bergaya "drop zone" (highlight
+  /// aksen) yang jelas mengajak isi foto. Terisi → preview lebar dengan aksi
+  /// Ganti / Hapus overlay. Foto berdampak besar di katalog kasir → sengaja
+  /// diberi bobot visual paling atas di form.
+  /// Kotak foto (square) — kompak, bukan full-width. Kosong → ajakan aksen;
+  /// terisi → preview + badge hapus di pojok, ketuk untuk ganti.
+  Widget _imageZone() {
+    const size = 88.0;
     final preview = _localPreview;
+    final hasImage = !_uploading && (preview != null || (_imageUrl != null && _imageUrl!.isNotEmpty));
+
     Widget inner;
     if (_uploading) {
-      inner = const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)));
-    } else if (preview != null) {
-      inner = ClipRRect(borderRadius: BorderRadius.circular(13), child: Image.file(File(preview), fit: BoxFit.cover, width: 64, height: 64));
-    } else if (_imageUrl != null && _imageUrl!.isNotEmpty) {
+      inner = const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: BK.accent)));
+    } else if (hasImage) {
       inner = ClipRRect(
-          borderRadius: BorderRadius.circular(13),
-          child: Image.network(_imageUrl!, fit: BoxFit.cover, width: 64, height: 64,
-              errorBuilder: (_, _, _) => const Icon(Icons.add_a_photo_outlined, color: BK.ink3)));
+        borderRadius: BorderRadius.circular(15),
+        child: preview != null
+            ? Image.file(File(preview), fit: BoxFit.cover, width: size, height: size)
+            : Image.network(cdnImage(_imageUrl, width: 88), fit: BoxFit.cover, width: size, height: size,
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: BK.ink3)),
+      );
     } else {
-      inner = const Icon(Icons.add_a_photo_outlined, color: BK.ink3);
+      inner = Column(mainAxisAlignment: MainAxisAlignment.center, children: const [
+        Icon(Icons.add_a_photo_outlined, color: BK.accent, size: 24),
+        SizedBox(height: 4),
+        Text('Foto', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.accent)),
+      ]);
     }
+
     return GestureDetector(
       onTap: _uploading ? null : _pickImage,
-      child: Container(
-        width: 64,
-        height: 64,
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: BK.line),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: hasImage ? BK.card : BK.accentSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: BK.accent.withValues(alpha: hasImage ? .35 : .45), width: 1.4),
+          ),
+          child: inner,
         ),
-        child: inner,
-      ),
+        if (hasImage)
+          Positioned(
+            top: -6, right: -6,
+            child: GestureDetector(
+              onTap: () => setState(() {
+                _imageUrl = null;
+                _localPreview = null;
+              }),
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: BK.crit,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: BK.bg, width: 2),
+                ),
+                child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 
@@ -564,12 +623,26 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   String _initialCategory(String? raw) =>
       (raw ?? '').trim().isEmpty ? 'Makanan' : normalizeFnbCategory(raw);
 
-  /// Opsi chip = 3 kanonik + kategori item saat ini bila di luar daftar
-  /// (mempertahankan data lama saat edit).
+  /// Kategori kustom yang dibuat lewat dialog dalam sesi form ini (belum
+  /// tersimpan di item mana pun, jadi tak muncul di controller.categories).
+  final _adhocCategories = <String>{};
+
+  /// Opsi chip = 3 kanonik + kategori tenant yang sudah ada (dari item lain) +
+  /// kategori ad-hoc sesi ini + kategori item saat ini bila di luar daftar.
+  /// Semua ternormalisasi & dedup, urutan: kanonik dulu lalu sisanya A–Z.
   List<String> get _categoryOptions {
-    final opts = [...fnbCategories];
-    if (!opts.contains(_category)) opts.add(_category);
-    return opts;
+    final canonical = [...fnbCategories];
+    final extras = <String>{};
+    for (final raw in widget.controller.categories) {
+      final norm = normalizeFnbCategory(raw);
+      if (!canonical.contains(norm)) extras.add(norm);
+    }
+    extras.addAll(_adhocCategories);
+    if (!canonical.contains(_category) && _category.trim().isNotEmpty) {
+      extras.add(_category);
+    }
+    final sortedExtras = extras.toList()..sort();
+    return [...canonical, ...sortedExtras];
   }
 
   Widget _categorySelector() {
@@ -578,8 +651,82 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       const SizedBox(height: 7),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final cat in _categoryOptions) _categoryChip(cat),
+        _addCategoryChip(),
       ]),
     ]);
+  }
+
+  /// Chip "+ Baru" — buka dialog input kategori kustom.
+  Widget _addCategoryChip() {
+    return GestureDetector(
+      onTap: _promptNewCategory,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.accentSoft,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: BK.accent.withValues(alpha: .4)),
+        ),
+        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.add_rounded, size: 15, color: BK.accent),
+          SizedBox(width: 4),
+          Text('Baru',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: .3, color: BK.accent)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _promptNewCategory() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Text('Kategori baru', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(fontSize: 14, color: BK.ink),
+          decoration: InputDecoration(
+            hintText: 'mis. Barista Signature',
+            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13.5),
+            filled: true,
+            fillColor: BK.bg,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: BK.line),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: BK.line),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: BK.accent),
+            ),
+          ),
+          onSubmitted: (v) => Navigator.pop(dctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () => Navigator.pop(dctx, ctrl.text),
+            child: const Text('Tambah'),
+          ),
+        ],
+      ),
+    );
+    if (name == null) return;
+    final norm = normalizeFnbCategory(name);
+    if (norm.trim().isEmpty || norm == 'Lainnya') return;
+    setState(() {
+      _adhocCategories.add(norm);
+      _category = norm; // langsung terpilih
+    });
   }
 
   Widget _categoryChip(String cat) {

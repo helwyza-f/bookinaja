@@ -34,5 +34,12 @@ String normalizeFnbCategory(String? raw) {
   final up = v.toUpperCase();
   final mapped = _aliases[up];
   if (mapped != null) return mapped;
-  return v[0].toUpperCase() + v.substring(1).toLowerCase();
+  // Kategori kustom (mis. "Barista Signature", "Milk-Based"): Title Case per
+  // kata agar grouping konsisten ("coffee"/"COFFEE" → "Coffee") tanpa merusak
+  // multi-kata jadi "Barista signature".
+  return v
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+      .join(' ');
 }

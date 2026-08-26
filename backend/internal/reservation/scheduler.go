@@ -2,6 +2,7 @@ package reservation
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"time"
 
@@ -11,10 +12,19 @@ import (
 )
 
 type Scheduler struct {
-	db        *sqlx.DB
-	repo      *Repository
-	deviceSvc deviceAutomation
-	stopChan  chan struct{}
+	db            *sqlx.DB
+	repo          *Repository
+	deviceSvc     deviceAutomation
+	custNotifier  customerNotifier
+	staffNotifier staffNotifier
+	stopChan      chan struct{}
+}
+
+// SetNotifiers menyuntik notifier inbox+push (notification.Service) untuk
+// pengingat sesi (customer), overtime & tutup-buku (staff), dan kedaluwarsa.
+func (s *Scheduler) SetNotifiers(cust customerNotifier, staff staffNotifier) {
+	s.custNotifier = cust
+	s.staffNotifier = staff
 }
 
 type sessionJob struct {
@@ -75,6 +85,17 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 			if s.deviceSvc != nil {
 				_ = s.deviceSvc.EnqueueStandbyByResource(ctx, e.TenantID.String(), e.ResourceID.String())
 			}
+			// Booking kedaluwarsa (belum dibayar) → kabari customer & staff.
+			data := map[string]string{"booking_id": e.ID.String()}
+			if s.custNotifier != nil && e.CustomerID != nil && *e.CustomerID != uuid.Nil {
+				s.custNotifier.NotifyCustomer(ctx, *e.CustomerID, "booking_expired",
+					"Booking hangus", "Pembayaran tidak masuk tepat waktu, reservasi dibatalkan otomatis.", data)
+			}
+			if s.staffNotifier != nil {
+				s.staffNotifier.NotifyTenantStaff(ctx, e.TenantID.String(), "", "Booking kedaluwarsa",
+					"Booking belum dibayar dilepas otomatis. Slot kembali kosong.",
+					map[string]string{"type": "booking.expired", "booking_id": e.ID.String()})
+			}
 		}
 		if len(expired) > 0 {
 			log.Printf("[SCHEDULER] %d booking pending kedaluwarsa dibatalkan (hold habis)", len(expired))
@@ -119,15 +140,26 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 
 		if job.Status == "pending" || job.Status == "confirmed" {
 			if startIn <= 20*time.Minute && startIn > 19*time.Minute {
-				if err := s.sendReminder(job, 20); err == nil {
-					_ = s.repo.MarkReminderSent(ctx, mustParseUUID(job.ID), mustParseUUID(job.TenantID), "reminder_20m_sent_at")
-				}
+				_ = s.sendReminder(job, 20)             // WA best-effort
+				s.pushBookingReminder(ctx, job, 20)     // push in-app best-effort
+				// Tandai terkirim apa pun hasil WA agar tak dobel (dedup via kolom).
+				_ = s.repo.MarkReminderSent(ctx, mustParseUUID(job.ID), mustParseUUID(job.TenantID), "reminder_20m_sent_at")
 			}
 			if startIn <= 5*time.Minute && startIn > 4*time.Minute {
 				if err := s.sendReminder(job, 5); err == nil {
 					_ = s.repo.MarkReminderSent(ctx, mustParseUUID(job.ID), mustParseUUID(job.TenantID), "reminder_5m_sent_at")
 				}
 			}
+		}
+
+		// Overtime → kabari staff (window 1 menit → sekali). Independen device.
+		if (job.Status == "active" || job.Status == "ongoing") && endIn <= 0 && endIn > -1*time.Minute && s.staffNotifier != nil {
+			body := "Sesi lewat jadwal selesai"
+			if job.ResourceName != "" {
+				body = job.ResourceName + " lewat jadwal selesai (overtime)"
+			}
+			s.staffNotifier.NotifyTenantStaff(ctx, job.TenantID, "", "Sesi overtime", body,
+				map[string]string{"type": "session.overtime", "booking_id": job.ID})
 		}
 
 		if s.deviceSvc == nil {
@@ -139,6 +171,64 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 		if (job.Status == "active" || job.Status == "ongoing") && endIn <= 0 && endIn > -1*time.Minute {
 			_ = s.deviceSvc.EnqueueTimeout(ctx, job.TenantID, job.ID)
 			_ = s.deviceSvc.EnqueueStandbyByResource(ctx, job.TenantID, job.ResourceID)
+		}
+	}
+
+	s.runDailyCloseReminders(ctx)
+}
+
+// pushBookingReminder mengirim pengingat sesi ke inbox+push customer.
+func (s *Scheduler) pushBookingReminder(ctx context.Context, job sessionJob, minutes int) {
+	if s.custNotifier == nil {
+		return
+	}
+	cid, err := uuid.Parse(job.CustomerID)
+	if err != nil || cid == uuid.Nil {
+		return
+	}
+	unit := job.ResourceName
+	if unit == "" {
+		unit = "Reservasi"
+	}
+	body := fmt.Sprintf("%s mulai %d menit lagi. Sampai jumpa!", unit, minutes)
+	s.custNotifier.NotifyCustomer(ctx, cid, "booking_reminder", "Sesi sebentar lagi", body,
+		map[string]string{"booking_id": job.ID})
+}
+
+type staleSession struct {
+	ID       string `db:"id"`
+	TenantID string `db:"tenant_id"`
+}
+
+// runDailyCloseReminders mengingatkan staff bila ada sesi kas yang dibuka pada
+// hari sebelumnya (waktu tenant) masih terbuka, untuk tenant yang mewajibkan
+// tutup buku. Dikirim sekali per sesi (dedup: close_reminder_sent_at).
+func (s *Scheduler) runDailyCloseReminders(ctx context.Context) {
+	if s.staffNotifier == nil {
+		return
+	}
+	var rows []staleSession
+	err := s.db.SelectContext(ctx, &rows, `
+		SELECT cs.id, cs.tenant_id
+		FROM cash_sessions cs
+		JOIN tenants t ON t.id = cs.tenant_id
+		WHERE cs.status = 'open'
+		  AND t.cash_session_require_daily_close = TRUE
+		  AND cs.close_reminder_sent_at IS NULL
+		  AND (cs.opened_at AT TIME ZONE COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta'))::date
+		      < (NOW() AT TIME ZONE COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta'))::date
+	`)
+	if err != nil {
+		log.Printf("[SCHEDULER] daily-close query failed: %v", err)
+		return
+	}
+	for _, r := range rows {
+		s.staffNotifier.NotifyTenantStaff(ctx, r.TenantID, "", "Tutup buku harian",
+			"Kas hari kemarin belum ditutup. Selesaikan laporan harian & tutup buku.",
+			map[string]string{"type": "daily_close_reminder"})
+		if _, uerr := s.db.ExecContext(ctx,
+			`UPDATE cash_sessions SET close_reminder_sent_at = NOW() WHERE id = $1`, r.ID); uerr != nil {
+			log.Printf("[SCHEDULER] mark daily-close reminder failed: %v", uerr)
 		}
 	}
 }

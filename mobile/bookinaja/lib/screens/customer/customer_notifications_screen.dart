@@ -177,11 +177,21 @@ class _CustomerNotificationsScreenState extends State<CustomerNotificationsScree
   (IconData, Color) _visual(String type) {
     switch (type) {
       case 'booking_paid':
+      case 'payment_verified':
         return (Icons.payments_outlined, BK.live);
+      case 'payment_rejected':
       case 'booking_cancelled':
+      case 'booking_expired':
         return (Icons.cancel_outlined, BK.crit);
       case 'booking_completed':
         return (Icons.check_circle_outline, BK.accent);
+      case 'booking_confirmed':
+      case 'booking_created_for_you':
+        return (Icons.event_available_outlined, BK.live);
+      case 'booking_rescheduled':
+        return (Icons.update_rounded, BK.accent);
+      case 'booking_reminder':
+        return (Icons.notifications_active_outlined, BK.accent);
       default:
         return (Icons.notifications_outlined, BK.pend);
     }

@@ -31,6 +31,7 @@ type Service struct {
 	deviceService   deviceAutomation
 	realtime        realtimeBroadcaster
 	custNotifier    customerNotifier
+	staffNotifier   staffNotifier
 }
 
 // customerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
@@ -39,8 +40,16 @@ type customerNotifier interface {
 	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
 }
 
+// staffNotifier menyimpan+push notifikasi ke inbox tenant + token staff.
+type staffNotifier interface {
+	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
+}
+
 // SetCustomerNotifier menyuntik notifier inbox customer.
 func (s *Service) SetCustomerNotifier(n customerNotifier) { s.custNotifier = n }
+
+// SetStaffNotifier menyuntik notifier inbox/push staff.
+func (s *Service) SetStaffNotifier(n staffNotifier) { s.staffNotifier = n }
 
 type deviceAutomation interface {
 	EnqueueSessionStart(ctx context.Context, tenantID, bookingID string) error
@@ -609,6 +618,29 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		})
 	}
 
+	custName := strings.TrimSpace(cust.Name)
+	if custName == "" {
+		custName = "Customer"
+	}
+	if isManualWalkIn {
+		// Dibuatkan admin → beri tahu customer (bila punya akun terhubung).
+		if s.custNotifier != nil && cust.ID != uuid.Nil {
+			data := map[string]string{"booking_id": newBooking.ID.String()}
+			go s.custNotifier.NotifyCustomer(context.Background(), cust.ID, "booking_created_for_you",
+				"Booking dibuatkan", "Tenant membuatkan reservasi untukmu. Cek detailnya di aplikasi.", data)
+		}
+	} else {
+		// Booking mandiri customer → beri tahu staff ada reservasi baru.
+		if s.staffNotifier != nil {
+			body := custName
+			if resName := strings.TrimSpace(resDetail.Name); resName != "" {
+				body += " · " + resName
+			}
+			data := map[string]string{"type": "booking.created", "booking_id": newBooking.ID.String()}
+			go s.staffNotifier.NotifyTenantStaff(context.Background(), tID.String(), "", "Booking baru", body, data)
+		}
+	}
+
 	return &newBooking, cust, nil
 }
 
@@ -727,6 +759,9 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 	if s.custNotifier != nil && booking.CustomerID != uuid.Nil {
 		data := map[string]string{"booking_id": bID.String()}
 		switch status {
+		case "confirmed":
+			go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_confirmed",
+				"Booking dikonfirmasi", "Reservasimu sudah dikonfirmasi tenant. Sampai jumpa!", data)
 		case "cancelled":
 			go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_cancelled",
 				"Booking dibatalkan", "Booking kamu telah dibatalkan. Cek detail di aplikasi.", data)
@@ -734,6 +769,13 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 			go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_completed",
 				"Sesi selesai", "Terima kasih! Yuk beri ulasan untuk pengalaman kamu.", data)
 		}
+	}
+
+	// Booking dibatalkan oleh CUSTOMER → beri tahu staff (slot kembali kosong).
+	if status == "cancelled" && actor.Type == "customer" && s.staffNotifier != nil {
+		data := map[string]string{"type": "booking.cancelled", "booking_id": bID.String()}
+		go s.staffNotifier.NotifyTenantStaff(context.Background(), tID.String(), "",
+			"Booking dibatalkan", "Customer membatalkan reservasi. Slot kembali kosong.", data)
 	}
 
 	return nil
@@ -777,6 +819,12 @@ func (s *Service) Reschedule(ctx context.Context, id, tenantID string, newStart,
 			"actor_name":    actor.Name,
 			"actor_role":    actor.Role,
 		})
+	}
+	// Jadwal diubah oleh staff → beri tahu customer.
+	if actor.Type != "customer" && s.custNotifier != nil && booking.CustomerID != uuid.Nil {
+		data := map[string]string{"booking_id": bID.String()}
+		go s.custNotifier.NotifyCustomer(context.Background(), booking.CustomerID, "booking_rescheduled",
+			"Jadwal diperbarui", "Jadwal booking kamu diubah tenant. Cek detail terbaru di aplikasi.", data)
 	}
 	return nil
 }

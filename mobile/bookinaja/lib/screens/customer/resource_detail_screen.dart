@@ -7,6 +7,7 @@ import '../../models/catalog.dart';
 import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
+import '../../utils/cdn_image.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../utils/slot_engine.dart';
@@ -169,7 +170,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                     children: [
                       if (detail.imageUrl.isNotEmpty)
                         Image.network(
-                          detail.imageUrl,
+                          cdnImage(detail.imageUrl, width: 480),
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(color: BK.ink),
                         )
@@ -398,7 +399,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                                 minScale: 1,
                                 maxScale: 4,
                                 child: Image.network(
-                                  _lightboxImage!,
+                                  cdnImage(_lightboxImage, width: 720),
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, _, _) => const Icon(
                                     Icons.broken_image_outlined,
@@ -450,7 +451,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             children: [
               url.isNotEmpty
                   ? Image.network(
-                      url,
+                      cdnImage(url, width: 160),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Container(color: BK.card2),
                     )

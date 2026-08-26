@@ -10,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
+import '../../utils/cdn_image.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
 import '../../ui/mascot.dart';
@@ -359,7 +360,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                   minScale: 1,
                                   maxScale: 4,
                                   child: Image.network(
-                                    _lightboxImage!,
+                                    cdnImage(_lightboxImage, width: 720),
                                     fit: BoxFit.contain,
                                     errorBuilder: (_, _, _) => const Icon(
                                       Icons.broken_image_outlined,
@@ -458,7 +459,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       fit: StackFit.expand,
       children: [
         Image.network(
-          image,
+          cdnImage(image, width: 480),
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
             decoration: const BoxDecoration(
@@ -559,7 +560,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
               fit: StackFit.expand,
               children: [
                 Image.network(
-                  url,
+                  cdnImage(url, width: 160),
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Container(color: BK.card2),
                 ),
@@ -751,7 +752,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                     children: [
                       if (r.imageUrl.isNotEmpty)
                         Image.network(
-                          r.imageUrl,
+                          cdnImage(r.imageUrl, width: 400),
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => _resourceFallback(r),
                         )
@@ -879,7 +880,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
               clipBehavior: Clip.antiAlias,
               child: r.imageUrl.isNotEmpty
                   ? Image.network(
-                      r.imageUrl,
+                      cdnImage(r.imageUrl, width: 96),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => _resourceFallback(r),
                     )

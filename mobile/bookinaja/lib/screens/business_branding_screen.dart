@@ -63,7 +63,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
     final source = await _sourceSheet();
     if (source == null) return;
     try {
-      final x = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: logo ? 800 : 1600);
+      final x = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: logo ? 800 : 1080);
       if (x == null) return;
       setState(() => logo ? _uploadingLogo = true : _uploadingBanner = true);
       final url = await repo.uploadImage(x.path);

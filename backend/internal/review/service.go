@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -14,9 +15,20 @@ var (
 	ErrBadRating   = errors.New("rating harus antara 1 sampai 5")
 )
 
-type Service struct{ repo *Repository }
+type Service struct {
+	repo          *Repository
+	staffNotifier StaffNotifier
+}
+
+// StaffNotifier = notifier inbox+push staff (notification.Service). Opsional.
+type StaffNotifier interface {
+	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
+}
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+
+// SetStaffNotifier menyuntik notifier staff.
+func (s *Service) SetStaffNotifier(n StaffNotifier) { s.staffNotifier = n }
 
 // Create membuat/memperbarui ulasan setelah memverifikasi kelayakan booking.
 func (s *Service) Create(ctx context.Context, customerID uuid.UUID, req CreateReq) (Review, error) {
@@ -34,13 +46,23 @@ func (s *Service) Create(ctx context.Context, customerID uuid.UUID, req CreateRe
 		}
 		return Review{}, err
 	}
-	return s.repo.Upsert(ctx, Review{
+	rv, err := s.repo.Upsert(ctx, Review{
 		TenantID:   tenantID,
 		CustomerID: customerID,
 		BookingID:  bookingID,
 		Rating:     req.Rating,
 		Comment:    strings.TrimSpace(req.Comment),
 	})
+	if err == nil && s.staffNotifier != nil {
+		stars := strings.Repeat("⭐", req.Rating)
+		body := stars
+		if c := strings.TrimSpace(req.Comment); c != "" {
+			body = fmt.Sprintf("%s · “%s”", stars, c)
+		}
+		data := map[string]string{"type": "review.created", "booking_id": bookingID.String()}
+		go s.staffNotifier.NotifyTenantStaff(context.Background(), tenantID.String(), "", "Ulasan baru", body, data)
+	}
+	return rv, err
 }
 
 func (s *Service) GetByBooking(ctx context.Context, customerID, bookingID uuid.UUID) (*Review, error) {

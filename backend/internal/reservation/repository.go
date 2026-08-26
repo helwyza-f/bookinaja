@@ -1716,9 +1716,10 @@ func (r *Repository) MarkReminderSent(ctx context.Context, id, tenantID uuid.UUI
 
 // ExpiredHold = booking yang dibatalkan karena hold-nya kedaluwarsa.
 type ExpiredHold struct {
-	ID         uuid.UUID `db:"id"`
-	TenantID   uuid.UUID `db:"tenant_id"`
-	ResourceID uuid.UUID `db:"resource_id"`
+	ID         uuid.UUID  `db:"id"`
+	TenantID   uuid.UUID  `db:"tenant_id"`
+	ResourceID uuid.UUID  `db:"resource_id"`
+	CustomerID *uuid.UUID `db:"customer_id"`
 }
 
 // ExpireHeldBookings membatalkan booking 'pending' yang masa hold-nya sudah
@@ -1737,7 +1738,7 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 		  AND hold_until <= NOW()
 		  AND payment_status <> 'awaiting_verification'
 		  AND resource_id IS NOT NULL
-		RETURNING id, tenant_id, resource_id
+		RETURNING id, tenant_id, resource_id, customer_id
 	`)
 	return out, err
 }

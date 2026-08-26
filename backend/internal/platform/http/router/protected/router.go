@@ -407,6 +407,17 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/midtrans-notifications", cfg.BillingHandler.ListTenantMidtransNotifications)
 			}
 
+			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.
+			if cfg.NotificationHandler != nil {
+				adminNotif := adminArea.Group("/notifications")
+				{
+					adminNotif.GET("", cfg.NotificationHandler.TenantList)
+					adminNotif.GET("/unread-count", cfg.NotificationHandler.TenantUnreadCount)
+					adminNotif.POST("/read-all", cfg.NotificationHandler.TenantMarkAllRead)
+					adminNotif.POST("/read", cfg.NotificationHandler.TenantMarkRead)
+				}
+			}
+
 			bookings := adminArea.Group("/bookings")
 			{
 				bookings.GET("", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.ListAll)

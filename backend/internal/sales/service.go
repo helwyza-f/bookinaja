@@ -629,6 +629,12 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		"method_code": method.Code,
 		"flow":        "direct_sale",
 	})
+	// Push staff: bukti bayar order menunggu diverifikasi.
+	if s.notifier != nil {
+		body := fmt.Sprintf("Order kirim bukti transfer Rp%.0f. Tinjau di kasir.", order.BalanceDue)
+		data := map[string]string{"type": "order.awaiting_verification", "order_id": orderID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), tenantID.String(), "", "Perlu verifikasi", body, data)
+	}
 
 	return PaymentCheckoutRes{
 		Amount:       order.BalanceDue,

@@ -28,12 +28,22 @@ import (
 )
 
 type Service struct {
-	db           *sqlx.DB
-	repo         *Repository
-	http         *http.Client
-	realtime     realtimeBroadcaster
-	custNotifier CustomerNotifier
+	db            *sqlx.DB
+	repo          *Repository
+	http          *http.Client
+	realtime      realtimeBroadcaster
+	custNotifier  CustomerNotifier
+	staffNotifier StaffNotifier
 }
+
+// StaffNotifier menyimpan+push notifikasi ke inbox tenant + token staff
+// (diimplementasi notification.Service). Best-effort, opsional.
+type StaffNotifier interface {
+	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
+}
+
+// SetStaffNotifier menyuntik notifier inbox/push staff.
+func (s *Service) SetStaffNotifier(n StaffNotifier) { s.staffNotifier = n }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
@@ -313,6 +323,19 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 
 	if info, err := s.repo.GetBookingNotificationContext(ctx, s.db, bookingID); err == nil {
 		s.emitManualPaymentRealtime("payment.awaiting_verification", info, scope, reference, method)
+		// Push ke staff: ada bukti transfer menunggu diverifikasi.
+		if s.staffNotifier != nil {
+			who := info.CustomerName
+			if who == "" {
+				who = "Customer"
+			}
+			body := fmt.Sprintf("%s kirim bukti %s Rp%.0f", who, display, float64(amount))
+			if info.ResourceName != "" {
+				body += " · " + info.ResourceName
+			}
+			data := map[string]string{"type": "payment.awaiting_verification", "booking_id": bookingID.String()}
+			go s.staffNotifier.NotifyTenantStaff(context.Background(), tenantID.String(), "", "Perlu verifikasi", body, data)
+		}
 	}
 
 	return BookingCheckoutRes{

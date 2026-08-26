@@ -25,9 +25,11 @@ import 'repositories/customer_booking_repository.dart';
 import 'repositories/customer_reservation_repository.dart';
 import 'repositories/favorites_repository.dart';
 import 'repositories/notifications_repository.dart';
+import 'repositories/admin_notifications_repository.dart';
 import 'repositories/reviews_repository.dart';
 import 'repositories/loyalty_repository.dart';
 import 'state/notifications_controller.dart';
+import 'state/admin_notifications_controller.dart';
 import 'repositories/customer_payment_repository.dart';
 import 'realtime/realtime_channels.dart';
 import 'realtime/realtime_client.dart';
@@ -59,10 +61,16 @@ void main() async {
 
   final notificationsRepo = NotificationsRepository(api);
   final notificationsController = NotificationsController(notificationsRepo);
+  final adminNotificationsRepo = AdminNotificationsRepository(api);
+  final adminNotificationsController = AdminNotificationsController(adminNotificationsRepo);
 
   // Push notification (FCM) — best-effort; gagal init tak menghentikan app.
   PushService.instance.bindApi(api);
-  PushService.instance.onMessageReceived = notificationsController.refresh;
+  PushService.instance.onMessageReceived = () {
+    // Segarkan badge kedua inbox (customer & staff) — event bisa untuk salah satu.
+    notificationsController.refresh();
+    adminNotificationsController.refresh();
+  };
   await PushService.instance.init();
 
   // Deep-link (app_links + FCM) — router terpusat ke layar.
@@ -90,9 +98,11 @@ void main() async {
       customerPaymentRepo: CustomerPaymentRepository(api),
       favoritesRepo: FavoritesRepository(api),
       notificationsRepo: notificationsRepo,
+      adminNotificationsRepo: adminNotificationsRepo,
       reviewsRepo: ReviewsRepository(api),
       loyaltyRepo: LoyaltyRepository(api),
       notificationsController: notificationsController,
+      adminNotificationsController: adminNotificationsController,
     ),
   );
 }
@@ -117,9 +127,11 @@ class BookinajaAdmin extends StatelessWidget {
   final CustomerPaymentRepository customerPaymentRepo;
   final FavoritesRepository favoritesRepo;
   final NotificationsRepository notificationsRepo;
+  final AdminNotificationsRepository adminNotificationsRepo;
   final ReviewsRepository reviewsRepo;
   final LoyaltyRepository loyaltyRepo;
   final NotificationsController notificationsController;
+  final AdminNotificationsController adminNotificationsController;
   const BookinajaAdmin({
     super.key,
     required this.authController,
@@ -141,9 +153,11 @@ class BookinajaAdmin extends StatelessWidget {
     required this.customerPaymentRepo,
     required this.favoritesRepo,
     required this.notificationsRepo,
+    required this.adminNotificationsRepo,
     required this.reviewsRepo,
     required this.loyaltyRepo,
     required this.notificationsController,
+    required this.adminNotificationsController,
   });
 
   @override
@@ -167,9 +181,11 @@ class BookinajaAdmin extends StatelessWidget {
         Provider<CustomerPaymentRepository>.value(value: customerPaymentRepo),
         Provider<FavoritesRepository>.value(value: favoritesRepo),
         Provider<NotificationsRepository>.value(value: notificationsRepo),
+        Provider<AdminNotificationsRepository>.value(value: adminNotificationsRepo),
         Provider<ReviewsRepository>.value(value: reviewsRepo),
         Provider<LoyaltyRepository>.value(value: loyaltyRepo),
         ChangeNotifierProvider.value(value: notificationsController),
+        ChangeNotifierProvider.value(value: adminNotificationsController),
         ChangeNotifierProvider.value(value: authController),
         ChangeNotifierProvider(create: (_) => DiscoveryController(discoveryRepo)),
         ChangeNotifierProvider(create: (_) => MyBookingsController(customerBookingRepo)),
@@ -229,10 +245,15 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     // Muat data awal setelah frame pertama. Booking di-skip saat mode pos_only.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.read<AuthController>().bookingEnabled) {
+      final bookingEnabled = context.read<AuthController>().bookingEnabled;
+      // Selaraskan mode dulu supaya load() dashboard tak memanggil endpoint
+      // booking di tenant pos_only (setBookingMode(true) tak memicu reload).
+      context.read<DashboardController>().setBookingMode(bookingEnabled);
+      if (bookingEnabled) {
         context.read<BookingsController>().load();
       }
       context.read<DashboardController>().load();
+      context.read<AdminNotificationsController>().refresh(); // badge lonceng staff
       PushService.instance.syncToken(); // daftarkan token FCM staff
     });
   }
@@ -240,6 +261,12 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
+    // Selaraskan mode dashboard saat owner mengubah Mode Aplikasi (tanpa mutasi
+    // provider di tengah build). setBookingMode no-op bila mode tak berubah.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<DashboardController>().setBookingMode(auth.bookingEnabled);
+    });
     final workspaceSlug = auth.workspace?.slug ?? '';
     if (workspaceSlug.isNotEmpty) {
       RealtimeClient.instance.setChannels([

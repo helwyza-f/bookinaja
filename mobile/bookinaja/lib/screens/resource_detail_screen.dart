@@ -6,6 +6,7 @@ import '../models/admin_resource.dart';
 import '../repositories/resource_admin_repository.dart';
 import '../state/resource_admin_controller.dart';
 import '../theme.dart';
+import '../utils/cdn_image.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 
@@ -155,7 +156,7 @@ class _ViewState extends State<_View> {
     } else {
       inner = ClipRRect(
         borderRadius: BorderRadius.circular(13),
-        child: Image.network(r.imageUrl, width: 72, height: 72, fit: BoxFit.cover,
+        child: Image.network(cdnImage(r.imageUrl, width: 72), width: 72, height: 72, fit: BoxFit.cover,
             errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: BK.ink3)),
       );
     }
@@ -232,7 +233,7 @@ class _ViewState extends State<_View> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(url, width: 88, height: 88, fit: BoxFit.cover,
+            child: Image.network(cdnImage(url, width: 88), width: 88, height: 88, fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
                       width: 88, height: 88,
                       color: BK.card2,
@@ -464,7 +465,7 @@ class _ViewState extends State<_View> {
   Future<void> _pickCover(BuildContext context, ResourceDetailController c, AdminResource r) async {
     final picker = ImagePicker();
     try {
-      final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1600);
+      final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1080);
       if (x == null) return;
       final t = context.mounted ? BkToast.loading(context, 'Mengunggah foto…') : null;
       final url = await c.uploadCover(x.path);
@@ -490,15 +491,15 @@ class _ViewState extends State<_View> {
     try {
       final List<String> paths;
       if (source == 'camera') {
-        final x = await picker.pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1600);
+        final x = await picker.pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1080);
         if (x == null) return;
         paths = [x.path];
       } else if (source == 'single') {
-        final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1600);
+        final x = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1080);
         if (x == null) return;
         paths = [x.path];
       } else {
-        final imgs = await picker.pickMultiImage(imageQuality: 80, maxWidth: 1600);
+        final imgs = await picker.pickMultiImage(imageQuality: 80, maxWidth: 1080);
         if (imgs.isEmpty) return;
         paths = imgs.map((e) => e.path).toList();
       }

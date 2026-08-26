@@ -25,14 +25,37 @@ class DashboardController extends ChangeNotifier {
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
+  /// Mode kasir-saja (`pos_only`) tak punya booking: dashboard ini tak dipakai
+  /// (Home merender _KasirDashboard). Bila false, load()/realtime jadi no-op
+  /// agar tak ada panggilan endpoint booking yang terbuang / bisa 404.
+  bool _bookingMode = true;
+
+  /// Selaraskan dengan Mode Aplikasi. Saat kembali ke mode booking, muat ulang;
+  /// saat pindah ke pos_only, kosongkan agar tak menyisakan data basi.
+  void setBookingMode(bool enabled) {
+    if (enabled == _bookingMode) return;
+    _bookingMode = enabled;
+    if (enabled) {
+      load();
+    } else {
+      _refreshDebounce?.cancel();
+      omzet = bookingsToday = needsAction = activeCount = 0;
+      live = const [];
+      upcoming = const [];
+      loading = false;
+      error = null;
+      notifyListeners();
+    }
+  }
+
   void _onRealtimeEvent(RealtimeEvent event) {
+    if (!_bookingMode) return;
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     if (!(type.startsWith('booking.') || type.startsWith('payment.') || type.startsWith('session.') || type.startsWith('order.') || type.startsWith('device.'))) return;
-    if (_patchLocal(event)) {
-      notifyListeners();
-      return;
-    }
+    // Patch lokal memberi update kartu instan, tapi agregat (omzet/needsAction/
+    // activeCount) tak ikut terpatch — selalu jadwalkan reload untuk rekonsiliasi.
+    if (_patchLocal(event)) notifyListeners();
     _scheduleReload();
   }
 
@@ -86,6 +109,7 @@ class DashboardController extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    if (!_bookingMode) return; // pos_only: dashboard ini tak dipakai
     loading = true;
     error = null;
     notifyListeners();

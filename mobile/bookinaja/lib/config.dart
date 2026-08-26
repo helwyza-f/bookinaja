@@ -16,6 +16,14 @@ class AppConfig {
 
   static const Duration requestTimeout = Duration(seconds: 20);
 
+  /// Host CDN aset (Cloudflare custom domain di depan R2), mis. "cdn.bookinaja.com".
+  /// Dipakai [cdnImage] untuk membatasi rewrite `/cdn-cgi/image/` hanya ke aset
+  /// kita. Kosong → helper jatuh ke penanda path `/tenants/`.
+  /// Default = custom domain R2 produksi (Cloudflare Transformations sudah
+  /// aktif untuk zona bookinaja.com → *.bookinaja.com). Kosongkan untuk
+  /// menonaktifkan transform: --dart-define=CDN_HOST=
+  static const String cdnHost = String.fromEnvironment('CDN_HOST', defaultValue: 'cdn.bookinaja.com');
+
   /// Google Sign-In — Web client ID (dari Firebase/Google Cloud). Dipakai
   /// sebagai `serverClientId` agar idToken ber-audience yang divalidasi backend
   /// (GOOGLE_CLIENT_ID_WEB). Isi lewat:

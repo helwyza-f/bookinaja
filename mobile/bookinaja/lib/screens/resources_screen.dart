@@ -7,6 +7,7 @@ import '../state/resource_admin_controller.dart';
 import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
+import '../utils/cdn_image.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import 'resource_detail_screen.dart';
@@ -280,7 +281,7 @@ class _ResourceCard extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: Image.network(item.imageUrl, width: 46, height: 46, fit: BoxFit.cover,
+      child: Image.network(cdnImage(item.imageUrl, width: 46), width: 46, height: 46, fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
                 width: 46,
                 height: 46,
