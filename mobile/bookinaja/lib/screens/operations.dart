@@ -91,11 +91,13 @@ class _OperationsScreenState extends State<OperationsScreen>
           ),
         ),
         data: (_) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          padding: EdgeInsets.fromLTRB(16, _posOnly ? 12 : 10, 16, 0),
           child: Column(
             children: [
-              _searchBar(),
-              const SizedBox(height: 12),
+              if (!_posOnly) ...[
+                _searchBar(),
+                const SizedBox(height: 12),
+              ],
               Expanded(
                 child: _LaneTabs(
                   controller: _tabController,
@@ -116,7 +118,7 @@ class _OperationsScreenState extends State<OperationsScreen>
     return TextField(
       onChanged: (v) => setState(() => _query = v),
       decoration: InputDecoration(
-        hintText: _posOnly ? 'Cari customer atau WA...' : 'Cari customer, WA, atau unit...',
+        hintText: 'Cari customer, WA, atau unit...',
         prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
         isDense: true,
         filled: true,
