@@ -1016,12 +1016,15 @@ class _KasirTxnRow extends StatelessWidget {
   const _KasirTxnRow(this.txn);
   @override
   Widget build(BuildContext context) {
-    final title = txn.customer.isNotEmpty ? txn.customer : (txn.ref.isNotEmpty ? txn.ref : 'Pesanan');
+    final customer = _cleanLabel(txn.customer);
+    final ref = _cleanLabel(txn.ref);
+    final resource = _cleanLabel(txn.resource);
+    final title = customer.isNotEmpty ? customer : (ref.isNotEmpty ? ref : 'Pesanan');
     final meta = [
-      if (txn.ref.isNotEmpty) txn.ref,
-      if (txn.resource.isNotEmpty) txn.resource,
-      if (txn.paymentMethod.isNotEmpty) _humanPaymentMethod(txn.paymentMethod),
-      if (txn.paymentStatus.isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
+      if (ref.isNotEmpty && ref != title) ref,
+      if (resource.isNotEmpty) resource,
+      if (_cleanLabel(txn.paymentMethod).isNotEmpty) _humanPaymentMethod(txn.paymentMethod),
+      if (_cleanLabel(txn.paymentStatus).isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
       if (txn.date != null) _humanClock(txn.date!),
     ].join(' · ');
     return Padding(
@@ -1188,12 +1191,15 @@ class _AttentionTxnRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = txn.ref.isNotEmpty ? txn.ref : (txn.customer.isNotEmpty ? txn.customer : 'Transaksi');
+    final customer = _cleanLabel(txn.customer);
+    final ref = _cleanLabel(txn.ref);
+    final resource = _cleanLabel(txn.resource);
+    final title = customer.isNotEmpty ? customer : (ref.isNotEmpty ? ref : 'Transaksi');
     final meta = [
-      if (txn.customer.isNotEmpty && txn.customer != title) txn.customer,
-      if (txn.resource.isNotEmpty) txn.resource,
-      if (txn.paymentMethod.isNotEmpty) txn.paymentMethod,
-      if (txn.paymentStatus.isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
+      if (customer.isNotEmpty && customer != title) customer,
+      if (resource.isNotEmpty) resource,
+      if (_cleanLabel(txn.paymentMethod).isNotEmpty) _humanPaymentMethod(txn.paymentMethod),
+      if (_cleanLabel(txn.paymentStatus).isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
       if (txn.date != null) _humanClock(txn.date!),
     ].join(' · ');
     return Row(
@@ -1235,11 +1241,11 @@ class _AttentionOrderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = order.orderNumber.isNotEmpty ? order.orderNumber : 'Bon terbuka';
+    final title = _cleanLabel(order.orderNumber).isNotEmpty ? _cleanLabel(order.orderNumber) : 'Bon terbuka';
     final meta = [
       if (order.items.isNotEmpty) '${order.items.fold<int>(0, (a, l) => a + l.quantity)} item',
-      if (order.paymentMethod.isNotEmpty) _humanPaymentMethod(order.paymentMethod),
-      if (order.paymentStatus.isNotEmpty) _humanPaymentStatus(order.paymentStatus),
+      if (_cleanLabel(order.paymentMethod).isNotEmpty) _humanPaymentMethod(order.paymentMethod),
+      if (_cleanLabel(order.paymentStatus).isNotEmpty) _humanPaymentStatus(order.paymentStatus),
       if (order.createdAt != null) _humanClock(order.createdAt!),
     ].join(' · ');
     final amount = order.balanceDue > 0 ? order.balanceDue : order.grandTotal;
@@ -1294,4 +1300,11 @@ String _humanPaymentStatus(String raw) {
 String _humanClock(DateTime d) {
   final l = d.toLocal();
   return '${l.hour.toString().padLeft(2, '0')}.${l.minute.toString().padLeft(2, '0')}';
+}
+
+String _cleanLabel(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty) return '';
+  if (s == '-' || s.toLowerCase() == 'null' || s == '—') return '';
+  return s;
 }
