@@ -733,19 +733,37 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 					ELSE 35
 				END AS priority,`
 	if posOnly {
-		orderStatusFilter = "AND COALESCE(so.status, '') IN ('paid', 'completed', 'cancelled')"
+		orderStatusFilter = "AND COALESCE(so.status, '') IN ('open', 'pending_payment', 'paid', 'completed', 'cancelled')"
 		orderPrioritySQL = `
 				CASE
+					WHEN EXISTS (
+						SELECT 1
+						FROM sales_order_payment_attempts sopa
+						WHERE sopa.sales_order_id = so.id
+						  AND sopa.verification_type = 'manual'
+						  AND sopa.status IN ('submitted', 'awaiting_verification')
+					) THEN 'Review bukti bayar'
+					WHEN COALESCE(so.status, '') = 'open' THEN 'Lengkapi order'
+					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 'Tuntaskan pembayaran'
 					WHEN COALESCE(so.status, '') = 'paid' THEN 'Siap ditutup'
 					WHEN COALESCE(so.status, '') = 'completed' THEN 'Transaksi selesai'
 					WHEN COALESCE(so.status, '') = 'cancelled' THEN 'Transaksi dibatalkan'
 					ELSE 'Review transaksi'
 				END AS action_label,
 				CASE
+					WHEN EXISTS (
+						SELECT 1
+						FROM sales_order_payment_attempts sopa
+						WHERE sopa.sales_order_id = so.id
+						  AND sopa.verification_type = 'manual'
+						  AND sopa.status IN ('submitted', 'awaiting_verification')
+					) THEN 5
+					WHEN COALESCE(so.status, '') = 'open' THEN 10
+					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 15
 					WHEN COALESCE(so.status, '') = 'paid' THEN 15
-					WHEN COALESCE(so.status, '') = 'completed' THEN 25
-					WHEN COALESCE(so.status, '') = 'cancelled' THEN 35
-					ELSE 40
+					WHEN COALESCE(so.status, '') = 'completed' THEN 30
+					WHEN COALESCE(so.status, '') = 'cancelled' THEN 40
+					ELSE 50
 				END AS priority,`
 	}
 
