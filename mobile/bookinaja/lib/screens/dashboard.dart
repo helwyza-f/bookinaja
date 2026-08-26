@@ -888,7 +888,13 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
               ]),
               error: (e) => _ErrorCard(onRetry: () => reports.refresh(ReportPeriod.today)),
               data: (b) {
-                final txns = b.transactions.where((t) => t.type == 'pos').toList();
+                final txns = b.transactions
+                    .where((t) {
+                      if (t.type != 'pos') return false;
+                      final p = t.paymentStatus.toLowerCase();
+                      return t.outstanding <= 0 && (p == 'paid' || p == 'settled');
+                    })
+                    .toList();
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (_hasAttention(b)) ...[
                     const _SectionLabel('BUTUH PERHATIAN'),
@@ -1080,17 +1086,17 @@ class _AttentionBlock extends StatelessWidget {
             ),
         ];
 
-        final pending = <Widget>[
-          for (final t in attentionTxns.take(2)) _AttentionTxnRow(t),
-          for (final o in open.take(2)) _AttentionOrderRow(o),
-        ];
-
-        if (tiles.isEmpty && pending.isEmpty) {
+        if (tiles.isEmpty) {
           return const BKCard(
             padding: EdgeInsets.all(14),
             child: Text('Tidak ada item yang perlu perhatian khusus.', style: TextStyle(fontSize: 12, color: BK.ink3)),
           );
         }
+
+        final rows = <Widget>[
+          for (final t in attentionTxns.take(2)) _AttentionTxnRow(t),
+          for (final o in open.take(2)) _AttentionOrderRow(o),
+        ];
 
         return BKCard(
           padding: const EdgeInsets.all(14),
@@ -1099,18 +1105,18 @@ class _AttentionBlock extends StatelessWidget {
             children: [
               if (tiles.isNotEmpty) ...[
                 Wrap(spacing: 10, runSpacing: 10, children: tiles),
-                if (pending.isNotEmpty) ...[
+                if (rows.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   const Divider(height: 1, color: BK.line),
                   const SizedBox(height: 10),
                 ],
               ],
-              if (pending.isNotEmpty)
+              if (rows.isNotEmpty)
                 Column(
                   children: [
-                    for (int i = 0; i < pending.length; i++) ...[
-                      pending[i],
-                      if (i < pending.length - 1) const SizedBox(height: 10),
+                    for (int i = 0; i < rows.length; i++) ...[
+                      rows[i],
+                      if (i < rows.length - 1) const SizedBox(height: 10),
                     ],
                   ],
                 ),
