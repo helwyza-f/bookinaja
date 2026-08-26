@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import '../data/sample_data.dart';
 import '../models/booking.dart';
 import '../models/report.dart';
+import '../models/pos_order.dart';
 import '../repositories/reports_repository.dart';
 import '../state/async_value.dart';
 import '../state/auth_controller.dart';
 import '../state/dashboard_controller.dart';
+import '../state/pos_controller.dart';
 import '../state/reports_controller.dart';
 import '../state/admin_notifications_controller.dart';
 import 'admin_notifications_screen.dart';
@@ -836,11 +838,13 @@ class _KasirDashboardView extends StatefulWidget {
 
 class _KasirDashboardViewState extends State<_KasirDashboardView> {
   Future<ReportBundle>? _yesterday;
+  Future<List<PosOrder>>? _openOrders;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _yesterday ??= _loadYesterday();
+    _openOrders ??= _loadOpenOrders();
   }
 
   Future<ReportBundle> _loadYesterday() async {
@@ -850,6 +854,8 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     final yesterday = today.subtract(const Duration(days: 1));
     return repo.bundle(from: yesterday, to: yesterday);
   }
+
+  Future<List<PosOrder>> _loadOpenOrders() => context.read<PosController>().fetchOpenOrders();
 
   @override
   Widget build(BuildContext context) {
@@ -905,7 +911,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
                   if (_hasAttention(b)) ...[
                     const _SectionLabel('BUTUH PERHATIAN'),
                     const SizedBox(height: 9),
-                    _AttentionBlock(bundle: b),
+                    _AttentionBlock(bundle: b, openOrders: _openOrders),
                     const SizedBox(height: 18),
                   ],
                   _SectionLabel('TRANSAKSI TERAKHIR', count: txns.length),
@@ -1010,13 +1016,13 @@ class _KasirTxnRow extends StatelessWidget {
   const _KasirTxnRow(this.txn);
   @override
   Widget build(BuildContext context) {
-    final title = txn.ref.isNotEmpty ? txn.ref : (txn.customer.isNotEmpty ? txn.customer : 'Transaksi');
+    final title = txn.customer.isNotEmpty ? txn.customer : (txn.ref.isNotEmpty ? txn.ref : 'Pesanan');
     final meta = [
-      if (txn.customer.isNotEmpty && txn.customer != title) txn.customer,
+      if (txn.ref.isNotEmpty) txn.ref,
       if (txn.resource.isNotEmpty) txn.resource,
-      if (txn.paymentMethod.isNotEmpty) txn.paymentMethod,
-      if (txn.paymentStatus.isNotEmpty) _paymentLabel(txn.paymentStatus),
-      if (txn.date != null) _clock(txn.date!),
+      if (txn.paymentMethod.isNotEmpty) _humanPaymentMethod(txn.paymentMethod),
+      if (txn.paymentStatus.isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
+      if (txn.date != null) _humanClock(txn.date!),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -1052,19 +1058,6 @@ class _KasirTxnRow extends StatelessWidget {
     );
   }
 
-  String _paymentLabel(String raw) {
-    final s = raw.toLowerCase();
-    if (s == 'paid' || s == 'settled') return 'Lunas';
-    if (s == 'unpaid' || s == 'pending') return 'Belum bayar';
-    if (s == 'partial_paid') return 'Sebagian dibayar';
-    if (s == 'awaiting_verification') return 'Menunggu verifikasi';
-    return raw;
-  }
-
-  String _clock(DateTime d) {
-    final l = d.toLocal();
-    return '${l.hour.toString().padLeft(2, '0')}.${l.minute.toString().padLeft(2, '0')}';
-  }
 }
 
 bool _hasAttention(ReportBundle b) =>
@@ -1073,57 +1066,73 @@ bool _hasAttention(ReportBundle b) =>
 
 class _AttentionBlock extends StatelessWidget {
   final ReportBundle bundle;
-  const _AttentionBlock({required this.bundle});
+  final Future<List<PosOrder>>? openOrders;
+  const _AttentionBlock({required this.bundle, required this.openOrders});
 
   @override
   Widget build(BuildContext context) {
     final attentionTxns = _attentionTxns(bundle);
-    final tiles = <Widget>[
-      if (bundle.piutang > 0)
-        _AttentionTile(
-          icon: Icons.hourglass_bottom_rounded,
-          title: 'Piutang',
-          value: 'Rp${rupiah(bundle.piutang)}',
-          hint: 'Perlu ditagih / diselesaikan',
-          color: BK.pend,
-        ),
-      if (attentionTxns.where((t) => t.outstanding <= 0).isNotEmpty)
-        _AttentionTile(
-          icon: Icons.receipt_long_rounded,
-          title: 'Belum selesai',
-          value: '${attentionTxns.length}',
-          hint: 'Transaksi belum selesai',
-          color: BK.crit,
-        ),
-    ];
-    final pending = attentionTxns.take(3).toList();
+    return FutureBuilder<List<PosOrder>>(
+      future: openOrders,
+      builder: (context, snap) {
+        final open = snap.data ?? const <PosOrder>[];
+        final tiles = <Widget>[
+          if (bundle.piutang > 0)
+            _AttentionTile(
+              icon: Icons.hourglass_bottom_rounded,
+              title: 'Piutang',
+              value: 'Rp${rupiah(bundle.piutang)}',
+              hint: 'Perlu ditagih / diselesaikan',
+              color: BK.pend,
+            ),
+          if (open.isNotEmpty)
+            _AttentionTile(
+              icon: Icons.receipt_long_rounded,
+              title: 'Bon terbuka',
+              value: '${open.length}',
+              hint: 'Perlu ditangani',
+              color: BK.crit,
+            ),
+        ];
 
-    return BKCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (tiles.isNotEmpty) ...[
-            Wrap(spacing: 10, runSpacing: 10, children: tiles),
-            if (pending.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              const Divider(height: 1, color: BK.line),
-              const SizedBox(height: 10),
-            ],
-          ],
-          if (pending.isNotEmpty)
-            Column(
-              children: [
-                for (int i = 0; i < pending.length; i++) ...[
-                  _AttentionTxnRow(pending[i]),
-                  if (i < pending.length - 1) const SizedBox(height: 10),
+        final pending = <Widget>[
+          for (final t in attentionTxns.take(2)) _AttentionTxnRow(t),
+          for (final o in open.take(2)) _AttentionOrderRow(o),
+        ];
+
+        if (tiles.isEmpty && pending.isEmpty) {
+          return const BKCard(
+            padding: EdgeInsets.all(14),
+            child: Text('Tidak ada item yang perlu perhatian khusus.', style: TextStyle(fontSize: 12, color: BK.ink3)),
+          );
+        }
+
+        return BKCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (tiles.isNotEmpty) ...[
+                Wrap(spacing: 10, runSpacing: 10, children: tiles),
+                if (pending.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  const Divider(height: 1, color: BK.line),
+                  const SizedBox(height: 10),
                 ],
               ],
-            )
-          else if (tiles.isEmpty)
-            const Text('Tidak ada item yang perlu perhatian khusus.', style: TextStyle(fontSize: 12, color: BK.ink3)),
-        ],
-      ),
+              if (pending.isNotEmpty)
+                Column(
+                  children: [
+                    for (int i = 0; i < pending.length; i++) ...[
+                      pending[i],
+                      if (i < pending.length - 1) const SizedBox(height: 10),
+                    ],
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -1184,8 +1193,8 @@ class _AttentionTxnRow extends StatelessWidget {
       if (txn.customer.isNotEmpty && txn.customer != title) txn.customer,
       if (txn.resource.isNotEmpty) txn.resource,
       if (txn.paymentMethod.isNotEmpty) txn.paymentMethod,
-      if (txn.paymentStatus.isNotEmpty) _paymentLabel(txn.paymentStatus),
-      if (txn.date != null) _clock(txn.date!),
+      if (txn.paymentStatus.isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
+      if (txn.date != null) _humanClock(txn.date!),
     ].join(' · ');
     return Row(
       children: [
@@ -1218,17 +1227,71 @@ class _AttentionTxnRow extends StatelessWidget {
     );
   }
 
-  String _paymentLabel(String raw) {
-    final s = raw.toLowerCase();
-    if (s == 'paid' || s == 'settled') return 'Lunas';
-    if (s == 'unpaid' || s == 'pending') return 'Belum bayar';
-    if (s == 'partial_paid') return 'Sebagian dibayar';
-    if (s == 'awaiting_verification') return 'Menunggu verifikasi';
-    return raw;
-  }
+}
 
-  String _clock(DateTime d) {
-    final l = d.toLocal();
-    return '${l.hour.toString().padLeft(2, '0')}.${l.minute.toString().padLeft(2, '0')}';
+class _AttentionOrderRow extends StatelessWidget {
+  final PosOrder order;
+  const _AttentionOrderRow(this.order);
+
+  @override
+  Widget build(BuildContext context) {
+    final title = order.orderNumber.isNotEmpty ? order.orderNumber : 'Bon terbuka';
+    final meta = [
+      if (order.items.isNotEmpty) '${order.items.fold<int>(0, (a, l) => a + l.quantity)} item',
+      if (order.paymentMethod.isNotEmpty) _humanPaymentMethod(order.paymentMethod),
+      if (order.paymentStatus.isNotEmpty) _humanPaymentStatus(order.paymentStatus),
+      if (order.createdAt != null) _humanClock(order.createdAt!),
+    ].join(' · ');
+    final amount = order.balanceDue > 0 ? order.balanceDue : order.grandTotal;
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+          child: const Icon(Icons.receipt_long_rounded, color: BK.crit, size: 18),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700, color: BK.ink)),
+            if (meta.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 10),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('Rp${rupiah(amount)}', style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800, color: BK.ink)),
+          const SizedBox(height: 2),
+          const Text('Bon terbuka', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.crit)),
+        ]),
+      ],
+    );
   }
+}
+
+String _humanPaymentMethod(String raw) {
+  final s = raw.toLowerCase();
+  if (s == 'cash') return 'Tunai';
+  if (s.contains('qris')) return 'QRIS';
+  if (s.contains('transfer') || s.contains('bank')) return 'Transfer';
+  return raw;
+}
+
+String _humanPaymentStatus(String raw) {
+  final s = raw.toLowerCase();
+  if (s == 'paid' || s == 'settled') return 'Lunas';
+  if (s == 'unpaid' || s == 'pending' || s == 'pending_payment') return 'Belum bayar';
+  if (s == 'partial_paid') return 'DP';
+  if (s == 'awaiting_verification') return 'Menunggu verifikasi';
+  if (s == 'cancelled') return 'Dibatalkan';
+  return raw;
+}
+
+String _humanClock(DateTime d) {
+  final l = d.toLocal();
+  return '${l.hour.toString().padLeft(2, '0')}.${l.minute.toString().padLeft(2, '0')}';
 }
