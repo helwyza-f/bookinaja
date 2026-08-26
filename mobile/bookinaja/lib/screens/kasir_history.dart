@@ -38,9 +38,10 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
 
   ({String label, Color color}) _payBadge(PosOrder o) {
     final s = o.paymentStatus.toLowerCase();
-    if (s == 'settled' || s == 'paid') return (label: 'Lunas', color: Colors.green);
-    if (s.contains('await') || s.contains('verif')) return (label: 'Verifikasi', color: BK.accent);
+    if (s == 'settled' || s == 'paid') return (label: 'Lunas', color: BK.live);
+    if (s.contains('await') || s.contains('verif')) return (label: 'Verifikasi', color: BK.pend);
     if (s == 'rejected') return (label: 'Ditolak', color: BK.crit);
+    if (s == 'partial_paid') return (label: 'DP', color: BK.accent);
     return (label: o.paymentStatus.isEmpty ? 'Belum bayar' : o.paymentStatus, color: BK.ink3);
   }
 
@@ -52,9 +53,21 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text(
-          'Riwayat Kasir',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink),
+        titleSpacing: 16,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Text(
+              'Riwayat Kasir',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Transaksi final yang sudah lewat',
+              style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500),
+            ),
+          ],
         ),
       ),
       body: FutureBuilder<List<PosOrder>>(
@@ -91,9 +104,9 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
           return RefreshIndicator(
             onRefresh: () async => _reload(),
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
               itemCount: orders.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (_, i) {
                 final o = orders[i];
                 final badge = _payBadge(o);
@@ -142,6 +155,8 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
                                   Expanded(
                                     child: Text(
                                       o.orderNumber,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 13.8,
@@ -149,24 +164,8 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
                                       ),
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: badge.color.withValues(alpha: .12),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      badge.label,
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: badge.color,
-                                      ),
-                                    ),
-                                  ),
+                                  const SizedBox(width: 8),
+                                  _badge(badge.label, badge.color),
                                 ],
                               ),
                               const SizedBox(height: 4),
@@ -178,13 +177,28 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              Text(
-                                'Rp${rupiah(o.grandTotal)}',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                  color: BK.ink,
-                                ),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Rp${rupiah(o.grandTotal)}',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      color: BK.ink,
+                                    ),
+                                  ),
+                                  if (o.balanceDue > 0) ...[
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Sisa Rp${rupiah(o.balanceDue)}',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: BK.crit,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ],
                           ),
@@ -199,6 +213,24 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _badge(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
       ),
     );
   }
