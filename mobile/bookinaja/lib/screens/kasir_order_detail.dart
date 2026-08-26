@@ -110,117 +110,184 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Widget _content(PosOrder order) {
     final items = _mergedItems(order.items);
-          return ListView(
-            padding: const EdgeInsets.all(16),
+    final hasBalance = order.balanceDue > 0;
+    final payChip = _smallChip(
+      label: _payLabel(order.paymentStatus),
+      color: _paymentColor(order.paymentStatus),
+      icon: _paymentIcon(order.paymentStatus),
+    );
+    final statusChip = _smallChip(
+      label: _statusLabel(order.status),
+      color: _statusColor(order.status),
+      icon: _statusIcon(order.status),
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                BK.accent.withValues(alpha: .12),
+                BK.card,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: BK.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      order.orderNumber,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Detail transaksi',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: BK.ink3),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          order.orderNumber,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _time(order.createdAt),
+                          style: const TextStyle(fontSize: 12.5, color: BK.ink3),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _time(order.createdAt),
-                      style: const TextStyle(fontSize: 12, color: BK.ink3),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: BK.accent.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    const SizedBox(height: 14),
-                    _infoRow('Status', _statusLabel(order.status)),
-                    _infoRow('Pembayaran', _payLabel(order.paymentStatus)),
-                    _infoRow('Metode', _methodLabel(order.paymentMethod)),
-                    _infoRow('Total', 'Rp${rupiah(order.grandTotal)}', bold: true),
-                    if (order.paidAmount > 0)
-                      _infoRow('Dibayar', 'Rp${rupiah(order.paidAmount)}', valueColor: BK.live),
-                    if (order.balanceDue > 0)
-                      _infoRow('Sisa tagihan', 'Rp${rupiah(order.balanceDue)}', bold: true, valueColor: BK.crit),
-                  ],
-                ),
+                    child: const Icon(Icons.receipt_long_rounded, color: BK.accent, size: 26),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
-              if (order.isPrepaidSettled && _isOpen) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: BK.liveSoft,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: BK.live.withValues(alpha: .3)),
-                  ),
-                  child: Row(children: [
-                    const Icon(Icons.verified_rounded, color: BK.live, size: 20),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'Sudah dibayar — bon masih terbuka. Tambah item lalu Tutup bon di akhir.',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2),
-                      ),
-                    ),
-                  ]),
-                ),
-                const SizedBox(height: 14),
-              ],
-              ..._proofSection(order),
-              const Text(
-                'Item transaksi',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: BK.ink),
-              ),
-              const SizedBox(height: 10),
-              if (items.isEmpty)
-                const StateView(
-                  mascot: MascotPose.empty,
-                  icon: Icons.shopping_bag_outlined,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [statusChip, payChip, _smallChip(
+                  label: _methodLabel(order.paymentMethod),
                   color: BK.ink3,
-                  title: 'Item belum tersedia',
-                  hint: 'Detail item belum dikirim dari server.',
-                )
-              else
-                ...items.map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: BK.card,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: BK.line),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.name,
-                                  style: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800, color: BK.ink),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${item.quantity} x Rp${rupiah(item.unitPrice)}',
-                                  style: const TextStyle(fontSize: 12, color: BK.ink3),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            'Rp${rupiah(item.subtotal)}',
-                            style: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w900, color: BK.ink),
-                          ),
-                        ],
-                      ),
+                  icon: Icons.payments_rounded,
+                )],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _summaryStat(
+                      label: 'Total',
+                      value: 'Rp${rupiah(order.grandTotal)}',
+                      accent: BK.ink,
                     ),
                   ),
-                ),
-              ..._timelineSection(order),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _summaryStat(
+                      label: 'Dibayar',
+                      value: 'Rp${rupiah(order.paidAmount)}',
+                      accent: BK.live,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _summaryStat(
+                      label: hasBalance ? 'Sisa tagihan' : 'Selesai',
+                      value: hasBalance ? 'Rp${rupiah(order.balanceDue)}' : 'Lunas',
+                      accent: hasBalance ? BK.crit : BK.live,
+                    ),
+                  ),
+                ],
+              ),
             ],
-          );
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (order.isPrepaidSettled && _isOpen) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: BK.liveSoft,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: BK.live.withValues(alpha: .25)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(Icons.verified_rounded, color: BK.live, size: 20),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Pembayaran sudah masuk, tapi bon masih terbuka untuk tambah item. Tutup bon setelah selesai.',
+                    style: TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700, color: BK.ink2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (order.attempts.any((a) => a.hasProof)) ...[
+          ..._proofSection(order),
+          const SizedBox(height: 10),
+        ],
+        _sectionHeader(
+          'Item transaksi',
+          subtitle: items.isEmpty ? 'Belum ada item yang bisa ditampilkan' : '${items.length} item unik',
+        ),
+        const SizedBox(height: 10),
+        if (items.isEmpty)
+          const StateView(
+            mascot: MascotPose.empty,
+            icon: Icons.shopping_bag_outlined,
+            color: BK.ink3,
+            title: 'Item belum tersedia',
+            hint: 'Detail item belum dikirim dari server.',
+          )
+        else
+          Container(
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: BK.line),
+            ),
+            child: Column(
+              children: [
+                for (int i = 0; i < items.length; i++) ...[
+                  _itemRow(items[i], last: i == items.length - 1),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 18),
+        _sectionHeader(
+          'Riwayat',
+          subtitle: 'Jejak status dan aktivitas pesanan',
+          trailing: _timelineCount(order),
+        ),
+        const SizedBox(height: 10),
+        ..._timelineSection(order),
+      ],
+    );
   }
 
   // ---------------- Riwayat / timeline ----------------
@@ -610,11 +677,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final proofs = order.attempts.where((a) => a.hasProof).toList();
     if (proofs.isEmpty) return const [];
     return [
-      const Text('Bukti pembayaran',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: BK.ink)),
+      _sectionHeader('Bukti pembayaran', subtitle: 'Tampilan hanya untuk transaksi yang punya lampiran'),
       const SizedBox(height: 10),
       for (final a in proofs) Padding(padding: const EdgeInsets.only(bottom: 10), child: _proofCard(a)),
-      const SizedBox(height: 4),
     ];
   }
 
@@ -629,32 +694,42 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Expanded(
-              child: Text(a.methodLabel,
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
-            ),
-            const SizedBox(width: 8),
-            _statusPill(a.status),
-          ]),
-          if (a.amount > 0) ...[
-            const SizedBox(height: 3),
-            Text('Rp${rupiah(a.amount)}', style: const TextStyle(fontSize: 12, color: BK.ink3)),
-          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  a.methodLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _statusPill(a.status),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              if (a.amount > 0)
+                Text('Rp${rupiah(a.amount)}', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+              const Spacer(),
+              Text(_time(a.createdAt), style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+            ],
+          ),
           const SizedBox(height: 10),
           GestureDetector(
             onTap: () => _viewProof(a.proofUrl),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: SizedBox(
-                height: 190,
+                height: 170,
                 width: double.infinity,
                 child: Image.network(
                   a.proofUrl,
                   fit: BoxFit.cover,
                   loadingBuilder: (ctx, child, progress) =>
-                      progress == null ? child : const BKSkeleton(width: double.infinity, height: 190, radius: 12),
+                      progress == null ? child : const BKSkeleton(width: double.infinity, height: 170, radius: 12),
                   errorBuilder: (ctx, _, _) => Container(
                     color: BK.card2,
                     alignment: Alignment.center,
@@ -776,24 +851,195 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return m;
   }
 
-  Widget _infoRow(String label, String value, {bool bold = false, Color? valueColor}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+  Widget _sectionHeader(String title, {String? subtitle, Widget? trailing}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: BK.ink)),
+              ..._subtitleWidgets(subtitle),
+            ],
+          ),
+        ),
+        ..._trailingWidgets(trailing),
+      ],
+    );
+  }
+
+  List<Widget> _subtitleWidgets(String? subtitle) {
+    if (subtitle == null) return const [];
+    return [
+      const SizedBox(height: 2),
+      Text(subtitle, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+    ];
+  }
+
+  List<Widget> _trailingWidgets(Widget? trailing) {
+    if (trailing == null) return const [];
+    return [trailing];
+  }
+
+  Widget _timelineCount(PosOrder order) {
+    final count = _buildTimeline(order).length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(999)),
+      child: Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.ink3)),
+    );
+  }
+
+  Widget _smallChip({required String label, required Color color, required IconData icon}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: .18)),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
-          const Spacer(),
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w800, color: color)),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryStat({required String label, required String value, required Color accent}) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withValues(alpha: .16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: BK.ink3)),
+          const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 12.8,
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-              color: valueColor ?? BK.ink,
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13.2, fontWeight: FontWeight.w900, color: accent),
           ),
         ],
       ),
     );
+  }
+
+  Widget _itemRow(PosOrderLine item, {required bool last}) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: BK.card2,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.local_mall_rounded, size: 18, color: BK.ink3),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: const TextStyle(fontSize: 13.8, fontWeight: FontWeight.w800, color: BK.ink),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${item.quantity} × Rp${rupiah(item.unitPrice)}',
+                      style: const TextStyle(fontSize: 12, color: BK.ink3),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Rp${rupiah(item.subtotal)}',
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: BK.ink),
+              ),
+            ],
+          ),
+        ),
+        if (!last) const Divider(height: 1, thickness: 1, color: BK.line),
+      ],
+    );
+  }
+
+  Color _statusColor(String s) {
+    switch (s.toLowerCase()) {
+      case 'open':
+      case 'pending_payment':
+        return BK.pend;
+      case 'paid':
+      case 'completed':
+        return BK.live;
+      case 'cancelled':
+        return BK.crit;
+      default:
+        return BK.ink3;
+    }
+  }
+
+  IconData _statusIcon(String s) {
+    switch (s.toLowerCase()) {
+      case 'open':
+        return Icons.schedule_rounded;
+      case 'pending_payment':
+        return Icons.hourglass_bottom_rounded;
+      case 'paid':
+      case 'completed':
+        return Icons.verified_rounded;
+      case 'cancelled':
+        return Icons.block_rounded;
+      default:
+        return Icons.info_outline_rounded;
+    }
+  }
+
+  Color _paymentColor(String s) {
+    switch (s.toLowerCase()) {
+      case 'settled':
+      case 'paid':
+        return BK.live;
+      case 'partial_paid':
+        return BK.pend;
+      case 'failed':
+      case 'cancelled':
+        return BK.crit;
+      default:
+        return BK.ink3;
+    }
+  }
+
+  IconData _paymentIcon(String s) {
+    switch (s.toLowerCase()) {
+      case 'settled':
+      case 'paid':
+        return Icons.payments_rounded;
+      case 'partial_paid':
+        return Icons.price_change_rounded;
+      case 'failed':
+      case 'cancelled':
+        return Icons.error_outline_rounded;
+      default:
+        return Icons.receipt_long_rounded;
+    }
   }
 }
 
