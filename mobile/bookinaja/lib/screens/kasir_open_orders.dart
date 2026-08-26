@@ -73,8 +73,16 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Pesanan',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+        titleSpacing: 16,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Text('Pesanan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+            SizedBox(height: 2),
+            Text('Bon berjalan yang masih terbuka', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),
+          ],
+        ),
         actions: [
           TextButton.icon(
             onPressed: () => Navigator.of(context).push(
@@ -84,7 +92,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
             icon: const Icon(Icons.history_rounded, size: 18),
             label: const Text('Riwayat', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 10),
         ],
       ),
       body: FutureBuilder<List<PosOrder>>(
@@ -121,9 +129,9 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
             color: BK.accent,
             onRefresh: () async => _reload(),
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               itemCount: orders.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (_, i) => _OpenOrderCard(order: orders[i], time: _time, onChanged: _reload),
             ),
           );
@@ -143,7 +151,7 @@ class _OpenOrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final itemCount = order.items.fold<int>(0, (a, l) => a + l.quantity);
     return InkWell(
-      borderRadius: BorderRadius.circular(BK.radius),
+      borderRadius: BorderRadius.circular(20),
       onTap: () async {
         await Navigator.of(context).push(
           adaptiveRoute(KasirOrderDetailScreen(orderId: order.id)),
@@ -151,32 +159,75 @@ class _OpenOrderCard extends StatelessWidget {
         onChanged(); // segarkan daftar setelah aksi di detail
       },
       child: BKCard(
-        child: Row(children: [
-          Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.receipt_long_rounded, color: BK.pend, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(order.orderNumber,
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink)),
-              const SizedBox(height: 3),
-              Text('${itemCount > 0 ? '$itemCount item · ' : ''}${time(order.createdAt)}',
-                  style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('Rp${rupiah(order.grandTotal)}',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: BK.ink)),
-            const SizedBox(height: 3),
-            order.isPrepaidSettled ? Pill.live('Lunas · terbuka') : Pill.pend('Terbuka'),
-          ]),
-        ]),
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: BK.pendSoft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.receipt_long_rounded, color: BK.pend, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          order.orderNumber,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _statusChip(order.isPrepaidSettled ? 'Lunas' : 'Terbuka', order.isPrepaidSettled ? BK.live : BK.pend),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${itemCount > 0 ? '$itemCount item · ' : ''}${time(order.createdAt)}',
+                    style: const TextStyle(fontSize: 11.5, color: BK.ink3),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Text(
+                        'Rp${rupiah(order.grandTotal)}',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BK.ink),
+                      ),
+                      if (order.balanceDue > 0) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          'Sisa Rp${rupiah(order.balanceDue)}',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.crit),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _statusChip(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
+      child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
     );
   }
 }
