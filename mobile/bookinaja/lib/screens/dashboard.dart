@@ -357,24 +357,6 @@ class _Header extends StatelessWidget {
         ],
         const SizedBox(width: 6),
         const _NotifBell(),
-        const SizedBox(width: 8),
-        PopupMenuButton<String>(
-          onSelected: (v) {
-            if (v == 'logout') context.read<AuthController>().logout();
-            if (v == 'switch') context.read<AuthController>().switchWorkspace();
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'switch', child: Text('Ganti workspace')),
-            PopupMenuItem(value: 'logout', child: Text('Keluar')),
-          ],
-          child: Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14)),
-            child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A', style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w800, fontSize: 18)),
-          ),
-        ),
       ],
     );
   }
