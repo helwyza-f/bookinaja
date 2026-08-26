@@ -828,8 +828,29 @@ class _KasirDashboard extends StatelessWidget {
   }
 }
 
-class _KasirDashboardView extends StatelessWidget {
+class _KasirDashboardView extends StatefulWidget {
   const _KasirDashboardView();
+  @override
+  State<_KasirDashboardView> createState() => _KasirDashboardViewState();
+}
+
+class _KasirDashboardViewState extends State<_KasirDashboardView> {
+  Future<ReportBundle>? _yesterday;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _yesterday ??= _loadYesterday();
+  }
+
+  Future<ReportBundle> _loadYesterday() async {
+    final repo = context.read<ReportsRepository>();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    return repo.bundle(from: yesterday, to: yesterday);
+  }
+
   @override
   Widget build(BuildContext context) {
     final reports = context.watch<ReportsController>();
@@ -861,7 +882,7 @@ class _KasirDashboardView extends StatelessWidget {
           children: [
             const _Header(),
             const SizedBox(height: 14),
-            _KasirHero(state: state),
+            _KasirHero(state: state, yesterday: _yesterday),
             const SizedBox(height: 16),
             if (quick.isNotEmpty) ...[
               const _SectionLabel('AKSI CEPAT'),
@@ -881,6 +902,12 @@ class _KasirDashboardView extends StatelessWidget {
               data: (b) {
                 final txns = b.transactions.where((t) => t.type == 'pos').toList();
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_hasAttention(b)) ...[
+                    const _SectionLabel('BUTUH PERHATIAN'),
+                    const SizedBox(height: 9),
+                    _AttentionBlock(bundle: b),
+                    const SizedBox(height: 18),
+                  ],
                   _SectionLabel('TRANSAKSI TERAKHIR', count: txns.length),
                   const SizedBox(height: 9),
                   if (txns.isEmpty)
@@ -907,7 +934,8 @@ class _KasirDashboardView extends StatelessWidget {
 
 class _KasirHero extends StatelessWidget {
   final AsyncValue<ReportBundle> state;
-  const _KasirHero({required this.state});
+  final Future<ReportBundle>? yesterday;
+  const _KasirHero({required this.state, required this.yesterday});
   @override
   Widget build(BuildContext context) {
     final b = state.data;
@@ -930,6 +958,29 @@ class _KasirHero extends StatelessWidget {
                 const _Pulse(child: _SkelBox(width: 150, height: 26, color: Colors.white24))
               else
                 Text('Rp${rupiah(b.omzet)}', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.05)),
+              const SizedBox(height: 6),
+              if (!ready)
+                const _Pulse(child: _SkelBox(width: 120, height: 11, color: Colors.white24))
+              else
+                FutureBuilder<ReportBundle>(
+                  future: yesterday,
+                  builder: (context, snap) {
+                    if (snap.connectionState != ConnectionState.done) {
+                      return const _Pulse(child: _SkelBox(width: 120, height: 11, color: Colors.white24));
+                    }
+                    final y = snap.data;
+                    if (y == null) return const SizedBox.shrink();
+                    final diff = b.omzet - y.omzet;
+                    final pct = y.omzet <= 0 ? 0 : ((diff / y.omzet) * 100).round();
+                    final prefix = diff >= 0 ? '+' : '-';
+                    final trend = diff == 0 ? 'Sama dengan kemarin' : '$prefix${'Rp${rupiah(diff.abs())}'} vs kemarin';
+                    final pctText = y.omzet <= 0 ? '' : ' ($prefix$pct%)';
+                    return Text(
+                      '$trend$pctText',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600),
+                    );
+                  },
+                ),
             ]),
           ),
           const SizedBox(width: 12),
@@ -960,26 +1011,220 @@ class _KasirTxnRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = txn.ref.isNotEmpty ? txn.ref : (txn.customer.isNotEmpty ? txn.customer : 'Transaksi');
-    final sub = [
+    final meta = [
+      if (txn.customer.isNotEmpty && txn.customer != title) txn.customer,
+      if (txn.resource.isNotEmpty) txn.resource,
       if (txn.paymentMethod.isNotEmpty) txn.paymentMethod,
+      if (txn.paymentStatus.isNotEmpty) _paymentLabel(txn.paymentStatus),
       if (txn.date != null) _clock(txn.date!),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
-      child: Row(children: [
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+            child: const Icon(Icons.receipt_long_outlined, color: BK.accent, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp${rupiah(txn.total)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+            if (txn.outstanding > 0) ...[
+              const SizedBox(height: 2),
+              Text('Sisa Rp${rupiah(txn.outstanding)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.crit)),
+            ],
+          ]),
+        ],
+      ),
+    );
+  }
+
+  String _paymentLabel(String raw) {
+    final s = raw.toLowerCase();
+    if (s == 'paid' || s == 'settled') return 'Lunas';
+    if (s == 'unpaid' || s == 'pending') return 'Belum bayar';
+    if (s == 'partial_paid') return 'Sebagian dibayar';
+    if (s == 'awaiting_verification') return 'Menunggu verifikasi';
+    return raw;
+  }
+
+  String _clock(DateTime d) {
+    final l = d.toLocal();
+    return '${l.hour.toString().padLeft(2, '0')}.${l.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+bool _hasAttention(ReportBundle b) =>
+    b.piutang > 0 ||
+    _attentionTxns(b).isNotEmpty;
+
+class _AttentionBlock extends StatelessWidget {
+  final ReportBundle bundle;
+  const _AttentionBlock({required this.bundle});
+
+  @override
+  Widget build(BuildContext context) {
+    final attentionTxns = _attentionTxns(bundle);
+    final tiles = <Widget>[
+      if (bundle.piutang > 0)
+        _AttentionTile(
+          icon: Icons.hourglass_bottom_rounded,
+          title: 'Piutang',
+          value: 'Rp${rupiah(bundle.piutang)}',
+          hint: 'Perlu ditagih / diselesaikan',
+          color: BK.pend,
+        ),
+      if (attentionTxns.where((t) => t.outstanding <= 0).isNotEmpty)
+        _AttentionTile(
+          icon: Icons.receipt_long_rounded,
+          title: 'Belum selesai',
+          value: '${attentionTxns.length}',
+          hint: 'Transaksi belum selesai',
+          color: BK.crit,
+        ),
+    ];
+    final pending = attentionTxns.take(3).toList();
+
+    return BKCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (tiles.isNotEmpty) ...[
+            Wrap(spacing: 10, runSpacing: 10, children: tiles),
+            if (pending.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Divider(height: 1, color: BK.line),
+              const SizedBox(height: 10),
+            ],
+          ],
+          if (pending.isNotEmpty)
+            Column(
+              children: [
+                for (int i = 0; i < pending.length; i++) ...[
+                  _AttentionTxnRow(pending[i]),
+                  if (i < pending.length - 1) const SizedBox(height: 10),
+                ],
+              ],
+            )
+          else if (tiles.isEmpty)
+            const Text('Tidak ada item yang perlu perhatian khusus.', style: TextStyle(fontSize: 12, color: BK.ink3)),
+        ],
+      ),
+    );
+  }
+}
+
+List<TxnRow> _attentionTxns(ReportBundle b) => b.transactions
+    .where((t) => t.outstanding > 0 || (t.paymentStatus.isNotEmpty && t.paymentStatus != 'paid' && t.paymentStatus != 'settled'))
+    .toList();
+
+class _AttentionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+  final String hint;
+  final Color color;
+
+  const _AttentionTile({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.hint,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 150),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: color.withValues(alpha: .08), borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+              const SizedBox(height: 1),
+              Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+              const SizedBox(height: 1),
+              Text(hint, style: const TextStyle(fontSize: 10.5, color: BK.ink3)),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AttentionTxnRow extends StatelessWidget {
+  final TxnRow txn;
+  const _AttentionTxnRow(this.txn);
+
+  @override
+  Widget build(BuildContext context) {
+    final title = txn.ref.isNotEmpty ? txn.ref : (txn.customer.isNotEmpty ? txn.customer : 'Transaksi');
+    final meta = [
+      if (txn.customer.isNotEmpty && txn.customer != title) txn.customer,
+      if (txn.resource.isNotEmpty) txn.resource,
+      if (txn.paymentMethod.isNotEmpty) txn.paymentMethod,
+      if (txn.paymentStatus.isNotEmpty) _paymentLabel(txn.paymentStatus),
+      if (txn.date != null) _clock(txn.date!),
+    ].join(' · ');
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+          child: const Icon(Icons.error_outline_rounded, color: BK.pend, size: 18),
+        ),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
-            if (sub.isNotEmpty) ...[
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700, color: BK.ink)),
+            if (meta.isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: BK.ink3)),
             ],
           ]),
         ),
-        const SizedBox(width: 8),
-        Text('Rp${rupiah(txn.total)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
-      ]),
+        const SizedBox(width: 10),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('Rp${rupiah(txn.total)}', style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800, color: BK.ink)),
+          if (txn.outstanding > 0) ...[
+            const SizedBox(height: 2),
+            Text('Sisa Rp${rupiah(txn.outstanding)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.crit)),
+          ],
+        ]),
+      ],
     );
+  }
+
+  String _paymentLabel(String raw) {
+    final s = raw.toLowerCase();
+    if (s == 'paid' || s == 'settled') return 'Lunas';
+    if (s == 'unpaid' || s == 'pending') return 'Belum bayar';
+    if (s == 'partial_paid') return 'Sebagian dibayar';
+    if (s == 'awaiting_verification') return 'Menunggu verifikasi';
+    return raw;
   }
 
   String _clock(DateTime d) {
