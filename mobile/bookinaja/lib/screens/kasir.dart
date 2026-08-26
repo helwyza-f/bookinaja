@@ -339,10 +339,10 @@ class _MenuCard extends StatelessWidget {
                           cdnImage(m.imageUrl, width: 320),
                           fit: BoxFit.cover,
                           loadingBuilder: (ctx, child, progress) =>
-                              progress == null ? child : const _MenuThumbPlaceholder(loading: true),
-                          errorBuilder: (ctx, _, _) => const _MenuThumbPlaceholder(),
+                              progress == null ? child : _MenuThumbPlaceholder(loading: true, label: m.name),
+                          errorBuilder: (ctx, _, _) => _MenuThumbPlaceholder(label: m.name),
                         )
-                      : const _MenuThumbPlaceholder(),
+                      : _MenuThumbPlaceholder(label: m.name),
                 ),
               ),
               Positioned(
@@ -461,24 +461,51 @@ class _MenuCard extends StatelessWidget {
           height: 30,
           decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(9)),
           child: Icon(i, color: Colors.white, size: 16),
-        ),
-      );
+      ),
+    );
 }
 
 class _MenuThumbPlaceholder extends StatelessWidget {
   final bool loading;
-  const _MenuThumbPlaceholder({this.loading = false});
+  final String label;
+  const _MenuThumbPlaceholder({this.loading = false, this.label = ''});
 
   @override
   Widget build(BuildContext context) {
+    final initials = _placeholderInitials(label);
     return Container(
       decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFFBE2B0), Color(0xFFF0C268)])),
       child: Center(
         child: loading
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70))
-            : const Icon(Icons.restaurant, color: Colors.white70, size: 22),
+            : Text(
+                initials,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                ),
+              ),
       ),
     );
+  }
+
+  String _placeholderInitials(String name) {
+    final words = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return 'M';
+    if (words.length == 1) {
+      final word = words.first;
+      if (word.length <= 2) return word.toUpperCase();
+      return word.substring(0, 2).toUpperCase();
+    }
+    final first = words.first[0];
+    final second = words[1][0];
+    return (first + second).toUpperCase();
   }
 }
 
