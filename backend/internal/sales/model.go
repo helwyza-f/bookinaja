@@ -233,6 +233,7 @@ type POSActionFeedItem struct {
 	Kind          string     `db:"kind" json:"kind"`
 	ID            uuid.UUID  `db:"id" json:"id"`
 	TenantID      uuid.UUID  `db:"tenant_id" json:"tenant_id"`
+	OrderNumber   string     `db:"order_number" json:"order_number"`
 	ResourceID    *uuid.UUID `db:"resource_id" json:"resource_id,omitempty"`
 	ResourceName  string     `db:"resource_name" json:"resource_name"`
 	CustomerID    *uuid.UUID `db:"customer_id" json:"customer_id,omitempty"`
@@ -244,6 +245,8 @@ type POSActionFeedItem struct {
 	Priority      int        `db:"priority" json:"priority"`
 	ScheduledAt   *time.Time `db:"scheduled_at" json:"scheduled_at,omitempty"`
 	EndTime       *time.Time `db:"end_time" json:"end_time,omitempty"`
+	CreatedAt     time.Time  `db:"created_at" json:"created_at"`
+	CompletedAt   *time.Time `db:"completed_at" json:"completed_at,omitempty"`
 	Total         float64    `db:"total" json:"total"`
 	BalanceDue    float64    `db:"balance_due" json:"balance_due"`
 	OperatingMode string     `db:"operating_mode" json:"operating_mode"`

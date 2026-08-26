@@ -181,8 +181,10 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
     if (it.requiresVerification) return const _StatusMeta('Menunggu verifikasi', BK.pend);
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return const _StatusMeta('Menunggu bayar', BK.pend);
-    if (s == 'paid') return const _StatusMeta('Siap ditutup', BK.live);
-    return const _StatusMeta('Order langsung', BK.accent);
+    if (s == 'paid') return const _StatusMeta('Lunas', Color(0xFF1D4ED8));
+    if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58));
+    if (s == 'cancelled') return const _StatusMeta('Dibatalkan', BK.crit);
+    return const _StatusMeta('Transaksi', BK.accent);
   }
 
   if (it.requiresVerification) return const _StatusMeta('Menunggu verifikasi', BK.pend);
@@ -215,8 +217,10 @@ String _conditionLabel(PosActionItem it, DateTime now) {
     if (it.requiresVerification) return 'Review admin';
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return 'Tunggu pembayaran';
-    if (s == 'paid') return 'Siap ditutup';
-    return 'Order langsung';
+    if (s == 'paid') return 'Menunggu tutup';
+    if (s == 'completed') return 'Sudah selesai';
+    if (s == 'cancelled') return 'Transaksi batal';
+    return 'Transaksi';
   }
   if (it.isActiveBooking && it.endTime != null) {
     final r = it.remainingMinutes(now);
@@ -240,6 +244,8 @@ String _shortAction(PosActionItem it, DateTime now) {
   if (it.isSalesOrder) {
     final s = it.status.toLowerCase();
     if (s == 'paid') return 'Tutup';
+    if (s == 'completed') return 'Lihat';
+    if (s == 'cancelled') return 'Arsip';
     if (s == 'pending_payment') return 'Tuntaskan';
     return 'Lengkapi';
   }
@@ -483,6 +489,8 @@ class _PosActionCard extends StatelessWidget {
     final unit = item.resourceName.isNotEmpty
         ? item.resourceName
         : (isSales ? 'Kasir' : 'Unit');
+    final orderNumber = item.orderNumber.isNotEmpty ? item.orderNumber : item.id;
+    final timestamp = _transactionTimestamp(item, now);
 
     return InkWell(
       onTap: onTap,
@@ -543,6 +551,30 @@ class _PosActionCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (isSales) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '#$orderNumber',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: BK.ink2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          timestamp,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: BK.ink3,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -672,4 +704,10 @@ Color _soft(Color c) {
   if (c == BK.crit) return BK.critSoft;
   if (c == BK.accent) return BK.accentSoft;
   return BK.card2;
+}
+
+String _transactionTimestamp(PosActionItem item, DateTime now) {
+  final ts = item.completedAt ?? item.createdAt ?? item.scheduledAt ?? now;
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(ts.day)}/${two(ts.month)}/${ts.year} ${two(ts.hour)}:${two(ts.minute)}';
 }

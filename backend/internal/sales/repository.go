@@ -751,12 +751,13 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 
 	query := `
 		WITH booking_candidates AS (
-			SELECT
-				'booking'::text AS kind,
-				b.id,
-				b.tenant_id,
-				b.resource_id,
-				COALESCE(r.name, '') AS resource_name,
+		SELECT
+			'booking'::text AS kind,
+			b.id,
+			b.tenant_id,
+			''::text AS order_number,
+			b.resource_id,
+			COALESCE(r.name, '') AS resource_name,
 				b.customer_id,
 				COALESCE(c.name, '') AS customer_name,
 				COALESCE(c.phone, '') AS customer_phone,
@@ -778,9 +779,11 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 					WHEN COALESCE(b.status, '') IN ('pending', 'confirmed') THEN 25
 					ELSE 30
 				END AS priority,
-				b.start_time AS scheduled_at,
-				b.end_time,
-				COALESCE(b.grand_total, 0) AS total,
+			b.start_time AS scheduled_at,
+			b.end_time,
+			b.created_at,
+			b.completed_at,
+			COALESCE(b.grand_total, 0) AS total,
 				COALESCE(b.balance_due, 0) AS balance_due,
 				COALESCE(r.operating_mode, 'timed') AS operating_mode,
 				COALESCE(b.start_time, b.created_at) AS sort_at
@@ -796,12 +799,13 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			  )
 		),
 		sales_candidates AS (
-			SELECT
-				'sales_order'::text AS kind,
-				so.id,
-				so.tenant_id,
-				so.resource_id,
-				COALESCE(r.name, '') AS resource_name,
+		SELECT
+			'sales_order'::text AS kind,
+			so.id,
+			so.tenant_id,
+			COALESCE(so.order_number, '') AS order_number,
+			so.resource_id,
+			COALESCE(r.name, '') AS resource_name,
 				so.customer_id,
 				COALESCE(c.name, '') AS customer_name,
 				COALESCE(c.phone, '') AS customer_phone,
@@ -816,10 +820,12 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 					) THEN 'awaiting_verification'
 					ELSE COALESCE(so.payment_status, '')
 				END AS payment_status,
-				` + orderPrioritySQL + `
-				NULL::timestamptz AS scheduled_at,
-				NULL::timestamptz AS end_time,
-				COALESCE(so.grand_total, 0) AS total,
+			` + orderPrioritySQL + `
+			NULL::timestamptz AS scheduled_at,
+			NULL::timestamptz AS end_time,
+			so.created_at,
+			so.completed_at,
+			COALESCE(so.grand_total, 0) AS total,
 				COALESCE(so.balance_due, 0) AS balance_due,
 				COALESCE(r.operating_mode, 'direct_sale') AS operating_mode,
 				COALESCE(so.updated_at, so.created_at) AS sort_at
@@ -834,8 +840,8 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			UNION ALL
 			SELECT * FROM sales_candidates
 		)
-		SELECT kind, id, tenant_id, resource_id, resource_name, customer_id, customer_name, customer_phone,
-		       status, payment_status, action_label, priority, scheduled_at, end_time, total, balance_due, operating_mode
+		SELECT kind, id, tenant_id, order_number, resource_id, resource_name, customer_id, customer_name, customer_phone,
+		       status, payment_status, action_label, priority, scheduled_at, end_time, created_at, completed_at, total, balance_due, operating_mode
 		FROM merged
 		WHERE (
 			$2 = ''

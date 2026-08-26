@@ -8,6 +8,7 @@ enum PosActionLane { prioritas, live, siap, lainnya }
 class PosActionItem {
   final String kind; // 'booking' | 'sales_order'
   final String id; // uuid transaksi (booking id / sales order id)
+  final String orderNumber;
   final String resourceId;
   final String resourceName;
   final String customerName;
@@ -18,6 +19,8 @@ class PosActionItem {
   final int priority; // makin kecil makin mendesak (5,10,15,20,25,30,35)
   final DateTime? scheduledAt; // lokal
   final DateTime? endTime; // lokal
+  final DateTime? createdAt;
+  final DateTime? completedAt;
   final double total;
   final double balanceDue;
   final String operatingMode;
@@ -25,6 +28,7 @@ class PosActionItem {
   const PosActionItem({
     required this.kind,
     required this.id,
+    required this.orderNumber,
     required this.resourceId,
     required this.resourceName,
     required this.customerName,
@@ -35,6 +39,8 @@ class PosActionItem {
     required this.priority,
     required this.scheduledAt,
     required this.endTime,
+    required this.createdAt,
+    required this.completedAt,
     required this.total,
     required this.balanceDue,
     required this.operatingMode,
@@ -115,6 +121,7 @@ class PosActionItem {
     return PosActionItem(
       kind: '${j['kind'] ?? 'booking'}',
       id: '${j['id'] ?? ''}',
+      orderNumber: '${j['order_number'] ?? ''}',
       resourceId: '${j['resource_id'] ?? ''}',
       resourceName: '${j['resource_name'] ?? ''}',
       customerName: '${j['customer_name'] ?? ''}',
@@ -127,6 +134,8 @@ class PosActionItem {
           : int.tryParse('${j['priority'] ?? ''}') ?? 999,
       scheduledAt: ts(j['scheduled_at']),
       endTime: ts(j['end_time']),
+      createdAt: ts(j['created_at']),
+      completedAt: ts(j['completed_at']),
       total: money(j['total']),
       balanceDue: money(j['balance_due']),
       operatingMode: '${j['operating_mode'] ?? ''}',
