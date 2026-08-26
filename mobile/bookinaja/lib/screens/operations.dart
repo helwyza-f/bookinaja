@@ -181,6 +181,7 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return const _StatusMeta('Menunggu bayar', BK.pend);
     if (s == 'paid') return const _StatusMeta('Lunas', Color(0xFF1D4ED8));
+    if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58));
     if (s == 'cancelled') return const _StatusMeta('Dibatalkan', BK.crit);
     return const _StatusMeta('Transaksi', BK.accent);
   }
@@ -216,6 +217,7 @@ String _conditionLabel(PosActionItem it, DateTime now) {
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return 'Tunggu pembayaran';
     if (s == 'paid') return 'Menunggu tutup';
+    if (s == 'completed') return 'Sudah selesai';
     if (s == 'cancelled') return 'Transaksi batal';
     return 'Transaksi';
   }
@@ -241,6 +243,7 @@ String _shortAction(PosActionItem it, DateTime now) {
   if (it.isSalesOrder) {
     final s = it.status.toLowerCase();
     if (s == 'paid') return 'Tutup';
+    if (s == 'completed') return 'Lihat';
     if (s == 'cancelled') return 'Arsip';
     if (s == 'pending_payment') return 'Tuntaskan';
     return 'Lengkapi';
@@ -271,7 +274,7 @@ bool _isPosOnlyPriority(PosActionItem it) {
 
 bool _isPosOnlyFinal(PosActionItem it) {
   if (!it.isSalesOrder) return false;
-  return const {'paid', 'cancelled'}.contains(it.status.toLowerCase());
+  return const {'paid', 'completed', 'cancelled'}.contains(it.status.toLowerCase());
 }
 
 class _LaneTabs extends StatelessWidget {
