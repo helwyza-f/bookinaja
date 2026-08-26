@@ -132,12 +132,19 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                BK.accent.withValues(alpha: .12),
-                BK.card,
+                const Color(0xFFD9E4FF),
+                const Color(0xFFF7FAFF),
               ],
             ),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: BK.line),
+            border: Border.all(color: const Color(0xFFB8CBFF)),
+            boxShadow: [
+              BoxShadow(
+                color: BK.accent.withValues(alpha: .08),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +177,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: BK.accent.withValues(alpha: .12),
+                      color: BK.accent.withValues(alpha: .18),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Icon(Icons.receipt_long_rounded, color: BK.accent, size: 26),
@@ -895,9 +902,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .1),
+        color: color.withValues(alpha: .12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: .18)),
+        border: Border.all(color: color.withValues(alpha: .24)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -914,9 +921,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: .06),
+        color: accent.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: .16)),
+        border: Border.all(color: accent.withValues(alpha: .22)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
