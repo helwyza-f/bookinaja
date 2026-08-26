@@ -267,6 +267,17 @@ typedef _Lanes = ({
   List<PosActionItem> lainnya,
 });
 
+bool _isPosOnlyPriority(PosActionItem it) {
+  if (!it.isSalesOrder) return false;
+  final s = it.status.toLowerCase();
+  return it.requiresVerification || s == 'open' || s == 'pending_payment';
+}
+
+bool _isPosOnlyFinal(PosActionItem it) {
+  if (!it.isSalesOrder) return false;
+  return const {'paid', 'completed', 'cancelled'}.contains(it.status.toLowerCase());
+}
+
 class _LaneTabs extends StatelessWidget {
   final TabController controller;
   final _Lanes lanes;
@@ -287,10 +298,16 @@ class _LaneTabs extends StatelessWidget {
     // Mode kasir-saja: lane Live/Siap (sesi & booking) tak berlaku — sisakan
     // Prioritas (perlu bayar/verifikasi) & Transaksi saja. Urutan harus cocok
     // dengan panjang TabController (2 vs 4).
+    final posOnlyPrioritas = posOnly
+        ? [...lanes.prioritas.where(_isPosOnlyPriority), ...lanes.lainnya.where(_isPosOnlyPriority)]
+        : lanes.prioritas;
+    final posOnlyTransaksi = posOnly
+        ? [...lanes.prioritas.where(_isPosOnlyFinal), ...lanes.lainnya.where(_isPosOnlyFinal)]
+        : lanes.lainnya;
     final tabs = <({String label, List<PosActionItem> items, Color accent, String emptyTitle, String emptyHint})>[
       (
         label: 'Prioritas',
-        items: lanes.prioritas,
+        items: posOnly ? posOnlyPrioritas : lanes.prioritas,
         accent: BK.pend,
         emptyTitle: 'Tidak ada prioritas',
         emptyHint: posOnly ? 'Tak ada order yang perlu dibayar.' : 'Tak ada transaksi mendesak.',
@@ -311,10 +328,10 @@ class _LaneTabs extends StatelessWidget {
       ),
       (
         label: posOnly ? 'Transaksi' : 'Lainnya',
-        items: lanes.lainnya,
+        items: posOnly ? posOnlyTransaksi : lanes.lainnya,
         accent: BK.ink3,
         emptyTitle: posOnly ? 'Tidak ada transaksi' : 'Kosong',
-        emptyHint: posOnly ? 'Belum ada transaksi non-prioritas hari ini.' : 'Tidak ada item tambahan.',
+        emptyHint: posOnly ? 'Belum ada transaksi final hari ini.' : 'Tidak ada item tambahan.',
       ),
     ];
 
