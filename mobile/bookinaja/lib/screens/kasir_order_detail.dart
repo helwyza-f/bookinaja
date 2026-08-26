@@ -523,6 +523,15 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           border: Border(top: BorderSide(color: BK.line)),
         ),
         child: Row(children: [
+          if (!prepaid) ...[
+            _SquareAction(
+              icon: Icons.delete_outline_rounded,
+              tooltip: 'Batalkan',
+              danger: true,
+              onTap: _acting ? null : () => _cancelOrder(order),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: SizedBox(
               height: 52,
@@ -542,15 +551,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               ),
             ),
           ),
-          if (!prepaid) ...[
-            const SizedBox(width: 10),
-            _SquareAction(
-              icon: Icons.delete_outline_rounded,
-              tooltip: 'Batalkan',
-              danger: true,
-              onTap: _acting ? null : () => _cancelOrder(order),
-            ),
-          ],
           const SizedBox(width: 10),
           Expanded(
             child: SizedBox(
