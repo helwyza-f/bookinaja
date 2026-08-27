@@ -7,7 +7,7 @@ import {
   Smartphone,
   ArrowUpRight,
 } from "lucide-react";
-import { cn, resolveMapEmbedSrc } from "@/lib/utils";
+import { cn, resolveMapEmbedSrc, mapEmbedFromCoords } from "@/lib/utils";
 import Link from "next/link";
 import type { BuilderProfile } from "@/lib/page-builder";
 import { getCentralAdminAuthUrl } from "@/lib/tenant";
@@ -97,7 +97,10 @@ export function TenantFooter({
   showFieldHints = false,
 }: TenantFooterProps) {
   const tone = getLandingPresetTone(preset);
-  const mapSrc = resolveMapEmbedSrc(profile.map_iframe_url);
+  // Prioritas koordinat map picker → embed OSM; fallback ke map_iframe_url lama.
+  const mapSrc =
+    mapEmbedFromCoords(profile.latitude, profile.longitude) ||
+    resolveMapEmbedSrc(profile.map_iframe_url);
   // Mapping socials dari data profil asli
   const socialLinks = [
     {

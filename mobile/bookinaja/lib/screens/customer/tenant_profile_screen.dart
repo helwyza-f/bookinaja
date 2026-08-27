@@ -601,7 +601,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   }
 
   Widget _locationSection(TenantProfile p) {
-    final mapSrc = _resolveMapEmbedSrc(p.mapIframeUrl);
+    final mapSrc = _mapEmbedSrc(p);
     final mapsUri = _mapsExternalUri(p);
     final whatsappUri = _whatsappUri(
       p,
@@ -1097,7 +1097,24 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     return '';
   }
 
+  /// Sumber embed peta preview. Prioritas koordinat (map picker) → OSM embed,
+  /// lalu fallback ke map_iframe_url lama.
+  String _mapEmbedSrc(TenantProfile p) {
+    final lat = p.latitude, lng = p.longitude;
+    if (lat != null && lng != null) {
+      const d = 0.004; // ~ radius bbox kecil agar titik terlihat dekat
+      final bbox = '${lng - d},${lat - d},${lng + d},${lat + d}';
+      return 'https://www.openstreetmap.org/export/embed.html?bbox=$bbox&layer=mapnik&marker=$lat,$lng';
+    }
+    return _resolveMapEmbedSrc(p.mapIframeUrl);
+  }
+
   Uri? _mapsExternalUri(TenantProfile p) {
+    // Prioritas koordinat → buka Google Maps langsung ke titik.
+    final lat = p.latitude, lng = p.longitude;
+    if (lat != null && lng != null) {
+      return Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    }
     final raw = _resolveMapEmbedSrc(p.mapIframeUrl);
     if (raw.isNotEmpty) {
       final uri = Uri.tryParse(raw);

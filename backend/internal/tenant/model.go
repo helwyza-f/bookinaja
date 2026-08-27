@@ -516,6 +516,8 @@ type TenantIdentity struct {
 	BannerURL        string    `db:"banner_url" json:"banner_url"`
 	WhatsappNumber   string    `db:"whatsapp_number" json:"whatsapp_number"`
 	Address          string    `db:"address" json:"address"`
+	Latitude         *float64  `db:"latitude" json:"latitude"`
+	Longitude        *float64  `db:"longitude" json:"longitude"`
 	InstagramURL     string    `db:"instagram_url" json:"instagram_url"`
 	TiktokURL        string    `db:"tiktok_url" json:"tiktok_url"`
 	OpenTime         string    `db:"open_time" json:"open_time"`
@@ -605,6 +607,11 @@ type Tenant struct {
 	InstagramURL   string `db:"instagram_url" json:"instagram_url"`
 	TiktokURL      string `db:"tiktok_url" json:"tiktok_url"`
 	MapIframeURL   string `db:"map_iframe_url" json:"map_iframe_url"`
+	// Koordinat lokasi (map picker ala Gojek, migration 000082). Nullable →
+	// *float64. WAJIB dipetakan: GetByID pakai `SELECT *` mode aman, kolom tanpa
+	// field tujuan menggagalkan seluruh scan.
+	Latitude  *float64 `db:"latitude" json:"latitude"`
+	Longitude *float64 `db:"longitude" json:"longitude"`
 
 	// --- SEO METADATA ---
 	MetaTitle       string `db:"meta_title" json:"meta_title"`
@@ -698,6 +705,8 @@ type PublicTenantProfile struct {
 	BannerURL          string         `db:"banner_url" json:"banner_url"`
 	Gallery            pq.StringArray `db:"gallery" json:"gallery"`
 	Address            string         `db:"address" json:"address"`
+	Latitude           *float64       `db:"latitude" json:"latitude"`
+	Longitude          *float64       `db:"longitude" json:"longitude"`
 	WhatsappNumber     string         `db:"whatsapp_number" json:"whatsapp_number"`
 	InstagramURL       string         `db:"instagram_url" json:"instagram_url"`
 	TiktokURL          string         `db:"tiktok_url" json:"tiktok_url"`

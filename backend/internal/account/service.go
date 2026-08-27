@@ -675,10 +675,11 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		return nil, errors.New("slug workspace tidak valid")
 	}
 
+	// Kategori sengaja dibiarkan kosong bila owner belum memilih — supaya gerbang
+	// publikasi bisa mendeteksi "belum pilih kategori" sebagai langkah wajib.
+	// Downstream (discovery/feed) sudah aman: pakai COALESCE/'lainnya' sbagai
+	// fallback. Jangan set default 'gaming_hub' yang menyamarkan pilihan kosong.
 	category := strings.TrimSpace(req.BusinessCategory)
-	if category == "" {
-		category = "gaming_hub"
-	}
 
 	var referredBy *uuid.UUID
 	if referralCode := strings.TrimSpace(req.ReferralCode); referralCode != "" {

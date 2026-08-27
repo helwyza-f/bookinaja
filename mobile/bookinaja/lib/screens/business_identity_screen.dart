@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 import 'landing_preview_screen.dart';
+import 'location_picker_screen.dart';
 
 /// Identitas & kontak bisnis (owner). Mengedit subset field profil tenant yang
 /// paling sering diubah sambil jalan. Tersimpan lewat PUT /admin/profile (objek
@@ -74,6 +75,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   String _openTime = '';
   String _closeTime = '';
   String _timezone = '';
+  // Koordinat lokasi (map picker). Null = belum ditandai di peta.
+  double? _lat;
+  double? _lng;
   // URL pratinjau publik (sudah mengandung ?preview=1) untuk tombol
   // "Lihat di halaman" per field. Kosong = tombol disembunyikan.
   String _previewUrl = '';
@@ -133,6 +137,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         _openTime = s('open_time');
         _closeTime = s('close_time');
         _timezone = s('timezone');
+        _lat = (p['latitude'] as num?)?.toDouble();
+        _lng = (p['longitude'] as num?)?.toDouble();
         _features
           ..clear()
           ..addAll((p['features'] is List ? p['features'] as List : const [])
@@ -249,6 +255,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     profile['about_us'] = _about.text.trim();
     profile['whatsapp_number'] = _whatsapp.text.trim();
     profile['address'] = _address.text.trim();
+    profile['latitude'] = _lat;
+    profile['longitude'] = _lng;
     profile['instagram_url'] = _instagram.text.trim();
     profile['tiktok_url'] = _tiktok.text.trim();
     profile['open_time'] = _openTime;
@@ -411,8 +419,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         hint: 'Alamat lengkap',
                         maxLines: 2,
                         location: 'Info lokasi di bagian bawah',
-                        badge: _Badge.opsional,
+                        badge: _Badge.wajib,
                         field: 'address'),
+                    _locationCard(),
                     _field('Instagram', _instagram,
                         hint: '@username atau URL',
                         location: 'Ikon sosial di bagian bawah',
@@ -611,6 +620,71 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
   }
 
+  /// Buka map picker; hasil (lat/lng + alamat) diisi balik ke state & field
+  /// alamat. Alamat hasil reverse-geocode hanya menimpa bila field masih kosong
+  /// supaya alamat manual owner tak tertimpa.
+  Future<void> _openLocationPicker() async {
+    final res = await Navigator.of(context).push<PickedLocation>(MaterialPageRoute(
+      builder: (_) => LocationPickerScreen(
+        initialLat: _lat,
+        initialLng: _lng,
+        initialAddress: _address.text.trim(),
+      ),
+      fullscreenDialog: true,
+    ));
+    if (res == null || !mounted) return;
+    setState(() {
+      _lat = res.latitude;
+      _lng = res.longitude;
+      if (_address.text.trim().isEmpty && res.address.isNotEmpty) {
+        _address.text = res.address;
+      }
+      _dirty = true;
+    });
+  }
+
+  Widget _locationCard() {
+    final has = _lat != null && _lng != null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _openLocationPicker,
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: has ? BK.liveSoft : BK.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: has ? BK.live.withValues(alpha: .4) : BK.line),
+          ),
+          child: Row(children: [
+            Icon(has ? Icons.location_on_rounded : Icons.add_location_alt_outlined,
+                size: 22, color: has ? BK.live : BK.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Text('Titik lokasi di peta',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                  const SizedBox(width: 8),
+                  _badgeChip(_Badge.wajib),
+                ]),
+                const SizedBox(height: 2),
+                Text(
+                  has
+                      ? '${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)} · ketuk untuk ubah'
+                      : 'Tandai lokasi bisnismu di peta (ala Gojek)',
+                  style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3),
+                ),
+              ]),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _categorySelector() {
     // Opsi = kanonik + nilai saat ini bila di luar daftar (mempertahankan legacy).
     final known = _categories.map((e) => e.value).toSet();
@@ -622,7 +696,11 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Kategori', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Row(children: [
+          const Text('Kategori', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+          const SizedBox(width: 8),
+          _badgeChip(_Badge.wajib),
+        ]),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final o in options)

@@ -77,6 +77,8 @@ class TenantProfile {
   final String bannerUrl;
   final String address;
   final String mapIframeUrl;
+  final double? latitude;
+  final double? longitude;
   final String whatsappNumber;
   final String openTime;
   final String closeTime;
@@ -94,6 +96,8 @@ class TenantProfile {
     this.bannerUrl = '',
     this.address = '',
     this.mapIframeUrl = '',
+    this.latitude,
+    this.longitude,
     this.whatsappNumber = '',
     this.openTime = '',
     this.closeTime = '',
@@ -123,6 +127,8 @@ class TenantProfile {
       bannerUrl: '${p['banner_url'] ?? ''}',
       address: '${p['address'] ?? ''}',
       mapIframeUrl: '${p['map_iframe_url'] ?? ''}',
+      latitude: (p['latitude'] as num?)?.toDouble(),
+      longitude: (p['longitude'] as num?)?.toDouble(),
       whatsappNumber: '${p['whatsapp_number'] ?? ''}',
       openTime: '${p['open_time'] ?? ''}',
       closeTime: '${p['close_time'] ?? ''}',

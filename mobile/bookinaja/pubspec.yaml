@@ -62,6 +62,13 @@ dependencies:
   # Kalender booking (tampilan bulan/minggu + penanda kepadatan per hari).
   table_calendar: ^3.1.2
 
+  # Peta lokasi bisnis (map picker ala Gojek) — OpenStreetMap via flutter_map
+  # (padanan Leaflet), koordinat via latlong2, dan "lokasi saya" via geolocator.
+  # Reverse-geocode/pencarian alamat memakai Nominatim (http yang sudah ada).
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  geolocator: ^13.0.2
+
   # Umpan balik: SFX pendek (success/error/notify)
   audioplayers: ^6.1.0
   google_sign_in: ^7.2.0

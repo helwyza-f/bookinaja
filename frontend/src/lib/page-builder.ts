@@ -67,6 +67,8 @@ export type BuilderProfile = {
   tiktok_url?: string;
   whatsapp_number?: string;
   map_iframe_url?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   meta_title?: string;
   meta_description?: string;
   landing_page_config?: LandingPageConfig;

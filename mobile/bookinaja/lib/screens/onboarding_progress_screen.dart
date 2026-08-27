@@ -105,8 +105,12 @@ class _View extends StatelessWidget {
   Widget? _screenFor(String id) {
     switch (id) {
       case 'identity':
-        // Buka hub Profil Bisnis (identitas, kontak, branding, tema, landing)
-        // supaya owner punya satu pintu lengkap, bukan cuma form identitas.
+      case 'category':
+      case 'location':
+      case 'visual':
+        // Buka hub Profil Bisnis (identitas, kontak, kategori, lokasi/peta,
+        // branding, tema, landing) — satu pintu lengkap untuk semua langkah
+        // profil halaman publik.
         return const BusinessProfileHubScreen();
       case 'resources':
         return const ResourcesScreen();

@@ -362,6 +362,8 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.banner_url, '') AS banner_url,
 			COALESCE(t.gallery, ARRAY[]::text[]) AS gallery,
 			COALESCE(t.address, '') AS address,
+			t.latitude,
+			t.longitude,
 			COALESCE(t.whatsapp_number, '') AS whatsapp_number,
 			COALESCE(t.instagram_url, '') AS instagram_url,
 			COALESCE(t.tiktok_url, '') AS tiktok_url,
@@ -970,8 +972,9 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
             close_time=:close_time, timezone=:timezone, logo_url=:logo_url, banner_url=:banner_url, 
             gallery=:gallery, business_category=:business_category, primary_color=:primary_color, 
             landing_page_config=:landing_page_config, landing_theme_config=:landing_theme_config, booking_form_config=:booking_form_config,
-            whatsapp_number=:whatsapp_number, instagram_url=:instagram_url, 
-            tiktok_url=:tiktok_url, map_iframe_url=:map_iframe_url, 
+            whatsapp_number=:whatsapp_number, instagram_url=:instagram_url,
+            tiktok_url=:tiktok_url, map_iframe_url=:map_iframe_url,
+            latitude=:latitude, longitude=:longitude,
             meta_title=:meta_title, meta_description=:meta_description,
             discovery_headline=:discovery_headline, discovery_subheadline=:discovery_subheadline,
             discovery_tags=:discovery_tags, discovery_badges=:discovery_badges,
@@ -1748,11 +1751,18 @@ type tenantOnboardingSnapshot struct {
 	HasBusinessIdentity bool `db:"has_business_identity"`
 	HasBusinessContact  bool `db:"has_business_contact"`
 	HasVisualIdentity   bool `db:"has_visual_identity"`
-	ResourcesCount      int  `db:"resources_count"`
-	PricePackagesCount  int  `db:"price_packages_count"`
-	FnbItemsCount       int  `db:"fnb_items_count"`
-	PaymentReady        bool `db:"payment_ready"`
-	IsPublished         bool `db:"is_published"`
+	// HasLocation: alamat terisi + koordinat peta (latitude & longitude) sudah
+	// dipilih via map picker. Jam operasional tak dihitung di sini karena selalu
+	// punya default (09:00/22:00), jadi tak pernah kosong.
+	HasLocation bool `db:"has_location"`
+	// HasCategory: kategori bisnis sudah dipilih (bukan kosong). Sejak default
+	// 'gaming_hub' saat create dihentikan, kosong = owner belum memilih.
+	HasCategory        bool `db:"has_category"`
+	ResourcesCount     int  `db:"resources_count"`
+	PricePackagesCount int  `db:"price_packages_count"`
+	FnbItemsCount      int  `db:"fnb_items_count"`
+	PaymentReady       bool `db:"payment_ready"`
+	IsPublished        bool `db:"is_published"`
 }
 
 // SetTenantPublished mengubah status terbit tenant lalu membust cache publik
@@ -1805,6 +1815,20 @@ func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID u
 					OR NULLIF(BTRIM(banner_url), '') IS NOT NULL
 				  )
 			) AS has_visual_identity,
+			EXISTS (
+				SELECT 1
+				FROM tenants
+				WHERE id = $1
+				  AND NULLIF(BTRIM(address), '') IS NOT NULL
+				  AND latitude IS NOT NULL
+				  AND longitude IS NOT NULL
+			) AS has_location,
+			EXISTS (
+				SELECT 1
+				FROM tenants
+				WHERE id = $1
+				  AND NULLIF(BTRIM(business_category), '') IS NOT NULL
+			) AS has_category,
 			(
 				SELECT COUNT(*)
 				FROM resources

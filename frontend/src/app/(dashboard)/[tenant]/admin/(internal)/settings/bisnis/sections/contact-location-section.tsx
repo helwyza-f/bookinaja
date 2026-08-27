@@ -7,6 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SectionShell } from "./section-shell";
 import type { SectionProps } from "./types";
+import { mapEmbedFromCoords } from "@/lib/utils";
+
+const numOrEmpty = (v: number | null | undefined) => (v == null ? "" : String(v));
 
 export function ContactLocationSection({ profile, saving, onSave }: SectionProps) {
   const [draft, setDraft] = useState({
@@ -15,6 +18,8 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
     instagram_url: profile.instagram_url || "",
     tiktok_url: profile.tiktok_url || "",
     map_iframe_url: profile.map_iframe_url || "",
+    latitude: numOrEmpty(profile.latitude),
+    longitude: numOrEmpty(profile.longitude),
   });
   const [editing, setEditing] = useState(false);
 
@@ -25,8 +30,30 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
       instagram_url: profile.instagram_url || "",
       tiktok_url: profile.tiktok_url || "",
       map_iframe_url: profile.map_iframe_url || "",
+      latitude: numOrEmpty(profile.latitude),
+      longitude: numOrEmpty(profile.longitude),
     });
   };
+
+  // Konversi input teks lat/lng → number|null saat menyimpan.
+  const buildPatch = () => {
+    const lat = draft.latitude.trim() === "" ? null : Number(draft.latitude);
+    const lng = draft.longitude.trim() === "" ? null : Number(draft.longitude);
+    return {
+      address: draft.address,
+      whatsapp_number: draft.whatsapp_number,
+      instagram_url: draft.instagram_url,
+      tiktok_url: draft.tiktok_url,
+      map_iframe_url: draft.map_iframe_url,
+      latitude: lat != null && Number.isFinite(lat) ? lat : null,
+      longitude: lng != null && Number.isFinite(lng) ? lng : null,
+    };
+  };
+
+  const previewSrc = mapEmbedFromCoords(
+    draft.latitude.trim() === "" ? null : Number(draft.latitude),
+    draft.longitude.trim() === "" ? null : Number(draft.longitude),
+  );
 
   return (
     <SectionShell
@@ -41,7 +68,7 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
         setEditing(false);
       }}
       onSave={() => {
-        onSave(draft);
+        onSave(buildPatch());
         setEditing(false);
       }}
       view={
@@ -68,10 +95,43 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
           <Field label="TikTok URL">
             <Input value={draft.tiktok_url} onChange={(event) => setDraft({ ...draft, tiktok_url: event.target.value })} />
           </Field>
-          <Field label="Google Maps / iframe URL">
+          <Field label="Latitude">
+            <Input
+              inputMode="decimal"
+              placeholder="-6.175392"
+              value={draft.latitude}
+              onChange={(event) => setDraft({ ...draft, latitude: event.target.value })}
+            />
+          </Field>
+          <Field label="Longitude">
+            <Input
+              inputMode="decimal"
+              placeholder="106.827153"
+              value={draft.longitude}
+              onChange={(event) => setDraft({ ...draft, longitude: event.target.value })}
+            />
+          </Field>
+          <Field label="Google Maps / iframe URL (opsional)">
             <Input value={draft.map_iframe_url} onChange={(event) => setDraft({ ...draft, map_iframe_url: event.target.value })} />
           </Field>
         </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Tip: buka{" "}
+          <a
+            href="https://www.openstreetmap.org"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-[var(--bookinaja-600)] underline-offset-2 hover:underline"
+          >
+            OpenStreetMap
+          </a>{" "}
+          atau Google Maps, klik kanan titik lokasi untuk menyalin koordinat lalu tempel di Latitude & Longitude. Di aplikasi mobile, kamu bisa memilih langsung di peta.
+        </p>
+        {previewSrc ? (
+          <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <iframe title="Preview lokasi" src={previewSrc} className="h-56 w-full" loading="lazy" />
+          </div>
+        ) : null}
       </div>
     </SectionShell>
   );

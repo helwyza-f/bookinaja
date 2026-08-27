@@ -20,6 +20,8 @@ export type TenantProfile = {
   tiktok_url: string;
   whatsapp_number: string;
   map_iframe_url: string;
+  latitude: number | null;
+  longitude: number | null;
   meta_title: string;
   meta_description: string;
   discovery_headline: string;
@@ -66,6 +68,8 @@ export const defaultTenantProfile: TenantProfile = {
   tiktok_url: "",
   whatsapp_number: "",
   map_iframe_url: "",
+  latitude: null,
+  longitude: null,
   meta_title: "",
   meta_description: "",
   gallery: [],

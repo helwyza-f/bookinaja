@@ -2960,7 +2960,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// Identitas bisnis (tagline/slogan/tentang/WhatsApp) adalah setup halaman
 	// booking publik. Mode kasir-saja tak punya halaman publik, jadi langkah ini
 	// tak relevan dan sengaja tidak ditampilkan. Lihat identityRequired().
-	steps := make([]TenantOnboardingStep, 0, 3)
+	steps := make([]TenantOnboardingStep, 0, 6)
 	if identityRequired(mode) {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "identity",
@@ -2968,6 +2968,30 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Description: "Isi tagline, slogan, tentang, dan WhatsApp bisnis.",
 			Href:        "/admin/settings/bisnis",
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
+			Required:    true,
+		})
+		steps = append(steps, TenantOnboardingStep{
+			ID:          "category",
+			Label:       "Pilih kategori bisnis",
+			Description: "Tentukan kategori supaya bisnis muncul di tempat yang tepat di pencarian pelanggan.",
+			Href:        "/admin/settings/bisnis",
+			Complete:    snapshot.HasCategory,
+			Required:    true,
+		})
+		steps = append(steps, TenantOnboardingStep{
+			ID:          "location",
+			Label:       "Tandai lokasi di peta",
+			Description: "Isi alamat dan pilih titik lokasi di peta agar pelanggan tahu & bisa menuju tempatmu.",
+			Href:        "/admin/settings/bisnis",
+			Complete:    snapshot.HasLocation,
+			Required:    true,
+		})
+		steps = append(steps, TenantOnboardingStep{
+			ID:          "visual",
+			Label:       "Tambah logo atau banner",
+			Description: "Unggah minimal logo atau banner supaya halamanmu tampil kredibel.",
+			Href:        "/admin/settings/bisnis",
+			Complete:    snapshot.HasVisualIdentity,
 			Required:    true,
 		})
 	}
@@ -3019,7 +3043,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		progress = int(float64(completed) / float64(requiredTotal) * 100)
 	}
 
-	canPublish := (!identityRequired(mode) || (snapshot.HasBusinessIdentity && snapshot.HasBusinessContact)) &&
+	canPublish := (!identityRequired(mode) || landingProfileReady(snapshot)) &&
 		catalogReady(mode, snapshot) &&
 		snapshot.PaymentReady
 
@@ -3047,8 +3071,19 @@ func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	}
 	mode := s.tenantAppMode(ctx, tenantID)
 	var blocking []string
-	if identityRequired(mode) && !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
-		blocking = append(blocking, "identity")
+	if identityRequired(mode) {
+		if !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
+			blocking = append(blocking, "identity")
+		}
+		if !snapshot.HasCategory {
+			blocking = append(blocking, "category")
+		}
+		if !snapshot.HasLocation {
+			blocking = append(blocking, "location")
+		}
+		if !snapshot.HasVisualIdentity {
+			blocking = append(blocking, "visual")
+		}
 	}
 	// Kesiapan katalog tergantung Mode Aplikasi: pos_only butuh produk kasir,
 	// selain itu butuh resource booking + paket harga. Lihat [catalogReady].
@@ -3086,6 +3121,17 @@ func (s *Service) tenantAppMode(ctx context.Context, tenantID uuid.UUID) string 
 // publik, jadi identitas tak diwajibkan.
 func identityRequired(mode string) bool {
 	return NormalizeAppMode(mode) != AppModePosOnly
+}
+
+// landingProfileReady = semua data minimum halaman publik terpenuhi: identitas +
+// kontak, kategori dipilih, lokasi (alamat + titik peta), dan visual (logo/banner).
+// Dipakai gerbang publikasi untuk mode yang punya halaman publik.
+func landingProfileReady(snap *tenantOnboardingSnapshot) bool {
+	return snap.HasBusinessIdentity &&
+		snap.HasBusinessContact &&
+		snap.HasCategory &&
+		snap.HasLocation &&
+		snap.HasVisualIdentity
 }
 
 // catalogReady menyatakan apakah langkah katalog (resource/produk) sudah beres
@@ -3526,6 +3572,8 @@ func (s *Service) UpdateReferralPayout(ctx context.Context, actorUserID uuid.UUI
 	req.InstagramURL = curr.InstagramURL
 	req.TiktokURL = curr.TiktokURL
 	req.MapIframeURL = curr.MapIframeURL
+	req.Latitude = curr.Latitude
+	req.Longitude = curr.Longitude
 	req.MetaTitle = curr.MetaTitle
 	req.MetaDescription = curr.MetaDescription
 	req.OpenTime = curr.OpenTime
@@ -3655,6 +3703,8 @@ func (s *Service) UpdateReceiptSettings(ctx context.Context, actorUserID uuid.UU
 	req.InstagramURL = curr.InstagramURL
 	req.TiktokURL = curr.TiktokURL
 	req.MapIframeURL = curr.MapIframeURL
+	req.Latitude = curr.Latitude
+	req.Longitude = curr.Longitude
 	req.MetaTitle = curr.MetaTitle
 	req.MetaDescription = curr.MetaDescription
 	req.OpenTime = curr.OpenTime
