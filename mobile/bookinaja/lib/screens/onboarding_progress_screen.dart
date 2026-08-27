@@ -43,6 +43,7 @@ class _View extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Setup Bisnis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
       ),
       body: c.state.when(
@@ -67,6 +68,7 @@ class _View extends StatelessWidget {
   Widget _content(BuildContext context, OnboardingProgressController c, OnboardingProgress p) {
     final required = p.tasks.where((t) => t.required).toList();
     final optional = p.tasks.where((t) => !t.required).toList();
+    final doneRequired = required.where((t) => t.completed).length;
 
     Future<void> openThenReload(Widget? screen) async {
       if (screen == null) return;
@@ -75,33 +77,45 @@ class _View extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         _PublishCard(progress: p, controller: c),
-        const SizedBox(height: 20),
         if (required.isNotEmpty) ...[
-          _label('LANGKAH WAJIB'),
-          const SizedBox(height: 8),
-          for (final t in required) ...[
-            _TaskCard(task: t, onTap: () => openThenReload(_screenFor(t.id))),
-            const SizedBox(height: 10),
+          const SizedBox(height: 22),
+          _sectionHeader('LANGKAH WAJIB', trailing: '$doneRequired/${required.length} selesai'),
+          const SizedBox(height: 10),
+          for (int i = 0; i < required.length; i++) ...[
+            _TaskCard(task: required[i], onTap: () => openThenReload(_screenFor(required[i].id))),
+            if (i < required.length - 1) const SizedBox(height: 10),
           ],
         ],
         if (optional.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _label('OPSIONAL'),
-          const SizedBox(height: 8),
-          for (final t in optional) ...[
-            _TaskCard(task: t, onTap: () => openThenReload(_screenFor(t.id))),
-            const SizedBox(height: 10),
+          const SizedBox(height: 22),
+          _sectionHeader('OPSIONAL'),
+          const SizedBox(height: 10),
+          for (int i = 0; i < optional.length; i++) ...[
+            _TaskCard(task: optional[i], onTap: () => openThenReload(_screenFor(optional[i].id))),
+            if (i < optional.length - 1) const SizedBox(height: 10),
           ],
         ],
       ],
     );
   }
 
+  Widget _sectionHeader(String title, {String? trailing}) {
+    return Row(
+      children: [
+        Text(title,
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: BK.ink3)),
+        const Spacer(),
+        if (trailing != null)
+          Text(trailing, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink3)),
+      ],
+    );
+  }
+
   /// Peta langkah → layar mobile terkait (backend memberi id: identity /
-  /// resources / payments).
+  /// category / location / visual / resources / kasir_products / payments).
   Widget? _screenFor(String id) {
     switch (id) {
       case 'identity':
@@ -125,9 +139,28 @@ class _View extends StatelessWidget {
         return null;
     }
   }
+}
 
-  Widget _label(String t) => Text(t,
-      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3));
+/// Ikon representatif per langkah onboarding (dipakai kartu langkah).
+IconData _stepIcon(String id) {
+  switch (id) {
+    case 'identity':
+      return Icons.badge_outlined;
+    case 'category':
+      return Icons.category_outlined;
+    case 'location':
+      return Icons.location_on_outlined;
+    case 'visual':
+      return Icons.image_outlined;
+    case 'resources':
+      return Icons.inventory_2_outlined;
+    case 'kasir_products':
+      return Icons.fastfood_outlined;
+    case 'payments':
+      return Icons.account_balance_wallet_outlined;
+    default:
+      return Icons.check_circle_outline_rounded;
+  }
 }
 
 /// Kartu status publikasi — tiga keadaan (tayang / siap terbit / belum siap).
@@ -148,180 +181,173 @@ class _PublishCard extends StatelessWidget {
     final posOnly = !context.watch<AuthController>().bookingEnabled;
     if (posOnly) return _setupCard(doneRequired, totalRequired);
 
-    if (progress.isPublished) {
-      final url = _publicUrl(context);
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: BK.liveSoft,
-          borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: BK.live),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.check_circle, color: BK.live, size: 28),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Bisnismu tayang',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.live)),
-                const SizedBox(height: 2),
-                const Text('Pelanggan bisa menemukan dan memesan bisnismu. Bagikan linknya biar makin ramai.',
-                    style: TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
-              ]),
-            ),
-            // Aksi jarang (sembunyikan) dipindah ke menu — bukan tombol utama.
-            _MoreMenu(
-              enabled: !controller.busy,
-              onUnpublish: () => _confirmUnpublish(context),
-            ),
-          ]),
-          if (url != null) ...[
-            const SizedBox(height: 12),
-            _LinkChip(url: url, onCopy: () => _copyLink(context, url)),
-          ],
-          const SizedBox(height: 12),
-          // CTA utama = aksi maju: bagikan / buka halaman pelanggan.
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: BK.live,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: url == null ? null : () => _copyLink(context, url),
-                icon: const Icon(Icons.link_rounded, size: 18),
-                label: const Text('Bagikan link', style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BK.ink,
-                  side: const BorderSide(color: BK.line),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: url == null ? null : () => _openLink(context, url),
-                icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                label: const Text('Lihat halaman', style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ]),
-        ]),
-      );
-    }
+    if (progress.isPublished) return _publishedCard(context);
+    if (progress.canPublish) return _readyCard(context);
+    return _progressCard(doneRequired, totalRequired);
+  }
 
-    if (progress.canPublish) {
-      return _shell(
-        bg: BK.accentSoft,
-        border: BK.accent,
-        icon: Icons.rocket_launch_outlined,
-        iconColor: BK.accent,
-        title: 'Siap terbit!',
-        titleColor: BK.ink,
-        body: 'Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan.',
-        action: FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: BK.accent,
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          onPressed: controller.busy ? null : () => _publish(context),
-          child: controller.busy
-              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Text('Terbitkan bisnis', style: TextStyle(fontWeight: FontWeight.w700)),
-        ),
-      );
-    }
-
-    // Belum siap: tampilkan progres langkah wajib.
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: BK.line)),
+  // ── Tayang ──────────────────────────────────────────────────────────────────
+  Widget _publishedCard(BuildContext context) {
+    final url = _publicUrl(context);
+    return _Surface(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF12B76A), Color(0xFF15C077)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.storefront_outlined, color: BK.ink3, size: 24),
-          const SizedBox(width: 10),
-          Expanded(
+          const _GlassBadge(icon: Icons.check_rounded),
+          const SizedBox(width: 12),
+          const Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Belum tayang', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
-              const SizedBox(height: 2),
-              Text('Lengkapi ${totalRequired - doneRequired} langkah wajib agar bisa diterbitkan.',
-                  style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.35)),
+              Text('Bisnismu tayang',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+              SizedBox(height: 3),
+              Text('Pelanggan bisa menemukan & memesan. Bagikan linknya biar makin ramai.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
             ]),
           ),
-          Text('$doneRequired/$totalRequired', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink3)),
+          _MoreMenu(enabled: !controller.busy, onUnpublish: () => _confirmUnpublish(context)),
         ]),
+        if (url != null) ...[
+          const SizedBox(height: 14),
+          _LinkChip(url: url, onCopy: () => _copyLink(context, url)),
+        ],
         const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            minHeight: 5,
-            value: totalRequired > 0 ? doneRequired / totalRequired : 0,
-            backgroundColor: BK.line,
-            valueColor: const AlwaysStoppedAnimation<Color>(BK.accent),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: BK.live,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: url == null ? null : () => _copyLink(context, url),
+              icon: const Icon(Icons.link_rounded, size: 18),
+              label: const Text('Bagikan link', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0x55FFFFFF)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: url == null ? null : () => _openLink(context, url),
+              icon: const Icon(Icons.open_in_new_rounded, size: 17),
+              label: const Text('Lihat halaman', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  // ── Siap terbit ─────────────────────────────────────────────────────────────
+  Widget _readyCard(BuildContext context) {
+    return _Surface(
+      gradient: const LinearGradient(
+        colors: [BK.accent, Color(0xFF6E93FF)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const _GlassBadge(icon: Icons.rocket_launch_rounded),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Siap terbit! 🎉',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+              SizedBox(height: 3),
+              Text('Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: BK.accent,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: controller.busy ? null : () => _publish(context),
+            child: controller.busy
+                ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent))
+                : const Text('Terbitkan bisnis', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           ),
         ),
       ]),
     );
   }
 
+  // ── Belum siap: progres langkah wajib + ring ────────────────────────────────
+  Widget _progressCard(int done, int total) {
+    return _Surface(
+      color: BK.card,
+      border: BK.line,
+      child: Row(children: [
+        _ProgressRing(done: done, total: total),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Belum tayang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 3),
+            Text('Lengkapi ${total - done} langkah wajib lagi agar bisnismu bisa diterbitkan & dipesan pelanggan.',
+                style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   /// Kartu panduan setup untuk mode kasir-saja — tanpa konsep "tayang".
-  /// Dua keadaan: masih ada langkah tersisa, atau semua beres.
   Widget _setupCard(int done, int total) {
     final allDone = total > 0 && done >= total;
     if (allDone) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: BK.liveSoft,
-          borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: BK.live),
+      return _Surface(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF12B76A), Color(0xFF15C077)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        child: Row(children: [
-          const Icon(Icons.check_circle, color: BK.live, size: 28),
-          const SizedBox(width: 12),
+        child: Row(children: const [
+          _GlassBadge(icon: Icons.check_rounded),
+          SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Setup selesai',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.live)),
-              SizedBox(height: 2),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+              SizedBox(height: 3),
               Text('Kasir siap dipakai untuk transaksi. Bisa lengkapi detail lain kapan saja.',
-                  style: TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
+                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
             ]),
           ),
         ]),
       );
     }
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: BK.line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Icons.checklist_rounded, color: BK.accent, size: 24),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Siapkan kasir', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
-              const SizedBox(height: 2),
-              Text('Lengkapi ${total - done} langkah: produk kasir dan metode pembayaran.',
-                  style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.35)),
-            ]),
-          ),
-          Text('$done/$total', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink3)),
-        ]),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            minHeight: 5,
-            value: total > 0 ? done / total : 0,
-            backgroundColor: BK.line,
-            valueColor: const AlwaysStoppedAnimation<Color>(BK.accent),
-          ),
+    return _Surface(
+      color: BK.card,
+      border: BK.line,
+      child: Row(children: [
+        _ProgressRing(done: done, total: total),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Siapkan kasir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 3),
+            Text('Lengkapi ${total - done} langkah: produk kasir dan metode pembayaran.',
+                style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
+          ]),
         ),
       ]),
     );
@@ -391,34 +417,74 @@ class _PublishCard extends StatelessWidget {
       BkToast.error(context, 'Gagal menyembunyikan', subtitle: err);
     }
   }
+}
 
-  Widget _shell({
-    required Color bg,
-    required Color border,
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required Color titleColor,
-    required String body,
-    required Widget action,
-  }) {
+/// Wadah kartu hero dengan sudut membulat + bayangan lembut. Bisa solid
+/// (color+border) atau gradient.
+class _Surface extends StatelessWidget {
+  final Widget child;
+  final Color? color;
+  final Color? border;
+  final Gradient? gradient;
+  const _Surface({required this.child, this.color, this.border, this.gradient});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: border)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(icon, color: iconColor, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: titleColor)),
-              const SizedBox(height: 2),
-              Text(body, style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
-            ]),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: gradient == null ? (color ?? BK.card) : null,
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(BK.rLg),
+        border: border != null ? Border.all(color: border!) : null,
+        boxShadow: gradient != null
+            ? [BoxShadow(color: (gradient as LinearGradient).colors.first.withValues(alpha: .28), blurRadius: 22, offset: const Offset(0, 10))]
+            : [BoxShadow(color: Colors.black.withValues(alpha: .04), blurRadius: 14, offset: const Offset(0, 6))],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Lencana ikon "kaca" untuk kartu hero gradient.
+class _GlassBadge extends StatelessWidget {
+  final IconData icon;
+  const _GlassBadge({required this.icon});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(13)),
+      child: Icon(icon, color: Colors.white, size: 24),
+    );
+  }
+}
+
+/// Ring progres melingkar dengan label "done/total" di tengah.
+class _ProgressRing extends StatelessWidget {
+  final int done;
+  final int total;
+  const _ProgressRing({required this.done, required this.total});
+  @override
+  Widget build(BuildContext context) {
+    final value = total > 0 ? done / total : 0.0;
+    return SizedBox(
+      width: 58,
+      height: 58,
+      child: Stack(alignment: Alignment.center, children: [
+        SizedBox(
+          width: 58,
+          height: 58,
+          child: CircularProgressIndicator(
+            value: value,
+            strokeWidth: 5.5,
+            strokeCap: StrokeCap.round,
+            backgroundColor: BK.line,
+            valueColor: const AlwaysStoppedAnimation<Color>(BK.accent),
           ),
-        ]),
-        const SizedBox(height: 14),
-        SizedBox(width: double.infinity, child: action),
+        ),
+        Text('$done/$total', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
       ]),
     );
   }
@@ -438,23 +504,23 @@ class _LinkChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       onTap: onCopy,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: BK.card,
+          color: const Color(0x26FFFFFF),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: BK.line),
+          border: Border.all(color: const Color(0x40FFFFFF)),
         ),
         child: Row(children: [
-          const Icon(Icons.link_rounded, size: 16, color: BK.ink3),
+          const Icon(Icons.link_rounded, size: 16, color: Colors.white),
           const SizedBox(width: 8),
           Expanded(
             child: Text(display,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.copy_rounded, size: 15, color: BK.ink3),
+          const Icon(Icons.copy_rounded, size: 15, color: Colors.white),
         ]),
       ),
     );
@@ -471,7 +537,7 @@ class _MoreMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       enabled: enabled,
-      icon: const Icon(Icons.more_horiz_rounded, color: BK.ink3),
+      icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
       color: BK.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       onSelected: (v) {
@@ -499,35 +565,55 @@ class _TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = task.completed;
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.radius),
-      onTap: onTap,
-      child: BKCard(
-        color: done ? BK.liveSoft : BK.card,
-        border: done ? BK.live.withValues(alpha: 0.3) : BK.line,
-        child: Row(children: [
-          Container(
-            width: 38, height: 38,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: done ? BK.live : BK.accentSoft),
-            child: Icon(done ? Icons.check : Icons.chevron_right, color: done ? Colors.white : BK.accent, size: 20),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: done ? BK.liveSoft : BK.card,
+            borderRadius: BorderRadius.circular(BK.radius),
+            border: Border.all(color: done ? BK.live.withValues(alpha: .35) : BK.line),
+            boxShadow: done
+                ? null
+                : [BoxShadow(color: Colors.black.withValues(alpha: .03), blurRadius: 8, offset: const Offset(0, 3))],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(task.name,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: done ? BK.ink3 : BK.ink,
-                    decoration: done ? TextDecoration.lineThrough : null,
-                  )),
-              const SizedBox(height: 2),
-              Text(task.description, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Row(children: [
+              // Tile ikon: hijau + centang bila selesai, aksen + ikon langkah bila belum.
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: done ? BK.live : BK.accentSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(done ? Icons.check_rounded : _stepIcon(task.id),
+                    color: done ? Colors.white : BK.accent, size: 22),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(task.name,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: done ? BK.ink2 : BK.ink,
+                      )),
+                  const SizedBox(height: 2),
+                  Text(task.description,
+                      style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              // Trailing: pensil "ubah" (selesai) atau chevron (belum).
+              Icon(done ? Icons.edit_outlined : Icons.chevron_right_rounded,
+                  size: done ? 16 : 22, color: BK.ink3),
             ]),
           ),
-          const SizedBox(width: 6),
-          Icon(done ? Icons.edit_outlined : Icons.arrow_forward_ios, size: 15, color: BK.ink3),
-        ]),
+        ),
       ),
     );
   }
