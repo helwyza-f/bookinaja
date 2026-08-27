@@ -10,7 +10,8 @@ import '../state/async_value.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
-import 'business_profile_hub.dart';
+import 'business_identity_screen.dart';
+import 'business_branding_screen.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
 import 'resources_screen.dart';
 import 'fnb_menu_screen.dart';
@@ -121,11 +122,12 @@ class _View extends StatelessWidget {
       case 'identity':
       case 'category':
       case 'location':
+        // Identitas, kategori, dan lokasi (alamat + titik peta) semua hidup di
+        // layar Identitas & Kontak — buka langsung, bukan lewat hub.
+        return const BusinessIdentityScreen();
       case 'visual':
-        // Buka hub Profil Bisnis (identitas, kontak, kategori, lokasi/peta,
-        // branding, tema, landing) — satu pintu lengkap untuk semua langkah
-        // profil halaman publik.
-        return const BusinessProfileHubScreen();
+        // Logo & banner → layar Branding langsung.
+        return const BusinessBrandingScreen();
       case 'resources':
         return const ResourcesScreen();
       case 'kasir_products':

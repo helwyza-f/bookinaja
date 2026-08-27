@@ -1,12 +1,10 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
+import '../config.dart';
+import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
-import '../repositories/settings_repository.dart';
 import 'business_branding_screen.dart';
 import 'business_identity_screen.dart';
 import 'business_landing_screen.dart';
@@ -15,47 +13,38 @@ import 'landing_preview_screen.dart';
 import '../widgets/adaptive_page.dart';
 
 /// Hub Profil Bisnis — pintu ke pengaturan presence tenant, disusun per *intent*
-/// (bukan meniru section web). Di atas ada preview landing/booking site langsung.
-class BusinessProfileHubScreen extends StatefulWidget {
+/// (bukan meniru section web). Pratinjau landing dibuka on-demand fullscreen
+/// (bukan WebView inline) supaya layar hub ringan & instan saat dibuka.
+class BusinessProfileHubScreen extends StatelessWidget {
   const BusinessProfileHubScreen({super.key});
 
-  @override
-  State<BusinessProfileHubScreen> createState() => _BusinessProfileHubScreenState();
-}
-
-class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
-  final _web = WebViewController()..setJavaScriptMode(JavaScriptMode.unrestricted);
-  String _previewUrl = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadPreview();
+  /// URL pratinjau publik (mode owner) = base web + slug + ?preview=1. Dihitung
+  /// dari slug workspace aktif — tanpa panggilan API saat hub dibuka.
+  String? _previewUrl(BuildContext context) {
+    final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
+    if (slug.isEmpty) return null;
+    var base = AppConfig.apiBaseUrl;
+    final i = base.indexOf('/api/');
+    if (i >= 0) base = base.substring(0, i);
+    base = base.replaceAll(RegExp(r'/+$'), '');
+    return '$base/$slug?preview=1';
   }
 
-  Future<void> _loadPreview() async {
-    try {
-      final s = await context.read<SettingsRepository>().getPageBuilder();
-      final url = '${s['preview_url'] ?? ''}';
-      if (url.isNotEmpty && mounted) {
-        _web.loadRequest(Uri.parse(url));
-        setState(() => _previewUrl = url);
-      }
-    } catch (_) {
-      // Preview opsional — abaikan bila gagal.
+  void _openPreview(BuildContext context) {
+    final url = _previewUrl(context);
+    if (url == null) {
+      BkToast.info(context, 'Pratinjau belum tersedia', subtitle: 'Alamat halaman belum siap.');
+      return;
     }
-  }
-
-  void _openFull() {
-    if (_previewUrl.isEmpty) return;
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => LandingPreviewScreen(url: _previewUrl),
+      builder: (_) => LandingPreviewScreen(url: url),
       fullscreenDialog: true,
     ));
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasPreview = _previewUrl(context) != null;
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -73,33 +62,15 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             child: Text('Atur bagaimana bisnismu tampil & ditemukan pelanggan.',
                 style: TextStyle(fontSize: 13, color: BK.ink2, height: 1.4)),
           ),
-          if (_previewUrl.isNotEmpty) ...[
-            _previewCard(),
-            const SizedBox(height: 10),
-            // Tombol eksplisit — pill di dalam kartu mudah terlewat karena
-            // WebView mengklaim semua gesture, jadi kartunya sendiri tak bisa
-            // "diketuk" untuk membuka. Ini bikin jalur ke full preview jelas.
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BK.accent,
-                  side: const BorderSide(color: BK.accent),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: _openFull,
-                icon: const Icon(Icons.fullscreen_rounded, size: 19),
-                label: const Text('Buka pratinjau penuh', style: TextStyle(fontWeight: FontWeight.w800)),
-              ),
-            ),
+          if (hasPreview) ...[
+            _previewCard(context),
             const SizedBox(height: 16),
           ],
           _tile(
             context,
             icon: Icons.badge_outlined,
             title: 'Identitas & kontak',
-            sub: 'Nama, slogan, kontak, jam, fitur, tombol booking',
+            sub: 'Nama, slogan, kategori, lokasi, jam, kontak',
             onTap: () => Navigator.of(context).push(
                 adaptiveRoute(const BusinessIdentityScreen())),
           ),
@@ -142,30 +113,44 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
     );
   }
 
-  Widget _previewCard() {
-    return Container(
-      height: 460,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: BK.line),
-      ),
-      child: Stack(children: [
-        // WebView interaktif (bisa di-scroll/klik) meski di dalam ListView.
-        // EagerGestureRecognizer mengklaim semua gesture untuk WebView, jadi
-        // scroll internal tetap jalan walau induknya ListView yang ikut mau
-        // drag vertikal (VerticalDragGestureRecognizer saja tak konsisten di
-        // sini). Scroll halaman tetap bisa lewat area di luar kartu preview.
-        Positioned.fill(
-          child: WebViewWidget(
-            controller: _web,
-            gestureRecognizers: {
-              Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
-            },
+  /// Kartu pratinjau ringan — bukan WebView; ketuk untuk membuka pratinjau
+  /// penuh (fullscreen) yang memuat halaman publik.
+  Widget _previewCard(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => _openPreview(context),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [BK.accent, Color(0xFF6E93FF)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
+          borderRadius: BorderRadius.circular(BK.radius),
+          boxShadow: [BoxShadow(color: BK.accent.withValues(alpha: .28), blurRadius: 18, offset: const Offset(0, 8))],
         ),
-      ]),
+        child: Row(children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(13)),
+            child: const Icon(Icons.visibility_rounded, color: Colors.white, size: 24),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Pratinjau halaman',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
+              SizedBox(height: 2),
+              Text('Lihat tampilan halaman publik seperti yang dilihat pelanggan.',
+                  style: TextStyle(fontSize: 12, color: Color(0xEAFFFFFF), height: 1.35)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 24),
+        ]),
+      ),
     );
   }
 
