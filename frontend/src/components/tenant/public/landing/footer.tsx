@@ -134,11 +134,6 @@ export function TenantFooter({
 
   return (
     <footer className={cn("pt-32 pb-12 border-t px-6 overflow-hidden relative", sectionBackgroundClass)}>
-      {showFieldHints ? (
-        <div className="pointer-events-none absolute left-3 top-3 z-30 rounded-full bg-black/70 px-3 py-1 text-[11px] font-semibold text-white shadow-sm backdrop-blur">
-          📍 Bagian bawah · Tentang, Kontak, Alamat, Jam
-        </div>
-      ) : null}
       {/* Background Decor */}
       <div
         className="absolute bottom-0 right-0 h-96 w-96 opacity-[0.03] blur-[100px] pointer-events-none rounded-full"

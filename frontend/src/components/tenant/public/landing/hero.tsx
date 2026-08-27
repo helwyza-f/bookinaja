@@ -24,11 +24,9 @@ type TenantHeroProps = {
   };
   theme: { primary: string; preset?: string; accent?: string; radiusStyle?: string };
   variant?: "immersive" | "split" | "compact";
-  /** Pratinjau owner: tampilkan label lokasi (Nama/Tagline/Slogan diatur di app). */
-  showFieldHints?: boolean;
 };
 
-export function TenantHero({ profile, content, theme, variant = "immersive", showFieldHints = false }: TenantHeroProps) {
+export function TenantHero({ profile, content, theme, variant = "immersive" }: TenantHeroProps) {
   const nameParts = profile.name.split(" ");
   const firstName = nameParts[0];
   const otherNames = nameParts.slice(1).join(" ");
@@ -126,11 +124,6 @@ export function TenantHero({ profile, content, theme, variant = "immersive", sho
         isCompact ? "min-h-[56dvh] md:min-h-[64dvh]" : isSplit ? "min-h-[66dvh] md:min-h-[78dvh]" : "min-h-[70dvh] md:min-h-[100dvh]",
       )}
     >
-      {showFieldHints ? (
-        <div className="pointer-events-none absolute left-3 top-3 z-30 rounded-full bg-black/70 px-3 py-1 text-[11px] font-semibold text-white shadow-sm backdrop-blur">
-          📍 Bagian atas · Nama, Tagline, Slogan
-        </div>
-      ) : null}
       <div className="absolute inset-0 z-0">
         {hasBanner ? (
           <>

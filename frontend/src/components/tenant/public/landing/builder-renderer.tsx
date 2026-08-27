@@ -244,7 +244,6 @@ function renderSection({
               radiusStyle: theme.radius_style,
             }}
             variant={sectionVariant as "immersive" | "split" | "compact"}
-            showFieldHints={showFieldHints}
           />
         </div>
       );
