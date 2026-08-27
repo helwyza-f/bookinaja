@@ -9,7 +9,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../theme.dart';
 import '../ui/toast.dart';
-import '../widgets/adaptive_page.dart';
 
 /// Hasil pemilihan lokasi dari [LocationPickerScreen].
 class PickedLocation {
@@ -114,6 +113,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         if (!silent && mounted) BkToast.error(context, 'GPS mati', subtitle: 'Nyalakan lokasi perangkat lalu coba lagi.');
         return;
       }
+      // Fix cepat: pindah ke posisi terakhir yang diketahui dulu (instan) supaya
+      // pin langsung dekat lokasi, lalu perhalus dengan posisi terkini.
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null && mounted) {
+        final lp = LatLng(last.latitude, last.longitude);
+        setState(() => _center = lp);
+        _mapController.move(lp, 17);
+      }
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12)),
       );
@@ -191,20 +198,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AdaptivePage(
-      maxWidth: 640,
-      child: Scaffold(
-        backgroundColor: BK.bg,
-        appBar: AppBar(
-          backgroundColor: BK.bg,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          foregroundColor: BK.ink,
-          title: const Text('Pilih lokasi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-        ),
-        body: Stack(children: [
-          // Peta OSM.
-          FlutterMap(
+    // Fullscreen: peta mengisi seluruh layar (termasuk di belakang status bar);
+    // kontrol mengambang di atasnya.
+    return Scaffold(
+      backgroundColor: BK.bg,
+      body: Stack(children: [
+        // Peta OSM — memenuhi layar.
+        Positioned.fill(
+          child: FlutterMap(
             mapController: _mapController,
             options: MapOptions(
               initialCenter: _center,
@@ -231,37 +232,66 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               const _OsmAttribution(),
             ],
           ),
-          // Pin tetap di tengah (offset ke atas separuh tinggi ikon).
-          IgnorePointer(
-            child: Center(
-              child: Transform.translate(
-                offset: const Offset(0, -18),
-                child: const Icon(Icons.location_on, size: 44, color: BK.accent),
-              ),
+        ),
+        // Pin tetap di tengah (offset ke atas separuh tinggi ikon).
+        IgnorePointer(
+          child: Center(
+            child: Transform.translate(
+              offset: const Offset(0, -18),
+              child: const Icon(Icons.location_on, size: 46, color: BK.accent, shadows: [
+                Shadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 2)),
+              ]),
             ),
           ),
-          // Kolom pencarian + saran (atas).
-          Positioned(
-            top: 12, left: 12, right: 12,
-            child: _searchBox(),
+        ),
+        // Overlay atas: tombol tutup (X) + kolom pencarian mengambang.
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _circleButton(icon: Icons.close_rounded, onTap: () => Navigator.of(context).maybePop()),
+              const SizedBox(width: 10),
+              Expanded(child: _searchBox()),
+            ]),
           ),
-          // Tombol "Lokasi saya".
-          Positioned(
-            right: 16,
-            bottom: 160,
-            child: FloatingActionButton.small(
-              heroTag: 'myloc',
-              backgroundColor: BK.card,
-              foregroundColor: BK.accent,
-              onPressed: _locating ? null : () => _useMyLocation(),
-              child: _locating
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.my_location_rounded),
-            ),
+        ),
+        // Tombol "Lokasi saya" — di atas panel bawah.
+        Positioned(
+          right: 16,
+          bottom: 172,
+          child: FloatingActionButton.small(
+            heroTag: 'myloc',
+            backgroundColor: BK.card,
+            foregroundColor: BK.accent,
+            elevation: 3,
+            onPressed: _locating ? null : () => _useMyLocation(),
+            child: _locating
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.my_location_rounded),
           ),
-          // Panel bawah: alamat terpilih + konfirmasi.
-          Positioned(left: 0, right: 0, bottom: 0, child: _bottomPanel()),
-        ]),
+        ),
+        // Panel bawah: alamat terpilih + konfirmasi.
+        Positioned(left: 0, right: 0, bottom: 0, child: _bottomPanel()),
+      ]),
+    );
+  }
+
+  /// Tombol bulat mengambang (untuk aksi tutup) dengan bayangan lembut.
+  Widget _circleButton({required IconData icon, required VoidCallback onTap}) {
+    return Material(
+      color: BK.card,
+      shape: const CircleBorder(),
+      elevation: 3,
+      shadowColor: const Color(0x33000000),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Icon(icon, size: 22, color: BK.ink),
+        ),
       ),
     );
   }
