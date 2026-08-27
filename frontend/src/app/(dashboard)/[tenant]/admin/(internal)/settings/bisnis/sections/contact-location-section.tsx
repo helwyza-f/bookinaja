@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SectionShell } from "./section-shell";
 import type { SectionProps } from "./types";
-import { mapEmbedFromCoords } from "@/lib/utils";
+import { LocationMapPicker } from "./location-map-picker";
 
 const numOrEmpty = (v: number | null | undefined) => (v == null ? "" : String(v));
 
@@ -50,10 +50,6 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
     };
   };
 
-  const previewSrc = mapEmbedFromCoords(
-    draft.latitude.trim() === "" ? null : Number(draft.latitude),
-    draft.longitude.trim() === "" ? null : Number(draft.longitude),
-  );
 
   return (
     <SectionShell
@@ -95,43 +91,26 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
           <Field label="TikTok URL">
             <Input value={draft.tiktok_url} onChange={(event) => setDraft({ ...draft, tiktok_url: event.target.value })} />
           </Field>
-          <Field label="Latitude">
-            <Input
-              inputMode="decimal"
-              placeholder="-6.175392"
-              value={draft.latitude}
-              onChange={(event) => setDraft({ ...draft, latitude: event.target.value })}
-            />
-          </Field>
-          <Field label="Longitude">
-            <Input
-              inputMode="decimal"
-              placeholder="106.827153"
-              value={draft.longitude}
-              onChange={(event) => setDraft({ ...draft, longitude: event.target.value })}
-            />
-          </Field>
           <Field label="Google Maps / iframe URL (opsional)">
             <Input value={draft.map_iframe_url} onChange={(event) => setDraft({ ...draft, map_iframe_url: event.target.value })} />
           </Field>
         </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Tip: buka{" "}
-          <a
-            href="https://www.openstreetmap.org"
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-[var(--bookinaja-600)] underline-offset-2 hover:underline"
-          >
-            OpenStreetMap
-          </a>{" "}
-          atau Google Maps, klik kanan titik lokasi untuk menyalin koordinat lalu tempel di Latitude & Longitude. Di aplikasi mobile, kamu bisa memilih langsung di peta.
-        </p>
-        {previewSrc ? (
-          <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
-            <iframe title="Preview lokasi" src={previewSrc} className="h-56 w-full" loading="lazy" />
-          </div>
-        ) : null}
+        <Field label="Titik lokasi di peta">
+          <LocationMapPicker
+            latitude={draft.latitude.trim() === "" ? null : Number(draft.latitude)}
+            longitude={draft.longitude.trim() === "" ? null : Number(draft.longitude)}
+            onChange={(lat, lng, address) =>
+              setDraft((prev) => ({
+                ...prev,
+                latitude: String(lat),
+                longitude: String(lng),
+                // Isi alamat dari reverse-geocode hanya bila masih kosong,
+                // supaya alamat manual owner tak tertimpa.
+                address: prev.address.trim() === "" && address ? address : prev.address,
+              }))
+            }
+          />
+        </Field>
       </div>
     </SectionShell>
   );
