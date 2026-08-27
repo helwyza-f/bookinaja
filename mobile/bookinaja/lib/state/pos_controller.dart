@@ -222,7 +222,18 @@ class PosController extends ChangeNotifier {
   Future<bool> openOrder({String? notes}) async {
     if (_cart.isEmpty) return false;
     return _run(() async {
-      final id = _pendingOrderId ?? await _repo.createMenuOrder(cart, notes: notes);
+      // Reuse order pending (sisa pembayaran yang gagal) agar tak menumpuk
+      // order orphan. Tapi bila ada catatan sementara order pending dibuat
+      // tanpa catatan, buat ulang (batalkan yang lama) supaya catatan tak
+      // hilang diam-diam.
+      final hasNotes = notes != null && notes.trim().isNotEmpty;
+      final String id;
+      if (_pendingOrderId != null && !hasNotes) {
+        id = _pendingOrderId!;
+      } else {
+        if (_pendingOrderId != null) _repo.cancelOrder(_pendingOrderId!).catchError((_) {});
+        id = await _repo.createMenuOrder(cart, notes: notes);
+      }
       _pendingOrderId = null; // jangan dibatalkan — ini pesanan terbuka yang sah
       _cart.clear();
       RealtimeBus.instance.publish(RealtimeEvent(

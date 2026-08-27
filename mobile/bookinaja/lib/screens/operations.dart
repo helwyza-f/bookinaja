@@ -56,7 +56,10 @@ class _OperationsScreenState extends State<OperationsScreen>
     final tenantSlug = auth.workspace?.slug ?? '';
     if (tenantSlug.isNotEmpty) ctrl.bindTenant(tenantSlug);
 
-    final lanes = ctrl.lanes(query: _query, includeBookings: auth.bookingEnabled);
+    // Pakai `_posOnly` (di-capture sekali di init, sama dengan panjang
+    // TabController) — bukan `auth.bookingEnabled` yang bisa berubah runtime —
+    // agar struktur tab & isi lane tak pernah mismatch di tengah sesi.
+    final lanes = ctrl.lanes(query: _query, includeBookings: !_posOnly);
 
     return Scaffold(
       backgroundColor: BK.bg,

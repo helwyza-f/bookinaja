@@ -100,9 +100,12 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
               ? await ctrl.payCash(method: m.code, cashReceived: _cashReceived > 0 ? _cashReceived : null)
               : await ctrl.payManual(method: m.code, proofPath: _proofPath, note: _noteCtrl.text);
         }
+        // Kegagalan jalur cart tak melempar exception (ditangkap _run) —
+        // ambil pesan spesifik dari controller.
         if (!ok && mounted) BkToast.error(context, ctrl.checkoutError ?? 'Pembayaran gagal');
       }
     } catch (e) {
+      // Jalur settle order existing melempar exception → tampilkan pesannya.
       if (mounted) BkToast.error(context, 'Pembayaran gagal', subtitle: '$e');
     }
     // Cash drawer & sesi kas (opt-in, best-effort, tak pernah memblok checkout):
