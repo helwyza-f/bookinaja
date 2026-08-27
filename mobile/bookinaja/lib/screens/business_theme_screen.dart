@@ -1,8 +1,5 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import '../theme.dart';
 import '../ui/toast.dart';
@@ -55,8 +52,6 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
     (value: 'square', label: 'Kotak'),
   ];
 
-  final _web = WebViewController()..setJavaScriptMode(JavaScriptMode.unrestricted);
-
   Map<String, dynamic> _theme = {};
   dynamic _page;
   dynamic _form;
@@ -81,7 +76,6 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
       final s = await context.read<SettingsRepository>().getPageBuilder();
       final theme = (s['theme'] is Map) ? Map<String, dynamic>.from(s['theme'] as Map) : <String, dynamic>{};
       final url = '${s['preview_url'] ?? ''}';
-      if (url.isNotEmpty) _web.loadRequest(Uri.parse(url));
       setState(() {
         _theme = theme;
         _page = s['page'];
@@ -131,7 +125,6 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
         _dirty = false;
       });
       BkToast.success(context, 'Tema disimpan');
-      if (_previewUrl.isNotEmpty) _web.reload();
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -171,8 +164,10 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    if (_previewUrl.isNotEmpty) _previewCard(),
-                    const SizedBox(height: 16),
+                    if (_previewUrl.isNotEmpty) ...[
+                      _previewButton(),
+                      const SizedBox(height: 16),
+                    ],
                     _group('PRESET'),
                     _presetGrid(),
                     const SizedBox(height: 18),
@@ -216,55 +211,37 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
     ));
   }
 
-  Widget _previewCard() => Container(
-        height: 320,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: BK.line),
+  /// Tombol pratinjau ringan — buka pratinjau penuh (fullscreen) on-demand,
+  /// bukan WebView inline (yang berat saat layar dibuka).
+  Widget _previewButton() => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _openFull,
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: BK.line),
+          ),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+              child: const Icon(Icons.visibility_rounded, color: BK.accent, size: 20),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Lihat pratinjau', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                SizedBox(height: 1),
+                Text('Cek tampilan halaman setelah menyimpan tema.',
+                    style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+              ]),
+            ),
+            const Icon(Icons.fullscreen_rounded, size: 22, color: BK.ink3),
+          ]),
         ),
-        child: Stack(children: [
-          // EagerGestureRecognizer mengklaim semua gesture untuk WebView agar
-          // scroll internal preview tetap jalan di dalam ListView (VerticalDrag
-          // saja tak konsisten menang di gesture arena).
-          Positioned.fill(
-            child: WebViewWidget(
-              controller: _web,
-              gestureRecognizers: {
-                Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
-              },
-            ),
-          ),
-          Positioned(
-            left: 10,
-            top: 10,
-            child: IgnorePointer(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(20)),
-                child: const Text('Preview · perbarui saat disimpan',
-                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 10,
-            top: 10,
-            child: Material(
-              color: Colors.black.withValues(alpha: 0.55),
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _openFull,
-                child: const Padding(
-                  padding: EdgeInsets.all(7),
-                  child: Icon(Icons.fullscreen_rounded, size: 20, color: Colors.white),
-                ),
-              ),
-            ),
-          ),
-        ]),
       );
 
   Widget _group(String t) => Padding(

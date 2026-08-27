@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import '../theme.dart';
 import '../ui/toast.dart';
@@ -21,8 +20,6 @@ class BusinessLandingScreen extends StatefulWidget {
 }
 
 class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
-  final _web = WebViewController()..setJavaScriptMode(JavaScriptMode.unrestricted);
-
   List<_Section> _sections = [];
   int _version = 1;
   dynamic _theme; // dipertahankan apa adanya saat simpan
@@ -53,7 +50,6 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
           .map((e) => _Section.fromJson(Map<String, dynamic>.from(e)))
           .toList();
       final url = '${s['preview_url'] ?? ''}';
-      if (url.isNotEmpty) _web.loadRequest(Uri.parse(url));
       setState(() {
         _sections = sections;
         _version = (page['version'] is num) ? (page['version'] as num).toInt() : 1;
@@ -85,7 +81,6 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         _dirty = false;
       });
       BkToast.success(context, 'Halaman disimpan');
-      if (_previewUrl.isNotEmpty) _web.reload(); // preview ikut segar
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -116,9 +111,9 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         actions: [
           if (!_loading && _error == null && _previewUrl.isNotEmpty)
             IconButton(
-              onPressed: () => _web.reload(),
-              icon: const Icon(Icons.refresh_rounded, color: BK.ink2),
-              tooltip: 'Segarkan preview',
+              onPressed: _openFullPreview,
+              icon: const Icon(Icons.visibility_rounded, color: BK.ink2),
+              tooltip: 'Buka pratinjau',
             ),
         ],
       ),
@@ -136,7 +131,11 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
                   ),
                 )
               : Column(children: [
-                  _previewCard(),
+                  if (_previewUrl.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: _previewButton(),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                     child: Row(children: [
@@ -180,51 +179,38 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
     ));
   }
 
-  Widget _previewCard() {
-    return Container(
-      height: 320,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: BK.line),
-      ),
-      child: Stack(children: [
-        Positioned.fill(child: WebViewWidget(controller: _web)),
-        Positioned(
-          left: 10,
-          top: 10,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(20)),
-            child: const Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.visibility_outlined, size: 13, color: Colors.white),
-              SizedBox(width: 5),
-              Text('Preview langsung', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-            ]),
+  /// Tombol pratinjau ringan — buka pratinjau penuh (fullscreen) on-demand,
+  /// bukan WebView inline (yang berat saat layar dibuka).
+  Widget _previewButton() => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _openFullPreview,
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: BK.line),
           ),
-        ),
-        // Tombol perbesar → preview full-screen yang bisa di-scroll penuh.
-        Positioned(
-          right: 10,
-          top: 10,
-          child: Material(
-            color: Colors.black.withValues(alpha: 0.55),
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _openFullPreview,
-              child: const Padding(
-                padding: EdgeInsets.all(7),
-                child: Icon(Icons.fullscreen_rounded, size: 20, color: Colors.white),
-              ),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+              child: const Icon(Icons.visibility_rounded, color: BK.accent, size: 20),
             ),
-          ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Lihat pratinjau', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                SizedBox(height: 1),
+                Text('Cek tampilan halaman setelah menyusun section.',
+                    style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+              ]),
+            ),
+            const Icon(Icons.fullscreen_rounded, size: 22, color: BK.ink3),
+          ]),
         ),
-      ]),
-    );
-  }
+      );
 
   Widget _sectionCard(_Section s, int i) {
     return Padding(

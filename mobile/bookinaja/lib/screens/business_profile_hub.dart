@@ -80,7 +80,7 @@ class BusinessProfileHubScreen extends StatelessWidget {
             title: 'Branding',
             sub: 'Logo & banner',
             onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BusinessBrandingScreen())),
+                adaptiveRoute(const BusinessBrandingScreen())),
           ),
           _tile(
             context,
