@@ -78,6 +78,21 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   // Koordinat lokasi (map picker). Null = belum ditandai di peta.
   double? _lat;
   double? _lng;
+
+  // Anchor per field id → auto-scroll dari checklist ringkas ke input terkait.
+  final Map<String, GlobalKey> _anchors = {};
+  GlobalKey _anchorKey(String id) => _anchors.putIfAbsent(id, () => GlobalKey());
+
+  Future<void> _scrollToField(String id) async {
+    final ctx = _anchors[id]?.currentContext;
+    if (ctx == null) return;
+    await Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      alignment: 0.08, // sedikit di bawah header, tak mepet atas
+    );
+  }
   // URL pratinjau publik (sudah mengandung ?preview=1) untuk tombol
   // "Lihat di halaman" per field. Kosong = tombol disembunyikan.
   String _previewUrl = '';
@@ -379,9 +394,11 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                     ]),
                   ),
                 )
-              : ListView(
+              : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                  children: [
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                     _requirementBanner(),
                     const SizedBox(height: 16),
                     _group('BAGIAN ATAS HALAMAN'),
@@ -497,7 +514,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                       ],
                     ],
                   ],
-                ),
+                    ),
+                  ),
       bottomNavigationBar: _loading || _error != null
           ? null
           : SafeArea(
@@ -544,17 +562,22 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
   }
 
-  // --- Gerbang publikasi (cermin backend) ---
-  // Identitas beres bila Tagline, Slogan, DAN Tentang semuanya terisi.
-  bool get _identityDone =>
-      _tagline.text.trim().isNotEmpty && _slogan.text.trim().isNotEmpty && _about.text.trim().isNotEmpty;
-  // Kontak beres bila WhatsApp terisi (zona waktu auto-terisi server).
-  bool get _contactDone => _whatsapp.text.trim().isNotEmpty;
-
-  /// Checklist hidup di atas form — menjawab "aku harus ngisi apa" secara
-  /// eksplisit, update real-time saat user mengetik.
+  /// Ringkasan syarat wajib di atas form. Setiap baris bisa diketuk untuk
+  /// auto-scroll ke input terkait. Update real-time saat user mengisi.
   Widget _requirementBanner() {
-    final allDone = _identityDone && _contactDone;
+    // (label, sudah terisi?, anchor id untuk scroll) — hanya field WAJIB.
+    final items = <(String, bool, String)>[
+      ('Nama bisnis', _name.text.trim().isNotEmpty, 'name'),
+      ('Kategori', _category.trim().isNotEmpty, 'category'),
+      ('Tagline', _tagline.text.trim().isNotEmpty, 'tagline'),
+      ('Slogan', _slogan.text.trim().isNotEmpty, 'slogan'),
+      ('Tentang', _about.text.trim().isNotEmpty, 'about_us'),
+      ('Nomor WhatsApp', _whatsapp.text.trim().isNotEmpty, 'whatsapp'),
+      ('Alamat', _address.text.trim().isNotEmpty, 'address'),
+      ('Titik lokasi di peta', _lat != null && _lng != null, 'location'),
+    ];
+    final remaining = items.where((e) => !e.$2).length;
+    final allDone = remaining == 0;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -567,36 +590,47 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           Icon(allDone ? Icons.check_circle : Icons.assignment_outlined,
               size: 18, color: allDone ? BK.live : BK.accent),
           const SizedBox(width: 8),
-          Text(allDone ? 'Langkah ini sudah lengkap' : 'Biar langkah ini beres, isi semua:',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: allDone ? BK.live : BK.ink)),
+          Expanded(
+            child: Text(
+                allDone ? 'Langkah ini sudah lengkap' : 'Biar langkah ini beres, lengkapi $remaining hal:',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: allDone ? BK.live : BK.ink)),
+          ),
         ]),
+        if (!allDone) ...[
+          const SizedBox(height: 4),
+          const Text('Ketuk item untuk lompat ke isiannya. Selain ini opsional.',
+              style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+        ],
         const SizedBox(height: 10),
-        _checkRow(_tagline.text.trim().isNotEmpty, 'Tagline'),
-        const SizedBox(height: 6),
-        _checkRow(_slogan.text.trim().isNotEmpty, 'Slogan'),
-        const SizedBox(height: 6),
-        _checkRow(_about.text.trim().isNotEmpty, 'Tentang'),
-        const SizedBox(height: 6),
-        _checkRow(_contactDone, 'Nomor WhatsApp'),
+        for (final it in items) _checkRow(it.$2, it.$1, () => _scrollToField(it.$3)),
       ]),
     );
   }
 
-  Widget _checkRow(bool done, String label) {
-    return Row(children: [
-      Icon(done ? Icons.check_circle : Icons.radio_button_unchecked,
-          size: 16, color: done ? BK.live : BK.ink3),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: done ? BK.ink3 : BK.ink2,
-              decoration: done ? TextDecoration.lineThrough : null,
-            )),
+  Widget _checkRow(bool done, String label, VoidCallback onTap) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          Icon(done ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 16, color: done ? BK.live : BK.ink3),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: done ? BK.ink3 : BK.ink2,
+                  decoration: done ? TextDecoration.lineThrough : null,
+                )),
+          ),
+          // Petunjuk bisa diketuk — hanya untuk yang belum beres.
+          if (!done) const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: BK.accent),
+        ]),
       ),
-    ]);
+    );
   }
 
   Widget _badgeChip(_Badge b) {
@@ -646,6 +680,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   Widget _locationCard() {
     final has = _lat != null && _lng != null;
     return Padding(
+      key: _anchorKey('location'),
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -694,6 +729,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         (value: _category, label: _category),
     ];
     return Padding(
+      key: _anchorKey('category'),
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -972,6 +1008,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       {String? hint, int maxLines = 1, TextInputType? keyboard, String? location, _Badge? badge, String? field}) {
     final canPreview = field != null && _previewUrl.isNotEmpty;
     return Padding(
+      key: field != null ? _anchorKey(field) : null,
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
