@@ -31,6 +31,7 @@ type Session struct {
 	Status         string     `db:"status" json:"status"`
 	OpenedAt       time.Time  `db:"opened_at" json:"opened_at"`
 	ClosedAt       *time.Time `db:"closed_at" json:"closed_at,omitempty"`
+	CloseReminderSentAt *time.Time `db:"close_reminder_sent_at" json:"close_reminder_sent_at,omitempty"`
 	Note           string     `db:"note" json:"note"`
 }
 
