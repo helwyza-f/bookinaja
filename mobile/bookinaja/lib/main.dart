@@ -272,6 +272,10 @@ class _HomeShellState extends State<HomeShell> {
       RealtimeClient.instance.setChannels([
         // Channel booking hanya relevan saat booking aktif.
         if (auth.bookingEnabled) tenantBookingsChannel(workspaceSlug),
+        // Event order kasir dibutuhkan lintas-screen: dashboard pos_only,
+        // daftar bon terbuka, dan detail order tidak boleh bergantung pada
+        // layar Operations untuk menyalakan subscription ini.
+        tenantOrdersChannel(workspaceSlug),
         tenantDashboardChannel(workspaceSlug),
         tenantDevicesChannel(workspaceSlug),
       ], source: 'shell');

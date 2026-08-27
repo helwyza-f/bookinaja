@@ -25,6 +25,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
   late Future<List<PosOrder>> _future;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
+  bool _wasVisible = false;
 
   @override
   void initState() {
@@ -67,6 +68,16 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible && !_wasVisible) {
+      _wasVisible = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reload();
+      });
+    } else if (!visible && _wasVisible) {
+      _wasVisible = false;
+    }
+
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(

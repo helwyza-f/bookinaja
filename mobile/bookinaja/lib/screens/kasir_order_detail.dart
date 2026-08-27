@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
@@ -33,6 +37,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   bool _loading = true;
   bool _acting = false;
   bool _timelineExpanded = false;
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
 
   /// Batas jumlah event sebelum timeline diciutkan secara default.
   static const int _timelineCollapseAfter = 4;
@@ -40,7 +45,28 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
     _load();
+  }
+
+  void _onRealtimeEvent(RealtimeEvent event) {
+    final type = event.type.toLowerCase();
+    if (type.isEmpty) return;
+    if (!(type.startsWith('order.') || type.startsWith('payment.'))) return;
+    final id = '${event.refs['order_id'] ?? event.entityId ?? ''}'.trim();
+    if (id.isNotEmpty && id == widget.orderId) {
+      // Refresh secara silent agar UI tidak berkedip ke skeleton loading
+      _silentReload();
+    }
+  }
+
+  Future<void> _silentReload() async {
+    try {
+      final o = await context.read<PosController>().fetchOrderDetail(widget.orderId);
+      if (mounted) setState(() { _order = o; _error = null; });
+    } catch (_) {
+      // Abaikan error saat silent reload, biarkan pengguna melihat state terakhir
+    }
   }
 
   Future<void> _load() async {
@@ -60,6 +86,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   bool get _isOpen {
     final s = _order?.status.toLowerCase() ?? '';
     return s == 'open' || s == 'pending_payment';
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   String _time(DateTime? d) {

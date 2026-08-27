@@ -18,10 +18,12 @@ DateTime? _date(dynamic v) {
 
 /// Satu baris transaksi (booking / POS) dari laporan pendapatan.
 class TxnRow {
+  final String id;
   final String type; // booking | pos
   final String ref;
   final String customer;
   final String resource;
+  final String status;
   final String paymentStatus;
   final String paymentMethod;
   final int total;
@@ -30,10 +32,12 @@ class TxnRow {
   final DateTime? date;
 
   const TxnRow({
+    this.id = '',
     required this.type,
     this.ref = '',
     this.customer = '',
     this.resource = '',
+    this.status = '',
     this.paymentStatus = '',
     this.paymentMethod = '',
     this.total = 0,
@@ -43,10 +47,12 @@ class TxnRow {
   });
 
   factory TxnRow.fromJson(Map<String, dynamic> j) => TxnRow(
+        id: '${j['id'] ?? j['order_id'] ?? j['booking_id'] ?? ''}',
         type: '${j['tipe'] ?? ''}',
         ref: '${j['ref'] ?? ''}',
         customer: '${j['customer'] ?? ''}',
         resource: '${j['resource'] ?? ''}',
+        status: '${j['status'] ?? ''}',
         paymentStatus: '${j['status_bayar'] ?? ''}',
         paymentMethod: '${j['payment_method'] ?? ''}',
         total: _money(j['total']),

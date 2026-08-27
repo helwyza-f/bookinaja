@@ -7,11 +7,8 @@ import '../../ui/responsive.dart';
 import '../../ui/error_text.dart';
 import '../../models/customer_booking.dart';
 import '../../realtime/realtime_bus.dart';
-import '../../realtime/realtime_channels.dart';
-import '../../realtime/realtime_client.dart';
 import '../../realtime/realtime_event.dart';
 import '../../state/async_value.dart';
-import '../../state/auth_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_booking_detail_screen.dart';
 import 'customer_order_detail_screen.dart';
@@ -26,7 +23,6 @@ class MyBookingsScreen extends StatefulWidget {
 }
 
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
-  static const _rtSource = 'customer-mybookings';
   StreamSubscription<RealtimeEvent>? _rtSub;
   Timer? _rtDebounce;
 
@@ -36,15 +32,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<MyBookingsController>().loadAll();
-      // Realtime: daftarkan channel koleksi customer agar list ikut ter-update
-      // saat status booking/order/pembayaran berubah dari sisi tenant.
-      final id = context.read<AuthController>().customer?.id ?? '';
-      if (id.isNotEmpty) {
-        RealtimeClient.instance.setChannels(
-          [customerBookingsChannel(id), customerOrdersChannel(id)],
-          source: _rtSource,
-        );
-      }
     });
     _rtSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
   }
@@ -53,7 +40,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   void dispose() {
     _rtSub?.cancel();
     _rtDebounce?.cancel();
-    RealtimeClient.instance.clearChannels(source: _rtSource);
     super.dispose();
   }
 

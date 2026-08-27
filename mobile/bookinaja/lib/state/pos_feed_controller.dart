@@ -166,6 +166,7 @@ class PosFeedController extends ChangeNotifier {
 
   @override
   void dispose() {
+    RealtimeClient.instance.clearChannels(source: 'pos');
     _refreshDebounce?.cancel();
     _realtimeSub?.cancel();
     super.dispose();

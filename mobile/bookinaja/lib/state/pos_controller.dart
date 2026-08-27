@@ -222,9 +222,14 @@ class PosController extends ChangeNotifier {
   Future<bool> openOrder({String? notes}) async {
     if (_cart.isEmpty) return false;
     return _run(() async {
-      if (_pendingOrderId == null) await _repo.createMenuOrder(cart, notes: notes);
+      final id = _pendingOrderId ?? await _repo.createMenuOrder(cart, notes: notes);
       _pendingOrderId = null; // jangan dibatalkan — ini pesanan terbuka yang sah
       _cart.clear();
+      RealtimeBus.instance.publish(RealtimeEvent(
+        type: 'order.updated',
+        entityId: id,
+        refs: {'order_id': id},
+      ));
     });
   }
 
@@ -238,6 +243,11 @@ class PosController extends ChangeNotifier {
       await _repo.settleCash(id, method: method, keepOpen: true);
       _pendingOrderId = null; // bon sah — jangan dibatalkan
       _cart.clear();
+      RealtimeBus.instance.publish(RealtimeEvent(
+        type: 'order.updated',
+        entityId: id,
+        refs: {'order_id': id},
+      ));
     });
   }
 
@@ -254,6 +264,11 @@ class PosController extends ChangeNotifier {
       await _repo.submitManual(id, method: method, proofUrl: url, note: note, keepOpen: true);
       _pendingOrderId = null;
       _cart.clear();
+      RealtimeBus.instance.publish(RealtimeEvent(
+        type: 'order.updated',
+        entityId: id,
+        refs: {'order_id': id},
+      ));
     });
   }
 
@@ -266,6 +281,11 @@ class PosController extends ChangeNotifier {
       await _repo.addItem(orderId, name: l.item.name, qty: l.qty, unitPrice: l.item.price);
     }
     PosFeedController.muteIncomingSound();
+    RealtimeBus.instance.publish(RealtimeEvent(
+      type: 'order.updated',
+      entityId: orderId,
+      refs: {'order_id': orderId},
+    ));
   }
 
   /// Bayar tunai pesanan terbuka. [keepOpen]=true → prabayar: catat pelunasan
@@ -273,6 +293,11 @@ class PosController extends ChangeNotifier {
   Future<void> settleOpenCash(String orderId, {bool keepOpen = false}) async {
     await _repo.settleCash(orderId, keepOpen: keepOpen);
     PosFeedController.muteIncomingSound();
+    RealtimeBus.instance.publish(RealtimeEvent(
+      type: 'order.updated',
+      entityId: orderId,
+      refs: {'order_id': orderId},
+    ));
   }
 
   /// Bayar non-tunai (dicatat kasir → auto-verified) pesanan terbuka. Bisa
@@ -285,12 +310,22 @@ class PosController extends ChangeNotifier {
     }
     await _repo.submitManual(orderId, method: method, proofUrl: url, note: note, keepOpen: keepOpen);
     PosFeedController.muteIncomingSound();
+    RealtimeBus.instance.publish(RealtimeEvent(
+      type: 'order.updated',
+      entityId: orderId,
+      refs: {'order_id': orderId},
+    ));
   }
 
   /// Tutup pesanan terbuka yang tagihannya sudah lunas (mis. prabayar).
   Future<void> closeOpenOrder(String orderId) async {
     await _repo.closeOrder(orderId);
     PosFeedController.muteIncomingSound();
+    RealtimeBus.instance.publish(RealtimeEvent(
+      type: 'order.updated',
+      entityId: orderId,
+      refs: {'order_id': orderId},
+    ));
   }
 
   /// Riwayat transaksi kasir (untuk sheet riwayat).
@@ -303,6 +338,7 @@ class PosController extends ChangeNotifier {
   Future<void> cancelOrder(String orderId) async {
     await _repo.cancelOrder(orderId);
     PosFeedController.muteIncomingSound();
+    RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: orderId, entityType: 'pos', summary: {'status': 'cancelled'}));
   }
 
   Future<bool> _run(Future<void> Function() op) async {

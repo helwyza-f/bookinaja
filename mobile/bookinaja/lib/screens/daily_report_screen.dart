@@ -6,6 +6,7 @@ import '../repositories/cash_repository.dart';
 import '../services/thermal_printer.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
 import '../ui/toast.dart';
 
 /// Laporan Harian (tutup buku per hari) — ringkasan penerimaan per metode bayar,
@@ -223,31 +224,63 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
         children: [
           _summaryRow(rep),
           const SizedBox(height: 14),
-          _paymentsCard(rep),
-          const SizedBox(height: 14),
-          _productsCard(rep),
+          if (context.isTablet)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _paymentsCard(rep)),
+                const SizedBox(width: 14),
+                Expanded(child: _productsCard(rep)),
+              ],
+            )
+          else ...[
+            _paymentsCard(rep),
+            const SizedBox(height: 14),
+            _productsCard(rep),
+          ],
         ],
       ),
     );
   }
 
   Widget _summaryRow(DailyReport rep) => Row(children: [
-        Expanded(child: _statTile('Total penerimaan', rupiah(rep.totalReceived), BK.accent)),
+        Expanded(child: _statTile('Total penerimaan', rupiah(rep.totalReceived), BK.accent, Icons.account_balance_wallet_rounded)),
         const SizedBox(width: 10),
-        Expanded(child: _statTile('Transaksi selesai', '${rep.transactionsCompleted}', BK.ink)),
+        Expanded(child: _statTile('Transaksi selesai', '${rep.transactionsCompleted}', BK.ink, Icons.receipt_long_rounded)),
         if (rep.transactionsUnpaid > 0) ...[
           const SizedBox(width: 10),
-          Expanded(child: _statTile('Belum bayar', '${rep.transactionsUnpaid}', BK.crit)),
+          Expanded(child: _statTile('Belum bayar', '${rep.transactionsUnpaid}', BK.crit, Icons.warning_amber_rounded)),
         ],
       ]);
 
-  Widget _statTile(String label, String value, Color color) => BKCard(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: BK.ink3, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: color)),
-        ]),
+  Widget _statTile(String label, String value, Color color, IconData icon) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(BK.rLg),
+          border: Border.all(color: color.withValues(alpha: 0.15)),
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: -8,
+              top: -8,
+              child: Icon(icon, size: 56, color: color.withValues(alpha: 0.12)),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(
+                children: [
+                  Icon(icon, size: 15, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: color)),
+            ]),
+          ],
+        ),
       );
 
   Widget _paymentsCard(DailyReport rep) => BKCard(

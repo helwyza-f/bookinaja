@@ -108,8 +108,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     // Cash drawer & sesi kas (opt-in, best-effort, tak pernah memblok checkout):
     // catat penjualan tunai bila ada shift terbuka & pop laci bila diaktifkan.
     if (ok && m.isCash) {
-      final saleAmount = _keepOpen ? 0 : widget.total; // prabayar → hanya pop, tanpa sale
-      cash.onCashSettled(amount: saleAmount);
+      cash.onCashSettled(amount: widget.total);
     }
     if (!mounted) return;
     setState(() => _busy = false);

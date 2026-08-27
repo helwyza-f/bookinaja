@@ -1,9 +1,11 @@
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'haptics.dart';
 import 'sound.dart';
 import 'mascot.dart';
+import 'responsive.dart';
 
 /// Aksi pada success screen (tombol).
 class BkSuccessAction {
@@ -41,8 +43,8 @@ class BkSuccess {
   }) {
     return Navigator.of(context, rootNavigator: true).push<T>(
       PageRouteBuilder<T>(
-        opaque: true,
-        barrierColor: BK.bg,
+        opaque: false,
+        barrierColor: Colors.transparent,
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 180),
         pageBuilder: (_, _, _) => _SuccessScreen<T>(
@@ -128,9 +130,118 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     final bodySlide = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
         .animate(CurvedAnimation(parent: _in, curve: const Interval(0.35, 1, curve: Curves.easeOutCubic)));
 
+    final isTab = context.isTablet;
+
+    Widget bodyContent = Column(
+      mainAxisSize: isTab ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        if (!isTab) const Spacer(),
+        // Maskot + ring lembut.
+        SizedBox(
+          width: 148, height: 148,
+          child: Stack(alignment: Alignment.center, children: [
+            ScaleTransition(
+              scale: ringScale,
+              child: Container(
+                width: 148, height: 148,
+                decoration: BoxDecoration(color: widget.accent.withValues(alpha: .10), shape: BoxShape.circle),
+              ),
+            ),
+            ScaleTransition(
+              scale: ringScale,
+              child: Container(
+                width: 112, height: 112,
+                decoration: BoxDecoration(color: widget.accent.withValues(alpha: .14), shape: BoxShape.circle),
+              ),
+            ),
+            ScaleTransition(
+              scale: mascotScale,
+              child: Mascot(pose: widget.pose, size: 104, tint: widget.accent),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 22),
+        FadeTransition(
+          opacity: bodyFade,
+          child: SlideTransition(
+            position: bodySlide,
+            child: Column(children: [
+              Text(widget.title, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
+              if (widget.message != null) ...[
+                const SizedBox(height: 8),
+                Text(widget.message!, textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 14, color: BK.ink3, height: 1.4)),
+              ],
+              if (widget.heroValue != null) ...[
+                const SizedBox(height: 22),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                  decoration: BoxDecoration(
+                    color: widget.accent.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(BK.rLg),
+                  ),
+                  child: Column(children: [
+                    if (widget.heroLabel != null)
+                      Text(widget.heroLabel!,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: widget.accent)),
+                    const SizedBox(height: 4),
+                    Text(widget.heroValue!,
+                        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
+                  ]),
+                ),
+              ],
+              if (widget.content != null) ...[
+                const SizedBox(height: 14),
+                widget.content!,
+              ],
+            ]),
+          ),
+        ),
+        if (!isTab) const Spacer() else const SizedBox(height: 32),
+        FadeTransition(
+          opacity: bodyFade,
+          child: _actionBar(),
+        ),
+      ],
+    );
+
+    if (isTab) {
+      bodyContent = Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(32, 40, 32, 32),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(32),
+              boxShadow: [
+                BoxShadow(color: BK.ink.withValues(alpha: 0.08), blurRadius: 40, offset: const Offset(0, 10)),
+              ],
+            ),
+            child: bodyContent,
+          ),
+        ),
+      );
+    } else {
+      bodyContent = SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+          child: bodyContent,
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: BK.bg,
+      backgroundColor: Colors.transparent,
       body: Stack(children: [
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Container(color: BK.bg.withValues(alpha: 0.65)),
+          ),
+        ),
         if (widget.celebrate)
           Positioned.fill(
             child: IgnorePointer(
@@ -142,82 +253,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
               ),
             ),
           ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-            child: Column(children: [
-              const Spacer(),
-              // Maskot + ring lembut.
-              SizedBox(
-                width: 148, height: 148,
-                child: Stack(alignment: Alignment.center, children: [
-                  ScaleTransition(
-                    scale: ringScale,
-                    child: Container(
-                      width: 148, height: 148,
-                      decoration: BoxDecoration(color: widget.accent.withValues(alpha: .10), shape: BoxShape.circle),
-                    ),
-                  ),
-                  ScaleTransition(
-                    scale: ringScale,
-                    child: Container(
-                      width: 112, height: 112,
-                      decoration: BoxDecoration(color: widget.accent.withValues(alpha: .14), shape: BoxShape.circle),
-                    ),
-                  ),
-                  ScaleTransition(
-                    scale: mascotScale,
-                    child: Mascot(pose: widget.pose, size: 104, tint: widget.accent),
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 22),
-              FadeTransition(
-                opacity: bodyFade,
-                child: SlideTransition(
-                  position: bodySlide,
-                  child: Column(children: [
-                    Text(widget.title, textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
-                    if (widget.message != null) ...[
-                      const SizedBox(height: 8),
-                      Text(widget.message!, textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 14, color: BK.ink3, height: 1.4)),
-                    ],
-                    if (widget.heroValue != null) ...[
-                      const SizedBox(height: 22),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
-                        decoration: BoxDecoration(
-                          color: widget.accent.withValues(alpha: .10),
-                          borderRadius: BorderRadius.circular(BK.rLg),
-                        ),
-                        child: Column(children: [
-                          if (widget.heroLabel != null)
-                            Text(widget.heroLabel!,
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: widget.accent)),
-                          const SizedBox(height: 4),
-                          Text(widget.heroValue!,
-                              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
-                        ]),
-                      ),
-                    ],
-                    if (widget.content != null) ...[
-                      const SizedBox(height: 14),
-                      widget.content!,
-                    ],
-                  ]),
-                ),
-              ),
-              const Spacer(),
-              FadeTransition(
-                opacity: bodyFade,
-                child: _actionBar(),
-              ),
-            ]),
-          ),
-        ),
+        bodyContent,
       ]),
     );
   }

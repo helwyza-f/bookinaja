@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../ui/push_service.dart';
 import '../../ui/responsive.dart';
+import '../../realtime/realtime_channels.dart';
+import '../../realtime/realtime_client.dart';
 import '../../state/customer_shell_tab.dart';
 import '../../state/notifications_controller.dart';
+import '../../state/auth_controller.dart';
 import '../../theme.dart';
 import '../../widgets/customer_floating_nav.dart';
 import 'customer_profile_screen.dart';
@@ -18,6 +21,8 @@ class CustomerHomeShell extends StatefulWidget {
 }
 
 class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindingObserver {
+  static const _rtSource = 'customer-shell';
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +47,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
 
   @override
   void dispose() {
+    RealtimeClient.instance.clearChannels(source: _rtSource);
     CustomerShellTab.index.removeListener(_onTabChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -49,6 +55,16 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
+    final customerId = context.watch<AuthController>().customer?.id ?? '';
+    if (customerId.isNotEmpty) {
+      RealtimeClient.instance.setChannels(
+        [customerBookingsChannel(customerId), customerOrdersChannel(customerId)],
+        source: _rtSource,
+      );
+    } else {
+      RealtimeClient.instance.clearChannels(source: _rtSource);
+    }
+
     const pages = [
       DiscoverScreen(),
       MyBookingsScreen(),
