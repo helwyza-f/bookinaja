@@ -54,6 +54,8 @@ dependencies:
     path: third_party/print_bluetooth_thermal
   # Susun byte ESC/POS (generator perintah cetak) untuk struk 58/80mm.
   esc_pos_utils_plus: ^2.0.4
+  # Decode + konversi hitam-putih logo nota sebelum di-raster ke printer thermal.
+  image: ^4.0.0
   # Minta izin Bluetooth/lokasi runtime (Android 12+ butuh BLUETOOTH_SCAN/CONNECT).
   permission_handler: ^11.3.1
   # Export laporan: tulis CSV ke file sementara lalu bagikan via share sheet OS.

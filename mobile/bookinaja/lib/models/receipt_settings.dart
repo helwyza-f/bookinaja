@@ -28,6 +28,13 @@ class ReceiptSettings {
   final String tenantName;
   final String whatsappNumber;
 
+  // --- Kustomisasi tampilan cetak ---
+  final String logoUrl; // logo khusus struk (dikonversi B&W saat cetak)
+  final String address; // alamat yang tampil di struk
+  final String paperSize; // '58' | '80' (mm)
+  final String headerAlign; // 'left' | 'center' | 'right' — blok logo/judul/alamat
+  final String footerAlign; // 'left' | 'center' | 'right' — blok footer
+
   const ReceiptSettings({
     this.title = '',
     this.subtitle = '',
@@ -46,6 +53,11 @@ class ReceiptSettings {
     this.printerStatus = 'disconnected',
     this.tenantName = '',
     this.whatsappNumber = '',
+    this.logoUrl = '',
+    this.address = '',
+    this.paperSize = '58',
+    this.headerAlign = 'center',
+    this.footerAlign = 'center',
   });
 
   static const _divider = '--------------------------------';
@@ -118,7 +130,24 @@ class ReceiptSettings {
       printerStatus: s('printer_status').isEmpty ? 'disconnected' : s('printer_status'),
       tenantName: s('name'),
       whatsappNumber: s('whatsapp_number'),
+      logoUrl: s('receipt_logo_url'),
+      address: s('receipt_address'),
+      paperSize: s('receipt_paper_size') == '80' ? '80' : '58',
+      headerAlign: _normAlign(s('receipt_header_align')),
+      footerAlign: _normAlign(s('receipt_footer_align')),
     );
+  }
+
+  /// Batasi perataan ke nilai yang didukung; kosong/asing → 'center'.
+  static String _normAlign(String v) {
+    switch (v.trim().toLowerCase()) {
+      case 'left':
+        return 'left';
+      case 'right':
+        return 'right';
+      default:
+        return 'center';
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -135,6 +164,11 @@ class ReceiptSettings {
         'printer_endpoint': '',
         'printer_auto_print': printerAutoPrint,
         'printer_status': printerStatus,
+        'receipt_logo_url': logoUrl,
+        'receipt_address': address,
+        'receipt_paper_size': paperSize,
+        'receipt_header_align': headerAlign,
+        'receipt_footer_align': footerAlign,
       };
 
   ReceiptSettings copyWith({
@@ -151,6 +185,11 @@ class ReceiptSettings {
     String? printerName,
     bool? printerAutoPrint,
     String? printerStatus,
+    String? logoUrl,
+    String? address,
+    String? paperSize,
+    String? headerAlign,
+    String? footerAlign,
   }) =>
       ReceiptSettings(
         title: title ?? this.title,
@@ -170,16 +209,21 @@ class ReceiptSettings {
         printerStatus: printerStatus ?? this.printerStatus,
         tenantName: tenantName,
         whatsappNumber: whatsappNumber,
+        logoUrl: logoUrl ?? this.logoUrl,
+        address: address ?? this.address,
+        paperSize: paperSize ?? this.paperSize,
+        headerAlign: headerAlign ?? this.headerAlign,
+        footerAlign: footerAlign ?? this.footerAlign,
       );
 
-  /// Render struk dengan data contoh untuk preview.
-  String renderPreview() {
+  /// Data contoh untuk preview & cetak tes.
+  Map<String, String> _sampleData() {
     final addonBlock = showAddons
         ? '\n\nADD-ON\n'
             'Sewa Bola               Rp 30.000\n'
             '  1 x Rp 30.000'
         : '';
-    final sample = <String, String>{
+    return <String, String>{
       'tenant_name': tenantName.isEmpty ? 'Bookinaja Arena' : tenantName,
       'receipt_title': title,
       'receipt_subtitle': subtitle,
@@ -200,8 +244,37 @@ class ReceiptSettings {
       'payment_status': 'Lunas',
       'receipt_footer': footer,
     };
+  }
+
+  /// Blok rincian transaksi (tanpa header & footer) — monospace, rata kiri.
+  /// Dipakai preview terstruktur & cetak tes. Untuk transaksi nyata, POS
+  /// membangun blok setara dari data order.
+  String renderBody() {
+    final s = _sampleData();
+    final lines = <String>[
+      'No. Booking : ${s['booking_id']}',
+      'Tanggal     : ${s['booking_time']}',
+      'Pelanggan   : ${s['customer_name']}',
+      'Unit        : ${s['resource_name']}',
+      if (showCashier) 'Kasir       : ${s['cashier_name']}',
+      '',
+      s['line_items']!,
+      _divider,
+      'Total      : ${s['grand_total']}',
+      if (showDeposit) 'DP         : ${s['deposit_amount']}',
+      if (showDeposit) 'Dibayar    : ${s['paid_amount']}',
+      if (showDeposit) 'Sisa       : ${s['balance_due']}',
+      if (showPayment) 'Metode     : ${s['payment_method']}',
+      if (showPayment) 'Status     : ${s['payment_status']}',
+    ];
+    return lines.join('\n');
+  }
+
+  /// Render struk penuh (header+body+footer) dengan data contoh — dipakai
+  /// sebagai fallback teks polos.
+  String renderPreview() {
     var out = composedTemplate;
-    sample.forEach((k, v) => out = out.replaceAll('{$k}', v));
+    _sampleData().forEach((k, v) => out = out.replaceAll('{$k}', v));
     return out;
   }
 }

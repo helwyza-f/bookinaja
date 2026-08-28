@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
@@ -56,22 +58,56 @@ class ThermalPrinter {
     await PrintBluetoothThermal.disconnect;
   }
 
-  /// Cetak teks struk (per baris) sebagai ESC/POS. Judul & footer di-bold/center.
+  /// Cetak struk ESC/POS dengan kustomisasi:
+  /// - [logoUrl]: logo header (di-fetch, dikonversi hitam-putih otomatis, lalu
+  ///   di-raster). Gagal ambil/decode → dilewati tanpa menggagalkan cetak.
+  /// - [title]/[subtitle]/[address]: blok header, mengikuti [headerAlign].
+  /// - [body]: blok rincian transaksi (monospace, selalu rata kiri agar kolom
+  ///   angka rapi).
+  /// - [footer]: catatan penutup, mengikuti [footerAlign].
+  /// - [paperSize]: '58' atau '80' (mm).
+  /// [headerAlign]/[footerAlign] menerima 'left' | 'center' | 'right'.
   /// Mengembalikan true bila byte terkirim.
   Future<bool> printReceipt({
-    required String title,
-    required String body,
+    String title = '',
+    String subtitle = '',
+    String address = '',
+    String body = '',
     String footer = '',
+    String logoUrl = '',
+    String paperSize = '58',
+    String headerAlign = 'center',
+    String footerAlign = 'center',
   }) async {
     if (!await isConnected) return false;
     final profile = await CapabilityProfile.load();
-    final gen = Generator(PaperSize.mm58, profile);
+    final size = paperSize == '80' ? PaperSize.mm80 : PaperSize.mm58;
+    final gen = Generator(size, profile);
+    final hAlign = _align(headerAlign);
+    final fAlign = _align(footerAlign);
     List<int> bytes = [];
+
+    // Logo (opsional) — header paling atas, sudah hitam-putih.
+    final logo = await _loadMonochromeLogo(logoUrl, paperSize);
+    if (logo != null) {
+      bytes += gen.imageRaster(logo, align: hAlign);
+      bytes += gen.feed(1);
+    }
 
     if (title.trim().isNotEmpty) {
       bytes += gen.text(title.trim(),
-          styles: const PosStyles(
-              align: PosAlign.center, bold: true, height: PosTextSize.size2, width: PosTextSize.size2));
+          styles: PosStyles(
+              align: hAlign, bold: true, height: PosTextSize.size2, width: PosTextSize.size2));
+    }
+    if (subtitle.trim().isNotEmpty) {
+      bytes += gen.text(subtitle.trim(), styles: PosStyles(align: hAlign));
+    }
+    if (address.trim().isNotEmpty) {
+      for (final line in address.trim().split('\n')) {
+        bytes += gen.text(line, styles: PosStyles(align: hAlign));
+      }
+    }
+    if (logo != null || title.trim().isNotEmpty || subtitle.trim().isNotEmpty || address.trim().isNotEmpty) {
       bytes += gen.hr();
     }
 
@@ -81,12 +117,47 @@ class ThermalPrinter {
 
     if (footer.trim().isNotEmpty) {
       bytes += gen.hr();
-      bytes += gen.text(footer.trim(), styles: const PosStyles(align: PosAlign.center, bold: true));
+      for (final line in footer.trim().split('\n')) {
+        bytes += gen.text(line, styles: PosStyles(align: fAlign, bold: true));
+      }
     }
 
     bytes += gen.feed(2);
     bytes += gen.cut();
     return PrintBluetoothThermal.writeBytes(bytes);
+  }
+
+  PosAlign _align(String v) {
+    switch (v.trim().toLowerCase()) {
+      case 'left':
+        return PosAlign.left;
+      case 'right':
+        return PosAlign.right;
+      default:
+        return PosAlign.center;
+    }
+  }
+
+  /// Ambil logo dari [url], konversi ke hitam-putih (grayscale) dan skalakan ke
+  /// lebar cetak (384px @58mm, 576px @80mm). Return null bila kosong/gagal —
+  /// pemanggil melewati logo tanpa error.
+  Future<img.Image?> _loadMonochromeLogo(String url, String paperSize) async {
+    final u = url.trim();
+    if (u.isEmpty) return null;
+    try {
+      final res = await http.get(Uri.parse(u)).timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      var decoded = img.decodeImage(res.bodyBytes);
+      if (decoded == null) return null;
+      final maxW = paperSize == '80' ? 576 : 384;
+      if (decoded.width > maxW) {
+        decoded = img.copyResize(decoded, width: maxW);
+      }
+      // Auto hitam-putih: buang warna agar konsisten di printer thermal 1-bit.
+      return img.grayscale(decoded);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Buka cash drawer yang tersambung ke printer via port RJ11/RJ12 (kirim

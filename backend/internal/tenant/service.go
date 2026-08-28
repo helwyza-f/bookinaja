@@ -3663,6 +3663,30 @@ func (s *Service) UpdateProfile(ctx context.Context, actorUserID uuid.UUID, id u
 	return &req, nil
 }
 
+// normalizeReceiptPaperSize membatasi ukuran kertas ke nilai thermal yang
+// didukung ('58'/'80'); selain itu → '58'.
+func normalizeReceiptPaperSize(v string) string {
+	switch strings.TrimSpace(v) {
+	case "80":
+		return "80"
+	default:
+		return "58"
+	}
+}
+
+// normalizeReceiptAlign membatasi perataan ke left/center/right; selain itu →
+// 'center'.
+func normalizeReceiptAlign(v string) string {
+	switch strings.TrimSpace(strings.ToLower(v)) {
+	case "left":
+		return "left"
+	case "right":
+		return "right"
+	default:
+		return "center"
+	}
+}
+
 func (s *Service) UpdateReceiptSettings(ctx context.Context, actorUserID uuid.UUID, id uuid.UUID, req Tenant) (*Tenant, error) {
 	curr, err := s.repo.GetByID(ctx, id)
 	if err != nil || curr == nil {
@@ -3720,6 +3744,12 @@ func (s *Service) UpdateReceiptSettings(ctx context.Context, actorUserID uuid.UU
 	req.LandingThemeConfig = curr.LandingThemeConfig
 	req.BookingFormConfig = curr.BookingFormConfig
 	req.CreatedAt = curr.CreatedAt
+
+	// Normalisasi kustomisasi nota: nilai kosong/tak dikenal → default aman
+	// supaya string bebas dari client tak merusak layout cetak.
+	req.ReceiptPaperSize = normalizeReceiptPaperSize(req.ReceiptPaperSize)
+	req.ReceiptHeaderAlign = normalizeReceiptAlign(req.ReceiptHeaderAlign)
+	req.ReceiptFooterAlign = normalizeReceiptAlign(req.ReceiptFooterAlign)
 
 	if err := s.repo.Update(ctx, req); err != nil {
 		return nil, err

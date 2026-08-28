@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
@@ -21,6 +22,7 @@ class ReceiptSettingsScreen extends StatefulWidget {
 class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   late final SettingsRepository _repo;
   final _printer = ThermalPrinter.instance;
+  final _picker = ImagePicker();
 
   ReceiptSettings _s = const ReceiptSettings();
   bool _loading = true;
@@ -34,6 +36,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   final _subtitle = TextEditingController();
   final _footer = TextEditingController();
   final _waText = TextEditingController();
+  final _address = TextEditingController();
+  bool _uploadingLogo = false;
 
   @override
   void initState() {
@@ -44,7 +48,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _subtitle, _footer, _waText]) {
+    for (final c in [_title, _subtitle, _footer, _waText, _address]) {
       c.dispose();
     }
     super.dispose();
@@ -56,6 +60,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     _subtitle.text = s.subtitle;
     _footer.text = s.footer;
     _waText.text = s.whatsappText;
+    _address.text = s.address;
   }
 
   ReceiptSettings _collect() => _s.copyWith(
@@ -63,6 +68,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         subtitle: _subtitle.text,
         footer: _footer.text,
         whatsappText: _waText.text,
+        address: _address.text,
       );
 
   Future<void> _load() async {
@@ -226,7 +232,16 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       }
       final s = _collect();
       final ok = await _printer.printReceipt(
-          title: s.title, body: s.renderPreview(), footer: s.footer);
+        title: s.title,
+        subtitle: s.subtitle,
+        address: s.address,
+        body: s.renderBody(),
+        footer: s.footer,
+        logoUrl: s.logoUrl,
+        paperSize: s.paperSize,
+        headerAlign: s.headerAlign,
+        footerAlign: s.footerAlign,
+      );
       if (!mounted) return;
       ok
           ? BkToast.success(context, 'Struk tes tercetak')
@@ -279,15 +294,24 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     _label('TAMPILAN STRUK'),
                     _preview(),
                     const SizedBox(height: 18),
+                    _label('LOGO NOTA'),
+                    _logoCard(),
+                    const SizedBox(height: 18),
                     _label('BRANDING'),
                     _field('Judul nota', _title, hint: 'Struk Bookinaja', onChanged: _touch),
                     const SizedBox(height: 10),
                     _field('Subjudul', _subtitle, hint: 'Bukti transaksi resmi', onChanged: _touch),
                     const SizedBox(height: 10),
+                    _field('Alamat', _address,
+                        hint: 'Alamat yang tampil di struk', maxLines: 2, onChanged: _touch),
+                    const SizedBox(height: 10),
                     _field('Footer', _footer, hint: 'Terima kasih sudah berkunjung', onChanged: _touch),
                     const SizedBox(height: 10),
                     _field('Teks WhatsApp', _waText,
                         hint: 'Pesan pengiring saat struk dikirim via WhatsApp', maxLines: 2, onChanged: _touch),
+                    const SizedBox(height: 18),
+                    _label('TATA LETAK'),
+                    _layoutCard(),
                     const SizedBox(height: 18),
                     Row(children: [
                       _label('YANG DITAMPILKAN'),
@@ -495,11 +519,193 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     );
   }
 
-  /// Preview mirip kertas struk thermal (58mm) agar pemilik langsung paham hasil.
+  // --- Logo nota ---
+  Future<void> _pickLogo() async {
+    try {
+      final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90, maxWidth: 800);
+      if (x == null) return;
+      setState(() => _uploadingLogo = true);
+      final url = await _repo.uploadImage(x.path);
+      if (!mounted) return;
+      setState(() {
+        _s = _s.copyWith(logoUrl: url);
+        _uploadingLogo = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingLogo = false);
+      BkToast.error(context, 'Gagal mengunggah logo', subtitle: '$e');
+    }
+  }
+
+  Widget _logoCard() {
+    final hasLogo = _s.logoUrl.isNotEmpty;
+    return BKCard(
+      child: Row(children: [
+        Container(
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(
+            color: BK.card2,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: BK.line),
+            image: (!_uploadingLogo && hasLogo)
+                ? DecorationImage(image: NetworkImage(_s.logoUrl), fit: BoxFit.contain)
+                : null,
+          ),
+          child: _uploadingLogo
+              ? const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+              : (hasLogo ? null : const Icon(Icons.image_outlined, color: BK.ink3)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Logo di struk',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 2),
+            const Text('Otomatis dicetak hitam-putih agar tajam di printer thermal.',
+                style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+            const SizedBox(height: 8),
+            Row(children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.accent,
+                    side: const BorderSide(color: BK.line),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                onPressed: _uploadingLogo ? null : _pickLogo,
+                icon: const Icon(Icons.upload_rounded, size: 16),
+                label: Text(hasLogo ? 'Ganti' : 'Unggah', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              ),
+              if (hasLogo) ...[
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
+                  onPressed: _uploadingLogo ? null : () => setState(() => _s = _s.copyWith(logoUrl: '')),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                  label: const Text('Hapus', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  // --- Tata letak: ukuran kertas + perataan blok ---
+  Widget _layoutCard() {
+    return BKCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Ukuran kertas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        const SizedBox(height: 8),
+        _segment<String>(
+          value: _s.paperSize,
+          options: const [('58', '58 mm'), ('80', '80 mm')],
+          onChanged: (v) => setState(() => _s = _s.copyWith(paperSize: v)),
+        ),
+        const SizedBox(height: 16),
+        const Text('Perataan header', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        const SizedBox(height: 2),
+        const Text('Logo, judul, subjudul & alamat.', style: TextStyle(fontSize: 11, color: BK.ink3)),
+        const SizedBox(height: 8),
+        _segment<String>(
+          value: _s.headerAlign,
+          options: const [('left', 'Kiri'), ('center', 'Tengah'), ('right', 'Kanan')],
+          onChanged: (v) => setState(() => _s = _s.copyWith(headerAlign: v)),
+        ),
+        const SizedBox(height: 16),
+        const Text('Perataan footer', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        const SizedBox(height: 8),
+        _segment<String>(
+          value: _s.footerAlign,
+          options: const [('left', 'Kiri'), ('center', 'Tengah'), ('right', 'Kanan')],
+          onChanged: (v) => setState(() => _s = _s.copyWith(footerAlign: v)),
+        ),
+        const SizedBox(height: 6),
+        const Text('Rincian transaksi selalu rata kiri agar kolom angka rapi.',
+            style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+      ]),
+    );
+  }
+
+  /// Segmented control ringkas untuk memilih satu dari beberapa opsi.
+  Widget _segment<T>({
+    required T value,
+    required List<(T, String)> options,
+    required ValueChanged<T> onChanged,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        for (final o in options)
+          Expanded(
+            child: GestureDetector(
+              onTap: () => onChanged(o.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: value == o.$1 ? BK.accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(o.$2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: value == o.$1 ? Colors.white : BK.ink2,
+                    )),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  CrossAxisAlignment _crossFor(String align) {
+    switch (align) {
+      case 'left':
+        return CrossAxisAlignment.start;
+      case 'right':
+        return CrossAxisAlignment.end;
+      default:
+        return CrossAxisAlignment.center;
+    }
+  }
+
+  TextAlign _textAlignFor(String align) {
+    switch (align) {
+      case 'left':
+        return TextAlign.left;
+      case 'right':
+        return TextAlign.right;
+      default:
+        return TextAlign.center;
+    }
+  }
+
+  /// Preview terstruktur (WYSIWYG): logo + header (mengikuti perataan), rincian
+  /// monospace rata kiri, lalu footer (perataan sendiri). Lebar menyesuaikan
+  /// ukuran kertas (58/80mm) agar owner paham proporsi cetak.
   Widget _preview() {
+    final s = _collect();
+    final width = s.paperSize == '80' ? 300.0 : 220.0;
+    const ink = Color(0xFF1A1A1A);
+    final headerCross = _crossFor(s.headerAlign);
+    final headerText = _textAlignFor(s.headerAlign);
+
+    Widget dashed() => const Padding(
+          padding: EdgeInsets.symmetric(vertical: 6),
+          child: Text('--------------------------------',
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: TextStyle(fontSize: 9, fontFamily: 'monospace', color: Color(0xFF9AA0A6))),
+        );
+
     return Center(
       child: Container(
-        width: 260,
+        width: width,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -509,11 +715,44 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
             BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
           ],
         ),
-        child: Text(
-          _collect().renderPreview(),
-          style: const TextStyle(
-              fontSize: 10.5, fontFamily: 'monospace', color: Color(0xFF1A1A1A), height: 1.55),
-        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Header block (mengikuti perataan).
+          Column(crossAxisAlignment: headerCross, children: [
+            if (s.logoUrl.isNotEmpty) ...[
+              // Pratinjau grayscale meniru hasil cetak hitam-putih.
+              ColorFiltered(
+                colorFilter: const ColorFilter.matrix(<double>[
+                  0.2126, 0.7152, 0.0722, 0, 0,
+                  0.2126, 0.7152, 0.0722, 0, 0,
+                  0.2126, 0.7152, 0.0722, 0, 0,
+                  0, 0, 0, 1, 0,
+                ]),
+                child: Image.network(_s.logoUrl, height: 44, fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              ),
+              const SizedBox(height: 6),
+            ],
+            if (s.title.isNotEmpty)
+              Text(s.title, textAlign: headerText,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: ink)),
+            if (s.subtitle.isNotEmpty)
+              Text(s.subtitle, textAlign: headerText,
+                  style: const TextStyle(fontSize: 10, color: ink)),
+            if (s.address.isNotEmpty)
+              Text(s.address, textAlign: headerText,
+                  style: const TextStyle(fontSize: 9.5, color: ink, height: 1.3)),
+          ]),
+          dashed(),
+          // Body rincian (selalu kiri, monospace).
+          Text(s.renderBody(),
+              style: const TextStyle(fontSize: 9.5, fontFamily: 'monospace', color: ink, height: 1.5)),
+          if (s.footer.isNotEmpty) ...[
+            dashed(),
+            Text(s.footer,
+                textAlign: _textAlignFor(s.footerAlign),
+                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ink, height: 1.3)),
+          ],
+        ]),
       ),
     );
   }

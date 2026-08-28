@@ -15,11 +15,17 @@ class PosResult {
   final int total;
   final bool awaitingVerification; // true untuk pembayaran manual (menunggu verifikasi)
   final int? cashReceived; // untuk cash
+  final List<PosOrderLine> items; // rincian item untuk struk
+  final String paymentMethod; // label metode bayar untuk struk
+  final DateTime? createdAt; // waktu order untuk struk
   const PosResult({
     required this.orderNumber,
     required this.total,
     this.awaitingVerification = false,
     this.cashReceived,
+    this.items = const [],
+    this.paymentMethod = '',
+    this.createdAt,
   });
 
   int get change => cashReceived == null ? 0 : (cashReceived! - total).clamp(0, cashReceived!);
@@ -192,6 +198,9 @@ class PosController extends ChangeNotifier {
         orderNumber: order.orderNumber,
         total: order.grandTotal,
         cashReceived: cashReceived,
+        items: order.items,
+        paymentMethod: order.paymentMethod.isEmpty ? method : order.paymentMethod,
+        createdAt: order.createdAt,
       ));
     });
   }
@@ -212,6 +221,9 @@ class PosController extends ChangeNotifier {
       _finalize(PosResult(
         orderNumber: order.orderNumber,
         total: order.grandTotal,
+        items: order.items,
+        paymentMethod: order.paymentMethod.isEmpty ? method : order.paymentMethod,
+        createdAt: order.createdAt,
       ));
     });
   }

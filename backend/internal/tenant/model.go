@@ -649,6 +649,11 @@ type Tenant struct {
 	ReceiptTemplate     string     `db:"receipt_template" json:"receipt_template"`
 	ReceiptShowAddons   bool       `db:"receipt_show_addons" json:"receipt_show_addons"`
 	ReceiptChannel      string     `db:"receipt_channel" json:"receipt_channel"`
+	ReceiptLogoURL      string     `db:"receipt_logo_url" json:"receipt_logo_url"`
+	ReceiptAddress      string     `db:"receipt_address" json:"receipt_address"`
+	ReceiptPaperSize    string     `db:"receipt_paper_size" json:"receipt_paper_size"`
+	ReceiptHeaderAlign  string     `db:"receipt_header_align" json:"receipt_header_align"`
+	ReceiptFooterAlign  string     `db:"receipt_footer_align" json:"receipt_footer_align"`
 	PrinterEnabled      bool       `db:"printer_enabled" json:"printer_enabled"`
 	PrinterName         string     `db:"printer_name" json:"printer_name"`
 	PrinterMode         string     `db:"printer_mode" json:"printer_mode"`

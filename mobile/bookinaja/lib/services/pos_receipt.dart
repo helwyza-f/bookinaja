@@ -1,0 +1,58 @@
+import '../models/receipt_settings.dart';
+import '../models/pos_order.dart';
+import '../state/pos_controller.dart';
+import '../theme.dart' show rupiah;
+import 'thermal_printer.dart';
+
+/// Bangun & cetak struk thermal dari hasil transaksi kasir nyata ([PosResult])
+/// mengikuti pengaturan nota ([ReceiptSettings]). Terpisah dari sample preview
+/// di [ReceiptSettings.renderBody] karena memakai data order asli.
+///
+/// Mengembalikan true bila byte terkirim ke printer. Pemanggil menangani
+/// umpan balik & pengecekan koneksi.
+Future<bool> printPosReceipt(ReceiptSettings s, PosResult r) {
+  final width = s.paperSize == '80' ? 48 : 32;
+
+  String amountRow(String label, int value) {
+    final right = 'Rp${rupiah(value)}';
+    final pad = (width - label.length - right.length).clamp(1, width);
+    return '$label${' ' * pad}$right';
+  }
+
+  final lines = <String>[
+    'No. Order   : ${r.orderNumber}',
+    if (r.createdAt != null) 'Tanggal     : ${_fmtDate(r.createdAt!)}',
+    '',
+    'RINCIAN',
+    for (final PosOrderLine it in r.items) ...[
+      amountRow(_clip(it.name, width - 12), it.subtotal),
+      '  ${it.quantity} x Rp${rupiah(it.unitPrice)}',
+    ],
+    '-' * width,
+    amountRow('Total', r.total),
+    if (r.cashReceived != null) amountRow('Tunai', r.cashReceived!),
+    if (r.cashReceived != null) amountRow('Kembalian', r.change),
+    if (s.showPayment && r.paymentMethod.isNotEmpty) 'Metode     : ${r.paymentMethod}',
+    if (s.showPayment) 'Status     : Lunas',
+  ];
+
+  return ThermalPrinter.instance.printReceipt(
+    title: s.title,
+    subtitle: s.subtitle,
+    address: s.address,
+    body: lines.join('\n'),
+    footer: s.footer,
+    logoUrl: s.logoUrl,
+    paperSize: s.paperSize,
+    headerAlign: s.headerAlign,
+    footerAlign: s.footerAlign,
+  );
+}
+
+/// Potong teks agar tak melebihi [max] kolom (jaga baris item tetap rapi).
+String _clip(String v, int max) => v.length <= max ? v : '${v.substring(0, max - 1)}…';
+
+String _fmtDate(DateTime d) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
