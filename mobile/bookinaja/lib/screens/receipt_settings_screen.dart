@@ -558,8 +558,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     var im = img.decodeImage(bytes);
     if (im == null) throw Exception('Format gambar tidak didukung');
 
-    // 1. Flatten di atas putih → area transparan tak lagi tercetak hitam.
-    final flat = img.Image(width: im.width, height: im.height);
+    // 1. Flatten di atas putih (RGB tanpa alpha) → area transparan tak lagi
+    //    tercetak hitam, dan tak ada channel alpha yang bikin error saat diedit.
+    final flat = img.Image(width: im.width, height: im.height, numChannels: 3);
     img.fill(flat, color: img.ColorRgb8(255, 255, 255));
     img.compositeImage(flat, im);
     im = flat;
@@ -571,14 +572,14 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     }
 
     // 3. Grayscale + threshold → hitam-putih murni (1-bit look) yang tajam.
+    //    Pakai channel r (0..255) langsung — getLuminance ternormalisasi 0..1.
     im = img.grayscale(im);
     for (final p in im) {
-      final v = img.getLuminance(p) < 145 ? 0 : 255;
+      final v = p.r < 145 ? 0 : 255;
       p
         ..r = v
         ..g = v
-        ..b = v
-        ..a = 255;
+        ..b = v;
     }
 
     final out = File('${Directory.systemTemp.path}/receipt_logo_${DateTime.now().millisecondsSinceEpoch}.png');

@@ -147,24 +147,28 @@ class ThermalPrinter {
     try {
       final res = await http.get(Uri.parse(u)).timeout(const Duration(seconds: 6));
       if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
-      var decoded = img.decodeImage(res.bodyBytes);
-      if (decoded == null) return null;
+      final src = img.decodeImage(res.bodyBytes);
+      if (src == null) return null;
+      // Flatten di atas putih (RGB tanpa alpha) → transparansi tak jadi blok
+      // hitam, dan tak ada channel alpha yang memicu error saat diedit.
+      var decoded = img.Image(width: src.width, height: src.height, numChannels: 3);
+      img.fill(decoded, color: img.ColorRgb8(255, 255, 255));
+      img.compositeImage(decoded, src);
       // Hanya perkecil bila melebihi lebar cetak — jangan pernah memperbesar
       // (logo yang sudah diproses saat upload berukuran kecil & tajam).
       final maxW = paperSize == '80' ? 576 : 384;
       if (decoded.width > maxW) {
         decoded = img.copyResize(decoded, width: maxW);
       }
-      // Auto hitam-putih murni (threshold) agar tajam di printer thermal 1-bit,
-      // aman juga untuk logo lama yang belum diproses saat upload.
+      // Auto hitam-putih murni (threshold via channel r 0..255) agar tajam di
+      // printer thermal 1-bit; aman juga untuk logo lama yang belum diproses.
       decoded = img.grayscale(decoded);
       for (final p in decoded) {
-        final v = img.getLuminance(p) < 145 ? 0 : 255;
+        final v = p.r < 145 ? 0 : 255;
         p
           ..r = v
           ..g = v
-          ..b = v
-          ..a = 255;
+          ..b = v;
       }
       return decoded;
     } catch (_) {
