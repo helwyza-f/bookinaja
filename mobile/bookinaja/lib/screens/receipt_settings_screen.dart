@@ -1,4 +1,8 @@
+import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -520,12 +524,21 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   }
 
   // --- Logo nota ---
+  // Lebar/tinggi maksimum logo struk (piksel). Kecil sengaja: printer thermal
+  // ~203dpi, 384px = lebar penuh 58mm — jadi ~220px cukup & tak kebesaran.
+  static const _kLogoMaxW = 220;
+  static const _kLogoMaxH = 110;
+
   Future<void> _pickLogo() async {
     try {
-      final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90, maxWidth: 800);
+      final x = await _picker.pickImage(source: ImageSource.gallery, maxWidth: 1200);
       if (x == null) return;
       setState(() => _uploadingLogo = true);
-      final url = await _repo.uploadImage(x.path);
+      // Proses saat upload: flatten ke putih (buang transparansi yang jadi blok
+      // hitam di thermal), grayscale, kecilkan, lalu threshold ke hitam-putih
+      // murni. Yang tersimpan sudah siap cetak → preview & print konsisten.
+      final bwPath = await _prepareLogo(x.path);
+      final url = await _repo.uploadImage(bwPath);
       if (!mounted) return;
       setState(() {
         _s = _s.copyWith(logoUrl: url);
@@ -536,6 +549,41 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       setState(() => _uploadingLogo = false);
       BkToast.error(context, 'Gagal mengunggah logo', subtitle: '$e');
     }
+  }
+
+  /// Ubah file gambar [srcPath] menjadi logo hitam-putih siap cetak thermal,
+  /// tulis ke file PNG sementara, dan kembalikan path-nya.
+  Future<String> _prepareLogo(String srcPath) async {
+    final bytes = await File(srcPath).readAsBytes();
+    var im = img.decodeImage(bytes);
+    if (im == null) throw Exception('Format gambar tidak didukung');
+
+    // 1. Flatten di atas putih → area transparan tak lagi tercetak hitam.
+    final flat = img.Image(width: im.width, height: im.height);
+    img.fill(flat, color: img.ColorRgb8(255, 255, 255));
+    img.compositeImage(flat, im);
+    im = flat;
+
+    // 2. Skalakan ke dalam batas (jaga rasio).
+    if (im.width > _kLogoMaxW || im.height > _kLogoMaxH) {
+      final scale = math.min(_kLogoMaxW / im.width, _kLogoMaxH / im.height);
+      im = img.copyResize(im, width: math.max(1, (im.width * scale).round()));
+    }
+
+    // 3. Grayscale + threshold → hitam-putih murni (1-bit look) yang tajam.
+    im = img.grayscale(im);
+    for (final p in im) {
+      final v = img.getLuminance(p) < 145 ? 0 : 255;
+      p
+        ..r = v
+        ..g = v
+        ..b = v
+        ..a = 255;
+    }
+
+    final out = File('${Directory.systemTemp.path}/receipt_logo_${DateTime.now().millisecondsSinceEpoch}.png');
+    await out.writeAsBytes(img.encodePng(im));
+    return out.path;
   }
 
   Widget _logoCard() {

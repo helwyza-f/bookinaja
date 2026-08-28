@@ -149,12 +149,24 @@ class ThermalPrinter {
       if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
       var decoded = img.decodeImage(res.bodyBytes);
       if (decoded == null) return null;
+      // Hanya perkecil bila melebihi lebar cetak — jangan pernah memperbesar
+      // (logo yang sudah diproses saat upload berukuran kecil & tajam).
       final maxW = paperSize == '80' ? 576 : 384;
       if (decoded.width > maxW) {
         decoded = img.copyResize(decoded, width: maxW);
       }
-      // Auto hitam-putih: buang warna agar konsisten di printer thermal 1-bit.
-      return img.grayscale(decoded);
+      // Auto hitam-putih murni (threshold) agar tajam di printer thermal 1-bit,
+      // aman juga untuk logo lama yang belum diproses saat upload.
+      decoded = img.grayscale(decoded);
+      for (final p in decoded) {
+        final v = img.getLuminance(p) < 145 ? 0 : 255;
+        p
+          ..r = v
+          ..g = v
+          ..b = v
+          ..a = 255;
+      }
+      return decoded;
     } catch (_) {
       return null;
     }
