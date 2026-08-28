@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
@@ -7,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../utils/receipt_logo.dart';
 import '../models/receipt_settings.dart';
 import '../repositories/settings_repository.dart';
 import '../services/thermal_printer.dart';
@@ -555,35 +555,11 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   /// tulis ke file PNG sementara, dan kembalikan path-nya.
   Future<String> _prepareLogo(String srcPath) async {
     final bytes = await File(srcPath).readAsBytes();
-    var im = img.decodeImage(bytes);
-    if (im == null) throw Exception('Format gambar tidak didukung');
-
-    // 1. Flatten di atas putih (RGB tanpa alpha) → area transparan tak lagi
-    //    tercetak hitam, dan tak ada channel alpha yang bikin error saat diedit.
-    final flat = img.Image(width: im.width, height: im.height, numChannels: 3);
-    img.fill(flat, color: img.ColorRgb8(255, 255, 255));
-    img.compositeImage(flat, im);
-    im = flat;
-
-    // 2. Skalakan ke dalam batas (jaga rasio).
-    if (im.width > _kLogoMaxW || im.height > _kLogoMaxH) {
-      final scale = math.min(_kLogoMaxW / im.width, _kLogoMaxH / im.height);
-      im = img.copyResize(im, width: math.max(1, (im.width * scale).round()));
-    }
-
-    // 3. Grayscale + threshold → hitam-putih murni (1-bit look) yang tajam.
-    //    Pakai channel r (0..255) langsung — getLuminance ternormalisasi 0..1.
-    im = img.grayscale(im);
-    for (final p in im) {
-      final v = p.r < 145 ? 0 : 255;
-      p
-        ..r = v
-        ..g = v
-        ..b = v;
-    }
-
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) throw Exception('Format gambar tidak didukung');
+    final bw = toThermalLogo(decoded, maxW: _kLogoMaxW, maxH: _kLogoMaxH);
     final out = File('${Directory.systemTemp.path}/receipt_logo_${DateTime.now().millisecondsSinceEpoch}.png');
-    await out.writeAsBytes(img.encodePng(im));
+    await out.writeAsBytes(img.encodePng(bw));
     return out.path;
   }
 

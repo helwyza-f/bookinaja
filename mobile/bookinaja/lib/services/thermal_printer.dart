@@ -6,6 +6,8 @@ import 'package:image/image.dart' as img;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
+import '../utils/receipt_logo.dart';
+
 /// Satu printer Bluetooth (nama + alamat MAC).
 class BtPrinter {
   final String name;
@@ -149,28 +151,10 @@ class ThermalPrinter {
       if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
       final src = img.decodeImage(res.bodyBytes);
       if (src == null) return null;
-      // Flatten di atas putih (RGB tanpa alpha) → transparansi tak jadi blok
-      // hitam, dan tak ada channel alpha yang memicu error saat diedit.
-      var decoded = img.Image(width: src.width, height: src.height, numChannels: 3);
-      img.fill(decoded, color: img.ColorRgb8(255, 255, 255));
-      img.compositeImage(decoded, src);
-      // Hanya perkecil bila melebihi lebar cetak — jangan pernah memperbesar
-      // (logo yang sudah diproses saat upload berukuran kecil & tajam).
+      // Auto hitam-putih murni + flatten ke putih + batasi lebar cetak. Util
+      // yang sama dipakai saat upload agar hasil konsisten.
       final maxW = paperSize == '80' ? 576 : 384;
-      if (decoded.width > maxW) {
-        decoded = img.copyResize(decoded, width: maxW);
-      }
-      // Auto hitam-putih murni (threshold via channel r 0..255) agar tajam di
-      // printer thermal 1-bit; aman juga untuk logo lama yang belum diproses.
-      decoded = img.grayscale(decoded);
-      for (final p in decoded) {
-        final v = p.r < 145 ? 0 : 255;
-        p
-          ..r = v
-          ..g = v
-          ..b = v;
-      }
-      return decoded;
+      return toThermalLogo(src, maxW: maxW, maxH: maxW);
     } catch (_) {
       return null;
     }
