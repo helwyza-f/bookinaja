@@ -10,6 +10,7 @@ import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/receipt_actions.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
 
@@ -621,8 +622,17 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     try {
       await context.read<PosController>().closeOpenOrder(order.id);
       if (!mounted) return;
-      BkToast.success(context, 'Bon ditutup');
-      Navigator.of(context).pop();
+      // Bon prabayar (sudah lunas) ditutup → tawarkan cetak struk final.
+      final r = PosResult(
+        orderNumber: order.orderNumber,
+        total: order.grandTotal,
+        items: order.items,
+        paymentMethod: order.paymentMethod,
+        createdAt: order.createdAt,
+      );
+      presentPosSuccess(context, r, onDone: () {
+        if (mounted) Navigator.of(context).pop();
+      });
     } catch (e) {
       if (mounted) {
         setState(() => _acting = false);
@@ -676,8 +686,18 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       BkToast.success(context, 'Pembayaran tercatat', subtitle: 'Bon tetap terbuka, item bisa ditambah.');
       await _load();
     } else {
-      BkToast.success(context, 'Pesanan ditutup', subtitle: 'Pembayaran tercatat.');
-      Navigator.of(context).pop();
+      // Bayar & tutup → momen menang + opsi cetak nota (sama seperti kasir).
+      final r = PosResult(
+        orderNumber: order.orderNumber,
+        total: order.grandTotal,
+        cashReceived: outcome.cashReceived,
+        items: order.items,
+        paymentMethod: outcome.methodLabel.isEmpty ? order.paymentMethod : outcome.methodLabel,
+        createdAt: order.createdAt,
+      );
+      presentPosSuccess(context, r, onDone: () {
+        if (mounted) Navigator.of(context).pop();
+      });
     }
   }
 

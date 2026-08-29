@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/receipt_settings.dart';
+import '../repositories/settings_repository.dart';
+import '../services/pos_receipt.dart';
+import '../services/thermal_printer.dart';
+import '../state/auth_controller.dart';
+import '../state/pos_controller.dart';
+import '../theme.dart';
+import 'success_screen.dart';
+import 'toast.dart';
+
+/// Aksi cetak struk kasir yang dipakai bersama jalur bayar langsung & tutup bon
+/// terbuka: muat setelan nota, auto-print, cetak manual, dan tampilkan success
+/// screen dengan opsi "Cetak nota".
+
+/// Muat pengaturan nota; bila plan mengunci branding (403) atau gagal, pakai
+/// default agar printer tetap bisa dipakai.
+Future<ReceiptSettings> loadReceiptSettings(BuildContext context) async {
+  try {
+    return await context.read<SettingsRepository>().getReceiptSettings();
+  } catch (_) {
+    return const ReceiptSettings(
+      title: 'Struk Bookinaja',
+      subtitle: 'Bukti transaksi resmi',
+      footer: 'Terima kasih sudah berkunjung',
+    );
+  }
+}
+
+/// Auto-cetak saat lunas — hanya bila owner mengaktifkan & printer terhubung.
+/// Senyap: kegagalan tak mengganggu alur (cetak manual tetap tersedia).
+Future<void> autoPrintReceipt(BuildContext context, PosResult r) async {
+  try {
+    final cashier = context.read<AuthController>().account?.name ?? '';
+    final s = await loadReceiptSettings(context);
+    if (!s.printerAutoPrint) return;
+    if (!await ThermalPrinter.instance.isConnected) return;
+    await printPosReceipt(s, r, cashierName: cashier);
+  } catch (_) {}
+}
+
+/// Cetak manual dari tombol success screen. Beri umpan balik jelas bila printer
+/// belum terhubung.
+Future<void> printReceiptManual(BuildContext context, PosResult r) async {
+  if (!await ThermalPrinter.instance.isConnected) {
+    if (context.mounted) {
+      BkToast.error(context, 'Printer belum terhubung',
+          subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  try {
+    final cashier = context.read<AuthController>().account?.name ?? '';
+    final s = await loadReceiptSettings(context);
+    final ok = await printPosReceipt(s, r, cashierName: cashier);
+    if (!context.mounted) return;
+    ok ? BkToast.success(context, 'Struk tercetak') : BkToast.error(context, 'Gagal mencetak');
+  } catch (e) {
+    if (context.mounted) BkToast.error(context, 'Gagal mencetak', subtitle: '$e');
+  }
+}
+
+/// "Momen menang" pembayaran lunas kasir + opsi cetak nota (auto saat muncul,
+/// manual lewat tombol). [onDone] dipanggil saat layar ditutup.
+void presentPosSuccess(BuildContext context, PosResult r, {VoidCallback? onDone}) {
+  final isCash = r.cashReceived != null;
+  final detail = BKCard(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    child: Column(children: [
+      _row('Total belanja', 'Rp${rupiah(r.total)}'),
+      if (isCash) ...[
+        const Divider(height: 1, color: BK.line),
+        _row('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
+        const Divider(height: 1, color: BK.line),
+        _row('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
+      ],
+    ]),
+  );
+
+  // Auto-cetak di latar (tak memblokir); cetak manual tetap lewat tombol.
+  autoPrintReceipt(context, r);
+
+  BkSuccess.show<void>(
+    context,
+    title: 'Pembayaran diterima',
+    message: 'Order ${r.orderNumber}',
+    heroLabel: isCash ? 'Kembalian' : 'Total dibayar',
+    heroValue: 'Rp${rupiah(isCash ? r.change : r.total)}',
+    content: detail,
+    // "Selesai" tetap aksi utama; "Cetak nota" opsional (bukan default).
+    actions: [
+      const BkSuccessAction('Selesai'),
+      BkSuccessAction('Cetak nota',
+          filled: false, icon: Icons.print_outlined, onTap: () => printReceiptManual(context, r)),
+    ],
+  ).whenComplete(() => onDone?.call());
+}
+
+Widget _row(String k, String v, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(children: [
+        Text(k, style: TextStyle(fontSize: 13, color: strong ? BK.ink : BK.ink2, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
+        const Spacer(),
+        Text(v, style: TextStyle(fontSize: strong ? 15.5 : 13.5, fontWeight: strong ? FontWeight.w900 : FontWeight.w700, color: BK.ink)),
+      ]),
+    );

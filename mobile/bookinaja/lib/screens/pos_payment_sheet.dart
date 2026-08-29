@@ -13,7 +13,11 @@ import '../ui/toast.dart';
 class PosPaymentOutcome {
   /// true = bon dibiarkan terbuka (prabayar); false = bayar & tutup.
   final bool keptOpen;
-  const PosPaymentOutcome({required this.keptOpen});
+  /// Uang tunai diterima (untuk struk & kembalian); null bila non-tunai.
+  final int? cashReceived;
+  /// Label metode bayar terpilih (untuk baris struk).
+  final String methodLabel;
+  const PosPaymentOutcome({required this.keptOpen, this.cashReceived, this.methodLabel = ''});
 }
 
 /// Sheet pembayaran kasir — dipakai dua tempat dengan UI yang sama:
@@ -115,7 +119,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    if (ok) Navigator.of(context).pop(PosPaymentOutcome(keptOpen: _keepOpen));
+    if (ok) {
+      Navigator.of(context).pop(PosPaymentOutcome(
+        keptOpen: _keepOpen,
+        cashReceived: m.isCash && _cashReceived > 0 ? _cashReceived : null,
+        methodLabel: m.label,
+      ));
+    }
   }
 
   @override

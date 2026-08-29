@@ -6,14 +6,9 @@ import '../utils/cdn_image.dart';
 import '../ui/toast.dart';
 import '../ui/responsive.dart';
 import '../ui/status.dart';
-import '../ui/success_screen.dart';
 import '../ui/mascot.dart';
 import '../models/menu_item.dart';
-import '../models/receipt_settings.dart';
-import '../repositories/settings_repository.dart';
-import '../services/thermal_printer.dart';
-import '../services/pos_receipt.dart';
-import '../state/auth_controller.dart';
+import '../ui/receipt_actions.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import 'kasir_open_orders.dart';
@@ -761,75 +756,9 @@ void _showResult(BuildContext context, PosController ctrl, PosResult r) {
     return;
   }
 
-  // Auto-cetak struk bila diaktifkan owner & printer terhubung (jalan di latar,
-  // tak memblokir momen sukses). Cetak manual tetap tersedia lewat tombol.
-  _autoPrintReceipt(context, r);
-
-  // Pembayaran lunas → "momen menang": success screen penuh (maskot + confetti).
-  BkSuccess.show<void>(
-    context,
-    title: 'Pembayaran diterima',
-    message: 'Order ${r.orderNumber}',
-    heroLabel: isCash ? 'Kembalian' : 'Total dibayar',
-    heroValue: 'Rp${rupiah(isCash ? r.change : r.total)}',
-    content: detail,
-    // "Selesai" tetap aksi utama; "Cetak nota" opsional (bukan default).
-    actions: [
-      const BkSuccessAction('Selesai'),
-      BkSuccessAction('Cetak nota',
-          filled: false,
-          icon: Icons.print_outlined,
-          onTap: () => _printReceiptManual(context, r)),
-    ],
-  ).whenComplete(() => ctrl.clearResult());
-}
-
-/// Muat pengaturan nota; bila plan mengunci branding (403) atau gagal, pakai
-/// default agar printer tetap bisa dipakai.
-Future<ReceiptSettings> _loadReceiptSettings(BuildContext context) async {
-  try {
-    return await context.read<SettingsRepository>().getReceiptSettings();
-  } catch (_) {
-    return const ReceiptSettings(
-      title: 'Struk Bookinaja',
-      subtitle: 'Bukti transaksi resmi',
-      footer: 'Terima kasih sudah berkunjung',
-    );
-  }
-}
-
-/// Auto-cetak saat lunas — hanya bila owner mengaktifkan & printer terhubung.
-/// Senyap: kegagalan tak mengganggu alur (cetak manual tetap tersedia).
-Future<void> _autoPrintReceipt(BuildContext context, PosResult r) async {
-  try {
-    final cashier = context.read<AuthController>().account?.name ?? '';
-    final s = await _loadReceiptSettings(context);
-    if (!s.printerAutoPrint) return;
-    if (!await ThermalPrinter.instance.isConnected) return;
-    await printPosReceipt(s, r, cashierName: cashier);
-  } catch (_) {}
-}
-
-/// Cetak manual dari tombol success screen. Beri umpan balik jelas bila printer
-/// belum terhubung.
-Future<void> _printReceiptManual(BuildContext context, PosResult r) async {
-  if (!await ThermalPrinter.instance.isConnected) {
-    if (context.mounted) {
-      BkToast.error(context, 'Printer belum terhubung',
-          subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
-    }
-    return;
-  }
-  if (!context.mounted) return;
-  try {
-    final cashier = context.read<AuthController>().account?.name ?? '';
-    final s = await _loadReceiptSettings(context);
-    final ok = await printPosReceipt(s, r, cashierName: cashier);
-    if (!context.mounted) return;
-    ok ? BkToast.success(context, 'Struk tercetak') : BkToast.error(context, 'Gagal mencetak');
-  } catch (e) {
-    if (context.mounted) BkToast.error(context, 'Gagal mencetak', subtitle: '$e');
-  }
+  // Pembayaran lunas → "momen menang" + opsi cetak nota (auto & manual).
+  // Logika dibagikan dengan jalur tutup bon terbuka (lihat receipt_actions).
+  presentPosSuccess(context, r, onDone: () => ctrl.clearResult());
 }
 
 Widget _resultRow(String k, String v, {bool strong = false}) => Padding(
