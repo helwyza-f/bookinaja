@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/fnb_item.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import '../repositories/fnb_repository.dart';
 import 'async_value.dart';
 
@@ -8,8 +11,21 @@ import 'async_value.dart';
 class FnbMenuController extends ChangeNotifier {
   FnbMenuController(this._repo) {
     load();
+    // Menu F&B berubah di perangkat/layar lain (event `fnb.changed`) → segarkan
+    // senyap agar item baru langsung muncul tanpa mengedip.
+    _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
   }
   final FnbRepository _repo;
+
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+  Timer? _refreshDebounce;
+
+  void _onRealtimeEvent(RealtimeEvent event) {
+    final type = event.type.toLowerCase();
+    if (type != 'fnb.changed' && (event.entityType ?? '').toLowerCase() != 'fnb') return;
+    _refreshDebounce?.cancel();
+    _refreshDebounce = Timer(const Duration(milliseconds: 400), () => load(silent: true));
+  }
 
   AsyncValue<List<FnbItem>> state = const AsyncValue.loading();
   String query = '';
@@ -58,15 +74,26 @@ class FnbMenuController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> load() async {
-    state = const AsyncValue.loading();
-    notifyListeners();
+  /// [silent] = refresh di latar tanpa mengosongkan daftar ke skeleton (dipakai
+  /// reload dari event realtime), pertahankan data lama bila gagal.
+  Future<void> load({bool silent = false}) async {
+    if (!silent || !state.hasData) {
+      state = const AsyncValue.loading();
+      notifyListeners();
+    }
     try {
       state = AsyncValue.data(await _repo.list());
     } catch (e) {
-      state = AsyncValue.error(e);
+      if (!silent || !state.hasData) state = AsyncValue.error(e);
     }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _refreshDebounce?.cancel();
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   /// Toggle Ready/Habis dengan update optimistik + rollback bila gagal.
