@@ -684,6 +684,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			LEFT JOIN customers c ON c.id = b.customer_id
 			LEFT JOIN resources res ON res.id = b.resource_id
 			WHERE b.tenant_id = $1
+			  AND LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
 			UNION ALL
 			SELECT
 				'pos'::text AS tipe,
@@ -702,6 +703,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			LEFT JOIN customers c ON c.id = so.customer_id
 			LEFT JOIN resources res ON res.id = so.resource_id
 			WHERE so.tenant_id = $1
+			  AND LOWER(COALESCE(so.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
 		)`
 }
 
