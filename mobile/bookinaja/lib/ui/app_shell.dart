@@ -257,6 +257,9 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
     final actions = _actions(auth);
     final safeIndex = _index >= dests.length ? 0 : _index;
     final tablet = context.isTablet;
+    // Keyboard terbuka → sembunyikan pill (viewInsets.bottom naik saat body
+    // menyusut karena resizeToAvoidBottomInset).
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     final rawContent = IndexedStack(index: safeIndex, children: [for (final d in dests) d.body()]);
 
@@ -304,9 +307,27 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
             ),
             // Speed-dial di atas konten tapi di bawah pill (pill tetap bisa
             // ditekan untuk menutup). Hanya dibangun saat sedang animasi/terbuka.
-            if (actions.length >= 2 && _menuCtrl.value > 0)
+            if (actions.length >= 2 && _menuCtrl.value > 0 && !keyboardOpen)
               _speedDial(context, actions, MediaQuery.of(context).viewPadding.bottom + 90),
-            Align(alignment: Alignment.bottomCenter, child: pill),
+            // Saat keyboard terbuka (mis. ketik pencarian), pill diluncurkan
+            // turun & dinonaktifkan — navigasi tak relevan saat mengetik, dan
+            // pill mengambang di atas keyboard menutupi konten.
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: IgnorePointer(
+                ignoring: keyboardOpen,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  offset: keyboardOpen ? const Offset(0, 2) : Offset.zero,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: keyboardOpen ? 0 : 1,
+                    child: pill,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
