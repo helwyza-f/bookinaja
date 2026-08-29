@@ -14,7 +14,8 @@ import 'fnb_menu_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
 import 'resources_screen.dart';
-import 'owner_account_settings.dart';
+import 'payment_methods_settings.dart';
+import 'receipt_settings_screen.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
 import 'promo_settings_screen.dart';
@@ -107,17 +108,23 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          // AKUN & PENGATURAN — seluruh area owner-only (backend OwnerOnly).
+          // BISNIS + AKUN & PENGATURAN — area owner-only (backend OwnerOnly).
           // Staff tak melihat sama sekali (kalau ditekan pun pasti 403).
+          // Item operasional/etalase (profil, metode bayar, nota) ditaruh di
+          // level atas; config sekali-atur & akun turun ke Pengaturan lanjutan.
           if (owner) ...[
-            const _SectionLabel('AKUN & PENGATURAN'),
+            const _SectionLabel('BISNIS'),
             _tile(context, Icons.storefront_outlined, 'Profil bisnis', 'Nama, kontak, tampilan',
                 () => go(const BusinessProfileHubScreen())),
-            _tile(context, Icons.person_outline, 'Akun owner', 'Password, email, linked accounts',
-                () => go(const OwnerAccountSettingsScreen())),
+            _tile(context, Icons.account_balance_wallet_outlined, 'Metode pembayaran',
+                'Transfer, e-wallet, QRIS, tunai', () => go(const PaymentMethodsSettingsScreen())),
+            _tile(context, Icons.receipt_long_outlined, 'Nota / struk', 'Branding, template & printer',
+                () => go(const ReceiptSettingsScreen())),
+            const SizedBox(height: 18),
+            const _SectionLabel('AKUN & PENGATURAN'),
             _tile(context, Icons.group_outlined, 'Staff & akses', 'Anggota tim & peran',
                 () => go(const StaffAccessScreen())),
-            _tile(context, Icons.tune, 'Pengaturan lanjutan', 'Mode, pembayaran, nota, kebijakan, keamanan',
+            _tile(context, Icons.tune, 'Pengaturan lanjutan', 'Mode, akun, gateway, cash drawer, kebijakan',
                 () => go(const SettingsHubScreen())),
             const SizedBox(height: 18),
           ],

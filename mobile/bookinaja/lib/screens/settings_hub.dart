@@ -6,20 +6,19 @@ import '../theme.dart';
 import 'cancellation_settings.dart';
 import 'booking_dp_settings.dart';
 import 'app_mode_settings.dart';
-import 'payment_methods_settings.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
-import 'receipt_settings_screen.dart';
 import 'cash_drawer_settings_screen.dart';
+import 'owner_account_settings.dart';
 import 'activity_log_screen.dart';
 import '../models/permissions.dart';
 import '../repositories/settings_repository.dart';
 import 'feedback_settings_screen.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Pengaturan lanjutan tenant — config sekali-atur (mode aplikasi, pembayaran,
-/// nota, kebijakan booking, promo). Item akun yang sering disentuh (Langganan,
-/// Profil bisnis, Staff) hidup di hub "Lainnya", bukan di sini.
+/// Pengaturan lanjutan tenant — config sekali-atur (mode aplikasi, akun owner,
+/// gateway & cash drawer, kebijakan booking, keamanan). Item operasional/etalase
+/// (Profil bisnis, Metode pembayaran, Nota/struk) hidup di hub "Lainnya".
 class SettingsHubScreen extends StatelessWidget {
   const SettingsHubScreen({super.key});
 
@@ -51,22 +50,24 @@ class SettingsHubScreen extends StatelessWidget {
           }),
           const SizedBox(height: 18),
 
+          // AKUN — password/email/linked accounts: jarang disentuh → di sini,
+          // bukan di level atas hub Lainnya.
+          _section('AKUN'),
+          _tile(context, Icons.person_outline, 'Akun owner',
+              'Password, email, linked accounts', () {
+            Navigator.of(context).push(adaptiveRoute(const OwnerAccountSettingsScreen()));
+          }),
+          const SizedBox(height: 18),
+
           _section('PEMBAYARAN'),
           // Wizard hanya tampil selama pembayaran belum siap (kontekstual);
           // begitu terkonfigurasi, tile ini hilang agar tak jadi clutter.
           const _WizardTile(),
-          _tile(context, Icons.account_balance_wallet_outlined, 'Metode pembayaran',
-              'Transfer, e-wallet, QRIS, tunai', () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const PaymentMethodsSettingsScreen()));
-          }),
+          // Metode pembayaran & Nota/struk dinaikkan ke hub "Lainnya" (operasional);
+          // di sini tinggal config teknis: gateway & cash drawer.
           _tile(context, Icons.vpn_key_outlined, 'Payment gateway',
               'Midtrans / Xendit otomatis', () {
             Navigator.of(context).push(adaptiveRoute(const PaymentGatewaySettingsScreen()));
-          }),
-          _tile(context, Icons.receipt_long_outlined, 'Nota / struk',
-              'Branding, template & printer', () {
-            Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen()));
           }),
           if (auth.can(Perm.posCashSettle))
             _tile(context, Icons.point_of_sale_outlined, 'Cash drawer',
