@@ -247,9 +247,12 @@ class ReceiptSettings {
   }
 
   /// Blok rincian transaksi (tanpa header & footer) — monospace, rata kiri.
-  /// Dipakai preview terstruktur & cetak tes. Untuk transaksi nyata, POS
+  /// Dipakai preview terstruktur & cetak tes. [posOnly]=true menampilkan gaya
+  /// struk kasir (order, tanpa booking/DP) agar cocok dengan cetak POS nyata;
+  /// selain itu gaya booking (dengan unit/DP). Untuk transaksi nyata, POS
   /// membangun blok setara dari data order.
-  String renderBody() {
+  String renderBody({bool posOnly = false}) {
+    if (posOnly) return _renderBodyPos();
     final s = _sampleData();
     final lines = <String>[
       'No. Booking : ${s['booking_id']}',
@@ -266,6 +269,26 @@ class ReceiptSettings {
       if (showDeposit) 'Sisa       : ${s['balance_due']}',
       if (showPayment) 'Metode     : ${s['payment_method']}',
       if (showPayment) 'Status     : ${s['payment_status']}',
+    ];
+    return lines.join('\n');
+  }
+
+  /// Sampel struk gaya kasir (pos_only) — selaras dengan cetak POS nyata.
+  String _renderBodyPos() {
+    final lines = <String>[
+      'No. Order   : SO-20260828-1024',
+      'Tanggal     : 29/08/2026 02:31',
+      if (showCashier) 'Kasir       : Admin',
+      '',
+      'RINCIAN',
+      'Americano               Rp22.000',
+      '  1 x Rp22.000',
+      _divider,
+      'Total      : Rp22.000',
+      'Tunai      : Rp50.000',
+      'Kembalian  : Rp28.000',
+      if (showPayment) 'Metode     : Tunai',
+      if (showPayment) 'Status     : Lunas',
     ];
     return lines.join('\n');
   }

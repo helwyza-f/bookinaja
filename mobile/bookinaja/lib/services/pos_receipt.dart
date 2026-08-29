@@ -10,7 +10,7 @@ import 'thermal_printer.dart';
 ///
 /// Mengembalikan true bila byte terkirim ke printer. Pemanggil menangani
 /// umpan balik & pengecekan koneksi.
-Future<bool> printPosReceipt(ReceiptSettings s, PosResult r) {
+Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName = ''}) {
   final width = s.paperSize == '80' ? 48 : 32;
 
   String amountRow(String label, int value) {
@@ -22,6 +22,7 @@ Future<bool> printPosReceipt(ReceiptSettings s, PosResult r) {
   final lines = <String>[
     'No. Order   : ${r.orderNumber}',
     if (r.createdAt != null) 'Tanggal     : ${_fmtDate(r.createdAt!)}',
+    if (s.showCashier && cashierName.trim().isNotEmpty) 'Kasir       : ${cashierName.trim()}',
     '',
     'RINCIAN',
     for (final PosOrderLine it in r.items) ...[

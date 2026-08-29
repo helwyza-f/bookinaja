@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../state/auth_controller.dart';
 import '../utils/receipt_logo.dart';
 import '../models/receipt_settings.dart';
 import '../repositories/settings_repository.dart';
@@ -27,6 +28,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   late final SettingsRepository _repo;
   final _printer = ThermalPrinter.instance;
   final _picker = ImagePicker();
+  // Mode kasir-saja: struk order-style, tanpa konsep booking (DP/add-on).
+  bool get _posOnly => context.read<AuthController>().appMode == 'pos_only';
 
   ReceiptSettings _s = const ReceiptSettings();
   bool _loading = true;
@@ -239,7 +242,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         title: s.title,
         subtitle: s.subtitle,
         address: s.address,
-        body: s.renderBody(),
+        body: s.renderBody(posOnly: _posOnly),
         footer: s.footer,
         logoUrl: s.logoUrl,
         paperSize: s.paperSize,
@@ -458,17 +461,17 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   /// Toggle manusiawi yang menggantikan editor template mentah. Setiap ubahan
   /// langsung memperbarui preview & template yang akan dikirim ke backend.
   Widget _togglesCard() {
-    return BKCard(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      child: Column(children: [
-        _toggleRow(
-          icon: Icons.badge_outlined,
-          title: 'Nama kasir',
-          subtitle: 'Tampilkan siapa yang melayani transaksi.',
-          value: _s.showCashier,
-          onChanged: (v) => _onToggle(_s.copyWith(showCashier: v)),
-        ),
-        _divider(),
+    // Mode kasir-saja: DP & add-on adalah konsep booking → sembunyikan agar
+    // tak membingungkan (tak berpengaruh ke struk kasir).
+    final rows = <Widget>[
+      _toggleRow(
+        icon: Icons.badge_outlined,
+        title: 'Nama kasir',
+        subtitle: 'Tampilkan siapa yang melayani transaksi.',
+        value: _s.showCashier,
+        onChanged: (v) => _onToggle(_s.copyWith(showCashier: v)),
+      ),
+      if (!_posOnly)
         _toggleRow(
           icon: Icons.account_balance_wallet_outlined,
           title: 'Rincian DP & sisa',
@@ -476,7 +479,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           value: _s.showDeposit,
           onChanged: (v) => _onToggle(_s.copyWith(showDeposit: v)),
         ),
-        _divider(),
+      if (!_posOnly)
         _toggleRow(
           icon: Icons.add_shopping_cart_outlined,
           title: 'Detail add-on',
@@ -484,14 +487,21 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           value: _s.showAddons,
           onChanged: (v) => _onToggle(_s.copyWith(showAddons: v)),
         ),
-        _divider(),
-        _toggleRow(
-          icon: Icons.payments_outlined,
-          title: 'Metode & status bayar',
-          subtitle: 'Baris metode pembayaran dan status lunas.',
-          value: _s.showPayment,
-          onChanged: (v) => _onToggle(_s.copyWith(showPayment: v)),
-        ),
+      _toggleRow(
+        icon: Icons.payments_outlined,
+        title: 'Metode & status bayar',
+        subtitle: 'Baris metode pembayaran dan status lunas.',
+        value: _s.showPayment,
+        onChanged: (v) => _onToggle(_s.copyWith(showPayment: v)),
+      ),
+    ];
+    return BKCard(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Column(children: [
+        for (int i = 0; i < rows.length; i++) ...[
+          if (i > 0) _divider(),
+          rows[i],
+        ],
       ]),
     );
   }
@@ -768,8 +778,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                   style: const TextStyle(fontSize: 9.5, color: ink, height: 1.3)),
           ]),
           dashed(),
-          // Body rincian (selalu kiri, monospace).
-          Text(s.renderBody(),
+          // Body rincian (selalu kiri, monospace). Gaya menyesuaikan mode.
+          Text(s.renderBody(posOnly: _posOnly),
               style: const TextStyle(fontSize: 9.5, fontFamily: 'monospace', color: ink, height: 1.5)),
           if (s.footer.isNotEmpty) ...[
             dashed(),

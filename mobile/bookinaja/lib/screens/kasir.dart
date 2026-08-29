@@ -13,6 +13,7 @@ import '../models/receipt_settings.dart';
 import '../repositories/settings_repository.dart';
 import '../services/thermal_printer.dart';
 import '../services/pos_receipt.dart';
+import '../state/auth_controller.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import 'kasir_open_orders.dart';
@@ -801,10 +802,11 @@ Future<ReceiptSettings> _loadReceiptSettings(BuildContext context) async {
 /// Senyap: kegagalan tak mengganggu alur (cetak manual tetap tersedia).
 Future<void> _autoPrintReceipt(BuildContext context, PosResult r) async {
   try {
+    final cashier = context.read<AuthController>().account?.name ?? '';
     final s = await _loadReceiptSettings(context);
     if (!s.printerAutoPrint) return;
     if (!await ThermalPrinter.instance.isConnected) return;
-    await printPosReceipt(s, r);
+    await printPosReceipt(s, r, cashierName: cashier);
   } catch (_) {}
 }
 
@@ -820,8 +822,9 @@ Future<void> _printReceiptManual(BuildContext context, PosResult r) async {
   }
   if (!context.mounted) return;
   try {
+    final cashier = context.read<AuthController>().account?.name ?? '';
     final s = await _loadReceiptSettings(context);
-    final ok = await printPosReceipt(s, r);
+    final ok = await printPosReceipt(s, r, cashierName: cashier);
     if (!context.mounted) return;
     ok ? BkToast.success(context, 'Struk tercetak') : BkToast.error(context, 'Gagal mencetak');
   } catch (e) {
