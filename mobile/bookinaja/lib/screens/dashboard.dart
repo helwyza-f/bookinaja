@@ -50,7 +50,7 @@ class DashboardScreen extends StatelessWidget {
         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const _SectionLabel('AKSI CEPAT'),
             const SizedBox(height: 9),
-            Row(children: _withGaps(quick)),
+            _quickStrip(quick),
           ]);
     // Kartu setup — hanya owner (publish & setup = area owner).
     final setupBlock = auth.isOwner ? const _SetupStatusCard() : null;
@@ -371,6 +371,146 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// Rupiah ringkas untuk chip sempit (mis. "Rp3,1jt", "Rp45rb") agar tak
+/// terpotong di panel stat hero. Untuk angka hero besar tetap pakai [rupiah].
+String _rpShort(int v) {
+  if (v >= 1000000) {
+    final j = v / 1000000;
+    return 'Rp${j.toStringAsFixed(j >= 10 ? 0 : 1).replaceAll('.', ',')}jt';
+  }
+  if (v >= 1000) return 'Rp${(v / 1000).round()}rb';
+  return 'Rp$v';
+}
+
+/// Badge pill kaca di pojok hero (mis. "3 perlu aksi"). [dot] = warna titik.
+class _HeroBadge extends StatelessWidget {
+  final String text;
+  final Color dot;
+  final IconData? icon;
+  const _HeroBadge(this.text, {required this.dot, this.icon});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: .22)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null)
+          Icon(icon, size: 13, color: Colors.white)
+        else
+          Container(
+            width: 7, height: 7,
+            decoration: BoxDecoration(
+              color: dot, shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: dot.withValues(alpha: .5), blurRadius: 4, spreadRadius: 1)],
+            ),
+          ),
+        const SizedBox(width: 6),
+        Text(text, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+      ]),
+    );
+  }
+}
+
+/// Panel "kaca" berisi 3 stat sejajar dengan pembatas — nilai & label
+/// ellipsis-safe (tak pernah terpotong). value null = skeleton.
+class _HeroStatPanel extends StatelessWidget {
+  final List<(String label, String? value)> stats;
+  const _HeroStatPanel(this.stats);
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: .16)),
+      ),
+      child: Row(children: [
+        for (int i = 0; i < stats.length; i++)
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : Border(left: BorderSide(color: Colors.white.withValues(alpha: .16))),
+              ),
+              child: Column(children: [
+                if (stats[i].$2 == null)
+                  const _Pulse(child: _SkelBox(width: 34, height: 15, color: Colors.white24))
+                else
+                  Text(stats[i].$2!,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.1)),
+                const SizedBox(height: 3),
+                Text(stats[i].$1,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Kerangka hero seragam: gradient per mode, label + angka besar, [badge] pojok,
+/// [sub] opsional (mis. tren), lalu panel stat. Dipakai booking & kasir agar
+/// satu bahasa visual.
+class _HeroShell extends StatelessWidget {
+  final List<Color> gradient;
+  final Color shadow;
+  final String label;
+  final String? value; // null = loading
+  final Widget? badge;
+  final Widget? sub;
+  final List<(String, String?)> stats;
+  const _HeroShell({
+    required this.gradient,
+    required this.shadow,
+    required this.label,
+    required this.value,
+    required this.stats,
+    this.badge,
+    this.sub,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(BK.rLg),
+        boxShadow: [BoxShadow(color: shadow, blurRadius: 24, offset: const Offset(0, 10))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              const SizedBox(height: 8),
+              if (value == null)
+                const _Pulse(child: _SkelBox(width: 160, height: 30, color: Colors.white24))
+              else
+                Text(value!,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, height: 1.02, letterSpacing: -.5)),
+              if (sub != null) ...[const SizedBox(height: 7), sub!],
+            ]),
+          ),
+          if (badge != null) ...[const SizedBox(width: 10), badge!],
+        ]),
+        const SizedBox(height: 16),
+        _HeroStatPanel(stats),
+      ]),
+    );
+  }
+}
+
 class _Hero extends StatelessWidget {
   final DashboardController dash;
   const _Hero({required this.dash});
@@ -378,62 +518,28 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loading = dash.loading;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [BK.accent, Color(0xFF1C47C9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(BK.rLg),
-        boxShadow: const [BoxShadow(color: Color(0x332F6BFF), blurRadius: 24, offset: Offset(0, 10))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('RINGKASAN', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                const SizedBox(height: 8),
-                if (loading)
-                  const _Pulse(child: _SkelBox(width: 150, height: 26, color: Colors.white24))
-                else
-                  Text(
-                    '${dash.needsAction} perlu aksi',
-                    style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, height: 1.05),
-                  ),
-                const SizedBox(height: 5),
-                if (loading)
-                  const _Pulse(child: _SkelBox(width: 90, height: 12, color: Colors.white24))
-                else
-                  Text(
-                    dash.needsAction == 0 ? 'Semua beres 🎉' : 'Cek booking masuk',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-              ]),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(16)),
-              child: Icon(!loading && dash.needsAction == 0 ? Icons.check_rounded : Icons.notifications_active_outlined, color: Colors.white, size: 28),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(child: _miniStat('Booking', loading ? null : '${dash.bookingsToday}', 'hari ini')),
-            const SizedBox(width: 10),
-            Expanded(child: _miniStat('Aktif', loading ? null : '${dash.activeCount}', 'sesi')),
-            const SizedBox(width: 10),
-            Expanded(child: _miniStat('Omzet', loading ? null : 'Rp${rupiah(dash.omzet)}', 'hari ini')),
-          ],
-        ),
-      ]),
+    final needs = dash.needsAction;
+    return _HeroShell(
+      gradient: const [BK.accent, Color(0xFF1C47C9)],
+      shadow: const Color(0x332F6BFF),
+      label: 'OMZET HARI INI',
+      value: loading ? null : 'Rp${rupiah(dash.omzet)}',
+      badge: loading
+          ? null
+          : (needs > 0
+              ? _HeroBadge('$needs perlu aksi', dot: BK.pend)
+              : const _HeroBadge('Semua beres', dot: BK.live, icon: Icons.check_rounded)),
+      stats: [
+        ('Booking', loading ? null : '${dash.bookingsToday}'),
+        ('Berlangsung', loading ? null : '${dash.activeCount}'),
+        ('Perlu aksi', loading ? null : '$needs'),
+      ],
     );
   }
 }
 
+/// Aksi cepat: kartu lebar-tetap dalam strip horizontal yang bisa di-scroll —
+/// berapa pun jumlahnya tak pernah terpotong (beda dari row sama-lebar dulu).
 class _QuickAction extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -442,28 +548,39 @@ class _QuickAction extends StatelessWidget {
   const _QuickAction(this.icon, this.label, this.color, {this.onTap});
   @override
   Widget build(BuildContext context) {
-    return Expanded(
+    return SizedBox(
+      width: 82,
       child: InkWell(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: BKCard(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
           child: Column(children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 42,
+              height: 42,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, size: 19, color: color),
+              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, size: 21, color: color),
             ),
-            const SizedBox(height: 7),
-            Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+            const SizedBox(height: 8),
+            Text(label,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
           ]),
         ),
       ),
     );
   }
 }
+
+/// Bungkus daftar quick action jadi strip horizontal scrollable.
+Widget _quickStrip(List<Widget> items) => SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      physics: const BouncingScrollPhysics(),
+      child: Row(children: _withGaps(items)),
+    );
 
 class _LiveRow extends StatelessWidget {
   final LiveSession s;
@@ -732,33 +849,6 @@ String _rel(DateTime? d) {
   return 'dalam ${mins ~/ (24 * 60)} hari';
 }
 
-Widget _miniStat(String title, String? val, String suffix) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(BK.radius),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title.toUpperCase(), style: const TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-          const SizedBox(height: 6),
-          if (val == null)
-            const _Pulse(child: _SkelBox(width: 40, height: 16, color: Colors.white24))
-          else
-            Text(
-              val,
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800, height: 1.1),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          const SizedBox(height: 3),
-          Text(suffix, style: const TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-
 Widget _statusPill(BookingStatus status) {
   final (label, fg, bg) = switch (status) {
     BookingStatus.live => ('Live', BK.live, BK.liveSoft),
@@ -908,7 +998,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
                 if (quick.isNotEmpty) ...[
                   const _SectionLabel('AKSI CEPAT'),
                   const SizedBox(height: 9),
-                  Row(children: _withGaps(quick)),
+                  _quickStrip(quick),
                   const SizedBox(height: 18),
                 ],
                 // Panduan setup (mode kasir-saja) — owner-only.
@@ -970,71 +1060,48 @@ class _KasirHero extends StatelessWidget {
     final b = state.data;
     final loading = state.isLoading;
     final ready = !loading && b != null;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [BK.accent, Color(0xFF1C47C9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(BK.rLg),
-        boxShadow: const [BoxShadow(color: Color(0x332F6BFF), blurRadius: 24, offset: Offset(0, 10))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('OMZET HARI INI', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
-              const SizedBox(height: 8),
-              if (!ready)
-                const _Pulse(child: _SkelBox(width: 150, height: 26, color: Colors.white24))
-              else
-                Text('Rp${rupiah(b.omzet)}', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, height: 1.05)),
-              const SizedBox(height: 6),
-              if (!ready)
-                const _Pulse(child: _SkelBox(width: 120, height: 11, color: Colors.white24))
-              else
-                FutureBuilder<ReportBundle>(
-                  future: yesterday,
-                  builder: (context, snap) {
-                    if (snap.connectionState != ConnectionState.done) {
-                      return const _Pulse(child: _SkelBox(width: 120, height: 11, color: Colors.white24));
-                    }
-                    final y = snap.data;
-                    if (y == null) return const SizedBox.shrink();
-                    final diff = b.omzet - y.omzet;
-                    final pct = y.omzet == 0 ? 0.0 : (diff / y.omzet * 100);
-                    final up = diff >= 0;
-                    return Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(up ? Icons.trending_up_rounded : Icons.trending_down_rounded, color: up ? BK.live : Colors.white70, size: 14),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${pct.abs().toStringAsFixed(1)}% vs kemarin',
-                          style: TextStyle(color: up ? BK.live : Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    );
-                  },
+    // Tren omzet vs kemarin (data sudah ada di kasir) — jadi sub-label hero.
+    final Widget? sub = !ready
+        ? null
+        : FutureBuilder<ReportBundle>(
+            future: yesterday,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const _Pulse(child: _SkelBox(width: 120, height: 11, color: Colors.white24));
+              }
+              final y = snap.data;
+              if (y == null) return const SizedBox.shrink();
+              final diff = b.omzet - y.omzet;
+              final pct = y.omzet == 0 ? 0.0 : (diff / y.omzet * 100);
+              final up = diff >= 0;
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(999),
                 ),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(16)),
-            child: const Icon(Icons.point_of_sale_rounded, color: Colors.white, size: 28),
-          ),
-        ]),
-        const SizedBox(height: 18),
-        Row(children: [
-          Expanded(child: _miniStat('Transaksi', ready ? '${b.transaksi}' : null, 'hari ini')),
-          const SizedBox(width: 10),
-          Expanded(child: _miniStat('Diterima', ready ? 'Rp${rupiah(b.diterima)}' : null, 'masuk')),
-          const SizedBox(width: 10),
-          Expanded(child: _miniStat('Piutang', ready ? 'Rp${rupiah(b.piutang)}' : null, 'sisa')),
-        ]),
-      ]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                      color: Colors.white, size: 13),
+                  const SizedBox(width: 4),
+                  Text('${up ? '+' : '-'}${pct.abs().toStringAsFixed(1)}% vs kemarin',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                ]),
+              );
+            },
+          );
+    return _HeroShell(
+      gradient: const [Color(0xFF0FA968), Color(0xFF0B7D4C)],
+      shadow: const Color(0x330FA968),
+      label: 'OMZET HARI INI',
+      value: ready ? 'Rp${rupiah(b.omzet)}' : null,
+      badge: ready ? _HeroBadge('${b.transaksi} struk', dot: BK.live, icon: Icons.receipt_long_rounded) : null,
+      sub: sub,
+      stats: [
+        ('Transaksi', ready ? '${b.transaksi}' : null),
+        ('Diterima', ready ? _rpShort(b.diterima) : null),
+        ('Piutang', ready ? _rpShort(b.piutang) : null),
+      ],
     );
   }
 }
