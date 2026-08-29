@@ -47,8 +47,18 @@ class BK {
     BoxShadow(color: Color(0x1F0D1526), blurRadius: 28, offset: Offset(0, 12)),
   ];
 
+  // --- Nilai bersama komponen (sumber tunggal ukuran interaktif). ---
+  static const double _btnRadius = 14;
+  static const double _fieldRadius = 12;
+  static const EdgeInsets _btnPad = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
+  static const TextStyle _btnText = TextStyle(fontSize: 15, fontWeight: FontWeight.w800);
+
   static ThemeData theme() {
     final base = ThemeData(useMaterial3: true, brightness: Brightness.light);
+    OutlineInputBorder fieldBorder(Color c) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(_fieldRadius),
+          borderSide: BorderSide(color: c),
+        );
     return base.copyWith(
       scaffoldBackgroundColor: bg,
       colorScheme: base.colorScheme.copyWith(
@@ -61,6 +71,97 @@ class BK {
         displayColor: ink,
         fontFamily: 'Roboto',
       ),
+
+      // AppBar: rata kiri, tanpa elevasi/tint — senada seluruh layar.
+      appBarTheme: const AppBarTheme(
+        backgroundColor: bg,
+        foregroundColor: ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink),
+      ),
+
+      // Tombol: satu radius (14), padding, & bobot teks — menghentikan drift
+      // dari 59 pemakaian styleFrom inline (properti tak dioverride ikut ini).
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: accent.withValues(alpha: .45),
+          disabledForegroundColor: Colors.white,
+          padding: _btnPad,
+          textStyle: _btnText,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_btnRadius)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: accent,
+          side: const BorderSide(color: line),
+          padding: _btnPad,
+          textStyle: _btnText,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_btnRadius)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: accent,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(foregroundColor: ink),
+      ),
+
+      // Input: fill card2, radius 12, fokus aksen — dasar seragam semua field.
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: card2,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        hintStyle: const TextStyle(color: ink3, fontSize: 13.5),
+        border: fieldBorder(line),
+        enabledBorder: fieldBorder(line),
+        focusedBorder: fieldBorder(accent),
+        errorBorder: fieldBorder(crit),
+        focusedErrorBorder: fieldBorder(crit),
+      ),
+
+      // Permukaan: kartu, dialog, sheet — warna & radius token, tanpa M3 tint.
+      cardTheme: CardThemeData(
+        color: card,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titleTextStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink),
+        contentTextStyle: const TextStyle(fontSize: 13.5, color: ink2, height: 1.4),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: card,
+        modalBackgroundColor: card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(rLg))),
+      ),
+      dividerTheme: const DividerThemeData(color: line, thickness: 1, space: 1),
+
+      // Kontrol: switch & progress pakai aksen (hentikan activeThumbColor manual).
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Colors.white : null),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? accent : null),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
+
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
         indicatorColor: accentSoft,
@@ -161,6 +262,92 @@ class BKCard extends StatelessWidget {
       ),
       child: child,
     );
+  }
+}
+
+/// Varian & ukuran tombol kanonik. Pakai [BKButton] alih-alih FilledButton/
+/// OutlinedButton inline agar radius, padding, warna, & state loading seragam.
+enum BKButtonVariant { primary, outline, danger, ghost }
+enum BKButtonSize { sm, md, lg }
+
+/// Tombol standar Bookinaja — satu sumber untuk semua aksi.
+/// - [variant]: primary (isi aksen) · outline · danger (isi merah) · ghost (teks).
+/// - [size]: sm/md/lg. [loading] → spinner + nonaktif. [expand] → selebar induk.
+class BKButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final BKButtonVariant variant;
+  final BKButtonSize size;
+  final bool loading;
+  final bool expand;
+
+  const BKButton(this.label,
+      {super.key,
+      this.onPressed,
+      this.icon,
+      this.variant = BKButtonVariant.primary,
+      this.size = BKButtonSize.md,
+      this.loading = false,
+      this.expand = false});
+
+  const BKButton.outline(this.label,
+      {super.key, this.onPressed, this.icon, this.size = BKButtonSize.md, this.loading = false, this.expand = false})
+      : variant = BKButtonVariant.outline;
+  const BKButton.danger(this.label,
+      {super.key, this.onPressed, this.icon, this.size = BKButtonSize.md, this.loading = false, this.expand = false})
+      : variant = BKButtonVariant.danger;
+  const BKButton.ghost(this.label,
+      {super.key, this.onPressed, this.icon, this.size = BKButtonSize.md, this.loading = false, this.expand = false})
+      : variant = BKButtonVariant.ghost;
+
+  @override
+  Widget build(BuildContext context) {
+    final (double fontSize, EdgeInsets pad, double radius) = switch (size) {
+      BKButtonSize.sm => (13.0, const EdgeInsets.symmetric(horizontal: 14, vertical: 9), 12.0),
+      BKButtonSize.md => (15.0, const EdgeInsets.symmetric(horizontal: 18, vertical: 14), 14.0),
+      BKButtonSize.lg => (15.5, const EdgeInsets.symmetric(horizontal: 20, vertical: 16), 16.0),
+    };
+    final disabled = loading || onPressed == null;
+    final onTap = disabled ? null : onPressed;
+    final spinnerColor =
+        (variant == BKButtonVariant.outline || variant == BKButtonVariant.ghost) ? BK.accent : Colors.white;
+    final textStyle = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800);
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+
+    final spinner = SizedBox(
+      width: 18, height: 18,
+      child: CircularProgressIndicator(strokeWidth: 2, color: spinnerColor),
+    );
+
+    Widget btn;
+    switch (variant) {
+      case BKButtonVariant.primary:
+      case BKButtonVariant.danger:
+        final bg = variant == BKButtonVariant.danger ? BK.crit : BK.accent;
+        final style = FilledButton.styleFrom(
+            backgroundColor: bg, foregroundColor: Colors.white, padding: pad, textStyle: textStyle, shape: shape);
+        btn = (icon != null && !loading)
+            ? FilledButton.icon(onPressed: onTap, style: style, icon: Icon(icon, size: 18), label: Text(label))
+            : FilledButton(onPressed: onTap, style: style, child: loading ? spinner : Text(label));
+      case BKButtonVariant.outline:
+        final style = OutlinedButton.styleFrom(
+            foregroundColor: BK.accent,
+            side: const BorderSide(color: BK.line),
+            padding: pad,
+            textStyle: textStyle,
+            shape: shape);
+        btn = (icon != null && !loading)
+            ? OutlinedButton.icon(onPressed: onTap, style: style, icon: Icon(icon, size: 18), label: Text(label))
+            : OutlinedButton(onPressed: onTap, style: style, child: loading ? spinner : Text(label));
+      case BKButtonVariant.ghost:
+        final style = TextButton.styleFrom(
+            foregroundColor: BK.accent, padding: pad, textStyle: textStyle, shape: shape);
+        btn = (icon != null && !loading)
+            ? TextButton.icon(onPressed: onTap, style: style, icon: Icon(icon, size: 18), label: Text(label))
+            : TextButton(onPressed: onTap, style: style, child: loading ? spinner : Text(label));
+    }
+    return expand ? SizedBox(width: double.infinity, child: btn) : btn;
   }
 }
 
