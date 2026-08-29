@@ -140,16 +140,25 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                       ),
                     ),
                   ),
-                  Row(children: [
-                    for (var i = 0; i < _segs.length; i++)
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _goTab(i == 1),
-                          child: _segLabel(_segs[i].label, _segs[i].icon, (1 - (t - i).abs()).clamp(0.0, 1.0)),
-                        ),
-                      ),
-                  ]),
+                  // Baris tap mengisi penuh tinggi Stack (stretch) supaya area
+                  // ketuk = seluruh segmen & label ter-center vertikal.
+                  Positioned.fill(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < _segs.length; i++)
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _goTab(i == 1),
+                              child: Center(
+                                child: _segLabel(_segs[i].label, _segs[i].icon, (1 - (t - i).abs()).clamp(0.0, 1.0)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ]);
               },
             ),
