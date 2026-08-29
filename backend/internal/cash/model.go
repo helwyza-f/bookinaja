@@ -98,4 +98,8 @@ type SessionView struct {
 	// timezone tenant) sementara owner mewajibkan tutup buku harian. Dipakai
 	// client untuk banner pengingat & gerbang "tutup buku kemarin dulu".
 	NeedsDailyClose bool `json:"needs_daily_close"`
+	// Stale = sesi terbuka yang dibuka pada hari kalender sebelumnya (timezone
+	// tenant), TERLEPAS dari setelan wajib-tutup-harian. Dipakai client untuk
+	// awareness (badge + prompt) agar kasir sadar sesi kemarin belum ditutup.
+	Stale bool `json:"stale"`
 }

@@ -102,11 +102,26 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 		Totals:          totals,
 		Expected:        expected,
 		NeedsDailyClose: s.computeNeedsDailyClose(ctx, sess),
+		Stale:           s.computeStale(ctx, sess),
 	}, nil
 }
 
-// computeNeedsDailyClose: sesi terbuka yang sudah melewati batas hari (business-day
-// timezone tenant) sementara owner mewajibkan tutup buku harian. Untuk sesi yang
+// computeStale: sesi terbuka yang dibuka pada hari kalender sebelumnya (business-day
+// timezone tenant), TERLEPAS dari setelan wajib-tutup-harian. Untuk sesi tertutup
+// selalu false. Dipakai untuk awareness (badge/prompt), bukan gerbang enforcement.
+func (s *Service) computeStale(ctx context.Context, sess *Session) bool {
+	if sess.Status != "open" {
+		return false
+	}
+	settings, err := s.repo.GetSettings(ctx, sess.TenantID)
+	if err != nil || !settings.SessionEnabled {
+		return false
+	}
+	return s.sessionOpenedBeforeToday(ctx, sess)
+}
+
+// computeNeedsDailyClose: sesi basi + owner mewajibkan tutup buku harian → dipakai
+// sebagai gerbang enforcement (blokir kas masuk/keluar manual). Untuk sesi yang
 // sudah tertutup selalu false.
 func (s *Service) computeNeedsDailyClose(ctx context.Context, sess *Session) bool {
 	if sess.Status != "open" {
@@ -116,6 +131,11 @@ func (s *Service) computeNeedsDailyClose(ctx context.Context, sess *Session) boo
 	if err != nil || !settings.SessionEnabled || !settings.RequireDailyClose {
 		return false
 	}
+	return s.sessionOpenedBeforeToday(ctx, sess)
+}
+
+// sessionOpenedBeforeToday: hari kalender dibukanya sesi < hari ini (timezone tenant).
+func (s *Service) sessionOpenedBeforeToday(ctx context.Context, sess *Session) bool {
 	tz, _ := s.repo.GetTenantTimezone(ctx, sess.TenantID)
 	loc, err := time.LoadLocation(strings.TrimSpace(tz))
 	if err != nil {

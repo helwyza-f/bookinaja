@@ -86,6 +86,10 @@ class CashSession {
   /// tampilkan pengingat/gerbang "tutup buku kemarin dulu".
   final bool needsDailyClose;
 
+  /// Sesi terbuka yang dibuka di hari sebelumnya (timezone tenant), terlepas
+  /// dari setelan wajib-tutup-harian → dipakai untuk awareness (badge + prompt).
+  final bool stale;
+
   const CashSession({
     required this.id,
     this.openingFloat = 0,
@@ -97,6 +101,7 @@ class CashSession {
     this.closedAt,
     this.totals = const CashTotals(),
     this.needsDailyClose = false,
+    this.stale = false,
   });
 
   bool get isOpen => status == 'open';
@@ -112,7 +117,16 @@ class CashSession {
         closedAt: _date(j['closed_at']),
         totals: j['totals'] is Map ? CashTotals.fromJson(Map<String, dynamic>.from(j['totals'])) : const CashTotals(),
         needsDailyClose: j['needs_daily_close'] == true,
+        stale: j['stale'] == true,
       );
+
+  /// Waktu buka diformat "HH:MM" (lokal) untuk pill header; kosong bila tak ada.
+  String get openedClock {
+    final t = openedAt;
+    if (t == null) return '';
+    final l = t.toLocal();
+    return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  }
 }
 
 /// Ringkasan penjualan satu hari (laporan tutup buku mandiri) dari

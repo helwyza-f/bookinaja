@@ -8,6 +8,7 @@ import '../ui/responsive.dart';
 import '../ui/status.dart';
 import '../ui/mascot.dart';
 import '../models/menu_item.dart';
+import '../models/cash.dart';
 import '../ui/receipt_actions.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
@@ -28,6 +29,7 @@ class KasirScreen extends StatefulWidget with FullWidthPage {
 
 class _KasirScreenState extends State<KasirScreen> {
   bool _headerVisible = true;
+  bool _promptedStaleSession = false; // cegah prompt sesi basi berulang
 
   @override
   void initState() {
@@ -37,9 +39,50 @@ class _KasirScreenState extends State<KasirScreen> {
       // Selalu refresh saat kasir dibuka supaya item F&B yang baru ditambah
       // langsung muncul; silent (tanpa kedip) bila menu lama masih ada.
       c.load(silent: c.menu.hasData);
-      // Muat setelan cash drawer/sesi kas (opt-in; senyap bila fitur mati).
-      context.read<CashController>().ensureLoaded();
+      _initCash();
     });
+  }
+
+  /// Muat setelan/sesi kas (opt-in; senyap bila fitur mati), lalu ingatkan
+  /// sekali bila ada sesi kas basi (dibuka kemarin, belum ditutup).
+  Future<void> _initCash() async {
+    final cash = context.read<CashController>();
+    await cash.ensureLoaded();
+    if (!mounted) return;
+    if (!_promptedStaleSession && cash.session?.stale == true) {
+      _promptedStaleSession = true;
+      _promptStaleSession(cash.session!);
+    }
+  }
+
+  /// Sheet peringatan sekali: sesi kas kemarin belum ditutup.
+  Future<void> _promptStaleSession(CashSession s) async {
+    final close = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(children: const [
+          Icon(Icons.warning_amber_rounded, color: BK.crit, size: 22),
+          SizedBox(width: 10),
+          Expanded(child: Text('Sesi kas belum ditutup', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: BK.ink))),
+        ]),
+        content: Text(
+          'Sesi kas dibuka ${s.openedClock.isEmpty ? 'kemarin' : 'kemarin pukul ${s.openedClock}'} dan belum ditutup. '
+          'Tutup buku dulu supaya penjualan hari ini tak tercampur ke laporan kemarin.',
+          style: const TextStyle(fontSize: 13.5, color: BK.ink2, height: 1.4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Nanti', style: TextStyle(color: BK.ink2))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () => Navigator.pop(dctx, true),
+            child: const Text('Tutup buku'),
+          ),
+        ],
+      ),
+    );
+    if (close == true && mounted) showCashSheet(context);
   }
 
   /// Sembunyikan header (search + chip) saat scroll turun, munculkan saat naik.
@@ -58,6 +101,9 @@ class _KasirScreenState extends State<KasirScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<PosController>();
+    final cash = context.watch<CashController>();
+    final session = cash.session;
+    final stale = session?.stale == true;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: BK.bg,
@@ -69,13 +115,38 @@ class _KasirScreenState extends State<KasirScreen> {
           'Kasir',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink),
         ),
+        // Banner awareness: sesi kas kemarin belum ditutup → selalu tampil &
+        // bisa diketuk untuk tutup buku.
+        bottom: stale
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(38),
+                child: InkWell(
+                  onTap: () => showCashSheet(context),
+                  child: Container(
+                    width: double.infinity,
+                    color: BK.crit.withValues(alpha: 0.10),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    child: Row(children: [
+                      const Icon(Icons.warning_amber_rounded, size: 16, color: BK.crit),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Sesi kas kemarin belum ditutup${session!.openedClock.isEmpty ? '' : ' (buka ${session.openedClock})'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.crit),
+                        ),
+                      ),
+                      const Text('Tutup buku', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: BK.crit)),
+                      const Icon(Icons.chevron_right_rounded, size: 16, color: BK.crit),
+                    ]),
+                  ),
+                ),
+              )
+            : null,
         actions: [
-          if (context.watch<CashController>().anyFeatureOn)
-            IconButton(
-              tooltip: 'Kas',
-              onPressed: () => showCashSheet(context),
-              icon: const Icon(Icons.account_balance_wallet_outlined, color: BK.ink),
-            ),
+          if (cash.anyFeatureOn)
+            _CashAction(session: session, onTap: () => showCashSheet(context)),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: TextButton.icon(
@@ -759,6 +830,42 @@ void _showResult(BuildContext context, PosController ctrl, PosResult r) {
   // Pembayaran lunas → "momen menang" + opsi cetak nota (auto & manual).
   // Logika dibagikan dengan jalur tutup bon terbuka (lihat receipt_actions).
   presentPosSuccess(context, r, onDone: () => ctrl.clearResult());
+}
+
+/// Ikon Kas dengan badge status sesi: titik hijau saat sesi terbuka, badge
+/// merah saat sesi basi (dibuka kemarin, belum ditutup). Tanpa sesi → polos.
+class _CashAction extends StatelessWidget {
+  final CashSession? session;
+  final VoidCallback onTap;
+  const _CashAction({required this.session, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final open = session != null;
+    final stale = session?.stale == true;
+    final dotColor = stale ? BK.crit : (open ? BK.live : null);
+    return IconButton(
+      tooltip: stale ? 'Sesi kas belum ditutup' : (open ? 'Kas — sesi terbuka' : 'Kas'),
+      onPressed: onTap,
+      icon: Stack(clipBehavior: Clip.none, children: [
+        const Icon(Icons.account_balance_wallet_outlined, color: BK.ink),
+        if (dotColor != null)
+          Positioned(
+            right: -2,
+            top: -2,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: BK.bg, width: 1.5),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
 }
 
 Widget _resultRow(String k, String v, {bool strong = false}) => Padding(
