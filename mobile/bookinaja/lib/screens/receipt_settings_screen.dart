@@ -524,10 +524,10 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   }
 
   // --- Logo nota ---
-  // Lebar/tinggi maksimum logo struk (piksel). Kecil sengaja: printer thermal
-  // ~203dpi, 384px = lebar penuh 58mm — jadi ~220px cukup & tak kebesaran.
-  static const _kLogoMaxW = 220;
-  static const _kLogoMaxH = 110;
+  // Lebar/tinggi maksimum logo struk (piksel). 360px ≈ hampir lebar penuh 58mm
+  // (384px @203dpi) — cukup besar & tajam tanpa menyentuh tepi kertas.
+  static const _kLogoMaxW = 360;
+  static const _kLogoMaxH = 240;
 
   Future<void> _pickLogo() async {
     try {
@@ -752,7 +752,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                   0.2126, 0.7152, 0.0722, 0, 0,
                   0, 0, 0, 1, 0,
                 ]),
-                child: Image.network(_s.logoUrl, height: 44, fit: BoxFit.contain,
+                child: Image.network(_s.logoUrl, height: 72, fit: BoxFit.contain,
                     errorBuilder: (_, _, _) => const SizedBox.shrink()),
               ),
               const SizedBox(height: 6),
