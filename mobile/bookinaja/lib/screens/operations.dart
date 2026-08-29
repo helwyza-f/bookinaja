@@ -412,34 +412,36 @@ class _TabLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // [teks + badge] sebagai SATU unit yang di-center (mainAxisSize.min), bukan
+    // teks ber-Flexible yang melebar & mendorong badge ke pinggir — itu yang
+    // bikin tab ber-badge tampak tak sejajar dengan yang tanpa-badge. FittedBox
+    // mengecilkan unit hanya bila seperempat tab benar-benar sempit, jadi tak
+    // pernah overflow maupun ke-ellipsis.
     return Tab(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.max,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(letterSpacing: -0.1),
-            ),
-          ),
-          if (count > 0) ...[
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: activeColor.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(999),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: const TextStyle(letterSpacing: -0.1)),
+            if (count > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                constraints: const BoxConstraints(minWidth: 18),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: activeColor.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: activeColor),
+                ),
               ),
-              child: Text(
-                '$count',
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: activeColor),
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
