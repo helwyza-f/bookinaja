@@ -929,15 +929,13 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     _yesterday ??= _loadYesterday();
     _openOrders ??= _loadOpenOrders();
     
-    if (_realtimeSub == null) {
-      _realtimeSub = RealtimeBus.instance.events.listen((event) {
-        final type = event.type.toLowerCase();
-        if (type.isEmpty) return;
-        if (type.startsWith('order.') || type.startsWith('payment.')) {
-          if (mounted) setState(() { _openOrders = _loadOpenOrders(); });
-        }
-      });
-    }
+    _realtimeSub ??= RealtimeBus.instance.events.listen((event) {
+      final type = event.type.toLowerCase();
+      if (type.isEmpty) return;
+      if (type.startsWith('order.') || type.startsWith('payment.')) {
+        if (mounted) setState(() { _openOrders = _loadOpenOrders(); });
+      }
+    });
   }
 
   @override

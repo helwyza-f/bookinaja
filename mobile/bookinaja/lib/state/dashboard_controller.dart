@@ -104,15 +104,20 @@ class DashboardController extends ChangeNotifier {
   void _scheduleReload() {
     _refreshDebounce?.cancel();
     _refreshDebounce = Timer(const Duration(milliseconds: 350), () {
-      load();
+      load(silent: true);
     });
   }
 
-  Future<void> load() async {
+  /// [silent] = rekonsiliasi di latar tanpa menampilkan skeleton (dipakai reload
+  /// dari event realtime). Kartu tetap tampil dengan angka lama sampai data baru
+  /// tiba; kegagalan silent dibiarkan (tak menimpa data ke layar error).
+  Future<void> load({bool silent = false}) async {
     if (!_bookingMode) return; // pos_only: dashboard ini tak dipakai
-    loading = true;
-    error = null;
-    notifyListeners();
+    if (!silent) {
+      loading = true;
+      error = null;
+      notifyListeners();
+    }
     try {
       final r = await Future.wait([
         _repo.summaryToday(),
@@ -139,7 +144,7 @@ class DashboardController extends ChangeNotifier {
         ..sort((a, b) => a.startAt!.compareTo(b.startAt!));
       if (upcoming.length > 3) upcoming = upcoming.sublist(0, 3);
     } catch (e) {
-      error = e.toString();
+      if (!silent) error = e.toString();
     }
     loading = false;
     notifyListeners();

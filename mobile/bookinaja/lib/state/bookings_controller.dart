@@ -124,17 +124,22 @@ class BookingsController extends ChangeNotifier {
   void _scheduleReload() {
     _refreshDebounce?.cancel();
     _refreshDebounce = Timer(const Duration(milliseconds: 350), () {
-      load();
+      load(silent: true);
     });
   }
 
-  Future<void> load() async {
-    _state = const AsyncValue.loading();
-    notifyListeners();
+  /// [silent] = refresh di latar tanpa mengosongkan daftar ke skeleton (dipakai
+  /// reload dari event realtime, agar tak berkedip). Bila gagal saat silent &
+  /// masih ada data, pertahankan data lama daripada memunculkan layar error.
+  Future<void> load({bool silent = false}) async {
+    if (!silent || !_state.hasData) {
+      _state = const AsyncValue.loading();
+      notifyListeners();
+    }
     try {
       _state = AsyncValue.data(await _repo.listAll());
     } catch (e) {
-      _state = AsyncValue.error(e);
+      if (!silent || !_state.hasData) _state = AsyncValue.error(e);
     }
     notifyListeners();
   }
