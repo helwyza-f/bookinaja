@@ -11,6 +11,7 @@ import '../state/pos_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/receipt_actions.dart';
+import '../ui/responsive.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
 
@@ -566,25 +567,35 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             ),
             const SizedBox(width: 10),
           ],
-          Expanded(
-            child: SizedBox(
-              height: 52,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BK.accent,
-                  side: BorderSide(color: BK.accent.withValues(alpha: .35)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                onPressed: _acting ? null : () => _addItems(order),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text(
-                  'Tambah item',
-                  maxLines: 1,
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          // Tablet: tombol lebar berlabel (banyak ruang). HP: ikon saja agar
+          // "Bayar & tutup" tak terpotong.
+          if (context.isTablet)
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.accent,
+                    side: BorderSide(color: BK.accent.withValues(alpha: .35)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: _acting ? null : () => _addItems(order),
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text(
+                    'Tambah item',
+                    maxLines: 1,
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
                 ),
               ),
+            )
+          else
+            _SquareAction(
+              icon: Icons.add_rounded,
+              tooltip: 'Tambah item',
+              accent: true,
+              onTap: _acting ? null : () => _addItems(order),
             ),
-          ),
           const SizedBox(width: 10),
           Expanded(
             child: SizedBox(
@@ -1110,11 +1121,21 @@ class _SquareAction extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
   final bool danger;
-  const _SquareAction({required this.icon, required this.tooltip, this.onTap, this.danger = false});
+  final bool accent;
+  const _SquareAction({required this.icon, required this.tooltip, this.onTap, this.danger = false, this.accent = false});
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? BK.crit : BK.ink;
+    final color = danger
+        ? BK.crit
+        : accent
+            ? BK.accent
+            : BK.ink;
+    final borderColor = danger
+        ? BK.crit.withValues(alpha: .4)
+        : accent
+            ? BK.accent.withValues(alpha: .35)
+            : BK.line;
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -1128,7 +1149,7 @@ class _SquareAction extends StatelessWidget {
             height: 52,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: danger ? BK.crit.withValues(alpha: .4) : BK.line),
+              border: Border.all(color: borderColor),
             ),
             child: Icon(icon, color: onTap == null ? BK.ink3 : color, size: 24),
           ),
