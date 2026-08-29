@@ -27,13 +27,14 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   late final AnimationController _slide =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
   int _index = 0;
-  bool get _calendar => _index == 1;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
   CalendarFormat _format = CalendarFormat.month;
 
   void _goTab(bool cal) {
-    setState(() => _index = cal ? 1 : 0); // highlight pill langsung
+    _index = cal ? 1 : 0;
+    // Pill & panel keduanya digerakkan oleh _slide — cukup animasikan, tak perlu
+    // setState (AnimatedBuilder yang mendengarkan _slide ikut ter-rebuild).
     _slide.animateTo(_index.toDouble(), curve: Curves.easeOutCubic);
   }
 
@@ -103,38 +104,69 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   }
 
   // ── Toggle List | Kalender ──────────────────────────────────────────────────
-  Widget _viewToggle() {
-    Widget seg(bool cal, String label, IconData icon) {
-      final on = _calendar == cal;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => _goTab(cal),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              color: on ? BK.card : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              boxShadow: on ? [BoxShadow(color: BK.ink.withValues(alpha: .06), blurRadius: 6, offset: const Offset(0, 2))] : null,
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 15, color: on ? BK.accent : BK.ink3),
-              const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? BK.ink : BK.ink3)),
-            ]),
-          ),
-        ),
-      );
-    }
+  // Satu pill yang MELUNCUR antar segmen (seperti indikator TabBar di POS),
+  // digerakkan oleh `_slide` yang sama dengan panel — pill & konten bergerak
+  // seirama, bukan crossfade instan.
+  static const _segs = [
+    (label: 'List', icon: Icons.view_list_rounded),
+    (label: 'Kalender', icon: Icons.calendar_month_rounded),
+  ];
 
+  Widget _viewToggle() {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
-      child: Row(children: [
-        seg(false, 'List', Icons.view_list_rounded),
-        seg(true, 'Kalender', Icons.calendar_month_rounded),
-      ]),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final segW = c.maxWidth / _segs.length;
+          return SizedBox(
+            height: 34,
+            child: AnimatedBuilder(
+              animation: _slide,
+              builder: (context, _) {
+                final t = _slide.value; // 0 = List, 1 = Kalender
+                return Stack(children: [
+                  // Indikator meluncur.
+                  Positioned(
+                    left: t * segW,
+                    top: 0,
+                    bottom: 0,
+                    width: segW,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: BK.card,
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: .06), blurRadius: 6, offset: const Offset(0, 2))],
+                      ),
+                    ),
+                  ),
+                  Row(children: [
+                    for (var i = 0; i < _segs.length; i++)
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _goTab(i == 1),
+                          child: _segLabel(_segs[i].label, _segs[i].icon, (1 - (t - i).abs()).clamp(0.0, 1.0)),
+                        ),
+                      ),
+                  ]),
+                ]);
+              },
+            ),
+          );
+        },
+      ),
     );
+  }
+
+  /// [on] = 0..1 kedekatan segmen ke indikator; warna ikon/teks di-lerp mulus
+  /// mengikuti geseran (bukan flip biner).
+  Widget _segLabel(String label, IconData icon, double on) {
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, size: 15, color: Color.lerp(BK.ink3, BK.accent, on)),
+      const SizedBox(width: 6),
+      Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color.lerp(BK.ink3, BK.ink, on))),
+    ]);
   }
 
   // ── Mode List ───────────────────────────────────────────────────────────────
