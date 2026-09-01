@@ -252,6 +252,26 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
               value: _posAddonOnSession,
               onChanged: (v) => setState(() => _posAddonOnSession = v),
             ),
+            // E1: booking_pos tapi semua kasir mati = mode "kasir" tanpa apa pun
+            // untuk dijual. Ingatkan owner (mungkin maksudnya "Reservasi saja").
+            if (!_posStandalone && !_posOnSession && !_posAddonOnSession) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(10)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                  Icon(Icons.info_outline_rounded, size: 16, color: BK.pend),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Semua kasir dimatikan — mode ini praktis jadi reservasi saja. '
+                      'Pilih “Reservasi saja” bila memang tak butuh kasir.',
+                      style: TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
           ],
         ]),
       ),
@@ -270,23 +290,30 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
-            const SizedBox(height: 1),
-            Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Switch.adaptive(
-          value: value,
-          activeThumbColor: BK.accent,
-          onChanged: onChanged,
-        ),
-      ]),
+    // Seluruh baris bisa diketuk untuk toggle (bukan cuma switch mungil).
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+              const SizedBox(height: 1),
+              Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          IgnorePointer(
+            child: Switch.adaptive(
+              value: value,
+              activeThumbColor: BK.accent,
+              onChanged: onChanged,
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

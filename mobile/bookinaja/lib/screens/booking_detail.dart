@@ -195,8 +195,8 @@ class _DetailView extends StatelessWidget {
           title: d.customerName,
           subtitle: '${d.resourceName}${d.customerPhone.isNotEmpty ? ' · ${d.customerPhone}' : ''}',
           chips: [
-            DetailHeroChip(d.sessionLabel, dot: _sessionDot(d)),
-            DetailHeroChip(d.paymentLabel, dot: d.hasBalance ? BK.pend : BK.live),
+            DetailHeroChip(_isOvertime(d) ? 'Lewat waktu' : d.sessionLabel, dot: _sessionDot(d)),
+            DetailHeroChip(d.paymentLabel, dot: d.isPaymentSettled ? BK.live : BK.pend),
           ],
           tiles: d.hasSchedule
               ? [
@@ -285,55 +285,62 @@ class _DetailView extends StatelessWidget {
         // Konteks: booking sedang menunggu DP dari customer.
         if (d.canRecordDeposit) _waitingDpBanner(d),
 
-        // === SESI: konfirmasi, mulai, akhiri, perpanjang, F&B/add-on ===
-        if (!d.isFinal)
-          Builder(builder: (_) {
-            // Tiap aksi digating izin peran (owner selalu lolos) SELAIN kondisi
-            // status booking (d.canX). Backend juga menegakkan; ini mencegah
-            // tombol yang pasti 403 muncul ke staff.
-            final acts = <Widget>[
-              if (d.canConfirm && auth.can(Perm.bookingsConfirm))
-                _primary('Konfirmasi booking', BK.accent, disabled ? null : () => _run(context, c.confirm, 'Booking dikonfirmasi')),
-              if (d.canStart && auth.can(Perm.sessionsStart))
-                _primary('▶ Mulai sesi', BK.live, disabled ? null : () => _run(context, c.start, 'Sesi dimulai')),
-              if (d.canComplete && auth.can(Perm.sessionsComplete))
-                _primary(_isOvertime(d) ? '■ Akhiri sesi (lewat waktu)' : '■ Akhiri sesi',
-                    _isOvertime(d) ? BK.crit : BK.accent, disabled ? null : () => _run(context, c.end, 'Sesi diakhiri')),
-              if (d.isActive && auth.can(Perm.sessionsExtend))
-                _primary('＋ Perpanjang sesi', BK.accent, disabled ? null : () => _extendSheet(context, d), outline: true),
-              if (d.isActive && (d.enableFnb || d.enableAddons) && auth.can(Perm.posOrderAdd))
-                _catalogButtons(context, d, disabled),
-              if (d.canOverrideDeposit && auth.can(Perm.bookingsUpdate)) _overrideLink(context, disabled),
-              if (d.canReschedule && auth.can(Perm.bookingsUpdate))
-                _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
-              if (d.canMarkNoShow && auth.can(Perm.bookingsCancel))
-                _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
-            ];
-            if (acts.isEmpty) return const SizedBox.shrink();
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_groupLabel('Sesi'), ...acts]);
-          }),
-
-        // === PEMBAYARAN: satu tombol per tahap; metode (cash/transfer) dipilih di sheet ===
+        // === AKSI UTAMA (state-driven): satu CTA paling relevan per state, di
+        // atas & menonjol. "Konfirmasi" dihapus (mencatat DP otomatis confirm);
+        // override diturunkan ke aksi sekunder agar tak mengundang skip DP. ===
         Builder(builder: (_) {
-          final pays = <Widget>[
-            if (d.canRecordDeposit && auth.can(Perm.bookingsUpdate))
-              _primary('Catat ${d.depositTerm}', BK.pend, disabled ? null : () => _payDeposit(context, d)),
-            if (d.canSettle && auth.can(Perm.bookingsUpdate))
-              _primary('Lunasi · Rp${rupiah(d.balanceDue)}', BK.pend, disabled ? null : () => _paySettle(context, d)),
-            if (d.canSendReceipt && auth.can(Perm.receiptsSend))
-              _primary('Kirim nota (WhatsApp)', BK.ink, disabled ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'), outline: true),
-          ];
-          if (pays.isEmpty) return const SizedBox.shrink();
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_groupLabel('Pembayaran'), ...pays]);
+          final amountDueNow = d.depositAmount > 0 ? d.depositAmount : d.grandTotal;
+          final outstanding = (d.grandTotal - d.paidAmount).clamp(0, d.grandTotal);
+          Widget? primary;
+          if (d.canRecordDeposit && auth.can(Perm.bookingsUpdate)) {
+            primary = _primary('${d.depositActionLabel} · Rp${rupiah(amountDueNow)}', BK.accent,
+                disabled ? null : () => _payDeposit(context, d));
+          } else if (d.canStart && auth.can(Perm.sessionsStart)) {
+            primary = _primary('▶ Mulai sesi', BK.live, disabled ? null : () => _run(context, c.start, 'Sesi dimulai'));
+          } else if (d.canComplete && auth.can(Perm.sessionsComplete)) {
+            primary = _primary(_isOvertime(d) ? '■ Akhiri sesi (lewat waktu)' : '■ Akhiri sesi',
+                _isOvertime(d) ? BK.crit : BK.accent, disabled ? null : () => _run(context, c.end, 'Sesi diakhiri'));
+          } else if (d.canSettle && auth.can(Perm.bookingsUpdate)) {
+            primary = _primary('Lunasi · Rp${rupiah(outstanding)}', BK.accent, disabled ? null : () => _paySettle(context, d));
+          }
+          return primary ?? const SizedBox.shrink();
         }),
 
+        // === AKSI LAIN (sekunder): perpanjang, F&B/add-on, jadwal ulang, nota,
+        // no-show, dan override (paling bawah — bypass kebijakan). ===
+        Builder(builder: (_) {
+          final acts = <Widget>[
+            // A1: saat sesi aktif, primary = "Akhiri"; lunasi jadi opsi sekunder
+            // (mis. bayar di tengah sesi) — tak perlu menunggu sesi diakhiri.
+            if (!d.isFinal && d.isActive && d.canSettle && auth.can(Perm.bookingsUpdate))
+              _primary('Lunasi · Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', BK.accent,
+                  disabled ? null : () => _paySettle(context, d), outline: true),
+            if (!d.isFinal && d.isActive && auth.can(Perm.sessionsExtend))
+              _primary('＋ Perpanjang sesi', BK.accent, disabled ? null : () => _extendSheet(context, d), outline: true),
+            if (!d.isFinal && d.isActive && (auth.sessionFnbEnabled || auth.sessionAddonEnabled) && auth.can(Perm.posOrderAdd))
+              _catalogButtons(context, d, disabled),
+            if (!d.isFinal && d.canReschedule && auth.can(Perm.bookingsUpdate))
+              _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
+            if (d.canSendReceipt && auth.can(Perm.receiptsSend))
+              _primary('Kirim nota (WhatsApp)', BK.ink, disabled ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'), outline: true),
+            if (!d.isFinal && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
+              _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
+            if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.bookingsUpdate)) _overrideLink(context, disabled),
+          ];
+          if (acts.isEmpty) return const SizedBox.shrink();
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 4), _groupLabel('Aksi lain'), ...acts]);
+        }),
+
+        // C1: "Sisa" = yang benar-benar belum dibayar (grandTotal − paid), bukan
+        // balanceDue (yang di mode full = 0 by construction → tampil "Lunas" palsu).
+        // "Lunas" hanya saat pembayaran benar-benar settled.
         _sectionLabel('Ringkasan pembayaran'),
         SummaryTiles([
           SummaryTile('Total', 'Rp${rupiah(d.grandTotal)}', BK.ink),
           SummaryTile('Dibayar', 'Rp${rupiah(d.paidAmount)}', BK.live),
-          d.hasBalance
-              ? SummaryTile('Sisa', 'Rp${rupiah(d.balanceDue)}', BK.pend)
-              : const SummaryTile('Status', 'Lunas', BK.live),
+          d.isPaymentSettled
+              ? const SummaryTile('Status', 'Lunas', BK.live)
+              : SummaryTile('Belum dibayar', 'Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', BK.pend),
         ]),
         if (d.depositOverrideActive && (d.depositOverrideReason.isNotEmpty || d.depositOverrideBy.isNotEmpty)) ...[
           const SizedBox(height: 10),
@@ -409,6 +416,18 @@ class _DetailView extends StatelessWidget {
         title: const Text('Batalkan booking?'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Booking ${c.detail?.customerName ?? fallback.customer} akan dibatalkan. Hanya berlaku untuk booking yang belum dimulai.', style: const TextStyle(fontSize: 13)),
+          // D4: kalau ada pembayaran masuk, jelaskan nasibnya (tak auto-refund).
+          if ((c.detail?.paidAmount ?? 0) > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(8)),
+              child: Text(
+                'Pembayaran Rp${rupiah(c.detail!.paidAmount)} yang sudah masuk tidak dikembalikan otomatis — proses refund manual bila perlu.',
+                style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.35),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           TextField(controller: reasonCtrl, maxLines: 2, textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: 'Alasan (opsional)', hintText: 'mis. Customer minta reschedule', border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)), isDense: true)),
@@ -641,12 +660,14 @@ class _DetailView extends StatelessWidget {
           icon: Icon(icon, size: 18),
           label: Text(label),
         );
-    // Tombol F&B & Add-on juga ikut mode aplikasi (butuh sesi), bukan hanya
-    // flag per-booking enableFnb/enableAddons.
+    // Gerbang tunggal = Mode Aplikasi (kontrol owner sebenarnya). Flag
+    // per-booking controller_features.enable_fnb dulu jadi gate kedua yang
+    // redundan (key beda di booking_form_config yg sama, default true, tanpa UI)
+    // → "hidden state" yang bisa menyembunyikan tombol tanpa penjelasan. Dibuang.
     final auth = context.read<AuthController>();
     final btns = <Widget>[
-      if (d.enableFnb && auth.sessionFnbEnabled) catalogBtn(Icons.ramen_dining, 'Tambah F&B', () => _fnbSheet(context, d)),
-      if (d.enableAddons && auth.sessionAddonEnabled) catalogBtn(Icons.add_circle_outline, 'Add-on', () => _addonSheet(context, d)),
+      if (auth.sessionFnbEnabled) catalogBtn(Icons.ramen_dining, 'Tambah F&B', () => _fnbSheet(context, d)),
+      if (auth.sessionAddonEnabled) catalogBtn(Icons.add_circle_outline, 'Add-on', () => _addonSheet(context, d)),
     ];
     if (btns.isEmpty) return const SizedBox.shrink();
     return Padding(

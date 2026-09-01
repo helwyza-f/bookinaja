@@ -261,8 +261,10 @@ class BookingDetail {
   bool get canConfirm => statusRaw == 'pending' && paymentStatus != 'awaiting_verification';
   bool get canStart => (statusRaw == 'pending' || statusRaw == 'confirmed') && (hasPaidDp || depositOverrideActive);
   bool get canComplete => isActive;
+  // A1: boleh lunasi saat sesi masih AKTIF juga (mis. no-DP / walk-in yang mau
+  // bayar di tengah/awal), tak harus menunggu sesi diakhiri.
   bool get canSettle =>
-      statusRaw == 'completed' && !isPaymentSettled && !hasPendingVerification && paymentStatus != 'awaiting_verification' && balanceDue > 0;
+      (statusRaw == 'completed' || statusRaw == 'active') && !isPaymentSettled && !hasPendingVerification && paymentStatus != 'awaiting_verification' && balanceDue > 0;
   bool get canCancel => statusRaw == 'pending' || statusRaw == 'confirmed';
   bool get canRecordDeposit =>
       (statusRaw == 'pending' || statusRaw == 'confirmed') && depositAmount > 0 && !hasPaidDp && !hasPendingVerification && !depositOverrideActive;
@@ -316,7 +318,10 @@ class BookingDetail {
     if (paymentStatus == 'awaiting_verification') return 'Menunggu verifikasi';
     if (paymentStatus == 'expired') return 'Kadaluarsa';
     if (paymentStatus == 'failed' || paymentStatus == 'denied') return 'Gagal';
-    if (depositOverrideActive || isNoneMode) return 'Tanpa DP';
+    // A2: mode none = kebijakan tanpa DP, tapi tagihan penuh masih terutang →
+    // "Bayar di tempat" lebih jelas dari "Tanpa DP" (yang terkesan tak ada tagihan).
+    if (isNoneMode) return 'Bayar di tempat';
+    if (depositOverrideActive) return 'Tanpa DP (override)';
     return 'Menunggu pembayaran';
   }
 
