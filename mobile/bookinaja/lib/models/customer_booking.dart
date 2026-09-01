@@ -1,3 +1,13 @@
+/// Nada badge status bayar kartu customer.
+enum CustomerPayTone { unpaid, partial, review, venue }
+
+/// Info badge status bayar (label siap-tampil + nada).
+class CustomerPayInfo {
+  final String label;
+  final CustomerPayTone tone;
+  const CustomerPayInfo(this.label, this.tone);
+}
+
 /// Satu baris booking/order milik customer (dari RecentHistoryDTO backend),
 /// dipakai di layar "Booking Saya" (aktif & riwayat).
 class CustomerBookingItem {
@@ -30,7 +40,10 @@ class CustomerBookingItem {
   });
 
   bool get isOrder => kind == 'order';
-  bool get isFullyPaid => balanceDue <= 0;
+
+  // Kebenaran pembayaran pakai payment_status, BUKAN balanceDue (yg di mode full
+  // = 0 walau belum bayar → dulu keliru "lunas" & sembunyikan tombol bayar).
+  bool get isFullyPaid => paymentStatus == 'settled' || paymentStatus == 'paid';
 
   bool get isTerminal =>
       status == 'cancelled' ||
@@ -38,9 +51,40 @@ class CustomerBookingItem {
       status == 'completed' ||
       status == 'no_show';
 
-  /// Booking (bukan order) yang masih perlu dibayar & belum batal/selesai —
-  /// bisa dilanjutkan pembayarannya dari "Booking Saya".
-  bool get needsPayment => !isOrder && !isTerminal && balanceDue > 0;
+  /// Booking (bukan order) yang perlu dibayar ONLINE sekarang. Hanya saat
+  /// payment_status 'pending' (mode full/partial yg bayar DP/penuh di muka),
+  /// 'failed'/'expired' (retry). Mode none = 'unpaid' → bayar di tempat, TIDAK
+  /// pakai tombol ini. Order dibayar dari layar detail order.
+  bool get needsPayment =>
+      !isOrder &&
+      !isTerminal &&
+      (paymentStatus == 'pending' || paymentStatus == 'failed' || paymentStatus == 'expired');
+
+  /// Badge status bayar untuk kartu (payment-truth). null = tak perlu (lunas /
+  /// order). Selaras dengan konvensi admin.
+  CustomerPayInfo? get payInfo {
+    if (isOrder || isTerminal) return null;
+    switch (paymentStatus) {
+      case 'awaiting_verification':
+        return const CustomerPayInfo('Verifikasi bukti', CustomerPayTone.review);
+      case 'partial_paid':
+        return const CustomerPayInfo('Menunggu pelunasan', CustomerPayTone.partial);
+      case 'settled':
+      case 'paid':
+        return null;
+      case 'failed':
+      case 'denied':
+        return const CustomerPayInfo('Pembayaran gagal', CustomerPayTone.unpaid);
+      case 'expired':
+        return const CustomerPayInfo('Kadaluarsa', CustomerPayTone.unpaid);
+      case 'unpaid':
+        return const CustomerPayInfo('Bayar di lokasi', CustomerPayTone.venue);
+      case 'pending':
+        return const CustomerPayInfo('Belum bayar', CustomerPayTone.unpaid);
+      default:
+        return null;
+    }
+  }
 
   static int _money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
   static DateTime? _date(dynamic v) {

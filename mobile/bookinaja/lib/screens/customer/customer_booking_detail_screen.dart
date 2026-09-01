@@ -814,11 +814,13 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       ]);
     }
 
-    final canPay = !d.isPaymentSettled &&
-        d.statusRaw != 'cancelled' &&
-        d.balanceDue > 0 &&
+    // Bayar ONLINE hanya untuk pembayaran di muka yg tertunda (mode full/partial
+    // → payment_status 'pending', atau retry 'failed'/'expired'). Mode none
+    // ('unpaid') = bayar di tempat; DP sudah masuk ('partial_paid') = sisa
+    // dilunasi di lokasi. Gate pakai payment_status, BUKAN balanceDue (0 di full).
+    final canPay = d.statusRaw != 'cancelled' &&
         !d.hasPendingVerification &&
-        d.paymentStatus != 'awaiting_verification';
+        (d.paymentStatus == 'pending' || d.paymentStatus == 'failed' || d.paymentStatus == 'expired');
     final canCancel = d.canCustomerCancel;
     if (!canPay && !canCancel) return null;
 

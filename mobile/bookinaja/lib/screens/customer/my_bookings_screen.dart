@@ -161,6 +161,12 @@ class _BookingCard extends StatelessWidget {
                 child: Text('Sisa Rp${rupiah(b.balanceDue)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.crit)),
               ),
             ],
+            // Badge status bayar (payment-truth) — jelas: perlu bayar, di lokasi,
+            // bukti direview, atau menunggu pelunasan.
+            if (b.payInfo != null) ...[
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: _payBadge(b.payInfo!)),
+            ],
             // Order dibayar dari layar detail order (endpoint bayarnya beda dari
             // booking); tombol cepat ini khusus booking.
             if (b.needsPayment && !b.isOrder) ...[
@@ -199,6 +205,25 @@ void _openDetail(BuildContext context, CustomerBookingItem b) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) {
     if (context.mounted) context.read<MyBookingsController>().loadAll();
   });
+}
+
+/// Badge status bayar customer (ikon + label berkode-warna).
+Widget _payBadge(CustomerPayInfo info) {
+  final (Color fg, Color bg, IconData icon) = switch (info.tone) {
+    CustomerPayTone.review => (BK.pend, BK.pendSoft, Icons.fact_check_outlined),
+    CustomerPayTone.partial => (BK.accent, BK.accentSoft, Icons.timelapse_rounded),
+    CustomerPayTone.venue => (BK.ink3, BK.card2, Icons.storefront_outlined),
+    CustomerPayTone.unpaid => (BK.crit, BK.critSoft, Icons.schedule_rounded),
+  };
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 12, color: fg),
+      const SizedBox(width: 5),
+      Text(info.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg, letterSpacing: .2)),
+    ]),
+  );
 }
 
 Widget _statusPill(String status) {
