@@ -48,4 +48,19 @@ class AppConfig {
 
   /// True bila Google Sign-In dikonfigurasi (tombol Google ditampilkan).
   static bool get googleEnabled => googleWebClientId.isNotEmpty;
+
+  /// Google Maps Platform API key — dipakai untuk panggilan HTTP Places
+  /// Autocomplete (New) & Geocoding di [LocationPickerScreen]. Key SDK peta
+  /// (render map) dipasang terpisah di native: AndroidManifest.xml
+  /// (com.google.android.geo.API_KEY) & iOS AppDelegate (GMSServices).
+  ///
+  /// GANTI nilai di bawah dengan API key kamu (atau override lewat
+  /// --dart-define=MAPS_API_KEY=...). Restrict key ini di Cloud Console
+  /// (Android apps / iOS bundle) + batasi ke Places API (New) & Geocoding API.
+  static const String mapsApiKey = String.fromEnvironment(
+    'MAPS_API_KEY',
+    defaultValue: 'AIzaSyDG4GOTnR5vrsSedYA865lB7zBpjdaOYNs',
+  );
+
+  static bool get mapsEnabled => mapsApiKey.isNotEmpty && mapsApiKey != 'PASTE_YOUR_GOOGLE_MAPS_API_KEY';
 }

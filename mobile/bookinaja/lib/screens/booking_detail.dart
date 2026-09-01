@@ -15,6 +15,8 @@ import '../state/booking_detail_controller.dart';
 import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../ui/session_widgets.dart';
+import '../ui/detail_kit.dart';
+import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 
@@ -166,7 +168,7 @@ class _DetailView extends StatelessWidget {
         ],
       ),
       body: c.state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const BKDetailSkeleton(),
         error: (e) => StateView(
           mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded, color: BK.crit, title: 'Gagal memuat detail', hint: '$e',
@@ -187,39 +189,28 @@ class _DetailView extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        // hero + dua pill status
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [BK.accent, Color(0xFF1C47C9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(BK.radius),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              _heroPill(Icons.sensors, d.sessionLabel),
-              _heroPill(Icons.payments_outlined, d.paymentLabel),
-            ]),
-            const SizedBox(height: 12),
-            Text(d.customerName, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 2),
-            Text('${d.resourceName}${d.customerPhone.isNotEmpty ? ' · ${d.customerPhone}' : ''}', style: const TextStyle(color: Colors.white, fontSize: 12.5)),
-            if (d.hasSchedule) ...[
-              const SizedBox(height: 14),
-              Row(children: [
-                Expanded(child: _heroTile(Icons.event_outlined, 'Tanggal', d.dateLabel)),
-                const SizedBox(width: 8),
-                Expanded(child: _heroTile(Icons.schedule, 'Jam', d.timeRangeLabel)),
-              ]),
-            ],
-            if (d.isActive && d.endTime.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
-                child: SessionTimer(endIso: d.endTime),
-              ),
-            ],
-          ]),
+        // Hero seragam (kit) — chip status berkode-warna (sesi vs pembayaran
+        // kini terbedakan), tile jadwal, footer timer sesi.
+        DetailHero(
+          title: d.customerName,
+          subtitle: '${d.resourceName}${d.customerPhone.isNotEmpty ? ' · ${d.customerPhone}' : ''}',
+          chips: [
+            DetailHeroChip(d.sessionLabel, dot: _sessionDot(d)),
+            DetailHeroChip(d.paymentLabel, dot: d.hasBalance ? BK.pend : BK.live),
+          ],
+          tiles: d.hasSchedule
+              ? [
+                  DetailHeroTile(Icons.event_outlined, 'Tanggal', d.dateLabel),
+                  DetailHeroTile(Icons.schedule, 'Jam', d.timeRangeLabel),
+                ]
+              : const [],
+          footer: (d.isActive && d.endTime.isNotEmpty)
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
+                  child: SessionTimer(endIso: d.endTime),
+                )
+              : null,
         ),
         const SizedBox(height: 16),
 
@@ -306,7 +297,8 @@ class _DetailView extends StatelessWidget {
               if (d.canStart && auth.can(Perm.sessionsStart))
                 _primary('▶ Mulai sesi', BK.live, disabled ? null : () => _run(context, c.start, 'Sesi dimulai')),
               if (d.canComplete && auth.can(Perm.sessionsComplete))
-                _primary('■ Akhiri sesi', BK.accent, disabled ? null : () => _run(context, c.end, 'Sesi diakhiri')),
+                _primary(_isOvertime(d) ? '■ Akhiri sesi (lewat waktu)' : '■ Akhiri sesi',
+                    _isOvertime(d) ? BK.crit : BK.accent, disabled ? null : () => _run(context, c.end, 'Sesi diakhiri')),
               if (d.isActive && auth.can(Perm.sessionsExtend))
                 _primary('＋ Perpanjang sesi', BK.accent, disabled ? null : () => _extendSheet(context, d), outline: true),
               if (d.isActive && (d.enableFnb || d.enableAddons) && auth.can(Perm.posOrderAdd))
@@ -336,33 +328,29 @@ class _DetailView extends StatelessWidget {
         }),
 
         _sectionLabel('Ringkasan pembayaran'),
-        BKCard(child: Column(children: [
-          _line('Total tagihan', 'Rp${rupiah(d.grandTotal)}'),
-          _line('Sudah dibayar', 'Rp${rupiah(d.paidAmount)}', color: BK.live),
-          if (d.depositOverrideActive) _line('Status DP', 'Di-override (tanpa DP)', color: BK.pend),
-          const Divider(height: 18, color: BK.line),
-          Row(children: [
-            const Text('Sisa', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BK.ink)),
-            const Spacer(),
-            Text('Rp${rupiah(d.balanceDue)}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: d.hasBalance ? BK.pend : BK.live)),
-          ]),
-          if (d.depositOverrideActive && (d.depositOverrideReason.isNotEmpty || d.depositOverrideBy.isNotEmpty)) ...[
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(10)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Override DP', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.pend)),
-                const SizedBox(height: 3),
-                Text([
-                  if (d.depositOverrideReason.isNotEmpty) d.depositOverrideReason else 'Sesi dijalankan tanpa DP.',
-                  if (d.depositOverrideBy.isNotEmpty) 'Disetujui ${d.depositOverrideBy}',
-                ].join(' · '), style: const TextStyle(fontSize: 12, color: BK.ink2)),
-              ]),
-            ),
-          ],
-        ])),
+        SummaryTiles([
+          SummaryTile('Total', 'Rp${rupiah(d.grandTotal)}', BK.ink),
+          SummaryTile('Dibayar', 'Rp${rupiah(d.paidAmount)}', BK.live),
+          d.hasBalance
+              ? SummaryTile('Sisa', 'Rp${rupiah(d.balanceDue)}', BK.pend)
+              : const SummaryTile('Status', 'Lunas', BK.live),
+        ]),
+        if (d.depositOverrideActive && (d.depositOverrideReason.isNotEmpty || d.depositOverrideBy.isNotEmpty)) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(12)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Override DP', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.pend)),
+              const SizedBox(height: 3),
+              Text([
+                if (d.depositOverrideReason.isNotEmpty) d.depositOverrideReason else 'Sesi dijalankan tanpa DP.',
+                if (d.depositOverrideBy.isNotEmpty) 'Disetujui ${d.depositOverrideBy}',
+              ].join(' · '), style: const TextStyle(fontSize: 12, color: BK.ink2)),
+            ]),
+          ),
+        ],
 
         _sectionLabel('Catatan internal'),
         _notesCard(context, d, disabled),
@@ -393,10 +381,10 @@ class _DetailView extends StatelessWidget {
           }),
         ],
 
-        // Timeline audit — collapsible kalau panjang.
+        // Timeline audit — komponen bersama (per-event ikon/warna + collapse).
         if (d.events.isNotEmpty) ...[
           _sectionLabel('Timeline'),
-          BKCard(child: _Timeline(events: d.events, rowBuilder: _timelineRow)),
+          DetailTimeline(entries: [for (final e in d.events) _bookingEntry(e)]),
         ],
 
         if (d.canCancel && auth.can(Perm.bookingsCancel)) ...[
@@ -498,6 +486,14 @@ class _DetailView extends StatelessWidget {
   String _fmtDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   String _fmtTime(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
+  // Sesi aktif yang sudah melewati jam selesai → overtime (mengakhiri = urgent).
+  bool _isOvertime(BookingDetail d) =>
+      d.isActive && d.endLocal != null && d.endLocal!.isBefore(DateTime.now());
+
+  // Warna titik chip sesi di hero: overtime=merah, aktif=hijau, lainnya=oranye.
+  Color _sessionDot(BookingDetail d) =>
+      !d.isActive ? BK.pend : (_isOvertime(d) ? BK.crit : BK.live);
+
   Widget _notesCard(BuildContext context, BookingDetail d, bool disabled) {
     return BKCard(
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -545,31 +541,6 @@ class _DetailView extends StatelessWidget {
     ctrl.dispose();
   }
 
-  Widget _heroPill(IconData icon, String label) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 5),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-        ]),
-      );
-
-  // Tile jadwal di hero (di atas gradient) — Tanggal / Jam.
-  Widget _heroTile(IconData icon, String label, String value) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(icon, size: 12, color: Colors.white70),
-            const SizedBox(width: 5),
-            Text(label.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-          ]),
-          const SizedBox(height: 3),
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
-        ]),
-      );
-
   Widget _primary(String label, Color color, VoidCallback? onTap, {bool outline = false, String? hint}) {
     final button = SizedBox(
       width: double.infinity,
@@ -592,15 +563,6 @@ class _DetailView extends StatelessWidget {
     );
   }
 
-  Widget _line(String k, String v, {Color? color}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(children: [
-          Text(k, style: const TextStyle(fontSize: 13, color: BK.ink2)),
-          const Spacer(),
-          Text(v, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color ?? BK.ink)),
-        ]),
-      );
-
   // Gabung baris pesanan bernama sama → satu baris (qty & subtotal dijumlah),
   // urutan kemunculan pertama dipertahankan.
   List<OrderLine> _aggregate(List<OrderLine> items) {
@@ -616,13 +578,37 @@ class _DetailView extends StatelessWidget {
   }
 
   Widget _sectionLabel(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
-        child: Row(children: [
-          Text(t.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
-          const SizedBox(width: 9),
-          const Expanded(child: Divider(color: BK.line)),
-        ]),
+        padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+        child: DetailSectionHeader(t),
       );
+
+  // Ikon+warna event timeline booking, di-infer dari judul (booking tak membawa
+  // tipe terstruktur di UI) → tetap kaya & konsisten dgn timeline kasir.
+  DetailTimelineEntry _bookingEntry(TimelineEvent e) {
+    final t = e.title.toLowerCase();
+    IconData icon;
+    Color color;
+    if (t.contains('batal') || t.contains('cancel') || t.contains('tolak')) {
+      (icon, color) = (Icons.block_rounded, BK.crit);
+    } else if (t.contains('lunas') || t.contains('bayar') || t.contains('pembayaran')) {
+      (icon, color) = (Icons.account_balance_wallet_rounded, BK.live);
+    } else if (t.contains('mulai')) {
+      (icon, color) = (Icons.play_arrow_rounded, BK.live);
+    } else if (t.contains('selesai') || t.contains('akhir')) {
+      (icon, color) = (Icons.check_circle_rounded, BK.live);
+    } else if (t.contains('konfirmasi')) {
+      (icon, color) = (Icons.verified_rounded, BK.accent);
+    } else if (t.contains('dp') || t.contains('deposit')) {
+      (icon, color) = (Icons.payments_rounded, BK.pend);
+    } else {
+      (icon, color) = (Icons.history_rounded, BK.ink3);
+    }
+    final sub = [
+      if (e.actorName.isNotEmpty) e.actorName else e.actorType,
+      if (e.description.isNotEmpty) e.description,
+    ].where((s) => s.isNotEmpty).join(' · ');
+    return DetailTimelineEntry(icon: icon, color: color, title: e.title, subtitle: sub.isEmpty ? null : sub, time: _when(e.createdAt));
+  }
 
   // Banner konteks saat booking menunggu DP — biar admin paham statusnya.
   Widget _waitingDpBanner(BookingDetail d) => Container(
@@ -769,30 +755,6 @@ class _DetailView extends StatelessWidget {
     if (d == null) return '';
     const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${d.day} ${mon[d.month - 1]} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-  }
-
-  Widget _timelineRow(TimelineEvent e, {required bool last}) {
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Column(children: [
-          Container(width: 9, height: 9, margin: const EdgeInsets.only(top: 4), decoration: const BoxDecoration(color: BK.accent, shape: BoxShape.circle)),
-          if (!last) Expanded(child: Container(width: 2, color: BK.line)),
-        ]),
-        const SizedBox(width: 11),
-        Expanded(child: Padding(
-          padding: EdgeInsets.only(bottom: last ? 0 : 14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(e.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: BK.ink)),
-            const SizedBox(height: 1),
-            Text([
-              if (e.actorName.isNotEmpty) e.actorName else e.actorType,
-              if (e.description.isNotEmpty) e.description,
-              _when(e.createdAt),
-            ].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
-          ]),
-        )),
-      ]),
-    );
   }
 
   // Jam kalau hari ini, "dd Mmm HH:mm" kalau lain hari — biar event lintas hari tak ambigu.
@@ -1183,38 +1145,3 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   }
 }
 
-/// Timeline yang bisa di-collapse kalau event-nya banyak.
-class _Timeline extends StatefulWidget {
-  final List<TimelineEvent> events;
-  final Widget Function(TimelineEvent e, {required bool last}) rowBuilder;
-  const _Timeline({required this.events, required this.rowBuilder});
-  @override
-  State<_Timeline> createState() => _TimelineState();
-}
-
-class _TimelineState extends State<_Timeline> {
-  static const _collapsedCount = 4;
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final all = widget.events;
-    final long = all.length > _collapsedCount;
-    final visible = (!long || _expanded) ? all.length : _collapsedCount;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (int i = 0; i < visible; i++) widget.rowBuilder(all[i], last: i == all.length - 1),
-      if (long) ...[
-        const Divider(height: 1, color: BK.line),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 6)),
-            onPressed: () => setState(() => _expanded = !_expanded),
-            icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 18),
-            label: Text(_expanded ? 'Sembunyikan' : 'Lihat ${all.length - _collapsedCount} lainnya', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-          ),
-        ),
-      ],
-    ]);
-  }
-}

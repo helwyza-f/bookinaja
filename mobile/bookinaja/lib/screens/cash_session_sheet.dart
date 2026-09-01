@@ -206,8 +206,15 @@ class _CashSheet extends StatelessWidget {
     final title = isIn ? 'Kas masuk' : 'Kas keluar';
     final amount = await _askAmount(context, title: title, label: 'Jumlah');
     if (amount == null || amount <= 0 || !context.mounted) return;
-    final reason = await _askText(context, title: '$title — alasan', label: 'Contoh: setor tunai / beli galon');
+    // Kas keluar wajib beralasan (jejak audit) — kas masuk boleh dilewati.
+    final reason = await _askText(
+      context,
+      title: '$title — alasan',
+      label: 'Contoh: setor tunai / beli galon',
+      required: !isIn,
+    );
     if (!context.mounted) return;
+    if (!isIn && (reason == null || reason.isEmpty)) return; // batal / tanpa alasan
     try {
       isIn ? await ctrl.cashIn(amount, reason: reason ?? '') : await ctrl.cashOut(amount, reason: reason ?? '');
       if (context.mounted) BkToast.success(context, '$title tercatat');
@@ -360,11 +367,12 @@ Future<int?> _askAmount(BuildContext context, {required String title, required S
 }
 
 /// Dialog input teks bebas. Return null bila batal, '' bila dikosongkan.
-Future<String?> _askText(BuildContext context, {required String title, required String label}) {
+Future<String?> _askText(BuildContext context, {required String title, required String label, bool required = false}) {
   final ctrl = TextEditingController();
   return showDialog<String>(
     context: context,
-    builder: (dctx) => AlertDialog(
+    builder: (dctx) => StatefulBuilder(
+      builder: (dctx, setLocal) => AlertDialog(
       backgroundColor: BK.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
@@ -373,6 +381,7 @@ Future<String?> _askText(BuildContext context, {required String title, required 
       content: TextField(
         controller: ctrl,
         autofocus: true,
+        onChanged: required ? (_) => setLocal(() {}) : null,
         style: const TextStyle(fontSize: 15, color: BK.ink),
         decoration: InputDecoration(
           isDense: true,
@@ -393,17 +402,21 @@ Future<String?> _askText(BuildContext context, {required String title, required 
       ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       actions: [
+        // Wajib → tak ada "Lewati" (harus beralasan); opsional → boleh dilewati.
         TextButton(
-          onPressed: () => Navigator.of(dctx).pop(''),
+          onPressed: () => Navigator.of(dctx).pop(required ? null : ''),
           style: TextButton.styleFrom(foregroundColor: BK.ink3),
-          child: const Text('Lewati'),
+          child: Text(required ? 'Batal' : 'Lewati'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size(96, 44)),
-          onPressed: () => Navigator.of(dctx).pop(ctrl.text.trim()),
+          onPressed: (required && ctrl.text.trim().isEmpty)
+              ? null
+              : () => Navigator.of(dctx).pop(ctrl.text.trim()),
           child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
+      ),
     ),
   );
 }

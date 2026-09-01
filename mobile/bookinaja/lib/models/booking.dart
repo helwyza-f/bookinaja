@@ -1,6 +1,16 @@
 /// Status booking dinormalisasi untuk UI.
 enum BookingStatus { pending, dp, live, review, paid, cancelled, noShow }
 
+/// Nada visual badge pembayaran di kartu luar.
+enum BookingPayTone { review, partial, unpaid }
+
+/// Info badge pembayaran untuk kartu (label siap-tampil + nada warna).
+class BookingPayInfo {
+  final String label;
+  final BookingPayTone tone;
+  const BookingPayInfo(this.label, this.tone);
+}
+
 BookingStatus bookingStatusFrom(String raw, {String? paymentStatus}) {
   final s = raw.toLowerCase();
   final p = (paymentStatus ?? '').toLowerCase();
@@ -24,6 +34,7 @@ class Booking {
   final int paid;
   final DateTime? startAt; // waktu mulai (untuk urutan "akan datang" & kalender)
   final DateTime? endAt; // waktu selesai (untuk agenda kalender)
+  final String payStatus; // payment_status mentah (biar label bayar presisi)
 
   const Booking({
     required this.id,
@@ -36,6 +47,7 @@ class Booking {
     required this.paid,
     this.startAt,
     this.endAt,
+    this.payStatus = '',
   });
 
   int get remaining => (total - paid).clamp(0, total);
@@ -51,6 +63,7 @@ class Booking {
     int? paid,
     DateTime? startAt,
     DateTime? endAt,
+    String? payStatus,
   }) {
     return Booking(
       id: id ?? this.id,
@@ -63,7 +76,26 @@ class Booking {
       paid: paid ?? this.paid,
       startAt: startAt ?? this.startAt,
       endAt: endAt ?? this.endAt,
+      payStatus: payStatus ?? this.payStatus,
     );
+  }
+
+  /// Badge status pembayaran untuk kartu luar (list/dashboard) — label eksplisit
+  /// ("Verifikasi bukti", "Menunggu DP", dst). null = tak perlu ditampilkan
+  /// (mis. sudah lunas / booking batal — sudah jelas dari pill status).
+  BookingPayInfo? get payInfo {
+    if (status == BookingStatus.cancelled || status == BookingStatus.noShow) return null;
+    final p = payStatus.toLowerCase();
+    if (p == 'review' || p == 'pending_verification' || p == 'awaiting_verification') {
+      return const BookingPayInfo('Verifikasi bukti', BookingPayTone.review);
+    }
+    if (status == BookingStatus.paid || p == 'paid' || p == 'settled') return null; // sudah lunas
+    if (status == BookingStatus.dp || p == 'partial' || p == 'partial_paid' || p == 'dp' || p == 'deposit') {
+      return const BookingPayInfo('Menunggu pelunasan', BookingPayTone.partial);
+    }
+    // Belum bayar sama sekali (pending / unpaid) tapi masih ada tagihan.
+    if (remaining > 0) return const BookingPayInfo('Belum bayar', BookingPayTone.unpaid);
+    return null;
   }
 
   /// Map dari BookingDetail backend (GET /bookings).
@@ -88,6 +120,7 @@ class Booking {
       paid: paid,
       startAt: DateTime.tryParse('${j['start_time'] ?? ''}')?.toLocal(),
       endAt: DateTime.tryParse('${j['end_time'] ?? ''}')?.toLocal(),
+      payStatus: '${j['payment_status'] ?? ''}',
     );
   }
 

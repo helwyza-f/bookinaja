@@ -7,6 +7,7 @@ import '../../models/catalog.dart';
 import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
+import '../../ui/skeletons.dart';
 import '../../utils/cdn_image.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
@@ -111,7 +112,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             preview == null) {
           return const Scaffold(
             backgroundColor: BK.bg,
-            body: Center(child: CircularProgressIndicator(color: BK.accent)),
+            body: const BKDetailSkeleton(),
           );
         }
 

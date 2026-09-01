@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +9,17 @@ import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+
+/// Formatter ribuan untuk field uang: 53000 → 53.000 saat mengetik.
+class _ThousandsInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return const TextEditingValue(text: '');
+    final formatted = rupiah(int.tryParse(digits) ?? 0);
+    return TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length));
+  }
+}
 
 /// Hasil dari [PosPaymentSheet] saat pembayaran berhasil.
 class PosPaymentOutcome {
@@ -305,6 +317,32 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       const Text('Uang diterima (opsional)',
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink3)),
       const SizedBox(height: 8),
+      // Input nominal bebas — untuk uang yang tak pas dengan chip cepat (mis.
+      // Rp53.000). Chip di bawah hanya jalan pintas yang mengisi field ini.
+      TextField(
+        controller: _cashCtrl,
+        keyboardType: TextInputType.number,
+        inputFormatters: [_ThousandsInputFormatter()],
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'Ketik jumlah uang',
+          hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w600, fontSize: 14),
+          filled: true,
+          fillColor: BK.bg,
+          prefixIcon: const Padding(
+            padding: EdgeInsets.only(left: 14, right: 6),
+            child: Text('Rp', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink2)),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent, width: 1.5)),
+        ),
+      ),
+      const SizedBox(height: 8),
       SizedBox(
         height: 40,
         child: ListView(
@@ -342,7 +380,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   /// Chip nominal uang diterima — tap untuk pilih, tap lagi untuk batal.
   Widget _cashChip(int value, bool on) {
     return GestureDetector(
-      onTap: () => setState(() => _cashCtrl.text = on ? '' : '$value'),
+      onTap: () => setState(() => _cashCtrl.text = on ? '' : rupiah(value)),
       child: Container(
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 16),

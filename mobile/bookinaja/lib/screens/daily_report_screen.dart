@@ -6,6 +6,7 @@ import '../repositories/cash_repository.dart';
 import '../services/thermal_printer.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../ui/skeletons.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 
@@ -187,7 +188,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
       );
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const BKSettingsSkeleton(groups: 2);
     if (_error != null) {
       return Center(
         child: Padding(

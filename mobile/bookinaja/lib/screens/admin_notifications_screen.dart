@@ -115,7 +115,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
         color: BK.accent,
         onRefresh: _load,
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const LoadingList()
             : _error != null
                 ? _center(_error!)
                 : _items.isEmpty

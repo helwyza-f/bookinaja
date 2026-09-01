@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme.dart';
+import '../../ui/skeletons.dart';
 import '../../state/auth_controller.dart';
 import '../../models/point_event.dart';
 import '../../repositories/loyalty_repository.dart';
@@ -115,7 +116,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
           const Text('Riwayat poin', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
           const SizedBox(height: 10),
           if (_loadingHistory)
-            const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+            const BKInlineListSkeleton()
           else if (_history.isEmpty)
             Container(
               padding: const EdgeInsets.all(14),

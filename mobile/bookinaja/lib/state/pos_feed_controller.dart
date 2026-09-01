@@ -140,6 +140,7 @@ class PosFeedController extends ChangeNotifier {
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     if (!_isRelevantEvent(type, event)) return;
+    debugPrint('[realtime.posfeed] react $type → reload');
     if (_isIncomingNew(type) && DateTime.now().isAfter(_muteNotifyUntil)) {
       BkSound.play(BkSoundEvent.notify);
     }

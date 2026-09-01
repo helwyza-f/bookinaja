@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/fonnte"
+	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -17,8 +18,14 @@ type Scheduler struct {
 	deviceSvc     deviceAutomation
 	custNotifier  customerNotifier
 	staffNotifier staffNotifier
+	realtime      realtimeBroadcaster
 	stopChan      chan struct{}
 }
+
+// SetRealtime menyuntik publisher realtime (hub) agar event terjadwal seperti
+// session.overtime ikut disiarkan ke bus (bukan cuma push notif staff), supaya
+// list/dashboard admin auto-refresh saat sesi lewat waktu.
+func (s *Scheduler) SetRealtime(rt realtimeBroadcaster) { s.realtime = rt }
 
 // SetNotifiers menyuntik notifier inbox+push (notification.Service) untuk
 // pengingat sesi (customer), overtime & tutup-buku (staff), dan kedaluwarsa.
@@ -160,6 +167,19 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 			}
 			s.staffNotifier.NotifyTenantStaff(ctx, job.TenantID, "", "Sesi overtime", body,
 				map[string]string{"type": "session.overtime", "booking_id": job.ID})
+			// Siarkan juga ke bus realtime → list/dashboard/POS admin auto-refresh
+			// (bukan cuma push). Best-effort; kegagalan tak menghentikan scheduler.
+			if s.realtime != nil {
+				ev := platformrealtime.NewEvent("session.overtime")
+				ev.TenantID = job.TenantID
+				ev.EntityType = "booking"
+				ev.EntityID = job.ID
+				ev.Summary = map[string]any{"status": "active", "resource_name": job.ResourceName}
+				ev.Refs = map[string]any{"booking_id": job.ID}
+				_ = s.realtime.Publish(platformrealtime.TenantBookingsChannel(job.TenantID), ev)
+				_ = s.realtime.Publish(platformrealtime.TenantBookingChannel(job.TenantID, job.ID), ev)
+				_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(job.TenantID), ev)
+			}
 		}
 
 		if s.deviceSvc == nil {

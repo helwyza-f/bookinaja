@@ -44,7 +44,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
           future: _future,
           builder: (context, snap) {
             if (snap.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator(color: BK.accent));
+              return const LoadingList();
             }
             if (snap.hasError) {
               return _error('${snap.error}'.replaceFirst('Exception: ', ''));

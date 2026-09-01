@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme.dart';
+import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
 import '../../models/booking_detail.dart' show PaymentAttempt, PaymentMethodOption;
 import '../../models/customer_order_detail.dart';
@@ -96,7 +97,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const BKDetailSkeleton();
           }
           if (snap.hasError) {
             return Center(

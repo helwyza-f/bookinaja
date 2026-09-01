@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/responsive.dart';
+import '../ui/detail_kit.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
 
@@ -38,7 +39,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   Object? _error;
   bool _loading = true;
   bool _acting = false;
-  bool _timelineExpanded = false;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
 
   /// Batas jumlah event sebelum timeline diciutkan secara default.
@@ -145,120 +145,28 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   Widget _content(PosOrder order) {
     final items = _mergedItems(order.items);
     final hasBalance = order.balanceDue > 0;
-    final payChip = _smallChip(
-      label: _payLabel(order.paymentStatus),
-      color: _paymentColor(order.paymentStatus),
-      icon: _paymentIcon(order.paymentStatus),
-    );
-    final statusChip = _smallChip(
-      label: _statusLabel(order.status),
-      color: _statusColor(order.status),
-      icon: _statusIcon(order.status),
-    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                const Color(0xFFD9E4FF),
-                const Color(0xFFF7FAFF),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFB8CBFF)),
-            boxShadow: [
-              BoxShadow(
-                color: BK.accent.withValues(alpha: .08),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Detail transaksi',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: BK.ink3),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          order.orderNumber,
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _time(order.createdAt),
-                          style: const TextStyle(fontSize: 12.5, color: BK.ink3),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: BK.accent.withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(Icons.receipt_long_rounded, color: BK.accent, size: 26),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [statusChip, payChip, _smallChip(
-                  label: _methodLabel(order.paymentMethod),
-                  color: BK.ink3,
-                  icon: Icons.payments_rounded,
-                )],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _summaryStat(
-                      label: 'Total',
-                      value: 'Rp${rupiah(order.grandTotal)}',
-                      accent: BK.ink,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _summaryStat(
-                      label: 'Dibayar',
-                      value: 'Rp${rupiah(order.paidAmount)}',
-                      accent: BK.live,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _summaryStat(
-                      label: hasBalance ? 'Sisa tagihan' : 'Selesai',
-                      value: hasBalance ? 'Rp${rupiah(order.balanceDue)}' : 'Lunas',
-                      accent: hasBalance ? BK.crit : BK.live,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        // Hero seragam (kit) — chip status berkode-warna, judul = no. order.
+        DetailHero(
+          title: order.orderNumber,
+          subtitle: _time(order.createdAt),
+          chips: [
+            DetailHeroChip(_statusLabel(order.status), dot: _statusColor(order.status)),
+            DetailHeroChip(_payLabel(order.paymentStatus), dot: _paymentColor(order.paymentStatus)),
+            DetailHeroChip(_methodLabel(order.paymentMethod), icon: Icons.payments_rounded),
+          ],
         ),
+        const SizedBox(height: 14),
+        SummaryTiles([
+          SummaryTile('Total', 'Rp${rupiah(order.grandTotal)}', BK.ink),
+          SummaryTile('Dibayar', 'Rp${rupiah(order.paidAmount)}', BK.live),
+          hasBalance
+              ? SummaryTile('Sisa', 'Rp${rupiah(order.balanceDue)}', BK.crit)
+              : const SummaryTile('Status', 'Lunas', BK.live),
+        ]),
         const SizedBox(height: 14),
         if (order.isPrepaidSettled && _isOpen) ...[
           Container(
@@ -356,11 +264,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   List<Widget> _timelineSection(PosOrder order) {
     final events = _buildTimeline(order); // urut lama → baru
     if (events.isEmpty) return const [];
-    final collapsed = !_timelineExpanded && events.length > _timelineCollapseAfter;
-    // Saat diciutkan, tampilkan kejadian terbaru (paling relevan) + tombol untuk
-    // membuka kejadian sebelumnya.
-    final shown = collapsed ? events.sublist(events.length - _timelineCollapseAfter) : events;
-    final hiddenCount = events.length - shown.length;
     return [
       const SizedBox(height: 18),
       _sectionHeader(
@@ -369,65 +272,14 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         trailing: _timelineCount(order),
       ),
       const SizedBox(height: 12),
-      if (collapsed)
-        _timelineToggle('Lihat $hiddenCount kejadian sebelumnya', Icons.expand_more_rounded,
-            () => setState(() => _timelineExpanded = true)),
-      for (int i = 0; i < shown.length; i++) _timelineRow(shown[i], last: i == shown.length - 1),
-      if (_timelineExpanded && events.length > _timelineCollapseAfter)
-        _timelineToggle('Sembunyikan', Icons.expand_less_rounded,
-            () => setState(() => _timelineExpanded = false)),
-    ];
-  }
-
-  Widget _timelineToggle(String label, IconData icon, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          child: Row(children: [
-            Icon(icon, size: 18, color: BK.accent),
-            const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent)),
-          ]),
-        ),
+      DetailTimeline(
+        collapseAfter: _timelineCollapseAfter,
+        entries: [
+          for (final e in events)
+            DetailTimelineEntry(icon: e.icon, color: e.color, title: e.title, subtitle: e.subtitle, time: _clock(e.time)),
+        ],
       ),
-    );
-  }
-
-  Widget _timelineRow(_TlEvent e, {required bool last}) {
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Column(children: [
-          Container(
-            width: 30, height: 30,
-            decoration: BoxDecoration(color: e.color.withValues(alpha: .12), shape: BoxShape.circle),
-            child: Icon(e.icon, size: 16, color: e.color),
-          ),
-          if (!last) Expanded(child: Container(width: 2, color: BK.line, margin: const EdgeInsets.symmetric(vertical: 2))),
-        ]),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: last ? 0 : 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(e.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
-                ),
-                Text(_clock(e.time), style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
-              ]),
-              if (e.subtitle != null) ...[
-                const SizedBox(height: 2),
-                Text(e.subtitle!, style: const TextStyle(fontSize: 12, color: BK.ink3)),
-              ],
-            ]),
-          ),
-        ),
-      ]),
-    );
+    ];
   }
 
   /// Timeline utama: pakai event-log dari backend bila tersedia (akurat —
@@ -550,14 +402,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // karena balance sudah 0.
     final prepaid = order.isPrepaidSettled;
     final canCancel = order.canCancel;
-    return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        decoration: const BoxDecoration(
-          color: BK.bg,
-          border: Border(top: BorderSide(color: BK.line)),
-        ),
-        child: Row(children: [
+    return StickyActionBar(
+      children: [
           if (canCancel) ...[
             _SquareAction(
               icon: Icons.delete_outline_rounded,
@@ -623,8 +469,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                     ),
             ),
           ),
-        ]),
-      ),
+      ],
     );
   }
 
@@ -923,88 +768,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return m;
   }
 
-  Widget _sectionHeader(String title, {String? subtitle, Widget? trailing}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: BK.ink)),
-              ..._subtitleWidgets(subtitle),
-            ],
-          ),
-        ),
-        ..._trailingWidgets(trailing),
-      ],
-    );
-  }
+  Widget _sectionHeader(String title, {String? subtitle, Widget? trailing}) =>
+      DetailSectionHeader(title, subtitle: subtitle, trailing: trailing);
 
-  List<Widget> _subtitleWidgets(String? subtitle) {
-    if (subtitle == null) return const [];
-    return [
-      const SizedBox(height: 2),
-      Text(subtitle, style: const TextStyle(fontSize: 12, color: BK.ink3)),
-    ];
-  }
-
-  List<Widget> _trailingWidgets(Widget? trailing) {
-    if (trailing == null) return const [];
-    return [trailing];
-  }
-
-  Widget _timelineCount(PosOrder order) {
-    final count = _buildTimeline(order).length;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(999)),
-      child: Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.ink3)),
-    );
-  }
-
-  Widget _smallChip({required String label, required Color color, required IconData icon}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: .24)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w800, color: color)),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryStat({required String label, required String value, required Color accent}) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: .22)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: BK.ink3)),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13.2, fontWeight: FontWeight.w900, color: accent),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _timelineCount(PosOrder order) => DetailCountBadge(_buildTimeline(order).length);
 
   Widget _itemRow(PosOrderLine item, {required bool last}) {
     return Column(
@@ -1068,22 +835,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     }
   }
 
-  IconData _statusIcon(String s) {
-    switch (s.toLowerCase()) {
-      case 'open':
-        return Icons.schedule_rounded;
-      case 'pending_payment':
-        return Icons.hourglass_bottom_rounded;
-      case 'paid':
-      case 'completed':
-        return Icons.verified_rounded;
-      case 'cancelled':
-        return Icons.block_rounded;
-      default:
-        return Icons.info_outline_rounded;
-    }
-  }
-
   Color _paymentColor(String s) {
     switch (s.toLowerCase()) {
       case 'settled':
@@ -1099,20 +850,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     }
   }
 
-  IconData _paymentIcon(String s) {
-    switch (s.toLowerCase()) {
-      case 'settled':
-      case 'paid':
-        return Icons.payments_rounded;
-      case 'partial_paid':
-        return Icons.price_change_rounded;
-      case 'failed':
-      case 'cancelled':
-        return Icons.error_outline_rounded;
-      default:
-        return Icons.receipt_long_rounded;
-    }
-  }
 }
 
 /// Tombol aksi sekunder berbentuk kotak (ikon-only) untuk action bar detail.
@@ -1271,7 +1008,7 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
             ),
             Expanded(
               child: _loadingMenu
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const LoadingList()
                   : _menuError != null
                       ? StateView(
                           mascot: MascotPose.error,

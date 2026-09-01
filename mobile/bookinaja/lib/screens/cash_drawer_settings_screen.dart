@@ -5,6 +5,7 @@ import '../models/cash.dart';
 import '../services/thermal_printer.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
+import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 
 /// Setelan Cash Drawer & Sesi Kas. Sepenuhnya opt-in — default MATI. Ditemukan
@@ -80,7 +81,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const BKSettingsSkeleton()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [

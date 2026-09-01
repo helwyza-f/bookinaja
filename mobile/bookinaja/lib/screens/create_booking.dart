@@ -1528,7 +1528,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                       ),
                     )
                   : _all == null
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const LoadingList()
                   : items.isEmpty
                   ? const Center(
                       child: Text(

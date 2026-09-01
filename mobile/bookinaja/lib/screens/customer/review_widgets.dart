@@ -251,7 +251,7 @@ class _TenantReviewsScreenState extends State<TenantReviewsScreen> {
         iconTheme: const IconThemeData(color: BK.ink),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingList()
           : data == null || data.items.isEmpty
               ? const Center(child: Text('Belum ada ulasan.', style: TextStyle(color: BK.ink3)))
               : ListView.separated(

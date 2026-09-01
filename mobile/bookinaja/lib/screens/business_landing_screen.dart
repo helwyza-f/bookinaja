@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../theme.dart';
+import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 import 'landing_preview_screen.dart';
@@ -118,7 +119,7 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const BKSettingsSkeleton()
           : _error != null
               ? Center(
                   child: Padding(

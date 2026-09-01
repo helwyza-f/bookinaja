@@ -26,6 +26,12 @@
         android:label="Bookinaja"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Google Maps SDK for Android — GANTI value dengan API key kamu
+             (restrict ke package + SHA-1 di Cloud Console). Key ini shipped di
+             app, jadi WAJIB direstrict. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyBYRIsrWAAcIeSqIQOLt3UDufsrfaumrYA" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

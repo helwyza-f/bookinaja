@@ -20,8 +20,18 @@ class DashboardController extends ChangeNotifier {
   int bookingsToday = 0;
   int needsAction = 0;
   int activeCount = 0;
+  int upcomingCount = 0; // total booking akan datang (tak dipotong, untuk stat)
   List<LiveSession> live = const [];
   List<Booking> upcoming = const []; // beberapa booking berikutnya (soonest first)
+
+  /// Sesi live yang sudah lewat waktu selesai (repo menandai remaining='lewat').
+  /// Ini bukan "beres" — perlu di-checkout/perpanjang, jadi ikut dihitung
+  /// sebagai aksi yang menunggu (lihat needsActionTotal).
+  int get overtimeCount => live.where((s) => s.remaining == 'lewat').length;
+
+  /// Total aksi menunggu untuk hero: booking pending/review/dp + sesi overtime.
+  /// (needsAction murni booking; overtime datang dari sesi live.)
+  int get needsActionTotal => needsAction + overtimeCount;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
@@ -53,6 +63,7 @@ class DashboardController extends ChangeNotifier {
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     if (!(type.startsWith('booking.') || type.startsWith('payment.') || type.startsWith('session.') || type.startsWith('order.') || type.startsWith('device.'))) return;
+    debugPrint('[realtime.dashboard] react $type → reload');
     // Patch lokal memberi update kartu instan, tapi agregat (omzet/needsAction/
     // activeCount) tak ikut terpatch — selalu jadwalkan reload untuk rekonsiliasi.
     if (_patchLocal(event)) notifyListeners();
@@ -76,6 +87,7 @@ class DashboardController extends ChangeNotifier {
           total: _intOf(summary['grand_total'], current[idx].total),
           paid: _intOf(summary['paid_amount'], current[idx].paid),
           startAt: _dateOf(summary['start_time']) ?? current[idx].startAt,
+          payStatus: _stringOf(summary['payment_status'], current[idx].payStatus),
         );
         upcoming
           ..clear()
@@ -142,6 +154,7 @@ class DashboardController extends ChangeNotifier {
               b.status != BookingStatus.live && b.status != BookingStatus.cancelled)
           .toList()
         ..sort((a, b) => a.startAt!.compareTo(b.startAt!));
+      upcomingCount = upcoming.length;
       if (upcoming.length > 3) upcoming = upcoming.sublist(0, 3);
     } catch (e) {
       if (!silent) error = e.toString();

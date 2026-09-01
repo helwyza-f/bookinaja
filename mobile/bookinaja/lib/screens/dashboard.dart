@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/sample_data.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
+import '../realtime/realtime_client.dart';
 import '../models/booking.dart';
 import '../models/report.dart';
 import '../models/pos_order.dart';
@@ -14,7 +15,9 @@ import '../state/auth_controller.dart';
 import '../state/dashboard_controller.dart';
 import '../state/pos_controller.dart';
 import '../state/reports_controller.dart';
+import '../state/cash_controller.dart';
 import '../state/admin_notifications_controller.dart';
+import 'cash_session_sheet.dart';
 import 'admin_notifications_screen.dart';
 import '../models/subscription_view.dart';
 import '../models/permissions.dart';
@@ -22,6 +25,7 @@ import '../theme.dart';
 import '../ui/responsive.dart';
 import '../widgets/grace_banner.dart';
 import 'booking_detail.dart';
+import 'bookings.dart' show bookingPayBadge;
 import 'paywall_screen.dart';
 import 'create_booking.dart';
 import 'kasir.dart';
@@ -364,9 +368,54 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 8),
         ],
+        const _RealtimeDot(),
         const SizedBox(width: 6),
         const _NotifBell(),
       ],
+    );
+  }
+}
+
+/// Indikator status koneksi realtime (titik kecil). Hijau=live, kuning=menyambung
+/// ulang, abu=tak terhubung. Tap → paksa sambung ulang. Membantu memastikan
+/// auto-refresh memang bergantung pada koneksi yang hidup.
+class _RealtimeDot extends StatelessWidget {
+  const _RealtimeDot();
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<RealtimeConnectionState>(
+      stream: RealtimeBus.instance.status,
+      initialData: RealtimeBus.instance.current,
+      builder: (context, snap) {
+        final s = snap.data ?? RealtimeConnectionState.idle;
+        final (Color color, String label) = switch (s) {
+          RealtimeConnectionState.connected => (BK.live, 'Realtime aktif'),
+          RealtimeConnectionState.connecting => (BK.pend, 'Menyambung…'),
+          RealtimeConnectionState.reconnecting => (BK.pend, 'Menyambung ulang…'),
+          RealtimeConnectionState.idle => (BK.ink3, 'Realtime mati — ketuk untuk sambung'),
+        };
+        return Tooltip(
+          message: label,
+          child: GestureDetector(
+            onTap: () => RealtimeClient.instance.reconnectNow(),
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  boxShadow: s == RealtimeConnectionState.connected
+                      ? [BoxShadow(color: color.withValues(alpha: .5), blurRadius: 5, spreadRadius: 1)]
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -518,7 +567,9 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loading = dash.loading;
-    final needs = dash.needsAction;
+    // Sesi live yang sudah lewat waktu ikut dihitung "perlu aksi" — kalau tidak,
+    // hero bisa bilang "Semua beres" padahal ada sesi overtime menganga.
+    final needs = dash.needsActionTotal;
     return _HeroShell(
       gradient: const [BK.accent, Color(0xFF1C47C9)],
       shadow: const Color(0x332F6BFF),
@@ -529,10 +580,12 @@ class _Hero extends StatelessWidget {
           : (needs > 0
               ? _HeroBadge('$needs perlu aksi', dot: BK.pend)
               : const _HeroBadge('Semua beres', dot: BK.live, icon: Icons.check_rounded)),
+      // Triad temporal yang koheren (hari ini → sekarang → berikutnya). "Perlu
+      // aksi" tak diulang di sini karena sudah jadi badge di pojok hero.
       stats: [
         ('Booking', loading ? null : '${dash.bookingsToday}'),
         ('Berlangsung', loading ? null : '${dash.activeCount}'),
-        ('Perlu aksi', loading ? null : '$needs'),
+        ('Akan datang', loading ? null : '${dash.upcomingCount}'),
       ],
     );
   }
@@ -602,7 +655,7 @@ class _LiveRow extends StatelessWidget {
                 total: 0,
                 paid: 0,
               );
-              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: b)));
+              await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
               if (context.mounted) context.read<DashboardController>().load();
             },
       child: Padding(
@@ -639,7 +692,7 @@ class _UpcomingRow extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(11),
       onTap: () async {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BookingDetailScreen(booking: b)));
+        await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
         if (context.mounted) context.read<DashboardController>().load();
       },
       child: Padding(
@@ -658,6 +711,10 @@ class _UpcomingRow extends StatelessWidget {
               Text('${b.resource} · ${b.customer}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
               const SizedBox(height: 1),
               Text('${_when(b.startAt)} · ${_rel(b.startAt)}', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              if (b.payInfo != null) ...[
+                const SizedBox(height: 7),
+                bookingPayBadge(b.payInfo!, large: true),
+              ],
             ]),
           ),
           const SizedBox(width: 6),
@@ -928,7 +985,10 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     super.didChangeDependencies();
     _yesterday ??= _loadYesterday();
     _openOrders ??= _loadOpenOrders();
-    
+    // Setelan/sesi kas (opt-in) — supaya dashboard bisa mengingatkan bila fitur
+    // sesi kas aktif tapi belum ada shift dibuka hari ini.
+    context.read<CashController>().ensureLoaded();
+
     _realtimeSub ??= RealtimeBus.instance.events.listen((event) {
       final type = event.type.toLowerCase();
       if (type.isEmpty) return;
@@ -958,7 +1018,11 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
   Widget build(BuildContext context) {
     final reports = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
+    final cash = context.watch<CashController>();
     final state = reports.stateFor(ReportPeriod.today);
+    // Fitur sesi kas aktif tapi belum ada shift dibuka → ingatkan di dashboard.
+    // Tanpa float awal, kas fisik mustahil direkonsiliasi di tutup buku.
+    final needsShift = cash.sessionEnabled && cash.session == null;
     // Aksi cepat kasir gated per izin peran (owner selalu lolos).
     final quick = <Widget>[
       if (auth.can(Perm.posRead))
@@ -975,6 +1039,73 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
         _QuickAction(Icons.payments_outlined, 'Biaya', BK.crit,
             onTap: () => _go(context, const ExpensesScreen())),
     ];
+
+    // Blok kiri: aksi cepat + kartu setup/kas. Blok kanan: butuh perhatian +
+    // transaksi terakhir. Di tablet keduanya berdampingan (seperti dashboard
+    // booking) agar lebar termanfaatkan; di HP menumpuk satu kolom.
+    final leftBlock = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (quick.isNotEmpty) ...[
+        const _SectionLabel('AKSI CEPAT'),
+        const SizedBox(height: 9),
+        _quickStrip(quick),
+        const SizedBox(height: 18),
+      ],
+      if (auth.isOwner) const _SetupStatusCard(),
+      if (needsShift) ...[
+        const _OpenShiftCard(),
+        const SizedBox(height: 18),
+      ],
+    ]);
+
+    final rightBlock = state.when(
+      loading: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: const [
+        _SectionLabel('TRANSAKSI TERAKHIR'),
+        SizedBox(height: 9),
+        _ListSkeleton(),
+      ]),
+      error: (e) => _ErrorCard(onRetry: () => reports.refresh(ReportPeriod.today)),
+      data: (b) {
+        final txns = b.transactions
+            .where((t) {
+              if (t.type != 'pos') return false;
+              final p = t.paymentStatus.toLowerCase();
+              return t.outstanding <= 0 && (p == 'paid' || p == 'settled');
+            })
+            .toList();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_hasAttention(b)) ...[
+            const _SectionLabel('BUTUH PERHATIAN'),
+            const SizedBox(height: 9),
+            _AttentionBlock(bundle: b, openOrders: _openOrders),
+            const SizedBox(height: 18),
+          ],
+          _SectionLabel('TRANSAKSI TERAKHIR', count: txns.length),
+          const SizedBox(height: 9),
+          if (txns.isEmpty)
+            const _EmptyCard('Belum ada transaksi', 'Transaksi kasir hari ini akan tampil di sini.')
+          else
+            BKCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Column(children: [
+                for (int i = 0; i < txns.length && i < 8; i++) ...[
+                  _KasirTxnRow(txns[i]),
+                  if (i < txns.length - 1 && i < 7) const Divider(height: 1, color: BK.line),
+                ],
+              ]),
+            ),
+        ]);
+      },
+    );
+
+    final tablet = context.isTablet;
+    final Widget lower = tablet
+        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: leftBlock),
+            const SizedBox(width: 20),
+            Expanded(child: rightBlock),
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [leftBlock, rightBlock]);
+
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -993,53 +1124,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
                 const SizedBox(height: 14),
                 _KasirHero(state: state, yesterday: _yesterday),
                 const SizedBox(height: 16),
-                if (quick.isNotEmpty) ...[
-                  const _SectionLabel('AKSI CEPAT'),
-                  const SizedBox(height: 9),
-                  _quickStrip(quick),
-                  const SizedBox(height: 18),
-                ],
-                // Panduan setup (mode kasir-saja) — owner-only.
-                if (auth.isOwner) const _SetupStatusCard(),
-                state.when(
-                  loading: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: const [
-                    _SectionLabel('TRANSAKSI TERAKHIR'),
-                    SizedBox(height: 9),
-                    _ListSkeleton(),
-                  ]),
-                  error: (e) => _ErrorCard(onRetry: () => reports.refresh(ReportPeriod.today)),
-                  data: (b) {
-                    final txns = b.transactions
-                        .where((t) {
-                          if (t.type != 'pos') return false;
-                          final p = t.paymentStatus.toLowerCase();
-                          return t.outstanding <= 0 && (p == 'paid' || p == 'settled');
-                        })
-                        .toList();
-                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      if (_hasAttention(b)) ...[
-                        const _SectionLabel('BUTUH PERHATIAN'),
-                        const SizedBox(height: 9),
-                        _AttentionBlock(bundle: b, openOrders: _openOrders),
-                        const SizedBox(height: 18),
-                      ],
-                      _SectionLabel('TRANSAKSI TERAKHIR', count: txns.length),
-                      const SizedBox(height: 9),
-                      if (txns.isEmpty)
-                        const _EmptyCard('Belum ada transaksi', 'Transaksi kasir hari ini akan tampil di sini.')
-                      else
-                        BKCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Column(children: [
-                            for (int i = 0; i < txns.length && i < 8; i++) ...[
-                              _KasirTxnRow(txns[i]),
-                              if (i < txns.length - 1 && i < 7) const Divider(height: 1, color: BK.line),
-                            ],
-                          ]),
-                        ),
-                    ]);
-                  },
-                ),
+                lower,
               ],
             ),
           ),
@@ -1069,6 +1154,10 @@ class _KasirHero extends StatelessWidget {
               }
               final y = snap.data;
               if (y == null) return const SizedBox.shrink();
+              // Jangan tampilkan tren sebelum ada transaksi hari ini: pagi hari
+              // omzet 0 vs kemarin sehari-penuh selalu jadi "-100%" yang palsu &
+              // menghukum. Juga butuh basis (kemarin > 0) agar persen bermakna.
+              if (b.transaksi == 0 || y.omzet <= 0) return const SizedBox.shrink();
               final diff = b.omzet - y.omzet;
               final pct = y.omzet == 0 ? 0.0 : (diff / y.omzet * 100);
               final up = diff >= 0;
@@ -1089,8 +1178,10 @@ class _KasirHero extends StatelessWidget {
             },
           );
     return _HeroShell(
-      gradient: const [Color(0xFF0FA968), Color(0xFF0B7D4C)],
-      shadow: const Color(0x330FA968),
+      // Satu bahasa visual dengan hero booking (biru brand) — mode dibedakan
+      // lewat nama workspace, nav, & label stat, bukan warna hero.
+      gradient: const [BK.accent, Color(0xFF1C47C9)],
+      shadow: const Color(0x332F6BFF),
       label: 'OMZET HARI INI',
       value: ready ? 'Rp${rupiah(b.omzet)}' : null,
       badge: ready ? _HeroBadge('${b.transaksi} struk', dot: BK.live, icon: Icons.receipt_long_rounded) : null,
@@ -1100,6 +1191,35 @@ class _KasirHero extends StatelessWidget {
         ('Diterima', ready ? _rpShort(b.diterima) : null),
         ('Piutang', ready ? _rpShort(b.piutang) : null),
       ],
+    );
+  }
+}
+
+/// Ajakan buka shift kas — tampil di dashboard kasir saat fitur sesi kas aktif
+/// tapi belum ada shift dibuka hari ini. Tap → buka sheet kas (buka shift).
+class _OpenShiftCard extends StatelessWidget {
+  const _OpenShiftCard();
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => showCashSheet(context),
+      child: BKCard(
+        color: BK.pendSoft,
+        border: BK.pend,
+        child: Row(children: [
+          const Icon(Icons.play_circle_outline_rounded, color: BK.pend, size: 22),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Kas belum dibuka hari ini', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+              SizedBox(height: 1),
+              Text('Buka shift dulu supaya kas bisa dihitung saat tutup buku.',
+                  style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+            ]),
+          ),
+          const Icon(Icons.arrow_forward_ios, size: 16, color: BK.pend),
+        ]),
+      ),
     );
   }
 }

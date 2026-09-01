@@ -120,6 +120,23 @@ class RealtimeClient {
     });
   }
 
+  /// Paksa sambung ulang sekarang (dipicu dari indikator status). Reset attempt
+  /// & bersihkan socket lama lalu connect bila masih ada channel + token.
+  void reconnectNow() {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _subscription?.cancel();
+    _subscription = null;
+    _channel?.sink.close();
+    _channel = null;
+    _connecting = false;
+    _reconnectAttempt = 0;
+    _manuallyClosed = false;
+    _activeChannels.clear();
+    _log('reconnect:manual', 'desired=${_desiredChannels.length}');
+    if (_desiredChannels.isNotEmpty) _ensureConnected();
+  }
+
   void close() {
     _manuallyClosed = true;
     _reconnectTimer?.cancel();

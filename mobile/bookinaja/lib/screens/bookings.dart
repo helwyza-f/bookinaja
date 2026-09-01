@@ -192,12 +192,34 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _filters.length,
+            // +1 di depan untuk chip "Hari ini" (anchor waktu, ortogonal status).
+            itemCount: _filters.length + 1,
             separatorBuilder: (_, _) => const SizedBox(width: 7),
             itemBuilder: (_, i) {
-              final on = ctrl.filter == i;
+              if (i == 0) {
+                final on = ctrl.todayOnly;
+                return GestureDetector(
+                  onTap: () => ctrl.toggleToday(),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    decoration: BoxDecoration(
+                      color: on ? BK.accent : BK.card,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: on ? BK.accent : BK.line),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.today_rounded, size: 13, color: on ? Colors.white : BK.ink3),
+                      const SizedBox(width: 5),
+                      Text('Hari ini', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+                    ]),
+                  ),
+                );
+              }
+              final fi = i - 1;
+              final on = ctrl.filter == fi;
               return GestureDetector(
-                onTap: () => ctrl.setFilter(i),
+                onTap: () => ctrl.setFilter(fi),
                 child: Container(
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -206,7 +228,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: on ? BK.ink : BK.line),
                   ),
-                  child: Text(_filters[i], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: on ? Colors.white : BK.ink2)),
+                  child: Text(_filters[fi], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: on ? Colors.white : BK.ink2)),
                 ),
               );
             },
@@ -436,7 +458,13 @@ class _AgendaRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          statusPill(b.status),
+          b.payInfo != null
+              ? Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                  statusPill(b.status),
+                  const SizedBox(height: 4),
+                  bookingPayBadge(b.payInfo!),
+                ])
+              : statusPill(b.status),
         ]),
       ),
     );
@@ -479,15 +507,17 @@ class _BookingRow extends StatelessWidget {
                 statusPill(b.status),
               ]),
               const SizedBox(height: 5),
-              _line(Icons.event_outlined, schedule),
-              const SizedBox(height: 2),
-              _line(Icons.place_outlined, b.resource),
-              const SizedBox(height: 7),
+              // Jadwal + lokasi digabung satu baris agar kartu ringkas.
+              _line(Icons.event_outlined,
+                  [schedule, if (b.resource.trim().isNotEmpty) b.resource].join('  ·  ')),
+              const SizedBox(height: 8),
               Row(children: [
-                Text('#${b.code}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.ink3, letterSpacing: .3)),
+                if (b.payInfo != null) Flexible(child: bookingPayBadge(b.payInfo!)),
+                const SizedBox(width: 8),
                 const Spacer(),
                 Text('Rp ${rupiah(b.total)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: BK.ink)),
-                if (remaining > 0) ...[
+                // "sisa" hanya bila tak ada badge — badge sudah menandakan belum lunas.
+                if (remaining > 0 && b.payInfo == null) ...[
                   const SizedBox(width: 6),
                   Text('sisa Rp ${rupiah(remaining)}',
                       style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.pend)),
@@ -578,6 +608,28 @@ class _SearchFieldState extends State<_SearchField> {
       ]),
     );
   }
+}
+
+/// Badge pembayaran mungil untuk kartu luar (list/dashboard) — label eksplisit
+/// dengan ikon & nada warna. Dipakai bila [Booking.payInfo] tak null.
+Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
+  final (Color fg, Color bg, IconData icon) = switch (info.tone) {
+    BookingPayTone.review => (BK.pend, BK.pendSoft, Icons.fact_check_outlined),
+    BookingPayTone.partial => (BK.accent, BK.accentSoft, Icons.timelapse_rounded),
+    BookingPayTone.unpaid => (BK.ink3, BK.card2, Icons.schedule_rounded),
+  };
+  return Container(
+    padding: EdgeInsets.symmetric(horizontal: large ? 10 : 8, vertical: large ? 6 : 4),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: large ? 14 : 12, color: fg),
+      SizedBox(width: large ? 6 : 5),
+      Flexible(
+        child: Text(info.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: large ? 12 : 11, fontWeight: FontWeight.w800, color: fg, letterSpacing: .2)),
+      ),
+    ]),
+  );
 }
 
 /// Pill status booking konsisten di seluruh app.

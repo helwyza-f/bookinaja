@@ -64,7 +64,7 @@ class _StaffViewState extends State<_StaffView> {
                       _segment(),
                       Expanded(
                         child: c.loading
-                            ? const Center(child: CircularProgressIndicator(color: BK.accent))
+                            ? const LoadingList()
                             : (_tab == 0 ? _staffList(context, c) : _roleList(context, c)),
                       ),
                     ],

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme.dart';
+import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 import 'landing_preview_screen.dart';
@@ -382,7 +383,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
               ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const BKSettingsSkeleton()
           : _error != null
               ? Center(
                   child: Padding(
@@ -655,8 +656,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   }
 
   /// Buka map picker; hasil (lat/lng + alamat) diisi balik ke state & field
-  /// alamat. Alamat hasil reverse-geocode hanya menimpa bila field masih kosong
-  /// supaya alamat manual owner tak tertimpa.
+  /// alamat. Titik peta = sumber kebenaran lokasi: alamat hasil konfirmasi di
+  /// peta SELALU mengisi field (owner sudah melihatnya di picker), lalu bisa
+  /// disunting untuk detail (patokan/blok). Ini menjaga alamat & titik sinkron.
   Future<void> _openLocationPicker() async {
     final res = await Navigator.of(context).push<PickedLocation>(MaterialPageRoute(
       builder: (_) => LocationPickerScreen(
@@ -670,9 +672,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     setState(() {
       _lat = res.latitude;
       _lng = res.longitude;
-      if (_address.text.trim().isEmpty && res.address.isNotEmpty) {
-        _address.text = res.address;
-      }
+      if (res.address.isNotEmpty) _address.text = res.address;
       _dirty = true;
     });
   }
@@ -705,12 +705,25 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                   _badgeChip(_Badge.wajib),
                 ]),
                 const SizedBox(height: 2),
-                Text(
-                  has
-                      ? '${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)} · ketuk untuk ubah'
-                      : 'Tandai lokasi bisnismu di peta (ala Gojek)',
-                  style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3),
-                ),
+                if (has) ...[
+                  // Alamat yang sama dengan field di atas → terbaca satu kesatuan.
+                  if (_address.text.trim().isNotEmpty)
+                    Text(
+                      _address.text.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.3, fontWeight: FontWeight.w500),
+                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)} · ketuk untuk ubah',
+                    style: const TextStyle(fontSize: 10.5, color: BK.ink3, height: 1.2),
+                  ),
+                ] else
+                  const Text(
+                    'Tandai lokasi bisnismu di peta (ala Gojek)',
+                    style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3),
+                  ),
               ]),
             ),
             const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),

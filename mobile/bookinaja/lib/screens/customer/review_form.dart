@@ -196,7 +196,7 @@ class _CustomerPendingReviewsScreenState extends State<CustomerPendingReviewsScr
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const LoadingList()
             : _items.isEmpty
                 ? ListView(children: const [
                     SizedBox(height: 120),

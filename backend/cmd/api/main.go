@@ -156,6 +156,7 @@ func main() {
 	smartDeviceSvc := smartdevice.NewService(smartDeviceRepo, mqttClient, realtimeHub)
 	reservationSvc := reservation.NewService(reservationRepo, resourceRepo, customerSvc, fnbSvc, promoSvc, smartDeviceSvc, realtimeHub)
 	scheduler := reservation.NewScheduler(db, reservationRepo, smartDeviceSvc)
+	scheduler.SetRealtime(realtimeHub) // overtime → bus realtime (auto-refresh admin)
 	billingSvc := billing.NewService(db, billingRepo, realtimeHub)
 	platformSvc := platformadmin.NewService(resendMailer, platformRepo)
 	if _, err := platformSvc.LoadPlanFeatureSettings(context.Background()); err != nil {

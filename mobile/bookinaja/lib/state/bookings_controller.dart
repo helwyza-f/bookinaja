@@ -19,6 +19,7 @@ class BookingsController extends ChangeNotifier {
   String query = ''; // cari nama / kode
   // Filter cepat status (single-select). Penelusuran per-tanggal ada di kalender.
   int filter = 0; // 0 Semua · 1 Aktif · 2 DP · 3 Lunas · 4 Batal
+  bool todayOnly = false; // anchor waktu, ortogonal terhadap filter status
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
@@ -31,6 +32,12 @@ class BookingsController extends ChangeNotifier {
       4 => list.where((b) => b.status == BookingStatus.cancelled),
       _ => list,
     };
+    if (todayOnly) {
+      final today = DateTime.now();
+      bool sameDay(DateTime? d) =>
+          d != null && d.year == today.year && d.month == today.month && d.day == today.day;
+      list = list.where((b) => sameDay(b.startAt));
+    }
     final q = query.trim().toLowerCase();
     if (q.isNotEmpty) {
       list = list.where((b) => b.customer.toLowerCase().contains(q) || b.code.toLowerCase().contains(q));
@@ -40,6 +47,11 @@ class BookingsController extends ChangeNotifier {
 
   void setFilter(int f) {
     filter = f;
+    notifyListeners();
+  }
+
+  void toggleToday() {
+    todayOnly = !todayOnly;
     notifyListeners();
   }
 
@@ -60,6 +72,7 @@ class BookingsController extends ChangeNotifier {
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     if (!(type.startsWith('booking.') || type.startsWith('payment.') || type.startsWith('session.') || type.startsWith('order.'))) return;
+    debugPrint('[realtime.bookings] react $type → reload');
     final patched = _patchLocal(event);
     if (patched) {
       notifyListeners();
@@ -99,6 +112,7 @@ class BookingsController extends ChangeNotifier {
         total: (total != null && total > 0) ? total : null,
         paid: paid,
         startAt: startTime ?? item.startAt,
+        payStatus: paymentStatus.isNotEmpty ? paymentStatus : null,
       );
       next.add(patched);
     }

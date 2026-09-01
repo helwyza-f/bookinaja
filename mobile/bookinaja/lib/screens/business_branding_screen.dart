@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../theme.dart';
+import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 
@@ -157,7 +158,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const BKSettingsSkeleton()
           : _error != null
               ? Center(
                   child: Padding(
