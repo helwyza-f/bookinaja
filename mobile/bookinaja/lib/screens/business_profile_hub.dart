@@ -18,16 +18,17 @@ import '../widgets/adaptive_page.dart';
 class BusinessProfileHubScreen extends StatelessWidget {
   const BusinessProfileHubScreen({super.key});
 
-  /// URL pratinjau publik (mode owner) = base web + slug + ?preview=1. Dihitung
-  /// dari slug workspace aktif — tanpa panggilan API saat hub dibuka.
+  /// URL pratinjau publik (mode owner) = pola kanonik SUBDOMAIN
+  /// `slug.host?preview=1` (mis. slug.bookinaja.com), bukan path
+  /// `host/slug` — sesuai resolusi tenant lewat subdomain (backend PreviewURL).
+  /// Dihitung dari slug workspace aktif tanpa panggilan API.
   String? _previewUrl(BuildContext context) {
     final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
     if (slug.isEmpty) return null;
-    var base = AppConfig.apiBaseUrl;
-    final i = base.indexOf('/api/');
-    if (i >= 0) base = base.substring(0, i);
-    base = base.replaceAll(RegExp(r'/+$'), '');
-    return '$base/$slug?preview=1';
+    final uri = Uri.tryParse(AppConfig.apiBaseUrl);
+    final host = (uri?.host.isNotEmpty ?? false) ? uri!.host : 'bookinaja.com';
+    final scheme = (uri?.scheme.isNotEmpty ?? false) ? uri!.scheme : 'https';
+    return '$scheme://$slug.$host?preview=1';
   }
 
   void _openPreview(BuildContext context) {
