@@ -182,23 +182,23 @@ class _StatusMeta {
 
 _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
   if (it.isSalesOrder) {
-    if (it.requiresVerification) return const _StatusMeta('Menunggu verifikasi', BK.pend);
+    if (it.requiresVerification) return const _StatusMeta('Verifikasi bukti', BK.pend);
     final s = it.status.toLowerCase();
-    if (s == 'pending_payment') return const _StatusMeta('Menunggu bayar', BK.pend);
+    if (s == 'pending_payment') return const _StatusMeta('Belum bayar', BK.pend);
     if (s == 'paid') return const _StatusMeta('Lunas', Color(0xFF1D4ED8));
     if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58));
     if (s == 'cancelled') return const _StatusMeta('Dibatalkan', BK.crit);
     return const _StatusMeta('Transaksi', BK.accent);
   }
 
-  if (it.requiresVerification) return const _StatusMeta('Menunggu verifikasi', BK.pend);
-  if (it.needsBookingSettlement) return const _StatusMeta('Perlu pelunasan', BK.pend);
+  if (it.requiresVerification) return const _StatusMeta('Verifikasi bukti', BK.pend);
+  if (it.needsBookingSettlement) return const _StatusMeta('Menunggu pelunasan', BK.pend);
 
   final s = it.status.toLowerCase();
   final p = it.paymentStatus.toLowerCase();
   if (const {'pending', 'confirmed'}.contains(s) &&
       const {'pending', 'partial_paid', 'unpaid', 'failed', 'expired'}.contains(p)) {
-    return const _StatusMeta('Menunggu bayar', BK.pend);
+    return const _StatusMeta('Belum bayar', BK.pend);
   }
 
   if (it.isActiveBooking) {
@@ -507,8 +507,16 @@ class _PosActionCard extends StatelessWidget {
     final now = DateTime.now();
     final meta = _statusMeta(item, now);
     final isSales = item.isSalesOrder;
-    final showBalance = item.balanceDue > 0;
-    final amount = showBalance ? item.balanceDue : item.total;
+    // Selaras dgn C1 (detail): "belum dibayar" pakai kebenaran pembayaran, bukan
+    // balanceDue (yang di mode full = 0 walau belum bayar). partial → "Sisa
+    // tagihan"; belum bayar sama sekali → "Belum dibayar" (nilai penuh).
+    final pay = item.paymentStatus.toLowerCase();
+    final settled = pay == 'settled' || pay == 'paid';
+    final partial = pay == 'partial_paid';
+    final owed = item.balanceDue > 0 ? item.balanceDue : (settled ? 0.0 : item.total);
+    final showOwed = !settled && owed > 0;
+    final amount = showOwed ? owed : item.total;
+    final amountLabel = showOwed ? (partial ? 'Sisa tagihan' : 'Belum dibayar') : 'Nilai transaksi';
     final unit = item.resourceName.isNotEmpty ? item.resourceName : 'Unit';
 
     return InkWell(
@@ -594,7 +602,7 @@ class _PosActionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      showBalance ? 'Sisa tagihan' : 'Nilai transaksi',
+                      amountLabel,
                       style: const TextStyle(
                         fontSize: 10.5, color: BK.ink3, fontWeight: FontWeight.w600),
                     ),
@@ -604,7 +612,7 @@ class _PosActionCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: showBalance ? BK.crit : BK.ink,
+                        color: showOwed ? BK.crit : BK.ink,
                       ),
                     ),
                   ],
