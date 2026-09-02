@@ -66,7 +66,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           backgroundColor: BK.bg,
           elevation: 0,
           titleSpacing: 16,
-          title: const Text('Booking Saya', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink)),
+          title: const Text('Aktivitas', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink)),
           bottom: const TabBar(
             labelColor: BK.accent,
             unselectedLabelColor: BK.ink3,

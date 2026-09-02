@@ -914,7 +914,8 @@ func (h *Handler) DineInReadiness(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ready": ready, "blocking": blocking, "warnings": warnings})
+	published, _ := h.service.IsFnbPublished(c.Request.Context(), tID)
+	c.JSON(http.StatusOK, gin.H{"published": published, "ready": ready, "blocking": blocking, "warnings": warnings})
 }
 
 // DineInDiscoverFeed mengembalikan tenant yang tayang "Makan di tempat" untuk

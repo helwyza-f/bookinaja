@@ -1832,6 +1832,17 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 	return nil
 }
 
+// IsFnbPublished melaporkan status tayang "Makan di tempat" tenant saat ini.
+func (r *Repository) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var published bool
+	err := r.db.GetContext(ctx, &published,
+		`SELECT COALESCE(fnb_published, false) FROM tenants WHERE id = $1`, tenantID)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	return published, err
+}
+
 // DineInDiscoverFeed mengembalikan tenant yang opt-in dine-in (fnb_published) &
 // bisa jual (app_mode ≠ booking_only). Bila lat/lng dikirim, urut berdasarkan
 // jarak (haversine, km) dan isi distance_km; jika tidak, urut nama & distance -1.

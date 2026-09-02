@@ -8,9 +8,10 @@ class CustomerShellTab {
 
   static final ValueNotifier<int> index = ValueNotifier<int>(discover);
 
-  static const int discover = 0;
-  static const int bookings = 1;
-  static const int profile = 2;
+  static const int discover = 0; // jelajah Booking
+  static const int makan = 1; // jelajah Makan (F&B dine-in)
+  static const int bookings = 2; // Aktivitas (booking & pesanan saya)
+  static const int profile = 3;
 
   static void go(int i) => index.value = i;
 }

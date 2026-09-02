@@ -11,9 +11,10 @@ import '../../theme.dart';
 import '../../widgets/customer_floating_nav.dart';
 import 'customer_profile_screen.dart';
 import 'discover_screen.dart';
+import 'makan_screen.dart';
 import 'my_bookings_screen.dart';
 
-/// Shell utama sisi pelanggan: Discover · Booking Saya · Profil.
+/// Shell utama sisi pelanggan: Booking · Makan · Aktivitas · Profil.
 class CustomerHomeShell extends StatefulWidget {
   const CustomerHomeShell({super.key});
   @override
@@ -67,6 +68,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
 
     const pages = [
       DiscoverScreen(),
+      MakanScreen(),
       MyBookingsScreen(),
       CustomerProfileScreen(),
     ];
@@ -78,8 +80,9 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
       currentIndex: i,
       onSelect: CustomerShellTab.go,
       destinations: [
-        (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Discover', badge: 0),
-        (icon: Icons.event_note_outlined, activeIcon: Icons.event_note, label: 'Booking', badge: 0),
+        (icon: Icons.event_available_outlined, activeIcon: Icons.event_available, label: 'Booking', badge: 0),
+        (icon: Icons.restaurant_outlined, activeIcon: Icons.restaurant, label: 'Makan', badge: 0),
+        (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: 0),
         (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: unread),
       ],
     );

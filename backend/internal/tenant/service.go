@@ -3188,6 +3188,11 @@ func (s *Service) SetTenantPublished(ctx context.Context, tenantID uuid.UUID, pu
 // prasyarat (blocking) belum terpenuhi. Handler memetakannya ke 422 + reasons.
 var errPublishNotReady = errors.New("belum siap tayang Makan di tempat")
 
+// IsFnbPublished melaporkan status tayang "Makan di tempat" tenant saat ini.
+func (s *Service) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	return s.repo.IsFnbPublished(ctx, tenantID)
+}
+
 // DineInPublishReadiness memeriksa kesiapan tayang "Makan di tempat".
 //   - blocking: mencegah tayang (app_mode booking_only, atau belum ada menu F&B).
 //   - warnings: boleh tayang tapi terbatas (belum ada meja aktif → hanya takeaway).

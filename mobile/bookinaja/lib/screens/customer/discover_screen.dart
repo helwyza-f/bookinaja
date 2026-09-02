@@ -9,20 +9,12 @@ import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
-import '../../repositories/dinein_repository.dart';
 import 'tenant_profile_screen.dart';
-import 'dinein_menu_screen.dart';
 import '../../ui/mascot.dart';
 
-/// Warna kode model bisnis — dipakai konsisten sebagai sistem, bukan hiasan:
-/// biru = Booking (pesan jadwal), oranye = Makan (pesan sekarang).
-const _bookAccent = BK.accent;
-const _makanAccent = Color(0xFFF5730A);
-const _makanSoft = Color(0xFFFDEEDD);
-
-/// Layar Discover mode segmen: **Booking** (reservasi berbasis waktu) vs
-/// **Makan** (self-order F&B di tempat). Dua model bisnis, dua feed, kategori
-/// masing-masing. Lihat docs/kategori-bisnis-taxonomy.md.
+/// Tab **Booking** — jelajah tenant yang bisa dibooking (booking_only /
+/// booking_pos). Tenant kasir/F&B ada di tab Makan tersendiri. Diurut terdekat
+/// bila posisi device tersedia. Lihat docs/kategori-bisnis-taxonomy.md.
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
   @override
@@ -30,24 +22,11 @@ class DiscoverScreen extends StatefulWidget {
 }
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
-  int _segment = 0; // 0 = Booking, 1 = Makan
-
-  // --- Booking segment ---
   Set<String> _favIds = {};
   Map<String, ({double average, int count})> _ratings = {};
   bool _metaLoaded = false;
-  String _bookCategory = ''; // '' = semua
-  String _bookQuery = '';
-
-  // --- Makan segment ---
-  bool _makanLoaded = false;
-  bool _makanLoading = false;
-  String? _makanError;
-  List<DineInTenant> _makanTenants = const [];
-  String _makanCategory = '';
-  String _makanQuery = '';
-
-  // Posisi device (best-effort) — dipakai urut-terdekat di kedua segmen.
+  String _category = ''; // '' = semua
+  String _query = '';
   Position? _pos;
 
   @override
@@ -60,15 +39,21 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     });
   }
 
-  /// Ambil posisi sekali; segmen Booking diurut ulang saat tersedia.
   Future<void> _ensurePosition() async {
     if (_pos != null) return;
-    final p = await _myPosition();
-    if (!mounted || p == null) return;
-    setState(() => _pos = p);
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return;
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final p = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)),
+          );
+      if (mounted) setState(() => _pos = p);
+    } catch (_) {}
   }
 
-  /// Jarak Haversine (km) dari device ke tenant; null bila salah satu tak ada.
   double? _distanceKm(double? lat, double? lng) {
     final pos = _pos;
     if (pos == null || lat == null || lng == null) return null;
@@ -81,7 +66,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return r * 2 * math.asin(math.min(1.0, math.sqrt(a)));
   }
 
-  // ---------- Booking meta (favorit + rating) ----------
   Future<void> _loadMeta(List<TenantDirectoryItem> items) async {
     if (_metaLoaded || items.isEmpty) return;
     _metaLoaded = true;
@@ -118,343 +102,150 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
-  // ---------- Makan feed ----------
-  /// Lokasi best-effort untuk urut "terdekat"; gagal diam-diam → tanpa jarak.
-  Future<Position?> _myPosition() async {
-    try {
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        return null;
-      }
-      if (!await Geolocator.isLocationServiceEnabled()) return null;
-      final last = await Geolocator.getLastKnownPosition();
-      if (last != null) return last;
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _loadMakan({bool force = false}) async {
-    if (_makanLoading) return;
-    if (_makanLoaded && !force) return;
-    setState(() {
-      _makanLoading = true;
-      _makanError = null;
-    });
-    try {
-      final repo = context.read<DineInRepository>();
-      await _ensurePosition();
-      final pos = _pos;
-      final list = await repo.discover(lat: pos?.latitude, lng: pos?.longitude);
-      if (!mounted) return;
-      setState(() {
-        _makanTenants = list;
-        _makanLoaded = true;
-        _makanLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _makanError = '$e'.replaceFirst('Exception: ', '');
-        _makanLoading = false;
-      });
-    }
-  }
-
-  void _selectSegment(int i) {
-    if (_segment == i) return;
-    setState(() => _segment = i);
-    if (i == 1) _loadMakan();
-  }
-
   @override
   Widget build(BuildContext context) {
+    final c = context.watch<DiscoveryController>();
     return Scaffold(
       backgroundColor: BK.bg,
       body: SafeArea(
         child: Column(
           children: [
-            _header(),
-            _segmentBar(),
-            Expanded(child: _segment == 0 ? _bookingSegment() : _makanSegment()),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Booking', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
+                  SizedBox(height: 2),
+                  Text('Tempat & layanan siap kamu booking', style: TextStyle(fontSize: 13, color: BK.ink3)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                decoration: InputDecoration(
+                  hintText: 'Cari tempat / kategori…',
+                  prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+                  isDense: true,
+                  filled: true,
+                  fillColor: BK.card,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
+                ),
+              ),
+            ),
+            Expanded(
+              child: c.state.when(
+                loading: () => const LoadingList(),
+                error: (e) => StateView(
+                  mascot: MascotPose.error,
+                  icon: Icons.wifi_off_rounded,
+                  color: BK.crit,
+                  title: 'Gagal memuat tenant',
+                  hint: '$e',
+                  action: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                    onPressed: c.load,
+                    child: const Text('Coba lagi'),
+                  ),
+                ),
+                data: (_) {
+                  final all = c.state.data ?? const [];
+                  _loadMeta(all);
+                  final filtered = _query.isEmpty
+                      ? all
+                      : all.where((t) {
+                          if (t.name.toLowerCase().contains(_query)) return true;
+                          if (t.businessCategory.toLowerCase().contains(_query)) return true;
+                          return t.tags.any((tag) => tag.toLowerCase().contains(_query));
+                        }).toList();
+                  final categories = _categories(filtered);
+                  var list = _category.isEmpty ? filtered : filtered.where((t) => t.businessCategory == _category).toList();
+                  if (_pos != null) {
+                    list = [...list]..sort((a, b) {
+                        final da = _distanceKm(a.latitude, a.longitude) ?? double.infinity;
+                        final db = _distanceKm(b.latitude, b.longitude) ?? double.infinity;
+                        return da.compareTo(db);
+                      });
+                  }
+                  return Column(
+                    children: [
+                      if (categories.isNotEmpty) _categoryBar(categories),
+                      Expanded(
+                        child: list.isEmpty
+                            ? const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci / kategori lain.')
+                            : RefreshIndicator(
+                                color: BK.accent,
+                                onRefresh: () async {
+                                  _metaLoaded = false;
+                                  await c.load();
+                                },
+                                child: ListView.separated(
+                                  padding: const EdgeInsets.fromLTRB(16, 6, 16, kFloatingNavReserve),
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  itemCount: list.length,
+                                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                                  itemBuilder: (_, i) {
+                                    final t = list[i];
+                                    return _TenantCard(
+                                      t,
+                                      isFavorite: _favIds.contains(t.id),
+                                      rating: _ratings[t.id],
+                                      distanceKm: _distanceKm(t.latitude, t.longitude),
+                                      onToggleFav: () => _toggleFav(t.id),
+                                    );
+                                  },
+                                ),
+                              ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _header() {
-    final booking = _segment == 0;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Jelajahi', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
-          const SizedBox(height: 2),
-          Text(
-            booking ? 'Tempat & layanan siap kamu booking' : 'Makan di tempat — pesan langsung dari meja',
-            style: const TextStyle(fontSize: 13, color: BK.ink3),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _segmentBar() {
-    Widget seg(int i, IconData icon, String label, Color on) {
-      final active = _segment == i;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => _selectSegment(i),
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            decoration: BoxDecoration(
-              color: active ? on : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 15, color: active ? Colors.white : BK.ink2),
-                const SizedBox(width: 6),
-                Text(label,
-                    style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w800, color: active ? Colors.white : BK.ink2)),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: BK.line),
-      ),
-      child: Row(
-        children: [
-          seg(0, Icons.event_available_rounded, 'Booking', _bookAccent),
-          seg(1, Icons.restaurant_rounded, 'Makan', _makanAccent),
-        ],
-      ),
-    );
-  }
-
-  Widget _searchField({required String hint, required Color accent, required ValueChanged<String> onChanged}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: TextField(
-        onChanged: onChanged,
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
-          isDense: true,
-          filled: true,
-          fillColor: BK.card,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: accent)),
-        ),
-      ),
-    );
-  }
-
-  Widget _chipBar(List<String> categories, String selected, Color accent, ValueChanged<String> onSelect) {
-    if (categories.isEmpty) return const SizedBox.shrink();
-    Widget chip(String label, String value, bool active) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ChoiceChip(
-            label: Text(label),
-            selected: active,
-            onSelected: (_) => onSelect(value),
-            labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2),
-            selectedColor: accent,
-            backgroundColor: BK.card,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: BK.line)),
-          ),
-        );
-    return SizedBox(
-      height: 42,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: [
-          chip('Semua', '', selected.isEmpty),
-          for (final cat in categories) chip(cat, cat, selected == cat),
-        ],
-      ),
-    );
-  }
-
-  // ================= BOOKING SEGMENT =================
-  Widget _bookingSegment() {
-    final c = context.watch<DiscoveryController>();
-    return Column(
-      children: [
-        _searchField(
-          hint: 'Cari tempat / kategori…',
-          accent: _bookAccent,
-          onChanged: (v) => setState(() => _bookQuery = v.trim().toLowerCase()),
-        ),
-        Expanded(
-          child: c.state.when(
-            loading: () => const LoadingList(),
-            error: (e) => StateView(
-              mascot: MascotPose.error,
-              icon: Icons.wifi_off_rounded,
-              color: BK.crit,
-              title: 'Gagal memuat tenant',
-              hint: '$e',
-              action: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _bookAccent),
-                onPressed: c.load,
-                child: const Text('Coba lagi'),
-              ),
-            ),
-            data: (_) {
-              final all = c.state.data ?? const [];
-              _loadMeta(all);
-              final filtered = _bookQuery.isEmpty
-                  ? all
-                  : all.where((t) {
-                      if (t.name.toLowerCase().contains(_bookQuery)) return true;
-                      if (t.businessCategory.toLowerCase().contains(_bookQuery)) return true;
-                      return t.tags.any((tag) => tag.toLowerCase().contains(_bookQuery));
-                    }).toList();
-              final categories = _distinct(filtered.map((t) => t.businessCategory));
-              var list = _bookCategory.isEmpty ? filtered : filtered.where((t) => t.businessCategory == _bookCategory).toList();
-              // Urut terdekat bila posisi device tersedia (tenant tanpa koordinat
-              // ditaruh paling akhir). Tanpa posisi → urutan server (prioritas).
-              if (_pos != null) {
-                list = [...list]..sort((a, b) {
-                    final da = _distanceKm(a.latitude, a.longitude) ?? double.infinity;
-                    final db = _distanceKm(b.latitude, b.longitude) ?? double.infinity;
-                    return da.compareTo(db);
-                  });
-              }
-              return Column(
-                children: [
-                  _chipBar(categories, _bookCategory, _bookAccent, (v) => setState(() => _bookCategory = v)),
-                  Expanded(
-                    child: list.isEmpty
-                        ? const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci / kategori lain.')
-                        : RefreshIndicator(
-                            color: _bookAccent,
-                            onRefresh: () async {
-                              _metaLoaded = false;
-                              await c.load();
-                            },
-                            child: ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(16, 6, 16, kFloatingNavReserve),
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              itemCount: list.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 12),
-                              itemBuilder: (_, i) {
-                                final t = list[i];
-                                return _TenantCard(
-                                  t,
-                                  isFavorite: _favIds.contains(t.id),
-                                  rating: _ratings[t.id],
-                                  distanceKm: _distanceKm(t.latitude, t.longitude),
-                                  onToggleFav: () => _toggleFav(t.id),
-                                );
-                              },
-                            ),
-                          ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ================= MAKAN SEGMENT =================
-  Widget _makanSegment() {
-    if (_makanLoading && !_makanLoaded) return const LoadingList();
-    if (_makanError != null && !_makanLoaded) {
-      return StateView(
-        mascot: MascotPose.error,
-        icon: Icons.wifi_off_rounded,
-        color: BK.crit,
-        title: 'Gagal memuat',
-        hint: _makanError!,
-        action: FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: _makanAccent),
-          onPressed: () => _loadMakan(force: true),
-          child: const Text('Coba lagi'),
-        ),
-      );
-    }
-    final q = _makanQuery;
-    final filtered = q.isEmpty
-        ? _makanTenants
-        : _makanTenants.where((t) {
-            if (t.name.toLowerCase().contains(q)) return true;
-            return t.categoryLabel.toLowerCase().contains(q);
-          }).toList();
-    final categories = _distinct(filtered.map((t) => t.categoryLabel));
-    final list = _makanCategory.isEmpty ? filtered : filtered.where((t) => t.categoryLabel == _makanCategory).toList();
-    return Column(
-      children: [
-        _searchField(
-          hint: 'Cari tempat makan / menu…',
-          accent: _makanAccent,
-          onChanged: (v) => setState(() => _makanQuery = v.trim().toLowerCase()),
-        ),
-        _chipBar(categories, _makanCategory, _makanAccent, (v) => setState(() => _makanCategory = v)),
-        Expanded(
-          child: list.isEmpty
-              ? StateView(
-                  mascot: MascotPose.empty,
-                  icon: Icons.restaurant_menu_outlined,
-                  color: BK.ink3,
-                  title: 'Belum ada tempat makan',
-                  hint: _makanTenants.isEmpty ? 'Belum ada tempat makan yang tayang di sekitarmu.' : 'Coba kata kunci / kategori lain.',
-                )
-              : RefreshIndicator(
-                  color: _makanAccent,
-                  onRefresh: () => _loadMakan(force: true),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, kFloatingNavReserve),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => _MakanCard(list[i]),
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
-
-  List<String> _distinct(Iterable<String> raw) {
+  List<String> _categories(List<TenantDirectoryItem> items) {
     final set = <String>{};
-    for (final v in raw) {
-      final s = v.trim();
-      if (s.isNotEmpty) set.add(s);
+    for (final t in items) {
+      if (t.businessCategory.isNotEmpty) set.add(t.businessCategory);
     }
     final list = set.toList()..sort();
     return list;
   }
+
+  Widget _categoryBar(List<String> categories) => SizedBox(
+        height: 42,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            _chip('Semua', _category.isEmpty, () => setState(() => _category = '')),
+            for (final cat in categories) _chip(cat, _category == cat, () => setState(() => _category = cat)),
+          ],
+        ),
+      );
+
+  Widget _chip(String label, bool active, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: active,
+          onSelected: (_) => onTap(),
+          labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2),
+          selectedColor: BK.accent,
+          backgroundColor: BK.card,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: BK.line)),
+        ),
+      );
 }
 
-// ================= BOOKING CARD =================
 class _TenantCard extends StatelessWidget {
   final TenantDirectoryItem t;
   final bool isFavorite;
@@ -527,7 +318,7 @@ class _TenantCard extends StatelessWidget {
                     children: [
                       if (distanceKm != null) ...[
                         Text('${distanceKm!.toStringAsFixed(1)} km',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _bookAccent)),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent)),
                         const Text(' · ', style: TextStyle(fontSize: 12, color: BK.ink3)),
                       ],
                       Expanded(
@@ -549,7 +340,7 @@ class _TenantCard extends StatelessWidget {
                   ),
                   if (t.startingPrice > 0) ...[
                     const SizedBox(height: 6),
-                    Text('mulai Rp${rupiah(t.startingPrice)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _bookAccent)),
+                    Text('mulai Rp${rupiah(t.startingPrice)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.accent)),
                   ],
                 ],
               ),
@@ -567,79 +358,5 @@ class _TenantCard extends StatelessWidget {
           t.name.trim().isNotEmpty ? t.name.trim()[0].toUpperCase() : '?',
           style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: BK.ink3),
         ),
-      );
-}
-
-// ================= MAKAN CARD =================
-class _MakanCard extends StatelessWidget {
-  final DineInTenant t;
-  const _MakanCard(this.t);
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => DineInMenuScreen.forTenant(tenantId: t.id, tenantName: t.name)),
-      ),
-      child: Container(
-        decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: t.logoUrl.isNotEmpty
-                  ? Image.network(cdnImage(t.logoUrl, width: 120), width: 56, height: 56, fit: BoxFit.cover, errorBuilder: (_, _, _) => _logoFallback())
-                  : _logoFallback(),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      if (t.distanceKm >= 0) ...[
-                        Text('${t.distanceKm.toStringAsFixed(1)} km',
-                            style: const TextStyle(fontSize: 11.5, color: _makanAccent, fontWeight: FontWeight.w800)),
-                        if (t.categoryLabel.isNotEmpty) _dot(),
-                      ],
-                      if (t.categoryLabel.isNotEmpty)
-                        Flexible(
-                          child: Text(t.categoryLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
-                        ),
-                    ],
-                  ),
-                  if (t.address.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(t.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: BK.ink3)),
-                  ],
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: BK.ink3),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _dot() => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 6),
-        width: 3,
-        height: 3,
-        decoration: const BoxDecoration(color: BK.ink3, shape: BoxShape.circle),
-      );
-
-  Widget _logoFallback() => Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(color: _makanSoft, borderRadius: BorderRadius.circular(12)),
-        child: const Icon(Icons.storefront, color: _makanAccent),
       );
 }

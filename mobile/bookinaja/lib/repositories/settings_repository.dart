@@ -332,6 +332,18 @@ class SettingsRepository {
   /// POST /admin/tenant/unpublish → sembunyikan bisnis dari customer.
   Future<void> unpublishTenant() => _api.post('/admin/tenant/unpublish');
 
+  /// GET /admin/tenant/dinein-readiness → {published, ready, blocking[], warnings[]}.
+  /// Kesiapan tayang "Makan di tempat" (dine-in) untuk tenant kasir/F&B.
+  Future<Map<String, dynamic>> dineInReadiness() async {
+    final res = await _api.get('/admin/tenant/dinein-readiness');
+    return res is Map ? Map<String, dynamic>.from(res) : const {};
+  }
+
+  /// POST /admin/tenant/fnb-publish {published} → tayang/sembunyikan di "Makan di
+  /// tempat". Melempar ApiException (422 code=dinein_not_ready + blocking).
+  Future<void> setFnbPublished(bool published) =>
+      _api.post('/admin/tenant/fnb-publish', body: {'published': published});
+
   // --- Payment Setup Wizard ---
 
   // --- Staff & akses (roles + staff) ---
