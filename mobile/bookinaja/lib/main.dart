@@ -17,6 +17,8 @@ import 'repositories/settings_repository.dart';
 import 'repositories/cash_repository.dart';
 import 'state/cash_controller.dart';
 import 'repositories/fnb_repository.dart';
+import 'repositories/dinein_repository.dart';
+import 'repositories/tables_admin_repository.dart';
 import 'repositories/expense_repository.dart';
 import 'repositories/reports_repository.dart';
 import 'repositories/resource_admin_repository.dart';
@@ -89,6 +91,8 @@ void main() async {
       settingsRepo: SettingsRepository(api),
       cashRepo: CashRepository(api),
       fnbRepo: FnbRepository(api),
+      dineInRepo: DineInRepository(api),
+      tablesAdminRepo: TablesAdminRepository(api),
       reportsRepo: ReportsRepository(api),
       expenseRepo: ExpenseRepository(api),
       resourceAdminRepo: ResourceAdminRepository(api),
@@ -118,6 +122,8 @@ class BookinajaAdmin extends StatelessWidget {
   final SettingsRepository settingsRepo;
   final CashRepository cashRepo;
   final FnbRepository fnbRepo;
+  final DineInRepository dineInRepo;
+  final TablesAdminRepository tablesAdminRepo;
   final ReportsRepository reportsRepo;
   final ExpenseRepository expenseRepo;
   final ResourceAdminRepository resourceAdminRepo;
@@ -144,6 +150,8 @@ class BookinajaAdmin extends StatelessWidget {
     required this.settingsRepo,
     required this.cashRepo,
     required this.fnbRepo,
+    required this.dineInRepo,
+    required this.tablesAdminRepo,
     required this.reportsRepo,
     required this.expenseRepo,
     required this.resourceAdminRepo,
@@ -172,6 +180,8 @@ class BookinajaAdmin extends StatelessWidget {
         Provider<SettingsRepository>.value(value: settingsRepo),
         Provider<CashRepository>.value(value: cashRepo),
         Provider<FnbRepository>.value(value: fnbRepo),
+        Provider<DineInRepository>.value(value: dineInRepo),
+        Provider<TablesAdminRepository>.value(value: tablesAdminRepo),
         Provider<ReportsRepository>.value(value: reportsRepo),
         Provider<ExpenseRepository>.value(value: expenseRepo),
         Provider<ResourceAdminRepository>.value(value: resourceAdminRepo),

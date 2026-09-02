@@ -7,6 +7,7 @@ import '../models/booking.dart';
 import '../screens/kasir_order_detail.dart';
 import '../screens/booking_detail.dart';
 import '../screens/customer/customer_booking_detail_screen.dart';
+import '../screens/customer/dinein_menu_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/reset_password_screen.dart';
 import 'nav_key.dart';
@@ -90,6 +91,13 @@ class DeepLinkService {
     // Verifikasi email (akun / owner) → panggil endpoint, lalu arahkan ke login.
     if (segs.contains('verify-email') && token.isNotEmpty) {
       _verifyEmail(nav, token, owner: segs.contains('admin'));
+      return;
+    }
+
+    // Pesan di Meja: QR meja `bookinaja://table/<qr_token>` → self-order dine-in.
+    final ti = segs.indexOf('table');
+    if (ti >= 0 && ti + 1 < segs.length) {
+      nav.push(MaterialPageRoute(builder: (_) => DineInMenuScreen(qrToken: segs[ti + 1])));
       return;
     }
 

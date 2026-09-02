@@ -38,6 +38,7 @@ dependencies:
   # Foundation: state, networking, local storage
   provider: ^6.1.2
   http: ^1.2.2
+  qr_flutter: ^4.1.0
   web_socket_channel: ^3.0.1
   shared_preferences: ^2.3.2
   # Ambil foto bukti pembayaran (kamera/galeri) di sisi admin.
