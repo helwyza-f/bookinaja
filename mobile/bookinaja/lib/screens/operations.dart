@@ -563,11 +563,19 @@ class _PosActionCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              isSales ? 'Kasir' : unit,
+                              isSales
+                                  ? (item.isDineIn
+                                      ? (item.tableLabel.isNotEmpty
+                                          ? 'Pesan di Meja · Meja ${item.tableLabel}'
+                                          : 'Pesan di Meja')
+                                      : 'Kasir')
+                                  : unit,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: item.isDineIn ? BK.accent : BK.ink3,
+                                fontWeight: item.isDineIn ? FontWeight.w700 : FontWeight.w500),
                             ),
                           ),
                         ],

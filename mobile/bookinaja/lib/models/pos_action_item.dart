@@ -24,6 +24,8 @@ class PosActionItem {
   final double total;
   final double balanceDue;
   final String operatingMode;
+  final String channel; // 'kasir' | 'dinein'
+  final String tableLabel; // nomor meja untuk order dine-in
 
   const PosActionItem({
     required this.kind,
@@ -44,10 +46,13 @@ class PosActionItem {
     required this.total,
     required this.balanceDue,
     required this.operatingMode,
+    this.channel = 'kasir',
+    this.tableLabel = '',
   });
 
   bool get isBooking => kind == 'booking';
   bool get isSalesOrder => kind == 'sales_order';
+  bool get isDineIn => channel == 'dinein';
 
   String get _status => status.toLowerCase();
   String get _payment => paymentStatus.toLowerCase();
@@ -128,6 +133,8 @@ class PosActionItem {
       customerPhone: '${j['customer_phone'] ?? ''}',
       status: '${j['status'] ?? ''}',
       paymentStatus: '${j['payment_status'] ?? ''}',
+      channel: '${j['channel'] ?? 'kasir'}',
+      tableLabel: '${j['table_label'] ?? ''}',
       actionLabel: '${j['action_label'] ?? ''}',
       priority: j['priority'] is num
           ? (j['priority'] as num).round()

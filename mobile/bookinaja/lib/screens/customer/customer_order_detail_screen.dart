@@ -153,8 +153,11 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               _statusPill(o),
             ]),
             const SizedBox(height: 4),
-            Text([o.kindLabel, if (o.resourceName.isNotEmpty) o.resourceName].join(' · '),
-                style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
+            Text([
+              if (o.isDineIn) 'Pesan di Meja' else o.kindLabel,
+              if (o.isDineIn && o.tableLabel.isNotEmpty) 'Meja ${o.tableLabel}',
+              if (!o.isDineIn && o.resourceName.isNotEmpty) o.resourceName,
+            ].join(' · '), style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
           ],
         ),
       );

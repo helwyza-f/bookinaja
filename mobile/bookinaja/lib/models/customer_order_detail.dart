@@ -8,6 +8,8 @@ class CustomerOrderDetail {
   final String customerId;
   final String orderNumber;
   final String orderKind; // menu | direct_sale | booking | public
+  final String channel; // 'kasir' | 'dinein'
+  final String tableLabel; // nomor meja untuk order dine-in
   final String resourceName;
   final String status;
   final String paymentStatus;
@@ -27,6 +29,8 @@ class CustomerOrderDetail {
     this.customerId = '',
     this.orderNumber = '',
     this.orderKind = '',
+    this.channel = 'kasir',
+    this.tableLabel = '',
     this.resourceName = '',
     this.status = '',
     this.paymentStatus = '',
@@ -42,6 +46,7 @@ class CustomerOrderDetail {
     this.methods = const [],
   });
 
+  bool get isDineIn => channel == 'dinein';
   bool get isSettled => paymentStatus == 'settled' || paymentStatus == 'paid' || (balanceDue <= 0 && paidAmount > 0);
   bool get hasBalance => balanceDue > 0;
   bool get hasPendingVerification => attempts.any((a) => a.isPending);
@@ -87,6 +92,8 @@ class CustomerOrderDetail {
       id: '${j['id'] ?? ''}',
       customerId: '${j['customer_id'] ?? ''}',
       orderNumber: '${j['order_number'] ?? ''}',
+      channel: '${j['channel'] ?? 'kasir'}',
+      tableLabel: '${j['table_label'] ?? ''}',
       orderKind: '${j['order_kind'] ?? ''}'.toLowerCase(),
       resourceName: '${j['resource_name'] ?? ''}',
       status: '${j['status'] ?? ''}'.toLowerCase(),

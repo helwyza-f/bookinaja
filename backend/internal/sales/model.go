@@ -254,6 +254,8 @@ type POSActionFeedItem struct {
 	CustomerPhone string     `db:"customer_phone" json:"customer_phone,omitempty"`
 	Status        string     `db:"status" json:"status"`
 	PaymentStatus string     `db:"payment_status" json:"payment_status"`
+	Channel       string     `db:"channel" json:"channel"`
+	TableLabel    string     `db:"table_label" json:"table_label"`
 	ActionLabel   string     `db:"action_label" json:"action_label"`
 	Priority      int        `db:"priority" json:"priority"`
 	ScheduledAt   *time.Time `db:"scheduled_at" json:"scheduled_at,omitempty"`

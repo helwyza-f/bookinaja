@@ -786,6 +786,8 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 				COALESCE(c.phone, '') AS customer_phone,
 				COALESCE(b.status, '') AS status,
 				COALESCE(b.payment_status, '') AS payment_status,
+				'kasir'::text AS channel,
+				''::text AS table_label,
 				CASE
 					WHEN COALESCE(b.payment_status, '') = 'awaiting_verification' THEN 'Review bukti bayar'
 					WHEN COALESCE(b.status, '') IN ('active', 'ongoing') THEN 'Monitor sesi'
@@ -843,6 +845,8 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 					) THEN 'awaiting_verification'
 					ELSE COALESCE(so.payment_status, '')
 				END AS payment_status,
+				COALESCE(so.channel, 'kasir') AS channel,
+				COALESCE(so.table_label, '') AS table_label,
 			` + orderPrioritySQL + `
 			NULL::timestamptz AS scheduled_at,
 			NULL::timestamptz AS end_time,
@@ -864,7 +868,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			SELECT * FROM sales_candidates
 		)
 		SELECT kind, id, tenant_id, order_number, resource_id, resource_name, customer_id, customer_name, customer_phone,
-		       status, payment_status, action_label, priority, scheduled_at, end_time, created_at, completed_at, total, balance_due, operating_mode
+		       status, payment_status, channel, table_label, action_label, priority, scheduled_at, end_time, created_at, completed_at, total, balance_due, operating_mode
 		FROM merged
 		WHERE (
 			$2 = ''
