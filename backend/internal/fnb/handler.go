@@ -41,6 +41,23 @@ func (h *Handler) GetMenu(c *gin.Context) {
 	c.JSON(http.StatusOK, items)
 }
 
+// GetPublicMenu mengembalikan menu F&B tenant untuk customer (self-order dine-in).
+// Tenant diambil dari path param :id, bukan sesi. Hanya baca item; harga tetap
+// di-snapshot server saat order dibuat.
+func (h *Handler) GetPublicMenu(c *gin.Context) {
+	tID, err := uuid.Parse(c.Param("tenantId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tenant tidak valid"})
+		return
+	}
+	items, err := h.service.GetMenu(c.Request.Context(), tID, c.Query("q"))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, items)
+}
+
 // CreateItem membuat menu baru
 func (h *Handler) CreateItem(c *gin.Context) {
 	tIDRaw, _ := c.Get("tenantID")

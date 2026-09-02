@@ -152,6 +152,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			customerArea.GET("/fnb", cfg.ReservationHandler.GetCustomerFnb)
 			customerArea.GET("/bookings/:id", cfg.ReservationHandler.GetMyDetail)
 			customerArea.GET("/orders/:id", cfg.SalesHandler.GetMyDetail)
+			customerArea.POST("/orders", cfg.SalesHandler.CustomerCreateDineInOrder)
 			customerArea.GET("/bookings/:id/context", cfg.ReservationHandler.GetCustomerLiveSnapshot)
 			customerArea.GET("/bookings/:id/availability", cfg.ReservationHandler.CustomerBookingAvailability)
 			customerArea.POST("/bookings/:id/activate", cfg.ReservationHandler.CustomerActivate)
@@ -457,6 +458,16 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				fnbGroup.POST("/upload", middleware.RequirePermission(tenant.PermissionFnbUpdate), func(c *gin.Context) {
 					upload.HandleSingleUpload(c, "fnb")
 				})
+			}
+
+			// Meja untuk "Pesan di Meja" (self-order dine-in): kelola meja + QR token.
+			tablesGroup := adminArea.Group("/tables")
+			{
+				tablesGroup.GET("", middleware.RequirePermission(tenant.PermissionFnbRead), cfg.TablesHandler.List)
+				tablesGroup.POST("", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionFnbCreate), cfg.TablesHandler.Create)
+				tablesGroup.PUT("/:id", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.TablesHandler.Update)
+				tablesGroup.POST("/:id/rotate", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.TablesHandler.RotateToken)
+				tablesGroup.DELETE("/:id", middleware.RequirePermission(tenant.PermissionFnbDelete), cfg.TablesHandler.Delete)
 			}
 
 			customers := adminArea.Group("/customers")

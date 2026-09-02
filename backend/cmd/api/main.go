@@ -14,8 +14,8 @@ import (
 	"github.com/helwiza/backend/internal/account"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
-	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/cash"
+	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
@@ -36,6 +36,7 @@ import (
 	"github.com/helwiza/backend/internal/review"
 	"github.com/helwiza/backend/internal/sales"
 	"github.com/helwiza/backend/internal/smartdevice"
+	"github.com/helwiza/backend/internal/tables"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/joho/godotenv"
 )
@@ -116,6 +117,7 @@ func main() {
 	cashRepo := cash.NewRepository(db)
 	resourceRepo := resource.NewRepository(db, rdb)
 	salesRepo := sales.NewRepository(db)
+	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
@@ -151,6 +153,8 @@ func main() {
 	resourceSvc := resource.NewService(resourceRepo)
 	realtimeHub := platformrealtime.NewHub()
 	salesSvc := sales.NewService(salesRepo, resourceRepo, billingRepo, customerSvc, db, realtimeHub)
+	tablesSvc := tables.NewService(tablesRepo)
+	salesSvc.SetTableValidator(tablesSvc) // guard meja untuk order dine-in
 	fnbSvc := fnb.NewService(fnbRepo, realtimeHub)
 	promoSvc := promo.NewService(promoRepo)
 	smartDeviceSvc := smartdevice.NewService(smartDeviceRepo, mqttClient, realtimeHub)
@@ -176,6 +180,7 @@ func main() {
 	salesHdl := sales.NewHandler(salesSvc)
 	reservationHdl := reservation.NewHandler(reservationSvc, tenantSvc)
 	fnbHdl := fnb.NewHandler(fnbSvc)
+	tablesHdl := tables.NewHandler(tablesSvc)
 	promoHdl := promo.NewHandler(promoSvc)
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
@@ -231,6 +236,7 @@ func main() {
 		PlatformHandler:       platformHdl,
 		MidtransHandler:       midtransHdl,
 		SmartDeviceHandler:    smartDeviceHdl,
+		TablesHandler:         tablesHdl,
 		PushHandler:           pushHdl,
 		RealtimeHandler:       realtimeHdl,
 		PaymentGatewayHandler: paymentGatewayHdl,

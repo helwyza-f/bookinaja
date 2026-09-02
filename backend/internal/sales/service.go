@@ -31,7 +31,18 @@ type Service struct {
 	http         *http.Client
 	realtime     realtimeBroadcaster
 	notifier     StaffNotifier
+	tables       TableValidator
 }
+
+// TableValidator memvalidasi meja dine-in milik tenant & aktif, mengembalikan
+// label meja untuk snapshot order. Diimplementasi oleh tables.Service; di-set via
+// SetTableValidator (opsional — dipakai hanya oleh alur dine-in).
+type TableValidator interface {
+	ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID) (string, error)
+}
+
+// SetTableValidator menyuntik validator meja (best-effort; boleh nil).
+func (s *Service) SetTableValidator(v TableValidator) { s.tables = v }
 
 // StaffNotifier mengirim push "pesanan masuk" ke perangkat staff tenant.
 // Diimplementasi oleh push.Service; di-set via SetStaffNotifier (opsional).
@@ -189,6 +200,85 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	s.recordEvent(ctx, tenantID, order.ID, "created", "Pesanan dibuat", 0, "")
 	s.notifyOrderChange(ctx, tenantID, order.ID, "order.menu.created", nil)
 	return s.repo.GetByID(ctx, tenantID, order.ID)
+}
+
+// CreateDineInOrder membuat sales order self-order dine-in dari aplikasi customer.
+// Sama seperti order menu kasir (order_kind="menu", tanpa resource) tapi ditandai
+// channel="dinein" + terikat meja, dan wajib punya customer (dari sesi login).
+// Guard meja-milik-tenant & app_mode divalidasi pemanggil (customer handler)
+// sebelum method ini; harga item selalu di-snapshot dari server.
+func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID, tableID uuid.UUID, items []MenuOrderItemInput, notes string) (*Order, error) {
+	if len(items) == 0 {
+		return nil, errors.New("keranjang menu masih kosong")
+	}
+	if s.tables == nil {
+		return nil, errors.New("fitur pesan di meja belum aktif")
+	}
+	// Guard wajib: meja milik tenant yang sama, aktif, & app_mode mengizinkan jual.
+	tableLabel, err := s.tables.ValidateTable(ctx, tenantID, tableID)
+	if err != nil {
+		return nil, err
+	}
+	tblID := tableID
+	custID := customerID
+	now := time.Now()
+	order := Order{
+		ID:            uuid.New(),
+		TenantID:      tenantID,
+		CustomerID:    &custID,
+		ResourceID:    nil,
+		OrderKind:     "menu",
+		Channel:       "dinein",
+		TableID:       &tblID,
+		TableLabel:    tableLabel,
+		AccessToken:   uuid.New(),
+		OrderNumber:   generateOrderNumber(now),
+		Status:        "open",
+		PaymentStatus: "unpaid",
+		Notes:         strings.TrimSpace(notes),
+		CreatedAt:     now,
+		UpdatedAt:     now,
+	}
+	if _, err := s.repo.CreateOrder(ctx, order); err != nil {
+		return nil, err
+	}
+	s.repo.LogAudit(ctx, tenantID, nil, "dinein_order_created", "sales_order", &order.ID,
+		map[string]any{"order_number": order.OrderNumber, "table": tableLabel})
+
+	for _, line := range items {
+		itemID, err := uuid.Parse(strings.TrimSpace(line.FnbItemID))
+		if err != nil {
+			return nil, errors.New("fnb_item_id invalid")
+		}
+		snap, err := s.repo.GetTenantFnbItem(ctx, tenantID, itemID)
+		if err != nil {
+			return nil, errors.New("item menu tidak ditemukan")
+		}
+		if !snap.IsAvailable {
+			return nil, fmt.Errorf("menu %q sedang tidak tersedia", snap.Name)
+		}
+		qty := line.Quantity
+		if qty <= 0 {
+			qty = 1
+		}
+		if _, err := s.addItemInternal(ctx, tenantID, order.ID, AddItemInput{
+			ItemName:  snap.Name,
+			ItemType:  "fnb",
+			Quantity:  qty,
+			UnitPrice: snap.Price,
+		}); err != nil {
+			return nil, err
+		}
+	}
+
+	s.recordEvent(ctx, tenantID, order.ID, "created", "Pesanan dine-in dibuat ("+tableLabel+")", 0, "")
+	// order.created → kartu muncul di POS lane admin (dgn nomor meja) & detail
+	// order customer auto-refresh, lewat channel realtime yang sudah ada.
+	s.notifyOrderChange(ctx, tenantID, order.ID, "order.created", map[string]any{
+		"flow":  "dinein",
+		"table": tableLabel,
+	})
+	return s.GetByID(ctx, tenantID, order.ID)
 }
 
 // CreateDirectOrder membuat order direct-sale (Produk/Rental) dalam satu panggilan

@@ -28,16 +28,21 @@ func NewRepository(db *sqlx.DB) *Repository {
 }
 
 func (r *Repository) CreateOrder(ctx context.Context, order Order) (*Order, error) {
+	if strings.TrimSpace(order.Channel) == "" {
+		order.Channel = "kasir"
+	}
 	query := `
 		INSERT INTO sales_orders (
 			id, tenant_id, customer_id, resource_id, order_kind, access_token, order_number,
 			status, subtotal, discount_amount, grand_total, paid_amount,
 			balance_due, payment_status, payment_method, notes,
+			channel, table_id, table_label,
 			created_by_user_id, completed_at, created_at, updated_at
 		) VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :order_kind, :access_token, :order_number,
 			:status, :subtotal, :discount_amount, :grand_total, :paid_amount,
 			:balance_due, :payment_status, :payment_method, :notes,
+			:channel, :table_id, :table_label,
 			:created_by_user_id, :completed_at, :created_at, :updated_at
 		)`
 	_, err := r.db.NamedExecContext(ctx, query, order)
@@ -684,10 +689,10 @@ func (r *Repository) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 }
 
 // ListPOSActionFeedPosOnly mengembalikan feed khusus mode kasir-saja:
-// - Prioritas = pembayaran manual yang menunggu verifikasi atau order paid yang
-//   perlu ditutup
-// - Transaksi = histori transaksi hari ini yang sudah completed/cancelled/paid
-//   tanpa mengulang order open (karena itu sudah ada di layar Order)
+//   - Prioritas = pembayaran manual yang menunggu verifikasi atau order paid yang
+//     perlu ditutup
+//   - Transaksi = histori transaksi hari ini yang sudah completed/cancelled/paid
+//     tanpa mengulang order open (karena itu sudah ada di layar Order)
 func (r *Repository) ListPOSActionFeedPosOnly(ctx context.Context, tenantID uuid.UUID, limit int, search string) ([]POSActionFeedItem, error) {
 	return r.listPOSActionFeed(ctx, tenantID, limit, 0, search, true)
 }

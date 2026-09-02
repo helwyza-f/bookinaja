@@ -17,6 +17,38 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
+// CustomerCreateDineInOrder membuat order self-order dine-in dari aplikasi customer:
+// wajib login (customerID dari sesi), item F&B terikat meja. Server memvalidasi
+// meja milik tenant & app_mode sebelum membuat order.
+func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
+	customerID, ok := customerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Silakan login dulu untuk memesan"})
+		return
+	}
+	var req CreateDineInOrderInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input pesanan tidak valid: " + err.Error()})
+		return
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(req.TenantID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	tableID, err := uuid.Parse(strings.TrimSpace(req.TableID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
+		return
+	}
+	order, err := h.service.CreateDineInOrder(c.Request.Context(), tenantID, customerID, tableID, req.Items, req.Notes)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, order)
+}
+
 func tenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	raw, ok := c.Get("tenantID")
 	if !ok {

@@ -15,6 +15,9 @@ type Order struct {
 	CustomerID      *uuid.UUID            `db:"customer_id" json:"customer_id,omitempty"`
 	ResourceID      *uuid.UUID            `db:"resource_id" json:"resource_id,omitempty"`
 	OrderKind       string                `db:"order_kind" json:"order_kind"`
+	Channel         string                `db:"channel" json:"channel"`
+	TableID         *uuid.UUID            `db:"table_id" json:"table_id,omitempty"`
+	TableLabel      string                `db:"table_label" json:"table_label"`
 	AccessToken     uuid.UUID             `db:"access_token" json:"access_token,omitempty"`
 	ResourceName    string                `db:"resource_name" json:"resource_name,omitempty"`
 	OrderNumber     string                `db:"order_number" json:"order_number"`
@@ -105,6 +108,16 @@ type CreateMenuOrderInput struct {
 	CustomerID string               `json:"customer_id"`
 	Notes      string               `json:"notes"`
 	Items      []MenuOrderItemInput `json:"items"`
+}
+
+// CreateDineInOrderInput membuat sales order self-order dine-in dari customer:
+// item F&B, terikat ke meja (channel=dinein). tenant_id & table_id di-resolve
+// dari QR; customer diambil dari sesi login.
+type CreateDineInOrderInput struct {
+	TenantID string               `json:"tenant_id"`
+	TableID  string               `json:"table_id"`
+	Notes    string               `json:"notes"`
+	Items    []MenuOrderItemInput `json:"items"`
 }
 
 // DirectOrderItemInput adalah baris keranjang kasir Produk/Rental.

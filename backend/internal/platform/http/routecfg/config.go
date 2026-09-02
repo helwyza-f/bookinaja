@@ -21,6 +21,7 @@ import (
 	"github.com/helwiza/backend/internal/review"
 	"github.com/helwiza/backend/internal/sales"
 	"github.com/helwiza/backend/internal/smartdevice"
+	"github.com/helwiza/backend/internal/tables"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/jmoiron/sqlx"
 )
@@ -41,6 +42,7 @@ type Config struct {
 	PlatformHandler       *platformadmin.Handler
 	MidtransHandler       *midtranssvc.Handler
 	SmartDeviceHandler    *smartdevice.Handler
+	TablesHandler         *tables.Handler
 	PushHandler           *push.Handler
 	RealtimeHandler       *realtime.Handler
 	PromoHandler          *promo.Handler
