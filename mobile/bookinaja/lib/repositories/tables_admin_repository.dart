@@ -25,6 +25,15 @@ class TenantTable {
   String get deepLink => 'bookinaja://table/$qrToken';
 }
 
+/// Kesiapan tayang "Makan di tempat". blocking mencegah tayang; warnings hanya
+/// membatasi (mis. belum ada meja → hanya takeaway).
+class DineInReadiness {
+  final bool ready;
+  final List<String> blocking;
+  final List<String> warnings;
+  const DineInReadiness({this.ready = false, this.blocking = const [], this.warnings = const []});
+}
+
 /// Kelola meja (admin/owner). Endpoint `/admin/tables` (permission fnb.*).
 class TablesAdminRepository {
   TablesAdminRepository(this._api);
@@ -63,6 +72,18 @@ class TablesAdminRepository {
     final res = await _api.get('/admin/profile');
     final map = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
     return map['fnb_published'] == true;
+  }
+
+  /// GET /admin/tenant/dinein-readiness → {ready, blocking[], warnings[]}.
+  Future<DineInReadiness> dineInReadiness() async {
+    final res = await _api.get('/admin/tenant/dinein-readiness');
+    final map = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    List<String> strs(dynamic v) => v is List ? v.map((e) => '$e').toList() : const [];
+    return DineInReadiness(
+      ready: map['ready'] == true,
+      blocking: strs(map['blocking']),
+      warnings: strs(map['warnings']),
+    );
   }
 
   /// POST /admin/tenant/fnb-publish → toggle tayang "Makan di tempat".

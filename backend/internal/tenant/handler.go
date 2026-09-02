@@ -3,6 +3,7 @@ package tenant
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"net/url"
@@ -868,11 +869,40 @@ func (h *Handler) SetFnbPublished(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
 		return
 	}
-	if err := h.service.SetFnbPublished(c.Request.Context(), tID, req.Published); err != nil {
+	blocking, err := h.service.SetFnbPublished(c.Request.Context(), tID, req.Published)
+	if err != nil {
+		if errors.Is(err, errPublishNotReady) {
+			c.JSON(http.StatusUnprocessableEntity, gin.H{
+				"error":    "Lengkapi dulu sebelum tayang di Makan di tempat",
+				"code":     "dinein_not_ready",
+				"blocking": blocking,
+			})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui status Makan di tempat"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"fnb_published": req.Published})
+}
+
+// DineInReadiness melaporkan kesiapan tayang "Makan di tempat" untuk admin UI.
+func (h *Handler) DineInReadiness(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+	ready, blocking, warnings, err := h.service.DineInPublishReadiness(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ready": ready, "blocking": blocking, "warnings": warnings})
 }
 
 // DineInDiscoverFeed mengembalikan tenant yang tayang "Makan di tempat" untuk

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme.dart';
@@ -28,13 +29,37 @@ class _DineInDiscoverScreenState extends State<DineInDiscoverScreen> {
     _load();
   }
 
+  /// Ambil lokasi best-effort untuk urut "terdekat". Diam-diam gagal (tanpa
+  /// prompt paksa) → feed tetap tampil, hanya tanpa jarak.
+  Future<Position?> _myPosition() async {
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        return null;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null) return last;
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final list = await _repo.discover();
+      final pos = await _myPosition();
+      final list = await _repo.discover(lat: pos?.latitude, lng: pos?.longitude);
       if (!mounted) return;
       setState(() {
         _tenants = list;

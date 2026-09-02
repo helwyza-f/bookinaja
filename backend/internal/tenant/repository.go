@@ -1790,6 +1790,29 @@ func (r *Repository) SetTenantPublished(ctx context.Context, tenantID uuid.UUID,
 	return nil
 }
 
+// HasAvailableFnbItems true bila tenant punya ≥1 menu F&B tersedia — prasyarat
+// tayang "Makan di tempat" (tanpa menu, tak ada yang bisa dipesan).
+func (r *Repository) HasAvailableFnbItems(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (
+			SELECT 1 FROM fnb_items
+			WHERE tenant_id = $1 AND COALESCE(is_available, true) = true
+		)`, tenantID)
+	return ok, err
+}
+
+// HasActiveTables true bila tenant punya ≥1 meja aktif (untuk alur "di tempat").
+func (r *Repository) HasActiveTables(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (
+			SELECT 1 FROM tenant_tables
+			WHERE tenant_id = $1 AND is_active = true
+		)`, tenantID)
+	return ok, err
+}
+
 // SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in),
 // terpisah dari is_published (booking). Bust cache feed publik.
 func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {

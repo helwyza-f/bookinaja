@@ -126,9 +126,33 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     }
   }
 
+  static const _reasonText = {
+    'menu': 'Tambah minimal 1 menu F&B yang tersedia.',
+    'app_mode': 'Mode aplikasi tidak mendukung penjualan (ubah dari Booking-only).',
+    'tables': 'Belum ada meja aktif — customer hanya bisa "Bawa pulang".',
+  };
+
   Future<void> _togglePublish(bool value) async {
     setState(() => _togglingPublish = true);
     try {
+      if (value) {
+        // Cek kesiapan dulu: kalau ada blocking, jangan tayang — tunjukkan yang kurang.
+        final r = await _repo.dineInReadiness();
+        if (!mounted) return;
+        if (!r.ready) {
+          setState(() => _togglingPublish = false);
+          await _showReadiness('Belum bisa tayang', r.blocking, isBlocking: true);
+          return;
+        }
+        if (r.warnings.isNotEmpty) {
+          final go = await _showReadiness('Tayang dengan catatan', r.warnings,
+              isBlocking: false, confirm: true);
+          if (!go || !mounted) {
+            setState(() => _togglingPublish = false);
+            return;
+          }
+        }
+      }
       final result = await _repo.setFnbPublished(value);
       if (!mounted) return;
       setState(() => _fnbPublished = result);
@@ -139,6 +163,42 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     } finally {
       if (mounted) setState(() => _togglingPublish = false);
     }
+  }
+
+  Future<bool> _showReadiness(String title, List<String> codes,
+      {required bool isBlocking, bool confirm = false}) async {
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final c in codes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(isBlocking ? Icons.cancel_outlined : Icons.info_outline,
+                        size: 18, color: isBlocking ? BK.crit : BK.pend),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(_reasonText[c] ?? c, style: const TextStyle(fontSize: 13))),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          if (confirm) TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(confirm ? 'Tetap tayang' : 'Mengerti')),
+        ],
+      ),
+    );
+    return res == true;
   }
 
   Future<bool> _confirm(String title, String body) async {

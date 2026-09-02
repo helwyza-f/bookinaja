@@ -3157,9 +3157,49 @@ func (s *Service) SetTenantPublished(ctx context.Context, tenantID uuid.UUID, pu
 	return s.repo.SetTenantPublished(ctx, tenantID, published)
 }
 
+// errPublishNotReady ditandai saat mengaktifkan tayang dine-in gagal karena
+// prasyarat (blocking) belum terpenuhi. Handler memetakannya ke 422 + reasons.
+var errPublishNotReady = errors.New("belum siap tayang Makan di tempat")
+
+// DineInPublishReadiness memeriksa kesiapan tayang "Makan di tempat".
+//   - blocking: mencegah tayang (app_mode booking_only, atau belum ada menu F&B).
+//   - warnings: boleh tayang tapi terbatas (belum ada meja aktif → hanya takeaway).
+func (s *Service) DineInPublishReadiness(ctx context.Context, tenantID uuid.UUID) (bool, []string, []string, error) {
+	var blocking, warnings []string
+	if s.tenantAppMode(ctx, tenantID) == AppModeBookingOnly {
+		blocking = append(blocking, "app_mode")
+	}
+	hasMenu, err := s.repo.HasAvailableFnbItems(ctx, tenantID)
+	if err != nil {
+		return false, nil, nil, err
+	}
+	if !hasMenu {
+		blocking = append(blocking, "menu")
+	}
+	hasTables, err := s.repo.HasActiveTables(ctx, tenantID)
+	if err != nil {
+		return false, nil, nil, err
+	}
+	if !hasTables {
+		warnings = append(warnings, "tables")
+	}
+	return len(blocking) == 0, blocking, warnings, nil
+}
+
 // SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in).
-func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {
-	return s.repo.SetFnbPublished(ctx, tenantID, published)
+// Saat mengaktifkan, wajib lolos readiness (blocking kosong). Menonaktifkan selalu
+// diizinkan. Mengembalikan reasons blocking bila ditolak.
+func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) ([]string, error) {
+	if published {
+		ready, blocking, _, err := s.DineInPublishReadiness(ctx, tenantID)
+		if err != nil {
+			return nil, err
+		}
+		if !ready {
+			return blocking, errPublishNotReady
+		}
+	}
+	return nil, s.repo.SetFnbPublished(ctx, tenantID, published)
 }
 
 // GetDineInDiscoverFeed mengembalikan tenant yang opt-in dine-in, diurut jarak
