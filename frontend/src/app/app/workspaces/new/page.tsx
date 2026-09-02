@@ -23,12 +23,20 @@ import { createWorkspace } from "@/lib/workspace-client";
 
 const REFERRAL_STORAGE_KEY = "bookinaja_referral_code";
 
+// Selaras dgn docs/kategori-bisnis-taxonomy.md & internal/tenant/category.go.
+// model: booking → reservasi berbasis waktu; fnb → kasir/makan di tempat.
 const categories = [
-  { id: "gaming_hub", label: "Gaming & Rental" },
-  { id: "creative_space", label: "Studio & Creative" },
-  { id: "sport_center", label: "Sport & Courts" },
-  { id: "social_space", label: "Social & Office" },
-  { id: "other", label: "Kategori lain" },
+  { id: "gaming_hub", label: "Gaming & Rental", model: "booking" },
+  { id: "creative_space", label: "Studio & Creative", model: "booking" },
+  { id: "sport_center", label: "Sport & Courts", model: "booking" },
+  { id: "social_space", label: "Social & Office", model: "booking" },
+  { id: "cafe", label: "Cafe & Coffee Shop", model: "fnb" },
+  { id: "restaurant", label: "Restoran", model: "fnb" },
+  { id: "rumah_makan", label: "Rumah Makan / Warung", model: "fnb" },
+  { id: "fast_food", label: "Cepat Saji", model: "fnb" },
+  { id: "bakery", label: "Bakery & Dessert", model: "fnb" },
+  { id: "kedai_minuman", label: "Kedai Minuman / Boba", model: "fnb" },
+  { id: "other", label: "Kategori lain", model: "other" },
 ];
 
 function slugFromName(value: string) {

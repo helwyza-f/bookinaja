@@ -98,6 +98,18 @@ func (h *Handler) ListPublicTenants(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// PublicBusinessCategories mengembalikan taksonomi kategori bisnis kanonik
+// (booking + F&B) sebagai sumber tunggal untuk onboarding & discovery mobile/web.
+// Filter opsional ?mode=pos_only|booking_only|booking_pos membatasi ke set yang
+// relevan untuk sebuah app_mode. Lihat docs/kategori-bisnis-taxonomy.md.
+func (h *Handler) PublicBusinessCategories(c *gin.Context) {
+	if mode := strings.TrimSpace(c.Query("mode")); mode != "" {
+		c.JSON(http.StatusOK, gin.H{"items": CategoriesForMode(mode)})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": CanonicalCategories})
+}
+
 func (h *Handler) PublicDiscoverFeed(c *gin.Context) {
 	feed, err := h.service.GetPublicDiscoverFeed(c.Request.Context())
 	if err != nil {

@@ -48,14 +48,36 @@ class BusinessIdentityScreen extends StatefulWidget {
 }
 
 class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
-  // Kategori bisnis kanonik (backend keys). Selector, bukan teks bebas — nilai
-  // ini menggerakkan seeding/discovery, jadi harus valid.
+  // Kategori bisnis kanonik (backend keys). Selaras dengan
+  // docs/kategori-bisnis-taxonomy.md & internal/tenant/category.go. Selain daftar
+  // ini, tenant boleh mengetik kategori sendiri ("Lainnya"). model = booking|fnb.
   static const _categories = [
-    (value: 'gaming_hub', label: 'Gaming / PS'),
-    (value: 'sport_center', label: 'Olahraga / Lapangan'),
-    (value: 'creative_space', label: 'Studio Kreatif'),
-    (value: 'social_space', label: 'Ruang Sosial'),
+    (value: 'gaming_hub', label: 'Gaming & Rental', model: 'booking'),
+    (value: 'sport_center', label: 'Olahraga & Lapangan', model: 'booking'),
+    (value: 'creative_space', label: 'Studio Kreatif', model: 'booking'),
+    (value: 'social_space', label: 'Ruang Sosial', model: 'booking'),
+    (value: 'cafe', label: 'Cafe & Coffee Shop', model: 'fnb'),
+    (value: 'restaurant', label: 'Restoran', model: 'fnb'),
+    (value: 'rumah_makan', label: 'Rumah Makan / Warung', model: 'fnb'),
+    (value: 'fast_food', label: 'Cepat Saji', model: 'fnb'),
+    (value: 'bakery', label: 'Bakery & Dessert', model: 'fnb'),
+    (value: 'kedai_minuman', label: 'Kedai Minuman / Boba', model: 'fnb'),
   ];
+
+  // Aktif saat tenant memilih "Lainnya" (kategori custom di luar kanonik).
+  bool _customCategory = false;
+  final _customCat = TextEditingController();
+
+  /// Normalisasi kategori custom → key stabil (samakan dgn backend
+  /// NormalizeCustomCategory): lowercase, non-alnum → "_", rapikan, potong 50.
+  static String _normalizeCustomCategory(String raw) {
+    var s = raw.trim().toLowerCase();
+    if (s.isEmpty) return '';
+    s = s.replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    s = s.replaceAll(RegExp(r'^_+|_+$'), '');
+    if (s.length > 50) s = s.substring(0, 50).replaceAll(RegExp(r'_+$'), '');
+    return s;
+  }
 
   Map<String, dynamic>? _profile;
   bool _loading = true;
@@ -121,7 +143,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   void dispose() {
     for (final c in [
       _name, _slogan, _tagline, _about, _whatsapp, _address, _instagram, _tiktok,
-      _featureInput, _cta,
+      _featureInput, _cta, _customCat,
     ]) {
       c.dispose();
     }
@@ -150,6 +172,12 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       setState(() {
         _profile = p;
         _category = s('business_category');
+        // Kategori tersimpan di luar kanonik → mode custom, isi field teksnya.
+        final known = _categories.map((e) => e.value).toSet();
+        if (_category.isNotEmpty && !known.contains(_category)) {
+          _customCategory = true;
+          _customCat.text = _category;
+        }
         _openTime = s('open_time');
         _closeTime = s('close_time');
         _timezone = s('timezone');
@@ -262,10 +290,16 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       BkToast.error(context, 'Nama bisnis wajib diisi');
       return;
     }
+    // Kategori efektif: custom (dinormalisasi) atau kanonik terpilih.
+    final effectiveCategory = _customCategory ? _normalizeCustomCategory(_customCat.text) : _category.trim();
+    if (effectiveCategory.isEmpty) {
+      BkToast.error(context, _customCategory ? 'Ketik nama kategori bisnismu' : 'Pilih kategori bisnis');
+      return;
+    }
     setState(() => _saving = true);
     // Merge field yang diedit ke objek profil (field lain dipertahankan).
     profile['name'] = _name.text.trim();
-    profile['business_category'] = _category.trim();
+    profile['business_category'] = effectiveCategory;
     profile['slogan'] = _slogan.text.trim();
     profile['tagline'] = _tagline.text.trim();
     profile['about_us'] = _about.text.trim();
@@ -569,7 +603,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     // (label, sudah terisi?, anchor id untuk scroll) — hanya field WAJIB.
     final items = <(String, bool, String)>[
       ('Nama bisnis', _name.text.trim().isNotEmpty, 'name'),
-      ('Kategori', _category.trim().isNotEmpty, 'category'),
+      ('Kategori', _customCategory ? _customCat.text.trim().isNotEmpty : _category.trim().isNotEmpty, 'category'),
       ('Tagline', _tagline.text.trim().isNotEmpty, 'tagline'),
       ('Slogan', _slogan.text.trim().isNotEmpty, 'slogan'),
       ('Tentang', _about.text.trim().isNotEmpty, 'about_us'),
@@ -733,14 +767,60 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
   }
 
+  Widget _categoryChip({required String label, required bool selected, required VoidCallback onTap, IconData? leading}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? BK.accent : BK.card,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: selected ? BK.accent : BK.line),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (selected) ...[
+            const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+            const SizedBox(width: 5),
+          ] else if (leading != null) ...[
+            Icon(leading, size: 14, color: BK.ink3),
+            const SizedBox(width: 5),
+          ],
+          Text(label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : BK.ink2,
+              )),
+        ]),
+      ),
+    );
+  }
+
+  Widget _categoryGroup(String title, String model) {
+    final opts = _categories.where((e) => e.model == model).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .4, color: BK.ink3)),
+      ),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final o in opts)
+          _categoryChip(
+            label: o.label,
+            selected: !_customCategory && _category == o.value,
+            onTap: () => setState(() {
+              _customCategory = false;
+              _category = o.value;
+              _dirty = true;
+            }),
+          ),
+      ]),
+      const SizedBox(height: 12),
+    ]);
+  }
+
   Widget _categorySelector() {
-    // Opsi = kanonik + nilai saat ini bila di luar daftar (mempertahankan legacy).
-    final known = _categories.map((e) => e.value).toSet();
-    final options = [
-      ..._categories,
-      if (_category.isNotEmpty && !known.contains(_category))
-        (value: _category, label: _category),
-    ];
     return Padding(
       key: _anchorKey('category'),
       padding: const EdgeInsets.only(bottom: 12),
@@ -750,37 +830,40 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           const SizedBox(width: 8),
           _badgeChip(_Badge.wajib),
         ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final o in options)
-            GestureDetector(
-              onTap: () => setState(() {
-                _category = o.value;
-                _dirty = true;
-              }),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(
-                  color: _category == o.value ? BK.accent : BK.card,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: _category == o.value ? BK.accent : BK.line),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (_category == o.value) ...[
-                    const Icon(Icons.check_rounded, size: 14, color: Colors.white),
-                    const SizedBox(width: 5),
-                  ],
-                  Text(o.label,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: _category == o.value ? Colors.white : BK.ink2,
-                      )),
-                ]),
-              ),
+        const SizedBox(height: 10),
+        _categoryGroup('BOOKING', 'booking'),
+        _categoryGroup('MAKAN / F&B', 'fnb'),
+        // Opsi kategori custom.
+        _categoryChip(
+          label: 'Lainnya…',
+          selected: _customCategory,
+          leading: Icons.add_rounded,
+          onTap: () => setState(() {
+            _customCategory = true;
+            _dirty = true;
+          }),
+        ),
+        if (_customCategory) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _customCat,
+            onChanged: (_) => setState(() => _dirty = true),
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              hintText: 'mis. Nasi Padang, Seblak, Barbershop…',
+              isDense: true,
+              filled: true,
+              fillColor: BK.card,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
             ),
-        ]),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 5, left: 2),
+            child: Text('Dipakai sebagai kategori bisnismu di halaman jelajah.',
+                style: TextStyle(fontSize: 11, color: BK.ink3)),
+          ),
+        ],
       ]),
     );
   }
@@ -983,6 +1066,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       _cta.clear();
       _features.clear();
       _category = '';
+      _customCategory = false;
+      _customCat.clear();
       _openTime = '';
       _closeTime = '';
       for (final c in _sec.values) {

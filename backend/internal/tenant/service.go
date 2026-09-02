@@ -1782,6 +1782,9 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 	slug := strings.ToLower(req.TenantSlug)
 	bootstrapMode := normalizeTenantBootstrapMode(req.BootstrapMode)
 	appMode := NormalizeAppMode(req.AppMode)
+	// Normalisasi kategori: kanonik tak berubah, custom ("Nasi Padang") → key
+	// stabil ("nasi_padang"), konsisten lintas web/mobile. Lihat category.go.
+	req.BusinessCategory = NormalizeCustomCategory(req.BusinessCategory)
 	timezone, err := normalizeTenantTimezone(req.Timezone)
 	if err != nil {
 		return nil, err
@@ -1863,9 +1866,25 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 		displayType = prettifyLabel(req.BusinessCategory)
 	}
 	defaultColor := "#3b82f6"
-	defaultTagline := fmt.Sprintf("Booking online yang lebih rapi untuk %s", req.TenantName)
-	defaultSlogan := fmt.Sprintf("Mulai jalankan %s dengan setup yang lebih ringan dan operasional yang lebih tertata", strings.ToLower(displayType))
-	defaultAbout := fmt.Sprintf("%s memakai Bookinaja untuk merapikan booking, jadwal, pembayaran, dan pengalaman customer sejak hari pertama.", req.TenantName)
+	// Copy dasar mengikuti model bisnis (app_mode): booking → "booking rapi",
+	// F&B (pos_only / kategori makan) → "jualan & pesanan rapi". Cegah tenant
+	// cafe dapat tagline booking. Lihat docs/kategori-bisnis-taxonomy.md.
+	// Kategori kanonik menentukan model bila dikenal (mis. booking_pos yang memilih
+	// kategori F&B eksplisit); selain itu jatuh ke app_mode.
+	isFnb := ModelForAppMode(req.AppMode) == CategoryModelFnb
+	if c, ok := LookupCategory(req.BusinessCategory); ok {
+		isFnb = c.Model == CategoryModelFnb
+	}
+	var defaultTagline, defaultSlogan, defaultAbout string
+	if isFnb {
+		defaultTagline = fmt.Sprintf("Pesan lebih cepat, kasir lebih rapi untuk %s", req.TenantName)
+		defaultSlogan = fmt.Sprintf("Mulai jalankan %s dengan menu digital, self-order, dan kasir yang lebih tertata", strings.ToLower(displayType))
+		defaultAbout = fmt.Sprintf("%s memakai Bookinaja untuk merapikan menu, pesanan di meja, pembayaran, dan pengalaman pelanggan sejak hari pertama.", req.TenantName)
+	} else {
+		defaultTagline = fmt.Sprintf("Booking online yang lebih rapi untuk %s", req.TenantName)
+		defaultSlogan = fmt.Sprintf("Mulai jalankan %s dengan setup yang lebih ringan dan operasional yang lebih tertata", strings.ToLower(displayType))
+		defaultAbout = fmt.Sprintf("%s memakai Bookinaja untuk merapikan booking, jadwal, pembayaran, dan pengalaman customer sejak hari pertama.", req.TenantName)
+	}
 	var defaultFeatures pq.StringArray
 
 	switch req.BusinessCategory {
@@ -1881,8 +1900,16 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 	case "social_space":
 		defaultColor = "#4f46e5"
 		defaultFeatures = pq.StringArray{"Reservasi ruangan lebih rapi", "Paket durasi lebih fleksibel", "Customer repeat lebih mudah", "Landing bisnis siap dipakai"}
+	case "cafe", "restaurant", "rumah_makan", "fast_food", "bakery", "kedai_minuman":
+		defaultColor = "#f5730a"
+		defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Self-order di meja (QR)", "Pesanan langsung ke kasir", "Pembayaran lebih tertata"}
 	default:
-		defaultFeatures = pq.StringArray{"Booking lebih rapi", "Dashboard operasional siap pakai", "Pembayaran lebih terstruktur", "Customer management lebih jelas"}
+		if isFnb {
+			defaultColor = "#f5730a"
+			defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Kasir lebih cepat", "Pesanan lebih rapi", "Pembayaran lebih tertata"}
+		} else {
+			defaultFeatures = pq.StringArray{"Booking lebih rapi", "Dashboard operasional siap pakai", "Pembayaran lebih terstruktur", "Customer management lebih jelas"}
+		}
 	}
 
 	tenant := Tenant{
@@ -3205,7 +3232,14 @@ func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, publi
 // GetDineInDiscoverFeed mengembalikan tenant yang opt-in dine-in, diurut jarak
 // bila koordinat customer diberikan.
 func (s *Service) GetDineInDiscoverFeed(ctx context.Context, lat, lng *float64, limit int) ([]DineInFeedItem, error) {
-	return s.repo.DineInDiscoverFeed(ctx, lat, lng, limit)
+	items, err := s.repo.DineInDiscoverFeed(ctx, lat, lng, limit)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i].CategoryLabel = CategoryLabel(items[i].BusinessCategory)
+	}
+	return items, nil
 }
 
 func (s *Service) GetProfile(ctx context.Context, id uuid.UUID) (*Tenant, error) {

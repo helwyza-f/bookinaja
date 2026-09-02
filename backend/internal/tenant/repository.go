@@ -1838,9 +1838,10 @@ func (r *Repository) DineInDiscoverFeed(ctx context.Context, lat, lng *float64, 
 	items := []DineInFeedItem{}
 	const cols = `
 			t.id, t.name, t.slug,
-			COALESCE(t.logo_url, '')   AS logo_url,
-			COALESCE(t.banner_url, '') AS banner_url,
-			COALESCE(t.address, '')    AS address,
+			COALESCE(t.logo_url, '')          AS logo_url,
+			COALESCE(t.banner_url, '')        AS banner_url,
+			COALESCE(t.address, '')           AS address,
+			COALESCE(t.business_category, '') AS business_category,
 			t.latitude, t.longitude`
 	const whereClause = `
 		WHERE COALESCE(t.fnb_published, false) = true

@@ -701,14 +701,17 @@ type Tenant struct {
 // DineInFeedItem adalah kartu tenant di feed "Makan di tempat" (self-order tanpa
 // scan). Hanya tenant yang opt-in (fnb_published) & bisa jual (bukan booking_only).
 type DineInFeedItem struct {
-	ID        uuid.UUID `db:"id" json:"id"`
-	Name      string    `db:"name" json:"name"`
-	Slug      string    `db:"slug" json:"slug"`
-	LogoURL   string    `db:"logo_url" json:"logo_url"`
-	BannerURL string    `db:"banner_url" json:"banner_url"`
-	Address   string    `db:"address" json:"address"`
-	Latitude  *float64  `db:"latitude" json:"latitude,omitempty"`
-	Longitude *float64  `db:"longitude" json:"longitude,omitempty"`
+	ID               uuid.UUID `db:"id" json:"id"`
+	Name             string    `db:"name" json:"name"`
+	Slug             string    `db:"slug" json:"slug"`
+	LogoURL          string    `db:"logo_url" json:"logo_url"`
+	BannerURL        string    `db:"banner_url" json:"banner_url"`
+	Address          string    `db:"address" json:"address"`
+	BusinessCategory string    `db:"business_category" json:"business_category"`
+	// CategoryLabel = label tampilan kategori (kanonik atau prettify custom).
+	CategoryLabel string   `db:"-" json:"category_label"`
+	Latitude      *float64 `db:"latitude" json:"latitude,omitempty"`
+	Longitude     *float64 `db:"longitude" json:"longitude,omitempty"`
 	// DistanceKm terisi bila customer mengirim koordinat; -1 bila tak dihitung.
 	DistanceKm float64 `db:"distance_km" json:"distance_km"`
 }

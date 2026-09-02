@@ -36,6 +36,8 @@ class DineInTenant {
   final String slug;
   final String logoUrl;
   final String address;
+  final String businessCategory; // key kanonik / custom
+  final String categoryLabel; // label tampilan (dari server)
   final double distanceKm; // -1 bila jarak tak dihitung
 
   const DineInTenant({
@@ -44,6 +46,8 @@ class DineInTenant {
     this.slug = '',
     this.logoUrl = '',
     this.address = '',
+    this.businessCategory = '',
+    this.categoryLabel = '',
     this.distanceKm = -1,
   });
 
@@ -55,6 +59,8 @@ class DineInTenant {
       slug: '${j['slug'] ?? ''}',
       logoUrl: '${j['logo_url'] ?? ''}',
       address: '${j['address'] ?? ''}',
+      businessCategory: '${j['business_category'] ?? ''}',
+      categoryLabel: '${j['category_label'] ?? ''}',
       distanceKm: num2(j['distance_km']),
     );
   }
