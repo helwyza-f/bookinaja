@@ -22,6 +22,8 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   bool _loading = true;
   String? _error;
   List<TenantTable> _tables = const [];
+  bool _fnbPublished = false;
+  bool _togglingPublish = false;
 
   @override
   void initState() {
@@ -36,9 +38,16 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     });
     try {
       final tables = await _repo.list();
+      bool published = _fnbPublished;
+      try {
+        published = await _repo.getFnbPublished();
+      } catch (_) {
+        // best-effort — jangan gagalkan seluruh layar bila status tak terbaca.
+      }
       if (!mounted) return;
       setState(() {
         _tables = tables;
+        _fnbPublished = published;
         _loading = false;
       });
     } catch (e) {
@@ -117,6 +126,21 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     }
   }
 
+  Future<void> _togglePublish(bool value) async {
+    setState(() => _togglingPublish = true);
+    try {
+      final result = await _repo.setFnbPublished(value);
+      if (!mounted) return;
+      setState(() => _fnbPublished = result);
+      BkToast.success(context,
+          result ? 'Tayang di "Makan di tempat"' : 'Disembunyikan dari "Makan di tempat"');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal memperbarui status', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _togglingPublish = false);
+    }
+  }
+
   Future<bool> _confirm(String title, String body) async {
     final res = await showDialog<bool>(
       context: context,
@@ -178,9 +202,34 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Tambah meja'),
       ),
-      body: _buildBody(),
+      body: Column(
+        children: [
+          if (!_loading && _error == null) _publishBanner(),
+          Expanded(child: _buildBody()),
+        ],
+      ),
     );
   }
+
+  Widget _publishBanner() => Container(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: BK.line),
+        ),
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _fnbPublished,
+          onChanged: _togglingPublish ? null : _togglePublish,
+          activeThumbColor: BK.accent,
+          title: const Text('Tampilkan di "Makan di tempat"',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+          subtitle: const Text('Muncul di feed customer untuk pesan tanpa scan QR.',
+              style: TextStyle(fontSize: 12, color: BK.ink3)),
+        ),
+      );
 
   Widget _buildBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());

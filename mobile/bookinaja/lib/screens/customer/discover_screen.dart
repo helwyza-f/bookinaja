@@ -8,6 +8,7 @@ import '../../state/discovery_controller.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
 import 'tenant_profile_screen.dart';
+import 'dinein_discover_screen.dart';
 import '../../ui/mascot.dart';
 
 /// Layar Discover: cari, filter kategori & pilih tenant. Ketuk kartu → profil.
@@ -116,6 +117,41 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   fillColor: BK.card,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
                   enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const DineInDiscoverScreen()),
+                ),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: BK.accentSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: BK.accent.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    children: const [
+                      Icon(Icons.restaurant_menu, color: BK.accent),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Makan di tempat',
+                                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink)),
+                            Text('Pesan F&B langsung dari meja',
+                                style: TextStyle(fontSize: 12, color: BK.ink3)),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right, color: BK.accent),
+                    ],
+                  ),
                 ),
               ),
             ),

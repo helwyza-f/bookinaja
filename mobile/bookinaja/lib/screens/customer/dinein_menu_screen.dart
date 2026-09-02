@@ -10,12 +10,26 @@ import '../../utils/cdn_image.dart';
 import 'customer_auth_screen.dart';
 import 'customer_order_detail_screen.dart';
 
-/// Pesan di Meja (self-order dine-in). Dibuka dari deep link QR meja
-/// `bookinaja://table/<qr_token>`. Alur: resolve token → menu tenant → keranjang
-/// → kirim (wajib login) → detail order.
+/// Pesan di Meja (self-order dine-in). Dua entry:
+///  - QR meja `bookinaja://table/<qr_token>` → resolve token → meja terikat.
+///  - Browse "Makan di tempat" (tanpa scan) → [DineInMenuScreen.forTenant]; saat
+///    kirim, customer memilih "di tempat (pilih meja)" atau "bawa pulang".
+/// Alur: menu tenant → keranjang → kirim (wajib login) → detail order.
 class DineInMenuScreen extends StatefulWidget {
-  const DineInMenuScreen({super.key, required this.qrToken});
-  final String qrToken;
+  const DineInMenuScreen({super.key, this.qrToken, this.tenantId, this.tenantName})
+      : assert(qrToken != null || tenantId != null,
+            'Butuh qrToken (scan) atau tenantId (discovery)');
+
+  /// Entry via scan QR meja.
+  final String? qrToken;
+
+  /// Entry via discovery (tanpa scan) — tenant sudah diketahui, meja belum.
+  final String? tenantId;
+  final String? tenantName;
+
+  /// Entry dari feed "Makan di tempat" (tanpa scan).
+  const DineInMenuScreen.forTenant({Key? key, required String tenantId, String? tenantName})
+      : this(key: key, tenantId: tenantId, tenantName: tenantName);
 
   @override
   State<DineInMenuScreen> createState() => _DineInMenuScreenState();
@@ -26,10 +40,16 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
 
   bool _loading = true;
   String? _error;
-  ResolvedTable? _table;
+  String _tenantId = '';
+  String _tenantName = '';
+  String? _tableId; // null = belum/tak ada meja (discovery)
+  String _tableLabel = '';
+  bool _takeaway = false; // dipilih customer di alur discovery
   List<FnbItem> _menu = const [];
   final Map<String, int> _cart = {}; // fnbItemId → qty
   bool _submitting = false;
+
+  bool get _fromScan => widget.qrToken != null;
 
   @override
   void initState() {
@@ -43,14 +63,22 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       _error = null;
     });
     try {
-      final table = await _repo.resolveTable(widget.qrToken);
-      if (!table.allowsDineIn) {
-        throw Exception('Tenant ini tidak menerima pesanan di meja.');
+      if (_fromScan) {
+        final table = await _repo.resolveTable(widget.qrToken!);
+        if (!table.allowsDineIn) {
+          throw Exception('Tenant ini tidak menerima pesanan di meja.');
+        }
+        _tenantId = table.tenantId;
+        _tenantName = table.tenantName;
+        _tableId = table.tableId;
+        _tableLabel = table.tableLabel;
+      } else {
+        _tenantId = widget.tenantId!;
+        _tenantName = widget.tenantName ?? '';
       }
-      final menu = await _repo.menu(table.tenantId);
+      final menu = await _repo.menu(_tenantId);
       if (!mounted) return;
       setState(() {
-        _table = table;
         _menu = menu.where((m) => m.isAvailable).toList();
         _loading = false;
       });
@@ -83,8 +111,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   Future<void> _submit() async {
-    final table = _table;
-    if (table == null || _cart.isEmpty) return;
+    if (_cart.isEmpty) return;
 
     final auth = context.read<AuthController>();
     if (!auth.isCustomer) {
@@ -99,11 +126,17 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       }
     }
 
+    // Alur discovery (tanpa scan) & belum menentukan meja/takeaway → tanya dulu.
+    if (!_fromScan && _tableId == null && !_takeaway) {
+      final decided = await _chooseDineInMode();
+      if (!decided || !mounted) return;
+    }
+
     setState(() => _submitting = true);
     try {
       final orderId = await _repo.createOrder(
-        tenantId: table.tenantId,
-        tableId: table.tableId,
+        tenantId: _tenantId,
+        tableId: _tableId ?? '',
         items: Map<String, int>.from(_cart),
       );
       if (!mounted) return;
@@ -120,6 +153,107 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     }
   }
 
+  /// Tanya "di tempat (pilih meja)" atau "bawa pulang". Return true bila sudah
+  /// menentukan (set _tableId atau _takeaway), false bila dibatalkan.
+  Future<bool> _chooseDineInMode() async {
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Pesan untuk?',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BK.ink)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.table_restaurant_outlined, color: BK.accent),
+              title: const Text('Makan di tempat'),
+              subtitle: const Text('Pilih meja kamu'),
+              onTap: () => Navigator.pop(ctx, 'dinein'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.takeout_dining_outlined, color: BK.accent),
+              title: const Text('Bawa pulang'),
+              subtitle: const Text('Tanpa meja'),
+              onTap: () => Navigator.pop(ctx, 'takeaway'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (mode == 'takeaway') {
+      setState(() => _takeaway = true);
+      return true;
+    }
+    if (mode == 'dinein') {
+      return _pickTable();
+    }
+    return false;
+  }
+
+  /// Pilih meja dari daftar meja aktif tenant. Return true bila terpilih.
+  Future<bool> _pickTable() async {
+    List<PublicTable> tables;
+    try {
+      tables = await _repo.tables(_tenantId);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal memuat meja', subtitle: '$e');
+      return false;
+    }
+    if (!mounted) return false;
+    if (tables.isEmpty) {
+      BkToast.error(context, 'Tenant belum menyiapkan meja',
+          subtitle: 'Coba pilih "Bawa pulang".');
+      return false;
+    }
+    final picked = await showModalBottomSheet<PublicTable>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Pilih meja',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: BK.ink)),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final t in tables)
+                    ListTile(
+                      leading: const Icon(Icons.chair_alt_outlined, color: BK.accent),
+                      title: Text(t.label),
+                      onTap: () => Navigator.pop(ctx, t),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return false;
+    setState(() {
+      _tableId = picked.id;
+      _tableLabel = picked.label;
+    });
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -133,12 +267,15 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              _table?.tenantName.isNotEmpty == true ? _table!.tenantName : 'Pesan di Meja',
+              _tenantName.isNotEmpty ? _tenantName : 'Pesan di Meja',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
             ),
-            if (_table?.tableLabel.isNotEmpty == true)
-              Text('Meja ${_table!.tableLabel}',
-                  style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600)),
+            Text(
+              _tableLabel.isNotEmpty
+                  ? 'Meja $_tableLabel'
+                  : (_takeaway ? 'Bawa pulang' : 'Pilih saat kirim'),
+              style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600),
+            ),
           ],
         ),
       ),

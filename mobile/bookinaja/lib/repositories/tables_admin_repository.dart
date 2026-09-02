@@ -57,4 +57,18 @@ class TablesAdminRepository {
   Future<void> delete(String id) async {
     await _api.delete('/admin/tables/$id');
   }
+
+  /// Status opt-in "Makan di tempat" (fnb_published) dari profil tenant.
+  Future<bool> getFnbPublished() async {
+    final res = await _api.get('/admin/profile');
+    final map = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    return map['fnb_published'] == true;
+  }
+
+  /// POST /admin/tenant/fnb-publish → toggle tayang "Makan di tempat".
+  Future<bool> setFnbPublished(bool published) async {
+    final res = await _api.post('/admin/tenant/fnb-publish', body: {'published': published});
+    final map = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    return map['fnb_published'] == true;
+  }
 }

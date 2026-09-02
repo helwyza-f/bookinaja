@@ -29,6 +29,46 @@ class ResolvedTable {
       );
 }
 
+/// Kartu tenant di feed "Makan di tempat" (browse tanpa scan).
+class DineInTenant {
+  final String id;
+  final String name;
+  final String slug;
+  final String logoUrl;
+  final String address;
+  final double distanceKm; // -1 bila jarak tak dihitung
+
+  const DineInTenant({
+    required this.id,
+    this.name = '',
+    this.slug = '',
+    this.logoUrl = '',
+    this.address = '',
+    this.distanceKm = -1,
+  });
+
+  factory DineInTenant.fromJson(Map<String, dynamic> j) {
+    double num2(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? -1;
+    return DineInTenant(
+      id: '${j['id'] ?? ''}',
+      name: '${j['name'] ?? ''}',
+      slug: '${j['slug'] ?? ''}',
+      logoUrl: '${j['logo_url'] ?? ''}',
+      address: '${j['address'] ?? ''}',
+      distanceKm: num2(j['distance_km']),
+    );
+  }
+}
+
+/// Satu meja aktif untuk picker "di tempat" (tanpa qr_token).
+class PublicTable {
+  final String id;
+  final String label;
+  const PublicTable({required this.id, this.label = ''});
+  factory PublicTable.fromJson(Map<String, dynamic> j) =>
+      PublicTable(id: '${j['id'] ?? ''}', label: '${j['label'] ?? ''}');
+}
+
 /// Self-order dine-in (Pesan di Meja). Endpoint publik untuk resolve QR & menu,
 /// endpoint customer (login) untuk membuat order. Memakai [ApiClient] bersama
 /// yang sudah menyimpan token customer saat login.
@@ -40,6 +80,33 @@ class DineInRepository {
   Future<ResolvedTable> resolveTable(String qrToken) async {
     final res = await _api.get('/public/customer/tables/${Uri.encodeComponent(qrToken)}');
     return ResolvedTable.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  /// GET /public/discover/dinein → tenant yang tayang "Makan di tempat".
+  /// Kirim lat/lng bila ada untuk urut jarak.
+  Future<List<DineInTenant>> discover({double? lat, double? lng}) async {
+    final q = <String>[];
+    if (lat != null && lng != null) {
+      q.add('lat=$lat');
+      q.add('lng=$lng');
+    }
+    final suffix = q.isEmpty ? '' : '?${q.join('&')}';
+    final res = await _api.get('/public/discover/dinein$suffix');
+    final list = res is List ? res : const [];
+    return list
+        .whereType<Map>()
+        .map((e) => DineInTenant.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// GET /public/tenants/:id/tables → meja aktif tenant untuk picker "di tempat".
+  Future<List<PublicTable>> tables(String tenantId) async {
+    final res = await _api.get('/public/tenants/$tenantId/tables');
+    final list = res is List ? res : const [];
+    return list
+        .whereType<Map>()
+        .map((e) => PublicTable.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   /// GET /public/tenants/:id/menu → menu F&B tenant.
@@ -54,9 +121,10 @@ class DineInRepository {
 
   /// POST /customer/orders → buat order dine-in (wajib login). `items` = map
   /// fnbItemId→qty. Mengembalikan id order untuk membuka detail.
+  /// `tableId` kosong = takeaway/bawa pulang (order dine-in tanpa meja).
   Future<String> createOrder({
     required String tenantId,
-    required String tableId,
+    String tableId = '',
     required Map<String, int> items,
     String notes = '',
   }) async {
