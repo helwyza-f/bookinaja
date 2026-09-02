@@ -77,20 +77,13 @@ class _View extends StatelessWidget {
       await c.load();
     }
 
-    // "Makan di tempat" (dine-in) = opt-in, hanya untuk tenant yang bisa jualan
-    // kasir. pos_only: aksinya menyatu di dalam kartu setup (satu kartu, tak
-    // redundan). booking_pos: kanal kedua terpisah dari publish booking.
-    final auth = context.watch<AuthController>();
-    final isHybrid = auth.bookingEnabled && auth.kasirEnabled; // booking_pos
-
+    // "Makan di tempat" (dine-in, opt-in) menyatu di dalam kartu hero _PublishCard
+    // (baik kasir-siap untuk pos_only maupun publish/siap-terbit booking_pos) —
+    // tak lagi kartu terpisah.
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         _PublishCard(progress: p, controller: c),
-        if (isHybrid) ...[
-          const SizedBox(height: 14),
-          _FnbPublishCard(controller: c),
-        ],
         if (required.isNotEmpty) ...[
           const SizedBox(height: 22),
           _sectionHeader('LANGKAH WAJIB', trailing: '$doneRequired/${required.length} selesai'),
@@ -255,6 +248,7 @@ class _PublishCard extends StatelessWidget {
             ),
           ),
         ]),
+        _makanInline(context),
       ]),
     );
   }
@@ -297,6 +291,7 @@ class _PublishCard extends StatelessWidget {
                 : const Text('Terbitkan bisnis', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           ),
         ),
+        _makanInline(context),
       ]),
     );
   }
@@ -368,9 +363,12 @@ class _PublishCard extends StatelessWidget {
     );
   }
 
-  /// Bagian opsional "Makan di tempat" di dalam kartu kasir-siap. Menyesuaikan
-  /// status kesiapan dine-in (controller.fnb*). Tanpa nag soal meja saat onboarding.
+  /// Bagian opsional "Makan di tempat" — menyatu di dalam kartu hero (kasir-siap
+  /// untuk pos_only, atau publish/siap-terbit untuk booking_pos). Menyesuaikan
+  /// status kesiapan dine-in (controller.fnb*). Hanya untuk tenant yang bisa
+  /// kasir (booking_only tak relevan). Tanpa nag soal meja saat onboarding.
   Widget _makanInline(BuildContext context) {
+    if (!context.read<AuthController>().kasirEnabled) return const SizedBox.shrink();
     final c = controller;
     const divider = Padding(
       padding: EdgeInsets.symmetric(vertical: 12),
@@ -516,135 +514,6 @@ class _PublishCard extends StatelessWidget {
   }
 }
 
-/// Kartu tayang "Makan di tempat" (dine-in) untuk tenant kasir/F&B. Tiga keadaan:
-/// tayang (hijau + toggle mati), siap tayang (tombol), belum siap (daftar syarat).
-class _FnbPublishCard extends StatelessWidget {
-  final OnboardingProgressController controller;
-  const _FnbPublishCard({required this.controller});
-
-  static const _makan = Color(0xFFF5730A);
-
-  String _blockingLabel(String code) => switch (code) {
-        'app_mode' => 'Mode aplikasi belum mendukung penjualan kasir',
-        'menu' => 'Belum ada menu F&B yang tersedia',
-        _ => code,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    if (!c.fnbLoaded) {
-      return _Surface(
-        color: BK.card,
-        border: BK.line,
-        child: const Row(children: [
-          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _makan)),
-          SizedBox(width: 12),
-          Text('Memeriksa Makan di tempat…', style: TextStyle(fontSize: 13, color: BK.ink2)),
-        ]),
-      );
-    }
-
-    if (c.fnbPublished) {
-      return _Surface(
-        gradient: const LinearGradient(colors: [_makan, Color(0xFFF59E4B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        child: Row(children: [
-          const _GlassBadge(icon: Icons.restaurant_rounded),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Tayang di Makan di tempat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
-              SizedBox(height: 3),
-              Text('Pelanggan bisa menemukan & memesan dari meja.', style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
-            ]),
-          ),
-          TextButton(
-            onPressed: c.busy ? null : () => _toggle(context, false),
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            child: const Text('Sembunyikan', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ]),
-      );
-    }
-
-    if (c.fnbReady) {
-      return _Surface(
-        gradient: const LinearGradient(colors: [_makan, Color(0xFFF59E4B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: const [
-            _GlassBadge(icon: Icons.restaurant_rounded),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Siap tayang di Makan di tempat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
-                SizedBox(height: 3),
-                Text('Tampilkan bisnismu ke pelanggan yang cari tempat makan terdekat.', style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: _makan,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: c.busy ? null : () => _toggle(context, true),
-              child: c.busy
-                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _makan))
-                  : const Text('Tayangkan Makan di tempat', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
-            ),
-          ),
-        ]),
-      );
-    }
-
-    // Belum siap: daftar syarat yang harus dilengkapi.
-    return _Surface(
-      color: BK.card,
-      border: BK.line,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            width: 40, height: 40,
-            decoration: BoxDecoration(color: _makan.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.restaurant_rounded, color: _makan, size: 20),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Makan di tempat', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
-              SizedBox(height: 2),
-              Text('Lengkapi dulu agar bisa tayang ke pelanggan.', style: TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        for (final code in c.fnbBlocking) ...[
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.radio_button_unchecked, size: 16, color: BK.ink3),
-            const SizedBox(width: 8),
-            Expanded(child: Text(_blockingLabel(code), style: const TextStyle(fontSize: 13, color: BK.ink2))),
-          ]),
-          const SizedBox(height: 6),
-        ],
-      ]),
-    );
-  }
-
-  Future<void> _toggle(BuildContext context, bool value) async {
-    final err = await controller.toggleFnbPublished(value);
-    if (!context.mounted) return;
-    if (err == null) {
-      BkToast.success(context, value ? 'Tayang di Makan di tempat' : 'Disembunyikan dari Makan di tempat');
-    } else {
-      BkToast.error(context, 'Belum bisa tayang', subtitle: err);
-    }
-  }
-}
 
 /// Wadah kartu hero dengan sudut membulat + bayangan lembut. Bisa solid
 /// (color+border) atau gradient.
