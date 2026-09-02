@@ -3157,6 +3157,17 @@ func (s *Service) SetTenantPublished(ctx context.Context, tenantID uuid.UUID, pu
 	return s.repo.SetTenantPublished(ctx, tenantID, published)
 }
 
+// SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in).
+func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {
+	return s.repo.SetFnbPublished(ctx, tenantID, published)
+}
+
+// GetDineInDiscoverFeed mengembalikan tenant yang opt-in dine-in, diurut jarak
+// bila koordinat customer diberikan.
+func (s *Service) GetDineInDiscoverFeed(ctx context.Context, lat, lng *float64, limit int) ([]DineInFeedItem, error) {
+	return s.repo.DineInDiscoverFeed(ctx, lat, lng, limit)
+}
+
 func (s *Service) GetProfile(ctx context.Context, id uuid.UUID) (*Tenant, error) {
 	tenant, err := s.repo.GetByID(ctx, id)
 	if err != nil || tenant == nil {

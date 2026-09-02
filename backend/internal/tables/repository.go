@@ -112,6 +112,31 @@ func (r *Repository) Delete(ctx context.Context, tenantID, id uuid.UUID) error {
 	return err
 }
 
+// ListActivePublic mengembalikan meja aktif tenant (id + label saja) untuk picker
+// customer di alur "di tempat" tanpa scan. Tanpa qr_token.
+func (r *Repository) ListActivePublic(ctx context.Context, tenantID uuid.UUID) ([]PublicTable, error) {
+	items := []PublicTable{}
+	err := r.db.SelectContext(ctx, &items, `
+		SELECT id, label FROM tenant_tables
+		WHERE tenant_id = $1 AND is_active = TRUE
+		ORDER BY created_at ASC`, tenantID)
+	return items, err
+}
+
+// TenantAllowsDineIn memastikan tenant opt-in "Makan di tempat" (fnb_published)
+// & bisa jual (app_mode ≠ booking_only). Guard alur takeaway (order tanpa meja).
+func (r *Repository) TenantAllowsDineIn(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		SELECT COALESCE(fnb_published, false) = true
+		   AND COALESCE(booking_form_config->>'app_mode', '') <> 'booking_only'
+		FROM tenants WHERE id = $1 LIMIT 1`, tenantID)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	return ok, err
+}
+
 // ResolveToken memetakan qr_token aktif → konteks tenant + meja untuk customer.
 // Meja nonaktif atau token tak dikenal → tidak ditemukan.
 func (r *Repository) ResolveToken(ctx context.Context, token string) (*ResolvedTable, error) {

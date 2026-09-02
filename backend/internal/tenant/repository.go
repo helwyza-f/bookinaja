@@ -1790,6 +1790,69 @@ func (r *Repository) SetTenantPublished(ctx context.Context, tenantID uuid.UUID,
 	return nil
 }
 
+// SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in),
+// terpisah dari is_published (booking). Bust cache feed publik.
+func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {
+	if _, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET fnb_published = $2, updated_at = NOW() WHERE id = $1`,
+		tenantID, published,
+	); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.rdb.Del(ctx, "discover:dinein:feed:v1")
+	}
+	return nil
+}
+
+// DineInDiscoverFeed mengembalikan tenant yang opt-in dine-in (fnb_published) &
+// bisa jual (app_mode ≠ booking_only). Bila lat/lng dikirim, urut berdasarkan
+// jarak (haversine, km) dan isi distance_km; jika tidak, urut nama & distance -1.
+func (r *Repository) DineInDiscoverFeed(ctx context.Context, lat, lng *float64, limit int) ([]DineInFeedItem, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	items := []DineInFeedItem{}
+	const cols = `
+			t.id, t.name, t.slug,
+			COALESCE(t.logo_url, '')   AS logo_url,
+			COALESCE(t.banner_url, '') AS banner_url,
+			COALESCE(t.address, '')    AS address,
+			t.latitude, t.longitude`
+	const whereClause = `
+		WHERE COALESCE(t.fnb_published, false) = true
+		  AND COALESCE(t.booking_form_config->>'app_mode', '') <> 'booking_only'`
+
+	if lat != nil && lng != nil {
+		// Haversine (km), radius bumi 6371. Tenant tanpa koordinat → distance -1
+		// untuk struct, tapi diurut paling akhir (NULLS LAST pada ekspresi mentah).
+		const dist = `6371 * 2 * ASIN(SQRT(
+			POWER(SIN(RADIANS(t.latitude - $1) / 2), 2) +
+			COS(RADIANS($1)) * COS(RADIANS(t.latitude)) *
+			POWER(SIN(RADIANS(t.longitude - $2) / 2), 2)
+		))`
+		query := `SELECT ` + cols + `,
+			COALESCE(` + dist + `, -1) AS distance_km
+			FROM tenants t` + whereClause + `
+			ORDER BY (` + dist + `) ASC NULLS LAST, t.name ASC
+			LIMIT $3`
+		if err := r.db.SelectContext(ctx, &items, query, *lat, *lng, limit); err != nil {
+			return nil, err
+		}
+		return items, nil
+	}
+
+	query := `SELECT ` + cols + `,
+		-1::float8 AS distance_km
+		FROM tenants t` + whereClause + `
+		ORDER BY t.name ASC
+		LIMIT $1`
+	if err := r.db.SelectContext(ctx, &items, query, limit); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID uuid.UUID) (*tenantOnboardingSnapshot, error) {
 	var snapshot tenantOnboardingSnapshot
 	err := r.db.GetContext(ctx, &snapshot, `

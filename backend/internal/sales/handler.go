@@ -36,10 +36,15 @@ func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
 		return
 	}
-	tableID, err := uuid.Parse(strings.TrimSpace(req.TableID))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
-		return
+	// table_id opsional: kosong = takeaway/bawa pulang (order dine-in tanpa meja).
+	var tableID *uuid.UUID
+	if raw := strings.TrimSpace(req.TableID); raw != "" {
+		parsed, perr := uuid.Parse(raw)
+		if perr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
+			return
+		}
+		tableID = &parsed
 	}
 	order, err := h.service.CreateDineInOrder(c.Request.Context(), tenantID, customerID, tableID, req.Items, req.Notes)
 	if err != nil {

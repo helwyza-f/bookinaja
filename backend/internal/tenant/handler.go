@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -845,6 +846,51 @@ func (h *Handler) UnpublishTenant(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Bisnis disembunyikan dari customer", "is_published": false})
+}
+
+// SetFnbPublished mengubah opt-in "Makan di tempat" (dine-in discovery). Body:
+// {"published": true|false}. Terpisah dari publish/unpublish booking.
+func (h *Handler) SetFnbPublished(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+	var req struct {
+		Published bool `json:"published"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	if err := h.service.SetFnbPublished(c.Request.Context(), tID, req.Published); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui status Makan di tempat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"fnb_published": req.Published})
+}
+
+// DineInDiscoverFeed mengembalikan tenant yang tayang "Makan di tempat" untuk
+// customer. Query opsional lat & lng → urut jarak.
+func (h *Handler) DineInDiscoverFeed(c *gin.Context) {
+	var lat, lng *float64
+	if v, err := strconv.ParseFloat(strings.TrimSpace(c.Query("lat")), 64); err == nil {
+		lat = &v
+	}
+	if v, err := strconv.ParseFloat(strings.TrimSpace(c.Query("lng")), 64); err == nil {
+		lng = &v
+	}
+	feed, err := h.service.GetDineInDiscoverFeed(c.Request.Context(), lat, lng, 50)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, feed)
 }
 
 func (h *Handler) GetReceiptSettings(c *gin.Context) {

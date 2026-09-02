@@ -78,6 +78,24 @@ func (s *Service) Resolve(ctx context.Context, token string) (*ResolvedTable, er
 	return out, nil
 }
 
+// ListActivePublic mengembalikan meja aktif tenant untuk picker customer.
+func (s *Service) ListActivePublic(ctx context.Context, tenantID uuid.UUID) ([]PublicTable, error) {
+	return s.repo.ListActivePublic(ctx, tenantID)
+}
+
+// ValidateTenantForDineIn memastikan tenant menerima order dine-in tanpa meja
+// (takeaway/bawa pulang): opt-in fnb_published & bukan booking_only.
+func (s *Service) ValidateTenantForDineIn(ctx context.Context, tenantID uuid.UUID) error {
+	ok, err := s.repo.TenantAllowsDineIn(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("tenant ini tidak menerima pesanan di tempat")
+	}
+	return nil
+}
+
 // ValidateTable memastikan meja milik tenant & aktif, mengembalikan label untuk
 // snapshot order. Guard: tenant dgn app_mode "booking_only" mematikan penjualan →
 // order dine-in ditolak. Dipakai saat customer membuat order dine-in.

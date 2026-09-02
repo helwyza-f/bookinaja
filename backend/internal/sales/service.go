@@ -39,6 +39,8 @@ type Service struct {
 // SetTableValidator (opsional — dipakai hanya oleh alur dine-in).
 type TableValidator interface {
 	ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID) (string, error)
+	// ValidateTenantForDineIn mengizinkan order dine-in tanpa meja (takeaway).
+	ValidateTenantForDineIn(ctx context.Context, tenantID uuid.UUID) error
 }
 
 // SetTableValidator menyuntik validator meja (best-effort; boleh nil).
@@ -207,19 +209,29 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 // channel="dinein" + terikat meja, dan wajib punya customer (dari sesi login).
 // Guard meja-milik-tenant & app_mode divalidasi pemanggil (customer handler)
 // sebelum method ini; harga item selalu di-snapshot dari server.
-func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID, tableID uuid.UUID, items []MenuOrderItemInput, notes string) (*Order, error) {
+func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uuid.UUID, tableID *uuid.UUID, items []MenuOrderItemInput, notes string) (*Order, error) {
 	if len(items) == 0 {
 		return nil, errors.New("keranjang menu masih kosong")
 	}
 	if s.tables == nil {
 		return nil, errors.New("fitur pesan di meja belum aktif")
 	}
-	// Guard wajib: meja milik tenant yang sama, aktif, & app_mode mengizinkan jual.
-	tableLabel, err := s.tables.ValidateTable(ctx, tenantID, tableID)
-	if err != nil {
-		return nil, err
+	// Dua alur: (a) dengan meja (scan / pilih meja) → validasi meja milik tenant &
+	// aktif; (b) tanpa meja (takeaway/bawa pulang) → validasi tenant opt-in dine-in.
+	channel := "dinein"
+	tableLabel := ""
+	if tableID != nil {
+		lbl, err := s.tables.ValidateTable(ctx, tenantID, *tableID)
+		if err != nil {
+			return nil, err
+		}
+		tableLabel = lbl
+	} else {
+		if err := s.tables.ValidateTenantForDineIn(ctx, tenantID); err != nil {
+			return nil, err
+		}
+		channel = "takeaway"
 	}
-	tblID := tableID
 	custID := customerID
 	now := time.Now()
 	order := Order{
@@ -228,8 +240,8 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID, t
 		CustomerID:    &custID,
 		ResourceID:    nil,
 		OrderKind:     "menu",
-		Channel:       "dinein",
-		TableID:       &tblID,
+		Channel:       channel,
+		TableID:       tableID,
 		TableLabel:    tableLabel,
 		AccessToken:   uuid.New(),
 		OrderNumber:   generateOrderNumber(now),
@@ -271,11 +283,15 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID, t
 		}
 	}
 
-	s.recordEvent(ctx, tenantID, order.ID, "created", "Pesanan dine-in dibuat ("+tableLabel+")", 0, "")
-	// order.created → kartu muncul di POS lane admin (dgn nomor meja) & detail
-	// order customer auto-refresh, lewat channel realtime yang sudah ada.
+	desc := "Pesanan dibawa pulang dibuat"
+	if tableLabel != "" {
+		desc = "Pesanan dine-in dibuat (" + tableLabel + ")"
+	}
+	s.recordEvent(ctx, tenantID, order.ID, "created", desc, 0, "")
+	// order.created → kartu muncul di POS lane admin (dgn nomor meja / takeaway) &
+	// detail order customer auto-refresh, lewat channel realtime yang sudah ada.
 	s.notifyOrderChange(ctx, tenantID, order.ID, "order.created", map[string]any{
-		"flow":  "dinein",
+		"flow":  channel,
 		"table": tableLabel,
 	})
 	return s.GetByID(ctx, tenantID, order.ID)

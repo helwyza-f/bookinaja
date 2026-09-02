@@ -198,6 +198,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.GET("/tenant/onboarding-summary", cfg.TenantHandler.GetTenantOnboardingSummary)
 					ownerAdmin.POST("/tenant/publish", cfg.TenantHandler.PublishTenant)
 					ownerAdmin.POST("/tenant/unpublish", cfg.TenantHandler.UnpublishTenant)
+					ownerAdmin.POST("/tenant/fnb-publish", cfg.TenantHandler.SetFnbPublished)
 					ownerAdmin.PUT("/profile", cfg.TenantHandler.UpdateProfile)
 					ownerAdmin.GET("/page-builder", cfg.TenantHandler.GetPageBuilder)
 					ownerAdmin.PUT("/page-builder", cfg.TenantHandler.UpdatePageBuilder)

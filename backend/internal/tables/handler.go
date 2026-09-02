@@ -132,3 +132,19 @@ func (h *Handler) Resolve(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
+
+// PublicListTables mengembalikan meja aktif tenant untuk picker "di tempat" tanpa
+// scan. Tenant dari path :tenantId.
+func (h *Handler) PublicListTables(c *gin.Context) {
+	tID, err := uuid.Parse(c.Param("tenantId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tenant tidak valid"})
+		return
+	}
+	items, err := h.service.ListActivePublic(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, items)
+}

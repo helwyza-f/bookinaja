@@ -44,6 +44,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.POST("/devices/pair", cfg.SmartDeviceHandler.Pair)
 		public.GET("/customer/tables/:qr_token", cfg.TablesHandler.Resolve)
 		public.GET("/tenants/:tenantId/menu", cfg.FnbHandler.GetPublicMenu)
+		public.GET("/tenants/:tenantId/tables", cfg.TablesHandler.PublicListTables)
+		public.GET("/discover/dinein", cfg.TenantHandler.DineInDiscoverFeed)
 		public.POST("/customer/login", cfg.CustomerHandler.RequestOTP)
 		public.POST("/customer/login-email", cfg.CustomerHandler.CustomerLoginEmail)
 		public.POST("/customer/google/login", cfg.CustomerHandler.CustomerGoogleLogin)

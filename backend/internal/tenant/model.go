@@ -687,10 +687,30 @@ type Tenant struct {
 	// tujuan membuat seluruh scan gagal ("missing destination name is_published").
 	IsPublished bool `db:"is_published" json:"is_published"`
 
+	// Discoverability "Makan di tempat" (migration 000085). WAJIB dipetakan:
+	// GetByID memakai `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field
+	// tujuan menggagalkan seluruh scan.
+	FnbPublished bool `db:"fnb_published" json:"fnb_published"`
+
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	// WAJIB dipetakan sejak migrasi 000067 menambah kolomnya — `SELECT *` +
 	// sqlx mode aman: kolom tanpa field tujuan menggagalkan seluruh scan.
 	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
+}
+
+// DineInFeedItem adalah kartu tenant di feed "Makan di tempat" (self-order tanpa
+// scan). Hanya tenant yang opt-in (fnb_published) & bisa jual (bukan booking_only).
+type DineInFeedItem struct {
+	ID        uuid.UUID `db:"id" json:"id"`
+	Name      string    `db:"name" json:"name"`
+	Slug      string    `db:"slug" json:"slug"`
+	LogoURL   string    `db:"logo_url" json:"logo_url"`
+	BannerURL string    `db:"banner_url" json:"banner_url"`
+	Address   string    `db:"address" json:"address"`
+	Latitude  *float64  `db:"latitude" json:"latitude,omitempty"`
+	Longitude *float64  `db:"longitude" json:"longitude,omitempty"`
+	// DistanceKm terisi bila customer mengirim koordinat; -1 bila tak dihitung.
+	DistanceKm float64 `db:"distance_km" json:"distance_km"`
 }
 
 type PublicTenantProfile struct {

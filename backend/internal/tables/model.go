@@ -24,6 +24,13 @@ type UpsertTableReq struct {
 	IsActive *bool  `json:"is_active"`
 }
 
+// PublicTable adalah meja aktif untuk picker customer (alur "di tempat" tanpa
+// scan). Sengaja TANPA qr_token — token hanya untuk QR fisik, bukan dibagikan.
+type PublicTable struct {
+	ID    uuid.UUID `db:"id" json:"id"`
+	Label string    `db:"label" json:"label"`
+}
+
 // ResolvedTable adalah hasil resolve QR token untuk customer: konteks tenant +
 // nomor meja, tanpa membocorkan data internal lain.
 type ResolvedTable struct {
