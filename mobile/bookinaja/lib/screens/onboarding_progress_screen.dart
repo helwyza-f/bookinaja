@@ -77,16 +77,17 @@ class _View extends StatelessWidget {
       await c.load();
     }
 
-    // Tenant kasir/F&B (bisa jualan kasir) → tampilkan kartu tayang "Makan di
-    // tempat". booking_only tak memenuhi (backend menolak fnb-publish).
-    // Kesiapan dimuat ulang tiap load() (mis. balik dari tambah menu).
-    final fnbEligible = context.watch<AuthController>().kasirEnabled;
+    // "Makan di tempat" (dine-in) = opt-in, hanya untuk tenant yang bisa jualan
+    // kasir. pos_only: aksinya menyatu di dalam kartu setup (satu kartu, tak
+    // redundan). booking_pos: kanal kedua terpisah dari publish booking.
+    final auth = context.watch<AuthController>();
+    final isHybrid = auth.bookingEnabled && auth.kasirEnabled; // booking_pos
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         _PublishCard(progress: p, controller: c),
-        if (fnbEligible) ...[
+        if (isHybrid) ...[
           const SizedBox(height: 14),
           _FnbPublishCard(controller: c),
         ],
@@ -186,11 +187,10 @@ class _PublishCard extends StatelessWidget {
     final doneRequired = required.where((t) => t.completed).length;
     final totalRequired = required.length;
 
-    // Mode kasir-saja: tak ada halaman publik untuk "diterbitkan". Tampilkan
-    // kartu panduan setup saja (produk, bayar, identitas) — tanpa tombol
-    // terbit / status tayang.
+    // Mode kasir-saja: tak ada halaman publik untuk "diterbitkan". Satu kartu:
+    // status setup kasir + aksi opsional "Tayangkan ke Makan di tempat".
     final posOnly = !context.watch<AuthController>().bookingEnabled;
-    if (posOnly) return _setupCard(doneRequired, totalRequired);
+    if (posOnly) return _setupCard(context, doneRequired, totalRequired);
 
     if (progress.isPublished) return _publishedCard(context);
     if (progress.canPublish) return _readyCard(context);
@@ -321,47 +321,133 @@ class _PublishCard extends StatelessWidget {
     );
   }
 
-  /// Kartu panduan setup untuk mode kasir-saja — tanpa konsep "tayang".
-  Widget _setupCard(int done, int total) {
+  /// Kartu tunggal mode kasir-saja: status setup kasir (baseline) + aksi opsional
+  /// tayang "Makan di tempat" (menyatu, tak lagi dua kartu terpisah).
+  Widget _setupCard(BuildContext context, int done, int total) {
     final allDone = total > 0 && done >= total;
-    if (allDone) {
+    if (!allDone) {
       return _Surface(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF12B76A), Color(0xFF15C077)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        child: Row(children: const [
-          _GlassBadge(icon: Icons.check_rounded),
-          SizedBox(width: 12),
+        color: BK.card,
+        border: BK.line,
+        child: Row(children: [
+          _ProgressRing(done: done, total: total),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Setup selesai',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
-              SizedBox(height: 3),
-              Text('Kasir siap dipakai untuk transaksi. Bisa lengkapi detail lain kapan saja.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
+              const Text('Siapkan kasir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+              const SizedBox(height: 3),
+              Text('Lengkapi ${total - done} langkah: produk kasir dan metode pembayaran.',
+                  style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
             ]),
           ),
         ]),
       );
     }
+    // Setup beres → kasir siap. Aksi Makan di tempat menyatu sebagai opsional.
     return _Surface(
-      color: BK.card,
-      border: BK.line,
-      child: Row(children: [
-        _ProgressRing(done: done, total: total),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Siapkan kasir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
-            const SizedBox(height: 3),
-            Text('Lengkapi ${total - done} langkah: produk kasir dan metode pembayaran.',
-                style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
-          ]),
-        ),
+      gradient: const LinearGradient(
+        colors: [Color(0xFF12B76A), Color(0xFF15C077)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: const [
+          _GlassBadge(icon: Icons.check_rounded),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Kasir siap dipakai', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+              SizedBox(height: 3),
+              Text('Siap terima transaksi di kasir. Detail lain bisa dilengkapi kapan saja.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
+            ]),
+          ),
+        ]),
+        _makanInline(context),
       ]),
     );
+  }
+
+  /// Bagian opsional "Makan di tempat" di dalam kartu kasir-siap. Menyesuaikan
+  /// status kesiapan dine-in (controller.fnb*). Tanpa nag soal meja saat onboarding.
+  Widget _makanInline(BuildContext context) {
+    final c = controller;
+    const divider = Padding(
+      padding: EdgeInsets.symmetric(vertical: 12),
+      child: Divider(height: 1, thickness: 1, color: Color(0x33FFFFFF)),
+    );
+
+    Widget headline(String title, String subtitle, {Widget? trailing}) => Row(children: [
+          const Icon(Icons.restaurant_rounded, size: 18, color: Colors.white),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
+              const SizedBox(height: 1),
+              Text(subtitle, style: const TextStyle(fontSize: 11.5, color: Color(0xEAFFFFFF), height: 1.35)),
+            ]),
+          ),
+          ?trailing,
+        ]);
+
+    if (!c.fnbLoaded) {
+      return Column(children: [
+        divider,
+        headline('Makan di tempat', 'Memeriksa kesiapan…',
+            trailing: const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
+      ]);
+    }
+
+    if (c.fnbPublished) {
+      return Column(children: [
+        divider,
+        headline('Tayang di Makan di tempat', 'Pelanggan bisa menemukan & pesan dari app.',
+            trailing: TextButton(
+              onPressed: c.busy ? null : () => _toggleFnb(context, false),
+              style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              child: const Text('Sembunyikan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+            )),
+      ]);
+    }
+
+    if (c.fnbReady) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        divider,
+        headline('Makan di tempat', 'Opsional — tampil di app pelanggan untuk terima pesanan dine-in.'),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF15C077),
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+            ),
+            onPressed: c.busy ? null : () => _toggleFnb(context, true),
+            child: c.busy
+                ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF15C077)))
+                : const Text('Tayangkan ke Makan di tempat', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+          ),
+        ),
+      ]);
+    }
+
+    // Belum siap dine-in (mis. menu semua Habis). Cukup satu baris kalem.
+    return Column(children: [
+      divider,
+      headline('Makan di tempat', 'Tandai minimal 1 menu "Ready" untuk bisa tayang di app pelanggan.'),
+    ]);
+  }
+
+  Future<void> _toggleFnb(BuildContext context, bool value) async {
+    final err = await controller.toggleFnbPublished(value);
+    if (!context.mounted) return;
+    if (err == null) {
+      BkToast.success(context, value ? 'Tayang di Makan di tempat' : 'Disembunyikan dari Makan di tempat');
+    } else {
+      BkToast.error(context, 'Belum bisa tayang', subtitle: err);
+    }
   }
 
   Future<void> _publish(BuildContext context) async {
@@ -460,30 +546,23 @@ class _FnbPublishCard extends StatelessWidget {
     }
 
     if (c.fnbPublished) {
-      final takeawayOnly = c.fnbWarnings.contains('tables');
       return _Surface(
         gradient: const LinearGradient(colors: [_makan, Color(0xFFF59E4B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const _GlassBadge(icon: Icons.restaurant_rounded),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Tayang di Makan di tempat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
-                SizedBox(height: 3),
-                Text('Pelanggan bisa menemukan & memesan dari meja.', style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
-              ]),
-            ),
-            TextButton(
-              onPressed: c.busy ? null : () => _toggle(context, false),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text('Sembunyikan', style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
-          ]),
-          if (takeawayOnly) ...[
-            const SizedBox(height: 10),
-            _hintChip('Belum ada meja aktif — untuk sekarang pelanggan hanya bisa pesan bawa pulang. Tambah meja + QR di menu Meja.'),
-          ],
+        child: Row(children: [
+          const _GlassBadge(icon: Icons.restaurant_rounded),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Tayang di Makan di tempat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+              SizedBox(height: 3),
+              Text('Pelanggan bisa menemukan & memesan dari meja.', style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
+            ]),
+          ),
+          TextButton(
+            onPressed: c.busy ? null : () => _toggle(context, false),
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            child: const Text('Sembunyikan', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
         ]),
       );
     }
@@ -555,12 +634,6 @@ class _FnbPublishCard extends StatelessWidget {
       ]),
     );
   }
-
-  Widget _hintChip(String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
-        child: Text(text, style: const TextStyle(fontSize: 11.5, color: Colors.white, height: 1.35)),
-      );
 
   Future<void> _toggle(BuildContext context, bool value) async {
     final err = await controller.toggleFnbPublished(value);
