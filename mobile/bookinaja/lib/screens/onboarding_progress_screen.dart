@@ -79,10 +79,8 @@ class _View extends StatelessWidget {
 
     // Tenant kasir/F&B (bisa jualan kasir) → tampilkan kartu tayang "Makan di
     // tempat". booking_only tak memenuhi (backend menolak fnb-publish).
+    // Kesiapan dimuat ulang tiap load() (mis. balik dari tambah menu).
     final fnbEligible = context.watch<AuthController>().kasirEnabled;
-    if (fnbEligible && !c.fnbLoaded) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => c.loadFnbReadiness());
-    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -852,6 +850,9 @@ class OnboardingProgressController extends ChangeNotifier {
       state = AsyncValue.error(e.toString());
     }
     notifyListeners();
+    // Selalu segarkan kesiapan Makan di tempat bareng reload (mis. setelah user
+    // menambah menu). Fire-and-forget; card menunggu fnbLoaded.
+    loadFnbReadiness();
   }
 
   /// Muat kesiapan tayang dine-in (hanya relevan untuk tenant kasir/F&B).
