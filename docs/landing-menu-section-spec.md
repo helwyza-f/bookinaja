@@ -161,10 +161,17 @@ Endpoint `GET /public/tenants/:id/menu` **sudah ada** (`fnb.GetPublicMenu`).
 ## 6. Visibility & publish
 
 - Landing web pos_only **tayang saat `fnb_published = true`** (samakan dengan opt-in
-  "Makan di tempat" yang sudah ada). Bila belum, `slug.bookinaja.com` tetap resolve
-  tapi section menu menampilkan empty/placeholder (atau landing 404 khusus pos —
-  keputusan §8).
+  "Makan di tempat" yang sudah ada). Bila belum, `slug.bookinaja.com` **diblok**
+  dengan UI "halaman belum tayang" (setara gate `is_published` di landing booking) —
+  bukan placeholder (keputusan §8). Frontend `(public)/page.tsx` cek: kalau tenant
+  pos_only & `!fnb_published` → render blocked UI, jangan render section menu.
 - Tak perlu konsep publish baru; `fnb_published` (migrasi 085) sudah jadi gate.
+
+> **Backend (kecil, wajib Fase 1):** `app_mode` sudah tersedia di `/public/site`
+> (dalam `booking_form_config`), tapi **`fnb_published` belum** ada di
+> `PublicTenantProfile`. Tambahkan field `FnbPublished bool json:"fnb_published"`
+> ke struct + query `GetPublicProfileBySlug` agar frontend bisa nge-gate. Ini satu-
+> satunya perubahan backend Fase 1.
 
 ---
 
@@ -179,15 +186,18 @@ Endpoint `GET /public/tenants/:id/menu` **sudah ada** (`fnb.GetPublicMenu`).
 
 ---
 
-## 8. Keputusan terbuka
+## 8. Keputusan terkunci
 
-- **[?]** pos_only belum tayang (`fnb_published=false`): `slug.bookinaja.com`
-  tampil placeholder, atau 404/"belum tayang"? (booking pakai gate `is_published`
-  di frontend; pos perlu perlakuan setara.)
-- **[?]** Variant default menu: `grouped` (per kategori) vs `list` — mana yang jadi
-  default untuk cafe kecil (menu pendek) vs resto (menu panjang)?
-- **[?]** Hero CTA pos_only: "Lihat menu" (scroll ke section) — perlu label CTA
-  mode-aware di `booking_form_config.cta_button_label` (kini booking-flavored).
+- **[x] Belum tayang → 404/"belum tayang".** pos_only dengan `fnb_published=false`:
+  `slug.bookinaja.com` **diblok** (setara gate `is_published` landing booking),
+  tampilkan UI "halaman belum tayang" — bukan placeholder setengah jadi (hindari
+  ter-indeks. Lihat §6).
+- **[x] Default variant menu = `grouped`** (per kategori). Owner boleh ganti ke
+  `list`/`grid` di editor.
+- **[x] Hero CTA mode-aware.** Default `cta_button_label` per app_mode: booking →
+  "Cek jadwal & booking", pos_only → "Lihat menu" (scroll ke section `menu`).
+  booking_pos → "Cek jadwal & booking" (booking sbg aksi utama). Terapkan di
+  `normalizeBookingFormConfig`/default per mode + hero.
 - **[!]** `GetPublicMenu` bocor item Habis: untuk Fase 1 dipakai sengaja (badge),
   tapi bila Fase 2 order web, pastikan item Habis ditolak saat order (guard sudah
   ada di `CreateDineInOrder`).
@@ -203,7 +213,9 @@ Endpoint `GET /public/tenants/:id/menu` **sudah ada** (`fnb.GetPublicMenu`).
 | Renderer `case "menu"` + `menu-section`/`menu-item-card` | Sedang (UI baru) |
 | Fetch menu di `(public)/page.tsx` | Kecil (endpoint sudah ada) |
 | Editor: variants + content panel + preview data | Sedang (editor besar) |
-| Backend | **Nihil untuk Fase 1** (endpoint & gate sudah ada) |
+| Backend: `fnb_published` ke `/public/site` (gate) | Kecil (1 field + query) |
+| Backend lain (endpoint menu, order) | Nihil Fase 1 (sudah ada) |
 
-**Net-new sebenarnya (Fase 1): komponen render menu + integrasi editor.** Sisanya
-reuse. Keranjang/order web adalah Fase 2 yang terpisah.
+**Net-new sebenarnya (Fase 1): komponen render menu + integrasi editor + 1 field
+backend (`fnb_published` di /public/site).** Sisanya reuse. Keranjang/order web
+adalah Fase 2 yang terpisah.
