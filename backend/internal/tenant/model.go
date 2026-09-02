@@ -1028,6 +1028,8 @@ type TenantDirectoryItem struct {
 	Slug                    string         `db:"slug" json:"slug"`
 	BusinessCategory        string         `db:"business_category" json:"business_category"`
 	BusinessType            string         `db:"business_type" json:"business_type"`
+	Latitude                *float64       `db:"latitude" json:"latitude,omitempty"`
+	Longitude               *float64       `db:"longitude" json:"longitude,omitempty"`
 	Tagline                 string         `db:"tagline" json:"tagline"`
 	Slogan                  string         `db:"slogan" json:"slogan"`
 	AboutUs                 string         `db:"about_us" json:"about_us"`

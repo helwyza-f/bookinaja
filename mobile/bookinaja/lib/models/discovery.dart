@@ -15,6 +15,8 @@ class TenantDirectoryItem {
   final String topResourceName;
   final String promoLabel;
   final List<String> tags;
+  final double? latitude;
+  final double? longitude;
 
   const TenantDirectoryItem({
     required this.id,
@@ -32,6 +34,8 @@ class TenantDirectoryItem {
     this.topResourceName = '',
     this.promoLabel = '',
     this.tags = const [],
+    this.latitude,
+    this.longitude,
   });
 
   /// Gambar utama untuk kartu: featured → banner → logo.
@@ -62,6 +66,8 @@ class TenantDirectoryItem {
         topResourceName: '${j['top_resource_name'] ?? ''}',
         promoLabel: '${j['promo_label'] ?? ''}',
         tags: _strList(j['discovery_tags']),
+        latitude: (j['latitude'] as num?)?.toDouble(),
+        longitude: (j['longitude'] as num?)?.toDouble(),
       );
 }
 

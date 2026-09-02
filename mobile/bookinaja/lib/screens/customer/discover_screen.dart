@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
@@ -46,13 +47,38 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _makanCategory = '';
   String _makanQuery = '';
 
+  // Posisi device (best-effort) — dipakai urut-terdekat di kedua segmen.
+  Position? _pos;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = context.read<DiscoveryController>();
       if (c.state.data == null) c.load();
+      _ensurePosition();
     });
+  }
+
+  /// Ambil posisi sekali; segmen Booking diurut ulang saat tersedia.
+  Future<void> _ensurePosition() async {
+    if (_pos != null) return;
+    final p = await _myPosition();
+    if (!mounted || p == null) return;
+    setState(() => _pos = p);
+  }
+
+  /// Jarak Haversine (km) dari device ke tenant; null bila salah satu tak ada.
+  double? _distanceKm(double? lat, double? lng) {
+    final pos = _pos;
+    if (pos == null || lat == null || lng == null) return null;
+    const r = 6371.0;
+    double rad(double d) => d * math.pi / 180.0;
+    final dLat = rad(lat - pos.latitude);
+    final dLng = rad(lng - pos.longitude);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(rad(pos.latitude)) * math.cos(rad(lat)) * math.sin(dLng / 2) * math.sin(dLng / 2);
+    return r * 2 * math.asin(math.min(1.0, math.sqrt(a)));
   }
 
   // ---------- Booking meta (favorit + rating) ----------
@@ -123,7 +149,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     });
     try {
       final repo = context.read<DineInRepository>();
-      final pos = await _myPosition();
+      await _ensurePosition();
+      final pos = _pos;
       final list = await repo.discover(lat: pos?.latitude, lng: pos?.longitude);
       if (!mounted) return;
       setState(() {
@@ -308,7 +335,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       return t.tags.any((tag) => tag.toLowerCase().contains(_bookQuery));
                     }).toList();
               final categories = _distinct(filtered.map((t) => t.businessCategory));
-              final list = _bookCategory.isEmpty ? filtered : filtered.where((t) => t.businessCategory == _bookCategory).toList();
+              var list = _bookCategory.isEmpty ? filtered : filtered.where((t) => t.businessCategory == _bookCategory).toList();
+              // Urut terdekat bila posisi device tersedia (tenant tanpa koordinat
+              // ditaruh paling akhir). Tanpa posisi → urutan server (prioritas).
+              if (_pos != null) {
+                list = [...list]..sort((a, b) {
+                    final da = _distanceKm(a.latitude, a.longitude) ?? double.infinity;
+                    final db = _distanceKm(b.latitude, b.longitude) ?? double.infinity;
+                    return da.compareTo(db);
+                  });
+              }
               return Column(
                 children: [
                   _chipBar(categories, _bookCategory, _bookAccent, (v) => setState(() => _bookCategory = v)),
@@ -332,6 +368,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                   t,
                                   isFavorite: _favIds.contains(t.id),
                                   rating: _ratings[t.id],
+                                  distanceKm: _distanceKm(t.latitude, t.longitude),
                                   onToggleFav: () => _toggleFav(t.id),
                                 );
                               },
@@ -422,8 +459,9 @@ class _TenantCard extends StatelessWidget {
   final TenantDirectoryItem t;
   final bool isFavorite;
   final ({double average, int count})? rating;
+  final double? distanceKm;
   final VoidCallback onToggleFav;
-  const _TenantCard(this.t, {required this.isFavorite, required this.rating, required this.onToggleFav});
+  const _TenantCard(this.t, {required this.isFavorite, required this.rating, this.distanceKm, required this.onToggleFav});
 
   @override
   Widget build(BuildContext context) {
@@ -487,6 +525,11 @@ class _TenantCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
+                      if (distanceKm != null) ...[
+                        Text('${distanceKm!.toStringAsFixed(1)} km',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _bookAccent)),
+                        const Text(' · ', style: TextStyle(fontSize: 12, color: BK.ink3)),
+                      ],
                       Expanded(
                         child: Text(
                           [
