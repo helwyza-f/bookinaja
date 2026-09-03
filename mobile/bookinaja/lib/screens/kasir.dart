@@ -12,6 +12,7 @@ import '../models/cash.dart';
 import '../ui/receipt_actions.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
+import '../state/auth_controller.dart';
 import 'kasir_open_orders.dart';
 import 'pos_payment_sheet.dart';
 import 'cash_session_sheet.dart';
@@ -47,6 +48,7 @@ class _KasirScreenState extends State<KasirScreen> {
   /// sekali bila ada sesi kas basi (dibuka kemarin, belum ditutup).
   Future<void> _initCash() async {
     final cash = context.read<CashController>();
+    cash.bindTenant(context.read<AuthController>().workspace?.slug ?? '');
     await cash.ensureLoaded();
     if (!mounted) return;
     if (!_promptedStaleSession && cash.session?.stale == true) {

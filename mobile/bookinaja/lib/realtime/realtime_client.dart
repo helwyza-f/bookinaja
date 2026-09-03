@@ -16,6 +16,11 @@ class RealtimeClient {
   StreamSubscription? _subscription;
   String? _token;
   String? _tenantSlug;
+  // Kredensial (token + slug) yang MEMBANGUN socket aktif — dibaking ke URI saat
+  // connect. Bila konteks berubah (mis. ganti workspace) socket lama tak sah lagi
+  // untuk tenant baru, jadi harus dibangun ulang, bukan dipakai ulang.
+  String? _socketToken;
+  String? _socketSlug;
 
   final Map<String, Set<String>> _channelSources = <String, Set<String>>{};
   final Set<String> _desiredChannels = <String>{};
@@ -35,9 +40,35 @@ class RealtimeClient {
     // channel (lihat [_needsSlug]).
     if (_token == null || _token!.isEmpty) {
       close();
-    } else if (_desiredChannels.isNotEmpty) {
+      return;
+    }
+    // Ganti workspace / rotasi token: socket lama dibangun dgn slug/token lama
+    // (dibaking ke URI) sehingga tak sah untuk tenant baru — bangun ulang socket
+    // alih-alih memakainya ulang. Tanpa ini, subscribe channel tenant baru ditolak
+    // backend & indikator realtime tak pernah hijau sampai reconnect manual.
+    if (_channel != null && (_socketToken != _token || _socketSlug != _tenantSlug)) {
+      _log('context:rebuild', 'slug ${_socketSlug ?? "-"} → ${_tenantSlug ?? "-"}');
+      _dropSocket();
+    }
+    if (_desiredChannels.isNotEmpty) {
       _ensureConnected();
     }
+  }
+
+  /// Tutup socket aktif tanpa menandai "manually closed" — dipakai saat konteks
+  /// berubah dan kita akan langsung menyambung ulang dengan kredensial baru.
+  void _dropSocket() {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _subscription?.cancel();
+    _subscription = null;
+    _channel?.sink.close();
+    _channel = null;
+    _socketToken = null;
+    _socketSlug = null;
+    _connecting = false;
+    _reconnectAttempt = 0;
+    _activeChannels.clear();
   }
 
   // Slug wajib hanya bila ada channel tenant yang diinginkan. Channel customer
@@ -94,6 +125,8 @@ class RealtimeClient {
     _log('connect:start', uri.toString());
     final channel = WebSocketChannel.connect(uri);
     _channel = channel;
+    _socketToken = _token;
+    _socketSlug = _tenantSlug;
     _subscription?.cancel();
     _subscription = channel.stream.listen(
       _handleMessage,
@@ -129,6 +162,8 @@ class RealtimeClient {
     _subscription = null;
     _channel?.sink.close();
     _channel = null;
+    _socketToken = null;
+    _socketSlug = null;
     _connecting = false;
     _reconnectAttempt = 0;
     _manuallyClosed = false;
@@ -145,6 +180,8 @@ class RealtimeClient {
     _subscription = null;
     _channel?.sink.close();
     _channel = null;
+    _socketToken = null;
+    _socketSlug = null;
     _connecting = false;
     _reconnectAttempt = 0;
     _activeChannels.clear();
@@ -181,6 +218,8 @@ class RealtimeClient {
     _subscription?.cancel();
     _subscription = null;
     _channel = null;
+    _socketToken = null;
+    _socketSlug = null;
     _connecting = false;
     _activeChannels.clear();
     _log('disconnect', 'manual=$_manuallyClosed desired=${_desiredChannels.length}');

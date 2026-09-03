@@ -16,6 +16,20 @@ class CashController extends ChangeNotifier {
   CashSession? session; // shift terbuka; null = tak ada
   bool busy = false;
   String? error;
+  String? _boundSlug; // workspace yang setelan/sesinya sedang dimuat
+
+  /// Ikat ke workspace aktif. Bila berpindah workspace, buang state lama supaya
+  /// `ensureLoaded` menarik ulang setelan & sesi milik tenant baru — bukan sisa
+  /// tenant sebelumnya (CashController global sepanjang umur app).
+  void bindTenant(String slug) {
+    if (slug == _boundSlug) return;
+    _boundSlug = slug;
+    settings = const CashSettings();
+    settingsLoaded = false;
+    session = null;
+    error = null;
+    notifyListeners();
+  }
 
   bool get drawerEnabled => settings.drawerEnabled;
   bool get sessionEnabled => settings.sessionEnabled;

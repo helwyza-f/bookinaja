@@ -986,7 +986,9 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     _yesterday ??= _loadYesterday();
     _openOrders ??= _loadOpenOrders();
     // Setelan/sesi kas (opt-in) — supaya dashboard bisa mengingatkan bila fitur
-    // sesi kas aktif tapi belum ada shift dibuka hari ini.
+    // sesi kas aktif tapi belum ada shift dibuka hari ini. bindTenant membuang
+    // state kas milik workspace lama saat berpindah.
+    context.read<CashController>().bindTenant(context.read<AuthController>().workspace?.slug ?? '');
     context.read<CashController>().ensureLoaded();
 
     _realtimeSub ??= RealtimeBus.instance.events.listen((event) {
