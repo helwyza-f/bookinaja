@@ -56,6 +56,19 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(height: 9),
             _quickStrip(quick),
           ]);
+    // Pengingat sesi kas — kini juga di Home mode booking_pos (bukan hanya
+    // pos_only). Hanya relevan saat kasir + sesi kas aktif; muat setelan/sesi
+    // (opt-in) di post-frame agar tak memicu notify di tengah build.
+    final cash = context.watch<CashController>();
+    if (auth.kasirEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = context.read<CashController>();
+        c.bindTenant(auth.workspace?.slug ?? '');
+        c.ensureLoaded();
+      });
+    }
+    final needsShift = auth.kasirEnabled && cash.sessionEnabled && cash.session == null;
+    final shiftBlock = needsShift ? const _OpenShiftCard() : null;
     // Kartu setup — hanya owner (publish & setup = area owner).
     final setupBlock = auth.isOwner ? const _SetupStatusCard() : null;
     final listsBlock = _listsBlock(context, dash);
@@ -70,6 +83,7 @@ class DashboardScreen extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (quickBlock != null) ...[quickBlock, const SizedBox(height: 18)],
+                  if (shiftBlock != null) ...[shiftBlock, const SizedBox(height: 18)],
                   ?setupBlock,
                 ]),
               ),
@@ -79,6 +93,7 @@ class DashboardScreen extends StatelessWidget {
           )
         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (quickBlock != null) ...[quickBlock, const SizedBox(height: 18)],
+            if (shiftBlock != null) ...[shiftBlock, const SizedBox(height: 18)],
             ?setupBlock,
             listsBlock,
           ]);
