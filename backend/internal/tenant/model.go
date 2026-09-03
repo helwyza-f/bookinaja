@@ -1088,6 +1088,12 @@ type TenantDirectoryItem struct {
 	OpenTime                string         `db:"open_time" json:"open_time"`
 	CloseTime               string         `db:"close_time" json:"close_time"`
 	ResourceCount           int            `db:"resource_count" json:"resource_count"`
+	// Segmen Discover (feed gabungan): app_mode + flag jenis penawaran agar
+	// kartu bisa ditandai (Booking / Makan / keduanya) & dirutекан ke mode benar.
+	AppMode                 string         `db:"app_mode" json:"app_mode"`
+	FnbPublished            bool           `db:"fnb_published" json:"fnb_published"`
+	OffersBooking           bool           `db:"offers_booking" json:"offers_booking"`
+	OffersDinein            bool           `db:"offers_dinein" json:"offers_dinein"`
 	StartingPrice           float64        `db:"starting_price" json:"starting_price"`
 	TopResourceName         string         `db:"top_resource_name" json:"top_resource_name"`
 	TopResourceType         string         `db:"top_resource_type" json:"top_resource_type"`

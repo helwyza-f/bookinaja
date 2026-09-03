@@ -52,7 +52,9 @@ func (r *Repository) getUserCacheKey(id string) string {
 }
 
 func (r *Repository) getPublicTenantsCacheKey() string {
-	return "tenant:public:list"
+	// v2: feed gabungan booking+makan dengan flag app_mode/offers_* — bump agar
+	// cache lama (tanpa flag) tak dipakai setelah deploy.
+	return "tenant:public:list:v2"
 }
 
 func (r *Repository) getPublicDiscoverFeedCacheKey() string {
@@ -631,6 +633,22 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			COALESCE(discovery_stats.clicks_30d, 0) AS discovery_clicks_30d,
 			COALESCE(discovery_stats.ctr_30d, 0) AS discovery_ctr_30d,
 			COALESCE(resource_stats.resource_count, 0) AS resource_count,
+			COALESCE(NULLIF(tenants.booking_form_config->>'app_mode', ''), 'booking_pos') AS app_mode,
+			COALESCE(tenants.fnb_published, false) AS fnb_published,
+			(
+				COALESCE(tenants.is_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
+				AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
+				AND EXISTS (
+					SELECT 1 FROM resources r3
+					JOIN resource_items ri3 ON ri3.resource_id = r3.id
+					WHERE r3.tenant_id = tenants.id AND r3.status <> 'deleted'
+				)
+			) AS offers_booking,
+			(
+				COALESCE(tenants.fnb_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+			) AS offers_dinein,
 			COALESCE(price_stats.starting_price, 0) AS starting_price,
 			COALESCE(top_resource.name, '') AS top_resource_name,
 			COALESCE(top_resource.category, '') AS top_resource_type,
@@ -674,23 +692,25 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			WHERE status != 'deleted'
 			ORDER BY tenant_id, created_at DESC, name ASC
 		) top_resource ON top_resource.tenant_id = tenants.id
-		WHERE COALESCE(tenants.is_published, false) = true
-			-- Hanya tampilkan tenant yang benar-benar bisa dibooking: punya
-			-- minimal 1 resource (belum dihapus) dengan minimal 1 paket
-			-- (resource_items). Tanpa ini tenant "kosong" muncul di Jelajah
-			-- lalu gagal saat customer coba booking.
-			AND EXISTS (
-				SELECT 1 FROM resources r2
-				JOIN resource_items ri2 ON ri2.resource_id = r2.id
-				WHERE r2.tenant_id = tenants.id AND r2.status <> 'deleted'
+		-- Feed gabungan: tampilkan tenant yang memenuhi syarat BOOKING atau MAKAN.
+		WHERE (
+			-- (A) Bisnis booking: tayang, punya resource+paket, ada kontak, bukan pos_only.
+			(
+				COALESCE(tenants.is_published, false) = true
+				AND EXISTS (
+					SELECT 1 FROM resources r2
+					JOIN resource_items ri2 ON ri2.resource_id = r2.id
+					WHERE r2.tenant_id = tenants.id AND r2.status <> 'deleted'
+				)
+				AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
 			)
-			-- Kontak wajib: tanpa nomor WhatsApp, customer tak bisa
-			-- konfirmasi/bayar manual. Bagian dari kriteria "tenant lengkap".
-			AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
-			-- pos_only bukan bisnis booking: visibilitasnya diatur fnb_published
-			-- (feed Makan), bukan is_published. Eksklusi eksplisit agar tak bocor
-			-- ke Jelajah Booking walau punya resource nyasar.
-			AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
+			-- (B) Bisnis Makan: opt-in self-order (fnb_published) & bukan booking_only.
+			OR (
+				COALESCE(tenants.fnb_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+			)
+		)
 		ORDER BY tenants.discovery_priority DESC, tenants.created_at DESC, tenants.name ASC`)
 	if err != nil {
 		if isDiscoverySchemaError(err) {
@@ -743,6 +763,22 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			0::bigint AS discovery_clicks_30d,
 			0::numeric AS discovery_ctr_30d,
 			COALESCE(resource_stats.resource_count, 0) AS resource_count,
+			COALESCE(NULLIF(tenants.booking_form_config->>'app_mode', ''), 'booking_pos') AS app_mode,
+			COALESCE(tenants.fnb_published, false) AS fnb_published,
+			(
+				COALESCE(tenants.is_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
+				AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
+				AND EXISTS (
+					SELECT 1 FROM resources r3
+					JOIN resource_items ri3 ON ri3.resource_id = r3.id
+					WHERE r3.tenant_id = tenants.id AND r3.status <> 'deleted'
+				)
+			) AS offers_booking,
+			(
+				COALESCE(tenants.fnb_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+			) AS offers_dinein,
 			COALESCE(price_stats.starting_price, 0) AS starting_price,
 			COALESCE(top_resource.name, '') AS top_resource_name,
 			COALESCE(top_resource.category, '') AS top_resource_type,
@@ -768,21 +804,23 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			WHERE status != 'deleted'
 			ORDER BY tenant_id, created_at DESC, name ASC
 		) top_resource ON top_resource.tenant_id = tenants.id
-		WHERE COALESCE(tenants.is_published, false) = true
-			-- Hanya tampilkan tenant yang benar-benar bisa dibooking: punya
-			-- minimal 1 resource (belum dihapus) dengan minimal 1 paket
-			-- (resource_items). Tanpa ini tenant "kosong" muncul di Jelajah
-			-- lalu gagal saat customer coba booking.
-			AND EXISTS (
-				SELECT 1 FROM resources r2
-				JOIN resource_items ri2 ON ri2.resource_id = r2.id
-				WHERE r2.tenant_id = tenants.id AND r2.status <> 'deleted'
+		-- Feed gabungan (lihat query utama): booking ATAU makan.
+		WHERE (
+			(
+				COALESCE(tenants.is_published, false) = true
+				AND EXISTS (
+					SELECT 1 FROM resources r2
+					JOIN resource_items ri2 ON ri2.resource_id = r2.id
+					WHERE r2.tenant_id = tenants.id AND r2.status <> 'deleted'
+				)
+				AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
 			)
-			-- Kontak wajib: tanpa nomor WhatsApp, customer tak bisa
-			-- konfirmasi/bayar manual. Bagian dari kriteria "tenant lengkap".
-			AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
-			-- pos_only bukan bisnis booking (lihat query utama).
-			AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
+			OR (
+				COALESCE(tenants.fnb_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+			)
+		)
 		ORDER BY tenants.created_at DESC, tenants.name ASC`)
 	return items, err
 }

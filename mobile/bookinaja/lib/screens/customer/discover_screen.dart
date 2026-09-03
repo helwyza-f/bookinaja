@@ -27,6 +27,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   bool _metaLoaded = false;
   String _category = ''; // '' = semua
   String _query = '';
+  String _type = ''; // '' = semua | 'booking' | 'makan'
   Position? _pos;
 
   @override
@@ -115,9 +116,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Booking', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
+                  Text('Jelajah', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
                   SizedBox(height: 2),
-                  Text('Tempat & layanan siap kamu booking', style: TextStyle(fontSize: 13, color: BK.ink3)),
+                  Text('Booking & tempat makan di sekitarmu', style: TextStyle(fontSize: 13, color: BK.ink3)),
                 ],
               ),
             ),
@@ -161,8 +162,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           if (t.businessCategory.toLowerCase().contains(_query)) return true;
                           return t.tags.any((tag) => tag.toLowerCase().contains(_query));
                         }).toList();
-                  final categories = _categories(filtered);
-                  var list = _category.isEmpty ? filtered : filtered.where((t) => t.businessCategory == _category).toList();
+                  // Filter jenis (Semua/Booking/Makan) dulu, baru kategori.
+                  final byType = _type.isEmpty
+                      ? filtered
+                      : filtered.where((t) => _type == 'makan' ? t.offersDinein : t.offersBooking).toList();
+                  final categories = _categories(byType);
+                  var list = _category.isEmpty ? byType : byType.where((t) => t.businessCategory == _category).toList();
                   if (_pos != null) {
                     list = [...list]..sort((a, b) {
                         final da = _distanceKm(a.latitude, a.longitude) ?? double.infinity;
@@ -172,6 +177,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   }
                   return Column(
                     children: [
+                      _typeBar(),
                       if (categories.isNotEmpty) _categoryBar(categories),
                       Expanded(
                         child: list.isEmpty
@@ -244,6 +250,39 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: BK.line)),
         ),
       );
+
+  /// Filter jenis bisnis (Semua/Booking/Makan). Ganti jenis mereset kategori.
+  Widget _typeBar() => SizedBox(
+        height: 42,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            _typeChip('Semua', '', BK.accent),
+            _typeChip('Booking', 'booking', BK.accent),
+            _typeChip('Makan', 'makan', BK.makan),
+          ],
+        ),
+      );
+
+  Widget _typeChip(String label, String value, Color color) {
+    final active = _type == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: active,
+        onSelected: (_) => setState(() {
+          _type = value;
+          _category = ''; // kategori berbeda per jenis → reset
+        }),
+        labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? Colors.white : BK.ink2),
+        selectedColor: color,
+        backgroundColor: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: BK.line)),
+      ),
+    );
+  }
 }
 
 class _TenantCard extends StatelessWidget {
@@ -253,6 +292,24 @@ class _TenantCard extends StatelessWidget {
   final double? distanceKm;
   final VoidCallback onToggleFav;
   const _TenantCard(this.t, {required this.isFavorite, required this.rating, this.distanceKm, required this.onToggleFav});
+
+  /// Badge jenis bisnis di kartu: Booking / Makan / keduanya.
+  Widget _typeBadge() {
+    final (label, color) = t.isMakanOnly
+        ? ('Makan', BK.makan)
+        : t.isHybrid
+            ? ('Booking · Makan', BK.accent)
+            : ('Booking', BK.accent);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(t.isMakanOnly ? Icons.restaurant_rounded : Icons.event_available_rounded, size: 11, color: Colors.white),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -277,6 +334,7 @@ class _TenantCard extends StatelessWidget {
                         : _imgFallback(),
                   ),
                 ),
+                Positioned(top: 8, left: 8, child: _typeBadge()),
                 Positioned(
                   top: 8,
                   right: 8,

@@ -13,6 +13,7 @@ import '../../theme.dart';
 import '../../utils/cdn_image.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
+import 'dinein_menu_screen.dart';
 import '../../ui/mascot.dart';
 import 'review_widgets.dart';
 
@@ -248,6 +249,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (p.offersDinein) ...[
+                              const SizedBox(height: 16),
+                              _makanCta(p),
+                            ],
                             if (p.aboutUs.isNotEmpty) ...[
                               const SizedBox(height: 16),
                               _section(
@@ -287,6 +292,9 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                 ),
                               ),
                             ],
+                            // Section Resource hanya untuk bisnis booking; tenant
+                            // Makan-saja tak menampilkan katalog unit.
+                            if (p.offersBooking || p.resources.isNotEmpty) ...[
                             const SizedBox(height: 16),
                             _section(
                               key: _catalogKey,
@@ -333,6 +341,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                       ],
                                     ),
                             ),
+                            ],
                             const SizedBox(height: 16),
                             _section(
                               key: _locationKey,
@@ -598,6 +607,46 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       ),
     ].map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     return images.toSet().toList();
+  }
+
+  /// CTA "Pesan / Makan di tempat" untuk tenant F&B → buka menu self-order.
+  /// Dipakai warna sistem Makan (oranye) agar konsisten dgn segmen Makan.
+  Widget _makanCta(TenantProfile p) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => DineInMenuScreen.forTenant(tenantId: p.id, tenantName: p.name),
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: BK.makanSoft,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.makan.withValues(alpha: 0.35)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: BK.makan, borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.restaurant_menu_rounded, color: Colors.white, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.offersBooking ? 'Makan di tempat' : 'Pesan sekarang',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BK.ink)),
+              const SizedBox(height: 2),
+              const Text('Lihat menu & pesan sendiri dari meja / bawa pulang',
+                  style: TextStyle(fontSize: 12, color: BK.ink2, height: 1.3)),
+            ]),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: BK.makan),
+        ]),
+      ),
+    );
   }
 
   Widget _locationSection(TenantProfile p) {

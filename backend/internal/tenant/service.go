@@ -156,6 +156,11 @@ func (s *Service) GetPublicLandingData(ctx context.Context, slug string) (map[st
 	}
 	if tenant, ok := data["profile"].(*Tenant); ok && tenant != nil {
 		s.applyBuilderDefaults(tenant)
+		// Segmen Discover: paparkan app_mode & fnb_published di top-level agar
+		// profil universal (sisi customer) tahu mode bisnis → CTA yang tepat
+		// (booking / pesan makan / keduanya). Diturunkan, bukan kategori.
+		data["app_mode"] = NormalizeAppMode(AppModeFromBookingFormConfig(tenant.BookingFormConfig))
+		data["fnb_published"] = tenant.FnbPublished
 	}
 	return data, nil
 }

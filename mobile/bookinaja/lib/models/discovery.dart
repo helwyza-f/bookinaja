@@ -17,6 +17,11 @@ class TenantDirectoryItem {
   final List<String> tags;
   final double? latitude;
   final double? longitude;
+  // Segmen feed gabungan: mode bisnis + jenis penawaran (untuk badge & routing).
+  final String appMode; // booking_pos | booking_only | pos_only
+  final bool fnbPublished;
+  final bool offersBooking;
+  final bool offersDinein;
 
   const TenantDirectoryItem({
     required this.id,
@@ -36,7 +41,16 @@ class TenantDirectoryItem {
     this.tags = const [],
     this.latitude,
     this.longitude,
+    this.appMode = 'booking_pos',
+    this.fnbPublished = false,
+    this.offersBooking = false,
+    this.offersDinein = false,
   });
+
+  /// Hanya menawarkan Makan (tanpa booking) → kartu & profil fokus pesan.
+  bool get isMakanOnly => offersDinein && !offersBooking;
+  bool get isBookingOnly => offersBooking && !offersDinein;
+  bool get isHybrid => offersBooking && offersDinein;
 
   /// Gambar utama untuk kartu: featured → banner → logo.
   String get heroImage => featuredImageUrl.isNotEmpty
@@ -68,6 +82,10 @@ class TenantDirectoryItem {
         tags: _strList(j['discovery_tags']),
         latitude: (j['latitude'] as num?)?.toDouble(),
         longitude: (j['longitude'] as num?)?.toDouble(),
+        appMode: '${j['app_mode'] ?? 'booking_pos'}',
+        fnbPublished: j['fnb_published'] == true,
+        offersBooking: j['offers_booking'] == true,
+        offersDinein: j['offers_dinein'] == true,
       );
 }
 
@@ -90,6 +108,9 @@ class TenantProfile {
   final String closeTime;
   final List<String> gallery;
   final List<TenantResource> resources;
+  // Mode bisnis (dari /landing top-level) → CTA profil universal.
+  final String appMode; // booking_pos | booking_only | pos_only
+  final bool fnbPublished;
 
   const TenantProfile({
     required this.id,
@@ -109,7 +130,16 @@ class TenantProfile {
     this.closeTime = '',
     this.gallery = const [],
     this.resources = const [],
+    this.appMode = 'booking_pos',
+    this.fnbPublished = false,
   });
+
+  /// Menawarkan Makan (self-order dine-in): opt-in F&B & bukan booking_only.
+  bool get offersDinein => fnbPublished && appMode != 'booking_only';
+
+  /// Menawarkan booking: bukan pos_only & ada resource dengan paket bookable.
+  bool get offersBooking =>
+      appMode != 'pos_only' && resources.any((r) => r.bookablePackages.isNotEmpty);
 
   factory TenantProfile.fromLanding(Map<String, dynamic> j) {
     final p = (j['profile'] is Map)
@@ -140,6 +170,9 @@ class TenantProfile {
       closeTime: '${p['close_time'] ?? ''}',
       gallery: TenantDirectoryItem._strList(p['gallery']),
       resources: resources,
+      // app_mode & fnb_published dipaparkan di top-level respons /landing.
+      appMode: '${j['app_mode'] ?? p['booking_form_config']?['app_mode'] ?? 'booking_pos'}',
+      fnbPublished: (j['fnb_published'] ?? p['fnb_published']) == true,
     );
   }
 }
