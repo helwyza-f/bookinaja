@@ -34,13 +34,13 @@ class DineInReadiness {
   const DineInReadiness({this.ready = false, this.blocking = const [], this.warnings = const []});
 }
 
-/// Kelola meja (admin/owner). Endpoint `/admin/tables` (permission fnb.*).
+/// Kelola meja (admin/owner). Endpoint `/tables` (permission fnb.*).
 class TablesAdminRepository {
   TablesAdminRepository(this._api);
   final ApiClient _api;
 
   Future<List<TenantTable>> list() async {
-    final res = await _api.get('/admin/tables');
+    final res = await _api.get('/tables');
     final list = res is List ? res : const [];
     return list
         .whereType<Map>()
@@ -49,22 +49,22 @@ class TablesAdminRepository {
   }
 
   Future<TenantTable> create(String label) async {
-    final res = await _api.post('/admin/tables', body: {'label': label});
+    final res = await _api.post('/tables', body: {'label': label});
     return TenantTable.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
   Future<TenantTable> update(String id, {required String label, required bool isActive}) async {
-    final res = await _api.put('/admin/tables/$id', body: {'label': label, 'is_active': isActive});
+    final res = await _api.put('/tables/$id', body: {'label': label, 'is_active': isActive});
     return TenantTable.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
   Future<TenantTable> rotateToken(String id) async {
-    final res = await _api.post('/admin/tables/$id/rotate');
+    final res = await _api.post('/tables/$id/rotate');
     return TenantTable.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
   Future<void> delete(String id) async {
-    await _api.delete('/admin/tables/$id');
+    await _api.delete('/tables/$id');
   }
 
   /// Status opt-in "Makan di tempat" (fnb_published) dari profil tenant.
