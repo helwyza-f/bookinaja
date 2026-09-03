@@ -27,6 +27,22 @@ func NormalizeAppMode(value string) string {
 	}
 }
 
+// AppModeFromBookingFormConfig membaca app_mode dari blob booking_form_config
+// (JSONB). Fallback booking_pos bila kosong/tak valid. Dipakai untuk compose
+// blok commerce landing yang mode-aware tanpa query tambahan.
+func AppModeFromBookingFormConfig(raw []byte) string {
+	if len(raw) == 0 {
+		return AppModeBookingPos
+	}
+	var probe struct {
+		AppMode string `json:"app_mode"`
+	}
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return AppModeBookingPos
+	}
+	return NormalizeAppMode(probe.AppMode)
+}
+
 // appModeConfig adalah bentuk penuh konfigurasi mode yang ditulis ke
 // booking_form_config saat workspace dibuat.
 type appModeConfig struct {

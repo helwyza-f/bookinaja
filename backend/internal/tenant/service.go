@@ -182,7 +182,7 @@ func (s *Service) UpdatePageBuilder(ctx context.Context, actorUserID, id uuid.UU
 		return nil, errors.New("tenant tidak ditemukan")
 	}
 
-	page = NormalizeLandingPageConfig(page)
+	page = NormalizeLandingPageConfig(page, AppModeFromBookingFormConfig(tenant.BookingFormConfig))
 	theme = NormalizeLandingThemeConfig(theme, tenant.PrimaryColor)
 	form = NormalizeBookingFormConfig(form)
 
@@ -228,7 +228,8 @@ func (s *Service) applyBuilderDefaults(tenant *Tenant) {
 		return
 	}
 	if len(tenant.LandingPageConfig) == 0 || string(tenant.LandingPageConfig) == "{}" {
-		if payload, err := json.Marshal(DefaultLandingPageConfig()); err == nil {
+		mode := AppModeFromBookingFormConfig(tenant.BookingFormConfig)
+		if payload, err := json.Marshal(DefaultLandingPageConfigForMode(mode)); err == nil {
 			tenant.LandingPageConfig = JSONB(payload)
 		}
 	}
@@ -245,7 +246,8 @@ func (s *Service) applyBuilderDefaultsToPublicProfile(profile *PublicTenantProfi
 		return
 	}
 	if len(profile.LandingPageConfig) == 0 || string(profile.LandingPageConfig) == "{}" {
-		if payload, err := json.Marshal(DefaultLandingPageConfig()); err == nil {
+		mode := AppModeFromBookingFormConfig(profile.BookingFormConfig)
+		if payload, err := json.Marshal(DefaultLandingPageConfigForMode(mode)); err == nil {
 			profile.LandingPageConfig = JSONB(payload)
 		}
 	}
@@ -258,12 +260,16 @@ func (s *Service) applyBuilderDefaultsToPublicProfile(profile *PublicTenantProfi
 }
 
 func (s *Service) decodeLandingPageConfig(tenant *Tenant) LandingPageConfig {
-	config := DefaultLandingPageConfig()
+	appMode := AppModeBookingPos
+	if tenant != nil {
+		appMode = AppModeFromBookingFormConfig(tenant.BookingFormConfig)
+	}
+	config := DefaultLandingPageConfigForMode(appMode)
 	if tenant == nil || len(tenant.LandingPageConfig) == 0 {
 		return config
 	}
 	_ = json.Unmarshal(tenant.LandingPageConfig, &config)
-	return NormalizeLandingPageConfig(config)
+	return NormalizeLandingPageConfig(config, appMode)
 }
 
 func (s *Service) decodeLandingThemeConfig(tenant *Tenant) LandingThemeConfig {

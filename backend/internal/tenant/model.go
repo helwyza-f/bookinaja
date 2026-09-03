@@ -752,29 +752,63 @@ type PublicTenantProfile struct {
 	Timezone           string         `db:"timezone" json:"timezone"`
 }
 
-func DefaultLandingPageConfig() LandingPageConfig {
-	return LandingPageConfig{
-		Version: 1,
-		Sections: []LandingBuilderSection{
-			{ID: "hero", Type: "hero", Label: "Hero", Enabled: true, Variant: "immersive"},
-			{ID: "highlights", Type: "highlights", Label: "Keunggulan", Enabled: true, Variant: "pills"},
-			{ID: "catalog", Type: "catalog", Label: "Katalog", Enabled: true, Variant: "cards"},
-			{ID: "gallery", Type: "gallery", Label: "Galeri", Enabled: true, Variant: "bento"},
-			{ID: "testimonials", Type: "testimonials", Label: "Testimoni", Enabled: false, Variant: "cards", Props: map[string]interface{}{
-				"items": []map[string]interface{}{
-					{"name": "Customer pertama", "quote": "Pelayanan cepat dan proses booking mudah."},
-					{"name": "Customer kedua", "quote": "Tempatnya rapi dan cocok untuk booking ulang."},
-				},
-			}},
-			{ID: "faq", Type: "faq", Label: "FAQ", Enabled: false, Variant: "accordion", Props: map[string]interface{}{
-				"items": []map[string]interface{}{
-					{"question": "Bagaimana cara booking?", "answer": "Pilih resource, tentukan jadwal, lalu lanjutkan checkout."},
-					{"question": "Apakah bisa hubungi WhatsApp?", "answer": "Bisa. Tombol WhatsApp akan tampil jika nomor bisnis sudah diisi."},
-				},
-			}},
-			{ID: "about", Type: "about", Label: "Tentang Bisnis", Enabled: true, Variant: "split"},
-		},
+// catalogLandingSection & menuLandingSection = blok commerce landing. catalog
+// (resource/booking) vs menu (F&B). Dipilih per app_mode di
+// DefaultLandingPageConfigForMode. Lihat docs/landing-menu-section-spec.md.
+func catalogLandingSection() LandingBuilderSection {
+	return LandingBuilderSection{ID: "catalog", Type: "catalog", Label: "Katalog", Enabled: true, Variant: "cards"}
+}
+
+func menuLandingSection() LandingBuilderSection {
+	return LandingBuilderSection{ID: "menu", Type: "menu", Label: "Menu", Enabled: true, Variant: "grouped", Props: map[string]interface{}{
+		"title":            "Menu",
+		"description":      "Pilih menu favoritmu.",
+		"show_unavailable": true,
+		"show_prices":      true,
+		"order_hint":       "app",
+	}}
+}
+
+// DefaultLandingPageConfigForMode menyusun default landing sesuai app_mode: blok
+// commerce mengikuti model bisnis — booking_only → catalog, pos_only → menu,
+// booking_pos → keduanya. Selaras dgn frontend defaultPageBuilderConfig.
+func DefaultLandingPageConfigForMode(appMode string) LandingPageConfig {
+	var commerce []LandingBuilderSection
+	switch NormalizeAppMode(appMode) {
+	case AppModePosOnly:
+		commerce = []LandingBuilderSection{menuLandingSection()}
+	case AppModeBookingOnly:
+		commerce = []LandingBuilderSection{catalogLandingSection()}
+	default: // booking_pos
+		commerce = []LandingBuilderSection{catalogLandingSection(), menuLandingSection()}
 	}
+	sections := []LandingBuilderSection{
+		{ID: "hero", Type: "hero", Label: "Hero", Enabled: true, Variant: "immersive"},
+		{ID: "highlights", Type: "highlights", Label: "Keunggulan", Enabled: true, Variant: "pills"},
+	}
+	sections = append(sections, commerce...)
+	sections = append(sections,
+		LandingBuilderSection{ID: "gallery", Type: "gallery", Label: "Galeri", Enabled: true, Variant: "bento"},
+		LandingBuilderSection{ID: "testimonials", Type: "testimonials", Label: "Testimoni", Enabled: false, Variant: "cards", Props: map[string]interface{}{
+			"items": []map[string]interface{}{
+				{"name": "Customer pertama", "quote": "Pelayanan cepat dan proses booking mudah."},
+				{"name": "Customer kedua", "quote": "Tempatnya rapi dan cocok untuk booking ulang."},
+			},
+		}},
+		LandingBuilderSection{ID: "faq", Type: "faq", Label: "FAQ", Enabled: false, Variant: "accordion", Props: map[string]interface{}{
+			"items": []map[string]interface{}{
+				{"question": "Bagaimana cara booking?", "answer": "Pilih resource, tentukan jadwal, lalu lanjutkan checkout."},
+				{"question": "Apakah bisa hubungi WhatsApp?", "answer": "Bisa. Tombol WhatsApp akan tampil jika nomor bisnis sudah diisi."},
+			},
+		}},
+		LandingBuilderSection{ID: "about", Type: "about", Label: "Tentang Bisnis", Enabled: true, Variant: "split"},
+	)
+	return LandingPageConfig{Version: 1, Sections: sections}
+}
+
+// DefaultLandingPageConfig — superset (booking_pos) untuk pemanggil lama.
+func DefaultLandingPageConfig() LandingPageConfig {
+	return DefaultLandingPageConfigForMode(AppModeBookingPos)
 }
 
 func DefaultLandingThemeConfig(primary string) LandingThemeConfig {
@@ -908,8 +942,12 @@ func cloneLandingBuilderSection(section LandingBuilderSection) LandingBuilderSec
 	return cloned
 }
 
-func NormalizeLandingPageConfig(input LandingPageConfig) LandingPageConfig {
-	defaultConfig := DefaultLandingPageConfig()
+// NormalizeLandingPageConfig menormalkan config landing dengan default & filter
+// mode-aware (appMode dari booking_form_config). pos_only membuang blok catalog,
+// booking_only membuang blok menu — analog contact/booking_form yang dipensiunkan.
+func NormalizeLandingPageConfig(input LandingPageConfig, appMode string) LandingPageConfig {
+	mode := NormalizeAppMode(appMode)
+	defaultConfig := DefaultLandingPageConfigForMode(mode)
 	defaultSections := make([]LandingBuilderSection, 0, len(defaultConfig.Sections))
 	defaultsByID := make(map[string]LandingBuilderSection, len(defaultConfig.Sections))
 	for _, section := range defaultConfig.Sections {
@@ -937,6 +975,14 @@ func NormalizeLandingPageConfig(input LandingPageConfig) LandingPageConfig {
 		}
 		// Section yang sudah dipensiunkan dari landing tidak dipertahankan.
 		if section.Type == "contact" || section.Type == "booking_form" {
+			continue
+		}
+		// Blok commerce yang tak relevan dengan app_mode dibuang: pos_only tak
+		// butuh catalog, booking_only tak butuh menu.
+		if mode == AppModePosOnly && section.Type == "catalog" {
+			continue
+		}
+		if mode == AppModeBookingOnly && section.Type == "menu" {
 			continue
 		}
 		usedIDs[section.ID] = true
