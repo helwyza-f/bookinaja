@@ -6,6 +6,7 @@ import '../../models/app_notification.dart';
 import '../../repositories/notifications_repository.dart';
 import '../../state/notifications_controller.dart';
 import 'customer_booking_detail_screen.dart';
+import 'customer_order_detail_screen.dart';
 
 /// Inbox notifikasi in-app customer. Menampilkan riwayat notifikasi, menandai
 /// dibaca (satuan / semua), dan membuka booking terkait bila ada.
@@ -63,7 +64,13 @@ class _CustomerNotificationsScreenState extends State<CustomerNotificationsScree
         await _repo.markRead(n.id);
       } catch (_) {}
     }
-    if (n.bookingId.isNotEmpty && mounted) {
+    if (!mounted) return;
+    // Order-terkait → detail order customer; selain itu → detail booking.
+    if (n.orderId.isNotEmpty) {
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => CustomerOrderDetailScreen(orderId: n.orderId),
+      ));
+    } else if (n.bookingId.isNotEmpty) {
       Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => CustomerBookingDetailScreen(bookingId: n.bookingId),
       ));

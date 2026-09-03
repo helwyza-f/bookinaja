@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/responsive.dart';
+import '../widgets/fulfillment_stepper.dart';
 import '../ui/detail_kit.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
@@ -869,29 +870,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         const Text('Penyiapan pesanan',
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
         const SizedBox(height: 10),
-        Row(children: [
-          for (int i = 0; i < _fulfillSteps.length; i++) ...[
-            if (i > 0)
-              Expanded(child: Container(height: 2, color: i <= idx ? BK.accent : BK.line)),
-            Column(children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: i <= idx ? BK.accent : BK.card,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: i <= idx ? BK.accent : BK.line, width: 2),
-                ),
-                child: i < idx
-                    ? const Icon(Icons.check, size: 13, color: Colors.white)
-                    : (i == idx ? const Center(child: Icon(Icons.circle, size: 8, color: Colors.white)) : null),
-              ),
-              const SizedBox(height: 4),
-              Text(_fulfillSteps[i].$2,
-                  style: TextStyle(fontSize: 10.5, fontWeight: i == idx ? FontWeight.w800 : FontWeight.w500, color: i <= idx ? BK.ink : BK.ink3)),
-            ]),
-          ],
-        ]),
+        FulfillmentStepperRow(status: current, accent: BK.accent),
         const SizedBox(height: 12),
         if (next != null)
           SizedBox(

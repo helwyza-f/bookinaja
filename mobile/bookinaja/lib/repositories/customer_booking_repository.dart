@@ -69,6 +69,12 @@ class CustomerBookingRepository {
     return CustomerOrderDetail.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
+  /// POST /user/me/orders/:id/cancel → batalkan self-order sendiri (hanya selama
+  /// penyiapan masih "placed" & belum terbayar; guard di backend).
+  Future<void> cancelOrder(String id) async {
+    await _api.post('/user/me/orders/$id/cancel', body: const {});
+  }
+
   /// POST /user/me/orders/:id/manual-payment → ajukan pembayaran manual order
   /// (transfer/QRIS). Menghasilkan attempt menunggu verifikasi admin.
   Future<void> orderManualPayment(String id,

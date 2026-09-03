@@ -925,6 +925,48 @@ func (s *Service) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error
 	return nil
 }
 
+// CancelForCustomer membatalkan self-order milik customer dari aplikasi.
+// Guard: order milik customer ybs, self-order (dinein/takeaway), penyiapan masih
+// "placed" (dapur belum mulai) & belum terbayar. Setelah preparing tak bisa lagi
+// dibatalkan sendiri — customer harus bicara ke kasir.
+func (s *Service) CancelForCustomer(ctx context.Context, tenantID *uuid.UUID, orderID, customerID uuid.UUID) error {
+	var (
+		order *Order
+		err   error
+	)
+	if tenantID != nil && *tenantID != uuid.Nil {
+		order, err = s.repo.GetByCustomer(ctx, *tenantID, customerID, orderID)
+	} else {
+		order, err = s.repo.GetByCustomerGlobal(ctx, customerID, orderID)
+	}
+	if err != nil || order == nil {
+		return errors.New("sales order not found")
+	}
+	if order.Channel != "dinein" && order.Channel != "takeaway" {
+		return errors.New("hanya pesanan self-order yang bisa dibatalkan dari aplikasi")
+	}
+	if order.FulfillmentStatus != FulfillmentPlaced {
+		return errors.New("pesanan sudah mulai disiapkan — hubungi kasir untuk membatalkan")
+	}
+	if order.Status != "open" && order.Status != "pending_payment" {
+		return errors.New("hanya pesanan yang belum terbayar bisa dibatalkan")
+	}
+	if err := s.repo.Cancel(ctx, order.TenantID, orderID); err != nil {
+		return err
+	}
+	s.recordEvent(ctx, order.TenantID, orderID, "cancelled", "Pesanan dibatalkan customer", 0, "")
+	s.notifyOrderChange(ctx, order.TenantID, orderID, "order.cancelled", map[string]any{
+		"flow": order.Channel,
+	})
+	// Alert staff: customer membatalkan pesanannya (best-effort inbox + push).
+	if s.notifier != nil {
+		body := fmt.Sprintf("%s dibatalkan oleh customer.", order.OrderNumber)
+		data := map[string]string{"type": "order.cancelled", "order_id": orderID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), order.TenantID.String(), "", "Pesanan dibatalkan", body, data)
+	}
+	return nil
+}
+
 // Status penyiapan (fulfillment) self-order menu — terpisah dari status bayar.
 const (
 	FulfillmentPlaced    = "placed"    // Diterima (default saat order masuk)

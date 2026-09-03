@@ -7,6 +7,7 @@ import '../models/booking.dart';
 import '../screens/kasir_order_detail.dart';
 import '../screens/booking_detail.dart';
 import '../screens/customer/customer_booking_detail_screen.dart';
+import '../screens/customer/customer_order_detail_screen.dart';
 import '../screens/customer/dinein_menu_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/reset_password_screen.dart';
@@ -101,10 +102,16 @@ class DeepLinkService {
       return;
     }
 
-    // Detail order kasir.
+    // Detail order — sesi staff (punya workspace) → layar kasir; sesi customer
+    // → layar detail order customer. Sebelumnya selalu mendarat di layar kasir.
     final oi = segs.indexOf('order');
     if (oi >= 0 && oi + 1 < segs.length) {
-      nav.push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: segs[oi + 1])));
+      final id = segs[oi + 1];
+      if (_auth?.workspace != null) {
+        nav.push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: id)));
+      } else {
+        nav.push(MaterialPageRoute(builder: (_) => CustomerOrderDetailScreen(orderId: id)));
+      }
       return;
     }
 

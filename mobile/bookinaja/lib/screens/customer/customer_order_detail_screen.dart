@@ -13,6 +13,7 @@ import '../../realtime/realtime_channels.dart';
 import '../../realtime/realtime_client.dart';
 import '../../realtime/realtime_event.dart';
 import '../../repositories/customer_booking_repository.dart';
+import '../../widgets/fulfillment_stepper.dart';
 
 /// Detail order (F&B / direct sale) milik customer — paralel dengan booking
 /// detail: rincian item, total, status & riwayat pembayaran, plus ajukan
@@ -80,7 +81,15 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     try {
       final o = await context.read<CustomerBookingRepository>().orderDetail(widget.orderId);
       if (mounted) setState(() => _future = Future.value(o));
-    } catch (_) {}
+    } catch (_) {
+      // Gagal sinkron dari realtime → beri sinyal halus sekali; data lama tetap
+      // tampil, customer bisa tarik-untuk-refresh.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal memperbarui — tarik ke bawah untuk refresh'), duration: Duration(seconds: 2)),
+        );
+      }
+    }
   }
 
   @override
@@ -173,15 +182,9 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     return Pill.pend('Berjalan');
   }
 
-  static const _fulfillSteps = [
-    ('placed', 'Diterima'),
-    ('preparing', 'Disiapkan'),
-    ('ready', 'Siap'),
-  ];
-
   // Stepper penyiapan (read-only) — customer memantau progres dapur secara live.
   Widget _fulfillmentCard(CustomerOrderDetail o) {
-    final idx = _fulfillSteps.indexWhere((s) => s.$1 == o.fulfillmentStatus).clamp(0, 2);
+    final idx = FulfillmentStepperRow.indexOf(o.fulfillmentStatus);
     final headline = idx == 0
         ? 'Pesanan diterima'
         : idx == 1
@@ -190,41 +193,77 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     final sub = idx == 2
         ? 'Tunjukkan pesanan ini di kasir untuk pembayaran.'
         : 'Pantau progres pesananmu di sini.';
+    final placedAt = _hhmm(o.createdAt);
     return BKCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(idx == 2 ? Icons.check_circle_rounded : Icons.restaurant_rounded,
-              size: 18, color: idx == 2 ? BK.live : BK.accent),
+              size: 18, color: idx == 2 ? BK.live : BK.makan),
           const SizedBox(width: 8),
-          Text(headline, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+          Expanded(
+            child: Text(headline, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+          ),
+          if (placedAt.isNotEmpty)
+            Text('Diterima $placedAt', style: const TextStyle(fontSize: 11.5, color: BK.ink3, fontWeight: FontWeight.w600)),
         ]),
         const SizedBox(height: 12),
-        Row(children: [
-          for (int i = 0; i < _fulfillSteps.length; i++) ...[
-            if (i > 0) Expanded(child: Container(height: 2, color: i <= idx ? BK.accent : BK.line)),
-            Column(children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: i <= idx ? BK.accent : BK.card,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: i <= idx ? BK.accent : BK.line, width: 2),
-                ),
-                child: i < idx
-                    ? const Icon(Icons.check, size: 13, color: Colors.white)
-                    : (i == idx ? const Center(child: Icon(Icons.circle, size: 8, color: Colors.white)) : null),
-              ),
-              const SizedBox(height: 4),
-              Text(_fulfillSteps[i].$2,
-                  style: TextStyle(fontSize: 10.5, fontWeight: i == idx ? FontWeight.w800 : FontWeight.w500, color: i <= idx ? BK.ink : BK.ink3)),
-            ]),
-          ],
-        ]),
+        FulfillmentStepperRow(status: o.fulfillmentStatus, accent: BK.makan),
         const SizedBox(height: 10),
         Text(sub, style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4)),
+        if (o.canCustomerCancel) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _busy ? null : () => _cancelOrder(o),
+              style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero),
+              icon: const Icon(Icons.close_rounded, size: 16),
+              label: const Text('Batalkan pesanan', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ),
+          ),
+        ],
       ]),
     );
+  }
+
+  /// Ambil "HH:MM" dari ISO timestamp; kosong bila tak valid.
+  static String _hhmm(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return '';
+    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _cancelOrder(CustomerOrderDetail o) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan pesanan?'),
+        content: const Text('Pesanan akan dibatalkan. Ini hanya bisa dilakukan sebelum dapur mulai menyiapkan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tidak')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.crit),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<CustomerBookingRepository>().cancelOrder(widget.orderId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pesanan dibatalkan')));
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _itemsCard(CustomerOrderDetail o) => BKCard(
@@ -269,6 +308,22 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             _row('Total', 'Rp${rupiah(o.grandTotal)}', strong: true),
             if (o.paidAmount > 0) _row('Sudah dibayar', 'Rp${rupiah(o.paidAmount)}'),
             if (o.balanceDue > 0) _row('Sisa tagihan', 'Rp${rupiah(o.balanceDue)}', danger: true),
+            if (o.isSelfOrder && o.canPay) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: BK.makanSoft, borderRadius: BorderRadius.circular(10)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                  Icon(Icons.info_outline_rounded, size: 15, color: BK.makan),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Kamu bisa bayar online sekarang lewat tombol di bawah, atau langsung bayar di kasir. Pilih salah satu — jangan keduanya.',
+                        style: TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35)),
+                  ),
+                ]),
+              ),
+            ],
           ],
         ),
       );
@@ -326,7 +381,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   Widget _payBar(CustomerOrderDetail o) => SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
+          style: FilledButton.styleFrom(backgroundColor: o.isSelfOrder ? BK.makan : BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
           onPressed: _busy ? null : () => _payManual(o),
           icon: const Icon(Icons.payments_outlined, size: 18),
           label: Text('Bayar Rp${rupiah(o.balanceDue)}', style: const TextStyle(fontWeight: FontWeight.w800)),

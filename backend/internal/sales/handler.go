@@ -256,6 +256,26 @@ func (h *Handler) GetMyDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
+// CustomerCancelDineInOrder membatalkan self-order milik customer sendiri —
+// hanya selama penyiapan masih "placed" & belum terbayar (guard di service).
+func (h *Handler) CustomerCancelDineInOrder(c *gin.Context) {
+	customerID, ok := customerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "customer invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	if err := h.service.CancelForCustomer(c.Request.Context(), optionalTenantID(c), orderID, customerID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "cancelled"})
+}
+
 func (h *Handler) List(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {

@@ -63,6 +63,17 @@ class CustomerOrderDetail {
   bool get canPay =>
       !isSettled && !isCancelled && balanceDue > 0 && !hasPendingVerification && paymentStatus != 'awaiting_verification';
 
+  /// Customer boleh membatalkan self-order-nya sendiri hanya selama dapur belum
+  /// mulai (fulfillment masih "placed") & belum ada pembayaran. Guard final di
+  /// backend (POST /me/orders/:id/cancel).
+  bool get canCustomerCancel =>
+      isSelfOrder &&
+      !isCancelled &&
+      status != 'completed' &&
+      fulfillmentStatus == 'placed' &&
+      paidAmount <= 0 &&
+      !hasPendingVerification;
+
   List<PaymentAttempt> get pendingAttempts => attempts.where((a) => a.isPending).toList();
   List<PaymentAttempt> get historyAttempts {
     final list = attempts.where((a) => !a.isPending).toList();

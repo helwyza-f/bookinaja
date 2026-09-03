@@ -13,6 +13,11 @@ class BK {
   static const crit = Color(0xFFF04438);
   static const critSoft = Color(0xFFFDE5E3);
 
+  // Model "Makan" (F&B self-order) — oranye hangat, beda dari biru Booking.
+  // Dipakai konsisten di seluruh sub-flow Makan (discovery → menu → order).
+  static const makan = Color(0xFFF5730A);
+  static const makanSoft = Color(0xFFFDEEDD);
+
   static const bg = Color(0xFFEEF1F6);
   static const card = Color(0xFFFFFFFF);
   static const card2 = Color(0xFFF3F5F9);

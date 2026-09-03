@@ -9,9 +9,10 @@ import '../../repositories/dinein_repository.dart';
 import 'dinein_menu_screen.dart';
 
 /// Warna kode model Makan (F&B self-order) — oranye hangat, beda dari biru
-/// Booking. Dipakai konsisten sebagai sistem. Lihat docs/kategori-bisnis-taxonomy.md.
-const _makanAccent = Color(0xFFF5730A);
-const _makanSoft = Color(0xFFFDEEDD);
+/// Booking. Kini di theme (BK.makan) agar konsisten di seluruh sub-flow Makan.
+/// Lihat docs/kategori-bisnis-taxonomy.md.
+const _makanAccent = BK.makan;
+const _makanSoft = BK.makanSoft;
 
 /// Tab **Makan** — jelajah tenant kasir/F&B yang tayang "Makan di tempat"
 /// (self-order dine-in). Diurut terdekat via feed server. Tap tenant → menu.
@@ -38,7 +39,31 @@ class _MakanScreenState extends State<MakanScreen> {
   Future<Position?> _myPosition() async {
     try {
       var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied) {
+        // Pra-konteks: jelaskan kenapa butuh lokasi sebelum minta izin sistem,
+        // supaya customer paham & lebih jarang menolak.
+        if (mounted) {
+          final ok = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              icon: const Icon(Icons.near_me_rounded, color: _makanAccent),
+              title: const Text('Tampilkan tempat makan terdekat?'),
+              content: const Text(
+                  'Kami memakai lokasimu hanya untuk mengurutkan tempat makan dari yang paling dekat. Kamu tetap bisa menjelajah tanpa lokasi.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti saja')),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: _makanAccent),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Izinkan'),
+                ),
+              ],
+            ),
+          );
+          if (ok != true) return null;
+        }
+        perm = await Geolocator.requestPermission();
+      }
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return null;
       if (!await Geolocator.isLocationServiceEnabled()) return null;
       return await Geolocator.getLastKnownPosition() ??
@@ -223,7 +248,9 @@ class _MakanCard extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: t.logoUrl.isNotEmpty
-                  ? Image.network(cdnImage(t.logoUrl, width: 120), width: 56, height: 56, fit: BoxFit.cover, errorBuilder: (_, _, _) => _logoFallback())
+                  ? Image.network(cdnImage(t.logoUrl, width: 120), width: 56, height: 56, fit: BoxFit.cover,
+                      loadingBuilder: (_, child, p) => p == null ? child : _logoFallback(),
+                      errorBuilder: (_, _, _) => _logoFallback())
                   : _logoFallback(),
             ),
             const SizedBox(width: 12),

@@ -23,6 +23,9 @@ class AppNotification {
   /// booking_id yang tertaut (bila ada) untuk navigasi ke detail.
   String get bookingId => '${data['booking_id'] ?? ''}';
 
+  /// order_id yang tertaut (bila ada) — notif terkait self-order/penjualan.
+  String get orderId => '${data['order_id'] ?? ''}';
+
   factory AppNotification.fromJson(Map<String, dynamic> j) {
     DateTime? parse(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
     return AppNotification(

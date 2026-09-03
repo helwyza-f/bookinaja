@@ -110,6 +110,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			user.POST("/me/orders/:id/upload-proof", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
+			user.POST("/me/orders/:id/cancel", cfg.SalesHandler.CustomerCancelDineInOrder)
 			user.POST("/me/orders/:id/payment-checkout", cfg.SalesHandler.CustomerCheckoutPayment)
 			user.POST("/me/orders/:id/manual-payment", cfg.SalesHandler.CustomerSubmitManualPayment)
 			user.POST("/me/bookings/:id/extend", cfg.ReservationHandler.CustomerExtendSession)
