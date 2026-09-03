@@ -72,7 +72,7 @@ class _OperationsScreenState extends State<OperationsScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_posOnly ? 'Kasir' : 'POS',
+            Text(_posOnly ? 'Kasir' : (auth.hasPosActivity ? 'POS' : 'Operasi'),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
             const SizedBox(height: 2),
             const Text('Perlu ditindak sekarang', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),

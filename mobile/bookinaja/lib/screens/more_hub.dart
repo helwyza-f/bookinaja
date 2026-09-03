@@ -42,7 +42,10 @@ class MoreHubScreen extends StatelessWidget {
       if (auth.bookingEnabled && auth.can(Perm.resourcesRead))
         _tile(context, Icons.storefront_outlined, 'Resource', 'Unit yang dibooking',
             () => go(const ResourcesScreen())),
-      if (auth.kasirEnabled && auth.can(Perm.fnbRead))
+      // Menu F&B: terjangkau bila kasir standalone ATAU F&B boleh dijual di sesi
+      // (booking_pos + posOnSession) — kalau tidak, owner tak bisa mengelola item
+      // yang justru boleh ditambahkan ke sesi lewat tombol "Tambah F&B".
+      if ((auth.kasirEnabled || auth.sessionFnbEnabled) && auth.can(Perm.fnbRead))
         _tile(context, Icons.ramen_dining_outlined, 'Menu F&B', 'Kelola item & stok',
             () => go(const FnbMenuScreen())),
       if (auth.kasirEnabled && auth.can(Perm.fnbRead))

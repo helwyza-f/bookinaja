@@ -101,9 +101,11 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
         ),
       if (showOps)
         _Dest(
+          // Papan operasional. Label: pos_only → "Kasir"; booking + penjualan →
+          // "POS"; booking murni (booking_only) → "Operasi" (bukan point-of-sale).
           icon: auth.bookingEnabled ? Icons.sensors_outlined : Icons.point_of_sale_outlined,
           activeIcon: auth.bookingEnabled ? Icons.sensors : Icons.point_of_sale,
-          label: auth.bookingEnabled ? 'POS' : 'Kasir',
+          label: !auth.bookingEnabled ? 'Kasir' : (auth.hasPosActivity ? 'POS' : 'Operasi'),
           body: () => const OperationsScreen(),
         ),
       // Mode POS-only tak punya tab Booking → tambah "Order" (daftar pesanan/bon)

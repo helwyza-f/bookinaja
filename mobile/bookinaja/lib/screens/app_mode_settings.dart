@@ -6,6 +6,7 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 import '../state/auth_controller.dart';
+import '../state/dashboard_controller.dart';
 
 /// Pengaturan **Mode Aplikasi** (owner). Menentukan apakah app menjalankan
 /// booking, kasir, atau keduanya. Tersimpan di profil tenant pada
@@ -118,6 +119,38 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
   Future<void> _save() async {
     final profile = _profile;
     if (profile == null) return;
+    // Downgrade ke pos_only mematikan booking: tab Booking & seluruh akses data
+    // booking hilang dari aplikasi (data tetap aman di server). Bila tenant masih
+    // punya booking berjalan/mendatang, minta konfirmasi eksplisit dulu.
+    final auth = context.read<AuthController>();
+    if (_mode == 'pos_only' && auth.appMode != 'pos_only') {
+      final dash = context.read<DashboardController>();
+      final n = dash.activeCount + dash.upcomingCount;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded, color: BK.pend),
+          title: const Text('Matikan booking?'),
+          content: Text(
+            n > 0
+                ? 'Mode Kasir-saja menyembunyikan tab Booking dan semua akses booking dari aplikasi. '
+                    'Kamu masih punya $n booking berjalan/mendatang yang tak akan bisa dikelola dari sini '
+                    '(datanya tetap tersimpan). Lanjutkan?'
+                : 'Mode Kasir-saja menyembunyikan tab Booking dan semua akses booking dari aplikasi. '
+                    'Kamu bisa mengaktifkannya lagi kapan saja. Lanjutkan?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.pend),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Ya, matikan booking'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
     setState(() => _saving = true);
     // Merge ke booking_form_config tanpa membuang field lain.
     final cfg = (profile['booking_form_config'] is Map)

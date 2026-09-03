@@ -88,6 +88,13 @@ class AuthController extends ChangeNotifier {
   bool get sessionAddonEnabled =>
       _appMode.appMode == 'booking_pos' && _appMode.posAddonOnSession;
 
+  /// Ada aktivitas point-of-sale apa pun (kasir standalone / F&B / add-on di
+  /// sesi). Dipakai untuk: (a) menampilkan pengelolaan Menu F&B selama F&B boleh
+  /// dijual di sesi walau kasir standalone mati, dan (b) memberi label papan
+  /// operasional "POS" hanya bila memang ada penjualan — `booking_only` murni
+  /// reservasi jadi papannya "Operasi", bukan "POS".
+  bool get hasPosActivity => kasirEnabled || sessionFnbEnabled || sessionAddonEnabled;
+
   /// Langganan tenant tidak aktif (trial habis / belum bayar) → mode grace:
   /// boleh transaksi, tak boleh buat item baru. Untuk banner & disable tombol.
   bool get graceActive => _grace.graceActive;
