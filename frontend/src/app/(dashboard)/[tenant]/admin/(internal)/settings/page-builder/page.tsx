@@ -43,6 +43,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { uploadFileInChunks } from "@/lib/chunk-upload";
 import { prepareImageForUpload } from "@/lib/image-upload-prep";
@@ -83,6 +84,7 @@ type ContentPanelKey =
   | "identity"
   | "story"
   | "catalog"
+  | "menu"
   | "about"
   | "media"
   | "testimonials"
@@ -401,6 +403,7 @@ export default function PageBuilderPage() {
   const identityPanelOpen = activeContentPanel === "identity";
   const storyPanelOpen = activeContentPanel === "story";
   const catalogPanelOpen = activeContentPanel === "catalog";
+  const menuPanelOpen = activeContentPanel === "menu";
   const aboutPanelOpen = activeContentPanel === "about";
   const mediaPanelOpen = activeContentPanel === "media";
   const testimonialsPanelOpen = activeContentPanel === "testimonials";
@@ -570,6 +573,10 @@ export default function PageBuilderPage() {
   );
   const catalogSection = useMemo(
     () => page.sections.find((section) => section.type === "catalog"),
+    [page.sections],
+  );
+  const menuSection = useMemo(
+    () => page.sections.find((section) => section.type === "menu"),
     [page.sections],
   );
   const gallerySection = useMemo(
@@ -945,6 +952,7 @@ export default function PageBuilderPage() {
                 heroSection={heroSection}
                 highlightsSection={highlightsSection}
                 catalogSection={catalogSection}
+                menuSection={menuSection}
                 aboutSection={aboutSection}
                 gallerySection={gallerySection}
                 testimonialsSection={testimonialsSection}
@@ -957,6 +965,8 @@ export default function PageBuilderPage() {
                 storyPanelEditing={editingContentPanel === "story"}
                 catalogPanelOpen={catalogPanelOpen}
                 catalogPanelEditing={editingContentPanel === "catalog"}
+                menuPanelOpen={menuPanelOpen}
+                menuPanelEditing={editingContentPanel === "menu"}
                 aboutPanelOpen={aboutPanelOpen}
                 aboutPanelEditing={editingContentPanel === "about"}
                 mediaPanelOpen={mediaPanelOpen}
@@ -973,6 +983,8 @@ export default function PageBuilderPage() {
                 onToggleStoryEdit={() => toggleContentEditMode("story")}
                 onToggleCatalog={() => toggleContentPanel("catalog")}
                 onToggleCatalogEdit={() => toggleContentEditMode("catalog")}
+                onToggleMenu={() => toggleContentPanel("menu")}
+                onToggleMenuEdit={() => toggleContentEditMode("menu")}
                 onToggleAbout={() => toggleContentPanel("about")}
                 onToggleAboutEdit={() => toggleContentEditMode("about")}
                 onToggleMedia={() => toggleContentPanel("media")}
@@ -1271,6 +1283,7 @@ function BusinessStudioPanel({
   heroSection,
   highlightsSection,
   catalogSection,
+  menuSection,
   aboutSection,
   gallerySection,
   testimonialsSection,
@@ -1283,6 +1296,8 @@ function BusinessStudioPanel({
   storyPanelEditing,
   catalogPanelOpen,
   catalogPanelEditing,
+  menuPanelOpen,
+  menuPanelEditing,
   aboutPanelOpen,
   aboutPanelEditing,
   mediaPanelOpen,
@@ -1299,6 +1314,8 @@ function BusinessStudioPanel({
   onToggleStoryEdit,
   onToggleCatalog,
   onToggleCatalogEdit,
+  onToggleMenu,
+  onToggleMenuEdit,
   onToggleAbout,
   onToggleAboutEdit,
   onToggleMedia,
@@ -1323,6 +1340,7 @@ function BusinessStudioPanel({
   heroSection?: BuilderSection;
   highlightsSection?: BuilderSection;
   catalogSection?: BuilderSection;
+  menuSection?: BuilderSection;
   aboutSection?: BuilderSection;
   gallerySection?: BuilderSection;
   testimonialsSection?: BuilderSection;
@@ -1335,6 +1353,8 @@ function BusinessStudioPanel({
   storyPanelEditing: boolean;
   catalogPanelOpen: boolean;
   catalogPanelEditing: boolean;
+  menuPanelOpen: boolean;
+  menuPanelEditing: boolean;
   aboutPanelOpen: boolean;
   aboutPanelEditing: boolean;
   mediaPanelOpen: boolean;
@@ -1351,6 +1371,8 @@ function BusinessStudioPanel({
   onToggleStoryEdit: () => void;
   onToggleCatalog: () => void;
   onToggleCatalogEdit: () => void;
+  onToggleMenu: () => void;
+  onToggleMenuEdit: () => void;
   onToggleAbout: () => void;
   onToggleAboutEdit: () => void;
   onToggleMedia: () => void;
@@ -1644,6 +1666,90 @@ function BusinessStudioPanel({
           />
         </Card>
       </CollapsibleSidebarCard>
+
+      {menuSection ? (
+        <CollapsibleSidebarCard
+          icon={<LayoutTemplate className="h-4 w-4" />}
+          title="Menu"
+          description="Heading menu F&B, harga, dan status Habis"
+          open={menuPanelOpen}
+          onToggle={onToggleMenu}
+        >
+          <Card className="rounded-[1.75rem] border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17]">
+            <fieldset
+              disabled={!menuPanelEditing}
+              className="space-y-4 disabled:opacity-100"
+            >
+              <Field label="Judul section menu">
+                <Input
+                  value={String(menuSection.props?.title || "Menu")}
+                  onChange={(event) =>
+                    onSectionPropChange(menuSection.id, "title", event.target.value)
+                  }
+                />
+              </Field>
+              <Field label="Deskripsi menu">
+                <Textarea
+                  value={String(menuSection.props?.description || "")}
+                  onChange={(event) =>
+                    onSectionPropChange(menuSection.id, "description", event.target.value)
+                  }
+                  className="min-h-24"
+                  placeholder="Ajakan singkat sebelum daftar menu."
+                />
+              </Field>
+              <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3 dark:border-white/10">
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Tampilkan harga
+                </span>
+                <Switch
+                  checked={menuSection.props?.show_prices !== false}
+                  disabled={!menuPanelEditing}
+                  onCheckedChange={(v) => onSectionPropChange(menuSection.id, "show_prices", v)}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3 dark:border-white/10">
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Tampilkan menu Habis
+                  <span className="mt-0.5 block text-xs font-normal text-slate-400">
+                    Item Habis tetap tampil dengan badge. Matikan untuk menyembunyikannya.
+                  </span>
+                </span>
+                <Switch
+                  checked={menuSection.props?.show_unavailable !== false}
+                  disabled={!menuPanelEditing}
+                  onCheckedChange={(v) => onSectionPropChange(menuSection.id, "show_unavailable", v)}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3 dark:border-white/10">
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Banner &quot;pesan lewat app&quot;
+                </span>
+                <Switch
+                  checked={String(menuSection.props?.order_hint || "app") === "app"}
+                  disabled={!menuPanelEditing}
+                  onCheckedChange={(v) =>
+                    onSectionPropChange(menuSection.id, "order_hint", v ? "app" : "none")
+                  }
+                />
+              </label>
+            </fieldset>
+            <SectionActionButton
+              editing={menuPanelEditing}
+              saving={savingSectionKey === "menu"}
+              onEdit={onToggleMenuEdit}
+              onCancel={() => onCancelEdit("menu")}
+              onSave={() =>
+                onSaveSection({
+                  sectionKey: "menu",
+                  successMessage: "Section menu diperbarui",
+                  persistBuilder: true,
+                })
+              }
+            />
+          </Card>
+        </CollapsibleSidebarCard>
+      ) : null}
 
       <CollapsibleSidebarCard
         icon={<Type className="h-4 w-4" />}
