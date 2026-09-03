@@ -273,6 +273,9 @@ type POSActionFeedItem struct {
 	Total         float64    `db:"total" json:"total"`
 	BalanceDue    float64    `db:"balance_due" json:"balance_due"`
 	OperatingMode string     `db:"operating_mode" json:"operating_mode"`
+	// FulfillmentStatus = progres penyiapan self-order (placed/preparing/ready);
+	// kosong untuk booking & order non-self-order.
+	FulfillmentStatus string `db:"fulfillment_status" json:"fulfillment_status"`
 }
 
 type JSONB []byte

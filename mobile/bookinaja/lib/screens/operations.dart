@@ -580,6 +580,17 @@ class _PosActionCard extends StatelessWidget {
                                 fontWeight: item.isSelfOrder ? FontWeight.w700 : FontWeight.w500),
                             ),
                           ),
+                          if (item.fulfillmentBadge.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Builder(builder: (_) {
+                              final c = item.fulfillmentStatus == 'ready'
+                                  ? BK.live
+                                  : item.fulfillmentStatus == 'preparing'
+                                      ? BK.pend
+                                      : BK.accent;
+                              return Pill(item.fulfillmentBadge, fg: c, bg: _soft(c));
+                            }),
+                          ],
                         ],
                       ),
                     ],

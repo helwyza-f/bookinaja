@@ -322,6 +322,18 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		"flow":  channel,
 		"table": tableLabel,
 	})
+	// Alert push ke staff: pesanan self-order baru masuk (dine-in/takeaway) —
+	// supaya kasir/dapur tahu tanpa harus menatap layar POS lane. Best-effort.
+	if s.notifier != nil {
+		where := "Bawa pulang"
+		if tableLabel != "" {
+			where = "Meja " + tableLabel
+		}
+		title := "Pesanan baru masuk"
+		body := fmt.Sprintf("%s — %s. Siapkan pesanan.", order.OrderNumber, where)
+		data := map[string]string{"type": "order.created", "order_id": order.ID.String(), "channel": channel}
+		go s.notifier.NotifyTenantStaff(context.Background(), tenantID.String(), "", title, body, data)
+	}
 	return s.GetByID(ctx, tenantID, order.ID)
 }
 

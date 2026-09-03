@@ -855,6 +855,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			COALESCE(b.grand_total, 0) AS total,
 				COALESCE(b.balance_due, 0) AS balance_due,
 				COALESCE(r.operating_mode, 'timed') AS operating_mode,
+				''::text AS fulfillment_status,
 				COALESCE(b.start_time, b.created_at) AS sort_at
 			FROM bookings b
 			JOIN resources r ON r.id = b.resource_id
@@ -899,6 +900,11 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			COALESCE(so.grand_total, 0) AS total,
 				COALESCE(so.balance_due, 0) AS balance_due,
 				COALESCE(r.operating_mode, 'direct_sale') AS operating_mode,
+				CASE
+					WHEN COALESCE(so.channel, 'kasir') IN ('dinein', 'takeaway')
+						THEN COALESCE(so.fulfillment_status, 'placed')
+					ELSE ''
+				END AS fulfillment_status,
 				COALESCE(so.updated_at, so.created_at) AS sort_at
 			FROM sales_orders so
 			LEFT JOIN resources r ON r.id = so.resource_id
@@ -912,7 +918,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			SELECT * FROM sales_candidates
 		)
 		SELECT kind, id, tenant_id, order_number, resource_id, resource_name, customer_id, customer_name, customer_phone,
-		       status, payment_status, channel, table_label, action_label, priority, scheduled_at, end_time, created_at, completed_at, total, balance_due, operating_mode
+		       status, payment_status, channel, table_label, action_label, priority, scheduled_at, end_time, created_at, completed_at, total, balance_due, operating_mode, fulfillment_status
 		FROM merged
 		WHERE (
 			$2 = ''

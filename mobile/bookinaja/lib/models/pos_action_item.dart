@@ -26,6 +26,7 @@ class PosActionItem {
   final String operatingMode;
   final String channel; // 'kasir' | 'dinein'
   final String tableLabel; // nomor meja untuk order dine-in
+  final String fulfillmentStatus; // placed|preparing|ready (self-order); '' selain itu
 
   const PosActionItem({
     required this.kind,
@@ -48,6 +49,7 @@ class PosActionItem {
     required this.operatingMode,
     this.channel = 'kasir',
     this.tableLabel = '',
+    this.fulfillmentStatus = '',
   });
 
   bool get isBooking => kind == 'booking';
@@ -56,6 +58,22 @@ class PosActionItem {
   bool get isTakeaway => channel == 'takeaway';
   /// Order dari self-order customer (dine-in / bawa pulang), bukan input kasir.
   bool get isSelfOrder => isDineIn || isTakeaway;
+
+  /// Badge penyiapan self-order untuk kartu lane — kosong bila bukan self-order
+  /// yang masih berjalan. Label singkat: Diterima / Disiapkan / Siap.
+  String get fulfillmentBadge {
+    if (!isSelfOrder || !isOpenSalesOrder) return '';
+    switch (fulfillmentStatus) {
+      case 'preparing':
+        return 'Disiapkan';
+      case 'ready':
+        return 'Siap';
+      case 'placed':
+        return 'Diterima';
+      default:
+        return '';
+    }
+  }
 
   String get _status => status.toLowerCase();
   String get _payment => paymentStatus.toLowerCase();
@@ -138,6 +156,7 @@ class PosActionItem {
       paymentStatus: '${j['payment_status'] ?? ''}',
       channel: '${j['channel'] ?? 'kasir'}',
       tableLabel: '${j['table_label'] ?? ''}',
+      fulfillmentStatus: '${j['fulfillment_status'] ?? ''}',
       actionLabel: '${j['action_label'] ?? ''}',
       priority: j['priority'] is num
           ? (j['priority'] as num).round()
