@@ -152,6 +152,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			customerArea.GET("/fnb", cfg.ReservationHandler.GetCustomerFnb)
 			customerArea.GET("/bookings/:id", cfg.ReservationHandler.GetMyDetail)
 			customerArea.GET("/orders/:id", cfg.SalesHandler.GetMyDetail)
+			// Ops-lock (langganan nunggak hari-15+) di-enforce di dalam service via
+			// tenant_id dari body — request customer tak menyetel tenant di context,
+			// jadi middleware RequireTransactionsAllowed tak bisa dipakai di sini.
 			customerArea.POST("/orders", cfg.SalesHandler.CustomerCreateDineInOrder)
 			customerArea.GET("/bookings/:id/context", cfg.ReservationHandler.GetCustomerLiveSnapshot)
 			customerArea.GET("/bookings/:id/availability", cfg.ReservationHandler.CustomerBookingAvailability)

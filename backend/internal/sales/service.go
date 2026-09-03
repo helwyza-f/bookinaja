@@ -204,6 +204,11 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	return s.repo.GetByID(ctx, tenantID, order.ID)
 }
 
+// maxOpenDineInPerCustomer membatasi order menu "open" (belum dibayar) milik satu
+// customer per tenant. Cukup longgar untuk beberapa ronde pesan di satu kunjungan,
+// tapi mencegah banjir self-order publik ke POS lane.
+const maxOpenDineInPerCustomer = 8
+
 // CreateDineInOrder membuat sales order self-order dine-in dari aplikasi customer.
 // Sama seperti order menu kasir (order_kind="menu", tanpa resource) tapi ditandai
 // channel="dinein" + terikat meja, dan wajib punya customer (dari sesi login).
@@ -215,6 +220,18 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 	}
 	if s.tables == nil {
 		return nil, errors.New("fitur pesan di meja belum aktif")
+	}
+	// Ops-lock: bila langganan tenant kena kunci (fase 15+), transaksi baru
+	// ditolak — konsisten dgn create order staff. Di-cek di service karena request
+	// customer membawa tenant di body, bukan context.
+	if allowed, err := s.repo.TenantTransactionsAllowed(ctx, tenantID); err == nil && !allowed {
+		return nil, errors.New("bisnis ini sedang tidak menerima pesanan baru")
+	}
+	// Rem anti-spam: batasi order "open" (belum dibayar) milik satu customer per
+	// tenant agar POS lane tak dibanjiri self-order publik. Order yang sudah
+	// dibayar/ditutup kasir keluar dari hitungan, jadi pemakaian normal tak kena.
+	if n, err := s.repo.CountOpenCustomerMenuOrders(ctx, tenantID, customerID); err == nil && n >= maxOpenDineInPerCustomer {
+		return nil, errors.New("kamu masih punya pesanan yang belum dibayar di sini. Selesaikan dulu di kasir sebelum memesan lagi")
 	}
 	// Dua alur: (a) dengan meja (scan / pilih meja) → validasi meja milik tenant &
 	// aktif; (b) tanpa meja (takeaway/bawa pulang) → validasi tenant opt-in dine-in.
@@ -232,6 +249,34 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		}
 		channel = "takeaway"
 	}
+	// Validasi & snapshot SEMUA item DULU (sebelum membuat header order) agar
+	// kegagalan validasi (id invalid / tak ditemukan / Habis) tidak meninggalkan
+	// order "orphan" open/unpaid di POS lane. Harga di-snapshot server-side.
+	resolved := make([]AddItemInput, 0, len(items))
+	for _, line := range items {
+		itemID, err := uuid.Parse(strings.TrimSpace(line.FnbItemID))
+		if err != nil {
+			return nil, errors.New("fnb_item_id invalid")
+		}
+		snap, err := s.repo.GetTenantFnbItem(ctx, tenantID, itemID)
+		if err != nil {
+			return nil, errors.New("item menu tidak ditemukan")
+		}
+		if !snap.IsAvailable {
+			return nil, fmt.Errorf("menu %q sedang tidak tersedia", snap.Name)
+		}
+		qty := line.Quantity
+		if qty <= 0 {
+			qty = 1
+		}
+		resolved = append(resolved, AddItemInput{
+			ItemName:  snap.Name,
+			ItemType:  "fnb",
+			Quantity:  qty,
+			UnitPrice: snap.Price,
+		})
+	}
+
 	custID := customerID
 	now := time.Now()
 	order := Order{
@@ -257,28 +302,11 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 	s.repo.LogAudit(ctx, tenantID, nil, "dinein_order_created", "sales_order", &order.ID,
 		map[string]any{"order_number": order.OrderNumber, "table": tableLabel})
 
-	for _, line := range items {
-		itemID, err := uuid.Parse(strings.TrimSpace(line.FnbItemID))
-		if err != nil {
-			return nil, errors.New("fnb_item_id invalid")
-		}
-		snap, err := s.repo.GetTenantFnbItem(ctx, tenantID, itemID)
-		if err != nil {
-			return nil, errors.New("item menu tidak ditemukan")
-		}
-		if !snap.IsAvailable {
-			return nil, fmt.Errorf("menu %q sedang tidak tersedia", snap.Name)
-		}
-		qty := line.Quantity
-		if qty <= 0 {
-			qty = 1
-		}
-		if _, err := s.addItemInternal(ctx, tenantID, order.ID, AddItemInput{
-			ItemName:  snap.Name,
-			ItemType:  "fnb",
-			Quantity:  qty,
-			UnitPrice: snap.Price,
-		}); err != nil {
+	for _, item := range resolved {
+		if _, err := s.addItemInternal(ctx, tenantID, order.ID, item); err != nil {
+			// Kegagalan langka (mis. error DB) setelah header dibuat: batalkan order
+			// (best-effort) agar tak menyisakan orphan open/unpaid di POS lane.
+			_ = s.repo.Cancel(ctx, tenantID, order.ID)
 			return nil, err
 		}
 	}
@@ -317,6 +345,8 @@ func (s *Service) CreateDirectOrder(ctx context.Context, tenantID uuid.UUID, cre
 			ResourceItemID: line.ResourceItemID,
 			Quantity:       line.Quantity,
 		}); err != nil {
+			// Batalkan header (best-effort) agar item gagal tak meninggalkan orphan.
+			_ = s.repo.Cancel(ctx, tenantID, order.ID)
 			return nil, err
 		}
 	}
@@ -1041,7 +1071,16 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 		title := "Pesanan baru"
 		body := order.ResourceName
 		if body == "" {
-			body = "Ada pesanan baru masuk."
+			// Order menu (dine-in/takeaway) tak punya ResourceName → pakai konteks
+			// meja agar staff langsung tahu tujuan pesanan.
+			switch {
+			case strings.TrimSpace(order.TableLabel) != "":
+				body = order.TableLabel
+			case order.Channel == "takeaway":
+				body = "Bawa pulang"
+			default:
+				body = "Ada pesanan baru masuk."
+			}
 		}
 		if order.GrandTotal > 0 {
 			body = fmt.Sprintf("%s · Rp%.0f", body, order.GrandTotal)

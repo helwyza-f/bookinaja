@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 
+	"github.com/helwiza/backend/internal/platform/access"
 	"github.com/helwiza/backend/internal/platform/audit"
 )
 
@@ -70,6 +72,35 @@ func (r *Repository) GetTenantFnbItem(ctx context.Context, tenantID, itemID uuid
 		return nil, err
 	}
 	return &item, nil
+}
+
+// TenantTransactionsAllowed melaporkan apakah tenant boleh membuat transaksi baru
+// (langganan belum kena ops-lock fase 15+). Dipakai untuk menyetarakan self-order
+// customer dgn guard staff, karena request customer membawa tenant di body (bukan
+// context) sehingga middleware RequireTransactionsAllowed tak bisa dipakai.
+func (r *Repository) TenantTransactionsAllowed(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var snap struct {
+		Status    string     `db:"subscription_status"`
+		PeriodEnd *time.Time `db:"subscription_current_period_end"`
+	}
+	err := r.db.GetContext(ctx, &snap,
+		`SELECT subscription_status, subscription_current_period_end FROM tenants WHERE id = $1 LIMIT 1`, tenantID)
+	if err != nil {
+		return false, err
+	}
+	return access.TransactionsAllowed(snap.Status, snap.PeriodEnd), nil
+}
+
+// CountOpenCustomerMenuOrders menghitung order menu (dine-in/takeaway) milik satu
+// customer di tenant yang masih "open" (belum dibayar/ditutup). Dipakai untuk rem
+// anti-spam self-order publik agar POS lane tak dibanjiri.
+func (r *Repository) CountOpenCustomerMenuOrders(ctx context.Context, tenantID, customerID uuid.UUID) (int, error) {
+	var n int
+	err := r.db.GetContext(ctx, &n, `
+		SELECT COUNT(*) FROM sales_orders
+		WHERE tenant_id = $1 AND customer_id = $2
+		  AND order_kind = 'menu' AND status = 'open'`, tenantID, customerID)
+	return n, err
 }
 
 func (r *Repository) GetByID(ctx context.Context, tenantID, id uuid.UUID) (*Order, error) {
