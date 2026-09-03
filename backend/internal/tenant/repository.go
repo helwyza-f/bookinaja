@@ -351,6 +351,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			t.slug,
 			COALESCE(t.is_published, false) AS is_published,
 			COALESCE(owner.email, '') AS owner_email,
+			COALESCE(t.fnb_published, false) AS fnb_published,
 			COALESCE(t.business_category, '') AS business_category,
 			COALESCE(t.business_type, '') AS business_type,
 			COALESCE(t.slogan, '') AS slogan,
@@ -1828,6 +1829,12 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 	}
 	if r.rdb != nil {
 		r.rdb.Del(ctx, "discover:dinein:feed:v1")
+		// fnb_published kini ikut di PublicTenantProfile (gate landing pos_only),
+		// jadi cache /public/site by slug wajib dibuang agar gate ikut berubah.
+		var slug string
+		if err := r.db.GetContext(ctx, &slug, `SELECT slug FROM tenants WHERE id = $1`, tenantID); err == nil && slug != "" {
+			r.rdb.Del(ctx, r.getPublicProfileCacheKey(strings.ToLower(strings.TrimSpace(slug))))
+		}
 	}
 	return nil
 }

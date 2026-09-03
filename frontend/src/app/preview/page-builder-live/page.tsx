@@ -6,7 +6,11 @@ import { useSearchParams } from "next/navigation";
 import api from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LandingBuilderRenderer } from "@/components/tenant/public/landing/builder-renderer";
-import { extractBuilderResourcesPayload } from "@/lib/page-builder";
+import {
+  appModeFromConfig,
+  extractBuilderMenuPayload,
+  extractBuilderResourcesPayload,
+} from "@/lib/page-builder";
 
 const fetcher = (url: string) => api.get(url).then((res) => res.data);
 
@@ -24,6 +28,15 @@ function PageBuilderLivePreviewInner() {
     revalidateOnMount: true,
     dedupingInterval: 30000,
   });
+  const appMode = appModeFromConfig(
+    (profile?.booking_form_config as { app_mode?: unknown } | undefined) ?? null,
+  );
+  const wantsMenu = appMode === "pos_only" || appMode === "booking_pos";
+  const { data: menuData } = useSWR(
+    profile?.id && wantsMenu ? `/public/tenants/${profile.id}/menu` : null,
+    fetcher,
+    { revalidateOnFocus: false, revalidateOnMount: true, dedupingInterval: 30000 },
+  );
 
   if (!profile) {
     return (
@@ -38,6 +51,7 @@ function PageBuilderLivePreviewInner() {
       <LandingBuilderRenderer
         profile={profile}
         resources={extractBuilderResourcesPayload(resourceData)}
+        menuItems={extractBuilderMenuPayload(menuData)}
         pageConfig={profile?.landing_page_config}
         themeConfig={profile?.landing_theme_config}
         bookingFormConfig={profile?.booking_form_config}

@@ -722,6 +722,9 @@ type PublicTenantProfile struct {
 	Slug               string         `db:"slug" json:"slug"`
 	IsPublished        bool           `db:"is_published" json:"is_published"`
 	OwnerEmail         string         `db:"owner_email" json:"owner_email"`
+	// FnbPublished = opt-in tayang "Makan di tempat". Jadi gate landing pos_only
+	// (spec landing-menu-section §6): pos_only & !fnb_published → landing diblok.
+	FnbPublished       bool           `db:"fnb_published" json:"fnb_published"`
 	BusinessCategory   string         `db:"business_category" json:"business_category"`
 	BusinessType       string         `db:"business_type" json:"business_type"`
 	Slogan             string         `db:"slogan" json:"slogan"`

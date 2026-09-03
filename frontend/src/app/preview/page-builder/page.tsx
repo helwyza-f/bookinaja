@@ -6,10 +6,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LandingBuilderRenderer } from "@/components/tenant/public/landing/builder-renderer";
 import {
   type BookingFormConfig,
+  type BuilderMenuItem,
   type BuilderProfile,
   type BuilderResource,
   type LandingPageConfig,
   type LandingThemeConfig,
+  appModeFromConfig,
   normalizeBookingFormConfig,
   normalizePageBuilderConfig,
   normalizeThemeConfig,
@@ -20,6 +22,7 @@ const PREVIEW_CHANNEL = "bookinaja-page-builder-preview";
 type PreviewDraft = {
   profile: BuilderProfile;
   resources: BuilderResource[];
+  menuItems?: BuilderMenuItem[];
   page: LandingPageConfig;
   theme: LandingThemeConfig;
   booking_form: BookingFormConfig;
@@ -104,7 +107,11 @@ function PageBuilderPreviewInner() {
     return {
       profile: activeDraft.profile,
       resources: activeDraft.resources || [],
-      page: normalizePageBuilderConfig(activeDraft.page),
+      menuItems: activeDraft.menuItems || [],
+      page: normalizePageBuilderConfig(
+        activeDraft.page,
+        appModeFromConfig(activeDraft.booking_form as { app_mode?: unknown } | null),
+      ),
       theme: normalizeThemeConfig(activeDraft.theme, activeDraft.profile.primary_color),
       bookingForm: normalizeBookingFormConfig(activeDraft.booking_form),
     };
@@ -123,6 +130,7 @@ function PageBuilderPreviewInner() {
       <LandingBuilderRenderer
         profile={normalizedDraft.profile}
         resources={normalizedDraft.resources}
+        menuItems={normalizedDraft.menuItems}
         pageConfig={normalizedDraft.page}
         themeConfig={normalizedDraft.theme}
         bookingFormConfig={normalizedDraft.bookingForm}

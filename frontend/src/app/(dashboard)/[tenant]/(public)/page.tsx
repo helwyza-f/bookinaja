@@ -11,7 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clearTenantSession } from "@/lib/tenant-session";
 import { useTenant } from "@/context/tenant-context";
-import { extractBuilderResourcesPayload } from "@/lib/page-builder";
+import {
+  appModeFromConfig,
+  extractBuilderMenuPayload,
+  extractBuilderResourcesPayload,
+} from "@/lib/page-builder";
 
 const fetcher = (url: string) => api.get(url).then((res) => res.data);
 
@@ -50,6 +54,23 @@ export default function TenantPublicLanding() {
 
   const resources = extractBuilderResourcesPayload(resourceData);
 
+  // app_mode & status tayang F&B menentukan blok commerce + gate landing pos_only.
+  const appMode = appModeFromConfig(
+    (resolvedProfile?.booking_form_config as { app_mode?: unknown } | undefined) ?? null,
+  );
+  const fnbPublished = resolvedProfile?.fnb_published === true;
+  // Menu hanya relevan untuk tenant F&B (pos_only / booking_pos).
+  const wantsMenu = appMode === "pos_only" || appMode === "booking_pos";
+
+  // 3. FETCH MENU (F&B) — hanya bila landing memuat blok menu.
+  const menuTenantId = resolvedProfile?.id;
+  const { data: menuData } = useSWR(
+    menuTenantId && wantsMenu ? `/public/tenants/${menuTenantId}/menu` : null,
+    fetcher,
+    { dedupingInterval: 1000 },
+  );
+  const menuItems = extractBuilderMenuPayload(menuData);
+
   // Re-sync saat tab kembali aktif
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -75,18 +96,49 @@ export default function TenantPublicLanding() {
     return <NotFoundUI />;
   }
 
+  // Gate landing pos_only: tanpa opt-in "Makan di tempat" (fnb_published) tak ada
+  // yang bisa ditayangkan. Blok (bukan placeholder) supaya tak ter-indeks. Owner
+  // preview (?preview=1) tetap bisa melihat. Lihat landing-menu-section-spec §6.
+  if (appMode === "pos_only" && !fnbPublished && !editorPreview) {
+    return <NotPublishedUI />;
+  }
+
   // Success State: Data Siap
   return (
     <div className="min-h-screen bg-white font-plus-jakarta transition-colors duration-500 dark:bg-[#050505]">
       <LandingBuilderRenderer
         profile={resolvedProfile}
         resources={loadingResources ? [] : resources}
+        menuItems={menuItems}
         pageConfig={resolvedProfile?.landing_page_config}
         themeConfig={resolvedProfile?.landing_theme_config}
         bookingFormConfig={resolvedProfile?.booking_form_config}
         showFieldHints={editorPreview}
         embedded
       />
+    </div>
+  );
+}
+
+// Landing pos_only yang belum opt-in "Makan di tempat". Sengaja sederhana &
+// noindex-friendly — tidak membocorkan menu/detail bisnis.
+function NotPublishedUI() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-white p-6 text-slate-900 dark:bg-[#050505] dark:text-white">
+      <div className="w-full max-w-md space-y-6 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-2xl dark:bg-white/5">
+          🍽️
+        </div>
+        <div className="space-y-3">
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Halaman belum tayang</h1>
+          <p className="mx-auto max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
+            Bisnis ini belum menayangkan halamannya. Coba lagi nanti.
+          </p>
+        </div>
+        <Button asChild className="h-12 w-full max-w-xs rounded-xl">
+          <Link href="/">Kembali ke beranda</Link>
+        </Button>
+      </div>
     </div>
   );
 }

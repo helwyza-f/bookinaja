@@ -1,0 +1,240 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { type BuilderMenuItem } from "@/lib/page-builder";
+import { cn } from "@/lib/utils";
+import { MenuItemCard } from "./menu-item-card";
+
+type MenuSectionBodyProps = {
+  items: BuilderMenuItem[];
+  variant: string; // grouped | list | grid
+  showUnavailable: boolean;
+  showPrices: boolean;
+  orderHint: string; // "app" | "none"
+  primaryColor: string;
+  preset: string;
+  radiusStyle: string;
+  previewMode: "desktop" | "mobile";
+  themeVisuals: {
+    eyebrowClass: string;
+    bodyClass: string;
+    emptyStateClass: string;
+    secondaryButtonClass: string;
+  };
+};
+
+// Body section menu F&B (display-only, Fase 1). Variant:
+//  - grouped: item dikelompokkan per kategori (chip filter + heading)
+//  - list: satu kolom rapat
+//  - grid: kartu seragam
+// Lihat docs/landing-menu-section-spec.md §3.
+export function MenuSectionBody({
+  items,
+  variant,
+  showUnavailable,
+  showPrices,
+  orderHint,
+  primaryColor,
+  preset,
+  radiusStyle,
+  previewMode,
+  themeVisuals,
+}: MenuSectionBodyProps) {
+  // Item Habis: disembunyikan bila show_unavailable=false, selain itu tampil
+  // dengan badge Habis.
+  const visibleItems = useMemo(
+    () => (showUnavailable ? items : items.filter((i) => i.is_available)),
+    [items, showUnavailable],
+  );
+
+  const categories = useMemo(() => {
+    const seen = new Set<string>();
+    const ordered: string[] = [];
+    for (const item of visibleItems) {
+      const label = String(item.category || "").trim();
+      if (!label) continue;
+      const key = label.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ordered.push(label);
+    }
+    return ordered;
+  }, [visibleItems]);
+
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const isGrouped = variant === "grouped";
+  const isList = variant === "list";
+  const showCategoryChips = isGrouped && categories.length > 1;
+
+  const filtered = useMemo(() => {
+    if (!activeCategory) return visibleItems;
+    return visibleItems.filter(
+      (i) => String(i.category || "").trim().toLowerCase() === activeCategory.toLowerCase(),
+    );
+  }, [visibleItems, activeCategory]);
+
+  const orderBanner =
+    orderHint === "app" ? (
+      <div
+        className={cn(
+          "mb-6 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
+          themeVisuals.emptyStateClass,
+        )}
+      >
+        <span
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
+          style={{ backgroundColor: primaryColor }}
+          aria-hidden
+        >
+          🍽️
+        </span>
+        <span className={themeVisuals.bodyClass}>
+          Pesan langsung dari meja lewat app Bookinaja atau scan QR di tempat.
+        </span>
+      </div>
+    ) : null;
+
+  if (!visibleItems.length) {
+    return (
+      <div className="w-full">
+        {orderBanner}
+        <div className={cn("col-span-full p-8 text-center text-sm", themeVisuals.emptyStateClass, "border rounded-2xl")}>
+          Menu belum tersedia. Tambahkan menu F&B agar tampil di landing.
+        </div>
+      </div>
+    );
+  }
+
+  const cardGrid = (list: BuilderMenuItem[]) => (
+    <div
+      className={cn(
+        "grid w-full items-stretch gap-4",
+        previewMode === "desktop" ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" : "grid-cols-2",
+      )}
+    >
+      {list.map((item) => (
+        <MenuItemCard
+          key={item.id}
+          item={item}
+          primaryColor={primaryColor}
+          preset={preset}
+          radiusStyle={radiusStyle}
+          showPrices={showPrices}
+        />
+      ))}
+    </div>
+  );
+
+  const cardList = (list: BuilderMenuItem[]) => (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+      {list.map((item) => (
+        <MenuItemCard
+          key={item.id}
+          item={item}
+          primaryColor={primaryColor}
+          preset={preset}
+          radiusStyle={radiusStyle}
+          showPrices={showPrices}
+          dense
+        />
+      ))}
+    </div>
+  );
+
+  const renderItems = (list: BuilderMenuItem[]) => (isList ? cardList(list) : cardGrid(list));
+
+  // Grouped (tanpa filter aktif): tampilkan heading per kategori berurutan.
+  if (isGrouped && !activeCategory && categories.length > 0) {
+    const uncategorized = filtered.filter((i) => !String(i.category || "").trim());
+    return (
+      <div className="w-full space-y-10">
+        {orderBanner}
+        {showCategoryChips ? (
+          <CategoryChips
+            categories={categories}
+            active={activeCategory}
+            onSelect={setActiveCategory}
+            primaryColor={primaryColor}
+            secondaryButtonClass={themeVisuals.secondaryButtonClass}
+          />
+        ) : null}
+        {categories.map((cat) => {
+          const group = filtered.filter(
+            (i) => String(i.category || "").trim().toLowerCase() === cat.toLowerCase(),
+          );
+          if (!group.length) return null;
+          return (
+            <div key={cat} className="space-y-4">
+              <div className={themeVisuals.eyebrowClass}>{cat}</div>
+              {renderItems(group)}
+            </div>
+          );
+        })}
+        {uncategorized.length ? (
+          <div className="space-y-4">
+            <div className={themeVisuals.eyebrowClass}>Lainnya</div>
+            {renderItems(uncategorized)}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full">
+      {orderBanner}
+      {showCategoryChips ? (
+        <div className="mb-6">
+          <CategoryChips
+            categories={categories}
+            active={activeCategory}
+            onSelect={setActiveCategory}
+            primaryColor={primaryColor}
+            secondaryButtonClass={themeVisuals.secondaryButtonClass}
+          />
+        </div>
+      ) : null}
+      {filtered.length ? renderItems(filtered) : (
+        <p className={cn("py-10 text-center text-sm", themeVisuals.bodyClass)}>
+          Belum ada menu di kategori ini.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CategoryChips({
+  categories,
+  active,
+  onSelect,
+  primaryColor,
+  secondaryButtonClass,
+}: {
+  categories: string[];
+  active: string | null;
+  onSelect: (value: string | null) => void;
+  primaryColor: string;
+  secondaryButtonClass: string;
+}) {
+  return (
+    <div className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+      {[null, ...categories].map((cat) => {
+        const isActive = (cat === null && active === null) || (cat !== null && active === cat);
+        return (
+          <button
+            key={cat ?? "__all__"}
+            type="button"
+            onClick={() => onSelect(cat)}
+            className={cn(
+              "shrink-0 snap-start whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold uppercase italic tracking-wide transition-colors",
+              isActive ? "text-white" : secondaryButtonClass,
+            )}
+            style={isActive ? { backgroundColor: primaryColor } : undefined}
+          >
+            {cat ?? "Semua"}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

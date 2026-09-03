@@ -11,16 +11,19 @@ import { TenantHero } from "./hero";
 import { GallerySection } from "./gallery-section";
 import { TenantFooter } from "./footer";
 import { ResourceCard } from "./resource-card";
+import { MenuSectionBody } from "./menu-section";
 import { getLandingPresetTone } from "./theme-preset";
 import { cn } from "@/lib/utils";
 import {
   type BookingFormConfig,
+  type BuilderMenuItem,
   type BuilderProfile,
   type BuilderResource,
   type BuilderResourceItem,
   type BuilderSection,
   type LandingPageConfig,
   type LandingThemeConfig,
+  appModeFromConfig,
   enrichBuilderProfile,
   normalizeBookingFormConfig,
   normalizePageBuilderConfig,
@@ -30,6 +33,9 @@ import {
 type BuilderRendererProps = {
   profile: BuilderProfile;
   resources: BuilderResource[];
+  /** Item menu F&B untuk section "menu" (mode-aware). Kosong bila landing tak
+   *  memuat section menu / tenant bukan F&B. Lihat docs/landing-menu-section-spec.md. */
+  menuItems?: BuilderMenuItem[];
   pageConfig?: LandingPageConfig | null;
   themeConfig?: LandingThemeConfig | null;
   bookingFormConfig?: BookingFormConfig | null;
@@ -45,6 +51,7 @@ type BuilderRendererProps = {
 export function LandingBuilderRenderer({
   profile,
   resources,
+  menuItems = [],
   pageConfig,
   themeConfig,
   bookingFormConfig,
@@ -82,7 +89,10 @@ export function LandingBuilderRenderer({
   }, [showFieldHints]);
 
   const normalizedProfile = enrichBuilderProfile(profile);
-  const page = normalizePageBuilderConfig(pageConfig);
+  // app_mode disimpan backend di dalam booking_form_config (key app_mode). Dipakai
+  // untuk compose blok commerce mode-aware (catalog vs menu).
+  const appMode = appModeFromConfig(bookingFormConfig as { app_mode?: unknown } | null);
+  const page = normalizePageBuilderConfig(pageConfig, appMode);
   const theme = normalizeThemeConfig(themeConfig, normalizedProfile.primary_color);
   const bookingForm = normalizeBookingFormConfig(bookingFormConfig);
   const content = {
@@ -105,6 +115,7 @@ export function LandingBuilderRenderer({
       section,
       profile: normalizedProfile,
       resources,
+      menuItems,
     }),
   );
 
@@ -169,6 +180,7 @@ export function LandingBuilderRenderer({
               section,
               profile: normalizedProfile,
               resources,
+              menuItems,
               theme,
               themeVisuals,
               content,
@@ -203,6 +215,7 @@ function renderSection({
   section,
   profile,
   resources,
+  menuItems,
   theme,
   themeVisuals,
   content,
@@ -214,6 +227,7 @@ function renderSection({
   section: BuilderSection;
   profile: BuilderProfile;
   resources: BuilderResource[];
+  menuItems: BuilderMenuItem[];
   theme: LandingThemeConfig;
   themeVisuals: ReturnType<typeof getThemeVisuals>;
   content: { banner: string; tagline: string; description: string; features: string[] };
@@ -443,6 +457,46 @@ function renderSection({
                   Resource tenant belum ada. Tambahkan resource agar katalog tampil di landing.
                 </Card>
               )}
+            </div>
+          </div>
+        </section>
+      );
+    case "menu":
+      return (
+        <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
+          <div
+            id="menu"
+            className={cn(
+              "mx-auto px-6 md:px-8",
+              previewMode === "desktop" ? "max-w-[1180px]" : "max-w-6xl",
+            )}
+          >
+            <div className="mb-10 space-y-4 text-center">
+              <h2 className={cn("text-4xl font-[1000] uppercase italic tracking-tighter md:text-6xl", themeVisuals.heroTitleClass)}>
+                {String(section.props?.title || "Menu")}
+              </h2>
+              <p className={cn("mx-auto max-w-2xl text-sm font-medium md:text-base", themeVisuals.bodyClass)}>
+                {String(section.props?.description || "Pilih menu favoritmu.")}
+              </p>
+            </div>
+            <div className="mx-auto w-full max-w-[1180px]">
+              <MenuSectionBody
+                items={menuItems}
+                variant={sectionVariant || "grouped"}
+                showUnavailable={section.props?.show_unavailable !== false}
+                showPrices={section.props?.show_prices !== false}
+                orderHint={String(section.props?.order_hint || "app")}
+                primaryColor={theme.primary_color}
+                preset={theme.preset}
+                radiusStyle={theme.radius_style}
+                previewMode={previewMode}
+                themeVisuals={{
+                  eyebrowClass: themeVisuals.eyebrowClass,
+                  bodyClass: themeVisuals.bodyClass,
+                  emptyStateClass: themeVisuals.emptyStateClass,
+                  secondaryButtonClass: themeVisuals.secondaryButtonClass,
+                }}
+              />
             </div>
           </div>
         </section>
@@ -781,10 +835,12 @@ function isSectionNavigable({
   section,
   profile,
   resources,
+  menuItems,
 }: {
   section: BuilderSection;
   profile: BuilderProfile;
   resources: BuilderResource[];
+  menuItems: BuilderMenuItem[];
 }) {
   if (!section.enabled) {
     return false;
@@ -793,6 +849,8 @@ function isSectionNavigable({
   switch (section.type) {
     case "catalog":
       return resources.length > 0;
+    case "menu":
+      return menuItems.length > 0;
     case "gallery":
       return (profile.gallery || []).some((image) => Boolean(image?.trim()));
     case "about":

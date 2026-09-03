@@ -2,6 +2,7 @@ export type BuilderSectionType =
   | "hero"
   | "highlights"
   | "catalog"
+  | "menu" // blok commerce F&B (mode-aware). Lihat docs/landing-menu-section-spec.md.
   | "gallery"
   | "testimonials"
   | "faq"
@@ -102,6 +103,40 @@ export type BuilderResource = {
   items?: BuilderResourceItem[];
 };
 
+export type BuilderMenuItem = {
+  id: string;
+  name: string;
+  category?: string;
+  description?: string;
+  price: number;
+  image_url?: string;
+  is_available: boolean;
+};
+
+// extractBuilderMenuPayload — mirror extractBuilderResourcesPayload untuk endpoint
+// GET /public/tenants/:id/menu (fnb.GetPublicMenu). Endpoint mengembalikan array
+// item mentah; toleran juga terhadap bentuk {items:[...]}.
+export function extractBuilderMenuPayload(data: unknown): BuilderMenuItem[] {
+  const raw = Array.isArray(data)
+    ? data
+    : typeof data === "object" && data !== null && Array.isArray((data as { items?: unknown[] }).items)
+      ? (data as { items: unknown[] }).items
+      : [];
+  return raw
+    .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
+    .map((item) => ({
+      id: String(item.id ?? ""),
+      name: String(item.name ?? ""),
+      category: item.category ? String(item.category) : undefined,
+      description: item.description ? String(item.description) : undefined,
+      price: Number(item.price ?? 0),
+      image_url: item.image_url ? String(item.image_url) : undefined,
+      // Server default is_available true; hanya false yang menyembunyikan/menandai Habis.
+      is_available: item.is_available !== false,
+    }))
+    .filter((item) => item.id && item.name);
+}
+
 export function extractBuilderResourcesPayload(data: unknown): BuilderResource[] {
   if (Array.isArray(data)) {
     return data as BuilderResource[];
@@ -168,92 +203,146 @@ const FALLBACK_ASSETS: Record<string, FallbackAsset> = {
   },
 };
 
-export const DEFAULT_PAGE_BUILDER_CONFIG: LandingPageConfig = {
-  version: 1,
-  sections: [
-    {
-      id: "hero",
-      type: "hero",
-      label: "Hero",
-      enabled: true,
-      variant: "immersive",
-      props: {
-        description: "Kelola tampilan halaman publik yang lebih sesuai dengan karakter bisnis kamu.",
-      },
-    },
-    {
-      id: "highlights",
-      type: "highlights",
-      label: "Keunggulan",
-      enabled: true,
-      variant: "pills",
-      props: {
-        title: "Keunggulan utama",
-      },
-    },
-    {
-      id: "catalog",
-      type: "catalog",
-      label: "Katalog",
-      enabled: true,
-      variant: "cards",
-      props: {
-        title: "Pilih layanan",
-        description: "Tampilkan resource, paket, atau unit yang paling relevan untuk customer.",
-      },
-    },
-    {
-      id: "gallery",
-      type: "gallery",
-      label: "Galeri",
-      enabled: true,
-      variant: "bento",
-      props: {
-        eyebrow: "Visual Experience",
-        title: "Inside The Hub.",
-        description: "Tampilkan suasana, setup, dan detail bisnis dari sudut terbaik.",
-      },
-    },
-    {
-      id: "testimonials",
-      type: "testimonials",
-      label: "Testimoni",
-      enabled: false,
-      variant: "cards",
-      props: {
-        title: "Kata pelanggan",
-        items: [
-          { name: "Customer pertama", quote: "Proses booking rapi dan respons tim cepat." },
-          { name: "Customer kedua", quote: "Lokasi enak dicari dan cocok untuk repeat booking." },
-        ],
-      },
-    },
-    {
-      id: "faq",
-      type: "faq",
-      label: "FAQ",
-      enabled: false,
-      variant: "accordion",
-      props: {
-        title: "Pertanyaan yang sering muncul",
-        items: [
-          { question: "Bagaimana cara booking?", answer: "Pilih resource, tentukan jadwal, lalu lanjutkan checkout." },
-          { question: "Bisa hubungi WhatsApp?", answer: "Bisa. Tombol WhatsApp akan tampil jika nomor bisnis sudah diisi." },
-        ],
-      },
-    },
-    {
-      id: "about",
-      type: "about",
-      label: "Tentang Bisnis",
-      enabled: true,
-      variant: "split",
-      props: {
-        title: "Tentang bisnis ini",
-      },
-    },
-  ],
+// Section default individual — sumber komposisi mode-aware. Blok commerce
+// (catalog untuk booking, menu untuk F&B) dipilih per app_mode di
+// defaultPageBuilderConfig. Lihat docs/landing-menu-section-spec.md.
+const HERO_SECTION: BuilderSection = {
+  id: "hero",
+  type: "hero",
+  label: "Hero",
+  enabled: true,
+  variant: "immersive",
+  props: {
+    description: "Kelola tampilan halaman publik yang lebih sesuai dengan karakter bisnis kamu.",
+  },
 };
+
+const HIGHLIGHTS_SECTION: BuilderSection = {
+  id: "highlights",
+  type: "highlights",
+  label: "Keunggulan",
+  enabled: true,
+  variant: "pills",
+  props: {
+    title: "Keunggulan utama",
+  },
+};
+
+const CATALOG_SECTION: BuilderSection = {
+  id: "catalog",
+  type: "catalog",
+  label: "Katalog",
+  enabled: true,
+  variant: "cards",
+  props: {
+    title: "Pilih layanan",
+    description: "Tampilkan resource, paket, atau unit yang paling relevan untuk customer.",
+  },
+};
+
+const MENU_SECTION: BuilderSection = {
+  id: "menu",
+  type: "menu",
+  label: "Menu",
+  enabled: true,
+  variant: "grouped", // grouped (per kategori) | list | grid
+  props: {
+    title: "Menu",
+    description: "Pilih menu favoritmu.",
+    show_unavailable: true, // tampilkan item Habis (badge) atau sembunyikan
+    show_prices: true,
+    order_hint: "app", // Fase 1: "app" | "none" — cara pesan (banner)
+  },
+};
+
+const GALLERY_SECTION: BuilderSection = {
+  id: "gallery",
+  type: "gallery",
+  label: "Galeri",
+  enabled: true,
+  variant: "bento",
+  props: {
+    eyebrow: "Visual Experience",
+    title: "Inside The Hub.",
+    description: "Tampilkan suasana, setup, dan detail bisnis dari sudut terbaik.",
+  },
+};
+
+const TESTIMONIALS_SECTION: BuilderSection = {
+  id: "testimonials",
+  type: "testimonials",
+  label: "Testimoni",
+  enabled: false,
+  variant: "cards",
+  props: {
+    title: "Kata pelanggan",
+    items: [
+      { name: "Customer pertama", quote: "Proses booking rapi dan respons tim cepat." },
+      { name: "Customer kedua", quote: "Lokasi enak dicari dan cocok untuk repeat booking." },
+    ],
+  },
+};
+
+const FAQ_SECTION: BuilderSection = {
+  id: "faq",
+  type: "faq",
+  label: "FAQ",
+  enabled: false,
+  variant: "accordion",
+  props: {
+    title: "Pertanyaan yang sering muncul",
+    items: [
+      { question: "Bagaimana cara booking?", answer: "Pilih resource, tentukan jadwal, lalu lanjutkan checkout." },
+      { question: "Bisa hubungi WhatsApp?", answer: "Bisa. Tombol WhatsApp akan tampil jika nomor bisnis sudah diisi." },
+    ],
+  },
+};
+
+const ABOUT_SECTION: BuilderSection = {
+  id: "about",
+  type: "about",
+  label: "Tentang Bisnis",
+  enabled: true,
+  variant: "split",
+  props: {
+    title: "Tentang bisnis ini",
+  },
+};
+
+/** Baca app_mode kanonik dari booking_form_config (disimpan backend di key
+ *  `app_mode`). Default "booking_pos" bila tak dikenal. */
+export function appModeFromConfig(input?: { app_mode?: unknown } | null): string {
+  const raw = String(input?.app_mode || "").trim();
+  if (raw === "pos_only" || raw === "booking_only" || raw === "booking_pos") return raw;
+  return "booking_pos";
+}
+
+/** Susun default config per app_mode: blok commerce mengikuti model bisnis —
+ *  booking_only → catalog; pos_only → menu; booking_pos → catalog + menu. */
+export function defaultPageBuilderConfig(appMode?: string): LandingPageConfig {
+  const mode = appModeFromConfig({ app_mode: appMode });
+  const commerce =
+    mode === "pos_only"
+      ? [MENU_SECTION]
+      : mode === "booking_pos"
+        ? [CATALOG_SECTION, MENU_SECTION]
+        : [CATALOG_SECTION]; // booking_only + fallback
+  return {
+    version: 1,
+    sections: [
+      HERO_SECTION,
+      HIGHLIGHTS_SECTION,
+      ...commerce,
+      GALLERY_SECTION,
+      TESTIMONIALS_SECTION,
+      FAQ_SECTION,
+      ABOUT_SECTION,
+    ],
+  };
+}
+
+// Dipertahankan demi kompatibilitas pemanggil lama (booking_pos = superset).
+export const DEFAULT_PAGE_BUILDER_CONFIG: LandingPageConfig = defaultPageBuilderConfig("booking_pos");
 
 export const DEFAULT_THEME_CONFIG: LandingThemeConfig = {
   preset: "bookinaja-classic",
@@ -278,13 +367,22 @@ function cloneSection(section: BuilderSection): BuilderSection {
   };
 }
 
-export function normalizePageBuilderConfig(input?: Partial<LandingPageConfig> | null) {
-  const defaults = DEFAULT_PAGE_BUILDER_CONFIG.sections.map(cloneSection);
+export function normalizePageBuilderConfig(
+  input?: Partial<LandingPageConfig> | null,
+  appMode?: string,
+) {
+  const mode = appModeFromConfig({ app_mode: appMode });
+  const defaults = defaultPageBuilderConfig(mode).sections.map(cloneSection);
   // "contact" & "booking_form" sudah dipensiunkan dari landing. Buang sisa
   // config lama milik tenant existing supaya tidak muncul sebagai card mati
-  // di editor page-builder.
+  // di editor page-builder. Blok commerce yang tak relevan dengan app_mode juga
+  // dibuang: pos_only tak butuh catalog, booking_only tak butuh menu.
   const incoming = (Array.isArray(input?.sections) ? input.sections : []).filter(
-    (section) => section?.type !== "contact" && section?.type !== "booking_form",
+    (section) =>
+      section?.type !== "contact" &&
+      section?.type !== "booking_form" &&
+      !(mode === "pos_only" && section?.type === "catalog") &&
+      !(mode === "booking_only" && section?.type === "menu"),
   );
 
   if (!incoming.length) {

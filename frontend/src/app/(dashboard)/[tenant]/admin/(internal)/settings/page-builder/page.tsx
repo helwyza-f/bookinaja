@@ -51,11 +51,14 @@ import {
   DEFAULT_PAGE_BUILDER_CONFIG,
   DEFAULT_THEME_CONFIG,
   type BookingFormConfig,
+  type BuilderMenuItem,
   type BuilderProfile,
   type BuilderResource,
   type BuilderSection,
   type LandingPageConfig,
   type LandingThemeConfig,
+  appModeFromConfig,
+  extractBuilderMenuPayload,
   extractBuilderResourcesPayload,
   normalizeBookingFormConfig,
   normalizePageBuilderConfig,
@@ -234,6 +237,23 @@ const SECTION_VARIANTS: Record<
       description: "Tampilan katalog lebih rapat seperti daftar.",
     },
   ],
+  menu: [
+    {
+      value: "grouped",
+      label: "Per kategori",
+      description: "Menu dikelompokkan per kategori dengan filter cepat.",
+    },
+    {
+      value: "grid",
+      label: "Grid",
+      description: "Semua menu tampil rata sebagai kartu bergambar.",
+    },
+    {
+      value: "list",
+      label: "List",
+      description: "Menu tampil rapat satu kolom, cocok untuk daftar panjang.",
+    },
+  ],
   gallery: [
     {
       value: "bento",
@@ -337,6 +357,7 @@ function buildPublishedSnapshot(
 export default function PageBuilderPage() {
   const [profile, setProfile] = useState<BuilderProfile | null>(null);
   const [resources, setResources] = useState<BuilderResource[]>([]);
+  const [menuItems, setMenuItems] = useState<BuilderMenuItem[]>([]);
   const [page, setPage] = useState<LandingPageConfig>(
     DEFAULT_PAGE_BUILDER_CONFIG,
   );
@@ -394,7 +415,10 @@ export default function PageBuilderPage() {
         api.get("/public/resources"),
       ]);
       const data = builderRes.data;
-      const normalizedPage = normalizePageBuilderConfig(data.page);
+      // app_mode (di dalam booking_form) menentukan blok commerce mode-aware:
+      // pos_only → menu, booking_only → catalog, booking_pos → keduanya.
+      const appMode = appModeFromConfig(data.booking_form as { app_mode?: unknown } | null);
+      const normalizedPage = normalizePageBuilderConfig(data.page, appMode);
       const normalizedTheme = normalizeThemeConfig(
         data.theme,
         data.profile.primary_color,
@@ -417,6 +441,18 @@ export default function PageBuilderPage() {
       setLastPublishedAt(new Date());
       setPreviewUrl(data.preview_url);
       setResources(extractBuilderResourcesPayload(resourceRes.data));
+      // Menu F&B untuk pratinjau section "menu" (pos_only / booking_pos). Best
+      // effort — kegagalan tak memblok editor.
+      if ((appMode === "pos_only" || appMode === "booking_pos") && data.profile?.id) {
+        try {
+          const menuRes = await api.get(`/public/tenants/${data.profile.id}/menu`);
+          setMenuItems(extractBuilderMenuPayload(menuRes.data));
+        } catch {
+          setMenuItems([]);
+        }
+      } else {
+        setMenuItems([]);
+      }
       setSelectedSectionId(normalizedPage.sections[0]?.id || "hero");
       setExpandedSectionId(null);
     } catch {
@@ -437,12 +473,13 @@ export default function PageBuilderPage() {
       draft: {
         profile: { ...profile, primary_color: theme.primary_color },
         resources,
+        menuItems,
         page,
         theme,
         booking_form: bookingForm,
       },
     };
-  }, [bookingForm, page, profile, resources, theme]);
+  }, [bookingForm, menuItems, page, profile, resources, theme]);
 
   const deferredPreviewDraft = useDeferredValue(previewDraft);
   const lastPreviewPayloadRef = useRef("");
@@ -764,7 +801,10 @@ export default function PageBuilderPage() {
       const data = builderRes.data?.data as PageBuilderState | undefined;
       if (data?.profile) {
         const mergedProfile = { ...nextProfile, ...data.profile };
-        const normalizedPage = normalizePageBuilderConfig(data.page);
+        const normalizedPage = normalizePageBuilderConfig(
+          data.page,
+          appModeFromConfig(data.booking_form as { app_mode?: unknown } | null),
+        );
         const normalizedTheme = normalizeThemeConfig(
           data.theme,
           mergedProfile.primary_color,
