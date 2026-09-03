@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
@@ -601,7 +601,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   }
 
   Widget _locationSection(TenantProfile p) {
-    final mapSrc = _mapEmbedSrc(p);
+    final lat = p.latitude, lng = p.longitude;
+    final hasCoord = lat != null && lng != null;
     final mapsUri = _mapsExternalUri(p);
     final whatsappUri = _whatsappUri(
       p,
@@ -662,9 +663,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (mapSrc.isNotEmpty)
+        if (hasCoord)
           _MapPreviewCard(
-            mapUrl: mapSrc,
+            lat: lat,
+            lng: lng,
             onOpenMaps: mapsUri == null
                 ? null
                 : () => _launchExternalUrl(mapsUri),
@@ -1097,18 +1099,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     return '';
   }
 
-  /// Sumber embed peta preview. Prioritas koordinat (map picker) → OSM embed,
-  /// lalu fallback ke map_iframe_url lama.
-  String _mapEmbedSrc(TenantProfile p) {
-    final lat = p.latitude, lng = p.longitude;
-    if (lat != null && lng != null) {
-      const d = 0.004; // ~ radius bbox kecil agar titik terlihat dekat
-      final bbox = '${lng - d},${lat - d},${lng + d},${lat + d}';
-      return 'https://www.openstreetmap.org/export/embed.html?bbox=$bbox&layer=mapnik&marker=$lat,$lng';
-    }
-    return _resolveMapEmbedSrc(p.mapIframeUrl);
-  }
-
   Uri? _mapsExternalUri(TenantProfile p) {
     // Prioritas koordinat → buka Google Maps langsung ke titik.
     final lat = p.latitude, lng = p.longitude;
@@ -1161,33 +1151,20 @@ class _TenantMetrics {
   });
 }
 
-class _MapPreviewCard extends StatefulWidget {
-  final String mapUrl;
+class _MapPreviewCard extends StatelessWidget {
+  final double lat;
+  final double lng;
   final VoidCallback? onOpenMaps;
 
   const _MapPreviewCard({
-    required this.mapUrl,
+    required this.lat,
+    required this.lng,
     this.onOpenMaps,
   });
 
   @override
-  State<_MapPreviewCard> createState() => _MapPreviewCardState();
-}
-
-class _MapPreviewCardState extends State<_MapPreviewCard> {
-  late final WebViewController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(BK.card)
-      ..loadRequest(Uri.parse(widget.mapUrl));
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final point = LatLng(lat, lng);
     return ClipRRect(
       borderRadius: BorderRadius.circular(BK.radius),
       child: Stack(
@@ -1195,8 +1172,24 @@ class _MapPreviewCardState extends State<_MapPreviewCard> {
           SizedBox(
             height: 180,
             width: double.infinity,
+            // Preview non-interaktif (lite mode): titik tenant di Google Maps.
+            // Ketuk kartu / tombol "Buka" → Google Maps eksternal.
             child: IgnorePointer(
-              child: WebViewWidget(controller: _controller),
+              child: GoogleMap(
+                initialCameraPosition: CameraPosition(target: point, zoom: 15.5),
+                liteModeEnabled: true,
+                markers: {Marker(markerId: const MarkerId('tenant'), position: point)},
+                zoomControlsEnabled: false,
+                myLocationButtonEnabled: false,
+                mapToolbarEnabled: false,
+                compassEnabled: false,
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(onTap: onOpenMaps),
             ),
           ),
           const Positioned.fill(
@@ -1238,7 +1231,7 @@ class _MapPreviewCardState extends State<_MapPreviewCard> {
                 foregroundColor: BK.ink,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
-              onPressed: widget.onOpenMaps,
+              onPressed: onOpenMaps,
               icon: const Icon(Icons.open_in_new_rounded, size: 18),
               label: const Text(
                 'Buka',
