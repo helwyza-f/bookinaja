@@ -12,6 +12,7 @@ import { GallerySection } from "./gallery-section";
 import { TenantFooter } from "./footer";
 import { ResourceCard } from "./resource-card";
 import { MenuSectionBody } from "./menu-section";
+import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
 import { getLandingPresetTone } from "./theme-preset";
 import { cn } from "@/lib/utils";
 import {
@@ -36,6 +37,9 @@ type BuilderRendererProps = {
   /** Item menu F&B untuk section "menu" (mode-aware). Kosong bila landing tak
    *  memuat section menu / tenant bukan F&B. Lihat docs/landing-menu-section-spec.md. */
   menuItems?: BuilderMenuItem[];
+  /** Order web (Fase 2). Bila enabled, section menu memunculkan stepper qty +
+   *  keranjang. Hanya di landing publik nyata (bukan pratinjau editor). */
+  menuOrdering?: MenuOrderingConfig | null;
   pageConfig?: LandingPageConfig | null;
   themeConfig?: LandingThemeConfig | null;
   bookingFormConfig?: BookingFormConfig | null;
@@ -52,6 +56,7 @@ export function LandingBuilderRenderer({
   profile,
   resources,
   menuItems = [],
+  menuOrdering = null,
   pageConfig,
   themeConfig,
   bookingFormConfig,
@@ -181,6 +186,7 @@ export function LandingBuilderRenderer({
               profile: normalizedProfile,
               resources,
               menuItems,
+              menuOrdering,
               theme,
               themeVisuals,
               content,
@@ -216,6 +222,7 @@ function renderSection({
   profile,
   resources,
   menuItems,
+  menuOrdering,
   theme,
   themeVisuals,
   content,
@@ -228,6 +235,7 @@ function renderSection({
   profile: BuilderProfile;
   resources: BuilderResource[];
   menuItems: BuilderMenuItem[];
+  menuOrdering: MenuOrderingConfig | null;
   theme: LandingThemeConfig;
   themeVisuals: ReturnType<typeof getThemeVisuals>;
   content: { banner: string; tagline: string; description: string; features: string[] };
@@ -480,23 +488,35 @@ function renderSection({
               </p>
             </div>
             <div className="mx-auto w-full max-w-[1180px]">
-              <MenuSectionBody
-                items={menuItems}
-                variant={sectionVariant || "grouped"}
-                showUnavailable={section.props?.show_unavailable !== false}
-                showPrices={section.props?.show_prices !== false}
-                orderHint={String(section.props?.order_hint || "app")}
-                primaryColor={theme.primary_color}
-                preset={theme.preset}
-                radiusStyle={theme.radius_style}
-                previewMode={previewMode}
-                themeVisuals={{
-                  eyebrowClass: themeVisuals.eyebrowClass,
-                  bodyClass: themeVisuals.bodyClass,
-                  emptyStateClass: themeVisuals.emptyStateClass,
-                  secondaryButtonClass: themeVisuals.secondaryButtonClass,
-                }}
-              />
+              {(() => {
+                const body = (
+                  <MenuSectionBody
+                    items={menuItems}
+                    variant={sectionVariant || "grouped"}
+                    showUnavailable={section.props?.show_unavailable !== false}
+                    showPrices={section.props?.show_prices !== false}
+                    // order_hint disembunyikan saat ordering aktif (cart menggantikan banner).
+                    orderHint={menuOrdering?.enabled ? "none" : String(section.props?.order_hint || "app")}
+                    primaryColor={theme.primary_color}
+                    preset={theme.preset}
+                    radiusStyle={theme.radius_style}
+                    previewMode={previewMode}
+                    themeVisuals={{
+                      eyebrowClass: themeVisuals.eyebrowClass,
+                      bodyClass: themeVisuals.bodyClass,
+                      emptyStateClass: themeVisuals.emptyStateClass,
+                      secondaryButtonClass: themeVisuals.secondaryButtonClass,
+                    }}
+                  />
+                );
+                return menuOrdering?.enabled ? (
+                  <MenuOrderProvider config={menuOrdering} primaryColor={theme.primary_color}>
+                    {body}
+                  </MenuOrderProvider>
+                ) : (
+                  body
+                );
+              })()}
             </div>
           </div>
         </section>

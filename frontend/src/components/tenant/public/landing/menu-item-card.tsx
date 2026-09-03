@@ -6,6 +6,7 @@ import { type BuilderMenuItem } from "@/lib/page-builder";
 import { BLUR_DATA_URL } from "@/lib/blur-placeholder";
 import { cn } from "@/lib/utils";
 import { getLandingPresetTone } from "./theme-preset";
+import { MenuQtyStepper } from "./menu-order";
 
 type MenuItemCardProps = {
   item: BuilderMenuItem;
@@ -61,7 +62,10 @@ export function MenuItemCard({
             <p className={cn("mt-0.5 line-clamp-1 text-xs leading-5", tone.body)}>{item.description}</p>
           ) : null}
         </div>
-        {price ? <div className="shrink-0 pl-2">{price}</div> : null}
+        <div className="flex shrink-0 flex-col items-end gap-1.5 pl-2">
+          {price}
+          <MenuQtyStepper item={item} />
+        </div>
       </Card>
     );
   }
@@ -83,7 +87,10 @@ export function MenuItemCard({
         {item.description ? (
           <p className={cn("mt-1.5 line-clamp-2 text-xs leading-5", tone.body)}>{item.description}</p>
         ) : null}
-        {price ? <div className="mt-auto pt-3">{price}</div> : null}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+          {price}
+          <MenuQtyStepper item={item} />
+        </div>
       </div>
     </Card>
   );

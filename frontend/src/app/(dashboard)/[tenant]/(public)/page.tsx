@@ -25,8 +25,12 @@ export default function TenantPublicLanding() {
   // slot ditandai label lokasi — TIDAK bocor ke customer. Dibaca dari
   // window (bukan useSearchParams) agar tak memicu CSR-bailout saat prerender.
   const [editorPreview, setEditorPreview] = useState(false);
+  // Token meja dari QR (?table=<qr_token>) → order dine-in terikat meja (Fase 2).
+  const [tableToken, setTableToken] = useState<string>("");
   useEffect(() => {
-    setEditorPreview(new URLSearchParams(window.location.search).get("preview") === "1");
+    const params = new URLSearchParams(window.location.search);
+    setEditorPreview(params.get("preview") === "1");
+    setTableToken((params.get("table") || "").trim());
   }, []);
   const { mutate } = useSWRConfig();
   const { profile: initialProfile } = useTenant();
@@ -110,6 +114,18 @@ export default function TenantPublicLanding() {
         profile={resolvedProfile}
         resources={loadingResources ? [] : resources}
         menuItems={menuItems}
+        menuOrdering={
+          // Order web aktif untuk tenant F&B yang tayang dine-in (fnb_published).
+          // Non-aktif di pratinjau owner. Meja dari ?table=; kosong = takeaway.
+          wantsMenu && fnbPublished && !editorPreview
+            ? {
+                enabled: true,
+                tenantId: String(resolvedProfile.id),
+                tenantSlug: typeof tenantSlug === "string" ? tenantSlug : undefined,
+                tableToken: tableToken || undefined,
+              }
+            : null
+        }
         pageConfig={resolvedProfile?.landing_page_config}
         themeConfig={resolvedProfile?.landing_theme_config}
         bookingFormConfig={resolvedProfile?.booking_form_config}

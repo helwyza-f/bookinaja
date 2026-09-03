@@ -1,0 +1,263 @@
+"use client";
+
+import { createContext, useContext, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getCookie } from "cookies-next";
+import { toast } from "sonner";
+import { Minus, Plus, ShoppingBag, Loader2 } from "lucide-react";
+import api from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { getCentralCustomerAuthUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
+import { type BuilderMenuItem } from "@/lib/page-builder";
+
+// Konfigurasi order web (Fase 2). enabled hanya di landing publik nyata (bukan
+// pratinjau editor). tableToken dari ?table=<qr_token> URL → order terikat meja.
+export type MenuOrderingConfig = {
+  enabled: boolean;
+  tenantId: string;
+  tenantSlug?: string;
+  tableToken?: string;
+};
+
+type MenuCart = {
+  active: boolean;
+  qtyOf: (id: string) => number;
+  inc: (item: BuilderMenuItem) => void;
+  dec: (id: string) => void;
+  primaryColor: string;
+};
+
+const MenuCartContext = createContext<MenuCart | null>(null);
+
+/** Cart context untuk kartu menu. Null bila ordering non-aktif (Fase 1 display). */
+export function useMenuCart() {
+  return useContext(MenuCartContext);
+}
+
+type CartLine = { item: BuilderMenuItem; qty: number };
+
+// Stepper qty pada kartu menu, muncul hanya saat ordering aktif & item Ready.
+export function MenuQtyStepper({ item }: { item: BuilderMenuItem }) {
+  const cart = useMenuCart();
+  if (!cart?.active || !item.is_available) return null;
+  const qty = cart.qtyOf(item.id);
+  if (qty <= 0) {
+    return (
+      <button
+        type="button"
+        onClick={() => cart.inc(item)}
+        className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-white transition-transform hover:scale-105"
+        style={{ backgroundColor: cart.primaryColor }}
+      >
+        <Plus className="h-3.5 w-3.5" /> Tambah
+      </button>
+    );
+  }
+  return (
+    <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-1 py-0.5 dark:border-white/15">
+      <button
+        type="button"
+        aria-label="Kurangi"
+        onClick={() => cart.dec(item.id)}
+        className="flex h-7 w-7 items-center justify-center rounded-full text-white"
+        style={{ backgroundColor: cart.primaryColor }}
+      >
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+      <span className="min-w-5 text-center text-sm font-bold tabular-nums">{qty}</span>
+      <button
+        type="button"
+        aria-label="Tambah"
+        onClick={() => cart.inc(item)}
+        className="flex h-7 w-7 items-center justify-center rounded-full text-white"
+        style={{ backgroundColor: cart.primaryColor }}
+      >
+        <Plus className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+// Provider ordering: menyimpan cart, merender children (daftar menu) + sticky bar
+// + sheet checkout. Order dibuat via POST /customer/orders (wajib login;
+// unpaid → bayar di kasir, sejalur dine-in app). Lihat landing-menu-section-spec §7.
+export function MenuOrderProvider({
+  config,
+  primaryColor,
+  children,
+}: {
+  config: MenuOrderingConfig;
+  primaryColor: string;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [lines, setLines] = useState<Record<string, CartLine>>({});
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const cart = useMemo<MenuCart>(
+    () => ({
+      active: true,
+      primaryColor,
+      qtyOf: (id) => lines[id]?.qty ?? 0,
+      inc: (item) =>
+        setLines((cur) => {
+          const prev = cur[item.id]?.qty ?? 0;
+          return { ...cur, [item.id]: { item, qty: prev + 1 } };
+        }),
+      dec: (id) =>
+        setLines((cur) => {
+          const prev = cur[id]?.qty ?? 0;
+          if (prev <= 1) {
+            const next = { ...cur };
+            delete next[id];
+            return next;
+          }
+          return { ...cur, [id]: { item: cur[id].item, qty: prev - 1 } };
+        }),
+    }),
+    [lines, primaryColor],
+  );
+
+  const cartLines = Object.values(lines);
+  const count = cartLines.reduce((sum, l) => sum + l.qty, 0);
+  const total = cartLines.reduce((sum, l) => sum + l.qty * Number(l.item.price || 0), 0);
+
+  const currentPath = () =>
+    typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
+
+  const submit = async () => {
+    if (count <= 0 || submitting) return;
+    // Wajib login customer. Tanpa token → arahkan ke login lalu balik ke landing.
+    const token = String(getCookie("customer_auth") || "").trim();
+    if (!token) {
+      const url = getCentralCustomerAuthUrl("login", {
+        tenantSlug: config.tenantSlug || getTenantSlugFromBrowser(),
+        next: currentPath(),
+      });
+      window.location.href = url;
+      return;
+    }
+    setSubmitting(true);
+    try {
+      // Resolve meja dari QR (opsional). Gagal resolve → lanjut takeaway (tanpa meja).
+      let tableId = "";
+      if (config.tableToken) {
+        try {
+          const res = await api.get(`/public/customer/tables/${config.tableToken}`);
+          if (res.data?.table_id) tableId = String(res.data.table_id);
+        } catch {
+          /* takeaway fallback */
+        }
+      }
+      const orderRes = await api.post("/customer/orders", {
+        tenant_id: config.tenantId,
+        table_id: tableId,
+        notes: notes.trim(),
+        items: cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty })),
+      });
+      const orderId = orderRes.data?.id;
+      toast.success("Pesanan terkirim ke kasir");
+      setLines({});
+      setNotes("");
+      setSheetOpen(false);
+      if (orderId) router.push(`/user/me/orders/${orderId}`);
+    } catch (err) {
+      const message =
+        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+        "Gagal mengirim pesanan. Coba lagi.";
+      toast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <MenuCartContext.Provider value={cart}>
+      {children}
+
+      {count > 0 ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[130] flex justify-center px-4 pb-4">
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="pointer-events-auto flex w-full max-w-[420px] items-center justify-between gap-3 rounded-[1.3rem] px-5 py-3.5 text-white shadow-[0_16px_40px_rgba(15,23,42,0.24)] transition-transform hover:-translate-y-0.5"
+            style={{ backgroundColor: primaryColor }}
+          >
+            <span className="flex items-center gap-2 text-sm font-bold">
+              <ShoppingBag className="h-4 w-4" />
+              {count} item
+            </span>
+            <span className="text-sm font-black tabular-nums">
+              Rp{total.toLocaleString("id-ID")}
+            </span>
+          </button>
+        </div>
+      ) : null}
+
+      {sheetOpen ? (
+        <div className="fixed inset-0 z-[140] flex items-end justify-center sm:items-center">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => (!submitting ? setSheetOpen(false) : null)}
+          />
+          <div className="relative z-10 w-full max-w-[440px] rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-lg font-black text-slate-900 dark:text-white">Konfirmasi pesanan</h3>
+              <button
+                type="button"
+                onClick={() => (!submitting ? setSheetOpen(false) : null)}
+                className="text-sm font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="max-h-[40vh] space-y-2 overflow-y-auto">
+              {cartLines.map((l) => (
+                <div key={l.item.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">
+                    <span className="font-bold">{l.qty}×</span> {l.item.name}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-slate-900 dark:text-white">
+                    Rp{(l.qty * Number(l.item.price || 0)).toLocaleString("id-ID")}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="my-3 flex items-center justify-between border-t border-slate-200 pt-3 text-sm font-black dark:border-white/10">
+              <span>Total</span>
+              <span className="tabular-nums" style={{ color: primaryColor }}>
+                Rp{total.toLocaleString("id-ID")}
+              </span>
+            </div>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Catatan untuk dapur (opsional)"
+              className="mb-3 min-h-16"
+            />
+            <p className="mb-3 text-xs leading-5 text-slate-400">
+              {config.tableToken
+                ? "Pesanan akan dikirim ke kasir dan diantar ke meja kamu. Pembayaran di kasir."
+                : "Pesanan bawa pulang akan disiapkan kasir. Pembayaran di kasir."}
+            </p>
+            <Button
+              className="h-12 w-full rounded-xl text-sm font-black text-white"
+              style={{ backgroundColor: primaryColor }}
+              disabled={submitting}
+              onClick={() => void submit()}
+            >
+              {submitting ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                `Kirim pesanan • Rp${total.toLocaleString("id-ID")}`
+              )}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </MenuCartContext.Provider>
+  );
+}
