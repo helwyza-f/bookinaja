@@ -100,7 +100,7 @@ func (s *Service) ValidateTenantForDineIn(ctx context.Context, tenantID uuid.UUI
 // snapshot order. Guard: tenant dgn app_mode "booking_only" mematikan penjualan →
 // order dine-in ditolak. Dipakai saat customer membuat order dine-in.
 func (s *Service) ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID) (string, error) {
-	label, appMode, ok, err := s.repo.TableBelongsToTenant(ctx, tenantID, tableID)
+	label, appMode, fnbPublished, ok, err := s.repo.TableBelongsToTenant(ctx, tenantID, tableID)
 	if err != nil {
 		return "", err
 	}
@@ -109,6 +109,11 @@ func (s *Service) ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID
 	}
 	if appMode == "booking_only" {
 		return "", errors.New("tenant ini tidak menerima pesanan di meja")
+	}
+	// Master switch "Terima pesanan dari customer": pure kasir (fnb_published=false)
+	// menolak order eksternal dari semua kanal, termasuk self-order QR meja.
+	if !fnbPublished {
+		return "", errors.New("tenant ini sedang tidak menerima pesanan online")
 	}
 	return label, nil
 }

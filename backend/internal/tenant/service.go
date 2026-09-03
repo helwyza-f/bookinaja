@@ -3186,7 +3186,17 @@ func catalogBlockingID(mode string) string {
 
 // SetTenantPublished mengubah status terbit tenant (dipakai handler
 // publish/unpublish). Verifikasi kesiapan dilakukan di handler untuk publish.
+// errPosOnlyNoPublish ditandai saat pos_only mencoba is_published. pos_only tak
+// punya halaman booking publik; visibilitasnya diatur fnb_published (Makan di
+// tempat). Handler memetakannya ke 400.
+var errPosOnlyNoPublish = errors.New("mode kasir-saja tidak menerbitkan halaman booking; pakai \"Terima pesanan dari customer\"")
+
 func (s *Service) SetTenantPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {
+	// Menerbitkan (is_published) hanya untuk tenant yang bisa dibooking. pos_only
+	// dikendalikan fnb_published, bukan is_published. Menonaktifkan selalu boleh.
+	if published && s.tenantAppMode(ctx, tenantID) == AppModePosOnly {
+		return errPosOnlyNoPublish
+	}
 	return s.repo.SetTenantPublished(ctx, tenantID, published)
 }
 

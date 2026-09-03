@@ -12,6 +12,7 @@ import 'settings_hub.dart';
 import 'business_profile_hub.dart';
 import 'fnb_menu_screen.dart';
 import 'tables_admin_screen.dart';
+import 'dinein_publish_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
 import 'resources_screen.dart';
@@ -47,6 +48,9 @@ class MoreHubScreen extends StatelessWidget {
       if (auth.kasirEnabled && auth.can(Perm.fnbRead))
         _tile(context, Icons.qr_code_2_outlined, 'Meja / Pesan di Meja', 'QR self-order dine-in',
             () => go(const TablesAdminScreen())),
+      if (owner && auth.kasirEnabled)
+        _tile(context, Icons.room_service_outlined, 'Terima pesanan customer',
+            'Tayang & self-order vs pure kasir', () => go(const DineInPublishScreen())),
       if (auth.kasirEnabled && auth.can(Perm.posRead))
         _tile(context, Icons.shopping_cart_outlined, 'Kasir / Direct sale', 'Buat order walk-in',
             () => go(const KasirScreen())),

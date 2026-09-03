@@ -687,6 +687,10 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			-- Kontak wajib: tanpa nomor WhatsApp, customer tak bisa
 			-- konfirmasi/bayar manual. Bagian dari kriteria "tenant lengkap".
 			AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
+			-- pos_only bukan bisnis booking: visibilitasnya diatur fnb_published
+			-- (feed Makan), bukan is_published. Eksklusi eksplisit agar tak bocor
+			-- ke Jelajah Booking walau punya resource nyasar.
+			AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
 		ORDER BY tenants.discovery_priority DESC, tenants.created_at DESC, tenants.name ASC`)
 	if err != nil {
 		if isDiscoverySchemaError(err) {
@@ -777,6 +781,8 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			-- Kontak wajib: tanpa nomor WhatsApp, customer tak bisa
 			-- konfirmasi/bayar manual. Bagian dari kriteria "tenant lengkap".
 			AND COALESCE(TRIM(tenants.whatsapp_number), '') <> ''
+			-- pos_only bukan bisnis booking (lihat query utama).
+			AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'pos_only'
 		ORDER BY tenants.created_at DESC, tenants.name ASC`)
 	return items, err
 }

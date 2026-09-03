@@ -1,0 +1,223 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../api/api_client.dart';
+import '../repositories/settings_repository.dart';
+import '../theme.dart';
+import '../ui/skeletons.dart';
+import '../ui/toast.dart';
+
+/// Kontrol persisten "Terima pesanan dari customer" (master switch fnb_published).
+///
+/// ON  → tenant tampil di "Makan di tempat" & customer bisa self-order dari app,
+///        scan QR meja, atau halaman web. Pesanan masuk ke lane kasir (unpaid,
+///        bayar di kasir).
+/// OFF → pure kasir: tak tampil ke customer & menolak SEMUA pesanan eksternal
+///        (discovery, takeaway, QR meja, web). Kasir internal tetap jalan.
+///
+/// Menyalakan wajib lolos readiness (punya menu Ready; bukan mode booking-saja).
+class DineInPublishScreen extends StatefulWidget {
+  const DineInPublishScreen({super.key});
+
+  @override
+  State<DineInPublishScreen> createState() => _DineInPublishScreenState();
+}
+
+class _DineInPublishScreenState extends State<DineInPublishScreen> {
+  bool _loading = true;
+  bool _busy = false;
+  bool _published = false;
+  bool _ready = false;
+  List<String> _blocking = const [];
+  List<String> _warnings = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await context.read<SettingsRepository>().dineInReadiness();
+      if (!mounted) return;
+      setState(() {
+        _published = r['published'] == true;
+        _ready = r['ready'] == true;
+        _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
+        _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      BkToast.error(context, 'Gagal memuat status', subtitle: '$e');
+    }
+  }
+
+  Future<void> _toggle(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<SettingsRepository>().setFnbPublished(value);
+      await _load();
+      if (!mounted) return;
+      BkToast.success(
+        context,
+        value ? 'Sekarang menerima pesanan customer' : 'Kembali ke mode pure kasir',
+      );
+    } on ApiException catch (e) {
+      if (mounted) BkToast.error(context, 'Belum bisa diaktifkan', subtitle: e.message);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _blockLabel(String code) {
+    switch (code) {
+      case 'app_mode':
+        return 'Mode aplikasi "booking-saja" tak menjual F&B. Ubah ke kasir atau hibrida dulu.';
+      case 'menu':
+        return 'Tandai minimal 1 menu berstatus "Ready" di Menu F&B.';
+      default:
+        return code;
+    }
+  }
+
+  String _warnLabel(String code) {
+    switch (code) {
+      case 'tables':
+        return 'Belum ada meja aktif — pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
+      default:
+        return code;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: BK.bg,
+      appBar: AppBar(
+        backgroundColor: BK.bg,
+        elevation: 0,
+        centerTitle: false,
+        title: const Text('Terima pesanan customer',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+      ),
+      body: _loading
+          ? const BKSettingsSkeleton()
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                _intro(),
+                const SizedBox(height: 16),
+                _switchCard(),
+                if (!_published && !_ready && _blocking.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _reasonsCard(
+                    icon: Icons.error_outline,
+                    color: BK.crit,
+                    title: 'Belum bisa diaktifkan',
+                    items: _blocking.map(_blockLabel).toList(),
+                  ),
+                ],
+                if (_warnings.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _reasonsCard(
+                    icon: Icons.info_outline,
+                    color: BK.pend,
+                    title: 'Perlu diperhatikan',
+                    items: _warnings.map(_warnLabel).toList(),
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+
+  Widget _intro() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: BK.line),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+          Text('Kendali penuh pintu pesanan',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+          SizedBox(height: 6),
+          Text(
+            'Aktif: bisnismu tampil di "Makan di tempat" dan customer bisa memesan sendiri lewat app, scan QR meja, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
+            'Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
+            style: TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.5),
+          ),
+        ]),
+      );
+
+  Widget _switchCard() {
+    final canEnable = _published || _ready;
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _published ? BK.accent.withValues(alpha: 0.5) : BK.line),
+      ),
+      child: SwitchListTile(
+        value: _published,
+        onChanged: (_busy || (!canEnable)) ? null : (v) => _toggle(v),
+        activeThumbColor: BK.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: Text(
+          _published ? 'Menerima pesanan customer' : 'Terima pesanan dari customer',
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _busy
+                ? 'Menyimpan…'
+                : _published
+                    ? 'Aktif — customer bisa memesan. Matikan untuk kembali ke pure kasir.'
+                    : canEnable
+                        ? 'Nyalakan agar customer bisa memesan sendiri.'
+                        : 'Lengkapi syarat di bawah dulu untuk bisa mengaktifkan.',
+            style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _reasonsCard({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required List<String> items,
+  }) =>
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 8),
+            Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: color)),
+          ]),
+          const SizedBox(height: 8),
+          for (final it in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('•  ', style: TextStyle(fontSize: 12.8, color: BK.ink2)),
+                Expanded(child: Text(it, style: const TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.4))),
+              ]),
+            ),
+        ]),
+      );
+}

@@ -140,15 +140,19 @@ func (r *Repository) TenantAllowsDineIn(ctx context.Context, tenantID uuid.UUID)
 // ResolveToken memetakan qr_token aktif → konteks tenant + meja untuk customer.
 // Meja nonaktif atau token tak dikenal → tidak ditemukan.
 func (r *Repository) ResolveToken(ctx context.Context, token string) (*ResolvedTable, error) {
-	var out ResolvedTable
-	err := r.db.GetContext(ctx, &out, `
+	var row struct {
+		ResolvedTable
+		FnbPublished bool `db:"fnb_published"`
+	}
+	err := r.db.GetContext(ctx, &row, `
 		SELECT
 			t.id                                              AS table_id,
 			t.label                                           AS table_label,
 			tn.id                                             AS tenant_id,
 			tn.slug                                           AS tenant_slug,
 			tn.name                                           AS tenant_name,
-			COALESCE(tn.booking_form_config->>'app_mode', '') AS app_mode
+			COALESCE(tn.booking_form_config->>'app_mode', '') AS app_mode,
+			COALESCE(tn.fnb_published, false)                 AS fnb_published
 		FROM tenant_tables t
 		JOIN tenants tn ON tn.id = t.tenant_id
 		WHERE t.qr_token = $1 AND t.is_active = TRUE
@@ -159,32 +163,39 @@ func (r *Repository) ResolveToken(ctx context.Context, token string) (*ResolvedT
 	if err != nil {
 		return nil, err
 	}
-	// booking_only mematikan penjualan → dine-in tidak diizinkan.
-	out.AllowsDineIn = out.AppMode != "booking_only"
+	out := row.ResolvedTable
+	// Dine-in diizinkan hanya bila tenant menerima pesanan eksternal
+	// (fnb_published = master switch "Terima pesanan dari customer") DAN bisa jual
+	// (app_mode ≠ booking_only). Pure kasir (fnb_published=false) → QR discan tetap
+	// resolve, tapi AllowsDineIn=false → app customer menampilkan "tak menerima
+	// pesanan online".
+	out.AllowsDineIn = out.AppMode != "booking_only" && row.FnbPublished
 	return &out, nil
 }
 
 // TableBelongsToTenant memastikan meja milik tenant yang sama & aktif, mengembalikan
 // label meja + app_mode tenant untuk guard order dine-in. Guard wajib saat membuat
 // order (cegah order orphan / lintas-tenant).
-func (r *Repository) TableBelongsToTenant(ctx context.Context, tenantID, tableID uuid.UUID) (label, appMode string, ok bool, err error) {
+func (r *Repository) TableBelongsToTenant(ctx context.Context, tenantID, tableID uuid.UUID) (label, appMode string, fnbPublished, ok bool, err error) {
 	var row struct {
-		Label   string `db:"label"`
-		AppMode string `db:"app_mode"`
+		Label        string `db:"label"`
+		AppMode      string `db:"app_mode"`
+		FnbPublished bool   `db:"fnb_published"`
 	}
 	err = r.db.GetContext(ctx, &row, `
 		SELECT
 			t.label                                           AS label,
-			COALESCE(tn.booking_form_config->>'app_mode', '') AS app_mode
+			COALESCE(tn.booking_form_config->>'app_mode', '') AS app_mode,
+			COALESCE(tn.fnb_published, false)                 AS fnb_published
 		FROM tenant_tables t
 		JOIN tenants tn ON tn.id = t.tenant_id
 		WHERE t.id = $1 AND t.tenant_id = $2 AND t.is_active = TRUE
 		LIMIT 1`, tableID, tenantID)
 	if err == sql.ErrNoRows {
-		return "", "", false, nil
+		return "", "", false, false, nil
 	}
 	if err != nil {
-		return "", "", false, err
+		return "", "", false, false, err
 	}
-	return row.Label, row.AppMode, true, nil
+	return row.Label, row.AppMode, row.FnbPublished, true, nil
 }
