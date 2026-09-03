@@ -839,8 +839,92 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ]),
         ),
       ],
+      // Kontrol penyiapan (dapur/kasir) — hanya self-order yang masih berjalan.
+      if (order.isSelfOrder && order.status != 'completed' && order.status != 'cancelled') ...[
+        const SizedBox(height: 10),
+        _fulfillmentControl(order),
+      ],
       const SizedBox(height: 14),
     ];
+  }
+
+  static const _fulfillSteps = [
+    ('placed', 'Diterima'),
+    ('preparing', 'Disiapkan'),
+    ('ready', 'Siap'),
+  ];
+
+  Widget _fulfillmentControl(PosOrder order) {
+    final current = order.fulfillmentStatus;
+    final idx = _fulfillSteps.indexWhere((s) => s.$1 == current).clamp(0, 2);
+    final next = idx < 2 ? _fulfillSteps[idx + 1] : null;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Penyiapan pesanan',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
+        const SizedBox(height: 10),
+        Row(children: [
+          for (int i = 0; i < _fulfillSteps.length; i++) ...[
+            if (i > 0)
+              Expanded(child: Container(height: 2, color: i <= idx ? BK.accent : BK.line)),
+            Column(children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: i <= idx ? BK.accent : BK.card,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: i <= idx ? BK.accent : BK.line, width: 2),
+                ),
+                child: i < idx
+                    ? const Icon(Icons.check, size: 13, color: Colors.white)
+                    : (i == idx ? const Center(child: Icon(Icons.circle, size: 8, color: Colors.white)) : null),
+              ),
+              const SizedBox(height: 4),
+              Text(_fulfillSteps[i].$2,
+                  style: TextStyle(fontSize: 10.5, fontWeight: i == idx ? FontWeight.w800 : FontWeight.w500, color: i <= idx ? BK.ink : BK.ink3)),
+            ]),
+          ],
+        ]),
+        const SizedBox(height: 12),
+        if (next != null)
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 12)),
+              onPressed: _acting ? null : () => _advanceFulfillment(order, next.$1),
+              child: Text(
+                next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          )
+        else
+          Row(children: const [
+            Icon(Icons.check_circle_rounded, size: 18, color: BK.live),
+            SizedBox(width: 8),
+            Text('Siap diambil/diantar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.live)),
+          ]),
+      ]),
+    );
+  }
+
+  Future<void> _advanceFulfillment(PosOrder order, String status) async {
+    setState(() => _acting = true);
+    try {
+      final updated = await context.read<PosController>().setFulfillment(order.id, status);
+      if (mounted) setState(() => _order = updated);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal memperbarui', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
   }
 
   Widget _timelineCount(PosOrder order) => DetailCountBadge(_buildTimeline(order).length);

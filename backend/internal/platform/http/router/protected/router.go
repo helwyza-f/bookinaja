@@ -381,6 +381,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Cancel)
+				// Progres penyiapan self-order (Diterima/Disiapkan/Siap) — dapur/kasir.
+				salesOrders.POST("/:id/fulfillment", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.SetFulfillment)
 			}
 
 			pos := adminArea.Group("/pos")

@@ -357,6 +357,10 @@ class PosController extends ChangeNotifier {
   /// Detail satu order kasir.
   Future<PosOrder> fetchOrderDetail(String orderId) => _repo.getOrder(orderId);
 
+  /// Geser status penyiapan self-order (placed/preparing/ready).
+  Future<PosOrder> setFulfillment(String orderId, String status) =>
+      _repo.setFulfillment(orderId, status);
+
   /// Batalkan order yang belum terbayar (mis. pembayaran manual ditolak).
   Future<void> cancelOrder(String orderId) async {
     await _repo.cancelOrder(orderId);

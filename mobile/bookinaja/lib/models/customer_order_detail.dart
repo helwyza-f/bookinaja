@@ -44,9 +44,13 @@ class CustomerOrderDetail {
     this.items = const [],
     this.attempts = const [],
     this.methods = const [],
+    this.fulfillmentStatus = 'placed',
   });
 
+  final String fulfillmentStatus; // placed | preparing | ready (self-order)
   bool get isDineIn => channel == 'dinein';
+  bool get isTakeaway => channel == 'takeaway';
+  bool get isSelfOrder => isDineIn || isTakeaway;
   bool get isSettled => paymentStatus == 'settled' || paymentStatus == 'paid' || (balanceDue <= 0 && paidAmount > 0);
   bool get hasBalance => balanceDue > 0;
   bool get hasPendingVerification => attempts.any((a) => a.isPending);
@@ -104,6 +108,7 @@ class CustomerOrderDetail {
       paidAmount: paid,
       balanceDue: j['balance_due'] != null ? money(j['balance_due']) : (total - paid).clamp(0, total),
       notes: '${j['notes'] ?? ''}',
+      fulfillmentStatus: '${j['fulfillment_status'] ?? 'placed'}',
       createdAt: '${j['created_at'] ?? ''}',
       items: asList(j['items']).whereType<Map>().map((e) => OrderLine.fnb(Map<String, dynamic>.from(e))).toList(),
       attempts: asList(j['payment_attempts'])

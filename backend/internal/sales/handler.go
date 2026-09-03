@@ -655,3 +655,30 @@ func (h *Handler) Cancel(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "sales order cancelled"})
 }
+
+// SetFulfillment menggeser progres penyiapan self-order (placed/preparing/ready).
+func (h *Handler) SetFulfillment(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	var req struct {
+		Status string `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "input tidak valid"})
+		return
+	}
+	order, err := h.service.SetFulfillmentStatus(c.Request.Context(), tenantID, orderID, strings.TrimSpace(req.Status))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}

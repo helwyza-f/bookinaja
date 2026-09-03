@@ -122,6 +122,10 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               children: [
                 _hero(o),
                 const SizedBox(height: 12),
+                if (o.isSelfOrder && !o.isCancelled && o.status != 'completed') ...[
+                  _fulfillmentCard(o),
+                  const SizedBox(height: 12),
+                ],
                 if (o.items.isNotEmpty) ...[_itemsCard(o), const SizedBox(height: 12)],
                 _paymentCard(o),
                 if (o.attempts.isNotEmpty) ...[const SizedBox(height: 12), _attemptsCard(o)],
@@ -167,6 +171,60 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     if (o.status == 'completed') return Pill.acc('Selesai');
     if (o.isSettled) return Pill.live('Lunas');
     return Pill.pend('Berjalan');
+  }
+
+  static const _fulfillSteps = [
+    ('placed', 'Diterima'),
+    ('preparing', 'Disiapkan'),
+    ('ready', 'Siap'),
+  ];
+
+  // Stepper penyiapan (read-only) — customer memantau progres dapur secara live.
+  Widget _fulfillmentCard(CustomerOrderDetail o) {
+    final idx = _fulfillSteps.indexWhere((s) => s.$1 == o.fulfillmentStatus).clamp(0, 2);
+    final headline = idx == 0
+        ? 'Pesanan diterima'
+        : idx == 1
+            ? 'Sedang disiapkan'
+            : (o.isDineIn ? 'Siap diantar ke meja' : 'Siap diambil');
+    final sub = idx == 2
+        ? 'Tunjukkan pesanan ini di kasir untuk pembayaran.'
+        : 'Pantau progres pesananmu di sini.';
+    return BKCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(idx == 2 ? Icons.check_circle_rounded : Icons.restaurant_rounded,
+              size: 18, color: idx == 2 ? BK.live : BK.accent),
+          const SizedBox(width: 8),
+          Text(headline, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (int i = 0; i < _fulfillSteps.length; i++) ...[
+            if (i > 0) Expanded(child: Container(height: 2, color: i <= idx ? BK.accent : BK.line)),
+            Column(children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: i <= idx ? BK.accent : BK.card,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: i <= idx ? BK.accent : BK.line, width: 2),
+                ),
+                child: i < idx
+                    ? const Icon(Icons.check, size: 13, color: Colors.white)
+                    : (i == idx ? const Center(child: Icon(Icons.circle, size: 8, color: Colors.white)) : null),
+              ),
+              const SizedBox(height: 4),
+              Text(_fulfillSteps[i].$2,
+                  style: TextStyle(fontSize: 10.5, fontWeight: i == idx ? FontWeight.w800 : FontWeight.w500, color: i <= idx ? BK.ink : BK.ink3)),
+            ]),
+          ],
+        ]),
+        const SizedBox(height: 10),
+        Text(sub, style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4)),
+      ]),
+    );
   }
 
   Widget _itemsCard(CustomerOrderDetail o) => BKCard(

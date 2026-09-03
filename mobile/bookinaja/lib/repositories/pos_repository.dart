@@ -119,6 +119,13 @@ class PosRepository {
   }
 
   /// Batalkan order yang belum terbayar (open/pending_payment).
+  /// Geser status penyiapan self-order (placed/preparing/ready). Mengembalikan
+  /// order terbaru.
+  Future<PosOrder> setFulfillment(String orderId, String status) async {
+    final res = await _api.post('/sales-orders/$orderId/fulfillment', body: {'status': status});
+    return PosOrder.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
   Future<void> cancelOrder(String orderId) async {
     await _api.post('/sales-orders/$orderId/cancel');
   }

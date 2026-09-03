@@ -508,6 +508,16 @@ func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) er
 	return err
 }
 
+// UpdateFulfillmentStatus menyetel progres penyiapan self-order. Guard status &
+// kanal sudah divalidasi di service.
+func (r *Repository) UpdateFulfillmentStatus(ctx context.Context, tenantID, orderID uuid.UUID, status string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE sales_orders
+		SET fulfillment_status = $3, updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, status)
+	return err
+}
+
 func (r *Repository) Close(ctx context.Context, tenantID, orderID uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE sales_orders

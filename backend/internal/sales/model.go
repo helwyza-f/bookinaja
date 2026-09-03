@@ -26,6 +26,10 @@ type Order struct {
 	CustomerPhone   string                `db:"customer_phone" json:"customer_phone,omitempty"`
 	OrderNumber     string                `db:"order_number" json:"order_number"`
 	Status          string                `db:"status" json:"status"`
+	// FulfillmentStatus = progres penyiapan self-order (placed/preparing/ready),
+	// terpisah dari status bayar. Wajib ada field ini karena kolom baru di
+	// sales_orders ikut di setiap SELECT so.* (sqlx safe-mode).
+	FulfillmentStatus string              `db:"fulfillment_status" json:"fulfillment_status"`
 	Subtotal        float64               `db:"subtotal" json:"subtotal"`
 	DiscountAmount  float64               `db:"discount_amount" json:"discount_amount"`
 	GrandTotal      float64               `db:"grand_total" json:"grand_total"`

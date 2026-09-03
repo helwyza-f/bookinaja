@@ -913,6 +913,55 @@ func (s *Service) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error
 	return nil
 }
 
+// Status penyiapan (fulfillment) self-order menu — terpisah dari status bayar.
+const (
+	FulfillmentPlaced    = "placed"    // Diterima (default saat order masuk)
+	FulfillmentPreparing = "preparing" // Sedang disiapkan dapur
+	FulfillmentReady     = "ready"     // Siap diambil/diantar
+)
+
+var fulfillmentLabels = map[string]string{
+	FulfillmentPlaced:    "Diterima",
+	FulfillmentPreparing: "Disiapkan",
+	FulfillmentReady:     "Siap",
+}
+
+func validFulfillmentStatus(s string) bool {
+	_, ok := fulfillmentLabels[s]
+	return ok
+}
+
+// SetFulfillmentStatus mengubah progres penyiapan order self-order (dine-in/
+// takeaway). Kasir/dapur yang menggeser; customer melihatnya live lewat realtime.
+// Hanya untuk order menu dari customer & belum selesai/batal.
+func (s *Service) SetFulfillmentStatus(ctx context.Context, tenantID, orderID uuid.UUID, next string) (*Order, error) {
+	if !validFulfillmentStatus(next) {
+		return nil, errors.New("status penyiapan tidak valid")
+	}
+	order, err := s.repo.GetByID(ctx, tenantID, orderID)
+	if err != nil || order == nil {
+		return nil, errors.New("sales order not found")
+	}
+	if order.Channel != "dinein" && order.Channel != "takeaway" {
+		return nil, errors.New("status penyiapan hanya untuk pesanan self-order")
+	}
+	if order.Status == "cancelled" || order.Status == "completed" {
+		return nil, errors.New("pesanan sudah selesai/dibatalkan")
+	}
+	if order.FulfillmentStatus == next {
+		return order, nil // idempoten
+	}
+	if err := s.repo.UpdateFulfillmentStatus(ctx, tenantID, orderID, next); err != nil {
+		return nil, err
+	}
+	s.recordEvent(ctx, tenantID, orderID, "fulfillment", "Penyiapan: "+fulfillmentLabels[next], 0, "")
+	// Realtime → kartu POS lane & detail customer auto-refresh (infra sudah ada).
+	s.notifyOrderChange(ctx, tenantID, orderID, "order.fulfillment", map[string]any{
+		"fulfillment_status": next,
+	})
+	return s.GetByID(ctx, tenantID, orderID)
+}
+
 func (s *Service) prepareOrderItem(ctx context.Context, tenantID, orderID uuid.UUID, input AddItemInput) (*OrderItem, error) {
 	quantity := input.Quantity
 	if quantity <= 0 {
