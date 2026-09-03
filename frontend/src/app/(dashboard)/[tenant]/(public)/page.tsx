@@ -100,10 +100,14 @@ export default function TenantPublicLanding() {
     return <NotFoundUI />;
   }
 
-  // Gate landing pos_only: tanpa opt-in "Makan di tempat" (fnb_published) tak ada
-  // yang bisa ditayangkan. Blok (bukan placeholder) supaya tak ter-indeks. Owner
-  // preview (?preview=1) tetap bisa melihat. Lihat landing-menu-section-spec §6.
-  if (appMode === "pos_only" && !fnbPublished && !editorPreview) {
+  // Gate landing terpadu: tayang bila LIVE di salah satu kanal — booking
+  // (is_published) atau F&B "Makan di tempat" (fnb_published). pos_only tak punya
+  // booking → hanya fnb_published. Tenant yang belum tayang di kanal apa pun
+  // diblok (bukan placeholder) agar tak ter-indeks; owner preview (?preview=1)
+  // tetap bisa melihat. Lihat landing-menu-section-spec §6.
+  const bookingLive = appMode !== "pos_only" && resolvedProfile.is_published === true;
+  const landingLive = bookingLive || fnbPublished;
+  if (!landingLive && !editorPreview) {
     return <NotPublishedUI />;
   }
 
@@ -136,14 +140,15 @@ export default function TenantPublicLanding() {
   );
 }
 
-// Landing pos_only yang belum opt-in "Makan di tempat". Sengaja sederhana &
-// noindex-friendly — tidak membocorkan menu/detail bisnis.
+// Landing tenant yang belum tayang di kanal mana pun (booking is_published /
+// F&B fnb_published). Sengaja sederhana & noindex-friendly — tidak membocorkan
+// katalog/menu/detail bisnis.
 function NotPublishedUI() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-white p-6 text-slate-900 dark:bg-[#050505] dark:text-white">
       <div className="w-full max-w-md space-y-6 text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-2xl dark:bg-white/5">
-          🍽️
+          🏪
         </div>
         <div className="space-y-3">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Halaman belum tayang</h1>
