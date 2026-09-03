@@ -108,9 +108,12 @@ func (r *Repository) GetByID(ctx context.Context, tenantID, id uuid.UUID) (*Orde
 	err := r.db.GetContext(ctx, &order, `
 		SELECT
 			so.*,
-			COALESCE(r.name, '') AS resource_name
+			COALESCE(r.name, '') AS resource_name,
+			COALESCE(c.name, '')  AS customer_name,
+			COALESCE(c.phone, '') AS customer_phone
 		FROM sales_orders so
 		LEFT JOIN resources r ON r.id = so.resource_id
+		LEFT JOIN customers c ON c.id = so.customer_id
 		WHERE so.id = $1 AND so.tenant_id = $2
 		LIMIT 1`, id, tenantID)
 	if err != nil {

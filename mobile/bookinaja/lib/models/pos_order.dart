@@ -116,6 +116,12 @@ class PosOrder {
   final List<PosOrderLine> items;
   final List<PosPaymentAttempt> attempts;
   final List<PosOrderEvent> events;
+  // Konteks order: dari mana, siapa, di mana, catatan.
+  final String channel; // kasir | dinein | takeaway
+  final String tableLabel; // nomor/label meja (dine-in)
+  final String customerName;
+  final String customerPhone;
+  final String notes; // catatan pemesan (mis. untuk dapur)
 
   const PosOrder({
     required this.id,
@@ -132,7 +138,17 @@ class PosOrder {
     this.items = const [],
     this.attempts = const [],
     this.events = const [],
+    this.channel = 'kasir',
+    this.tableLabel = '',
+    this.customerName = '',
+    this.customerPhone = '',
+    this.notes = '',
   });
+
+  bool get isDineIn => channel == 'dinein';
+  bool get isTakeaway => channel == 'takeaway';
+  /// Order berasal dari self-order customer (bukan input kasir).
+  bool get isSelfOrder => isDineIn || isTakeaway;
 
   /// Sudah ada pembayaran masuk tapi bon belum tertutup (prabayar bon berjalan):
   /// tagihan saat ini lunas namun status masih terbuka.
@@ -196,6 +212,11 @@ class PosOrder {
       items: items,
       attempts: attempts,
       events: events,
+      channel: '${j['channel'] ?? 'kasir'}',
+      tableLabel: '${j['table_label'] ?? ''}',
+      customerName: '${j['customer_name'] ?? ''}',
+      customerPhone: '${j['customer_phone'] ?? ''}',
+      notes: '${j['notes'] ?? ''}',
     );
   }
 
@@ -221,6 +242,11 @@ class PosOrder {
       items: items ?? this.items,
       attempts: attempts,
       events: events,
+      channel: channel,
+      tableLabel: tableLabel,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      notes: notes,
     );
   }
 }

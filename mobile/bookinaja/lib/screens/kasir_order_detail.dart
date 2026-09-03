@@ -168,6 +168,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               : const SummaryTile('Status', 'Lunas', BK.live),
         ]),
         const SizedBox(height: 14),
+        ..._orderContext(order),
         if (order.isPrepaidSettled && _isOpen) ...[
           Container(
             padding: const EdgeInsets.all(14),
@@ -770,6 +771,77 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Widget _sectionHeader(String title, {String? subtitle, Widget? trailing}) =>
       DetailSectionHeader(title, subtitle: subtitle, trailing: trailing);
+
+  /// Konteks order untuk kasir: dari mana (dine-in/takeaway/kasir), siapa
+  /// pemesan + kontak, di mana (meja), dan catatan pemesan. Disembunyikan bila
+  /// order kasir biasa tanpa konteks tambahan (hindari noise).
+  List<Widget> _orderContext(PosOrder order) {
+    final hasCustomer = order.customerName.trim().isNotEmpty || order.customerPhone.trim().isNotEmpty;
+    final hasNotes = order.notes.trim().isNotEmpty;
+    if (!order.isSelfOrder && !hasCustomer && !hasNotes) return const [];
+
+    // Baris "dari mana / di mana".
+    final (String srcLabel, IconData srcIcon, Color srcColor) = order.isDineIn
+        ? (order.tableLabel.trim().isNotEmpty ? 'Pesan di Meja · Meja ${order.tableLabel}' : 'Pesan di Meja', Icons.qr_code_2_rounded, BK.accent)
+        : order.isTakeaway
+            ? ('Pesan dari app · Bawa pulang', Icons.takeout_dining_rounded, BK.accent)
+            : ('Input kasir (walk-in)', Icons.point_of_sale_rounded, BK.ink3);
+
+    Widget row(IconData icon, Color color, String text, {String? trailing}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: BK.ink))),
+            if (trailing != null)
+              Text(trailing, style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+          ]),
+        );
+
+    return [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: order.isSelfOrder ? BK.accent.withValues(alpha: 0.3) : BK.line),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          row(srcIcon, srcColor, srcLabel),
+          if (hasCustomer)
+            row(Icons.person_outline_rounded, BK.ink3,
+                order.customerName.trim().isNotEmpty ? order.customerName.trim() : 'Pemesan',
+                trailing: order.customerPhone.trim().isNotEmpty ? order.customerPhone.trim() : null),
+        ]),
+      ),
+      if (hasNotes) ...[
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: BK.pendSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: BK.pend.withValues(alpha: 0.35)),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.sticky_note_2_outlined, size: 17, color: BK.pend),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Catatan pemesan',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.pend, letterSpacing: 0.3)),
+                const SizedBox(height: 3),
+                Text(order.notes.trim(),
+                    style: const TextStyle(fontSize: 13, color: BK.ink, height: 1.4)),
+              ]),
+            ),
+          ]),
+        ),
+      ],
+      const SizedBox(height: 14),
+    ];
+  }
 
   Widget _timelineCount(PosOrder order) => DetailCountBadge(_buildTimeline(order).length);
 

@@ -20,6 +20,10 @@ type Order struct {
 	TableLabel      string                `db:"table_label" json:"table_label"`
 	AccessToken     uuid.UUID             `db:"access_token" json:"access_token,omitempty"`
 	ResourceName    string                `db:"resource_name" json:"resource_name,omitempty"`
+	// CustomerName/CustomerPhone hanya terisi di GetByID (detail) via LEFT JOIN
+	// customers — agar kasir tahu siapa & kontak pemesan. List lain biarkan kosong.
+	CustomerName    string                `db:"customer_name" json:"customer_name,omitempty"`
+	CustomerPhone   string                `db:"customer_phone" json:"customer_phone,omitempty"`
 	OrderNumber     string                `db:"order_number" json:"order_number"`
 	Status          string                `db:"status" json:"status"`
 	Subtotal        float64               `db:"subtotal" json:"subtotal"`

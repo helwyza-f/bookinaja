@@ -53,6 +53,9 @@ class PosActionItem {
   bool get isBooking => kind == 'booking';
   bool get isSalesOrder => kind == 'sales_order';
   bool get isDineIn => channel == 'dinein';
+  bool get isTakeaway => channel == 'takeaway';
+  /// Order dari self-order customer (dine-in / bawa pulang), bukan input kasir.
+  bool get isSelfOrder => isDineIn || isTakeaway;
 
   String get _status => status.toLowerCase();
   String get _payment => paymentStatus.toLowerCase();

@@ -568,14 +568,16 @@ class _PosActionCard extends StatelessWidget {
                                       ? (item.tableLabel.isNotEmpty
                                           ? 'Pesan di Meja · Meja ${item.tableLabel}'
                                           : 'Pesan di Meja')
-                                      : 'Kasir')
+                                      : item.isTakeaway
+                                          ? 'Pesan dari app · Bawa pulang'
+                                          : 'Kasir')
                                   : unit,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: item.isDineIn ? BK.accent : BK.ink3,
-                                fontWeight: item.isDineIn ? FontWeight.w700 : FontWeight.w500),
+                                color: item.isSelfOrder ? BK.accent : BK.ink3,
+                                fontWeight: item.isSelfOrder ? FontWeight.w700 : FontWeight.w500),
                             ),
                           ),
                         ],
