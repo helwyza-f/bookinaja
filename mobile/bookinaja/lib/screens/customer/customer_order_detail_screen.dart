@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
+import '../payment_webview_screen.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
@@ -210,6 +214,20 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         FulfillmentStepperRow(status: o.fulfillmentStatus, accent: BK.makan),
         const SizedBox(height: 10),
         Text(sub, style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4)),
+        // Order siap tapi belum lunas → tampilkan nomor + QR untuk ditunjukkan
+        // ke kasir (kasir scan → order langsung terbuka di app staff).
+        if (idx == 2 && !o.isSettled) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: BK.ink, padding: const EdgeInsets.symmetric(vertical: 12)),
+              onPressed: () => _showToCashier(o),
+              icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+              label: const Text('Tunjukkan ke kasir', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ],
         if (o.canCustomerCancel) ...[
           const SizedBox(height: 6),
           Align(
@@ -324,9 +342,146 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                 ]),
               ),
             ],
+            // Gateway otomatis (Snap/QRIS auto) bila tenant mengaktifkannya —
+            // pelunasan seketika tanpa verifikasi manual.
+            if (o.canPay && _hasGateway(o)) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.accent,
+                    side: const BorderSide(color: BK.accent),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  onPressed: _busy ? null : () => _payOnline(o),
+                  icon: const Icon(Icons.bolt_rounded, size: 18),
+                  label: const Text('Bayar online otomatis (kartu/VA/QRIS)',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                ),
+              ),
+            ],
+            // Tarik pengajuan manual yang masih menunggu verifikasi tenant.
+            if (o.hasPendingVerification) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : () => _withdrawPayment(o),
+                  style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero),
+                  icon: const Icon(Icons.undo_rounded, size: 16),
+                  label: const Text('Tarik pengajuan pembayaran',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                ),
+              ),
+            ],
           ],
         ),
       );
+
+  bool _hasGateway(CustomerOrderDetail o) =>
+      o.methods.any((m) => m.isActive && !m.isManual && !m.isCash);
+
+  Future<void> _payOnline(CustomerOrderDetail o) async {
+    final repo = context.read<CustomerBookingRepository>();
+    setState(() => _busy = true);
+    try {
+      final url = await repo.orderPaymentCheckout(widget.orderId);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (url.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gateway pembayaran belum siap. Coba metode transfer/QRIS.')),
+        );
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => PaymentWebViewScreen(url: url)),
+      );
+      if (!mounted) return;
+      await _refresh(); // status final ditentukan webhook server → sinkron ulang
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
+      );
+    }
+  }
+
+  /// Layar "tunjukkan ke kasir": nomor order besar + QR (deep link order) yang
+  /// bisa di-scan staff untuk membuka order langsung & memproses pembayaran.
+  void _showToCashier(CustomerOrderDetail o) {
+    final code = o.orderNumber.isNotEmpty
+        ? o.orderNumber
+        : (widget.orderId.length >= 6 ? widget.orderId.substring(0, 6).toUpperCase() : widget.orderId);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: BK.card,
+        insetPadding: const EdgeInsets.all(24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Tunjukkan ke kasir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 4),
+            const Text('Kasir scan QR atau ketik nomor pesanan ini.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
+              child: QrImageView(data: 'bookinaja://order/${widget.orderId}', version: QrVersions.auto, size: 200, gapless: false),
+            ),
+            const SizedBox(height: 16),
+            Text(code, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: BK.ink)),
+            if (o.tableLabel.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Meja ${o.tableLabel}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink2)),
+            ],
+            const SizedBox(height: 12),
+            Text('Total Rp${rupiah(o.grandTotal)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.accent)),
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _withdrawPayment(CustomerOrderDetail o) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tarik pengajuan?'),
+        content: const Text('Pengajuan pembayaran yang menunggu verifikasi akan dibatalkan. Kamu bisa bayar ulang atau bayar di kasir.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.crit),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, tarik'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<CustomerBookingRepository>().withdrawOrderPayment(widget.orderId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pengajuan ditarik')));
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Widget _attemptsCard(CustomerOrderDetail o) {
     final list = [...o.pendingAttempts, ...o.historyAttempts];
@@ -397,17 +552,17 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       return;
     }
     final repo = context.read<CustomerBookingRepository>();
-    final result = await showModalBottomSheet<({String method, String note})>(
+    final result = await showModalBottomSheet<({String method, String note, String proofUrl})>(
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _ManualPaySheet(methods: methods, amount: o.balanceDue),
+      builder: (_) => _ManualPaySheet(orderId: widget.orderId, repo: repo, methods: methods, amount: o.balanceDue),
     );
     if (result == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await repo.orderManualPayment(widget.orderId, method: result.method, note: result.note);
+      await repo.orderManualPayment(widget.orderId, method: result.method, note: result.note, proofUrl: result.proofUrl);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pembayaran diajukan — menunggu verifikasi tenant')),
@@ -444,62 +599,187 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       );
 }
 
-/// Sheet pilih metode manual + catatan/referensi opsional. Bukti transfer bisa
-/// dikirim menyusul lewat verifikasi tenant (upload foto ditunda ke iterasi lain).
+/// Sheet pilih metode manual + upload bukti transfer + catatan. Untuk metode
+/// transfer/VA/QRIS bukti wajib diunggah (di-upload dulu → dapat URL → dikirim
+/// bersama pengajuan) agar tenant bisa memverifikasi.
 class _ManualPaySheet extends StatefulWidget {
+  final String orderId;
+  final CustomerBookingRepository repo;
   final List<PaymentMethodOption> methods;
   final int amount;
-  const _ManualPaySheet({required this.methods, required this.amount});
+  const _ManualPaySheet({required this.orderId, required this.repo, required this.methods, required this.amount});
   @override
   State<_ManualPaySheet> createState() => _ManualPaySheetState();
 }
 
 class _ManualPaySheetState extends State<_ManualPaySheet> {
+  final _picker = ImagePicker();
   PaymentMethodOption? _method;
   final _noteCtrl = TextEditingController();
+  String? _proofUrl;
+  String? _proofLocalPath;
+  bool _uploading = false;
+
+  @override
+  void dispose() {
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Metode berbasis transfer/VA/QRIS butuh bukti; e-wallet/lainnya opsional.
+  bool _needsProof(PaymentMethodOption m) {
+    final c = '${m.category} ${m.code}'.toLowerCase();
+    return c.contains('transfer') || c.contains('bank') || c.contains('va') || c.contains('qr');
+  }
+
+  Future<void> _pickProof() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 12),
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined, color: BK.accent),
+            title: const Text('Kamera'),
+            onTap: () => Navigator.pop(ctx, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined, color: BK.accent),
+            title: const Text('Galeri'),
+            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (source == null) return;
+    try {
+      final x = await _picker.pickImage(source: source, imageQuality: 70, maxWidth: 1600);
+      if (x == null || !mounted) return;
+      setState(() {
+        _uploading = true;
+        _proofLocalPath = x.path;
+      });
+      final url = await widget.repo.uploadOrderProof(widget.orderId, x.path);
+      if (!mounted) return;
+      setState(() {
+        _proofUrl = url;
+        _uploading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploading = false;
+        _proofLocalPath = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
+      );
+    }
+  }
+
+  bool get _canSubmit {
+    final m = _method;
+    if (m == null || _uploading) return false;
+    if (_needsProof(m) && (_proofUrl == null || _proofUrl!.isEmpty)) return false;
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final needsProof = _method != null && _needsProof(_method!);
     return Padding(
       padding: EdgeInsets.only(
         left: 20, right: 20, top: 18, bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Bayar Rp${rupiah(widget.amount)}',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
-        const SizedBox(height: 4),
-        const Text('Pilih metode transfer/QRIS. Pembayaran diverifikasi tenant.',
-            style: TextStyle(fontSize: 12.5, color: BK.ink3)),
-        const SizedBox(height: 14),
-        for (final m in widget.methods) _methodTile(m),
-        if (_method != null && _method!.instructions.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
-            child: Text(_method!.instructions, style: const TextStyle(fontSize: 12, height: 1.4, color: BK.accent)),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Bayar Rp${rupiah(widget.amount)}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+          const SizedBox(height: 4),
+          const Text('Pilih metode transfer/QRIS, upload bukti, lalu ajukan. Pembayaran diverifikasi tenant.',
+              style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+          const SizedBox(height: 14),
+          for (final m in widget.methods) _methodTile(m),
+          if (_method != null && _method!.instructions.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
+              child: Text(_method!.instructions, style: const TextStyle(fontSize: 12, height: 1.4, color: BK.accent)),
+            ),
+          ],
+          if (needsProof) ...[
+            const SizedBox(height: 12),
+            _proofRow(),
+          ],
+          const SizedBox(height: 12),
+          TextField(
+            controller: _noteCtrl,
+            style: const TextStyle(fontSize: 14, color: BK.ink),
+            decoration: InputDecoration(
+              labelText: 'Referensi / catatan (opsional)',
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
-        ],
-        const SizedBox(height: 12),
-        TextField(
-          controller: _noteCtrl,
-          style: const TextStyle(fontSize: 14, color: BK.ink),
-          decoration: InputDecoration(
-            labelText: 'Referensi / catatan (opsional)',
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
+            onPressed: _canSubmit
+                ? () => Navigator.pop(context, (method: _method!.code, note: _noteCtrl.text.trim(), proofUrl: _proofUrl ?? ''))
+                : null,
+            child: Text(
+                _method == null
+                    ? 'Pilih metode dulu'
+                    : (_uploading ? 'Mengunggah bukti…' : (needsProof && (_proofUrl == null || _proofUrl!.isEmpty) ? 'Upload bukti dulu' : 'Ajukan pembayaran')),
+                style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _proofRow() {
+    if (_proofLocalPath != null) {
+      return Row(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.file(File(_proofLocalPath!), width: 52, height: 52, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(width: 52, height: 52, color: BK.card2, child: const Icon(Icons.image_outlined, color: BK.ink3))),
         ),
-        const SizedBox(height: 16),
-        FilledButton(
-          style: FilledButton.styleFrom(
-              backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
-          onPressed: _method == null ? null : () => Navigator.pop(context, (method: _method!.code, note: _noteCtrl.text.trim())),
-          child: Text(_method == null ? 'Pilih metode dulu' : 'Ajukan pembayaran',
-              style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Icon(_uploading ? Icons.upload_rounded : Icons.check_circle, size: 16, color: _uploading ? BK.ink3 : BK.live),
+              const SizedBox(width: 6),
+              Text(_uploading ? 'Mengunggah…' : 'Bukti siap',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _uploading ? BK.ink3 : BK.live)),
+            ]),
+            GestureDetector(
+              onTap: _uploading ? null : _pickProof,
+              child: const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Text('Ganti bukti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent)),
+              ),
+            ),
+          ]),
         ),
-      ]),
+      ]);
+    }
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(foregroundColor: BK.accent, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(vertical: 13)),
+      onPressed: _uploading ? null : _pickProof,
+      icon: _uploading
+          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.upload_file, size: 18, color: BK.accent),
+      label: Text(_uploading ? 'Mengunggah…' : 'Upload bukti transfer',
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
     );
   }
 

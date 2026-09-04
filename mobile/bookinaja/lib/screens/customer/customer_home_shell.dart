@@ -13,7 +13,8 @@ import 'customer_profile_screen.dart';
 import 'discover_screen.dart';
 import 'my_bookings_screen.dart';
 
-/// Shell utama sisi pelanggan: Booking · Makan · Aktivitas · Profil.
+/// Shell utama sisi pelanggan: Jelajah · Aktivitas · Profil.
+/// Notifikasi diakses lewat lonceng di header Jelajah (bukan badge tab Profil).
 class CustomerHomeShell extends StatefulWidget {
   const CustomerHomeShell({super.key});
   @override
@@ -71,7 +72,6 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
       CustomerProfileScreen(),
     ];
     final i = CustomerShellTab.index.value;
-    final unread = context.watch<NotificationsController>().unread;
     final tablet = context.isTablet;
 
     Widget nav = CustomerFloatingNav(
@@ -80,7 +80,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
       destinations: [
         (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Jelajah', badge: 0),
         (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: 0),
-        (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: unread),
+        (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: 0),
       ],
     );
     if (tablet) {

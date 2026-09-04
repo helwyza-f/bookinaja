@@ -86,6 +86,31 @@ class CustomerBookingRepository {
     });
   }
 
+  /// Upload bukti transfer order (multipart, field 'image'). Return URL publik.
+  /// POST /user/me/orders/:id/upload-proof.
+  Future<String> uploadOrderProof(String id, String filePath) async {
+    final res = await _api.uploadFile('/user/me/orders/$id/upload-proof', filePath);
+    if (res is Map) {
+      final url = res['url'] ?? (res['data'] is Map ? (res['data'] as Map)['url'] : null);
+      if (url != null) return '$url';
+    }
+    throw ApiException(0, 'Bukti gagal diunggah. Coba lagi.');
+  }
+
+  /// POST /user/me/orders/:id/payment-checkout → mulai pembayaran gateway
+  /// (Snap/Midtrans). Return URL redirect untuk dibuka di WebView.
+  Future<String> orderPaymentCheckout(String id) async {
+    final res = await _api.post('/user/me/orders/$id/payment-checkout', body: const {});
+    final m = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    return '${m['redirect_url'] ?? ''}';
+  }
+
+  /// POST /user/me/orders/:id/cancel-payment → tarik pengajuan pembayaran manual
+  /// yang masih menunggu verifikasi (agar order bisa dibayar ulang / di kasir).
+  Future<void> withdrawOrderPayment(String id) async {
+    await _api.post('/user/me/orders/$id/cancel-payment', body: const {});
+  }
+
   // --- Live session (self-service saat customer datang) ---
 
   /// POST /user/me/bookings/:id/activate → mulai sesi (check-in mandiri).

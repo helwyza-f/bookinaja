@@ -1,20 +1,29 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
+import '../../realtime/realtime_bus.dart';
+import '../../realtime/realtime_event.dart';
 import '../../theme.dart';
 import '../../utils/cdn_image.dart';
 import '../../ui/responsive.dart';
 import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
+import '../../models/customer_booking.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
+import '../../state/notifications_controller.dart';
+import '../../state/my_bookings_controller.dart';
+import 'customer_booking_detail_screen.dart';
+import 'customer_notifications_screen.dart';
+import 'customer_order_detail_screen.dart';
 import 'tenant_profile_screen.dart';
 import '../../ui/mascot.dart';
 
-/// Tab **Booking** — jelajah tenant yang bisa dibooking (booking_only /
-/// booking_pos). Tenant kasir/F&B ada di tab Makan tersendiri. Diurut terdekat
-/// bila posisi device tersedia. Lihat docs/kategori-bisnis-taxonomy.md.
+/// Tab **Jelajah** — satu feed gabungan tenant Booking & Makan. Filter jenis
+/// (Semua/Booking/Makan) + kategori. Diurut terdekat bila posisi device
+/// tersedia. Lihat docs/kategori-bisnis-taxonomy.md.
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
   @override
@@ -29,6 +38,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _query = '';
   String _type = ''; // '' = semua | 'booking' | 'makan'
   Position? _pos;
+  bool _locating = false;
+  StreamSubscription<RealtimeEvent>? _rtSub;
+  Timer? _rtDebounce;
 
   @override
   void initState() {
@@ -36,23 +48,54 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = context.read<DiscoveryController>();
       if (c.state.data == null) c.load();
+      // Muat aktivitas berjalan untuk banner "lanjutkan" di home (silent).
+      final mb = context.read<MyBookingsController>();
+      if (mb.active.data == null) mb.loadActive();
       _ensurePosition();
+    });
+    // Segarkan banner aktivitas saat status berubah live (Discover tetap mounted
+    // di IndexedStack, jadi ini menjaga banner akurat lintas-tab).
+    _rtSub = RealtimeBus.instance.events.listen((e) {
+      final t = e.type.toLowerCase();
+      if (!(t.startsWith('order.') || t.startsWith('booking.') || t.startsWith('payment.'))) return;
+      _rtDebounce?.cancel();
+      _rtDebounce = Timer(const Duration(milliseconds: 400), () {
+        if (mounted) context.read<MyBookingsController>().silentReload();
+      });
     });
   }
 
-  Future<void> _ensurePosition() async {
-    if (_pos != null) return;
+  @override
+  void dispose() {
+    _rtSub?.cancel();
+    _rtDebounce?.cancel();
+    super.dispose();
+  }
+
+  /// Ambil posisi untuk urutkan terdekat. [ask]=false (saat buka tab) TIDAK
+  /// memunculkan dialog izin — hanya pakai izin yang sudah diberikan, jadi tab
+  /// tak terasa "menyergap" izin. [ask]=true (tap tombol "Terdekat") baru minta
+  /// izin secara eksplisit atas aksi user.
+  Future<void> _ensurePosition({bool ask = false}) async {
+    if (_pos != null || _locating) return;
     try {
       var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied) {
+        if (!ask) return; // jangan minta izin tanpa aksi user
+        perm = await Geolocator.requestPermission();
+      }
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return;
       if (!await Geolocator.isLocationServiceEnabled()) return;
+      if (mounted) setState(() => _locating = true);
       final p = await Geolocator.getLastKnownPosition() ??
           await Geolocator.getCurrentPosition(
             locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)),
           );
       if (mounted) setState(() => _pos = p);
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted && _locating) setState(() => _locating = false);
+    }
   }
 
   double? _distanceKm(double? lat, double? lng) {
@@ -111,17 +154,32 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+              child: Row(
                 children: [
-                  Text('Jelajah', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
-                  SizedBox(height: 2),
-                  Text('Booking & tempat makan di sekitarmu', style: TextStyle(fontSize: 13, color: BK.ink3)),
+                  const Expanded(
+                    child: Text('Jelajah', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
+                  ),
+                  // Urutkan terdekat — minta izin lokasi hanya saat ditekan.
+                  IconButton(
+                    onPressed: _locating ? null : () => _ensurePosition(ask: true),
+                    tooltip: _pos != null ? 'Diurutkan terdekat' : 'Urutkan terdekat',
+                    icon: _locating
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent))
+                        : Icon(_pos != null ? Icons.my_location_rounded : Icons.location_searching_rounded,
+                            color: _pos != null ? BK.accent : BK.ink2),
+                  ),
+                  _NotificationBell(
+                    unread: context.watch<NotificationsController>().unread,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const CustomerNotificationsScreen()),
+                    ),
+                  ),
                 ],
               ),
             ),
+            _activityBanner(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
               child: TextField(
@@ -188,22 +246,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                   _metaLoaded = false;
                                   await c.load();
                                 },
-                                child: ListView.separated(
-                                  padding: const EdgeInsets.fromLTRB(16, 6, 16, kFloatingNavReserve),
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  itemCount: list.length,
-                                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                                  itemBuilder: (_, i) {
-                                    final t = list[i];
-                                    return _TenantCard(
-                                      t,
-                                      isFavorite: _favIds.contains(t.id),
-                                      rating: _ratings[t.id],
-                                      distanceKm: _distanceKm(t.latitude, t.longitude),
-                                      onToggleFav: () => _toggleFav(t.id),
-                                    );
-                                  },
-                                ),
+                                child: _composedList(list),
                               ),
                       ),
                     ],
@@ -216,6 +259,143 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       ),
     );
   }
+
+  /// Banner "lanjutkan" di home: satu aktivitas paling relevan yang sedang
+  /// berjalan (self-order siap > perlu tindakan > sedang disiapkan). Tap → detail.
+  Widget _activityBanner() {
+    final items = context.watch<MyBookingsController>().active.data ?? const [];
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    CustomerBookingItem? pick;
+    for (final e in items) {
+      if (e.isSelfOrder && e.fulfillmentStatus == 'ready' && !e.isTerminal) { pick = e; break; }
+    }
+    pick ??= items.where((e) => e.needsAction).cast<CustomerBookingItem?>().firstWhere((_) => true, orElse: () => null);
+    pick ??= items.where((e) => e.isSelfOrder && !e.isTerminal && e.fulfillmentStatus.isNotEmpty)
+        .cast<CustomerBookingItem?>().firstWhere((_) => true, orElse: () => null);
+    if (pick == null) return const SizedBox.shrink();
+    final b = pick;
+
+    final (IconData icon, Color color, String title) = _bannerCopy(b);
+    final sub = [
+      b.tenantName,
+      if (b.isDineIn && b.tableLabel.isNotEmpty) 'Meja ${b.tableLabel}',
+    ].where((s) => s.isNotEmpty).join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Material(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => b.isOrder
+                ? CustomerOrderDetailScreen(orderId: b.id)
+                : CustomerBookingDetailScreen(bookingId: b.id),
+          )),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color.withValues(alpha: 0.3)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 38, height: 38,
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(11)),
+                child: Icon(icon, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                  if (sub.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: BK.ink2)),
+                  ],
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, color: color),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  (IconData, Color, String) _bannerCopy(CustomerBookingItem b) {
+    if (b.isSelfOrder && b.fulfillmentStatus == 'ready') {
+      return (Icons.check_circle_rounded, BK.live, b.isDineIn ? 'Pesananmu siap diantar' : 'Pesananmu siap diambil');
+    }
+    if (b.isSelfOrder && b.fulfillmentStatus == 'preparing') {
+      return (Icons.restaurant_rounded, BK.makan, 'Pesananmu sedang disiapkan');
+    }
+    if (b.isSelfOrder && b.fulfillmentStatus == 'placed') {
+      return (Icons.receipt_long_rounded, BK.makan, 'Pesananmu diterima');
+    }
+    if (b.needsPayment || b.payInfo?.tone == CustomerPayTone.unpaid) {
+      return (Icons.payments_rounded, BK.accent, 'Selesaikan pembayaran');
+    }
+    if (b.payInfo?.tone == CustomerPayTone.review) {
+      return (Icons.fact_check_rounded, BK.pend, 'Pembayaran sedang diverifikasi');
+    }
+    return (Icons.event_available_rounded, BK.accent, 'Aktivitas berjalan');
+  }
+
+  /// Daftar Discover: saat tak difilter, tampilkan rail Promo & Favorit di atas,
+  /// lalu daftar utama berjudul (Terdekat/Semua tempat). Saat difilter, daftar
+  /// datar biasa agar hasil pencarian jelas.
+  Widget _composedList(List<TenantDirectoryItem> list) {
+    final unfiltered = _query.isEmpty && _category.isEmpty && _type.isEmpty;
+    final promo = unfiltered ? list.where((t) => t.promoLabel.isNotEmpty).take(10).toList() : const <TenantDirectoryItem>[];
+    final favs = unfiltered ? list.where((t) => _favIds.contains(t.id)).take(10).toList() : const <TenantDirectoryItem>[];
+    final hasRails = promo.isNotEmpty || favs.isNotEmpty;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(0, 6, 0, kFloatingNavReserve),
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        if (promo.isNotEmpty) ...[_railHeader('Promo', Icons.local_offer_rounded, BK.crit), _rail(promo)],
+        if (favs.isNotEmpty) ...[_railHeader('Favoritmu', Icons.favorite_rounded, BK.crit), _rail(favs)],
+        if (hasRails) _railHeader(_pos != null ? 'Terdekat' : 'Semua tempat', null, BK.ink3),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(children: [
+            for (int i = 0; i < list.length; i++) ...[
+              _TenantCard(
+                list[i],
+                isFavorite: _favIds.contains(list[i].id),
+                rating: _ratings[list[i].id],
+                distanceKm: _distanceKm(list[i].latitude, list[i].longitude),
+                onToggleFav: () => _toggleFav(list[i].id),
+              ),
+              if (i < list.length - 1) const SizedBox(height: 12),
+            ],
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _railHeader(String title, IconData? icon, Color color) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Row(children: [
+          if (icon != null) ...[Icon(icon, size: 15, color: color), const SizedBox(width: 6)],
+          Text(title.toUpperCase(),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.ink)),
+        ]),
+      );
+
+  Widget _rail(List<TenantDirectoryItem> items) => SizedBox(
+        height: 176,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (_, i) => _RailCard(items[i], rating: _ratings[items[i].id]),
+        ),
+      );
 
   List<String> _categories(List<TenantDirectoryItem> items) {
     final set = <String>{};
@@ -285,6 +465,45 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 }
 
+/// Status buka/tutup dari jam operasional "HH:MM". null bila jam tak lengkap.
+/// Mendukung jam tutup lewat tengah malam (close <= open).
+bool? _isOpenNow(String openTime, String closeTime) {
+  int? toMin(String v) {
+    final p = v.split(':');
+    if (p.length < 2) return null;
+    final h = int.tryParse(p[0]), m = int.tryParse(p[1]);
+    if (h == null || m == null) return null;
+    return h * 60 + m;
+  }
+  final open = toMin(openTime), close = toMin(closeTime);
+  if (open == null || close == null) return null;
+  final now = DateTime.now();
+  final cur = now.hour * 60 + now.minute;
+  return close <= open ? (cur >= open || cur < close) : (cur >= open && cur < close);
+}
+
+/// Lonceng notifikasi di header — badge unread. Entry utama ke pusat notifikasi
+/// dari home, menggantikan badge di tab Profil yang sulit ditemukan.
+class _NotificationBell extends StatelessWidget {
+  final int unread;
+  final VoidCallback onTap;
+  const _NotificationBell({required this.unread, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onTap,
+      tooltip: 'Notifikasi',
+      icon: unread > 0
+          ? Badge(
+              label: Text(unread > 9 ? '9+' : '$unread'),
+              child: const Icon(Icons.notifications_none_rounded, color: BK.ink2),
+            )
+          : const Icon(Icons.notifications_none_rounded, color: BK.ink2),
+    );
+  }
+}
+
 class _TenantCard extends StatelessWidget {
   final TenantDirectoryItem t;
   final bool isFavorite;
@@ -311,6 +530,18 @@ class _TenantCard extends StatelessWidget {
     );
   }
 
+  /// Pill buka/tutup pada hero kartu (putih transparan + dot warna).
+  Widget _openBadge(bool open) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(color: open ? BK.live : BK.ink3, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Text(open ? 'Buka' : 'Tutup',
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: open ? BK.live : BK.ink2)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -335,6 +566,8 @@ class _TenantCard extends StatelessWidget {
                   ),
                 ),
                 Positioned(top: 8, left: 8, child: _typeBadge()),
+                if (_isOpenNow(t.openTime, t.closeTime) != null)
+                  Positioned(bottom: 8, left: 8, child: _openBadge(_isOpenNow(t.openTime, t.closeTime)!)),
                 Positioned(
                   top: 8,
                   right: 8,
@@ -417,4 +650,82 @@ class _TenantCard extends StatelessWidget {
           style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: BK.ink3),
         ),
       );
+}
+
+/// Kartu ringkas untuk rail horizontal (Promo/Favorit). Lebih kecil dari
+/// [_TenantCard]; tap → profil tenant.
+class _RailCard extends StatelessWidget {
+  final TenantDirectoryItem t;
+  final ({double average, int count})? rating;
+  const _RailCard(this.t, {required this.rating});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 150,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => TenantProfileScreen(slug: t.slug, fallbackName: t.name)),
+        ),
+        child: BKCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: t.heroImage.isNotEmpty
+                        ? Image.network(cdnImage(t.heroImage, width: 300), fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(color: BK.card2))
+                        : Container(color: BK.card2),
+                  ),
+                ),
+                if (t.promoLabel.isNotEmpty)
+                  Positioned(
+                    top: 6, left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(color: BK.crit, borderRadius: BorderRadius.circular(20)),
+                      child: Text(t.promoLabel, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ),
+              ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                    const SizedBox(height: 3),
+                    Row(children: [
+                      if (rating != null && rating!.count > 0) ...[
+                        const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF5A524)),
+                        const SizedBox(width: 2),
+                        Text(rating!.average.toStringAsFixed(1),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+                      ] else
+                        Expanded(
+                          child: Text(t.businessCategory, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                        ),
+                      if (t.startingPrice > 0) ...[
+                        const Spacer(),
+                        Text('Rp${rupiah(t.startingPrice)}',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.accent)),
+                      ],
+                    ]),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

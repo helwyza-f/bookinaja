@@ -23,6 +23,10 @@ class CustomerBookingItem {
   final String status;
   final String paymentStatus;
   final String paymentMethod;
+  // Self-order (dine-in/takeaway) — kosong untuk booking.
+  final String channel;
+  final String tableLabel;
+  final String fulfillmentStatus; // placed | preparing | ready
 
   const CustomerBookingItem({
     required this.id,
@@ -37,9 +41,41 @@ class CustomerBookingItem {
     this.status = '',
     this.paymentStatus = '',
     this.paymentMethod = '',
+    this.channel = '',
+    this.tableLabel = '',
+    this.fulfillmentStatus = '',
   });
 
   bool get isOrder => kind == 'order';
+  bool get isDineIn => channel == 'dinein';
+  bool get isTakeaway => channel == 'takeaway';
+  bool get isSelfOrder => isDineIn || isTakeaway;
+
+  /// Label progres penyiapan self-order yang masih berjalan (untuk badge kartu).
+  /// Kosong bila bukan self-order berjalan atau sudah selesai/batal.
+  String get fulfillmentLabel {
+    if (!isSelfOrder || isTerminal) return '';
+    switch (fulfillmentStatus) {
+      case 'preparing':
+        return 'Disiapkan';
+      case 'ready':
+        return 'Siap';
+      case 'placed':
+        return 'Diterima';
+      default:
+        return '';
+    }
+  }
+
+  /// Kartu ini menuntut tindakan customer sekarang: perlu bayar (booking),
+  /// bukti sedang direview, ATAU self-order sudah siap diambil/diantar.
+  bool get needsAction {
+    if (isTerminal) return false;
+    if (needsPayment) return true;
+    if (isSelfOrder && fulfillmentStatus == 'ready' && !isFullyPaid) return true;
+    final tone = payInfo?.tone;
+    return tone == CustomerPayTone.review || tone == CustomerPayTone.unpaid;
+  }
 
   // Kebenaran pembayaran pakai payment_status, BUKAN balanceDue (yg di mode full
   // = 0 walau belum bayar → dulu keliru "lunas" & sembunyikan tombol bayar).
@@ -106,5 +142,8 @@ class CustomerBookingItem {
         status: '${j['status'] ?? ''}'.toLowerCase(),
         paymentStatus: '${j['payment_status'] ?? ''}'.toLowerCase(),
         paymentMethod: '${j['payment_method'] ?? ''}',
+        channel: '${j['channel'] ?? ''}'.toLowerCase(),
+        tableLabel: '${j['table_label'] ?? ''}',
+        fulfillmentStatus: '${j['fulfillment_status'] ?? ''}'.toLowerCase(),
       );
 }

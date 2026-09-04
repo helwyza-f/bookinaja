@@ -35,6 +35,7 @@ class PaymentAttempt {
   String get statusLabel => switch (status) {
         'verified' => 'Terverifikasi',
         'rejected' || 'denied' => 'Ditolak',
+        'cancelled' || 'canceled' => 'Dibatalkan',
         'submitted' || 'awaiting_verification' => 'Menunggu verifikasi',
         'failed' => 'Gagal',
         'expired' => 'Kadaluarsa',

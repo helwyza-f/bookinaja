@@ -11,6 +11,7 @@ import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
 import '../../utils/cdn_image.dart';
+import '../../ui/skeletons.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
 import 'dinein_menu_screen.dart';
@@ -85,9 +86,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: BK.accent),
-            );
+            return const BKDetailSkeleton();
           }
 
           if (snap.hasError) {
@@ -402,50 +401,74 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   ),
               ],
             ),
-            bottomNavigationBar: SafeArea(
-              top: false,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: BK.bg.withValues(alpha: 0.96),
-                  border: const Border(top: BorderSide(color: BK.line)),
-                ),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: BK.ink,
-                          side: const BorderSide(color: BK.line),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: () => _jumpTo(_catalogKey),
-                        child: const Text(
-                          'Resource',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: BK.accent,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: () => _jumpTo(_locationKey),
-                        child: const Text(
-                          'Lokasi',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            bottomNavigationBar: _actionBar(p),
           );
         },
+      ),
+    );
+  }
+
+  /// Bottom bar aksi — mode-aware, dengan SATU aksi utama yang jelas (bukan
+  /// sekadar scroll). Booking → "Pilih unit untuk booking" (loncat ke katalog,
+  /// tempat user memilih unit lalu memesan). Makan → "Lihat menu & pesan" (buka
+  /// self-order). Hybrid → keduanya: Menu (sekunder) + Booking (utama).
+  Widget _actionBar(TenantProfile p) {
+    final offersMakan = p.offersDinein;
+    final offersBooking = p.offersBooking || p.resources.isNotEmpty;
+    // Tenant tanpa dua-duanya (langka) → sembunyikan bar, cukup konten + Lokasi.
+    if (!offersMakan && !offersBooking) return const SizedBox.shrink();
+
+    void openMenu() => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => DineInMenuScreen.forTenant(tenantId: p.id, tenantName: p.name),
+          ),
+        );
+
+    final bookingBtn = FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
+      onPressed: () => _jumpTo(_catalogKey),
+      icon: const Icon(Icons.event_available_rounded, size: 18),
+      label: const Text('Pilih unit untuk booking', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800)),
+    );
+    final menuBtnPrimary = FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: BK.makan, padding: const EdgeInsets.symmetric(vertical: 14)),
+      onPressed: openMenu,
+      icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+      label: const Text('Lihat menu & pesan', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800)),
+    );
+    final menuBtnSecondary = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BK.makan,
+        side: BorderSide(color: BK.makan.withValues(alpha: 0.5)),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+      ),
+      onPressed: openMenu,
+      icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+      label: const Text('Menu', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800)),
+    );
+
+    late final Widget row;
+    if (offersBooking && offersMakan) {
+      row = Row(children: [
+        Expanded(child: menuBtnSecondary),
+        const SizedBox(width: 10),
+        Expanded(flex: 2, child: bookingBtn),
+      ]);
+    } else if (offersMakan) {
+      row = SizedBox(width: double.infinity, child: menuBtnPrimary);
+    } else {
+      row = SizedBox(width: double.infinity, child: bookingBtn);
+    }
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: BoxDecoration(
+          color: BK.bg.withValues(alpha: 0.96),
+          border: const Border(top: BorderSide(color: BK.line)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: row,
       ),
     );
   }

@@ -10,12 +10,14 @@ import '../../realtime/realtime_bus.dart';
 import '../../realtime/realtime_event.dart';
 import '../../state/async_value.dart';
 import '../../state/my_bookings_controller.dart';
+import '../../state/customer_shell_tab.dart';
 import 'customer_booking_detail_screen.dart';
 import 'customer_order_detail_screen.dart';
 import 'customer_payment_screen.dart';
 import '../../ui/mascot.dart';
 
-/// "Booking Saya" — tab Aktif & Riwayat (read-only, Fase 1).
+/// "Aktivitas" — tab Aktif & Riwayat: booking + self-order customer, live via
+/// realtime. Kartu menampilkan status, status bayar, dan aksi lanjut bila perlu.
 class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({super.key});
   @override
@@ -77,7 +79,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         ),
         body: TabBarView(
           children: [
-            _list(c.active, onRefresh: c.loadActive, emptyHint: 'Belum ada booking aktif. Jelajahi tenant untuk mulai.'),
+            _list(c.active, onRefresh: c.loadActive, groupActions: true, emptyHint: 'Belum ada booking atau pesanan aktif.'),
             _list(c.history, onRefresh: c.loadHistory, emptyHint: 'Belum ada riwayat transaksi.'),
           ],
         ),
@@ -85,7 +87,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     );
   }
 
-  Widget _list(AsyncValue<List<CustomerBookingItem>> state, {required Future<void> Function() onRefresh, required String emptyHint}) {
+  Widget _list(AsyncValue<List<CustomerBookingItem>> state,
+      {required Future<void> Function() onRefresh, required String emptyHint, bool groupActions = false}) {
     return state.when(
       loading: () => const LoadingList(),
       error: (e) => StateView(
@@ -98,22 +101,65 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       ),
       data: (items) {
         if (items.isEmpty) {
-          return StateView(mascot: MascotPose.empty, icon: Icons.event_available_outlined, color: BK.ink3, title: 'Kosong', hint: emptyHint);
+          return StateView(
+            mascot: MascotPose.empty,
+            icon: Icons.event_available_outlined,
+            color: BK.ink3,
+            title: 'Kosong',
+            hint: emptyHint,
+            action: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: () => CustomerShellTab.go(CustomerShellTab.discover),
+              icon: const Icon(Icons.explore_outlined, size: 18),
+              label: const Text('Jelajahi tenant'),
+            ),
+          );
+        }
+        // Susun konten: bila groupActions, angkat item "perlu tindakan" ke atas
+        // di bawah header, lalu sisanya. Header hanya muncul bila keduanya ada.
+        final children = <Widget>[];
+        if (groupActions) {
+          final actions = items.where((e) => e.needsAction).toList();
+          final rest = items.where((e) => !e.needsAction).toList();
+          if (actions.isNotEmpty) {
+            children.add(_sectionHeader('Perlu tindakan', accent: true));
+            for (final it in actions) {
+              children.add(Padding(padding: const EdgeInsets.only(bottom: 10), child: _BookingCard(it)));
+            }
+            if (rest.isNotEmpty) children.add(_sectionHeader('Lainnya'));
+          }
+          for (final it in rest) {
+            children.add(Padding(padding: const EdgeInsets.only(bottom: 10), child: _BookingCard(it)));
+          }
+        } else {
+          for (final it in items) {
+            children.add(Padding(padding: const EdgeInsets.only(bottom: 10), child: _BookingCard(it)));
+          }
         }
         return RefreshIndicator(
           color: BK.accent,
           onRefresh: onRefresh,
-          child: ListView.separated(
+          child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, kFloatingNavReserve),
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, i) => _BookingCard(items[i]),
+            children: children,
           ),
         );
       },
     );
   }
+
+  Widget _sectionHeader(String text, {bool accent = false}) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
+        child: Row(children: [
+          if (accent) ...[
+            const Icon(Icons.bolt_rounded, size: 15, color: BK.accent),
+            const SizedBox(width: 5),
+          ],
+          Text(text.toUpperCase(),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: accent ? BK.accent : BK.ink3)),
+        ]),
+      );
 }
 
 class _BookingCard extends StatelessWidget {
@@ -140,9 +186,15 @@ class _BookingCard extends StatelessWidget {
                 _statusPill(b.status),
               ],
             ),
-            if (b.resource.isNotEmpty) ...[
+            if (_contextLine(b).isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(b.resource, style: const TextStyle(fontSize: 13, color: BK.ink2)),
+              Text(_contextLine(b), style: const TextStyle(fontSize: 13, color: BK.ink2)),
+            ],
+            // Progres penyiapan self-order (Diterima/Disiapkan/Siap) langsung di
+            // kartu — customer tak perlu buka detail untuk tahu.
+            if (b.fulfillmentLabel.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: _fulfillPill(b.fulfillmentStatus, b.fulfillmentLabel, b.isDineIn)),
             ],
             const SizedBox(height: 8),
             Row(
@@ -207,6 +259,34 @@ void _openDetail(BuildContext context, CustomerBookingItem b) {
   });
 }
 
+/// Baris konteks di bawah nama tenant: self-order → meja/bawa pulang; selain
+/// itu → nama resource (bisa kosong).
+String _contextLine(CustomerBookingItem b) {
+  if (b.isDineIn) {
+    return b.tableLabel.isNotEmpty ? 'Pesan di Meja · Meja ${b.tableLabel}' : 'Pesan di Meja';
+  }
+  if (b.isTakeaway) return 'Bawa pulang';
+  return b.resource;
+}
+
+/// Pill progres penyiapan self-order — hijau bila siap, oranye (makan) selagi
+/// jalan.
+Widget _fulfillPill(String status, String label, bool isDineIn) {
+  final ready = status == 'ready';
+  final fg = ready ? BK.live : BK.makan;
+  final bg = ready ? BK.liveSoft : BK.makanSoft;
+  final text = ready ? (isDineIn ? 'Siap diantar' : 'Siap diambil') : label;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(ready ? Icons.check_circle_rounded : Icons.restaurant_rounded, size: 12, color: fg),
+      const SizedBox(width: 5),
+      Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+    ]),
+  );
+}
+
 /// Badge status bayar customer (ikon + label berkode-warna).
 Widget _payBadge(CustomerPayInfo info) {
   final (Color fg, Color bg, IconData icon) = switch (info.tone) {
@@ -237,8 +317,17 @@ Widget _statusPill(String status) {
       return Pill.acc('Siap');
     case 'pending':
       return Pill.pend('Menunggu');
+    // Status order (self-order / direct sale) agar tak tampil mentah.
+    case 'open':
+      return Pill.acc('Berjalan');
+    case 'pending_payment':
+      return Pill.pend('Menunggu bayar');
+    case 'paid':
+    case 'settled':
+      return Pill.live('Lunas');
     case 'cancelled':
     case 'canceled':
+    case 'void':
       return Pill.mut('Batal');
     case 'no_show':
       return Pill.mut('Tidak hadir');

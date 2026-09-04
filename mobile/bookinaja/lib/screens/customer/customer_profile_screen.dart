@@ -8,7 +8,6 @@ import '../../state/auth_controller.dart';
 import 'customer_account_screen.dart';
 import 'customer_favorites_screen.dart';
 import 'customer_loyalty_screen.dart';
-import 'customer_notifications_screen.dart';
 import 'review_form.dart';
 import 'static_info_screen.dart';
 
@@ -94,22 +93,15 @@ class CustomerProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          // --- Aktivitas ---
+          // --- Akun & aktivitas (notifikasi lewat lonceng di Jelajah;
+          //     loyalitas lewat kartu di atas — tak diulang di sini). ---
           _group([
-            _MenuItem(Icons.notifications_none, 'Notifikasi', 'Riwayat pemberitahuan',
-                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerNotificationsScreen()))),
+            _MenuItem(Icons.manage_accounts_outlined, 'Kelola akun', 'Profil, password, nomor WhatsApp',
+                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerAccountScreen()))),
             _MenuItem(Icons.favorite_border, 'Favorit', 'Tenant yang kamu simpan',
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerFavoritesScreen()))),
             _MenuItem(Icons.rate_review_outlined, 'Beri ulasan', 'Booking selesai yang belum diulas',
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerPendingReviewsScreen()))),
-          ]),
-          const SizedBox(height: 14),
-          // --- Menu akun ---
-          _group([
-            _MenuItem(Icons.manage_accounts_outlined, 'Kelola akun', 'Profil, password, nomor WhatsApp',
-                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerAccountScreen()))),
-            _MenuItem(Icons.workspace_premium_outlined, 'Poin & loyalitas', 'Tier & poin kamu',
-                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen()))),
           ]),
           const SizedBox(height: 14),
           // --- Menu bantuan & legal ---
