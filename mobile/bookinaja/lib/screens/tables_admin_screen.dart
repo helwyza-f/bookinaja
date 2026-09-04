@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -154,23 +155,50 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('QR ${t.label}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-              child: QrImageView(
-                data: t.deepLink,
-                version: QrVersions.auto,
-                size: 220,
-                gapless: false,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                child: QrImageView(
+                  data: t.deepLink,
+                  version: QrVersions.auto,
+                  size: 220,
+                  gapless: false,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            const Text('Pelanggan scan QR ini di meja untuk memesan.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: BK.ink3)),
-          ],
+              const SizedBox(height: 14),
+              const Text('Cetak & tempel QR ini di meja. Customer scan → menu langsung terbuka → pesan tanpa antre di kasir.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: BK.ink3, height: 1.4)),
+              const SizedBox(height: 12),
+              // Tautan untuk uji/bagikan (mis. tanpa printer / lewat chat).
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(t.deepLink,
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, color: BK.ink2)),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: t.deepLink));
+                      if (ctx.mounted) BkToast.success(ctx, 'Tautan meja disalin');
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.copy_rounded, size: 18, color: BK.accent),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
