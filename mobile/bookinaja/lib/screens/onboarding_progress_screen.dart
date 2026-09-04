@@ -15,6 +15,7 @@ import 'business_branding_screen.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
 import 'resources_screen.dart';
 import 'fnb_menu_screen.dart';
+import 'tables_admin_screen.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
 
@@ -80,9 +81,18 @@ class _View extends StatelessWidget {
     // "Makan di tempat" (dine-in, opt-in) menyatu di dalam kartu hero _PublishCard
     // (baik kasir-siap untuk pos_only maupun publish/siap-terbit booking_pos) —
     // tak lagi kartu terpisah.
+    // Peta jalan singkat khusus tenant kasir/F&B — supaya owner baru paham
+    // urutannya: kasir walk-in dulu, self-order customer menyusul (opsional).
+    final kasirEnabled = context.read<AuthController>().kasirEnabled;
+    final posOnly = !context.read<AuthController>().bookingEnabled;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
+        if (kasirEnabled && posOnly) ...[
+          _kasirRoadmap(),
+          const SizedBox(height: 16),
+        ],
         _PublishCard(progress: p, controller: c),
         if (required.isNotEmpty) ...[
           const SizedBox(height: 22),
@@ -102,7 +112,56 @@ class _View extends StatelessWidget {
             if (i < optional.length - 1) const SizedBox(height: 10),
           ],
         ],
+        // Self-order (opsional) untuk tenant kasir: buat meja + QR. Tayang
+        // "Makan di tempat" sendiri sudah ada di dalam _PublishCard (makan inline).
+        if (kasirEnabled && posOnly) ...[
+          const SizedBox(height: 22),
+          _sectionHeader('TERIMA ORDER CUSTOMER (OPSIONAL)'),
+          const SizedBox(height: 10),
+          _NextStepCard(
+            icon: Icons.qr_code_2_rounded,
+            title: 'Buat meja & QR',
+            subtitle: 'Cetak QR per meja agar customer bisa scan & pesan sendiri.',
+            onTap: () async {
+              await Navigator.of(context).push(adaptiveRoute(const TablesAdminScreen()));
+              await c.load();
+            },
+          ),
+        ],
       ],
+    );
+  }
+
+  // Peta jalan ringkas 3 langkah untuk tenant kasir/F&B.
+  Widget _kasirRoadmap() {
+    Widget step(String no, String text) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 20,
+              height: 20,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: BK.accentSoft, shape: BoxShape.circle),
+              child: Text(no, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.accent)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4))),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Alur singkat', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+        const SizedBox(height: 8),
+        step('1', 'Isi menu + atur metode bayar → kasir siap dipakai (transaksi walk-in).'),
+        step('2', 'Aktifkan "Makan di tempat" → bisnismu bisa terima order dari customer.'),
+        step('3', 'Buat meja & QR (opsional) → customer scan, pesan sendiri, masuk ke kasir.'),
+      ]),
     );
   }
 
@@ -331,7 +390,7 @@ class _PublishCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Siapkan kasir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
               const SizedBox(height: 3),
-              Text('Lengkapi ${total - done} langkah: produk kasir dan metode pembayaran.',
+              Text('Lengkapi ${total - done} langkah: menu dan metode pembayaran.',
                   style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
             ]),
           ),
@@ -649,6 +708,47 @@ class _MoreMenu extends StatelessWidget {
           ]),
         ),
       ],
+    );
+  }
+}
+
+// Kartu aksi "langkah berikutnya" (bukan task backend). Dipakai untuk menautkan
+// langkah opsional seperti Buat meja & QR ke dalam alur onboarding.
+class _NextStepCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  const _NextStepCard({required this.icon, required this.title, required this.subtitle, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: BK.line),
+          ),
+          child: Row(children: [
+            Icon(icon, size: 22, color: BK.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+              ]),
+            ),
+            const Icon(Icons.arrow_forward_ios, size: 15, color: BK.ink3),
+          ]),
+        ),
+      ),
     );
   }
 }

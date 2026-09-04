@@ -2987,8 +2987,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		// Mode kasir-saja: booking mati, jadi yang wajib adalah produk kasir.
 		catalogStep = TenantOnboardingStep{
 			ID:          "kasir_products",
-			Label:       "Tambah produk kasir",
-			Description: "Tambahkan minimal satu produk/menu supaya kasir bisa mulai transaksi.",
+			Label:       "Tambah menu",
+			Description: "Isi Menu F&B (dipakai kasir & self-order). Minimal 1 item supaya kasir bisa transaksi.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    true,
@@ -3053,8 +3053,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	if NormalizeAppMode(mode) == AppModeBookingPos {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "kasir_products",
-			Label:       "Tambah produk kasir",
-			Description: "Siapkan minimal satu produk/menu supaya kasir bisa langsung transaksi.",
+			Label:       "Tambah menu F&B",
+			Description: "Isi Menu F&B agar kasir & self-order punya item. Opsional untuk bisnis booking.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    false,

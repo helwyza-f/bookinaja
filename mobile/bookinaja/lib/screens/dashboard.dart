@@ -35,6 +35,7 @@ import 'reports_screen.dart';
 import 'expenses_screen.dart';
 import 'subscription_screen.dart';
 import 'onboarding_progress_screen.dart';
+import 'dinein_publish_screen.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
 
@@ -208,6 +209,8 @@ class _SetupStatusCard extends StatefulWidget {
 
 class _SetupStatusCardState extends State<_SetupStatusCard> {
   OnboardingProgress? _p;
+  bool _fnbLoaded = false;
+  bool _fnbPublished = false;
 
   @override
   void initState() {
@@ -216,10 +219,26 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
   }
 
   Future<void> _load() async {
+    // Ambil dependency dari context DULU (sebelum await) agar aman lintas async.
+    final repo = context.read<SettingsRepository>();
+    final kasir = context.read<AuthController>().kasirEnabled;
     try {
-      final res = await context.read<SettingsRepository>().getOnboardingProgress();
+      final res = await repo.getOnboardingProgress();
       if (mounted) setState(() => _p = OnboardingProgress.fromJson(res));
     } catch (_) {}
+    // Status tayang "Makan di tempat" — untuk next-best-action pos_only setelah
+    // kasir siap. Best-effort; hanya relevan untuk tenant kasir.
+    if (kasir) {
+      try {
+        final r = await repo.dineInReadiness();
+        if (mounted) {
+          setState(() {
+            _fnbPublished = r['published'] == true;
+            _fnbLoaded = true;
+          });
+        }
+      } catch (_) {}
+    }
   }
 
   @override
@@ -232,14 +251,47 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     final total = required.length;
     final ready = p.canPublish;
 
-    // Mode kasir-saja: tak ada konsep "tayang" — kartu ini murni panduan setup
-    // (produk, bayar, identitas). Sembunyi begitu semua langkah wajib beres.
+    // Mode kasir-saja: setelah setup wajib beres, kartu berubah jadi ajakan
+    // langkah berikutnya (aktifkan "Makan di tempat" agar customer bisa self-
+    // order). Bila sudah tayang → benar-benar selesai, kartu hilang.
     final posOnly = !context.watch<AuthController>().bookingEnabled;
+    final kasirSetupDone = posOnly && total > 0 && done >= total;
     if (posOnly) {
-      if (total > 0 && done >= total) return const SizedBox.shrink();
+      if (kasirSetupDone && (_fnbPublished || !_fnbLoaded)) return const SizedBox.shrink();
     } else {
       // Mode booking: sembunyi setelah bisnis diterbitkan.
       if (p.isPublished) return const SizedBox.shrink();
+    }
+
+    // Next-best-action pos_only: kasir siap tapi belum terima order customer.
+    if (kasirSetupDone && !_fnbPublished) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: GestureDetector(
+          onTap: () async {
+            await Navigator.of(context).push(adaptiveRoute(const DineInPublishScreen()));
+            _load();
+          },
+          child: BKCard(
+            color: BK.accentSoft,
+            border: BK.accent,
+            child: Row(children: [
+              const Icon(Icons.room_service_outlined, color: BK.accent, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                  Text('Kasir siap. Terima order dari customer?',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                  SizedBox(height: 1),
+                  Text('Aktifkan "Makan di tempat" agar customer bisa pesan sendiri (QR/app).',
+                      style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                ]),
+              ),
+              const Icon(Icons.arrow_forward_ios, size: 16, color: BK.ink3),
+            ]),
+          ),
+        ),
+      );
     }
 
     final IconData icon;
@@ -248,7 +300,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     if (posOnly) {
       icon = Icons.checklist_rounded;
       title = 'Selesaikan setup kasir';
-      subtitle = 'Lengkapi $done/$total langkah: produk & pembayaran';
+      subtitle = 'Lengkapi $done/$total langkah: menu & pembayaran';
     } else if (ready) {
       icon = Icons.rocket_launch_outlined;
       title = 'Siap terbit — bisnismu belum tayang';
