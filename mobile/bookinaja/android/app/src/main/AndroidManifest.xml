@@ -77,6 +77,9 @@
                       android:pathPrefix="/admin/verify-email"/>
                 <data android:scheme="https" android:host="bookinaja.com"
                       android:pathPrefix="/reset-password"/>
+                <!-- QR "Pesan di Meja": bookinaja.com/table/<token> → self-order. -->
+                <data android:scheme="https" android:host="bookinaja.com"
+                      android:pathPrefix="/table"/>
             </intent-filter>
         </activity>
         <!-- Channel default untuk notifikasi FCM saat app di background/mati.

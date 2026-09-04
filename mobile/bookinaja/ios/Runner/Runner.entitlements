@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Universal Links: cocok dgn AASA di frontend/public/.well-known/
+	     apple-app-site-association (paths termasuk /table/*). Setelah menambah
+	     file ini, aktifkan di Xcode: Runner target → Signing & Capabilities →
+	     + Associated Domains (agar CODE_SIGN_ENTITLEMENTS ter-set di pbxproj &
+	     provisioning profile membawa capability). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:bookinaja.com</string>
+	</array>
+</dict>
+</plist>

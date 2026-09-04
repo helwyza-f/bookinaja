@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config.dart';
-import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../repositories/tables_admin_repository.dart';
 import '../ui/toast.dart';
@@ -153,11 +152,10 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   }
 
   void _showQr(TenantTable t) {
-    // Universal link: app terinstall → buka app; tak ada → fallback ke web
-    // landing + self-order. Slug tenant dari sesi aktif. Fallback ke deep link
-    // custom-scheme lama bila slug tak tersedia.
-    final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
-    final url = slug.isNotEmpty ? AppConfig.tableQrUrl(slug, t.qrToken) : t.deepLink;
+    // Universal link (apex): app terinstall → buka app; tak ada → web
+    // /table/<token> → redirect ke landing tenant + konteks meja. Token
+    // me-resolve tenant di server, jadi tak perlu slug.
+    final url = AppConfig.tableQrUrl(t.qrToken);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
