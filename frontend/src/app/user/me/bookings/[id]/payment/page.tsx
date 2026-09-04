@@ -266,15 +266,34 @@ export default function BookingPaymentPage() {
     }
   }, [manualProofUrl, selectedMethodDetail?.code]);
 
+  // Jenis metode manual dari kategori/code/provider — agar rekening/QRIS ke-N
+  // (code unik arbitrer) tetap menampilkan detail yang benar ke customer.
+  const manualKindOf = (
+    method: any,
+  ): "transfer" | "qris" | "cash" | "gateway" | "ewallet" => {
+    const code = String(method?.code || "").toLowerCase();
+    const cat = String(method?.category || "").toLowerCase();
+    const prov = String(method?.provider || "").toLowerCase();
+    const vt = String(method?.verification_type || "").toLowerCase();
+    if (cat === "gateway" || vt === "auto" || vt === "gateway") return "gateway";
+    if (code === "cash" || prov === "cash" || vt === "cash") return "cash";
+    const k = `${cat} ${code} ${prov}`;
+    if (k.includes("qris")) return "qris";
+    if (k.includes("ewallet") || k.includes("wallet")) return "ewallet";
+    return "transfer";
+  };
+
   const getPaymentMethodIcon = (code: string) => {
-    if (code === "qris_static") return QrCode;
-    if (code === "cash") return Wallet;
+    const c = code.toLowerCase();
+    if (c.includes("qris")) return QrCode;
+    if (c === "cash" || c.includes("ewallet") || c.includes("wallet")) return Wallet;
     return Landmark;
   };
 
   const getPaymentMethodMeta = (method: any) => {
     if (!method) return "";
-    if (method.code === "bank_transfer") {
+    const kind = manualKindOf(method);
+    if (kind === "transfer" || kind === "ewallet") {
       const parts = [
         method.metadata?.bank_name,
         method.metadata?.account_number,
@@ -282,12 +301,12 @@ export default function BookingPaymentPage() {
       ].filter(Boolean);
       return parts.join(" · ") || "Detail rekening belum lengkap";
     }
-    if (method.code === "qris_static") {
+    if (kind === "qris") {
       return method.metadata?.qr_image_url
         ? "Scan QRIS merchant lalu konfirmasi pembayaran"
         : "QRIS belum dikonfigurasi";
     }
-    if (method.code === "cash") {
+    if (kind === "cash") {
       return "Konfirmasi langsung ke kasir atau admin tenant";
     }
     return "Verifikasi otomatis via gateway";
@@ -295,8 +314,9 @@ export default function BookingPaymentPage() {
 
   const renderInstructionPanel = (method: any) => {
     if (!method) return null;
+    const kind = manualKindOf(method);
 
-    if (method.code === "bank_transfer") {
+    if (kind === "transfer" || kind === "ewallet") {
       return (
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -326,7 +346,7 @@ export default function BookingPaymentPage() {
       );
     }
 
-    if (method.code === "qris_static") {
+    if (kind === "qris") {
       return (
         <div className="space-y-3">
           {method.metadata?.qr_image_url ? (

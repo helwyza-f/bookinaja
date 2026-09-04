@@ -8,9 +8,11 @@ import {
   Edit3,
   Landmark,
   Link2,
+  Plus,
   QrCode,
   Save,
   Settings2,
+  Trash2,
   Wallet,
   X,
 } from "lucide-react";
@@ -123,60 +125,110 @@ const defaults: PaymentMethodItem[] = [
   },
 ];
 
-const methodTone: Record<string, string> = {
-  midtrans: "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200",
-  bank_transfer:
-    "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200",
-  qris_static:
-    "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200",
-  cash: "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200",
+// Jenis metode diturunkan dari kategori/code/provider — bukan dari code tetap —
+// agar tenant bisa punya lebih dari satu rekening/QRIS (code unik arbitrer).
+// Selaras dengan PaymentMethod.manualKind di mobile.
+type MethodKind = "gateway" | "cash" | "transfer" | "ewallet" | "qris";
+
+const methodKind = (item: PaymentMethodItem): MethodKind => {
+  const cat = item.category.toLowerCase();
+  const code = item.code.toLowerCase();
+  const prov = item.provider.toLowerCase();
+  const vt = item.verification_type.toLowerCase();
+  if (cat === "gateway" || vt === "auto" || vt === "gateway") return "gateway";
+  if (code === "cash" || prov === "cash" || vt === "cash") return "cash";
+  const k = `${cat} ${code} ${prov}`;
+  if (k.includes("qris")) return "qris";
+  if (k.includes("ewallet") || k.includes("wallet")) return "ewallet";
+  return "transfer";
 };
 
-const labelMap: Record<string, string> = {
-  midtrans: "Otomatis",
-  bank_transfer: "Manual",
-  qris_static: "Manual",
-  cash: "Manual",
+// Code unik untuk metode manual baru; prefix = jenis agar methodKind mendeteksi.
+const newManualCode = (kind: "transfer" | "ewallet" | "qris") =>
+  `${kind}_${Date.now().toString(36)}`;
+
+const kindDefaults: Record<
+  "transfer" | "ewallet" | "qris",
+  { name: string; provider: string; instructions: string }
+> = {
+  transfer: {
+    name: "Transfer Bank",
+    provider: "bank_transfer",
+    instructions: "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.",
+  },
+  ewallet: {
+    name: "E-wallet",
+    provider: "ewallet",
+    instructions: "Transfer ke e-wallet tenant lalu kirim bukti bayar untuk diverifikasi admin.",
+  },
+  qris: {
+    name: "QRIS",
+    provider: "qris_static",
+    instructions: "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.",
+  },
 };
+
+const methodTone = (item: PaymentMethodItem): string => {
+  switch (methodKind(item)) {
+    case "gateway":
+      return "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200";
+    case "transfer":
+    case "ewallet":
+      return "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200";
+    case "qris":
+      return "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200";
+    default:
+      return "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200";
+  }
+};
+
+const methodLabel = (item: PaymentMethodItem): string =>
+  methodKind(item) === "gateway" ? "Otomatis" : "Manual";
 
 const methodSummary = (item: PaymentMethodItem) => {
-  if (item.code === "bank_transfer") {
-    return [
-      item.metadata?.bank_name,
-      item.metadata?.account_number,
-      item.metadata?.account_name,
-    ]
-      .filter(Boolean)
-      .join(" / ") || "Rekening belum diatur";
+  switch (methodKind(item)) {
+    case "transfer":
+    case "ewallet":
+      return (
+        [item.metadata?.bank_name, item.metadata?.account_number, item.metadata?.account_name]
+          .filter(Boolean)
+          .join(" / ") || "Rekening belum diatur"
+      );
+    case "qris":
+      return item.metadata?.qr_image_url ? "QRIS siap dipakai customer" : "QRIS belum diatur";
+    case "cash":
+      return "Konfirmasi langsung ke kasir atau admin";
+    default:
+      return "Pembayaran online otomatis untuk DP dan pelunasan";
   }
-  if (item.code === "qris_static") {
-    return item.metadata?.qr_image_url
-      ? "QRIS siap dipakai customer"
-      : "QRIS belum diatur";
-  }
-  if (item.code === "cash") {
-    return "Konfirmasi langsung ke kasir atau admin";
-  }
-  return "Pembayaran online otomatis untuk DP dan pelunasan";
 };
 
 const methodGuide = (item: PaymentMethodItem) => {
-  if (item.code === "bank_transfer") {
-    return "Isi rekening tujuan dan instruksi singkat.";
+  switch (methodKind(item)) {
+    case "transfer":
+      return "Isi rekening tujuan dan instruksi singkat.";
+    case "ewallet":
+      return "Isi penyedia & nomor tujuan, lalu instruksi singkat.";
+    case "qris":
+      return "Upload QRIS lalu cek preview sebelum diaktifkan.";
+    case "cash":
+      return "Cocok untuk bayar di venue atau kasir.";
+    default:
+      return "Metode otomatis untuk pembayaran online.";
   }
-  if (item.code === "qris_static") {
-    return "Upload QRIS lalu cek preview sebelum diaktifkan.";
-  }
-  if (item.code === "cash") {
-    return "Cocok untuk bayar di venue atau kasir.";
-  }
-  return "Metode otomatis untuk pembayaran online.";
 };
 
-const methodIcon = (code: string) => {
-  if (code === "qris_static") return QrCode;
-  if (code === "cash") return Wallet;
-  return Landmark;
+const methodIcon = (item: PaymentMethodItem) => {
+  switch (methodKind(item)) {
+    case "qris":
+      return QrCode;
+    case "cash":
+      return Wallet;
+    case "ewallet":
+      return Wallet;
+    default:
+      return Landmark;
+  }
 };
 
 const normalizeOperatingMode = (mode?: string) => {
@@ -311,21 +363,46 @@ export default function PaymentMethodsSettingsPage() {
 
   const getMethodValidationErrors = (item: PaymentMethodItem) => {
     const errors: string[] = [];
+    const kind = methodKind(item);
     if (!item.display_name.trim()) errors.push("Nama tampil wajib diisi.");
     if (!item.instructions.trim()) errors.push("Instruksi pembayaran wajib diisi.");
-    if (item.code === "bank_transfer") {
+    if (kind === "transfer") {
       if (!item.metadata?.bank_name?.trim()) errors.push("Nama bank wajib diisi.");
-      if (!item.metadata?.account_name?.trim()) {
-        errors.push("Nama pemilik rekening wajib diisi.");
-      }
-      if (!item.metadata?.account_number?.trim()) {
-        errors.push("Nomor rekening wajib diisi.");
-      }
+      if (!item.metadata?.account_name?.trim()) errors.push("Nama pemilik rekening wajib diisi.");
+      if (!item.metadata?.account_number?.trim()) errors.push("Nomor rekening wajib diisi.");
     }
-    if (item.code === "qris_static" && !item.metadata?.qr_image_url?.trim()) {
+    if (kind === "ewallet") {
+      if (!item.metadata?.bank_name?.trim()) errors.push("Penyedia e-wallet wajib diisi.");
+      if (!item.metadata?.account_number?.trim()) errors.push("Nomor / ID e-wallet wajib diisi.");
+    }
+    if (kind === "qris" && !item.metadata?.qr_image_url?.trim()) {
       errors.push("Gambar QRIS wajib diisi.");
     }
     return errors;
+  };
+
+  // Tambah metode manual baru (rekening/e-wallet/QRIS ke-N) dan langsung buka
+  // editor-nya. Belum tersimpan sampai editor di-Simpan.
+  const addManualMethod = (kind: "transfer" | "ewallet" | "qris") => {
+    const d = kindDefaults[kind];
+    const item: PaymentMethodItem = {
+      code: newManualCode(kind),
+      display_name: d.name,
+      category: "manual",
+      verification_type: "manual",
+      provider: d.provider,
+      instructions: d.instructions,
+      is_active: false,
+      sort_order: items.length + 1,
+      metadata: {},
+    };
+    setItems((current) => [...current, item]);
+    startEditing(item);
+  };
+
+  const removeMethod = async (item: PaymentMethodItem) => {
+    const nextItems = items.filter((entry) => entry.code !== item.code);
+    await saveItems(nextItems, `${item.display_name} dihapus`, item.code);
   };
 
   const startEditing = (item: PaymentMethodItem) => {
@@ -528,7 +605,8 @@ export default function PaymentMethodsSettingsPage() {
 
         <div className="grid gap-3 p-4 sm:p-5 xl:grid-cols-2">
           {items.map((item) => {
-            const Icon = methodIcon(item.code);
+            const Icon = methodIcon(item);
+            const kind = methodKind(item);
             const busy = savingMethodCode === item.code || savingMethodCode === "all";
             const ready = getMethodValidationErrors(item).length === 0;
 
@@ -538,7 +616,7 @@ export default function PaymentMethodsSettingsPage() {
                 className="rounded-[1.35rem] border border-slate-200 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.92))] p-4 shadow-sm dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))]"
               >
                 <div className="flex items-start gap-3">
-                  <div className={cn("rounded-2xl p-3", methodTone[item.code] || methodTone.cash)}>
+                  <div className={cn("rounded-2xl p-3", methodTone(item))}>
                     <Icon className="h-4 w-4" />
                   </div>
 
@@ -560,7 +638,7 @@ export default function PaymentMethodsSettingsPage() {
                             {item.is_active ? "Aktif" : "Nonaktif"}
                           </span>
                           <span className="rounded-md bg-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                            {labelMap[item.code] || item.verification_type}
+                            {methodLabel(item)}
                           </span>
                         </div>
                         <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
@@ -580,18 +658,14 @@ export default function PaymentMethodsSettingsPage() {
 
                     <div className="mt-4 space-y-3">
                       <div className="flex flex-wrap gap-2">
-                        {item.code === "bank_transfer" ? (
-                          <MiniChip label={item.metadata?.bank_name || "Bank belum diatur"} />
+                        {kind === "transfer" || kind === "ewallet" ? (
+                          <MiniChip label={item.metadata?.bank_name || (kind === "ewallet" ? "Penyedia belum diatur" : "Bank belum diatur")} />
                         ) : null}
-                        {item.code === "qris_static" ? (
-                          <MiniChip
-                            label={item.metadata?.qr_image_url ? "QRIS siap" : "QRIS kosong"}
-                          />
+                        {kind === "qris" ? (
+                          <MiniChip label={item.metadata?.qr_image_url ? "QRIS siap" : "QRIS kosong"} />
                         ) : null}
-                        {item.code === "midtrans" ? (
-                          <MiniChip label="DP & settlement auto" />
-                        ) : null}
-                        {item.code === "cash" ? <MiniChip label="Tanpa bukti upload" /> : null}
+                        {kind === "gateway" ? <MiniChip label="DP & settlement auto" /> : null}
+                        {kind === "cash" ? <MiniChip label="Tanpa bukti upload" /> : null}
                         <MiniChip
                           label={ready ? "Siap dipakai" : "Perlu dilengkapi"}
                           tone={ready ? "emerald" : "amber"}
@@ -606,16 +680,30 @@ export default function PaymentMethodsSettingsPage() {
                             Nama tampil, instruksi, dan data verifikasi.
                           </p>
                         </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => startEditing(item)}
-                          disabled={busy}
-                          className="h-10 rounded-xl px-3 text-xs"
-                        >
-                          <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                          Edit
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => startEditing(item)}
+                            disabled={busy}
+                            className="h-10 rounded-xl px-3 text-xs"
+                          >
+                            <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                            Edit
+                          </Button>
+                          {kind === "transfer" || kind === "ewallet" || kind === "qris" ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={() => void removeMethod(item)}
+                              disabled={busy}
+                              className="h-10 rounded-xl px-2 text-xs text-rose-600 hover:text-rose-700"
+                              title="Hapus metode"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -623,6 +711,48 @@ export default function PaymentMethodsSettingsPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Tambah metode manual — tenant boleh punya banyak rekening/QRIS. */}
+        <div className="flex flex-col gap-2 border-t border-slate-100 px-4 py-4 dark:border-white/5 sm:flex-row sm:items-center sm:px-5">
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Tambah rekening / QRIS lain:
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => addManualMethod("transfer")}
+              disabled={featureLocked}
+              className="h-9 rounded-lg px-3 text-xs"
+            >
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              <Landmark className="mr-1.5 h-3.5 w-3.5" />
+              Transfer bank
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => addManualMethod("qris")}
+              disabled={featureLocked}
+              className="h-9 rounded-lg px-3 text-xs"
+            >
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              <QrCode className="mr-1.5 h-3.5 w-3.5" />
+              QRIS
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => addManualMethod("ewallet")}
+              disabled={featureLocked}
+              className="h-9 rounded-lg px-3 text-xs"
+            >
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              <Wallet className="mr-1.5 h-3.5 w-3.5" />
+              E-wallet
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -1008,6 +1138,7 @@ function PaymentMethodEditorDialog({
   onSave: () => void;
 }) {
   if (!item) return null;
+  const kind = methodKind(item);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1051,9 +1182,9 @@ function PaymentMethodEditorDialog({
               </Field>
             </div>
 
-            {item.code === "bank_transfer" ? (
+            {kind === "transfer" || kind === "ewallet" ? (
               <div className="grid gap-3 md:grid-cols-2">
-                <Field label="Nama bank">
+                <Field label={kind === "ewallet" ? "Penyedia (DANA/GoPay/OVO)" : "Nama bank"}>
                   <Input
                     value={item.metadata?.bank_name || ""}
                     onChange={(e) =>
@@ -1071,7 +1202,7 @@ function PaymentMethodEditorDialog({
                     disabled={busy}
                   />
                 </Field>
-                <Field label="Nomor rekening" className="md:col-span-2">
+                <Field label={kind === "ewallet" ? "Nomor HP / ID e-wallet" : "Nomor rekening"} className="md:col-span-2">
                   <Input
                     value={item.metadata?.account_number || ""}
                     onChange={(e) =>
@@ -1083,7 +1214,7 @@ function PaymentMethodEditorDialog({
               </div>
             ) : null}
 
-            {item.code === "qris_static" ? (
+            {kind === "qris" ? (
               <Field label="QRIS">
                 <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-center">

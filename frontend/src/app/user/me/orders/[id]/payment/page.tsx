@@ -319,21 +319,41 @@ export default function CustomerOrderPaymentPage() {
     }
   };
 
+  // Jenis metode dari kategori/code/provider — agar rekening/QRIS ke-N (code unik
+  // arbitrer) tetap menampilkan detail yang benar.
+  const manualKindOf = (
+    method?: PaymentMethod,
+  ): "transfer" | "qris" | "cash" | "gateway" | "ewallet" => {
+    const m = method as { code?: string; category?: string; provider?: string; verification_type?: string } | undefined;
+    const code = String(m?.code || "").toLowerCase();
+    const cat = String(m?.category || "").toLowerCase();
+    const prov = String(m?.provider || "").toLowerCase();
+    const vt = String(m?.verification_type || "").toLowerCase();
+    if (cat === "gateway" || vt === "auto" || vt === "gateway") return "gateway";
+    if (code === "cash" || prov === "cash" || vt === "cash") return "cash";
+    const k = `${cat} ${code} ${prov}`;
+    if (k.includes("qris")) return "qris";
+    if (k.includes("ewallet") || k.includes("wallet")) return "ewallet";
+    return "transfer";
+  };
+
   const getMeta = (method?: PaymentMethod) => {
     if (!method) return "";
-    if (method.code === "bank_transfer") {
+    const kind = manualKindOf(method);
+    if (kind === "transfer" || kind === "ewallet") {
       return [method.metadata?.bank_name, method.metadata?.account_number, method.metadata?.account_name]
         .filter(Boolean)
         .join(" · ");
     }
-    if (method.code === "qris_static") return "Scan QRIS lalu lanjut";
-    if (method.code === "cash") return "Bayar langsung ke admin";
+    if (kind === "qris") return "Scan QRIS lalu lanjut";
+    if (kind === "cash") return "Bayar langsung ke admin";
     return "Verifikasi otomatis";
   };
 
   const IconForMethod = (code: string) => {
-    if (code === "qris_static") return QrCode;
-    if (code === "cash") return Wallet;
+    const c = code.toLowerCase();
+    if (c.includes("qris")) return QrCode;
+    if (c === "cash" || c.includes("ewallet") || c.includes("wallet")) return Wallet;
     return Landmark;
   };
 
@@ -600,7 +620,7 @@ export default function CustomerOrderPaymentPage() {
             })}
           </div>
 
-          {selectedMethodDetail?.code === "qris_static" && selectedMethodDetail?.metadata?.qr_image_url ? (
+          {manualKindOf(selectedMethodDetail ?? undefined) === "qris" && selectedMethodDetail?.metadata?.qr_image_url ? (
             <Card className="rounded-[1.5rem] border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0b0f19]">
               <img
                 src={selectedMethodDetail.metadata.qr_image_url}
