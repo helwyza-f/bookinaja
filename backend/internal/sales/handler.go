@@ -276,6 +276,26 @@ func (h *Handler) CustomerCancelDineInOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "cancelled"})
 }
 
+// CustomerWithdrawManualPayment membatalkan pengajuan pembayaran manual milik
+// customer sendiri (selama masih menunggu verifikasi tenant).
+func (h *Handler) CustomerWithdrawManualPayment(c *gin.Context) {
+	customerID, ok := customerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "customer invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	if err := h.service.WithdrawCustomerManualPayment(c.Request.Context(), optionalTenantID(c), orderID, customerID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "withdrawn"})
+}
+
 func (h *Handler) List(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
 	if !ok {

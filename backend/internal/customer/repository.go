@@ -1041,15 +1041,18 @@ func (r *Repository) GetActiveOrders(ctx context.Context, customerID uuid.UUID, 
 	query := `
 		SELECT
 			'order' as kind, so.id, so.tenant_id, t.name as tenant_name, t.slug as tenant_slug,
-			res.name as resource, so.created_at as date, so.completed_at as end_date,
+			COALESCE(res.name, '') as resource, so.created_at as date, so.completed_at as end_date,
 			COALESCE(so.grand_total, 0)::bigint as grand_total,
 			0::bigint as deposit_amount,
 			COALESCE(so.grand_total, 0)::bigint as total_spent,
 			COALESCE(so.paid_amount, 0)::bigint as paid_amount,
 			COALESCE(so.balance_due, 0)::bigint as balance_due,
-			so.status, so.payment_status, so.payment_method
+			so.status, so.payment_status, so.payment_method,
+			COALESCE(so.channel, '') as channel,
+			COALESCE(so.table_label, '') as table_label,
+			COALESCE(so.fulfillment_status, '') as fulfillment_status
 		FROM sales_orders so
-		JOIN resources res ON so.resource_id = res.id
+		LEFT JOIN resources res ON so.resource_id = res.id
 		JOIN tenants t ON t.id = so.tenant_id
 		WHERE so.customer_id = $1
 		  AND (
@@ -1077,15 +1080,18 @@ func (r *Repository) GetPastOrders(ctx context.Context, customerID uuid.UUID, li
 	query := `
 		SELECT
 			'order' as kind, so.id, so.tenant_id, t.name as tenant_name, t.slug as tenant_slug,
-			res.name as resource, so.created_at as date, so.completed_at as end_date,
+			COALESCE(res.name, '') as resource, so.created_at as date, so.completed_at as end_date,
 			COALESCE(so.grand_total, 0)::bigint as grand_total,
 			0::bigint as deposit_amount,
 			COALESCE(so.grand_total, 0)::bigint as total_spent,
 			COALESCE(so.paid_amount, 0)::bigint as paid_amount,
 			COALESCE(so.balance_due, 0)::bigint as balance_due,
-			so.status, so.payment_status, so.payment_method
+			so.status, so.payment_status, so.payment_method,
+			COALESCE(so.channel, '') as channel,
+			COALESCE(so.table_label, '') as table_label,
+			COALESCE(so.fulfillment_status, '') as fulfillment_status
 		FROM sales_orders so
-		JOIN resources res ON so.resource_id = res.id
+		LEFT JOIN resources res ON so.resource_id = res.id
 		JOIN tenants t ON t.id = so.tenant_id
 		WHERE so.customer_id = $1
 		  AND (

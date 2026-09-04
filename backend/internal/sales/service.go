@@ -687,12 +687,17 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		return PaymentCheckoutRes{}, errors.New("metode ini tidak memakai verifikasi manual")
 	}
 
-	exists, err := s.repo.HasPendingManualPaymentAttempt(ctx, orderID)
-	if err != nil {
-		return PaymentCheckoutRes{}, err
-	}
-	if exists {
-		return PaymentCheckoutRes{}, errors.New("sudah ada pembayaran manual yang menunggu verifikasi admin")
+	// Blokir pengajuan ganda hanya untuk jalur customer. Kasir yang mencatat
+	// pembayaran (AutoVerify) boleh menimpa klaim customer yang belum
+	// terverifikasi — attempt basi itu dibatalkan otomatis di bawah.
+	if !input.AutoVerify {
+		exists, err := s.repo.HasPendingManualPaymentAttempt(ctx, orderID)
+		if err != nil {
+			return PaymentCheckoutRes{}, err
+		}
+		if exists {
+			return PaymentCheckoutRes{}, errors.New("sudah ada pembayaran manual yang menunggu verifikasi admin")
+		}
 	}
 
 	now := time.Now().UTC()
@@ -734,6 +739,10 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		if err := s.repo.ApplyManualSettlementPayment(ctx, orderID, method.Code, input.KeepOpen); err != nil {
 			return PaymentCheckoutRes{}, err
 		}
+		// Kasir mencatat pembayaran langsung → batalkan attempt customer lain yang
+		// masih menunggu verifikasi (kecuali attempt kasir ini) agar tak keliru
+		// diverifikasi ganda. Best-effort.
+		_ = s.repo.VoidPendingManualAttempts(ctx, orderID, attempt.ID, "Dibatalkan otomatis: pembayaran dicatat di kasir")
 		adminNote := strings.TrimSpace(input.Note)
 		if err := s.repo.MarkPaymentAttemptStatus(ctx, attempt.ID, "verified", nil, &adminNote); err != nil {
 			return PaymentCheckoutRes{}, err
@@ -805,7 +814,25 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 		return errors.New("attempt ini sudah diproses")
 	}
 
+	// Order terkait — dipakai untuk guard "sudah lunas" & penutupan bon menu.
+	order, _ := s.repo.GetByID(ctx, tenantID, attempt.SalesOrderID)
+
 	adminNote := strings.TrimSpace(notes)
+	// Guard anti dobel: bila order sudah lunas dari jalur lain (mis. tunai kasir)
+	// saat attempt ini masih menggantung, jangan terapkan pembayaran lagi —
+	// cukup batalkan attempt basi ini.
+	if approve && order != nil && order.BalanceDue <= 0 {
+		staleNote := strings.TrimSpace(adminNote + " (order sudah lunas dari pembayaran lain)")
+		if err := s.repo.MarkPaymentAttemptStatus(ctx, attempt.ID, "cancelled", nil, &staleNote); err != nil {
+			return err
+		}
+		s.notifyOrderChange(ctx, tenantID, attempt.SalesOrderID, "payment.manual.verified", map[string]any{
+			"attempt_id": attempt.ID.String(),
+			"flow":       "direct_sale",
+			"stale":      true,
+		})
+		return nil
+	}
 	if !approve {
 		var meta map[string]any
 		_ = json.Unmarshal(attempt.Metadata, &meta)
@@ -841,6 +868,66 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 		"attempt_id": attempt.ID.String(),
 		"flow":       "direct_sale",
 	})
+	// Konsisten dgn jalur tunai & auto-verify kasir: verifikasi lunas menutup bon
+	// order menu/direct_sale (ApplyManualSettlementPayment sudah set 'completed' di
+	// DB), jadi catat "closed" & emit order.completed agar POS lane/dashboard
+	// membuang order dari daftar aktif dan timeline lengkap.
+	if order != nil && (order.OrderKind == "menu" || order.OrderKind == "direct_sale") {
+		s.recordEvent(ctx, tenantID, attempt.SalesOrderID, "closed", "Bon ditutup", 0, "")
+		s.notifyOrderChange(ctx, tenantID, attempt.SalesOrderID, "order.completed", map[string]any{
+			"flow": "direct_sale",
+		})
+	}
+	return nil
+}
+
+// WithdrawCustomerManualPayment membatalkan pengajuan pembayaran manual yang
+// masih menunggu verifikasi, atas permintaan customer sendiri. Status order
+// dikembalikan ke kondisi sebelum pengajuan (dari metadata attempt) sehingga
+// order kembali bisa dibayar. Guard: order milik customer & ada attempt pending.
+func (s *Service) WithdrawCustomerManualPayment(ctx context.Context, tenantID *uuid.UUID, orderID, customerID uuid.UUID) error {
+	var (
+		order *Order
+		err   error
+	)
+	if tenantID != nil && *tenantID != uuid.Nil {
+		order, err = s.repo.GetByCustomer(ctx, *tenantID, customerID, orderID)
+	} else {
+		order, err = s.repo.GetByCustomerGlobal(ctx, customerID, orderID)
+	}
+	if err != nil || order == nil {
+		return errors.New("sales order not found")
+	}
+	attempt, err := s.repo.GetPendingManualAttempt(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	if attempt == nil {
+		return errors.New("tidak ada pengajuan pembayaran yang bisa dibatalkan")
+	}
+
+	var meta map[string]any
+	_ = json.Unmarshal(attempt.Metadata, &meta)
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	previousPaymentStatus := getMetadataString(meta, "previous_payment_status", "pending")
+	previousOrderStatus := getMetadataString(meta, "previous_order_status", "pending_payment")
+	previousPaidAmount := getMetadataFloat(meta, "previous_paid_amount")
+	previousBalanceDue := getMetadataFloat(meta, "previous_balance_due")
+	if err := s.repo.RestoreOrderPaymentStatus(ctx, order.ID, previousPaymentStatus, previousPaidAmount, previousBalanceDue, previousOrderStatus); err != nil {
+		return err
+	}
+	note := "Dibatalkan oleh customer"
+	if err := s.repo.MarkPaymentAttemptStatus(ctx, attempt.ID, "cancelled", nil, &note); err != nil {
+		return err
+	}
+	s.recordEvent(ctx, order.TenantID, order.ID, "payment_cancelled", "Pengajuan pembayaran ditarik customer", attempt.Amount, attempt.MethodCode)
+	s.notifyOrderChange(ctx, order.TenantID, order.ID, "payment.rejected", map[string]any{
+		"attempt_id": attempt.ID.String(),
+		"flow":       "direct_sale",
+		"withdrawn":  true,
+	})
 	return nil
 }
 
@@ -858,6 +945,9 @@ func (s *Service) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID, i
 	if err := s.repo.SettleCash(ctx, tenantID, orderID, normalizePaymentMethod(input.PaymentMethod), strings.TrimSpace(input.Notes), input.KeepOpen); err != nil {
 		return err
 	}
+	// Order lunas tunai di kasir → batalkan attempt manual customer yang masih
+	// menunggu verifikasi agar tak diverifikasi ganda (best-effort).
+	_ = s.repo.VoidPendingManualAttempts(ctx, orderID, uuid.Nil, "Dibatalkan otomatis: pesanan dibayar tunai di kasir")
 	s.notifyOrderChange(ctx, tenantID, orderID, "payment.cash.settled", map[string]any{
 		"flow": "direct_sale",
 	})

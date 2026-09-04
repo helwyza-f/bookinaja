@@ -653,6 +653,45 @@ func (r *Repository) MarkPaymentAttemptStatus(ctx context.Context, attemptID uui
 	return err
 }
 
+// GetPendingManualAttempt mengambil attempt manual yang masih menunggu verifikasi
+// (submitted/awaiting_verification) untuk sebuah order. nil bila tidak ada.
+func (r *Repository) GetPendingManualAttempt(ctx context.Context, orderID uuid.UUID) (*paymentAttemptRecord, error) {
+	var item paymentAttemptRecord
+	err := r.db.GetContext(ctx, &item, `
+		SELECT *
+		FROM sales_order_payment_attempts
+		WHERE sales_order_id = $1
+		  AND verification_type = 'manual'
+		  AND status IN ('submitted', 'awaiting_verification')
+		ORDER BY created_at DESC
+		LIMIT 1`, orderID)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+// VoidPendingManualAttempts membatalkan (status 'cancelled') semua attempt manual
+// yang masih menunggu verifikasi pada order — dipakai saat order sudah lunas lewat
+// jalur lain (mis. tunai di kasir) agar attempt basi tak keliru diverifikasi &
+// menghasilkan pembayaran dobel. excludeID (boleh uuid.Nil) melewati satu attempt
+// (mis. attempt kasir sendiri yang sedang diproses).
+func (r *Repository) VoidPendingManualAttempts(ctx context.Context, orderID, excludeID uuid.UUID, note string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE sales_order_payment_attempts
+		SET status = 'cancelled',
+			admin_note = CASE WHEN $3 <> '' THEN $3 ELSE admin_note END,
+			updated_at = NOW()
+		WHERE sales_order_id = $1
+		  AND verification_type = 'manual'
+		  AND status IN ('submitted', 'awaiting_verification')
+		  AND id <> $2`, orderID, excludeID, note)
+	return err
+}
+
 func (r *Repository) MarkOrderAwaitingVerification(ctx context.Context, orderID uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE sales_orders
