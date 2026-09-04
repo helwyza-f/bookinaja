@@ -5,6 +5,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../theme.dart';
 import '../repositories/tables_admin_repository.dart';
 import '../ui/toast.dart';
+import '../widgets/adaptive_page.dart';
+import 'dinein_publish_screen.dart';
 
 /// Kelola meja untuk "Pesan di Meja" (self-order dine-in). Owner/staff membuat
 /// meja, menampilkan/cetak QR per meja, memutar token bila bocor, atau menghapus.
@@ -23,7 +25,6 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   String? _error;
   List<TenantTable> _tables = const [];
   bool _fnbPublished = false;
-  bool _togglingPublish = false;
 
   @override
   void initState() {
@@ -126,79 +127,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     }
   }
 
-  static const _reasonText = {
-    'menu': 'Tambah minimal 1 menu F&B yang tersedia.',
-    'app_mode': 'Mode aplikasi tidak mendukung penjualan (ubah dari Booking-only).',
-    'tables': 'Belum ada meja aktif — customer hanya bisa "Bawa pulang".',
-  };
-
-  Future<void> _togglePublish(bool value) async {
-    setState(() => _togglingPublish = true);
-    try {
-      if (value) {
-        // Cek kesiapan dulu: kalau ada blocking, jangan tayang — tunjukkan yang kurang.
-        final r = await _repo.dineInReadiness();
-        if (!mounted) return;
-        if (!r.ready) {
-          setState(() => _togglingPublish = false);
-          await _showReadiness('Belum bisa tayang', r.blocking, isBlocking: true);
-          return;
-        }
-        if (r.warnings.isNotEmpty) {
-          final go = await _showReadiness('Tayang dengan catatan', r.warnings,
-              isBlocking: false, confirm: true);
-          if (!go || !mounted) {
-            setState(() => _togglingPublish = false);
-            return;
-          }
-        }
-      }
-      final result = await _repo.setFnbPublished(value);
-      if (!mounted) return;
-      setState(() => _fnbPublished = result);
-      BkToast.success(context,
-          result ? 'Tayang di "Makan di tempat"' : 'Disembunyikan dari "Makan di tempat"');
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal memperbarui status', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _togglingPublish = false);
-    }
-  }
-
-  Future<bool> _showReadiness(String title, List<String> codes,
-      {required bool isBlocking, bool confirm = false}) async {
-    final res = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final c in codes)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(isBlocking ? Icons.cancel_outlined : Icons.info_outline,
-                        size: 18, color: isBlocking ? BK.crit : BK.pend),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_reasonText[c] ?? c, style: const TextStyle(fontSize: 13))),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          if (confirm) TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(confirm ? 'Tetap tayang' : 'Mengerti')),
-        ],
-      ),
-    );
-    return res == true;
+  // Buka layar master "Terima pesanan customer" (fnb_published) lalu segarkan
+  // status saat kembali. Kontrol tayang TIDAK diduplikasi di layar meja.
+  Future<void> _openPublishControl() async {
+    await Navigator.of(context).push(adaptiveRoute(const DineInPublishScreen()));
+    await _load();
   }
 
   Future<bool> _confirm(String title, String body) async {
@@ -254,42 +187,63 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         backgroundColor: BK.card,
         foregroundColor: BK.ink,
         elevation: 0,
-        title: const Text('Meja / Pesan di Meja', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Meja & QR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addDialog,
-        backgroundColor: BK.accent,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah meja'),
-      ),
+      floatingActionButton: _tables.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _addDialog,
+              backgroundColor: BK.accent,
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah meja'),
+            ),
       body: Column(
         children: [
-          if (!_loading && _error == null) _publishBanner(),
+          if (!_loading && _error == null) _statusStrip(),
           Expanded(child: _buildBody()),
         ],
       ),
     );
   }
 
-  Widget _publishBanner() => Container(
+  // Status tayang (read-only) + link ke kontrol master "Terima pesanan customer".
+  // Kontrol tayang tidak diduplikasi di sini agar tak membingungkan.
+  Widget _statusStrip() {
+    final on = _fnbPublished;
+    return InkWell(
+      onTap: _openPublishControl,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
         margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: BK.card,
+          color: on ? BK.liveSoft : BK.card,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: BK.line),
+          border: Border.all(color: on ? BK.live.withValues(alpha: 0.4) : BK.line),
         ),
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _fnbPublished,
-          onChanged: _togglingPublish ? null : _togglePublish,
-          activeThumbColor: BK.accent,
-          title: const Text('Tampilkan di "Makan di tempat"',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-          subtitle: const Text('Muncul di feed customer untuk pesan tanpa scan QR.',
-              style: TextStyle(fontSize: 12, color: BK.ink3)),
-        ),
-      );
+        child: Row(children: [
+          Icon(on ? Icons.check_circle_rounded : Icons.info_outline, size: 18, color: on ? BK.live : BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(on ? 'Menerima pesanan customer' : 'Belum menerima pesanan customer',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+              const SizedBox(height: 1),
+              Text(
+                on
+                    ? 'Customer bisa scan QR meja atau pesan dari app.'
+                    : 'QR meja aktif setelah kamu nyalakan di "Terima pesanan customer".',
+                style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35),
+              ),
+            ]),
+          ),
+          Text(on ? 'Atur' : 'Aktifkan',
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent)),
+          const Icon(Icons.chevron_right, size: 18, color: BK.accent),
+        ]),
+      ),
+    );
+  }
 
   Widget _buildBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -311,30 +265,47 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       );
     }
     if (_tables.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.table_restaurant_outlined, size: 48, color: BK.ink3),
-              SizedBox(height: 12),
-              Text('Belum ada meja.', style: TextStyle(fontWeight: FontWeight.w700, color: BK.ink2)),
-              SizedBox(height: 4),
-              Text('Tambah meja untuk membuat QR "Pesan di Meja".',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+              const Icon(Icons.table_restaurant_outlined, size: 48, color: BK.ink3),
+              const SizedBox(height: 12),
+              const Text('Belum ada meja', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
+              const SizedBox(height: 6),
+              const Text('Tiap meja punya QR sendiri. Customer scan QR di meja untuk pesan tanpa antre di kasir.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.4)),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: _addDialog,
+                style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Tambah meja pertama'),
+              ),
             ],
           ),
         ),
       );
     }
+    final active = _tables.where((t) => t.isActive).length;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        itemCount: _tables.length,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+        itemCount: _tables.length + 1,
         separatorBuilder: (context, index) => const SizedBox(height: 10),
-        itemBuilder: (context, i) => _tableTile(_tables[i]),
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 2, left: 2),
+              child: Text('${_tables.length} meja · $active aktif',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink3)),
+            );
+          }
+          return _tableTile(_tables[i - 1]);
+        },
       ),
     );
   }
