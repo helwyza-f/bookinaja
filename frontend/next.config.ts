@@ -82,4 +82,15 @@ const nextConfig: NextConfig = {
   ],
 };
 
+// iOS Universal Links mengharuskan apple-app-site-association tayang sebagai
+// application/json (file di public/ tanpa ekstensi bisa keluar sbg octet-stream).
+// headers() dicek sebelum filesystem/public. assetlinks.json (Android) sudah
+// ber-ekstensi .json → content-type otomatis benar.
+nextConfig.headers = async () => [
+  {
+    source: "/.well-known/apple-app-site-association",
+    headers: [{ key: "Content-Type", value: "application/json" }],
+  },
+];
+
 export default nextConfig;

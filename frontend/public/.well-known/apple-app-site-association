@@ -3,7 +3,7 @@
     "apps": [],
     "details": [
       {
-        "appID": "REPLACE_WITH_APPLE_TEAM_ID.id.bookinaja.app",
+        "appID": "LNMTR6Z3HS.id.bookinaja.app",
         "paths": [
           "/verify-email*",
           "/admin/verify-email*",
