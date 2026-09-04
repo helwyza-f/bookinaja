@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../config.dart';
+import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../repositories/tables_admin_repository.dart';
 import '../ui/toast.dart';
@@ -151,6 +153,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   }
 
   void _showQr(TenantTable t) {
+    // Universal link: app terinstall → buka app; tak ada → fallback ke web
+    // landing + self-order. Slug tenant dari sesi aktif. Fallback ke deep link
+    // custom-scheme lama bila slug tak tersedia.
+    final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
+    final url = slug.isNotEmpty ? AppConfig.tableQrUrl(slug, t.qrToken) : t.deepLink;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -163,14 +170,14 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
                 child: QrImageView(
-                  data: t.deepLink,
+                  data: url,
                   version: QrVersions.auto,
                   size: 220,
                   gapless: false,
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Cetak & tempel QR ini di meja. Customer scan → menu langsung terbuka → pesan tanpa antre di kasir.',
+              const Text('Cetak & tempel QR ini di meja. Customer scan → buka menu (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: BK.ink3, height: 1.4)),
               const SizedBox(height: 12),
               // Tautan untuk uji/bagikan (mis. tanpa printer / lewat chat).
@@ -179,14 +186,14 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                 decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
                 child: Row(children: [
                   Expanded(
-                    child: Text(t.deepLink,
+                    child: Text(url,
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 11.5, color: BK.ink2)),
                   ),
                   const SizedBox(width: 8),
                   InkWell(
                     onTap: () async {
-                      await Clipboard.setData(ClipboardData(text: t.deepLink));
+                      await Clipboard.setData(ClipboardData(text: url));
                       if (ctx.mounted) BkToast.success(ctx, 'Tautan meja disalin');
                     },
                     borderRadius: BorderRadius.circular(8),

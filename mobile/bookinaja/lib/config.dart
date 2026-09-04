@@ -16,6 +16,15 @@ class AppConfig {
 
   static const Duration requestTimeout = Duration(seconds: 20);
 
+  /// Domain landing publik tenant (subdomain per slug: `<slug>.bookinaja.com`).
+  /// Dipakai untuk QR meja "universal link" — `https://<slug>.<host>/table/<token>`
+  /// — agar bisa dibuka app (App/Universal Links) ATAU fallback ke web bila app
+  /// tak terinstall. Override dev: --dart-define=LANDING_HOST=bookinaja.local:3000
+  static const String landingHost = String.fromEnvironment('LANDING_HOST', defaultValue: 'bookinaja.com');
+
+  /// URL QR "Pesan di Meja" untuk sebuah tenant+token. https universal link.
+  static String tableQrUrl(String slug, String token) => 'https://$slug.$landingHost/table/$token';
+
   /// Host CDN aset (Cloudflare custom domain di depan R2), mis. "cdn.bookinaja.com".
   /// Dipakai [cdnImage] untuk membatasi rewrite `/cdn-cgi/image/` hanya ke aset
   /// kita. Kosong → helper jatuh ke penanda path `/tenants/`.
