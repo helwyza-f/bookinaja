@@ -80,6 +80,46 @@ class PaymentMethodsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tambah metode manual baru (rekening/e-wallet/QRIS ke-N) dengan code unik.
+  /// Subtipe di-encode pada code agar [PaymentMethod.manualKind] menampilkan form
+  /// yang benar. Belum tersimpan sampai [save]. Return index kartu baru.
+  int addManual(PaymentManualKind kind) {
+    if (!state.hasData) return -1;
+    final suffix = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+    final (String code, String name, String provider) = switch (kind) {
+      PaymentManualKind.qris => ('qris_$suffix', 'QRIS', 'qris_static'),
+      PaymentManualKind.ewallet => ('ewallet_$suffix', 'E-wallet', 'ewallet'),
+      PaymentManualKind.transfer => ('transfer_$suffix', 'Transfer Bank', 'bank_transfer'),
+    };
+    final list = [
+      ...items,
+      PaymentMethod(
+        id: '',
+        code: code,
+        displayName: name,
+        category: 'manual',
+        verificationType: 'manual',
+        provider: provider,
+        instructions: '',
+        isActive: true,
+        sortOrder: items.length + 1,
+        meta: const PaymentMethodMeta(),
+      ),
+    ];
+    state = AsyncValue.data(list);
+    notifyListeners();
+    return list.length - 1;
+  }
+
+  /// Hapus metode di daftar lokal (belum tersimpan sampai [save]).
+  void removeAt(int index) {
+    final list = [...items];
+    if (index < 0 || index >= list.length) return;
+    list.removeAt(index);
+    state = AsyncValue.data(list);
+    notifyListeners();
+  }
+
   Future<bool> save() async {
     if (!state.hasData) return false;
     saving = true;

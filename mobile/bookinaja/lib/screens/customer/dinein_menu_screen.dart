@@ -6,7 +6,7 @@ import '../../models/fnb_item.dart';
 import '../../repositories/dinein_repository.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/toast.dart';
-import '../../utils/cdn_image.dart';
+import '../../ui/bk_image.dart';
 import 'customer_auth_screen.dart';
 import 'customer_order_detail_screen.dart';
 
@@ -303,8 +303,58 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           ],
         ),
       ),
-      body: _buildBody(),
+      body: Column(children: [
+        // Alur discovery (tanpa scan): pilih "di tempat / bawa pulang" DI AWAL,
+        // bukan saat kirim — konteks jelas sebelum isi keranjang.
+        if (!_fromScan && !_loading && _error == null) _modeBar(),
+        Expanded(child: _buildBody()),
+      ]),
       bottomNavigationBar: _buildBottomBar(),
+    );
+  }
+
+  Widget _modeBar() {
+    final dineinSel = _tableId != null;
+    Widget chip(String label, IconData icon, bool sel, VoidCallback onTap) => Expanded(
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: sel ? BK.makanSoft : BK.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: sel ? BK.makan : BK.line, width: sel ? 1.5 : 1),
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 16, color: sel ? BK.makan : BK.ink3),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sel ? BK.makan : BK.ink2)),
+                ),
+              ]),
+            ),
+          ),
+        );
+    return Container(
+      color: BK.card,
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+      child: Row(children: [
+        chip(dineinSel ? 'Meja $_tableLabel' : 'Di tempat', Icons.table_restaurant_outlined, dineinSel, () async {
+          setState(() => _takeaway = false);
+          await _pickTable();
+        }),
+        const SizedBox(width: 10),
+        chip('Bawa pulang', Icons.takeout_dining_outlined, _takeaway, () {
+          setState(() {
+            _takeaway = true;
+            _tableId = null;
+            _tableLabel = '';
+          });
+        }),
+      ]),
     );
   }
 
@@ -370,20 +420,10 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       padding: const EdgeInsets.all(10),
       child: Row(
         children: [
-          if (item.imageUrl != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.network(
-                cdnImage(item.imageUrl, width: 120),
-                width: 60,
-                height: 60,
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, p) => p == null ? child : _imgFallback(),
-                errorBuilder: (context, error, stack) => _imgFallback(),
-              ),
-            )
-          else
-            _imgFallback(),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: BkImage(item.imageUrl, width: 60, height: 60, cdnWidth: 120, error: _imgFallback()),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

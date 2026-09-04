@@ -184,11 +184,12 @@ class _View extends StatelessWidget {
           ...cash.map((e) => _cardFor(c, e.$1, e.$2)),
           const SizedBox(height: 8),
         ],
-        if (manual.isNotEmpty) ...[
-          _section('TRANSFER MANUAL', 'Customer transfer & unggah bukti; kamu verifikasi'),
-          ...manual.map((e) => _cardFor(c, e.$1, e.$2)),
-          const SizedBox(height: 8),
-        ],
+        // Manual selalu tampil dengan tombol tambah — tenant boleh punya lebih
+        // dari satu rekening / QRIS (mis. beberapa bank, atau QR owner & kasir).
+        _section('TRANSFER MANUAL', 'Customer transfer & unggah bukti; kamu verifikasi'),
+        ...manual.map((e) => _cardFor(c, e.$1, e.$2)),
+        _addMethodButton(context, c),
+        const SizedBox(height: 8),
         if (gateway.isNotEmpty) ...[
           _section('PEMBAYARAN ONLINE', 'Otomatis via payment gateway'),
           _gatewayBanner(context, c),
@@ -200,14 +201,100 @@ class _View extends StatelessWidget {
 
   Widget _cardFor(PaymentMethodsController c, int index, PaymentMethod m) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: _MethodCard(
-          key: ValueKey(m.id.isNotEmpty ? m.id : m.code),
-          method: m,
-          gatewayReady: c.gatewayReady,
-          onUpload: c.uploadImage,
-          onChanged: (v) => c.editAt(index, v),
+        child: Builder(
+          builder: (context) => _MethodCard(
+            key: ValueKey(m.id.isNotEmpty ? m.id : m.code),
+            method: m,
+            gatewayReady: c.gatewayReady,
+            onUpload: c.uploadImage,
+            onChanged: (v) => c.editAt(index, v),
+            // Hanya metode manual (transfer/e-wallet/QRIS) yang bisa dihapus;
+            // cash & gateway bawaan tetap.
+            onDelete: m.isManual ? () => _confirmDelete(context, c, index, m) : null,
+          ),
         ),
       );
+
+  /// Tombol tambah metode manual → sheet pilih subtipe.
+  Widget _addMethodButton(BuildContext context, PaymentMethodsController c) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: BK.accent,
+            side: const BorderSide(color: BK.line),
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            minimumSize: const Size(double.infinity, 0),
+          ),
+          onPressed: () => _showAddSheet(context, c),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Tambah rekening / QRIS', style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      );
+
+  void _showAddSheet(BuildContext context, PaymentMethodsController c) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 8),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Tambah metode manual',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.account_balance_outlined, color: BK.accent),
+            title: const Text('Transfer bank'),
+            subtitle: const Text('Rekening bank tujuan transfer'),
+            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.transfer)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.qr_code_2_rounded, color: BK.accent),
+            title: const Text('QRIS'),
+            subtitle: const Text('QR statis untuk di-scan customer'),
+            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.qris)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.account_balance_wallet_outlined, color: BK.accent),
+            title: const Text('E-wallet'),
+            subtitle: const Text('DANA / GoPay / OVO / ShopeePay'),
+            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.ewallet)),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+  }
+
+  // Menambah metode lalu (return apa pun) menutup sheet.
+  Object? _addAnd(PaymentMethodsController c, PaymentManualKind kind) {
+    c.addManual(kind);
+    return null;
+  }
+
+  Future<void> _confirmDelete(BuildContext context, PaymentMethodsController c, int index, PaymentMethod m) async {
+    final name = m.displayName.isNotEmpty ? m.displayName : m.code;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Text('Hapus metode?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        content: Text('"$name" akan dihapus. Perubahan berlaku setelah Simpan.',
+            style: const TextStyle(fontSize: 13.5, color: BK.ink2)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.crit),
+            onPressed: () => Navigator.pop(dctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) c.removeAt(index);
+  }
 
   Widget _intro(int activeCount) => Container(
         padding: const EdgeInsets.all(14),
@@ -283,12 +370,14 @@ class _MethodCard extends StatefulWidget {
   final bool gatewayReady;
   final Future<String> Function(String path) onUpload;
   final ValueChanged<PaymentMethod> onChanged;
+  final VoidCallback? onDelete;
   const _MethodCard({
     super.key,
     required this.method,
     required this.gatewayReady,
     required this.onUpload,
     required this.onChanged,
+    this.onDelete,
   });
 
   @override
@@ -413,6 +502,13 @@ class _MethodCardState extends State<_MethodCard> {
                 activeThumbColor: BK.accent,
                 onChanged: _locked ? null : (v) => widget.onChanged(m.copyWith(isActive: v)),
               ),
+              if (widget.onDelete != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: BK.ink3),
+                  tooltip: 'Hapus metode',
+                  onPressed: widget.onDelete,
+                ),
             ],
           ),
           if (_locked) ...[

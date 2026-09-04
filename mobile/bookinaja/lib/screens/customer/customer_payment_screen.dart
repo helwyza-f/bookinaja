@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../theme.dart';
+import '../../ui/bk_image.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../models/customer_payment.dart';
@@ -413,11 +414,11 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             Center(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.network(
+                child: BkImage(
                   m.qrImageUrl,
                   height: 200,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  error: const SizedBox.shrink(),
                 ),
               ),
             ),

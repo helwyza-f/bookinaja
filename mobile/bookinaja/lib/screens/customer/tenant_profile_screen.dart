@@ -11,6 +11,7 @@ import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
 import '../../utils/cdn_image.dart';
+import '../../ui/bk_image.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
@@ -490,19 +491,15 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.network(
-          cdnImage(image, width: 480),
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
+        BkImage(
+          image,
+          cdnWidth: 480,
+          error: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF10192F),
-                  Color(0xFF1C2450),
-                  Color(0xFF0D1526),
-                ],
+                colors: [Color(0xFF10192F), Color(0xFF1C2450), Color(0xFF0D1526)],
               ),
             ),
           ),
@@ -591,11 +588,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.network(
-                  cdnImage(url, width: 160),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(color: BK.card2),
-                ),
+                BkImage(url, cdnWidth: 160, error: Container(color: BK.card2)),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -824,14 +817,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (r.imageUrl.isNotEmpty)
-                        Image.network(
-                          cdnImage(r.imageUrl, width: 400),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _resourceFallback(r),
-                        )
-                      else
-                        _resourceFallback(r),
+                      BkImage(r.imageUrl, cdnWidth: 400, error: _resourceFallback(r)),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -952,13 +938,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                 borderRadius: BorderRadius.circular(18),
               ),
               clipBehavior: Clip.antiAlias,
-              child: r.imageUrl.isNotEmpty
-                  ? Image.network(
-                      cdnImage(r.imageUrl, width: 96),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _resourceFallback(r),
-                    )
-                  : _resourceFallback(r),
+              child: BkImage(r.imageUrl, cdnWidth: 96, error: _resourceFallback(r)),
             ),
             const SizedBox(width: 12),
             Expanded(

@@ -171,7 +171,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
             children: [
-              _stepLabel('01', 'Paket'),
+              _label('PAKET'),
               if (c.packages.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 4),
@@ -184,7 +184,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 _packages(c),
               if (c.pkg != null) ...[
                 Container(key: _scheduleKey),
-                _stepLabel('02', 'Jadwal'),
+                _label('JADWAL'),
                 _dateRow(c),
                 Padding(
                   padding: const EdgeInsets.only(top: 8, left: 2),
@@ -237,43 +237,8 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     );
   }
 
-  // Judul step bernomor (mengikuti admin/web: 01 / 02 …).
-  Widget _stepLabel(String num, String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(0, 16, 2, 8),
-    child: Row(
-      children: [
-        Container(
-          width: 22,
-          height: 22,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: BK.accent,
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: Text(
-            num,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          title.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
-            color: BK.ink,
-          ),
-        ),
-      ],
-    ),
-  );
-
-  // Sub-label polos untuk seksi di dalam step (SLOT MULAI, DURASI, dst).
+  // Judul seksi seragam (PAKET, JADWAL, SLOT MULAI, DURASI, dst) — satu gaya
+  // agar hierarki tak "campur" antara step bernomor & label polos.
   Widget _label(String t) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
     child: Text(

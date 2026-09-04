@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../realtime/realtime_bus.dart';
 import '../../realtime/realtime_event.dart';
 import '../../theme.dart';
-import '../../utils/cdn_image.dart';
+import '../../ui/bk_image.dart';
 import '../../ui/responsive.dart';
 import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
@@ -236,7 +236,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   return Column(
                     children: [
                       _typeBar(),
-                      if (categories.isNotEmpty) _categoryBar(categories),
+                      if (categories.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _categoryBar(categories),
+                      ],
+                      const SizedBox(height: 4),
                       Expanded(
                         child: list.isEmpty
                             ? const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci / kategori lain.')
@@ -262,8 +266,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   /// Banner "lanjutkan" di home: satu aktivitas paling relevan yang sedang
   /// berjalan (self-order siap > perlu tindakan > sedang disiapkan). Tap → detail.
-  Widget _activityBanner() {
-    final items = context.watch<MyBookingsController>().active.data ?? const [];
+  /// Dibungkus [Consumer] agar update realtime hanya me-rebuild banner ini —
+  /// bukan seluruh feed (yang memicu re-filter + re-sort mahal tiap tick).
+  Widget _activityBanner() =>
+      Consumer<MyBookingsController>(builder: (context, mb, _) => _bannerBody(mb));
+
+  Widget _bannerBody(MyBookingsController mb) {
+    final items = mb.active.data ?? const <CustomerBookingItem>[];
     if (items.isEmpty) return const SizedBox.shrink();
 
     CustomerBookingItem? pick;
@@ -406,63 +415,88 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return list;
   }
 
+  /// Baris kategori — chip ringan (outline), hanya yang terpilih terisi. Jauh
+  /// lebih tenang dari ChoiceChip default yang berat.
   Widget _categoryBar(List<String> categories) => SizedBox(
-        height: 42,
+        height: 34,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           children: [
-            _chip('Semua', _category.isEmpty, () => setState(() => _category = '')),
-            for (final cat in categories) _chip(cat, _category == cat, () => setState(() => _category = cat)),
+            _catChip('Semua', _category.isEmpty, () => setState(() => _category = '')),
+            for (final cat in categories)
+              _catChip(_prettyCat(cat), _category == cat, () => setState(() => _category = cat)),
           ],
         ),
       );
 
-  Widget _chip(String label, bool active, VoidCallback onTap) => Padding(
+  /// Aksen mengikuti tab aktif — oranye saat Makan, biru selain itu.
+  Color get _modeAccent => _type == 'makan' ? BK.makan : BK.accent;
+
+  Widget _catChip(String label, bool active, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: active,
-          onSelected: (_) => onTap(),
-          labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2),
-          selectedColor: BK.accent,
-          backgroundColor: BK.card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: BK.line)),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            decoration: BoxDecoration(
+              color: active ? _modeAccent : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: active ? _modeAccent : BK.line),
+            ),
+            child: Text(label,
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2)),
+          ),
         ),
       );
 
-  /// Filter jenis bisnis (Semua/Booking/Makan). Ganti jenis mereset kategori.
-  Widget _typeBar() => SizedBox(
-        height: 42,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: [
-            _typeChip('Semua', '', BK.accent),
-            _typeChip('Booking', 'booking', BK.accent),
-            _typeChip('Makan', 'makan', BK.makan),
-          ],
+  /// Filter jenis (Semua/Booking/Makan) sebagai segmented control — satu unit
+  /// rapi, bukan tiga chip terpisah. Ganti jenis mereset kategori.
+  Widget _typeBar() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            _seg('Semua', ''),
+            _seg('Booking', 'booking'),
+            _seg('Makan', 'makan'),
+          ]),
         ),
       );
 
-  Widget _typeChip(String label, String value, Color color) {
+  Widget _seg(String label, String value) {
     final active = _type == value;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: active,
-        onSelected: (_) => setState(() {
+    final color = value == 'makan' ? BK.makan : BK.accent;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() {
           _type = value;
           _category = ''; // kategori berbeda per jenis → reset
         }),
-        labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? Colors.white : BK.ink2),
-        selectedColor: color,
-        backgroundColor: BK.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: BK.line)),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? BK.card : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: active ? BK.elev1 : null,
+          ),
+          child: Text(label,
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? color : BK.ink3)),
+        ),
       ),
     );
   }
+
+  /// Kategori mentah (mis. "gaming_hub") → tampil manusiawi ("Gaming Hub").
+  String _prettyCat(String c) => c
+      .replaceAll('_', ' ')
+      .split(' ')
+      .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+      .join(' ');
 }
 
 /// Status buka/tutup dari jam operasional "HH:MM". null bila jam tak lengkap.
@@ -531,6 +565,27 @@ class _TenantCard extends StatelessWidget {
   }
 
   /// Pill buka/tutup pada hero kartu (putih transparan + dot warna).
+  /// Aksen per niat: Makan = oranye, Booking/hybrid = biru. Bikin kartu terasa
+  /// "dunia"-nya masing-masing walau di tab Semua.
+  Color get _accent => t.isMakanOnly ? BK.makan : BK.accent;
+
+  /// Pill sinyal aksi sesuai niat (bukan tombol — kartu tap ke profil).
+  /// Makan → "Pesan di meja" (oranye); Booking → "Cek slot" (biru).
+  Widget _ctaPill() {
+    final (String label, IconData icon, Color fg, Color bg) = t.isMakanOnly
+        ? ('Pesan di meja', Icons.restaurant_menu_rounded, BK.makan, BK.makanSoft)
+        : ('Cek slot', Icons.event_available_rounded, BK.accent, BK.accentSoft);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 12, color: fg),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+      ]),
+    );
+  }
+
   Widget _openBadge(bool open) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(20)),
@@ -560,9 +615,7 @@ class _TenantCard extends StatelessWidget {
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
                   child: AspectRatio(
                     aspectRatio: 16 / 8,
-                    child: t.heroImage.isNotEmpty
-                        ? Image.network(cdnImage(t.heroImage, width: 800), fit: BoxFit.cover, errorBuilder: (_, _, _) => _imgFallback())
-                        : _imgFallback(),
+                    child: BkImage(t.heroImage, cdnWidth: 800, error: _imgFallback()),
                   ),
                 ),
                 Positioned(top: 8, left: 8, child: _typeBadge()),
@@ -609,7 +662,7 @@ class _TenantCard extends StatelessWidget {
                     children: [
                       if (distanceKm != null) ...[
                         Text('${distanceKm!.toStringAsFixed(1)} km',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _accent)),
                         const Text(' · ', style: TextStyle(fontSize: 12, color: BK.ink3)),
                       ],
                       Expanded(
@@ -629,10 +682,14 @@ class _TenantCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (t.startingPrice > 0) ...[
-                    const SizedBox(height: 6),
-                    Text('mulai Rp${rupiah(t.startingPrice)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.accent)),
-                  ],
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    if (t.startingPrice > 0)
+                      Text('mulai Rp${rupiah(t.startingPrice)}',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _accent)),
+                    const Spacer(),
+                    _ctaPill(),
+                  ]),
                 ],
               ),
             ),
@@ -678,10 +735,7 @@ class _RailCard extends StatelessWidget {
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
                   child: AspectRatio(
                     aspectRatio: 16 / 10,
-                    child: t.heroImage.isNotEmpty
-                        ? Image.network(cdnImage(t.heroImage, width: 300), fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(color: BK.card2))
-                        : Container(color: BK.card2),
+                    child: BkImage(t.heroImage, cdnWidth: 300, error: Container(color: BK.card2)),
                   ),
                 ),
                 if (t.promoLabel.isNotEmpty)

@@ -9,6 +9,7 @@ import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
 import '../../utils/cdn_image.dart';
+import '../../ui/bk_image.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../utils/slot_engine.dart';
@@ -112,7 +113,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             preview == null) {
           return const Scaffold(
             backgroundColor: BK.bg,
-            body: const BKDetailSkeleton(),
+            body: BKDetailSkeleton(),
           );
         }
 
@@ -169,14 +170,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   background: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (detail.imageUrl.isNotEmpty)
-                        Image.network(
-                          cdnImage(detail.imageUrl, width: 480),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(color: BK.ink),
-                        )
-                      else
-                        Container(color: BK.ink),
+                      BkImage(detail.imageUrl, cdnWidth: 480, error: Container(color: BK.ink)),
                       Container(
                         decoration: const BoxDecoration(
                           gradient: LinearGradient(
@@ -450,13 +444,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              url.isNotEmpty
-                  ? Image.network(
-                      cdnImage(url, width: 160),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(color: BK.card2),
-                    )
-                  : Container(color: BK.card2),
+              BkImage(url, cdnWidth: 160, error: Container(color: BK.card2)),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

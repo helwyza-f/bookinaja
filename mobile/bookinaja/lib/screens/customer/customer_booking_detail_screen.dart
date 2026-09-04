@@ -20,8 +20,9 @@ import 'review_form.dart';
 import 'review_widgets.dart';
 
 /// Detail satu booking milik customer: jadwal, rincian pesanan, status & riwayat
-/// pembayaran, lalu aksi customer (lanjut bayar / batalkan). Read-only untuk data;
-/// live-session (mulai/selesai/perpanjang) menyusul di milestone berikutnya.
+/// pembayaran, plus aksi — lanjut bayar / batalkan / reschedule, dan live-session
+/// (mulai/selesai/perpanjang, tambah F&B & add-on) saat sesi berjalan. Live via
+/// realtime channel booking customer.
 class CustomerBookingDetailScreen extends StatefulWidget {
   const CustomerBookingDetailScreen({super.key, required this.bookingId});
   final String bookingId;
