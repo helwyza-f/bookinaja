@@ -14,7 +14,15 @@ class ApiException implements Exception {
   /// Kode mesin dari backend (mis. `subscription_inactive`, `operations_locked`)
   /// untuk membedakan jenis 402 tanpa mengandalkan teks pesan.
   final String? code;
-  ApiException(this.statusCode, this.message, {this.code});
+
+  /// Body respons error yang sudah di-parse (bila JSON object) — mis. berisi
+  /// `blocking: [...]` untuk gerbang publikasi. null bila body bukan objek.
+  final Map<String, dynamic>? details;
+  ApiException(this.statusCode, this.message, {this.code, this.details});
+
+  /// Daftar id langkah yang memblokir (dari respons gerbang publikasi/publish).
+  List<String> get blocking =>
+      (details?['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
 
   bool get isUnauthorized => statusCode == 401;
 
@@ -142,7 +150,8 @@ class ApiClient {
     if (res.statusCode == 403 && !msg.toLowerCase().contains('fitur')) {
       msg = 'Kamu tak punya akses untuk tindakan ini. Hubungi owner bila perlu.';
     }
-    throw ApiException(res.statusCode, msg, code: code);
+    final details = parsed is Map ? Map<String, dynamic>.from(parsed) : null;
+    throw ApiException(res.statusCode, msg, code: code, details: details);
   }
 
   dynamic _tryDecode(String s) {

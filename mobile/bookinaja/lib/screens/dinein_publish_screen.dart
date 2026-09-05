@@ -35,6 +35,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   // "Terima pesanan customer" (fnb_published) yang mengaktifkan self-order.
   bool _etalasePublished = false;
   bool _etalaseBusy = false;
+  List<String> _etalaseBlocking = const [];
 
   @override
   void initState() {
@@ -78,6 +79,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       } else {
         await repo.unpublishTenant();
       }
+      if (mounted) setState(() => _etalaseBlocking = const []);
       await _load();
       if (!mounted) return;
       BkToast.success(
@@ -85,11 +87,32 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         value ? 'Halaman katalog tayang' : 'Halaman katalog disembunyikan',
       );
     } on ApiException catch (e) {
-      if (mounted) BkToast.error(context, 'Belum bisa ditayangkan', subtitle: e.message);
+      if (mounted) {
+        setState(() => _etalaseBlocking = e.blocking);
+        BkToast.error(context, 'Belum bisa ditayangkan', subtitle: e.message);
+      }
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
     } finally {
       if (mounted) setState(() => _etalaseBusy = false);
+    }
+  }
+
+  // Label ramah untuk id langkah yang memblokir publikasi halaman katalog.
+  String _etalaseBlockLabel(String code) {
+    switch (code) {
+      case 'identity':
+        return 'Lengkapi identitas bisnis: nama + kontak (mis. nomor WhatsApp).';
+      case 'category':
+        return 'Pilih kategori bisnis.';
+      case 'location':
+        return 'Isi alamat + titik lokasi di peta.';
+      case 'visual':
+        return 'Unggah visual: logo/banner bisnis.';
+      case 'kasir_products':
+        return 'Tambahkan minimal 1 menu/produk di Menu F&B.';
+      default:
+        return code;
     }
   }
 
@@ -152,6 +175,15 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 _intro(),
                 const SizedBox(height: 16),
                 _etalaseCard(),
+                if (_etalaseBlocking.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _reasonsCard(
+                    icon: Icons.error_outline,
+                    color: BK.crit,
+                    title: 'Lengkapi dulu untuk tayangkan katalog',
+                    items: _etalaseBlocking.map(_etalaseBlockLabel).toList(),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _switchCard(),
                 if (!_published && !_ready && _blocking.isNotEmpty) ...[
