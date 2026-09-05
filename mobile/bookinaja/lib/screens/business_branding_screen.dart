@@ -173,11 +173,13 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                   children: [
-                    _group('LOGO'),
-                    _logoPicker(),
-                    const SizedBox(height: 16),
-                    _group('BANNER'),
+                    // Urutan mengikuti tampilan landing: banner = hero paling
+                    // atas (paling besar), lalu logo (lambang kecil di header).
+                    _group('BANNER · GAMBAR HERO PALING ATAS'),
                     _bannerPicker(),
+                    const SizedBox(height: 18),
+                    _group('LOGO · LAMBANG KECIL DI HEADER'),
+                    _logoPicker(),
                   ],
                 ),
       bottomNavigationBar: _loading || _error != null
@@ -226,51 +228,130 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Logo bisnis', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
           const SizedBox(height: 3),
-          const Text('Tampil di header & profil. Rasio persegi paling pas.',
+          const Text('Rasio persegi. Tampil di header & profil — juga jadi latar hero bila banner kosong.',
               style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
           const SizedBox(height: 6),
-          TextButton(
-            onPressed: _uploadingLogo ? null : () => _pickImage(true),
-            style: TextButton.styleFrom(foregroundColor: BK.accent, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
-            child: Text(_logoUrl.isEmpty ? 'Unggah logo' : 'Ganti logo', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          ),
+          Row(children: [
+            TextButton(
+              onPressed: _uploadingLogo ? null : () => _pickImage(true),
+              style: TextButton.styleFrom(foregroundColor: BK.accent, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
+              child: Text(_logoUrl.isEmpty ? 'Unggah logo' : 'Ganti logo', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ),
+            if (_logoUrl.isNotEmpty && !_uploadingLogo) ...[
+              const SizedBox(width: 16),
+              TextButton(
+                onPressed: () => _removeImage(true),
+                style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
+                child: const Text('Hapus', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+            ],
+          ]),
         ]),
       ),
     ]);
   }
 
   Widget _bannerPicker() {
-    return GestureDetector(
-      onTap: _uploadingBanner ? null : () => _pickImage(false),
-      child: Container(
-        height: 140,
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: BK.line),
-          image: (!_uploadingBanner && _bannerUrl.isNotEmpty)
-              ? DecorationImage(image: NetworkImage(_bannerUrl), fit: BoxFit.cover)
-              : null,
-        ),
-        child: _uploadingBanner
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
-            : _bannerUrl.isEmpty
-                ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.add_photo_alternate_outlined, color: BK.ink3, size: 30),
-                    SizedBox(height: 6),
-                    Text('Unggah banner', style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600)),
-                  ])
-                : Align(
-                    alignment: Alignment.bottomRight,
-                    child: Container(
-                      margin: const EdgeInsets.all(8),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(20)),
-                      child: const Text('Ganti', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+    final name = '${_profile?['name'] ?? ''}'.trim();
+    final slogan = '${_profile?['slogan'] ?? ''}'.trim();
+    final has = _bannerUrl.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Preview meniru hero: gambar + gradasi gelap + teks contoh di bawah,
+        // agar owner tahu bagian bawah tertutup teks (pilih gambar yang teksnya
+        // tetap terbaca).
+        GestureDetector(
+          onTap: _uploadingBanner ? null : () => _pickImage(false),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              height: 176,
+              decoration: BoxDecoration(
+                color: BK.ink,
+                border: Border.all(color: BK.line),
+                image: (!_uploadingBanner && has)
+                    ? DecorationImage(image: NetworkImage(_bannerUrl), fit: BoxFit.cover)
+                    : null,
+              ),
+              child: _uploadingBanner
+                  ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (!has)
+                          const Center(
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.add_photo_alternate_outlined, color: Colors.white70, size: 30),
+                              SizedBox(height: 6),
+                              Text('Unggah banner', style: TextStyle(fontSize: 12.5, color: Colors.white70, fontWeight: FontWeight.w600)),
+                            ]),
+                          ),
+                        // Gradasi + teks contoh (hanya bila ada gambar).
+                        if (has) ...[
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0x11000000), Color(0xCC000000)],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 14,
+                            right: 14,
+                            bottom: 12,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                              if (slogan.isNotEmpty)
+                                Text(slogan.toUpperCase(),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                              Text(name.isEmpty ? 'Nama bisnismu' : name,
+                                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+                            ]),
+                          ),
+                          Positioned(
+                            top: 8, right: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(20)),
+                              child: const Text('Ganti', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-      ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          const Expanded(
+            child: Text('Gambar lebar (rasio ~16:9). Nama & slogan menimpa bagian bawah — pilih gambar yang tetap jelas.',
+                style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+          ),
+          if (has && !_uploadingBanner)
+            TextButton(
+              onPressed: () => _removeImage(false),
+              style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
+              child: const Text('Hapus', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ),
+        ]),
+      ],
     );
+  }
+
+  void _removeImage(bool logo) {
+    setState(() {
+      if (logo) {
+        _logoUrl = '';
+      } else {
+        _bannerUrl = '';
+      }
+      _dirty = true;
+    });
   }
 
   Future<bool> _confirmDiscard() async {
