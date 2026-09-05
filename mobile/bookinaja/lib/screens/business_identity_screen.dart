@@ -436,23 +436,29 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                     children: [
                     _requirementBanner(),
                     const SizedBox(height: 16),
-                    _group('BAGIAN ATAS HALAMAN'),
+                    // Urutan mengikuti tampilan landing dari atas ke bawah:
+                    // hero (slogan → nama → kategori → tagline), lalu Tentang,
+                    // lalu kontak & lokasi. Slogan didahulukan karena tampil
+                    // sebagai label kecil PALING ATAS (di atas nama) di hero.
+                    _group('HERO · TAMPIL PALING ATAS'),
+                    _field('Slogan', _slogan,
+                        hint: 'mis. Kopi & suasana',
+                        location: 'Label kecil paling atas (di atas nama)',
+                        badge: _Badge.wajib,
+                        field: 'slogan'),
                     _field('Nama bisnis', _name,
                         hint: 'mis. Kopi Senja',
-                        location: 'Judul utama, paling atas',
+                        location: 'Judul besar, tepat di bawah slogan',
                         badge: _Badge.wajib,
                         field: 'name'),
                     _categorySelector(),
                     _field('Tagline', _tagline,
-                        hint: 'mis. Ngopi santai tiap sore',
-                        location: 'Tulisan besar paling atas halaman',
+                        hint: 'mis. Kopi diseduh dadakan tiap sore',
+                        location: 'Kalimat di bawah nama',
                         badge: _Badge.wajib,
                         field: 'tagline'),
-                    _field('Slogan', _slogan,
-                        hint: 'mis. Booking online',
-                        location: 'Label kecil dekat nama, di atas',
-                        badge: _Badge.wajib,
-                        field: 'slogan'),
+                    const SizedBox(height: 8),
+                    _group('TENTANG · SECTION BAWAH'),
                     _field('Tentang', _about,
                         hint: 'Deskripsi singkat bisnismu',
                         maxLines: 4,
@@ -460,20 +466,21 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         badge: _Badge.wajib,
                         field: 'about_us'),
                     const SizedBox(height: 8),
-                    _group('KONTAK & INFO (BAGIAN BAWAH)'),
+                    _group('KONTAK & LOKASI · BAGIAN BAWAH'),
                     _field('WhatsApp', _whatsapp,
                         hint: '08xxxxxxxxxx',
                         keyboard: TextInputType.phone,
                         location: 'Tombol chat di bagian bawah',
                         badge: _Badge.wajib,
                         field: 'whatsapp'),
+                    // Peta DULU → alamat terisi otomatis dari titik yang dipilih.
+                    _locationCard(),
                     _field('Alamat', _address,
-                        hint: 'Alamat lengkap',
+                        hint: 'Terisi otomatis dari peta — bisa diedit',
                         maxLines: 2,
                         location: 'Info lokasi di bagian bawah',
                         badge: _Badge.wajib,
                         field: 'address'),
-                    _locationCard(),
                     _field('Instagram', _instagram,
                         hint: '@username atau URL',
                         location: 'Ikon sosial di bagian bawah',
@@ -601,15 +608,16 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   /// auto-scroll ke input terkait. Update real-time saat user mengisi.
   Widget _requirementBanner() {
     // (label, sudah terisi?, anchor id untuk scroll) — hanya field WAJIB.
+    // Urutan checklist mengikuti urutan form & landing (atas → bawah).
     final items = <(String, bool, String)>[
+      ('Slogan', _slogan.text.trim().isNotEmpty, 'slogan'),
       ('Nama bisnis', _name.text.trim().isNotEmpty, 'name'),
       ('Kategori', _customCategory ? _customCat.text.trim().isNotEmpty : _category.trim().isNotEmpty, 'category'),
       ('Tagline', _tagline.text.trim().isNotEmpty, 'tagline'),
-      ('Slogan', _slogan.text.trim().isNotEmpty, 'slogan'),
       ('Tentang', _about.text.trim().isNotEmpty, 'about_us'),
       ('Nomor WhatsApp', _whatsapp.text.trim().isNotEmpty, 'whatsapp'),
-      ('Alamat', _address.text.trim().isNotEmpty, 'address'),
       ('Titik lokasi di peta', _lat != null && _lng != null, 'location'),
+      ('Alamat', _address.text.trim().isNotEmpty, 'address'),
     ];
     final remaining = items.where((e) => !e.$2).length;
     final allDone = remaining == 0;
