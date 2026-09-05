@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCookie } from "cookies-next";
 import { toast } from "sonner";
@@ -97,6 +97,40 @@ export function MenuOrderProvider({
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
+  // belum login kami arahkan ke halaman login lalu balik ke landing — tanpa
+  // persist, keranjang (state React) hilang & customer "balik ke awal". Simpan
+  // ke localStorage per-tenant; saat kembali dengan ?resume_order=1, pulihkan
+  // isi keranjang + buka lagi ringkasan pesanan ("lanjut dari tadi").
+  const storageKey = `bk_cart_${config.tenantId}`;
+  const restored = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { savedAt?: number; lines?: Record<string, CartLine> };
+        const fresh = !parsed.savedAt || Date.now() - parsed.savedAt < 6 * 60 * 60 * 1000;
+        if (parsed?.lines && fresh && Object.keys(parsed.lines).length) {
+          setLines(parsed.lines);
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("resume_order") === "1") setSheetOpen(true);
+        }
+      }
+    } catch {
+      /* localStorage tak tersedia → mulai dari keranjang kosong */
+    }
+    restored.current = true;
+  }, [storageKey]);
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (Object.keys(lines).length === 0) window.localStorage.removeItem(storageKey);
+      else window.localStorage.setItem(storageKey, JSON.stringify({ savedAt: Date.now(), lines }));
+    } catch {
+      /* abaikan bila localStorage penuh/diblok */
+    }
+  }, [lines, storageKey]);
+
   const cart = useMemo<MenuCart>(
     () => ({
       active: true,
@@ -133,9 +167,13 @@ export function MenuOrderProvider({
     // Wajib login customer. Tanpa token → arahkan ke login lalu balik ke landing.
     const token = String(getCookie("customer_auth") || "").trim();
     if (!token) {
+      // Tandai next dengan resume_order=1 → saat balik, keranjang dipulihkan &
+      // ringkasan pesanan langsung terbuka (lanjut dari tempat tadi).
+      const path = currentPath();
+      const next = `${path}${path.includes("?") ? "&" : "?"}resume_order=1`;
       const url = getCentralCustomerAuthUrl("login", {
         tenantSlug: config.tenantSlug || getTenantSlugFromBrowser(),
-        next: currentPath(),
+        next,
       });
       window.location.href = url;
       return;
