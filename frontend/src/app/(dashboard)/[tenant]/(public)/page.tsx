@@ -25,12 +25,17 @@ export default function TenantPublicLanding() {
   // slot ditandai label lokasi — TIDAK bocor ke customer. Dibaca dari
   // window (bukan useSearchParams) agar tak memicu CSR-bailout saat prerender.
   const [editorPreview, setEditorPreview] = useState(false);
+  // Flag URL (preview/table) dibaca di useEffect → belum diketahui saat render
+  // pertama. Tanpa penanda ini, gerbang "belum tayang" sempat KEDIP sebelum
+  // ?preview=1 terbaca. Tunda keputusan gerbang sampai flag selesai dibaca.
+  const [flagsResolved, setFlagsResolved] = useState(false);
   // Token meja dari QR (?table=<qr_token>) → order dine-in terikat meja (Fase 2).
   const [tableToken, setTableToken] = useState<string>("");
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setEditorPreview(params.get("preview") === "1");
     setTableToken((params.get("table") || "").trim());
+    setFlagsResolved(true);
   }, []);
   const { mutate } = useSWRConfig();
   const { profile: initialProfile } = useTenant();
@@ -111,6 +116,12 @@ export default function TenantPublicLanding() {
   const isPublished = resolvedProfile.is_published === true;
   const landingLive = isPublished || fnbPublished;
   if (!landingLive && !editorPreview) {
+    // Flag URL belum terbaca → jangan pastikan "belum tayang" dulu (bisa jadi
+    // ini pratinjau owner ?preview=1). Tampilkan skeleton, bukan layar blok,
+    // agar tak kedip. Lihat flagsResolved.
+    if (!flagsResolved) {
+      return <FullPageSkeleton />;
+    }
     return <NotPublishedUI />;
   }
 
