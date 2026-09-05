@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme.dart';
+import '../../ui/mascot.dart';
 import '../../models/app_notification.dart';
 import '../../repositories/notifications_repository.dart';
 import '../../state/notifications_controller.dart';
@@ -102,9 +103,25 @@ class _CustomerNotificationsScreenState extends State<CustomerNotificationsScree
         child: _loading
             ? const LoadingList()
             : _error != null
-                ? _center(_error!)
+                ? _refreshable(StateView(
+                    mascot: MascotPose.error,
+                    icon: Icons.wifi_off_rounded,
+                    color: BK.crit,
+                    title: 'Gagal memuat notifikasi',
+                    hint: _error,
+                    action: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                      onPressed: _load,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ))
                 : _items.isEmpty
-                    ? _center('Belum ada notifikasi.')
+                    ? _refreshable(const StateView(
+                        mascot: MascotPose.sleeping,
+                        icon: Icons.notifications_none,
+                        title: 'Belum ada notifikasi',
+                        hint: 'Update booking, pesanan, dan promo akan muncul di sini.',
+                      ))
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),
                         itemCount: _items.length,
@@ -115,13 +132,11 @@ class _CustomerNotificationsScreenState extends State<CustomerNotificationsScree
     );
   }
 
-  Widget _center(String msg) => ListView(
-        children: [
-          const SizedBox(height: 120),
-          Icon(Icons.notifications_none, size: 46, color: BK.ink3),
-          const SizedBox(height: 12),
-          Center(child: Text(msg, style: const TextStyle(color: BK.ink3))),
-        ],
+  Widget _refreshable(Widget child) => LayoutBuilder(
+        builder: (_, c) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(constraints: BoxConstraints(minHeight: c.maxHeight), child: child),
+        ),
       );
 
   Widget _tile(AppNotification n) {

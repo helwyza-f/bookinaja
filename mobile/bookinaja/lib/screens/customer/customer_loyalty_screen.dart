@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
+import '../../ui/mascot.dart';
 import '../../state/auth_controller.dart';
 import '../../models/point_event.dart';
 import '../../repositories/loyalty_repository.dart';
@@ -119,9 +120,17 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
             const BKInlineListSkeleton()
           else if (_history.isEmpty)
             Container(
-              padding: const EdgeInsets.all(14),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 14),
               decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
-              child: const Text('Belum ada aktivitas poin.', style: TextStyle(fontSize: 13, color: BK.ink3)),
+              child: Column(children: [
+                Mascot(pose: MascotPose.empty, size: 72, tint: BK.accent),
+                const SizedBox(height: 10),
+                const Text('Belum ada aktivitas poin', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                const SizedBox(height: 4),
+                const Text('Poin bertambah tiap kamu selesai booking atau pesan.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: BK.ink3)),
+              ]),
             )
           else
             for (final e in _history) _historyRow(e),

@@ -7,6 +7,7 @@ import '../../repositories/dinein_repository.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/toast.dart';
 import '../../ui/bk_image.dart';
+import '../../ui/mascot.dart';
 import 'customer_auth_screen.dart';
 import 'customer_order_detail_screen.dart';
 
@@ -394,27 +395,28 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   Widget _buildBody() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const LoadingList(count: 6);
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, color: BK.crit, size: 44),
-              const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: BK.ink2)),
-              const SizedBox(height: 16),
-              FilledButton(onPressed: _load, child: const Text('Coba lagi')),
-            ],
-          ),
+      return StateView(
+        mascot: MascotPose.error,
+        icon: Icons.wifi_off_rounded,
+        color: BK.crit,
+        title: 'Gagal memuat menu',
+        hint: _error,
+        action: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: BK.accent),
+          onPressed: _load,
+          child: const Text('Coba lagi'),
         ),
       );
     }
     if (_menu.isEmpty) {
-      return const Center(
-        child: Text('Menu belum tersedia untuk tenant ini.', style: TextStyle(color: BK.ink3)),
+      return const StateView(
+        mascot: MascotPose.empty,
+        icon: Icons.restaurant_menu_rounded,
+        color: BK.makan,
+        title: 'Menu belum tersedia',
+        hint: 'Tenant ini belum menambahkan menu. Coba lagi nanti.',
       );
     }
     // Kelompokkan menu (terfilter) per kategori — header hanya saat "Semua"

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../theme.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
+import '../../ui/mascot.dart';
 import '../../models/discovery.dart';
 import '../../state/auth_controller.dart';
 import '../../state/my_bookings_controller.dart';
@@ -199,13 +200,18 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 ),
                 if (c.busyLoading)
                   const Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Center(
-                      child: SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                    padding: EdgeInsets.only(top: 12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        BKSkeleton(width: 88, height: 40, radius: 12),
+                        BKSkeleton(width: 88, height: 40, radius: 12),
+                        BKSkeleton(width: 88, height: 40, radius: 12),
+                        BKSkeleton(width: 88, height: 40, radius: 12),
+                        BKSkeleton(width: 88, height: 40, radius: 12),
+                        BKSkeleton(width: 88, height: 40, radius: 12),
+                      ],
                     ),
                   )
                 else
@@ -676,15 +682,30 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         builder: (ctx, snap) {
           Widget body;
           if (snap.connectionState != ConnectionState.done) {
-            body = const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+            body = const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: Column(children: [
+                BKSkeleton(width: double.infinity, height: 64, radius: 14),
+                SizedBox(height: 10),
+                BKSkeleton(width: double.infinity, height: 64, radius: 14),
+              ]),
+            );
           } else if (snap.hasError) {
-            body = const Padding(padding: EdgeInsets.all(30), child: Text('Gagal memuat promo.', style: TextStyle(color: BK.ink3)));
+            body = const StateView(
+              mascot: MascotPose.error,
+              icon: Icons.wifi_off_rounded,
+              color: BK.crit,
+              title: 'Gagal memuat promo',
+              hint: 'Coba tutup lalu buka lagi.',
+            );
           } else {
             final promos = snap.data ?? const [];
             if (promos.isEmpty) {
-              body = const Padding(
-                padding: EdgeInsets.all(30),
-                child: Center(child: Text('Belum ada promo aktif untuk unit ini.', style: TextStyle(color: BK.ink3))),
+              body = const StateView(
+                mascot: MascotPose.empty,
+                icon: Icons.local_offer_outlined,
+                title: 'Belum ada promo',
+                hint: 'Belum ada promo aktif untuk unit ini.',
               );
             } else {
               body = Column(

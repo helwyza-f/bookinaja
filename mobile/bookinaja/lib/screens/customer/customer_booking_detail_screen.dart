@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme.dart';
+import '../../ui/mascot.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
 import '../../models/booking_detail.dart';
@@ -121,18 +122,16 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
             return const BKDetailSkeleton();
           }
           if (snap.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(friendlyError(snap.error),
-                        textAlign: TextAlign.center, style: const TextStyle(color: BK.crit)),
-                    const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _refresh, child: const Text('Coba lagi')),
-                  ],
-                ),
+            return StateView(
+              mascot: MascotPose.error,
+              icon: Icons.wifi_off_rounded,
+              color: BK.crit,
+              title: 'Gagal memuat booking',
+              hint: friendlyError(snap.error),
+              action: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                onPressed: _refresh,
+                child: const Text('Coba lagi'),
               ),
             );
           }

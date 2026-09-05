@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../theme.dart';
+import '../../ui/skeletons.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
@@ -229,9 +230,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: BK.accent),
-            );
+            return const BKDetailSkeleton();
           }
           if (snap.hasError) {
             return SafeArea(
@@ -398,8 +397,9 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   Widget _instructionPanel(PayMethod m) {
     final lines = <String>[];
     if (m.bankName.isNotEmpty) lines.add('Bank: ${m.bankName}');
-    if (m.accountNumber.isNotEmpty)
+    if (m.accountNumber.isNotEmpty) {
       lines.add('No. rekening: ${m.accountNumber}');
+    }
     if (m.accountName.isNotEmpty) lines.add('a.n. ${m.accountName}');
     return Container(
       padding: const EdgeInsets.all(14),
@@ -584,10 +584,12 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         c.contains('gopay') ||
         c.contains('ovo') ||
         c.contains('dana') ||
-        c.contains('shopee'))
+        c.contains('shopee')) {
       return Icons.account_balance_wallet_outlined;
-    if (c.contains('bank') || c.contains('transfer') || c.contains('va'))
+    }
+    if (c.contains('bank') || c.contains('transfer') || c.contains('va')) {
       return Icons.account_balance_outlined;
+    }
     return Icons.payments_outlined;
   }
 }

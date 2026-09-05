@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../ui/bk_image.dart';
+import '../../ui/mascot.dart';
 import '../../models/favorite_tenant.dart';
 import '../../repositories/favorites_repository.dart';
 import 'tenant_profile_screen.dart';
@@ -72,9 +73,25 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
         child: _loading
             ? const LoadingList()
             : _error != null
-                ? _center(_error!, Icons.error_outline)
+                ? _refreshable(StateView(
+                    mascot: MascotPose.error,
+                    icon: Icons.wifi_off_rounded,
+                    color: BK.crit,
+                    title: 'Gagal memuat favorit',
+                    hint: _error,
+                    action: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                      onPressed: _load,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ))
                 : _items.isEmpty
-                    ? _center('Belum ada tenant favorit.\nTekan ikon hati di halaman tenant.', Icons.favorite_border)
+                    ? _refreshable(const StateView(
+                        mascot: MascotPose.empty,
+                        icon: Icons.favorite_border,
+                        title: 'Belum ada favorit',
+                        hint: 'Tekan ikon hati ♡ di halaman tenant untuk menyimpannya di sini.',
+                      ))
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),
                         itemCount: _items.length,
@@ -85,13 +102,15 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
     );
   }
 
-  Widget _center(String msg, IconData icon) => ListView(
-        children: [
-          const SizedBox(height: 120),
-          Icon(icon, size: 46, color: BK.ink3),
-          const SizedBox(height: 12),
-          Center(child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: BK.ink3))),
-        ],
+  /// Bungkus state (StateView) agar tetap bisa ditarik-untuk-refresh.
+  Widget _refreshable(Widget child) => LayoutBuilder(
+        builder: (_, c) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: child,
+          ),
+        ),
       );
 
   Widget _card(FavoriteTenant t) => Material(
