@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:geolocator/geolocator.dart';
@@ -56,11 +57,42 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   List<FnbItem>? _menu;
   bool _menuRequested = false;
 
+  // Perilaku scroll: hero collapse → judul di bar; CTA sembunyi saat scroll turun.
+  static const double _heroExpanded = 280;
+  bool _collapsed = false;
+  bool _ctaVisible = true;
+
   @override
   void initState() {
     super.initState();
     _future = context.read<DiscoveryRepository>().tenantProfile(widget.slug);
     _ensurePosition();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final off = _scrollController.offset;
+    // Judul muncul saat hero hampir sepenuhnya terlipat.
+    final trigger = _heroExpanded - kToolbarHeight - MediaQuery.of(context).padding.top - 8;
+    final collapsed = off >= trigger;
+    // CTA: sembunyi saat scroll turun (baca konten), muncul saat scroll naik /
+    // dekat atas.
+    var cta = _ctaVisible;
+    final dir = _scrollController.position.userScrollDirection;
+    if (off <= 60) {
+      cta = true;
+    } else if (dir == ScrollDirection.reverse) {
+      cta = false;
+    } else if (dir == ScrollDirection.forward) {
+      cta = true;
+    }
+    if (collapsed != _collapsed || cta != _ctaVisible) {
+      setState(() {
+        _collapsed = collapsed;
+        _ctaVisible = cta;
+      });
+    }
   }
 
   Future<void> _ensurePosition() async {
@@ -195,10 +227,26 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   controller: _scrollController,
                   slivers: [
                     SliverAppBar(
-                      expandedHeight: 312,
+                      expandedHeight: _heroExpanded,
                       pinned: true,
                       backgroundColor: BK.ink,
                       foregroundColor: Colors.white,
+                      titleSpacing: 0,
+                      // Nama tenant muncul di bar hanya saat hero terlipat.
+                      title: AnimatedOpacity(
+                        opacity: _collapsed ? 1 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Text(
+                          p.name.isEmpty ? widget.fallbackName : p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                       leading: Container(
                         margin: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
@@ -486,9 +534,21 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                       ),
                     ),
                   ),
+                // CTA sticky — auto-hide saat scroll turun, muncul saat scroll
+                // naik / dekat atas.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: AnimatedSlide(
+                    offset: _ctaVisible ? Offset.zero : const Offset(0, 1.4),
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    child: _actionBar(p),
+                  ),
+                ),
               ],
             ),
-            bottomNavigationBar: _actionBar(p),
           );
         },
       ),
