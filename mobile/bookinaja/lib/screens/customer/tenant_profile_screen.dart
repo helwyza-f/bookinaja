@@ -12,7 +12,6 @@ import '../../config.dart';
 import '../../models/discovery.dart';
 import '../../models/fnb_item.dart';
 import '../../repositories/discovery_repository.dart';
-import '../../repositories/dinein_repository.dart';
 import '../../theme.dart';
 import '../../utils/cdn_image.dart';
 import '../../ui/bk_image.dart';
@@ -51,11 +50,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   // Lokasi device → jarak "dari kamu" (Haversine), best-effort.
   Position? _pos;
   bool _locating = false;
-
-  // Preview menu F&B (fetch terpisah dari profil, selalu fresh). Ditampilkan
-  // inline untuk tenant Makan/Hybrid; read-only bila belum menerima pesanan.
-  List<FnbItem>? _menu;
-  bool _menuRequested = false;
 
   // Perilaku scroll: hero collapse → judul di bar; CTA sembunyi saat scroll turun.
   static const double _heroExpanded = 280;
@@ -135,22 +129,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     return '${km.round()} km';
   }
 
-  /// Fetch preview menu sekali, setelah profil (butuh tenantId) termuat. Hanya
-  /// untuk tenant F&B (pos_only / booking_pos).
-  void _maybeLoadMenu(TenantProfile p) {
-    if (_menuRequested) return;
-    if (p.appMode == 'booking_only') return; // bukan F&B
-    _menuRequested = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        final items = await context.read<DineInRepository>().menu(p.id);
-        if (mounted) setState(() => _menu = items.where((m) => m.isAvailable).toList());
-      } catch (_) {
-        if (mounted) setState(() => _menu = const []);
-      }
-    });
-  }
-
   @override
   void dispose() {
     _scrollController.dispose();
@@ -213,7 +191,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           }
 
           final p = snap.data!;
-          _maybeLoadMenu(p);
           final metrics = _tenantMetrics(p);
           final featured = _featuredResources(p);
           final remaining = _remainingResources(p, featured);
@@ -381,7 +358,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               if (p.offersDinein) ...[
                                 const SizedBox(height: 16),
                                 _makanCta(p),
-                              ] else if ((_menu?.isNotEmpty ?? false)) ...[
+                              ] else if (p.menuPreview.isNotEmpty) ...[
                                 const SizedBox(height: 16),
                                 _catalogNotice(),
                               ],
@@ -407,7 +384,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               ),
                             ],
                             const SizedBox(height: 16),
-                            TenantReviewsSection(tenantId: p.id, tenantName: p.name),
+                            TenantReviewsSection(tenantId: p.id, tenantName: p.name, initial: p.reviews),
                             if (galleryImages.isNotEmpty) ...[
                               const SizedBox(height: 16),
                               _section(
@@ -735,9 +712,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   /// Preview menu inline (F&B). orderable → tombol Tambah + "Lihat semua" masuk
   /// ke self-order; read-only (etalase) → tampil harga saja tanpa jalur order.
   List<Widget> _menuSectionWidgets(TenantProfile p) {
-    final menu = _menu;
-    if (menu == null || menu.isEmpty) return const [];
+    final menu = p.menuPreview;
+    if (menu.isEmpty) return const [];
     final orderable = p.offersDinein;
+    final total = p.menuTotal > 0 ? p.menuTotal : menu.length;
     final preview = menu.take(orderable ? 4 : 6).toList();
     return [
       const SizedBox(height: 16),
@@ -747,10 +725,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         trailing: orderable
             ? GestureDetector(
                 onTap: () => _openMenu(p),
-                child: Text('Lihat semua (${menu.length})',
+                child: Text('Lihat semua ($total)',
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.makan)),
               )
-            : Text('${menu.length} item',
+            : Text('$total item',
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
         child: Column(children: [
           for (var i = 0; i < preview.length; i++) ...[
@@ -862,8 +840,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   /// Chip hitungan sadar-mode: "N menu" untuk F&B, "N {unit}" untuk booking.
   String? _countChipLabel(TenantProfile p) {
     if (p.appMode == 'pos_only') {
-      final n = _menu?.length;
-      return (n != null && n > 0) ? '$n menu' : null;
+      final n = p.menuTotal;
+      return n > 0 ? '$n menu' : null;
     }
     final n = p.resources.length;
     if (n <= 0) return null;

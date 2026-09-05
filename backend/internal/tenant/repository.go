@@ -437,12 +437,90 @@ func (r *Repository) GetPublicLandingData(ctx context.Context, slug string) (map
 		"profile":   tenant,
 		"resources": resources,
 	}
+	// Bundel preview menu + ringkasan ulasan agar app tak perlu 2 request
+	// tambahan saat buka profil. Menu: cache landing sudah dibust fnb saat menu
+	// diedit (InvalidateTenantCache), jadi tetap fresh. Ulasan: churn rendah,
+	// staleness ≤ TTL dapat diterima untuk teaser.
+	if menu, total, err := r.landingMenuPreview(ctx, tenant.ID, 10); err == nil {
+		result["menu_preview"] = menu
+		result["menu_total"] = total
+	}
+	if rev, err := r.landingReviewSummary(ctx, tenant.ID, 3); err == nil {
+		result["reviews"] = rev
+	}
 
 	// 3. Cache it (TTL 1 Jam - Karena resources sering berubah)
 	jsonData, _ := json.Marshal(result)
 	r.rdb.Set(ctx, cacheKey, jsonData, time.Hour)
 
 	return result, nil
+}
+
+// landingMenuPreview mengembalikan preview item menu F&B tersedia (untuk teaser
+// di profil) + total item tersedia (untuk "Lihat semua (N)" & chip "N menu").
+func (r *Repository) landingMenuPreview(ctx context.Context, tenantID uuid.UUID, limit int) ([]map[string]interface{}, int, error) {
+	var total int
+	if err := r.db.GetContext(ctx, &total,
+		`SELECT COUNT(*) FROM fnb_items WHERE tenant_id = $1 AND is_available = true`, tenantID); err != nil {
+		return nil, 0, err
+	}
+	if total == 0 {
+		return []map[string]interface{}{}, 0, nil
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT id::text AS id, name, COALESCE(description,'') AS description,
+		       price, COALESCE(category,'') AS category, COALESCE(image_url,'') AS image_url,
+		       is_available
+		FROM fnb_items
+		WHERE tenant_id = $1 AND is_available = true
+		ORDER BY category ASC, name ASC
+		LIMIT $2`, tenantID, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	items := []map[string]interface{}{}
+	for rows.Next() {
+		m := make(map[string]interface{})
+		if err := rows.MapScan(m); err != nil {
+			return nil, 0, err
+		}
+		items = append(items, m)
+	}
+	return items, total, nil
+}
+
+// landingReviewSummary: rata-rata + jumlah + beberapa ulasan terbaru.
+func (r *Repository) landingReviewSummary(ctx context.Context, tenantID uuid.UUID, limit int) (map[string]interface{}, error) {
+	var agg struct {
+		Average float64 `db:"average"`
+		Count   int     `db:"count"`
+	}
+	if err := r.db.GetContext(ctx, &agg,
+		`SELECT COALESCE(ROUND(AVG(rating)::numeric,2),0)::float8 AS average, COUNT(*) AS count
+		 FROM tenant_reviews WHERE tenant_id = $1`, tenantID); err != nil {
+		return nil, err
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT rv.rating, COALESCE(rv.comment,'') AS comment,
+		       COALESCE(c.name,'Pelanggan') AS customer_name, rv.created_at
+		FROM tenant_reviews rv
+		LEFT JOIN customers c ON c.id = rv.customer_id
+		WHERE rv.tenant_id = $1
+		ORDER BY rv.created_at DESC LIMIT $2`, tenantID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []map[string]interface{}{}
+	for rows.Next() {
+		m := make(map[string]interface{})
+		if err := rows.MapScan(m); err != nil {
+			return nil, err
+		}
+		list = append(list, m)
+	}
+	return map[string]interface{}{"average": agg.Average, "count": agg.Count, "items": list}, nil
 }
 
 func (r *Repository) GetDepositSettings(ctx context.Context, tenantID uuid.UUID) (*TenantDepositSetting, error) {

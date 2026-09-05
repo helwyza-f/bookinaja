@@ -1,3 +1,6 @@
+import 'fnb_item.dart';
+import 'review.dart';
+
 /// Ringkasan tenant untuk daftar Discover (GET /public/tenants → items[]).
 class TenantDirectoryItem {
   final String id;
@@ -112,6 +115,12 @@ class TenantProfile {
   final String appMode; // booking_pos | booking_only | pos_only
   final bool fnbPublished;
 
+  // Bundel dari /public/landing agar buka profil = 1 request (tanpa call menu &
+  // ulasan terpisah). menuPreview = teaser; menuTotal = jumlah menu tersedia.
+  final List<FnbItem> menuPreview;
+  final int menuTotal;
+  final TenantReviews? reviews;
+
   const TenantProfile({
     required this.id,
     required this.name,
@@ -132,6 +141,9 @@ class TenantProfile {
     this.resources = const [],
     this.appMode = 'booking_pos',
     this.fnbPublished = false,
+    this.menuPreview = const [],
+    this.menuTotal = 0,
+    this.reviews,
   });
 
   /// Menawarkan Makan (self-order dine-in): opt-in F&B & bukan booking_only.
@@ -173,6 +185,16 @@ class TenantProfile {
       // app_mode & fnb_published dipaparkan di top-level respons /landing.
       appMode: '${j['app_mode'] ?? p['booking_form_config']?['app_mode'] ?? 'booking_pos'}',
       fnbPublished: (j['fnb_published'] ?? p['fnb_published']) == true,
+      menuPreview: (j['menu_preview'] is List)
+          ? (j['menu_preview'] as List)
+              .whereType<Map>()
+              .map((e) => FnbItem.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : const <FnbItem>[],
+      menuTotal: (j['menu_total'] is num) ? (j['menu_total'] as num).toInt() : 0,
+      reviews: (j['reviews'] is Map)
+          ? TenantReviews.fromJson(Map<String, dynamic>.from(j['reviews'] as Map))
+          : null,
     );
   }
 }

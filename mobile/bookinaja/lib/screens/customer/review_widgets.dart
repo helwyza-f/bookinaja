@@ -93,9 +93,13 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
 /// Ringkasan ulasan di halaman tenant: rata-rata + beberapa ulasan + tautan
 /// "lihat semua".
 class TenantReviewsSection extends StatefulWidget {
-  const TenantReviewsSection({super.key, required this.tenantId, required this.tenantName});
+  const TenantReviewsSection({super.key, required this.tenantId, required this.tenantName, this.initial});
   final String tenantId;
   final String tenantName;
+
+  /// Ringkasan ulasan yang sudah dibundel dari /public/landing. Bila ada, widget
+  /// tak fetch ulang (hemat 1 request saat buka profil).
+  final TenantReviews? initial;
 
   @override
   State<TenantReviewsSection> createState() => _TenantReviewsSectionState();
@@ -109,7 +113,12 @@ class _TenantReviewsSectionState extends State<TenantReviewsSection> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.initial != null) {
+      _data = widget.initial;
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
