@@ -98,6 +98,7 @@ class TenantProfile {
   final String name;
   final String slug;
   final String businessCategory;
+  final String slogan;
   final String tagline;
   final String aboutUs;
   final String logoUrl;
@@ -126,6 +127,7 @@ class TenantProfile {
     required this.name,
     required this.slug,
     this.businessCategory = '',
+    this.slogan = '',
     this.tagline = '',
     this.aboutUs = '',
     this.logoUrl = '',
@@ -169,6 +171,7 @@ class TenantProfile {
       name: '${p['name'] ?? ''}',
       slug: '${p['slug'] ?? ''}',
       businessCategory: '${p['business_category'] ?? ''}',
+      slogan: '${p['slogan'] ?? ''}',
       tagline: '${p['tagline'] ?? p['slogan'] ?? ''}',
       aboutUs: '${p['about_us'] ?? ''}',
       logoUrl: '${p['logo_url'] ?? ''}',

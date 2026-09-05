@@ -283,6 +283,24 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  // Slogan (eyebrow) — label kecil paling atas,
+                                  // selaras urutan hero web. Sembunyikan bila sama
+                                  // dengan tagline (hindari duplikasi).
+                                  if (p.slogan.trim().isNotEmpty &&
+                                      p.slogan.trim().toLowerCase() != p.tagline.trim().toLowerCase()) ...[
+                                    Text(
+                                      p.slogan.toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.4,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                  ],
                                   Row(
                                     children: [
                                       if (p.businessCategory.isNotEmpty)
