@@ -2,100 +2,90 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, History, Moon, Settings, Ticket } from "lucide-react";
+import { Compass, Moon, ReceiptText, Sun, User } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/user/me", label: "Home", icon: Compass },
-  { href: "/user/me/active", label: "Aktif", icon: Ticket },
-  { href: "/user/me/history", label: "Riwayat", icon: History },
-  { href: "/user/me/settings", label: "Profil", icon: Settings },
+// Navigasi sisi customer web = pill mengambang 3-tab, MIRROR app mobile
+// (Jelajah · Aktivitas · Profil). "Aktivitas" menyatukan transaksi Aktif &
+// Riwayat (sub-tab di dalam halaman). Konsisten & mudah dikenali lintas
+// platform. Lihat customer_home_shell.dart + customer_floating_nav.dart.
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  match: (p: string) => boolean;
+};
+
+const NAV: NavItem[] = [
+  { href: "/user/me", label: "Jelajah", icon: Compass, match: (p) => p === "/user/me" },
+  {
+    href: "/user/me/active",
+    label: "Aktivitas",
+    icon: ReceiptText,
+    match: (p) => p.startsWith("/user/me/active") || p.startsWith("/user/me/history"),
+  },
+  {
+    href: "/user/me/settings",
+    label: "Profil",
+    icon: User,
+    match: (p) => p.startsWith("/user/me/settings"),
+  },
 ];
 
-export function CustomerPortalShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function CustomerPortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const headerMeta = resolveHeaderMeta(pathname);
+  const meta = resolveHeaderMeta(pathname);
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
   return (
-    <div className="min-h-screen bg-slate-100/80 text-slate-950 transition-colors dark:bg-[#060911] dark:text-white">
-      <div className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#060911]/92">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 md:px-5">
+    <div className="min-h-screen bg-[#EEF1F6] text-[#0D1526] transition-colors dark:bg-[#060911] dark:text-white">
+      {/* Header ringkas */}
+      <div className="sticky top-0 z-40 border-b border-[#E2E6EE] bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#060911]/90">
+        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
           <div className="min-w-0">
-            <div className="text-[10px] font-black uppercase tracking-[0.24em] text-blue-600 dark:text-blue-300">
-              {headerMeta.eyebrow}
+            <div className="text-[10px] font-black uppercase tracking-[0.22em] text-[#2F6BFF]">
+              {meta.eyebrow}
             </div>
-            <div className="truncate text-sm font-semibold tracking-tight text-slate-950 dark:text-white">
-              {headerMeta.title}
+            <div className="truncate text-sm font-bold tracking-tight text-[#0D1526] dark:text-white">
+              {meta.title}
             </div>
           </div>
-
-          <div className="hidden items-center gap-2 md:flex">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  prefetch={false}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-black uppercase tracking-[0.16em] transition-all",
-                    active
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
-
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="icon"
             onClick={() => setTheme(isDark ? "light" : "dark")}
-            className="h-10 w-10 rounded-2xl border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]"
             aria-label="Ubah tema"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E6EE] bg-white text-[#475069] transition hover:text-[#0D1526] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
           >
-            <Moon className="h-4 w-4" />
-          </Button>
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
         </div>
       </div>
 
-      <main className="w-full px-3 pb-24 pt-3 md:mx-auto md:max-w-6xl md:px-5 md:pb-8 md:pt-5">
-        {children}
-      </main>
+      <main className="mx-auto w-full max-w-2xl px-3 pb-28 pt-3 md:px-4">{children}</main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/96 px-2 py-2 backdrop-blur-xl dark:border-white/10 dark:bg-[#060911]/96 md:hidden">
-        <div className="grid grid-cols-4 gap-2">
-          {navItems.map((item) => {
+      {/* Pill mengambang bawah-tengah (mobile-style) */}
+      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-4">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-[#E2E6EE] bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-[#0b0f19]/95">
+          {NAV.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = item.match(pathname);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 prefetch={false}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-2xl px-2 py-2 text-[10px] font-black uppercase tracking-[0.12em] transition-all",
+                  "flex items-center gap-2 rounded-full px-4 py-2.5 text-[12px] font-bold transition-all",
                   active
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white",
+                    ? "bg-[#2F6BFF] text-white shadow-sm"
+                    : "text-[#8A93A8] hover:text-[#2F6BFF] dark:text-slate-400",
                 )}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <Icon className="h-[18px] w-[18px]" />
+                <span className={cn(active ? "inline" : "hidden sm:inline")}>{item.label}</span>
               </Link>
             );
           })}
@@ -107,28 +97,18 @@ export function CustomerPortalShell({
 
 function resolveHeaderMeta(pathname: string) {
   if (pathname.startsWith("/user/me/orders/") && pathname.includes("/payment")) {
-    return { eyebrow: "Customer", title: "Pembayaran Order Langsung" };
+    return { eyebrow: "Customer", title: "Pembayaran Order" };
   }
-  if (pathname.startsWith("/user/me/orders/")) {
-    return { eyebrow: "Customer", title: "Order Langsung" };
-  }
+  if (pathname.startsWith("/user/me/orders/")) return { eyebrow: "Customer", title: "Detail Order" };
   if (pathname.startsWith("/user/me/bookings/") && pathname.includes("/payment")) {
     return { eyebrow: "Customer", title: "Pembayaran" };
   }
   if (pathname.startsWith("/user/me/bookings/") && pathname.includes("/live")) {
     return { eyebrow: "Customer", title: "Live" };
   }
-  if (pathname.startsWith("/user/me/bookings/")) {
-    return { eyebrow: "Customer", title: "Booking" };
-  }
-  if (pathname.startsWith("/user/me/active")) {
-    return { eyebrow: "Customer", title: "Transaksi Aktif" };
-  }
-  if (pathname.startsWith("/user/me/history")) {
-    return { eyebrow: "Customer", title: "Riwayat Transaksi" };
-  }
-  if (pathname.startsWith("/user/me/settings")) {
-    return { eyebrow: "Customer", title: "Profil" };
-  }
-  return { eyebrow: "Customer", title: "Home" };
+  if (pathname.startsWith("/user/me/bookings/")) return { eyebrow: "Customer", title: "Detail Booking" };
+  if (pathname.startsWith("/user/me/active")) return { eyebrow: "Customer", title: "Aktivitas" };
+  if (pathname.startsWith("/user/me/history")) return { eyebrow: "Customer", title: "Aktivitas" };
+  if (pathname.startsWith("/user/me/settings")) return { eyebrow: "Customer", title: "Profil" };
+  return { eyebrow: "Customer", title: "Jelajah" };
 }

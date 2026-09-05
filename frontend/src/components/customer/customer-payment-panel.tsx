@@ -1,0 +1,335 @@
+/* eslint-disable @next/next/no-img-element */
+"use client";
+
+// Panel pembayaran inline (menyatu di halaman detail, seperti mobile — bukan
+// halaman /payment terpisah). Dipakai bersama oleh detail order & booking:
+// pilih metode (transfer/QRIS/e-wallet/gateway), tampilkan QRIS, unggah bukti
+// untuk metode manual, atau lanjut gateway (Snap/redirect) untuk metode auto.
+// Endpoint di-parameter agar sama-pakai antara order & booking.
+
+import { useEffect, useMemo, useState } from "react";
+import { Landmark, Loader2, QrCode, Upload, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import api from "@/lib/api";
+import { prepareImageForUpload } from "@/lib/image-upload-prep";
+import { loadTenantSnap, waitForSnap, fetchTenantGatewayConfig } from "@/lib/snap-loader";
+import { cn } from "@/lib/utils";
+import { BkCard, rupiah } from "./customer-kit";
+
+export type PaymentMethod = {
+  code: string;
+  display_name: string;
+  verification_type?: string;
+  is_active?: boolean;
+  category?: string;
+  provider?: string;
+  metadata?: {
+    bank_name?: string;
+    account_number?: string;
+    account_name?: string;
+    qr_image_url?: string;
+  };
+};
+
+type ApiError = { response?: { status?: number; data?: { error?: string } } };
+
+export type PaymentPanelEndpoints = {
+  /** POST multipart image → { url } */
+  uploadProof: string;
+  /** POST { method, note, proof_url } → { reference } */
+  manualPay: string;
+  /** POST { method } → { redirect_url | snap_token } */
+  checkout: string;
+  /** Path detail untuk redirect balik setelah sukses. */
+  detail: string;
+};
+
+export function PaymentPanel({
+  amount,
+  methods,
+  tenantId,
+  endpoints,
+  accent = "#2F6BFF",
+  manualExtra,
+  onCheckout,
+  onPaid,
+}: {
+  amount: number;
+  methods: PaymentMethod[];
+  tenantId: string;
+  endpoints: PaymentPanelEndpoints;
+  /** Warna aksen tombol (accent booking vs makan order). */
+  accent?: string;
+  /** Field tambahan pada body pembayaran manual (mis. {scope} untuk booking). */
+  manualExtra?: Record<string, unknown>;
+  /** Override checkout gateway (mis. booking pakai /public/bookings/:id/checkout
+   *  dengan query mode & method). Bila diisi, dipakai ganti endpoints.checkout. */
+  onCheckout?: (methodCode: string) => Promise<{ redirect_url?: string; snap_token?: string }>;
+  onPaid: () => void;
+}) {
+  const [gatewayReady, setGatewayReady] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [note, setNote] = useState("");
+  const [proofUrl, setProofUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [processing, setProcessing] = useState(false);
+
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    (async () => {
+      const config = await fetchTenantGatewayConfig(tenantId);
+      if (cancelled) return;
+      setGatewayReady(Boolean(config?.configured));
+      if (config?.configured && config.provider === "midtrans") await loadTenantSnap(tenantId);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId]);
+
+  const usable = useMemo(
+    () =>
+      methods.filter(
+        (m) => m?.is_active !== false && (m.verification_type === "manual" || gatewayReady),
+      ),
+    [methods, gatewayReady],
+  );
+
+  useEffect(() => {
+    if (usable.length === 0) return;
+    if (!usable.find((m) => m.code === selected)) setSelected(usable[0].code);
+  }, [usable, selected]);
+
+  const method = usable.find((m) => m.code === selected) || usable[0];
+  const kind = manualKindOf(method);
+  const needsProof = method?.verification_type === "manual" && method.code !== "cash" && kind !== "cash";
+
+  const uploadProof = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Bukti bayar harus berupa gambar");
+      return;
+    }
+    let prepared = await prepareImageForUpload(file, "default").catch(() => null);
+    if (!prepared) prepared = await prepareImageForUpload(file, "thumbnail").catch(() => file);
+    if (prepared.size > 5 * 1024 * 1024) {
+      toast.error("Bukti bayar masih terlalu besar (maks 5MB)");
+      return;
+    }
+    const form = new FormData();
+    form.append("image", prepared);
+    setUploading(true);
+    try {
+      const res = await api.post(endpoints.uploadProof, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setProofUrl(res.data?.url || "");
+      toast.success("Bukti bayar terunggah");
+    } catch (err) {
+      const e = err as ApiError;
+      toast.error(e.response?.data?.error || "Gagal upload bukti bayar");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const pay = async () => {
+    if (!method || amount <= 0) return;
+    if (needsProof && !proofUrl.trim()) {
+      toast.error("Upload bukti bayar dulu");
+      return;
+    }
+    setProcessing(true);
+    try {
+      if (method.verification_type === "auto") {
+        const data = onCheckout
+          ? await onCheckout(method.code)
+          : (await api.post(endpoints.checkout, { method: method.code })).data;
+        if (data?.redirect_url) {
+          window.location.assign(data.redirect_url);
+          return;
+        }
+        const snap = await waitForSnap();
+        if (!snap) {
+          setProcessing(false);
+          return;
+        }
+        snap.pay(data.snap_token, {
+          onSuccess: () => {
+            toast.success("Pembayaran berhasil");
+            onPaid();
+          },
+          onPending: () => {
+            toast.message("Pembayaran menunggu konfirmasi");
+            onPaid();
+          },
+          onError: () => {
+            toast.error("Pembayaran gagal");
+            setProcessing(false);
+          },
+          onClose: () => setProcessing(false),
+        });
+        return;
+      }
+      const res = await api.post(endpoints.manualPay, {
+        method: method.code,
+        note,
+        proof_url: proofUrl,
+        ...(manualExtra || {}),
+      });
+      toast.success(`Pembayaran diajukan${res.data?.reference ? ` (${res.data.reference})` : ""}`);
+      onPaid();
+    } catch (err) {
+      const e = err as ApiError;
+      toast.error(e.response?.data?.error || "Gagal memproses pembayaran");
+      setProcessing(false);
+    }
+  };
+
+  if (usable.length === 0) {
+    return (
+      <BkCard>
+        <p className="text-[13px] text-[#475069] dark:text-slate-400">
+          Metode pembayaran online belum aktif. Silakan bayar langsung di kasir.
+        </p>
+      </BkCard>
+    );
+  }
+
+  return (
+    <BkCard className="space-y-3">
+      <div>
+        <div className="text-[15px] font-extrabold text-[#0D1526] dark:text-white">
+          Bayar {rupiah(amount)}
+        </div>
+        <p className="mt-0.5 text-[12px] text-[#8A93A8] dark:text-slate-500">
+          Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan — diverifikasi tenant.
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        {usable.map((m) => {
+          const Icon = iconForMethod(m.code);
+          const active = m.code === selected;
+          return (
+            <button
+              key={m.code}
+              type="button"
+              onClick={() => setSelected(m.code)}
+              className={cn(
+                "flex w-full items-center gap-3 rounded-[0.9rem] border p-3 text-left transition",
+                active
+                  ? "border-[#2F6BFF] bg-[#E7EFFF]/70 dark:border-[#2F6BFF] dark:bg-[#2F6BFF]/10"
+                  : "border-[#E2E6EE] bg-white hover:border-slate-300 dark:border-white/10 dark:bg-[#0b0f19]",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                  active ? "bg-[#2F6BFF] text-white" : "bg-slate-100 text-[#475069] dark:bg-white/10 dark:text-slate-300",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[14px] font-bold text-[#0D1526] dark:text-white">
+                  {m.display_name}
+                </span>
+                <span className="mt-0.5 block truncate text-[12px] text-[#8A93A8] dark:text-slate-500">
+                  {metaOf(m)}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {kind === "qris" && method?.metadata?.qr_image_url ? (
+        <div className="rounded-[0.9rem] border border-[#E2E6EE] p-3 dark:border-white/10">
+          <img
+            src={method.metadata.qr_image_url}
+            alt="QRIS pembayaran"
+            className="mx-auto aspect-square w-full max-w-[260px] rounded-xl object-cover"
+          />
+        </div>
+      ) : null}
+
+      {method?.verification_type === "manual" ? (
+        <div className="space-y-2">
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Referensi / catatan (opsional)"
+            className="h-11 w-full rounded-[0.9rem] border border-[#E2E6EE] bg-white px-3 text-[14px] text-[#0D1526] outline-none focus:border-[#2F6BFF] dark:border-white/10 dark:bg-[#0b0f19] dark:text-white"
+          />
+          {needsProof ? (
+            <label className="flex cursor-pointer items-center gap-2 rounded-[0.9rem] border border-dashed border-slate-300 px-4 py-3 text-[13px] text-[#475069] dark:border-white/15 dark:text-slate-300">
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {proofUrl ? "Bukti siap — ganti bukti" : "Upload bukti transfer"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void uploadProof(f);
+                }}
+              />
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={() => void pay()}
+        disabled={processing || amount <= 0 || !method || uploading}
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-[0.9rem] text-[14px] font-extrabold text-white transition disabled:opacity-60"
+        style={{ backgroundColor: accent }}
+      >
+        {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {method?.verification_type === "manual"
+          ? uploading
+            ? "Mengunggah bukti…"
+            : needsProof && !proofUrl
+              ? "Upload bukti dulu"
+              : "Ajukan pembayaran"
+          : `Bayar ${rupiah(amount)}`}
+      </button>
+    </BkCard>
+  );
+}
+
+function manualKindOf(m?: PaymentMethod): "transfer" | "qris" | "cash" | "gateway" | "ewallet" {
+  const code = String(m?.code || "").toLowerCase();
+  const cat = String(m?.category || "").toLowerCase();
+  const prov = String(m?.provider || "").toLowerCase();
+  const vt = String(m?.verification_type || "").toLowerCase();
+  if (cat === "gateway" || vt === "auto" || vt === "gateway") return "gateway";
+  if (code === "cash" || prov === "cash" || vt === "cash") return "cash";
+  const k = `${cat} ${code} ${prov}`;
+  if (k.includes("qris")) return "qris";
+  if (k.includes("ewallet") || k.includes("wallet")) return "ewallet";
+  return "transfer";
+}
+
+function metaOf(m: PaymentMethod) {
+  const kind = manualKindOf(m);
+  if (kind === "transfer" || kind === "ewallet") {
+    return (
+      [m.metadata?.bank_name, m.metadata?.account_number, m.metadata?.account_name]
+        .filter(Boolean)
+        .join(" · ") || "Transfer manual"
+    );
+  }
+  if (kind === "qris") return "Scan QRIS lalu unggah bukti";
+  if (kind === "cash") return "Bayar langsung ke kasir";
+  return "Verifikasi otomatis (kartu/VA/QRIS)";
+}
+
+function iconForMethod(code: string) {
+  const c = code.toLowerCase();
+  if (c.includes("qris")) return QrCode;
+  if (c === "cash" || c.includes("ewallet") || c.includes("wallet")) return Wallet;
+  return Landmark;
+}

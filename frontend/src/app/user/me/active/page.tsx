@@ -36,6 +36,7 @@ import {
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import { customerBookingsChannel, customerOrdersChannel } from "@/lib/realtime/channels";
 import { BOOKING_EVENT_PREFIXES, matchesRealtimePrefix } from "@/lib/realtime/event-types";
+import { ActivityTabs } from "@/components/customer/activity-tabs";
 
 const REALTIME_REFRESH_THROTTLE_MS = 1200;
 
@@ -119,7 +120,8 @@ export default function UserActiveBookingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
+    <div className="mx-auto max-w-2xl space-y-3">
+      <ActivityTabs />
       <section className="rounded-[1.5rem] border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

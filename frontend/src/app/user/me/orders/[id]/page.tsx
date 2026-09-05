@@ -2,15 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowRight, BadgeCheck, CircleDashed, ReceiptText, WalletCards } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import api from "@/lib/api";
+import {
+  Check,
+  History,
+  Info,
+  ReceiptText,
+  StickyNote,
+  Undo2,
+  UtensilsCrossed,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
+import api from "@/lib/api";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
-import { getOrderStatusMeta } from "@/lib/customer-portal";
 import { useRealtime } from "@/lib/realtime/use-realtime";
 import { customerOrderChannel, customerOrdersChannel } from "@/lib/realtime/channels";
 import {
@@ -18,6 +22,12 @@ import {
   matchesRealtimePrefix,
   type RealtimeEvent,
 } from "@/lib/realtime/event-types";
+import { BkCard, KVRow, SectionTitle, StatusPill, rupiah, ink3 } from "@/components/customer/customer-kit";
+import {
+  PaymentPanel,
+  type PaymentMethod,
+} from "@/components/customer/customer-payment-panel";
+import { FulfillmentStepper, fulfillmentIndex } from "@/components/customer/fulfillment-stepper";
 
 const REALTIME_REFRESH_THROTTLE_MS = 1200;
 
@@ -29,42 +39,53 @@ type OrderItem = {
   subtotal: number;
 };
 
+type OrderAttempt = {
+  id: string;
+  method_label?: string;
+  status?: string;
+  amount?: number;
+  created_at?: string;
+  reference_code?: string;
+  payer_note?: string;
+  admin_note?: string;
+};
+
 type CustomerOrderDetail = {
   id?: string;
   status?: string;
   payment_status?: string;
   customer_id?: string;
-  balance_due?: number;
-  grand_total?: number;
+  tenant_id?: string;
+  order_number?: string;
+  order_kind?: string;
+  channel?: string;
+  table_label?: string;
+  fulfillment_status?: string;
   resource_name?: string;
+  notes?: string;
+  subtotal?: number;
+  discount_amount?: number;
+  grand_total?: number;
+  paid_amount?: number;
+  balance_due?: number;
   items?: OrderItem[];
-  payment_attempts?: {
-    id: string;
-    method_label?: string;
-    status?: string;
-    created_at?: string;
-    reference_code?: string;
-  }[];
+  payment_methods?: PaymentMethod[];
+  payment_attempts?: OrderAttempt[];
 };
 
-function patchOrderDetailFromEvent(current: CustomerOrderDetail | null, event: RealtimeEvent) {
+function patchFromEvent(current: CustomerOrderDetail | null, event: RealtimeEvent) {
   const orderID = String(event.refs?.order_id || event.entity_id || "");
-  if (!current || !orderID || String(current.id || "") !== orderID) {
-    return current;
-  }
-
+  if (!current || !orderID || String(current.id || "") !== orderID) return current;
   return {
     ...current,
     status: String(event.summary?.status ?? current.status ?? ""),
     payment_status: String(event.summary?.payment_status ?? current.payment_status ?? ""),
     grand_total:
-      typeof event.summary?.grand_total === "number"
-        ? Number(event.summary.grand_total)
-        : current.grand_total,
+      typeof event.summary?.grand_total === "number" ? Number(event.summary.grand_total) : current.grand_total,
     balance_due:
-      typeof event.summary?.balance_due === "number"
-        ? Number(event.summary.balance_due)
-        : current.balance_due,
+      typeof event.summary?.balance_due === "number" ? Number(event.summary.balance_due) : current.balance_due,
+    paid_amount:
+      typeof event.summary?.paid_amount === "number" ? Number(event.summary.paid_amount) : current.paid_amount,
   };
 }
 
@@ -74,33 +95,37 @@ export default function CustomerOrderDetailPage() {
   const [order, setOrder] = useState<CustomerOrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const lastBackgroundRefreshRef = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const lastBg = useRef(0);
 
-  const fetchDetail = useCallback(async (mode: "initial" | "background" = "initial") => {
-    const background = mode === "background";
-    try {
-      if (background) setRefreshing(true);
-      const res = await api.get(`/user/me/orders/${params.id}`);
-      setOrder(res.data);
-    } catch (error) {
-      if (isTenantAuthError(error)) {
-        clearTenantSession({ keepTenantSlug: true });
-        router.replace("/user/login");
-        return;
+  const fetchDetail = useCallback(
+    async (mode: "initial" | "background" = "initial") => {
+      const bg = mode === "background";
+      try {
+        if (bg) setRefreshing(true);
+        const res = await api.get(`/user/me/orders/${params.id}`);
+        setOrder(res.data);
+      } catch (error) {
+        if (isTenantAuthError(error)) {
+          clearTenantSession({ keepTenantSlug: true });
+          router.replace("/user/login");
+          return;
+        }
+        toast.error("Gagal memuat order");
+      } finally {
+        if (bg) setRefreshing(false);
+        else setLoading(false);
       }
-      toast.error("Gagal memuat order customer");
-    } finally {
-      if (background) setRefreshing(false);
-      else setLoading(false);
-    }
-  }, [params.id, router]);
+    },
+    [params.id, router],
+  );
 
   useEffect(() => {
     void fetchDetail("initial");
   }, [fetchDetail]);
 
   const customerID = String(order?.customer_id || "");
-  const { connected: realtimeConnected } = useRealtime({
+  const { connected } = useRealtime({
     enabled: Boolean(customerID && params.id),
     channels:
       customerID && params.id
@@ -108,238 +133,308 @@ export default function CustomerOrderDetailPage() {
         : [],
     onEvent: (event) => {
       if (!matchesRealtimePrefix(event.type, BOOKING_EVENT_PREFIXES)) return;
-      setOrder((current) => patchOrderDetailFromEvent(current, event));
+      setOrder((cur) => patchFromEvent(cur, event));
       const now = Date.now();
-      if (now - lastBackgroundRefreshRef.current < REALTIME_REFRESH_THROTTLE_MS) return;
-      lastBackgroundRefreshRef.current = now;
+      if (now - lastBg.current < REALTIME_REFRESH_THROTTLE_MS) return;
+      lastBg.current = now;
       void fetchDetail("background");
     },
-    onReconnect: () => {
-      void fetchDetail("background");
-    },
+    onReconnect: () => void fetchDetail("background"),
   });
 
-  const isPaid = useMemo(() => Number(order?.balance_due || 0) <= 0, [order?.balance_due]);
-  const statusMeta = useMemo(
-    () => getOrderStatusMeta(order?.status, order?.payment_status, order?.balance_due),
-    [order?.balance_due, order?.payment_status, order?.status],
-  );
-  const latestAttempt = useMemo(() => order?.payment_attempts?.[0], [order?.payment_attempts]);
-  const actionLabel = isPaid
-    ? "Detail bayar"
-    : statusMeta.label === "Menunggu verifikasi" || statusMeta.label === "Diproses"
-      ? "Cek bayar"
-      : "Bayar";
-  const currentStep = isPaid ? 3 : statusMeta.label === "Menunggu verifikasi" || statusMeta.label === "Diproses" ? 2 : 1;
+  const meta = useMemo(() => deriveMeta(order), [order]);
+
+  const cancelOrder = async () => {
+    if (busy) return;
+    if (!window.confirm("Batalkan pesanan? Hanya bisa sebelum dapur mulai menyiapkan.")) return;
+    setBusy(true);
+    try {
+      await api.post(`/user/me/orders/${params.id}/cancel`);
+      toast.success("Pesanan dibatalkan");
+      await fetchDetail("background");
+    } catch (err) {
+      toast.error((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Gagal membatalkan");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const withdrawPayment = async () => {
+    if (busy) return;
+    if (!window.confirm("Tarik pengajuan pembayaran yang menunggu verifikasi?")) return;
+    setBusy(true);
+    try {
+      await api.post(`/user/me/orders/${params.id}/cancel-payment`);
+      toast.success("Pengajuan ditarik");
+      await fetchDetail("background");
+    } catch (err) {
+      toast.error((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Gagal menarik");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
-        <Skeleton className="h-28 rounded-[1.5rem]" />
-        <Skeleton className="h-96 rounded-[1.5rem]" />
+      <div className="mx-auto max-w-2xl space-y-3">
+        <div className="h-24 animate-pulse rounded-[1.2rem] bg-slate-200/70 dark:bg-white/5" />
+        <div className="h-72 animate-pulse rounded-[1.2rem] bg-slate-200/70 dark:bg-white/5" />
       </div>
     );
   }
-
   if (!order) return null;
 
+  const o = order;
+  const items = o.items || [];
+  const attempts = o.payment_attempts || [];
+
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Card className="rounded-[1.5rem] border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#0b0f19]">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="border-none bg-slate-950 text-white dark:bg-white dark:text-slate-950">
-            Direct Sale
-          </Badge>
-          <Badge className={statusMeta.className}>
-            {statusMeta.label}
-          </Badge>
-        </div>
-
-        <div className="mt-4 flex items-start justify-between gap-4">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              {order.resource_name}
+    <div className="mx-auto max-w-2xl space-y-3">
+      {/* HERO */}
+      <BkCard>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[18px] font-extrabold text-[#0D1526] dark:text-white">
+              {o.order_number ? `#${o.order_number}` : meta.kindLabel}
             </div>
-            <h1 className="mt-2 text-3xl font-black uppercase italic tracking-tight text-slate-950 dark:text-white">
-              Ringkasan order
-            </h1>
-            <div className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-              {realtimeConnected ? "Realtime aktif" : refreshing ? "Memuat ulang..." : "Auto update aktif"}
+            <div className="mt-1 text-[12.5px] text-[#475069] dark:text-slate-400">
+              {meta.subtitle}
             </div>
           </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-right dark:border-emerald-500/20 dark:bg-emerald-500/10">
-            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-200">
-              Total
-            </div>
-            <div className="mt-1 text-2xl font-black text-emerald-700 dark:text-emerald-100">
-              Rp{Number(order.grand_total || 0).toLocaleString("id-ID")}
+          <StatusPill label={meta.status.label} tone={meta.status.tone} dot={meta.status.tone === "live"} />
+        </div>
+        <div className={`mt-2 text-[11px] ${ink3}`}>
+          {connected ? "Realtime aktif" : refreshing ? "Memuat ulang…" : "Auto update aktif"}
+        </div>
+      </BkCard>
+
+      {/* FULFILLMENT (self-order berjalan) */}
+      {meta.showFulfillment ? (
+        <BkCard>
+          <div className="flex items-center gap-2">
+            <UtensilsCrossed className="h-[18px] w-[18px] text-[#F5730A]" />
+            <div className="flex-1 text-[14.5px] font-extrabold text-[#0D1526] dark:text-white">
+              {meta.fulfillHeadline}
             </div>
           </div>
+          <div className="mt-3">
+            <FulfillmentStepper status={o.fulfillment_status} accent="#F5730A" />
+          </div>
+          <p className={`mt-2.5 text-[12px] ${ink3}`}>{meta.fulfillSub}</p>
+          {meta.readyUnsettled ? (
+            <div className="mt-3 rounded-[0.9rem] bg-[#0D1526] px-4 py-3 text-center text-white">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-white/60">Tunjukkan ke kasir</div>
+              <div className="mt-1 text-[22px] font-black tracking-[1.5px]">
+                {o.order_number || String(o.id || "").slice(0, 6).toUpperCase()}
+              </div>
+              {o.table_label ? (
+                <div className="mt-0.5 text-[12px] font-bold text-white/80">Meja {o.table_label}</div>
+              ) : null}
+              <div className="mt-1 text-[13px] font-extrabold text-[#8fb3ff]">Total {rupiah(o.grand_total)}</div>
+            </div>
+          ) : null}
+          {meta.canCancel ? (
+            <button
+              type="button"
+              onClick={() => void cancelOrder()}
+              disabled={busy}
+              className="mt-2 text-[13px] font-bold text-[#e23b30] disabled:opacity-50"
+            >
+              Batalkan pesanan
+            </button>
+          ) : null}
+        </BkCard>
+      ) : null}
+
+      {/* RINCIAN */}
+      {items.length ? (
+        <BkCard>
+          <SectionTitle icon={ReceiptText}>Rincian</SectionTitle>
+          <div className="mt-2.5">
+            {items.map((it) => (
+              <div key={it.id} className="flex items-start justify-between gap-2 py-1.5">
+                <span className="text-[13.5px] text-[#0D1526] dark:text-white">
+                  {it.quantity > 1 ? `${it.item_name}  ×${it.quantity}` : it.item_name}
+                </span>
+                <span className="shrink-0 text-[13.5px] font-bold text-[#0D1526] dark:text-white">
+                  {rupiah(it.subtotal)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </BkCard>
+      ) : null}
+
+      {/* PEMBAYARAN */}
+      <BkCard>
+        <div className="flex items-center justify-between gap-2">
+          <SectionTitle icon={Wallet}>Pembayaran</SectionTitle>
+          {meta.isSettled ? (
+            <StatusPill label="Lunas" tone="live" />
+          ) : meta.hasPending ? (
+            <StatusPill label="Menunggu verifikasi" tone="pend" />
+          ) : (
+            <StatusPill label={meta.paymentLabel} tone="mut" />
+          )}
+        </div>
+        <div className="mt-2.5">
+          {(o.discount_amount || 0) > 0 ? <KVRow label="Subtotal" value={rupiah(o.subtotal)} /> : null}
+          {(o.discount_amount || 0) > 0 ? (
+            <KVRow label="Diskon" value={`- ${rupiah(o.discount_amount)}`} />
+          ) : null}
+          <KVRow label="Total" value={rupiah(o.grand_total)} strong />
+          {(o.paid_amount || 0) > 0 ? <KVRow label="Sudah dibayar" value={rupiah(o.paid_amount)} /> : null}
+          {(o.balance_due || 0) > 0 ? (
+            <KVRow label="Sisa tagihan" value={rupiah(o.balance_due)} danger />
+          ) : null}
         </div>
 
-        <div className="mt-5 grid gap-3 md:grid-cols-3">
-          <PortalStepCard
-            title="Order dibuat"
-            description="Produk dan jumlah sudah tercatat."
-            done
-            active={currentStep === 1}
-          />
-          <PortalStepCard
-            title="Pembayaran"
-            description={
-              isPaid
-                ? "Pembayaran sudah selesai."
-                : statusMeta.label === "Menunggu verifikasi"
-                  ? "Bukti bayar sedang dicek."
-                  : statusMeta.label === "Diproses"
-                    ? "Pembayaran sedang diproses."
-                    : "Customer masih perlu menyelesaikan pembayaran."
-            }
-            done={currentStep > 2}
-            active={currentStep === 2}
-          />
-          <PortalStepCard
-            title="Selesai"
-            description="Order akan dianggap selesai setelah pembayarannya beres."
-            done={currentStep === 3}
-            active={false}
-          />
-        </div>
-      </Card>
-
-      <Card className="rounded-[1.5rem] border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#0b0f19]">
-        {statusMeta.hint ? (
-          <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-            {statusMeta.hint}
+        {meta.canPay ? (
+          <div className="mt-2.5 flex items-start gap-2 rounded-[0.7rem] bg-[#FDEEDD] p-2.5 dark:bg-[#F5730A]/10">
+            <Info className="mt-0.5 h-[15px] w-[15px] shrink-0 text-[#F5730A]" />
+            <p className="text-[11.5px] leading-snug text-[#475069] dark:text-slate-300">
+              Bayar online sekarang lewat panel di bawah, atau langsung di kasir. Pilih salah satu — jangan keduanya.
+            </p>
           </div>
         ) : null}
-        {latestAttempt ? (
-          <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                  Pembayaran terakhir
-                </p>
-                <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                  {latestAttempt.method_label || "Pembayaran"}
-                </p>
-              </div>
-              <div className="text-right text-xs text-slate-500 dark:text-slate-400">
-                <div>{latestAttempt.reference_code || "Tanpa referensi"}</div>
-                <div className="mt-1">
-                  {latestAttempt.created_at
-                    ? new Date(latestAttempt.created_at).toLocaleString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "-"}
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
-        <div className="space-y-3">
-          {(order.items || []).map((item) => (
-            <div key={item.id} className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
-              <div>
-                <div className="text-sm font-semibold text-slate-950 dark:text-white">{item.item_name}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  {item.quantity} x Rp{Number(item.unit_price || 0).toLocaleString("id-ID")}
-                </div>
-              </div>
-              <div className="text-sm font-black text-slate-950 dark:text-white">
-                Rp{Number(item.subtotal || 0).toLocaleString("id-ID")}
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-          <div className="flex items-start gap-3">
-            <div className="rounded-full bg-slate-950 p-2 text-white dark:bg-white dark:text-slate-950">
-              {isPaid ? <BadgeCheck className="h-4 w-4" /> : <WalletCards className="h-4 w-4" />}
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                {isPaid
-                  ? "Order sudah beres"
-                  : statusMeta.label === "Menunggu verifikasi"
-                    ? "Tinggal tunggu verifikasi"
-                    : statusMeta.label === "Diproses"
-                      ? "Pembayaran sedang dipantau"
-                      : "Langkah berikutnya: bayar order"}
-              </div>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {isPaid
-                  ? "Kamu tetap bisa buka detail pembayaran kapan saja dari sini."
-                  : statusMeta.label === "Menunggu verifikasi"
-                    ? "Admin akan mengecek bukti bayar yang sudah dikirim."
-                    : statusMeta.label === "Diproses"
-                      ? "Tunggu update otomatis dari gateway atau halaman pembayaran."
-                      : "Masuk ke halaman pembayaran untuk pilih metode dan selesaikan order."}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Button
-            onClick={() => router.push(`/user/me/orders/${params.id}/payment`)}
-            className="h-11 rounded-2xl bg-blue-600 px-5 font-semibold text-white hover:bg-blue-500"
+        {meta.hasPending ? (
+          <button
+            type="button"
+            onClick={() => void withdrawPayment()}
+            disabled={busy}
+            className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#e23b30] disabled:opacity-50"
           >
-            {isPaid ? <BadgeCheck className="mr-2 h-4 w-4" /> : <ReceiptText className="mr-2 h-4 w-4" />}
-            {actionLabel}
-          </Button>
-          <Button variant="outline" className="h-11 rounded-2xl" onClick={() => router.push("/user/me")}>
-            Kembali ke portal
-            <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-        </div>
-      </Card>
+            <Undo2 className="h-4 w-4" /> Tarik pengajuan pembayaran
+          </button>
+        ) : null}
+      </BkCard>
+
+      {/* PANEL BAYAR (menyatu) */}
+      {meta.canPay ? (
+        <PaymentPanel
+          amount={Number(o.balance_due || 0)}
+          methods={o.payment_methods || []}
+          tenantId={String(o.tenant_id || "")}
+          accent="#F5730A"
+          endpoints={{
+            uploadProof: `/user/me/orders/${params.id}/upload-proof`,
+            manualPay: `/user/me/orders/${params.id}/manual-payment`,
+            checkout: `/user/me/orders/${params.id}/payment-checkout`,
+            detail: `/user/me/orders/${params.id}`,
+          }}
+          onPaid={() => void fetchDetail("background")}
+        />
+      ) : null}
+
+      {/* RIWAYAT PEMBAYARAN */}
+      {attempts.length ? (
+        <BkCard>
+          <SectionTitle icon={History}>Riwayat pembayaran</SectionTitle>
+          <div className="mt-1.5">
+            {attempts.map((a) => (
+              <div key={a.id} className="flex items-start justify-between gap-2 py-1.5">
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-extrabold text-[#0D1526] dark:text-white">
+                    {rupiah(a.amount)}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-[#475069] dark:text-slate-400">
+                    {a.method_label || "Pembayaran"}
+                  </div>
+                  {a.admin_note ? (
+                    <div className="mt-0.5 text-[11px] text-[#e23b30]">Catatan: {a.admin_note}</div>
+                  ) : null}
+                </div>
+                <AttemptPill status={a.status} />
+              </div>
+            ))}
+          </div>
+        </BkCard>
+      ) : null}
+
+      {/* CATATAN */}
+      {o.notes ? (
+        <BkCard>
+          <SectionTitle icon={StickyNote}>Catatan</SectionTitle>
+          <p className="mt-1.5 text-[13px] text-[#475069] dark:text-slate-300">{o.notes}</p>
+        </BkCard>
+      ) : null}
+
+      {meta.isSettled ? (
+        <BkCard tone="accent" className="flex items-center gap-2">
+          <Check className="h-4 w-4 text-[#12B76A]" />
+          <span className="text-[13px] font-semibold text-[#0D1526] dark:text-white">
+            Pembayaran sudah beres. Terima kasih!
+          </span>
+        </BkCard>
+      ) : null}
     </div>
   );
 }
 
-function PortalStepCard({
-  title,
-  description,
-  done,
-  active,
-}: {
-  title: string;
-  description: string;
-  done?: boolean;
-  active?: boolean;
-}) {
-  return (
-    <div
-      className={
-        done
-          ? "rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10"
-          : active
-            ? "rounded-2xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-500/20 dark:bg-blue-500/10"
-            : "rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]"
-      }
-    >
-      <div className="flex items-start gap-3">
-        <div
-          className={
-            done
-              ? "rounded-full bg-emerald-600 p-2 text-white"
-              : active
-                ? "rounded-full bg-blue-600 p-2 text-white"
-                : "rounded-full bg-slate-300 p-2 text-slate-700 dark:bg-white/10 dark:text-slate-200"
-          }
-        >
-          {done ? <BadgeCheck className="h-4 w-4" /> : <CircleDashed className="h-4 w-4" />}
-        </div>
-        <div>
-          <div className="text-sm font-semibold text-slate-950 dark:text-white">{title}</div>
-          <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{description}</p>
-        </div>
-      </div>
-    </div>
+function AttemptPill({ status }: { status?: string }) {
+  const s = String(status || "").toLowerCase();
+  if (s === "verified" || s === "approved" || s === "settled") return <StatusPill label="Terverifikasi" tone="live" />;
+  if (s === "rejected" || s === "denied") return <StatusPill label="Ditolak" tone="crit" />;
+  return <StatusPill label="Menunggu" tone="pend" />;
+}
+
+function deriveMeta(o: CustomerOrderDetail | null) {
+  const status = String(o?.status || "").toLowerCase();
+  const payment = String(o?.payment_status || "").toLowerCase();
+  const balance = Number(o?.balance_due || 0);
+  const channel = String(o?.channel || "").toLowerCase();
+  const kind = String(o?.order_kind || "").toLowerCase();
+  const isCancelled = status === "cancelled";
+  const isCompleted = status === "completed";
+  const isSettled = balance <= 0 && (payment === "settled" || payment === "paid" || isCompleted);
+  const isDineIn = channel === "dine_in" || Boolean(o?.table_label);
+  const isSelfOrder = channel === "self_order" || channel === "dine_in" || channel === "takeaway" || kind === "menu";
+  const hasPending = (o?.payment_attempts || []).some(
+    (a) => a.status === "submitted" || a.status === "awaiting_verification",
   );
+  const canPay = !isCancelled && !isSettled && balance > 0 && !hasPending;
+  const fIdx = fulfillmentIndex(o?.fulfillment_status);
+  const showFulfillment = isSelfOrder && !isCancelled && !isCompleted;
+  const readyUnsettled = fIdx === 2 && !isSettled;
+  const canCancel = isSelfOrder && fIdx === 0 && !isCancelled && !isSettled;
+
+  const kindLabel = isDineIn ? "Pesan di Meja" : o?.resource_name || "Order";
+  const subtitle = [
+    isDineIn ? "Pesan di Meja" : kindLabel,
+    isDineIn && o?.table_label ? `Meja ${o.table_label}` : "",
+    !isDineIn && o?.resource_name ? o.resource_name : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const statusPill: { label: string; tone: "live" | "pend" | "crit" | "acc" | "mut" } = isCancelled
+    ? { label: "Dibatalkan", tone: "crit" }
+    : isCompleted
+      ? { label: "Selesai", tone: "acc" }
+      : isSettled
+        ? { label: "Lunas", tone: "live" }
+        : { label: "Berjalan", tone: "pend" };
+
+  const fulfillHeadline =
+    fIdx === 0 ? "Pesanan diterima" : fIdx === 1 ? "Sedang disiapkan" : isDineIn ? "Siap diantar ke meja" : "Siap diambil";
+  const fulfillSub =
+    fIdx === 2 ? "Tunjukkan pesanan ini di kasir untuk pembayaran." : "Pantau progres pesananmu di sini.";
+
+  const paymentLabel = isCancelled ? "Dibatalkan" : payment === "unpaid" || !payment ? "Belum dibayar" : payment;
+
+  return {
+    isSettled,
+    hasPending,
+    canPay,
+    showFulfillment,
+    readyUnsettled,
+    canCancel,
+    kindLabel,
+    subtitle,
+    status: statusPill,
+    fulfillHeadline,
+    fulfillSub,
+    paymentLabel,
+  };
 }
