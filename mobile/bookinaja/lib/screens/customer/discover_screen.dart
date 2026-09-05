@@ -367,11 +367,32 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           height: 38,
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [
-            _seg('Semua', ''),
-            _seg('Booking', 'booking'),
-            _seg('Makan', 'makan'),
-          ]),
+          // Pill aktif MELUNCUR ke segmen yang ditekan (bukan crossfade warna).
+          child: LayoutBuilder(builder: (context, c) {
+            final idx = _type == '' ? 0 : (_type == 'booking' ? 1 : 2);
+            final segW = c.maxWidth / 3;
+            return Stack(children: [
+              AnimatedAlign(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment(idx == 0 ? -1.0 : (idx == 1 ? 0.0 : 1.0), 0),
+                child: Container(
+                  width: segW,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.circular(9),
+                    boxShadow: BK.elev1,
+                  ),
+                ),
+              ),
+              Row(children: [
+                _seg('Semua', ''),
+                _seg('Booking', 'booking'),
+                _seg('Makan', 'makan'),
+              ]),
+            ]);
+          }),
         ),
       );
 
@@ -380,20 +401,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final color = value == 'makan' ? BK.makan : BK.accent;
     return Expanded(
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => setState(() {
           _type = value;
           _category = ''; // kategori berbeda per jenis → reset
         }),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? BK.card : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: active ? BK.elev1 : null,
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 200),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? color : BK.ink3),
+            child: Text(label),
           ),
-          child: Text(label,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? color : BK.ink3)),
         ),
       ),
     );
