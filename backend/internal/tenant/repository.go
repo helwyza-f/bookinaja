@@ -428,7 +428,7 @@ func (r *Repository) GetPublicLandingData(ctx context.Context, slug string) (map
 		return nil, fmt.Errorf("business not found")
 	}
 
-	resources, err := r.ListResourcesWithItems(ctx, tenant.ID)
+	resources, err := r.ListResourceSummaries(ctx, tenant.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -2670,17 +2670,24 @@ func (r *Repository) PhoneUsedByCustomer(ctx context.Context, localPhone string)
 	return exists, nil
 }
 
-func (r *Repository) ListResourcesWithItems(ctx context.Context, tenantID uuid.UUID) ([]map[string]interface{}, error) {
-	// Query Aggregation ini biarkan ke DB karena transaksinya kompleks,
-	// tapi hasilnya sudah di-cache oleh GetPublicLandingData di atas.
+// ListResourceSummaries mengembalikan RINGKASAN resource untuk landing/profil
+// app (tanpa array item besar). Cukup untuk kartu resource di profil: nama,
+// kategori, gambar, galeri + harga mulai & jumlah paket (bookable / total)
+// yang dihitung di SQL. Detail paket lengkap diambil terpisah saat resource
+// dibuka (/public/resources/:id). Hanya dipakai GetPublicLandingData.
+//
+// Filter "bookingType"/"bookableUnit" mencerminkan logika mobile (TenantResource):
+// tipe paket utama & satuan jam/sesi (atau kosong) yang didukung alur booking.
+func (r *Repository) ListResourceSummaries(ctx context.Context, tenantID uuid.UUID) ([]map[string]interface{}, error) {
+	const bookingType = `(i.item_type IS NULL OR i.item_type = '' OR LOWER(i.item_type) IN ('main_option','main','console_option','package','service'))`
+	const bookableUnit = `(i.price_unit IS NULL OR i.price_unit = '' OR LOWER(i.price_unit) IN ('hour','session','sesi'))`
 	query := `
-		SELECT 
+		SELECT
 			r.id::text as id, r.name, r.category, r.status, r.description, r.image_url,
 			COALESCE(array_to_json(r.gallery), '[]'::json) as gallery,
-			COALESCE(json_agg(json_build_object(
-				'id', i.id::text, 'name', i.name, 'item_type', i.item_type,
-				'price', i.price, 'price_unit', i.price_unit, 'unit_duration', i.unit_duration
-			) ORDER BY i.item_type ASC, i.price ASC) FILTER (WHERE i.id IS NOT NULL), '[]') as items
+			COUNT(i.id) FILTER (WHERE ` + bookingType + `) AS package_count,
+			COUNT(i.id) FILTER (WHERE ` + bookingType + ` AND ` + bookableUnit + `) AS bookable_count,
+			MIN(i.price) FILTER (WHERE ` + bookingType + ` AND i.price > 0) AS starting_price
 		FROM resources r
 		LEFT JOIN resource_items i ON r.id = i.resource_id
 		WHERE r.tenant_id = $1 AND r.status != 'deleted'
@@ -2698,13 +2705,6 @@ func (r *Repository) ListResourcesWithItems(ctx context.Context, tenantID uuid.U
 		res := make(map[string]interface{})
 		if err := rows.MapScan(res); err != nil {
 			return nil, err
-		}
-
-		if itemsBytes, ok := res["items"].([]byte); ok {
-			var itemsArray []map[string]interface{}
-			if err := json.Unmarshal(itemsBytes, &itemsArray); err == nil {
-				res["items"] = itemsArray
-			}
 		}
 		if galleryBytes, ok := res["gallery"].([]byte); ok {
 			var galleryArray []string

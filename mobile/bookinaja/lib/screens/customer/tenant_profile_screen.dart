@@ -1029,7 +1029,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
 
   Widget _featuredResourceCard(TenantProfile tenant, TenantResource r) {
     final start = r.startingPrice;
-    final bookableCount = r.bookablePackages.length;
+    final bookableCount = r.bookableCount;
     final statusText = _resourceStatusText(r);
     final statusColor = bookableCount > 0
         ? BK.live
@@ -1155,7 +1155,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
 
   Widget _resourceListCard(TenantProfile tenant, TenantResource r) {
     final start = r.startingPrice;
-    final bookableCount = r.bookablePackages.length;
+    final bookableCount = r.bookableCount;
     final statusText = _resourceStatusText(r);
     final statusColor = bookableCount > 0
         ? BK.live
@@ -1296,8 +1296,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   List<TenantResource> _featuredResources(TenantProfile p) {
     final resources = [...p.resources];
     resources.sort((a, b) {
-      final aBookable = a.bookablePackages.length;
-      final bBookable = b.bookablePackages.length;
+      final aBookable = a.bookableCount;
+      final bBookable = b.bookableCount;
       if (aBookable != bBookable) return bBookable.compareTo(aBookable);
       final aPrice = a.startingPrice ?? 1 << 30;
       final bPrice = b.startingPrice ?? 1 << 30;
@@ -1319,15 +1319,15 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   }
 
   String _resourceStatusText(TenantResource r) {
-    if (r.packages.isEmpty) return 'Belum ada paket';
-    if (r.bookablePackages.isNotEmpty) return 'Siap booking';
+    if (!r.hasAnyPackage) return 'Belum ada paket';
+    if (r.hasBookable) return 'Siap booking';
     return 'Lihat detail';
   }
 
   _TenantMetrics _tenantMetrics(TenantProfile p) {
     final resourceCount = p.resources.length;
     final bookableCount = p.resources
-        .where((r) => r.bookablePackages.isNotEmpty)
+        .where((r) => r.hasBookable)
         .length;
     final prices =
         p.resources

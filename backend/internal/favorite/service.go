@@ -29,6 +29,10 @@ func (s *Service) List(ctx context.Context, customerID uuid.UUID) ([]FavoriteTen
 	return items, nil
 }
 
+func (s *Service) Exists(ctx context.Context, customerID, tenantID uuid.UUID) (bool, error) {
+	return s.repo.Exists(ctx, customerID, tenantID)
+}
+
 func (s *Service) IDs(ctx context.Context, customerID uuid.UUID) ([]string, error) {
 	ids, err := s.repo.IDs(ctx, customerID)
 	if err != nil {

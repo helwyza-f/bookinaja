@@ -54,9 +54,9 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
   Future<void> _loadStatus() async {
     if (widget.tenantId.isEmpty) return;
     try {
-      final ids = await _repo.ids();
+      final fav = await _repo.isFavorite(widget.tenantId);
       if (!mounted) return;
-      setState(() => _fav = ids.contains(widget.tenantId));
+      setState(() => _fav = fav);
     } catch (_) {}
   }
 

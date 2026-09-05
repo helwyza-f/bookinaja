@@ -42,6 +42,16 @@ func (r *Repository) List(ctx context.Context, customerID uuid.UUID) ([]Favorite
 	return out, err
 }
 
+// Exists cek cepat apakah satu tenant difavoritkan (untuk penanda hati di
+// detail tenant) — tanpa menarik seluruh daftar favorit.
+func (r *Repository) Exists(ctx context.Context, customerID, tenantID uuid.UUID) (bool, error) {
+	var exists bool
+	err := r.db.GetContext(ctx, &exists, `
+		SELECT EXISTS(SELECT 1 FROM customer_favorites WHERE customer_id = $1 AND tenant_id = $2)
+	`, customerID, tenantID)
+	return exists, err
+}
+
 // IDs mengembalikan himpunan tenant_id yang difavoritkan (untuk penanda hati).
 func (r *Repository) IDs(ctx context.Context, customerID uuid.UUID) ([]string, error) {
 	var out []string

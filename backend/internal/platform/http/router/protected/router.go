@@ -122,6 +122,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.FavoriteHandler != nil {
 				user.GET("/me/favorites", cfg.FavoriteHandler.List)
 				user.GET("/me/favorite-ids", cfg.FavoriteHandler.IDs)
+				user.GET("/me/favorites/:tenantId/status", cfg.FavoriteHandler.Status)
 				user.POST("/me/favorites/:tenantId", cfg.FavoriteHandler.Add)
 				user.DELETE("/me/favorites/:tenantId", cfg.FavoriteHandler.Remove)
 			}

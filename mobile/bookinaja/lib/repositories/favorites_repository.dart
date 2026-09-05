@@ -19,6 +19,13 @@ class FavoritesRepository {
     return list.map((e) => '$e').toSet();
   }
 
+  /// Cek satu tenant difavoritkan — hemat (tak menarik seluruh daftar). Dipakai
+  /// penanda hati di detail tenant.
+  Future<bool> isFavorite(String tenantId) async {
+    final res = await _api.get('/user/me/favorites/$tenantId/status');
+    return res is Map && res['favorited'] == true;
+  }
+
   Future<void> add(String tenantId) => _api.post('/user/me/favorites/$tenantId');
 
   Future<void> remove(String tenantId) => _api.delete('/user/me/favorites/$tenantId');

@@ -139,7 +139,7 @@ class TenantProfile {
 
   /// Menawarkan booking: bukan pos_only & ada resource dengan paket bookable.
   bool get offersBooking =>
-      appMode != 'pos_only' && resources.any((r) => r.bookablePackages.isNotEmpty);
+      appMode != 'pos_only' && resources.any((r) => r.hasBookable);
 
   factory TenantProfile.fromLanding(Map<String, dynamic> j) {
     final p = (j['profile'] is Map)
@@ -191,6 +191,13 @@ class TenantResource {
   /// utama. Dipisah dari [packages] karena bukan paket bookable mandiri.
   final List<TenantPackage> addons;
 
+  // Ringkasan yang dihitung server (endpoint landing ramping tanpa array item).
+  // Bila ada, dipakai langsung; bila null (mis. sumber lama/detail penuh),
+  // jatuh ke perhitungan dari [packages].
+  final int? startingPriceBackend;
+  final int? bookableCountBackend;
+  final int? packageCountBackend;
+
   const TenantResource({
     required this.id,
     required this.name,
@@ -200,13 +207,29 @@ class TenantResource {
     this.gallery = const [],
     this.packages = const [],
     this.addons = const [],
+    this.startingPriceBackend,
+    this.bookableCountBackend,
+    this.packageCountBackend,
   });
 
+  /// Harga mulai: pakai hitungan server bila ada, else min harga paket lokal.
   int? get startingPrice {
+    if (startingPriceBackend != null && startingPriceBackend! > 0) {
+      return startingPriceBackend;
+    }
     final prices = packages.map((p) => p.price).where((p) => p > 0).toList()
       ..sort();
     return prices.isEmpty ? null : prices.first;
   }
+
+  /// Jumlah paket bookable (server-computed bila ada, else dari list lokal).
+  int get bookableCount => bookableCountBackend ?? bookablePackages.length;
+
+  /// Ada paket yang bisa dibooking?
+  bool get hasBookable => bookableCount > 0;
+
+  /// Resource punya paket sama sekali (untuk status "Belum ada paket").
+  bool get hasAnyPackage => (packageCountBackend ?? packages.length) > 0;
 
   factory TenantResource.fromJson(Map<String, dynamic> j) {
     final rawItems = j['items'];
@@ -223,6 +246,12 @@ class TenantResource {
     final packages = parsed.where(_isBookingPackageType).toList();
     // Add-on/F&B sengaja dipisah dari daftar paket utama.
     final addons = parsed.where(_isAddonType).toList();
+    int? intOrNull(dynamic v) {
+      if (v == null) return null;
+      if (v is num) return v.toInt();
+      return int.tryParse('$v');
+    }
+
     return TenantResource(
       id: '${j['id'] ?? ''}',
       name: '${j['name'] ?? ''}',
@@ -232,6 +261,9 @@ class TenantResource {
       gallery: TenantDirectoryItem._strList(j['gallery']),
       packages: packages,
       addons: addons,
+      startingPriceBackend: intOrNull(j['starting_price']),
+      bookableCountBackend: intOrNull(j['bookable_count']),
+      packageCountBackend: intOrNull(j['package_count']),
     );
   }
 
