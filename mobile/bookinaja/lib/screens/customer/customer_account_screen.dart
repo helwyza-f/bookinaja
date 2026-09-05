@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../ui/error_text.dart';
+import '../../ui/toast.dart';
 import '../../state/auth_controller.dart';
 
 /// Kelola akun customer: edit profil (nama/email), ganti password, ganti nomor
@@ -348,9 +349,7 @@ class CustomerAccountScreen extends StatelessWidget {
                                   newPhone: phoneCtrl.text, code: codeCtrl.text);
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Nomor WhatsApp diperbarui')),
-                                );
+                                BkToast.success(context, 'Nomor WhatsApp diperbarui');
                               }
                             }
                           } catch (e) {
@@ -430,8 +429,7 @@ class CustomerAccountScreen extends StatelessWidget {
                             await onSubmit();
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(SnackBar(content: Text(success)));
+                              BkToast.success(context, success);
                             }
                           } catch (e) {
                             setLocal(() {

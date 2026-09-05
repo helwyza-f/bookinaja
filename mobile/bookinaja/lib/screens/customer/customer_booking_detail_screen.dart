@@ -15,6 +15,7 @@ import '../../repositories/customer_booking_repository.dart';
 import '../../repositories/reviews_repository.dart';
 import '../../models/review.dart';
 import '../../ui/session_widgets.dart';
+import '../../ui/toast.dart';
 import 'customer_payment_screen.dart';
 import 'review_form.dart';
 import 'review_widgets.dart';
@@ -594,7 +595,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     final curStart = DateTime.tryParse(d.startTime)?.toLocal();
     final curEnd = DateTime.tryParse(d.endTime)?.toLocal();
     if (curStart == null || curEnd == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jadwal saat ini tidak valid.')));
+      BkToast.error(context, 'Jadwal tidak valid');
       return;
     }
     final duration = curEnd.difference(curStart);
@@ -618,11 +619,11 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     try {
       await context.read<CustomerBookingRepository>().reschedule(widget.bookingId, start: newStart, end: newEnd);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jadwal berhasil diubah.')));
+      BkToast.success(context, 'Jadwal diubah');
       setState(() => _future = context.read<CustomerBookingRepository>().detail(widget.bookingId));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      BkToast.error(context, friendlyError(e));
     }
   }
 
@@ -634,7 +635,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       initialComment: existing?.comment ?? '',
     );
     if (ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terima kasih atas ulasannya!')));
+      BkToast.success(context, 'Terima kasih atas ulasannya');
       setState(() {});
     }
   }
@@ -905,13 +906,11 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     try {
       await op();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+      BkToast.success(context, success);
       await _refresh();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
-      );
+      BkToast.error(context, friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

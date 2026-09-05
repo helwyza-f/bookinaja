@@ -10,6 +10,7 @@ import '../payment_webview_screen.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
+import '../../ui/toast.dart';
 import '../../models/booking_detail.dart' show PaymentAttempt, PaymentMethodOption;
 import '../../models/customer_order_detail.dart';
 import '../../realtime/realtime_bus.dart';
@@ -89,9 +90,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       // Gagal sinkron dari realtime → beri sinyal halus sekali; data lama tetap
       // tampil, customer bisa tarik-untuk-refresh.
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal memperbarui — tarik ke bawah untuk refresh'), duration: Duration(seconds: 2)),
-        );
+        BkToast.error(context, 'Gagal memperbarui', subtitle: 'Tarik ke bawah untuk refresh.');
       }
     }
   }
@@ -272,13 +271,11 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     try {
       await context.read<CustomerBookingRepository>().cancelOrder(widget.orderId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pesanan dibatalkan')));
+      BkToast.info(context, 'Pesanan dibatalkan');
       await _refresh();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
-      );
+      BkToast.error(context, friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -390,9 +387,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       if (!mounted) return;
       setState(() => _busy = false);
       if (url.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gateway pembayaran belum siap. Coba metode transfer/QRIS.')),
-        );
+        BkToast.info(context, 'Gateway pembayaran belum siap', subtitle: 'Coba metode transfer/QRIS.');
         return;
       }
       await Navigator.of(context).push(
@@ -403,9 +398,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
-      );
+      BkToast.error(context, friendlyError(e));
     }
   }
 
@@ -471,13 +464,11 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     try {
       await context.read<CustomerBookingRepository>().withdrawOrderPayment(widget.orderId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pengajuan ditarik')));
+      BkToast.info(context, 'Pengajuan ditarik');
       await _refresh();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
-      );
+      BkToast.error(context, friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -546,9 +537,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   Future<void> _payManual(CustomerOrderDetail o) async {
     final methods = o.manualMethods;
     if (methods.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tenant belum mengaktifkan metode transfer/QRIS. Hubungi tenant.')),
-      );
+      BkToast.info(context, 'Metode transfer/QRIS belum aktif', subtitle: 'Hubungi tenant.');
       return;
     }
     final repo = context.read<CustomerBookingRepository>();
@@ -564,15 +553,11 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     try {
       await repo.orderManualPayment(widget.orderId, method: result.method, note: result.note, proofUrl: result.proofUrl);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pembayaran diajukan — menunggu verifikasi tenant')),
-      );
+      BkToast.success(context, 'Pembayaran diajukan', subtitle: 'Menunggu verifikasi tenant.');
       await _refresh();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
-      );
+      BkToast.error(context, friendlyError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -674,9 +659,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         _uploading = false;
         _proofLocalPath = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: BK.crit),
-      );
+      BkToast.error(context, friendlyError(e));
     }
   }
 

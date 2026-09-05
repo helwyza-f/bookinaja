@@ -175,20 +175,20 @@ class _BookingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(b.isOrder ? Icons.fastfood_outlined : Icons.event_note_outlined, size: 18, color: BK.ink3),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(b.tenantName.isEmpty ? 'Tenant' : b.tenantName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink)),
-                ),
-                _statusPill(b.status),
-              ],
-            ),
+            // Baris jenis: badge kategori (Booking / Pesan di Meja / Bawa pulang)
+            // di kiri, status di kanan — pemisah konteks yang jelas.
+            Row(children: [
+              _typeBadge(b),
+              const Spacer(),
+              _statusPill(b.status),
+            ]),
+            const SizedBox(height: 8),
+            Text(b.tenantName.isEmpty ? 'Tenant' : b.tenantName,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
             if (_contextLine(b).isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(_contextLine(b), style: const TextStyle(fontSize: 13, color: BK.ink2)),
+              const SizedBox(height: 2),
+              Text(_contextLine(b), style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
             ],
             // Progres penyiapan self-order (Diterima/Disiapkan/Siap) langsung di
             // kartu — customer tak perlu buka detail untuk tahu.
@@ -259,13 +259,33 @@ void _openDetail(BuildContext context, CustomerBookingItem b) {
   });
 }
 
-/// Baris konteks di bawah nama tenant: self-order → meja/bawa pulang; selain
-/// itu → nama resource (bisa kosong).
+/// Badge jenis transaksi — pemisah visual yang jelas antara Booking (biru) dan
+/// self-order (oranye): "Booking", "Pesan di Meja", "Bawa pulang", atau "Order".
+Widget _typeBadge(CustomerBookingItem b) {
+  final (String label, IconData icon, Color fg, Color bg) = b.isOrder
+      ? (b.isDineIn
+              ? 'Pesan di Meja'
+              : b.isTakeaway
+                  ? 'Bawa pulang'
+                  : 'Order',
+          b.isDineIn ? Icons.restaurant_menu_rounded : Icons.takeout_dining_rounded, BK.makan, BK.makanSoft)
+      : ('Booking', Icons.event_available_rounded, BK.accent, BK.accentSoft);
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 12, color: fg),
+      const SizedBox(width: 5),
+      Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+    ]),
+  );
+}
+
+/// Baris konteks di bawah nama tenant. Jenis sudah di badge, jadi di sini cukup
+/// meja (dine-in) / nama resource (booking). Takeaway → kosong.
 String _contextLine(CustomerBookingItem b) {
-  if (b.isDineIn) {
-    return b.tableLabel.isNotEmpty ? 'Pesan di Meja · Meja ${b.tableLabel}' : 'Pesan di Meja';
-  }
-  if (b.isTakeaway) return 'Bawa pulang';
+  if (b.isDineIn) return b.tableLabel.isNotEmpty ? 'Meja ${b.tableLabel}' : '';
+  if (b.isTakeaway) return '';
   return b.resource;
 }
 

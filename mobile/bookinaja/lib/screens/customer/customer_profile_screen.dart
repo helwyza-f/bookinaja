@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart';
 import '../../ui/responsive.dart';
+import '../../ui/toast.dart';
 import '../../state/auth_controller.dart';
 import 'customer_account_screen.dart';
 import 'customer_favorites_screen.dart';
@@ -182,9 +183,7 @@ class CustomerProfileScreen extends StatelessWidget {
     final uri = Uri.parse('https://wa.me/$_supportWa?text=${Uri.encodeComponent('Halo, saya butuh bantuan terkait aplikasi Bookinaja.')}');
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak bisa membuka WhatsApp. Pastikan WhatsApp terpasang.')),
-      );
+      BkToast.error(context, 'Tidak bisa membuka WhatsApp', subtitle: 'Pastikan WhatsApp terpasang.');
     }
   }
 

@@ -5,6 +5,7 @@ import '../../ui/responsive.dart';
 import '../../realtime/realtime_channels.dart';
 import '../../realtime/realtime_client.dart';
 import '../../state/customer_shell_tab.dart';
+import '../../state/my_bookings_controller.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/auth_controller.dart';
 import '../../theme.dart';
@@ -74,12 +75,17 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
     final i = CustomerShellTab.index.value;
     final tablet = context.isTablet;
 
+    // Badge tab Aktivitas = jumlah aktivitas yang perlu tindakan (perlu bayar /
+    // bukti direview / pesanan siap). Menggantikan banner di Jelajah.
+    final needAction =
+        (context.watch<MyBookingsController>().active.data ?? const []).where((e) => e.needsAction).length;
+
     Widget nav = CustomerFloatingNav(
       currentIndex: i,
       onSelect: CustomerShellTab.go,
       destinations: [
         (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Jelajah', badge: 0),
-        (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: 0),
+        (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: needAction),
         (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: 0),
       ],
     );

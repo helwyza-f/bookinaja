@@ -10,14 +10,11 @@ import '../../ui/bk_image.dart';
 import '../../ui/responsive.dart';
 import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
-import '../../models/customer_booking.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/my_bookings_controller.dart';
-import 'customer_booking_detail_screen.dart';
 import 'customer_notifications_screen.dart';
-import 'customer_order_detail_screen.dart';
 import 'tenant_profile_screen.dart';
 import '../../ui/mascot.dart';
 
@@ -179,7 +176,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ],
               ),
             ),
-            _activityBanner(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
               child: TextField(
@@ -262,94 +258,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ),
       ),
     );
-  }
-
-  /// Banner "lanjutkan" di home: satu aktivitas paling relevan yang sedang
-  /// berjalan (self-order siap > perlu tindakan > sedang disiapkan). Tap → detail.
-  /// Dibungkus [Consumer] agar update realtime hanya me-rebuild banner ini —
-  /// bukan seluruh feed (yang memicu re-filter + re-sort mahal tiap tick).
-  Widget _activityBanner() =>
-      Consumer<MyBookingsController>(builder: (context, mb, _) => _bannerBody(mb));
-
-  Widget _bannerBody(MyBookingsController mb) {
-    final items = mb.active.data ?? const <CustomerBookingItem>[];
-    if (items.isEmpty) return const SizedBox.shrink();
-
-    CustomerBookingItem? pick;
-    for (final e in items) {
-      if (e.isSelfOrder && e.fulfillmentStatus == 'ready' && !e.isTerminal) { pick = e; break; }
-    }
-    pick ??= items.where((e) => e.needsAction).cast<CustomerBookingItem?>().firstWhere((_) => true, orElse: () => null);
-    pick ??= items.where((e) => e.isSelfOrder && !e.isTerminal && e.fulfillmentStatus.isNotEmpty)
-        .cast<CustomerBookingItem?>().firstWhere((_) => true, orElse: () => null);
-    if (pick == null) return const SizedBox.shrink();
-    final b = pick;
-
-    final (IconData icon, Color color, String title) = _bannerCopy(b);
-    final sub = [
-      b.tenantName,
-      if (b.isDineIn && b.tableLabel.isNotEmpty) 'Meja ${b.tableLabel}',
-    ].where((s) => s.isNotEmpty).join(' · ');
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      child: Material(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => b.isOrder
-                ? CustomerOrderDetailScreen(orderId: b.id)
-                : CustomerBookingDetailScreen(bookingId: b.id),
-          )),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: color.withValues(alpha: 0.3)),
-            ),
-            child: Row(children: [
-              Container(
-                width: 38, height: 38,
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(11)),
-                child: Icon(icon, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
-                  if (sub.isNotEmpty) ...[
-                    const SizedBox(height: 1),
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: BK.ink2)),
-                  ],
-                ]),
-              ),
-              Icon(Icons.chevron_right_rounded, color: color),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-
-  (IconData, Color, String) _bannerCopy(CustomerBookingItem b) {
-    if (b.isSelfOrder && b.fulfillmentStatus == 'ready') {
-      return (Icons.check_circle_rounded, BK.live, b.isDineIn ? 'Pesananmu siap diantar' : 'Pesananmu siap diambil');
-    }
-    if (b.isSelfOrder && b.fulfillmentStatus == 'preparing') {
-      return (Icons.restaurant_rounded, BK.makan, 'Pesananmu sedang disiapkan');
-    }
-    if (b.isSelfOrder && b.fulfillmentStatus == 'placed') {
-      return (Icons.receipt_long_rounded, BK.makan, 'Pesananmu diterima');
-    }
-    if (b.needsPayment || b.payInfo?.tone == CustomerPayTone.unpaid) {
-      return (Icons.payments_rounded, BK.accent, 'Selesaikan pembayaran');
-    }
-    if (b.payInfo?.tone == CustomerPayTone.review) {
-      return (Icons.fact_check_rounded, BK.pend, 'Pembayaran sedang diverifikasi');
-    }
-    return (Icons.event_available_rounded, BK.accent, 'Aktivitas berjalan');
   }
 
   /// Daftar Discover: saat tak difilter, tampilkan rail Promo & Favorit di atas,

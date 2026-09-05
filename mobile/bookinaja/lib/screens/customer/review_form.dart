@@ -5,6 +5,7 @@ import '../../theme.dart';
 import '../../models/review.dart';
 import '../../repositories/reviews_repository.dart';
 import '../../ui/error_text.dart';
+import '../../ui/toast.dart';
 import 'review_widgets.dart';
 
 /// Menampilkan bottom sheet form ulasan untuk sebuah booking selesai.
@@ -177,7 +178,7 @@ class _CustomerPendingReviewsScreenState extends State<CustomerPendingReviewsScr
     );
     if (ok) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terima kasih atas ulasannya!')));
+        BkToast.success(context, 'Terima kasih atas ulasannya');
       }
       _load();
     }
