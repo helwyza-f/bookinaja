@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../config.dart';
@@ -1453,90 +1454,54 @@ class _MapPreviewCard extends StatelessWidget {
     this.onOpenMaps,
   });
 
-  // Zoom preview (Web Mercator). 16 = konteks jalan sekitar bisnis.
-  static const int _z = 16;
-
   @override
   Widget build(BuildContext context) {
-    const h = 168.0;
+    final point = LatLng(lat, lng);
     return ClipRRect(
       borderRadius: BorderRadius.circular(BK.radius),
-      child: GestureDetector(
-        onTap: onOpenMaps,
-        child: SizedBox(
-          height: h,
-          width: double.infinity,
-          child: LayoutBuilder(builder: (context, c) {
-            final w = c.maxWidth;
-            // Titik tenant dalam koordinat piksel global (z), lalu tile mosaic
-            // yang menutupi kotak w×h berpusat di titik. Statis & ringan — tak
-            // ada SDK peta (menghindari lag & "grid kosong" Google Maps lite).
-            final n = 1 << _z;
-            final latRad = lat * math.pi / 180.0;
-            final worldX = (lng + 180.0) / 360.0 * n * 256.0;
-            final worldY = (1 - (math.log(math.tan(latRad) + 1 / math.cos(latRad)) / math.pi)) / 2 * n * 256.0;
-            final originX = worldX - w / 2;
-            final originY = worldY - h / 2;
-            final txStart = (originX / 256).floor();
-            final txEnd = ((originX + w) / 256).floor();
-            final tyStart = (originY / 256).floor();
-            final tyEnd = ((originY + h) / 256).floor();
-            final tiles = <Widget>[];
-            for (var tx = txStart; tx <= txEnd; tx++) {
-              for (var ty = tyStart; ty <= tyEnd; ty++) {
-                if (tx < 0 || ty < 0 || tx >= n || ty >= n) continue;
-                tiles.add(Positioned(
-                  left: tx * 256.0 - originX,
-                  top: ty * 256.0 - originY,
-                  width: 256,
-                  height: 256,
-                  child: Image.network(
-                    'https://tile.openstreetmap.org/$_z/$tx/$ty.png',
-                    fit: BoxFit.cover,
-                    headers: const {'User-Agent': 'BookinajaApp/1.0'},
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) => const ColoredBox(color: BK.card2),
-                  ),
-                ));
-              }
-            }
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(color: BK.card2, child: Stack(children: tiles)),
-                // Pin di pusat (titik tenant).
-                Center(
-                  child: Transform.translate(
-                    offset: const Offset(0, -11),
-                    child: const Icon(Icons.location_on, color: BK.crit, size: 34, shadows: [Shadow(color: Colors.black38, blurRadius: 3, offset: Offset(0, 2))]),
-                  ),
-                ),
-                // Atribusi OSM (wajib).
-                Positioned(
-                  right: 6,
-                  bottom: 4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    color: Colors.white.withValues(alpha: 0.7),
-                    child: const Text('© OpenStreetMap', style: TextStyle(fontSize: 8.5, color: BK.ink3)),
-                  ),
-                ),
-                Positioned(
-                  left: 12,
-                  bottom: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(999)),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.open_in_new_rounded, size: 15, color: BK.ink),
-                      SizedBox(width: 5),
-                      Text('Buka di Maps', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.ink)),
-                    ]),
-                  ),
-                ),
-              ],
-            );
-          }),
+      child: SizedBox(
+        height: 168,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // GoogleMap penuh (BUKAN lite mode — lite kerap render "grid kosong"
+            // di Android). Non-interaktif via IgnorePointer; ketuk overlay untuk
+            // buka Maps eksternal. Konsisten dengan location picker admin.
+            IgnorePointer(
+              child: GoogleMap(
+                initialCameraPosition: CameraPosition(target: point, zoom: 16),
+                markers: {Marker(markerId: const MarkerId('tenant'), position: point)},
+                zoomControlsEnabled: false,
+                myLocationButtonEnabled: false,
+                mapToolbarEnabled: false,
+                compassEnabled: false,
+                scrollGesturesEnabled: false,
+                zoomGesturesEnabled: false,
+                rotateGesturesEnabled: false,
+                tiltGesturesEnabled: false,
+              ),
+            ),
+            Positioned.fill(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(onTap: onOpenMaps),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              bottom: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(999)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.open_in_new_rounded, size: 15, color: BK.ink),
+                  SizedBox(width: 5),
+                  Text('Buka di Maps', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                ]),
+              ),
+            ),
+          ],
         ),
       ),
     );
