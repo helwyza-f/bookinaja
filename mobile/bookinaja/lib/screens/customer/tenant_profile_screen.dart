@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../config.dart';
@@ -196,7 +195,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   controller: _scrollController,
                   slivers: [
                     SliverAppBar(
-                      expandedHeight: 360,
+                      expandedHeight: 312,
                       pinned: true,
                       backgroundColor: BK.ink,
                       foregroundColor: Colors.white,
@@ -262,7 +261,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                   Row(
                                     children: [
                                       if (p.businessCategory.isNotEmpty)
-                                        Pill.acc(p.businessCategory),
+                                        Pill.acc(_titleCase(p.businessCategory)),
                                       if (p.businessCategory.isNotEmpty)
                                         const SizedBox(width: 8),
                                       if (_openStatus(p) != null)
@@ -810,6 +809,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     if (n <= 0) return null;
     return '$n ${_unitNoun(p.businessCategory)}';
   }
+
+  /// Kapitalisasi tiap kata (mis. "cafe" → "Cafe", "sport center" → "Sport Center").
+  String _titleCase(String s) => s
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .map((w) => w[0].toUpperCase() + w.substring(1))
+      .join(' ');
 
   /// Istilah unit sesuai kategori bisnis (fallback "unit").
   String _unitNoun(String category) {
@@ -1456,52 +1462,52 @@ class _MapPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final point = LatLng(lat, lng);
+    // Preview peta = Google STATIC MAPS (gambar tunggal, bukan platform-view
+    // GoogleMap yang berat & bikin lag/"grid kosong"). Ringan, render instan,
+    // pakai key HTTP yang sama dgn Places/Geocoding. Ketuk → Maps eksternal.
+    final key = AppConfig.mapsApiKey;
+    final marker = Uri.encodeComponent('color:0xF04438|$lat,$lng');
+    final url = 'https://maps.googleapis.com/maps/api/staticmap'
+        '?center=$lat,$lng&zoom=16&size=640x256&scale=2&markers=$marker&key=$key';
     return ClipRRect(
       borderRadius: BorderRadius.circular(BK.radius),
-      child: SizedBox(
-        height: 168,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // GoogleMap penuh (BUKAN lite mode — lite kerap render "grid kosong"
-            // di Android). Non-interaktif via IgnorePointer; ketuk overlay untuk
-            // buka Maps eksternal. Konsisten dengan location picker admin.
-            IgnorePointer(
-              child: GoogleMap(
-                initialCameraPosition: CameraPosition(target: point, zoom: 16),
-                markers: {Marker(markerId: const MarkerId('tenant'), position: point)},
-                zoomControlsEnabled: false,
-                myLocationButtonEnabled: false,
-                mapToolbarEnabled: false,
-                compassEnabled: false,
-                scrollGesturesEnabled: false,
-                zoomGesturesEnabled: false,
-                rotateGesturesEnabled: false,
-                tiltGesturesEnabled: false,
+      child: GestureDetector(
+        onTap: onOpenMaps,
+        child: SizedBox(
+          height: 168,
+          width: double.infinity,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                url,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                loadingBuilder: (ctx, child, prog) =>
+                    prog == null ? child : const ColoredBox(color: BK.card2),
+                // Gagal (mis. Maps Static API belum diaktifkan untuk key) →
+                // kartu netral tetap bisa "Buka di Maps".
+                errorBuilder: (_, _, _) => Container(
+                  color: BK.card2,
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.map_outlined, size: 30, color: BK.ink3),
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(onTap: onOpenMaps),
+              Positioned(
+                left: 12,
+                bottom: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(999)),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.open_in_new_rounded, size: 15, color: BK.ink),
+                    SizedBox(width: 5),
+                    Text('Buka di Maps', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                  ]),
+                ),
               ),
-            ),
-            Positioned(
-              left: 12,
-              bottom: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(999)),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.open_in_new_rounded, size: 15, color: BK.ink),
-                  SizedBox(width: 5),
-                  Text('Buka di Maps', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.ink)),
-                ]),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
