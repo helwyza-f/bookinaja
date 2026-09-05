@@ -35,6 +35,7 @@ class PosPaymentMethod {
 
 /// Percobaan pembayaran (transfer/QRIS manual) — bisa membawa bukti (proof_url).
 class PosPaymentAttempt {
+  final String id;
   final String methodLabel;
   final String verificationType;
   final int amount;
@@ -45,6 +46,7 @@ class PosPaymentAttempt {
   final DateTime? createdAt;
 
   const PosPaymentAttempt({
+    this.id = '',
     required this.methodLabel,
     this.verificationType = '',
     this.amount = 0,
@@ -56,10 +58,16 @@ class PosPaymentAttempt {
   });
 
   bool get hasProof => proofUrl.trim().isNotEmpty;
+  // Menunggu keputusan admin (bisa diverifikasi / ditolak).
+  bool get isPending {
+    final s = status.toLowerCase();
+    return s == 'submitted' || s == 'awaiting_verification';
+  }
 
   factory PosPaymentAttempt.fromJson(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     return PosPaymentAttempt(
+      id: '${j['id'] ?? ''}',
       methodLabel: '${j['method_label'] ?? j['method_code'] ?? 'Pembayaran'}',
       verificationType: '${j['verification_type'] ?? ''}',
       amount: money(j['amount']),

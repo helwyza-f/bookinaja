@@ -51,6 +51,18 @@ class PosRepository {
         .toList();
   }
 
+  /// Verifikasi (approve) pembayaran manual customer (transfer/QRIS statis).
+  /// Menandai attempt terverifikasi → order lunas sesuai nominal.
+  Future<void> verifyPaymentAttempt(String attemptId, {String note = ''}) async {
+    await _api.post('/sales-orders/payment-attempts/$attemptId/verify', body: {'notes': note});
+  }
+
+  /// Tolak pembayaran manual customer (bukti tak valid). Customer bisa mengajukan
+  /// ulang atau bayar di kasir.
+  Future<void> rejectPaymentAttempt(String attemptId, {String note = ''}) async {
+    await _api.post('/sales-orders/payment-attempts/$attemptId/reject', body: {'notes': note});
+  }
+
   /// Ambil order lengkap (termasuk payment_methods & grand_total dari server).
   Future<PosOrder> getOrder(String orderId) async {
     final res = await _api.get('/sales-orders/$orderId');

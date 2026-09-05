@@ -78,6 +78,11 @@ class PaymentMethodOption {
   final String verificationType; // manual | auto
   final bool isActive;
   final String instructions;
+  // Detail dari metadata metode (untuk ditampilkan ke customer saat bayar):
+  final String qrImageUrl; // QRIS statis — gambar QR untuk di-scan
+  final String bankName;
+  final String accountNumber;
+  final String accountName;
 
   const PaymentMethodOption({
     required this.code,
@@ -86,20 +91,36 @@ class PaymentMethodOption {
     required this.verificationType,
     required this.isActive,
     this.instructions = '',
+    this.qrImageUrl = '',
+    this.bankName = '',
+    this.accountNumber = '',
+    this.accountName = '',
   });
 
   bool get isManual => verificationType == 'manual';
   // "cash" dilayani lewat settle-cash / record-deposit khusus, bukan attempt manual.
   bool get isCash => code == 'cash' || category == 'cash';
+  bool get isQris => category.contains('qris') || code.contains('qris');
+  // Detail rekening transfer untuk ditampilkan (kosong bila tak ada).
+  String get bankDetail =>
+      [bankName, accountNumber, accountName].where((e) => e.trim().isNotEmpty).join(' · ');
 
-  factory PaymentMethodOption.fromJson(Map<String, dynamic> j) => PaymentMethodOption(
-        code: '${j['code'] ?? ''}'.toLowerCase(),
-        displayName: '${j['display_name'] ?? j['code'] ?? 'Metode'}',
-        category: '${j['category'] ?? ''}'.toLowerCase(),
-        verificationType: '${j['verification_type'] ?? ''}'.toLowerCase(),
-        isActive: j['is_active'] != false,
-        instructions: '${j['instructions'] ?? ''}',
-      );
+  factory PaymentMethodOption.fromJson(Map<String, dynamic> j) {
+    final meta = j['metadata'];
+    final m = meta is Map ? Map<String, dynamic>.from(meta) : const <String, dynamic>{};
+    return PaymentMethodOption(
+      code: '${j['code'] ?? ''}'.toLowerCase(),
+      displayName: '${j['display_name'] ?? j['code'] ?? 'Metode'}',
+      category: '${j['category'] ?? ''}'.toLowerCase(),
+      verificationType: '${j['verification_type'] ?? ''}'.toLowerCase(),
+      isActive: j['is_active'] != false,
+      instructions: '${j['instructions'] ?? ''}',
+      qrImageUrl: '${m['qr_image_url'] ?? ''}',
+      bankName: '${m['bank_name'] ?? ''}',
+      accountNumber: '${m['account_number'] ?? ''}',
+      accountName: '${m['account_name'] ?? ''}',
+    );
+  }
 }
 
 /// Item pesanan F&B / add-on yang sudah dibeli.

@@ -185,6 +185,28 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Verifikasi pembayaran manual customer (transfer/QRIS statis) pada order.
+  Future<void> verifyPaymentAttempt(String attemptId, {String note = ''}) =>
+      _repo.verifyPaymentAttempt(attemptId, note: note);
+
+  /// Tolak pembayaran manual customer.
+  Future<void> rejectPaymentAttempt(String attemptId, {String note = ''}) =>
+      _repo.rejectPaymentAttempt(attemptId, note: note);
+
+  /// Pastikan daftar metode bayar tenant termuat sebelum membuka sheet
+  /// pembayaran. Dipakai saat sheet dibuka dari layar yang tak menjalankan
+  /// [load] (mis. Detail Transaksi dibuka langsung dari Aktivitas/notifikasi) —
+  /// tanpa ini metode manual (QRIS/transfer) tak muncul, hanya Tunai default.
+  Future<void> ensurePaymentMethods() async {
+    if (paymentMethods.isNotEmpty) return;
+    try {
+      paymentMethods = await _repo.listPaymentMethods();
+      notifyListeners();
+    } catch (_) {
+      /* biarkan kosong → sheet tetap sedia Tunai */
+    }
+  }
+
   /// Lunasi tunai: buat order lalu langsung settle dalam satu aksi, sehingga
   /// tidak ada order menggantung bila kasir mengubah keranjang atau membatalkan.
   /// [cashReceived] hanya untuk hitung kembalian di struk (opsional).

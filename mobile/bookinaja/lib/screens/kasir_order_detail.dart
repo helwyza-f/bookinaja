@@ -39,6 +39,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   PosOrder? _order;
   Object? _error;
   bool _loading = true;
+  bool _verifyBusy = false;
   bool _acting = false;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
 
@@ -525,6 +526,11 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Future<void> _payAndClose(PosOrder order) async {
     final ctrl = context.read<PosController>();
+    // Detail Transaksi bisa dibuka tanpa melewati layar kasir (mis. dari
+    // Aktivitas) → metode bayar mungkin belum termuat. Muat dulu agar metode
+    // manual (QRIS/transfer) ikut tampil, bukan hanya Tunai.
+    await ctrl.ensurePaymentMethods();
+    if (!mounted) return;
     // Pakai sheet pembayaran yang sama dengan kasir (metode terfilter + uang
     // diterima + unggah bukti). orderId diisi → settle order yang sudah ada.
     final billed = order.balanceDue > 0 ? order.balanceDue : order.grandTotal;
@@ -668,9 +674,79 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             const SizedBox(height: 8),
             Text('Catatan: ${a.payerNote}', style: const TextStyle(fontSize: 12, color: BK.ink2)),
           ],
+          // CTA verifikasi — muncul untuk attempt yang masih menunggu keputusan.
+          if (a.isPending && a.id.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.crit,
+                    side: const BorderSide(color: BK.crit),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                  onPressed: _verifyBusy ? null : () => _decidePayment(a, approve: false),
+                  icon: const Icon(Icons.close_rounded, size: 17),
+                  label: const Text('Tolak', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BK.live,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                  onPressed: _verifyBusy ? null : () => _decidePayment(a, approve: true),
+                  icon: const Icon(Icons.verified_rounded, size: 18),
+                  label: const Text('Terima pembayaran', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ]),
+          ],
         ],
       ),
     );
+  }
+
+  /// Verifikasi (approve) atau tolak (reject) pembayaran manual customer.
+  Future<void> _decidePayment(PosPaymentAttempt a, {required bool approve}) async {
+    if (_verifyBusy) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(approve ? 'Terima pembayaran?' : 'Tolak pembayaran?'),
+        content: Text(approve
+            ? 'Bukti dianggap valid. Order akan ditandai lunas sesuai nominal Rp${rupiah(a.amount)}.'
+            : 'Bukti dianggap tidak valid. Customer bisa mengajukan ulang atau bayar di kasir.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: approve ? BK.live : BK.crit),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(approve ? 'Ya, terima' : 'Ya, tolak'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _verifyBusy = true);
+    try {
+      final ctrl = context.read<PosController>();
+      if (approve) {
+        await ctrl.verifyPaymentAttempt(a.id);
+      } else {
+        await ctrl.rejectPaymentAttempt(a.id);
+      }
+      if (!mounted) return;
+      BkToast.success(context, approve ? 'Pembayaran diverifikasi' : 'Pembayaran ditolak');
+      await _silentReload();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal memproses', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _verifyBusy = false);
+    }
   }
 
   Pill _statusPill(String status) {

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../payment_webview_screen.dart';
 import '../../theme.dart';
+import '../../ui/bk_image.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
 import '../../ui/toast.dart';
@@ -670,6 +672,13 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     return true;
   }
 
+  Future<void> _copyBankDetail(PaymentMethodOption m) async {
+    final text = m.accountNumber.isNotEmpty ? m.accountNumber : m.bankDetail;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    BkToast.success(context, 'Nomor rekening disalin');
+  }
+
   @override
   Widget build(BuildContext context) {
     final needsProof = _method != null && _needsProof(_method!);
@@ -693,6 +702,59 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
               child: Text(_method!.instructions, style: const TextStyle(fontSize: 12, height: 1.4, color: BK.accent)),
+            ),
+          ],
+          // QRIS statis: tampilkan gambar QR tenant agar customer bisa scan.
+          if (_method != null && _method!.isQris && _method!.qrImageUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Scan QRIS ini', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink2)),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: BkImage(
+                    _method!.qrImageUrl,
+                    cdnWidth: 520,
+                    width: 240,
+                    height: 240,
+                    fit: BoxFit.contain,
+                    error: Container(
+                      width: 240, height: 240, color: BK.card2,
+                      child: const Icon(Icons.qr_code_2_rounded, size: 40, color: BK.ink3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text('Setelah bayar, unggah bukti di bawah.', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+              ]),
+            ),
+          ],
+          // Transfer bank: tampilkan detail rekening (bisa disalin).
+          if (_method != null && !_method!.isQris && _method!.bankDetail.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: () => _copyBankDetail(_method!),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+                child: Row(children: [
+                  const Icon(Icons.account_balance_rounded, size: 18, color: BK.ink2),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (_method!.bankName.isNotEmpty)
+                        Text(_method!.bankName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                      if (_method!.accountNumber.isNotEmpty)
+                        Text(_method!.accountNumber, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.ink, letterSpacing: 0.5)),
+                      if (_method!.accountName.isNotEmpty)
+                        Text('a.n. ${_method!.accountName}', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                    ]),
+                  ),
+                  const Icon(Icons.copy_rounded, size: 16, color: BK.ink3),
+                ]),
+              ),
             ),
           ],
           if (needsProof) ...[
