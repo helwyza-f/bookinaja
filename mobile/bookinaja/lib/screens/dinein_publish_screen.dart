@@ -30,6 +30,11 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   bool _ready = false;
   List<String> _blocking = const [];
   List<String> _warnings = const [];
+  // Etalase katalog (is_published): halaman publik `slug.bookinaja.com` yang
+  // memuat katalog menu, TANPA menerima order online. Kanal berbeda dari
+  // "Terima pesanan customer" (fnb_published) yang mengaktifkan self-order.
+  bool _etalasePublished = false;
+  bool _etalaseBusy = false;
 
   @override
   void initState() {
@@ -38,20 +43,53 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   }
 
   Future<void> _load() async {
+    final repo = context.read<SettingsRepository>();
     try {
-      final r = await context.read<SettingsRepository>().dineInReadiness();
+      final r = await repo.dineInReadiness();
+      // Status etalase (is_published) diambil dari ringkasan onboarding.
+      bool etalase = false;
+      try {
+        final o = await repo.getOnboardingProgress();
+        etalase = o['is_published'] == true;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _published = r['published'] == true;
         _ready = r['ready'] == true;
         _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
         _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
+        _etalasePublished = etalase;
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
       BkToast.error(context, 'Gagal memuat status', subtitle: '$e');
+    }
+  }
+
+  Future<void> _toggleEtalase(bool value) async {
+    if (_etalaseBusy) return;
+    setState(() => _etalaseBusy = true);
+    final repo = context.read<SettingsRepository>();
+    try {
+      if (value) {
+        await repo.publishTenant();
+      } else {
+        await repo.unpublishTenant();
+      }
+      await _load();
+      if (!mounted) return;
+      BkToast.success(
+        context,
+        value ? 'Halaman katalog tayang' : 'Halaman katalog disembunyikan',
+      );
+    } on ApiException catch (e) {
+      if (mounted) BkToast.error(context, 'Belum bisa ditayangkan', subtitle: e.message);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _etalaseBusy = false);
     }
   }
 
@@ -113,6 +151,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
               children: [
                 _intro(),
                 const SizedBox(height: 16),
+                _etalaseCard(),
+                const SizedBox(height: 14),
                 _switchCard(),
                 if (!_published && !_ready && _blocking.isNotEmpty) ...[
                   const SizedBox(height: 14),
@@ -155,6 +195,44 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           ),
         ]),
       );
+
+  // Kartu etalase katalog (is_published) — halaman publik berisi katalog menu
+  // tanpa order online. Langkah dasar sebelum menerima self-order. Saat "Terima
+  // pesanan customer" aktif, halaman otomatis tayang juga.
+  Widget _etalaseCard() {
+    final effectiveOn = _etalasePublished || _published;
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: effectiveOn ? BK.accent.withValues(alpha: 0.5) : BK.line),
+      ),
+      child: SwitchListTile(
+        value: effectiveOn,
+        // Bila order aktif, halaman sudah pasti tayang → kunci switch ini.
+        onChanged: (_etalaseBusy || _published) ? null : (v) => _toggleEtalase(v),
+        activeThumbColor: BK.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: const Text(
+          'Tayangkan halaman katalog',
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _etalaseBusy
+                ? 'Menyimpan…'
+                : _published
+                    ? 'Sudah tayang otomatis karena kamu menerima pesanan customer.'
+                    : effectiveOn
+                        ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat menu (belum bisa pesan online).'
+                        : 'Tampilkan katalog menu di halaman publik (slug.bookinaja.com), tanpa order online.',
+            style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _switchCard() {
     final canEnable = _published || _ready;

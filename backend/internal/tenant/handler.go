@@ -836,10 +836,6 @@ func (h *Handler) PublishTenant(c *gin.Context) {
 		return
 	}
 	if err := h.service.SetTenantPublished(c.Request.Context(), tID, true); err != nil {
-		if errors.Is(err, errPosOnlyNoPublish) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "pos_only_no_publish"})
-			return
-		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menerbitkan bisnis"})
 		return
 	}

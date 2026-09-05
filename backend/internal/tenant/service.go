@@ -3099,9 +3099,13 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	}, nil
 }
 
-// TenantPublishReadiness menilai apakah tenant boleh diterbitkan: semua langkah
-// WAJIB (identitas+kontak, resource+harga, metode bayar siap) terpenuhi.
-// Mengembalikan daftar id langkah yang masih memblokir untuk pesan ke owner.
+// TenantPublishReadiness menilai apakah tenant boleh menayangkan halaman
+// publiknya (is_published). Untuk mode booking, halaman = etalase booking dan
+// butuh identitas+kontak, resource+harga, serta metode bayar online siap. Untuk
+// mode kasir-saja (pos_only), halaman = ETALASE KATALOG (menu) tanpa transaksi
+// online: butuh identitas halaman + minimal 1 menu, TAPI tak butuh gerbang
+// pembayaran (order online diatur terpisah lewat fnb_published "Makan di
+// tempat"). Mengembalikan daftar id langkah yang masih memblokir untuk owner.
 func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID) (bool, []string, error) {
 	snapshot, err := s.repo.GetTenantOnboardingSnapshot(ctx, tenantID)
 	if err != nil || snapshot == nil {
@@ -3109,28 +3113,30 @@ func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	}
 	mode := s.tenantAppMode(ctx, tenantID)
 	var blocking []string
-	if identityRequired(mode) {
-		if !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
-			blocking = append(blocking, "identity")
-		}
-		if !snapshot.HasCategory {
-			blocking = append(blocking, "category")
-		}
-		if !snapshot.HasLocation {
-			blocking = append(blocking, "location")
-		}
-		if !snapshot.HasVisualIdentity {
-			blocking = append(blocking, "visual")
-		}
+	// Identitas halaman publik diperlukan untuk semua mode yang menayangkan
+	// halaman — booking maupun etalase katalog kasir. Halaman publik butuh nama,
+	// kontak, kategori, lokasi, dan visual agar tak tampil kosong ke customer.
+	if !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
+		blocking = append(blocking, "identity")
+	}
+	if !snapshot.HasCategory {
+		blocking = append(blocking, "category")
+	}
+	if !snapshot.HasLocation {
+		blocking = append(blocking, "location")
+	}
+	if !snapshot.HasVisualIdentity {
+		blocking = append(blocking, "visual")
 	}
 	// Kesiapan katalog tergantung Mode Aplikasi: pos_only butuh produk kasir,
 	// selain itu butuh resource booking + paket harga. Lihat [catalogReady].
 	if !catalogReady(mode, snapshot) {
 		blocking = append(blocking, catalogBlockingID(mode))
 	}
-	// Sejalan dgn wizard: butuh jalur online usable (transfer/QRIS/gateway), cash
-	// tak cukup. Lihat [paymentReadyForPublish].
-	if !s.paymentReadyForPublish(ctx, tenantID) {
+	// Gerbang pembayaran online hanya untuk mode yang bertransaksi online
+	// (booking). Etalase katalog kasir tak menerima order online dari halaman ini
+	// → tak butuh jalur bayar. Lihat [paymentReadyForPublish].
+	if NormalizeAppMode(mode) != AppModePosOnly && !s.paymentReadyForPublish(ctx, tenantID) {
 		blocking = append(blocking, "payments")
 	}
 	return len(blocking) == 0, blocking, nil
@@ -3189,19 +3195,11 @@ func catalogBlockingID(mode string) string {
 	return "resources"
 }
 
-// SetTenantPublished mengubah status terbit tenant (dipakai handler
-// publish/unpublish). Verifikasi kesiapan dilakukan di handler untuk publish.
-// errPosOnlyNoPublish ditandai saat pos_only mencoba is_published. pos_only tak
-// punya halaman booking publik; visibilitasnya diatur fnb_published (Makan di
-// tempat). Handler memetakannya ke 400.
-var errPosOnlyNoPublish = errors.New("mode kasir-saja tidak menerbitkan halaman booking; pakai \"Terima pesanan dari customer\"")
-
+// SetTenantPublished mengubah status terbit halaman publik tenant (dipakai
+// handler publish/unpublish). Verifikasi kesiapan dilakukan di handler untuk
+// publish. Berlaku untuk semua mode: booking → etalase booking, pos_only →
+// etalase katalog (menu). Menonaktifkan selalu boleh.
 func (s *Service) SetTenantPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {
-	// Menerbitkan (is_published) hanya untuk tenant yang bisa dibooking. pos_only
-	// dikendalikan fnb_published, bukan is_published. Menonaktifkan selalu boleh.
-	if published && s.tenantAppMode(ctx, tenantID) == AppModePosOnly {
-		return errPosOnlyNoPublish
-	}
 	return s.repo.SetTenantPublished(ctx, tenantID, published)
 }
 

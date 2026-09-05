@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../../config.dart';
 import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
@@ -60,8 +61,11 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   });
 
   /// Bagikan tenant: salin tautan publik ke clipboard (tanpa plugin share).
+  /// Pola URL = subdomain tenant (`slug.bookinaja.com`) — sama dengan landing
+  /// yang di-resolve proxy. Apex path (`bookinaja.com/slug`) TIDAK di-route ke
+  /// halaman tenant, jadi jangan dipakai.
   Future<void> _shareTenant(TenantProfile p) async {
-    final link = 'https://bookinaja.com/${p.slug}';
+    final link = 'https://${p.slug}.${AppConfig.linkHost}';
     await Clipboard.setData(ClipboardData(text: link));
     if (mounted) {
       BkToast.success(context, 'Tautan disalin', subtitle: link);

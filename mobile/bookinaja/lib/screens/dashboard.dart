@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/sample_data.dart';
 import '../realtime/realtime_bus.dart';
@@ -211,6 +212,12 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
   OnboardingProgress? _p;
   bool _fnbLoaded = false;
   bool _fnbPublished = false;
+  // Ajakan "Kasir siap. Terima order?" bisa ditutup owner yang sengaja kasir-
+  // only. Disimpan per-workspace (SharedPreferences) agar tak muncul lagi.
+  bool _kasirNudgeDismissed = false;
+  String? _wsSlug;
+
+  static String _nudgeKey(String slug) => 'kasir_nudge_dismissed_$slug';
 
   @override
   void initState() {
@@ -222,6 +229,17 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     // Ambil dependency dari context DULU (sebelum await) agar aman lintas async.
     final repo = context.read<SettingsRepository>();
     final kasir = context.read<AuthController>().kasirEnabled;
+    _wsSlug = context.read<AuthController>().workspace?.slug;
+    // Status "tutup ajakan" per-workspace — best-effort dari prefs.
+    if (_wsSlug != null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (mounted) {
+          setState(() => _kasirNudgeDismissed =
+              prefs.getBool(_nudgeKey(_wsSlug!)) ?? false);
+        }
+      } catch (_) {}
+    }
     try {
       final res = await repo.getOnboardingProgress();
       if (mounted) setState(() => _p = OnboardingProgress.fromJson(res));
@@ -241,6 +259,16 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     }
   }
 
+  Future<void> _dismissKasirNudge() async {
+    setState(() => _kasirNudgeDismissed = true);
+    final slug = _wsSlug;
+    if (slug == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_nudgeKey(slug), true);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _p;
@@ -257,7 +285,11 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     final posOnly = !context.watch<AuthController>().bookingEnabled;
     final kasirSetupDone = posOnly && total > 0 && done >= total;
     if (posOnly) {
-      if (kasirSetupDone && (_fnbPublished || !_fnbLoaded)) return const SizedBox.shrink();
+      // Sembunyi bila: sudah tayang "Makan di tempat", status fnb belum termuat
+      // (hindari kedip), ATAU owner sengaja menutup ajakan (kasir-only).
+      if (kasirSetupDone && (_fnbPublished || !_fnbLoaded || _kasirNudgeDismissed)) {
+        return const SizedBox.shrink();
+      }
     } else {
       // Mode booking: sembunyi setelah bisnis diterbitkan.
       if (p.isPublished) return const SizedBox.shrink();
@@ -288,6 +320,15 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
                 ]),
               ),
               const Icon(Icons.arrow_forward_ios, size: 16, color: BK.ink3),
+              // Tutup ajakan (owner sengaja kasir-only) — tak muncul lagi.
+              GestureDetector(
+                onTap: _dismissKasirNudge,
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 8),
+                  child: Icon(Icons.close, size: 18, color: BK.ink3),
+                ),
+              ),
             ]),
           ),
         ),

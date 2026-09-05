@@ -100,13 +100,16 @@ export default function TenantPublicLanding() {
     return <NotFoundUI />;
   }
 
-  // Gate landing terpadu: tayang bila LIVE di salah satu kanal — booking
-  // (is_published) atau F&B "Makan di tempat" (fnb_published). pos_only tak punya
-  // booking → hanya fnb_published. Tenant yang belum tayang di kanal apa pun
-  // diblok (bukan placeholder) agar tak ter-indeks; owner preview (?preview=1)
-  // tetap bisa melihat. Lihat landing-menu-section-spec §6.
-  const bookingLive = appMode !== "pos_only" && resolvedProfile.is_published === true;
-  const landingLive = bookingLive || fnbPublished;
+  // Gate landing terpadu: tayang bila LIVE di salah satu kanal —
+  //   • is_published → halaman publik tenant. Untuk booking = etalase booking,
+  //     untuk pos_only = ETALASE KATALOG (menu) tanpa order online.
+  //   • fnb_published → "Makan di tempat" (self-order QR/app). Ini juga
+  //     otomatis menayangkan halaman + mengaktifkan order di landing.
+  // Tenant yang belum tayang di kanal apa pun diblok (bukan placeholder) agar
+  // tak ter-indeks; owner preview (?preview=1) tetap bisa melihat. Lihat
+  // landing-menu-section-spec §6.
+  const isPublished = resolvedProfile.is_published === true;
+  const landingLive = isPublished || fnbPublished;
   if (!landingLive && !editorPreview) {
     return <NotPublishedUI />;
   }
