@@ -6,10 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../config.dart';
 import '../../models/discovery.dart';
+import '../../models/fnb_item.dart';
 import '../../repositories/discovery_repository.dart';
+import '../../repositories/dinein_repository.dart';
 import '../../theme.dart';
 import '../../utils/cdn_image.dart';
 import '../../ui/bk_image.dart';
@@ -42,12 +45,79 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   final GlobalKey _galleryKey = GlobalKey();
   final GlobalKey _catalogKey = GlobalKey();
   final GlobalKey _locationKey = GlobalKey();
+  final GlobalKey _menuKey = GlobalKey();
   String? _lightboxImage;
+
+  // Lokasi device → jarak "dari kamu" (Haversine), best-effort.
+  Position? _pos;
+  bool _locating = false;
+
+  // Preview menu F&B (fetch terpisah dari profil, selalu fresh). Ditampilkan
+  // inline untuk tenant Makan/Hybrid; read-only bila belum menerima pesanan.
+  List<FnbItem>? _menu;
+  bool _menuRequested = false;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<DiscoveryRepository>().tenantProfile(widget.slug);
+    _ensurePosition();
+  }
+
+  Future<void> _ensurePosition() async {
+    if (_pos != null || _locating) return;
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) return; // tak memaksa izin
+      if (perm == LocationPermission.deniedForever) return;
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      if (mounted) setState(() => _locating = true);
+      final p = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)),
+          );
+      if (mounted) setState(() => _pos = p);
+    } catch (_) {
+    } finally {
+      if (mounted && _locating) setState(() => _locating = false);
+    }
+  }
+
+  double? _distanceKm(double? lat, double? lng) {
+    final pos = _pos;
+    if (pos == null || lat == null || lng == null) return null;
+    const r = 6371.0;
+    double rad(double d) => d * math.pi / 180.0;
+    final dLat = rad(lat - pos.latitude);
+    final dLng = rad(lng - pos.longitude);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(rad(pos.latitude)) * math.cos(rad(lat)) * math.sin(dLng / 2) * math.sin(dLng / 2);
+    return r * 2 * math.asin(math.min(1.0, math.sqrt(a)));
+  }
+
+  /// Label jarak ringkas: "1,2 km" / "850 m" / "12 km". Null bila tak diketahui.
+  String? _distanceLabel(TenantProfile p) {
+    final km = _distanceKm(p.latitude, p.longitude);
+    if (km == null) return null;
+    if (km < 1) return '${(km * 1000).round()} m';
+    if (km < 10) return '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+    return '${km.round()} km';
+  }
+
+  /// Fetch preview menu sekali, setelah profil (butuh tenantId) termuat. Hanya
+  /// untuk tenant F&B (pos_only / booking_pos).
+  void _maybeLoadMenu(TenantProfile p) {
+    if (_menuRequested) return;
+    if (p.appMode == 'booking_only') return; // bukan F&B
+    _menuRequested = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final items = await context.read<DineInRepository>().menu(p.id);
+        if (mounted) setState(() => _menu = items.where((m) => m.isAvailable).toList());
+      } catch (_) {
+        if (mounted) setState(() => _menu = const []);
+      }
+    });
   }
 
   @override
@@ -112,6 +182,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           }
 
           final p = snap.data!;
+          _maybeLoadMenu(p);
           final metrics = _tenantMetrics(p);
           final featured = _featuredResources(p);
           final remaining = _remainingResources(p, featured);
@@ -217,7 +288,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                   Text(
                                     p.tagline.isNotEmpty
                                         ? p.tagline
-                                        : 'Pilih resource yang pas.',
+                                        : _defaultTagline(p),
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -231,13 +302,14 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                     spacing: 8,
                                     runSpacing: 8,
                                     children: [
+                                      // Jarak "dari kamu" — diutamakan & disorot.
+                                      if (_distanceLabel(p) != null)
+                                        _heroChip('📍 ${_distanceLabel(p)} dari kamu', highlight: true),
                                       if (metrics.openText.isNotEmpty)
                                         _heroChip(metrics.openText),
-                                      if (metrics.addressShort.isNotEmpty)
-                                        _heroChip(metrics.addressShort),
-                                      _heroChip(
-                                        '${metrics.resourceCount} unit',
-                                      ),
+                                      // Hitungan sadar-mode: menu untuk F&B, unit untuk booking.
+                                      if (_countChipLabel(p) != null)
+                                        _heroChip(_countChipLabel(p)!),
                                     ],
                                   ),
                                 ],
@@ -253,9 +325,18 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (p.offersDinein) ...[
-                              const SizedBox(height: 16),
-                              _makanCta(p),
+                            // Bagian F&B (Makan/Hybrid): ajakan/notice + preview
+                            // menu inline. offersDinein=true → bisa pesan; etalase
+                            // (fnb OFF) → katalog read-only + notice jujur.
+                            if (p.appMode != 'booking_only') ...[
+                              if (p.offersDinein) ...[
+                                const SizedBox(height: 16),
+                                _makanCta(p),
+                              ] else if ((_menu?.isNotEmpty ?? false)) ...[
+                                const SizedBox(height: 16),
+                                _catalogNotice(),
+                              ],
+                              ..._menuSectionWidgets(p),
                             ],
                             if (p.aboutUs.isNotEmpty) ...[
                               const SizedBox(height: 16),
@@ -539,6 +620,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     required GlobalKey key,
     required String title,
     required Widget child,
+    Widget? trailing,
   }) {
     return SizedBox(
       key: key,
@@ -546,14 +628,21 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-              color: BK.ink3,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                    color: BK.ink3,
+                  ),
+                ),
+              ),
+              ?trailing,
+            ],
           ),
           const SizedBox(height: 8),
           child,
@@ -562,22 +651,174 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     );
   }
 
-  Widget _heroChip(String text) => Container(
+  /// Notice etalase (katalog-saja): tenant belum menerima pesanan online.
+  Widget _catalogNotice() => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: BK.pendSoft,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: BK.pend.withValues(alpha: 0.30)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+          Icon(Icons.info_outline_rounded, size: 16, color: BK.pend),
+          SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              'Belum menerima pesanan online. Kamu bisa lihat menu di sini; untuk pesan, datang langsung ke tempat.',
+              style: TextStyle(fontSize: 11.5, height: 1.45, color: BK.ink2),
+            ),
+          ),
+        ]),
+      );
+
+  /// Preview menu inline (F&B). orderable → tombol Tambah + "Lihat semua" masuk
+  /// ke self-order; read-only (etalase) → tampil harga saja tanpa jalur order.
+  List<Widget> _menuSectionWidgets(TenantProfile p) {
+    final menu = _menu;
+    if (menu == null || menu.isEmpty) return const [];
+    final orderable = p.offersDinein;
+    final preview = menu.take(orderable ? 4 : 6).toList();
+    return [
+      const SizedBox(height: 16),
+      _section(
+        key: _menuKey,
+        title: 'Menu',
+        trailing: orderable
+            ? GestureDetector(
+                onTap: () => _openMenu(p),
+                child: Text('Lihat semua (${menu.length})',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.makan)),
+              )
+            : Text('${menu.length} item',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
+        child: Column(children: [
+          for (var i = 0; i < preview.length; i++) ...[
+            if (i > 0) const SizedBox(height: 9),
+            _menuRow(p, preview[i], orderable),
+          ],
+        ]),
+      ),
+    ];
+  }
+
+  void _openMenu(TenantProfile p) => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => DineInMenuScreen.forTenant(tenantId: p.id, tenantName: p.name),
+        ),
+      );
+
+  Widget _menuRow(TenantProfile p, FnbItem item, bool orderable) {
+    final row = Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: BK.line),
+      ),
+      child: Row(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(11),
+          child: (item.imageUrl != null && item.imageUrl!.isNotEmpty)
+              ? BkImage(item.imageUrl!, cdnWidth: 140, width: 52, height: 52, fit: BoxFit.cover,
+                  error: _menuThumbFallback(item))
+              : _menuThumbFallback(item),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+            if (item.description.isNotEmpty) ...[
+              const SizedBox(height: 1),
+              Text(item.description, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10.5, color: BK.ink3)),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 8),
+        if (orderable)
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp${rupiah(item.price)}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.makan)),
+            const SizedBox(height: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: BK.makan, borderRadius: BorderRadius.circular(999)),
+              child: const Text('+ Tambah',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+            ),
+          ])
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(999), border: Border.all(color: BK.line)),
+            child: Text('Rp${rupiah(item.price)}',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink3)),
+          ),
+      ]),
+    );
+    // Orderable → seluruh baris membuka self-order; read-only → tak tappable.
+    return orderable
+        ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _openMenu(p), child: row)
+        : row;
+  }
+
+  Widget _menuThumbFallback(FnbItem item) => Container(
+        width: 52,
+        height: 52,
+        color: BK.makanSoft,
+        alignment: Alignment.center,
+        child: Text(
+          (item.name.isNotEmpty ? item.name[0] : '?').toUpperCase(),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.makan),
+        ),
+      );
+
+  Widget _heroChip(String text, {bool highlight = false}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.10),
+      color: highlight ? Colors.white.withValues(alpha: 0.92) : Colors.white.withValues(alpha: 0.10),
       borderRadius: BorderRadius.circular(999),
       border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
     ),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w700,
-        color: Colors.white,
+        color: highlight ? BK.ink : Colors.white,
       ),
     ),
   );
+
+  /// Tagline default sadar-mode (dipakai bila tenant belum isi tagline).
+  String _defaultTagline(TenantProfile p) {
+    if (p.appMode == 'pos_only') return 'Lihat menu & pesan sendiri.';
+    if (p.appMode == 'booking_pos') return 'Booking unit atau pesan menu — semua di sini.';
+    return 'Pilih unit yang pas untukmu.';
+  }
+
+  /// Chip hitungan sadar-mode: "N menu" untuk F&B, "N {unit}" untuk booking.
+  String? _countChipLabel(TenantProfile p) {
+    if (p.appMode == 'pos_only') {
+      final n = _menu?.length;
+      return (n != null && n > 0) ? '$n menu' : null;
+    }
+    final n = p.resources.length;
+    if (n <= 0) return null;
+    return '$n ${_unitNoun(p.businessCategory)}';
+  }
+
+  /// Istilah unit sesuai kategori bisnis (fallback "unit").
+  String _unitNoun(String category) {
+    final c = category.toLowerCase();
+    if (c.contains('futsal') || c.contains('lapangan') || c.contains('sport') || c.contains('mini soccer')) return 'lapangan';
+    if (c.contains('badminton')) return 'lapangan';
+    if (c.contains('gaming') || c.contains('ps') || c.contains('playstation') || c.contains('console')) return 'unit main';
+    if (c.contains('studio') || c.contains('ruang') || c.contains('space') || c.contains('meeting')) return 'ruangan';
+    if (c.contains('salon') || c.contains('spa') || c.contains('barber')) return 'layanan';
+    return 'unit';
+  }
 
   Widget _galleryTile(String url) => ClipRRect(
     borderRadius: BorderRadius.circular(16),
@@ -714,15 +955,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                         color: BK.ink2,
                       ),
                     ),
-                    if (p.whatsappNumber.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        'Admin siap bantu cek slot dan detail booking.',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          height: 1.35,
-                          color: BK.ink3,
-                        ),
+                    if (_distanceLabel(p) != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(999)),
+                        child: Text('📍 ${_distanceLabel(p)} dari kamu',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.accent)),
                       ),
                     ],
                   ],
@@ -756,11 +995,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
                 onPressed: mapsUri == null ? null : () => _launchExternalUrl(mapsUri),
-                icon: const Icon(Icons.map_outlined, size: 18),
-                label: const Text(
-                  'Buka Maps',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
+                icon: const Icon(Icons.navigation_outlined, size: 18),
+                label: const Text('Rute', style: TextStyle(fontWeight: FontWeight.w800)),
               ),
             ),
             const SizedBox(width: 10),
@@ -774,12 +1010,24 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                     ? null
                     : () => _launchExternalUrl(whatsappUri),
                 icon: const Icon(Icons.chat_rounded, size: 18),
-                label: const Text(
-                  'WhatsApp Admin',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
+                label: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.w800)),
               ),
             ),
+            if (p.whatsappNumber.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.accent,
+                    side: const BorderSide(color: BK.accent),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  onPressed: () => _launchTelephone(p.whatsappNumber),
+                  icon: const Icon(Icons.call_rounded, size: 18),
+                  label: const Text('Telepon', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ],
           ],
         ),
       ],
@@ -1188,6 +1436,14 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     if (!ok && mounted) {
       BkToast.error(context, 'Gagal membuka tautan');
     }
+  }
+
+  /// Dial nomor (memakai nomor WhatsApp tenant sebagai nomor telepon).
+  Future<void> _launchTelephone(String number) async {
+    final digits = number.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (digits.isEmpty) return;
+    final ok = await launchUrl(Uri.parse('tel:$digits'), mode: LaunchMode.externalApplication);
+    if (!ok && mounted) BkToast.error(context, 'Tak bisa membuka telepon');
   }
 }
 

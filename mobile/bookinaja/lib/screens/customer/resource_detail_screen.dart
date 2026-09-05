@@ -370,8 +370,8 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                             ? _unsupportedBookingCard(detail)
                             : _availabilityPanel(detail),
                       ],
-                      const SizedBox(height: 20),
-                      _locationCard(),
+                      // Alamat & peta sengaja tak ditampilkan di detail unit —
+                      // lokasi cukup satu kali di profil tenant (hindari duplikasi).
                       const SizedBox(height: 120),
                     ],
                   ),
@@ -719,30 +719,6 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             ),
           ),
       ],
-    );
-  }
-
-  Widget _locationCard() {
-    return BKCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.place_outlined, size: 18, color: BK.ink3),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              widget.tenant.address.isNotEmpty
-                  ? widget.tenant.address
-                  : 'Alamat tenant belum diisi.',
-              style: const TextStyle(
-                fontSize: 13.5,
-                height: 1.5,
-                color: BK.ink2,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
