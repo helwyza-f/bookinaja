@@ -1887,6 +1887,10 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 				r.getPublicProfileCacheKey(slugKey),
 				r.getLandingCacheKey(slugKey),
 				r.getPublicDiscoverFeedCacheKey(),
+				// Directory /public/tenants dipakai discover app customer (filter
+				// offers_dinein). Tanpa bust ini, tenant tak muncul di Jelajah
+				// setelah "Terima pesanan" dinyalakan sampai TTL cache habis.
+				r.getPublicTenantsCacheKey(),
 			)
 		}
 	}
