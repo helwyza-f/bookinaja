@@ -25,11 +25,13 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
   Map<String, dynamic>? _profile;
   String _logoUrl = '';
   String _bannerUrl = '';
+  List<String> _gallery = [];
   bool _loading = true;
   bool _saving = false;
   bool _dirty = false;
   bool _uploadingLogo = false;
   bool _uploadingBanner = false;
+  bool _uploadingGallery = false;
   String? _error;
 
   @override
@@ -49,6 +51,9 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         _profile = p;
         _logoUrl = '${p['logo_url'] ?? ''}';
         _bannerUrl = '${p['banner_url'] ?? ''}';
+        _gallery = (p['gallery'] is List)
+            ? (p['gallery'] as List).map((e) => '$e').where((e) => e.isNotEmpty).toList()
+            : <String>[];
         _loading = false;
       });
     } catch (e) {
@@ -119,6 +124,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
     setState(() => _saving = true);
     profile['logo_url'] = _logoUrl;
     profile['banner_url'] = _bannerUrl;
+    profile['gallery'] = _gallery;
     try {
       await context.read<SettingsRepository>().saveProfile(profile);
       if (!mounted) return;
@@ -180,6 +186,9 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
                     const SizedBox(height: 18),
                     _group('LOGO · LAMBANG KECIL DI HEADER'),
                     _logoPicker(),
+                    const SizedBox(height: 18),
+                    _group('GALERI · FOTO SUASANA (SECTION BAWAH)'),
+                    _galleryEditor(),
                   ],
                 ),
       bottomNavigationBar: _loading || _error != null
@@ -188,7 +197,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
               minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
-                onPressed: (_saving || _uploadingLogo || _uploadingBanner) ? null : _save,
+                onPressed: (_saving || _uploadingLogo || _uploadingBanner || _uploadingGallery) ? null : _save,
                 child: Text(_saving ? 'Menyimpan…' : 'Simpan', style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ),
@@ -352,6 +361,109 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
       }
       _dirty = true;
     });
+  }
+
+  Future<void> _addGalleryImage() async {
+    final repo = context.read<SettingsRepository>();
+    final source = await _sourceSheet();
+    if (source == null) return;
+    try {
+      final x = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: 1400);
+      if (x == null) return;
+      setState(() => _uploadingGallery = true);
+      final url = await repo.uploadImage(x.path);
+      if (!mounted) return;
+      setState(() {
+        _gallery = [..._gallery, url];
+        _uploadingGallery = false;
+        _dirty = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingGallery = false);
+      BkToast.error(context, 'Gagal mengunggah gambar', subtitle: '$e');
+    }
+  }
+
+  void _removeGalleryAt(int i) {
+    setState(() {
+      _gallery = [..._gallery]..removeAt(i);
+      _dirty = true;
+    });
+  }
+
+  /// Grid galeri: thumbnail (dengan tombol hapus) + kotak "tambah".
+  Widget _galleryEditor() {
+    const tile = 84.0;
+    Widget addTile = GestureDetector(
+      onTap: _uploadingGallery ? null : _addGalleryImage,
+      child: Container(
+        width: tile,
+        height: tile,
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: BK.line, style: BorderStyle.solid),
+        ),
+        child: _uploadingGallery
+            ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)))
+            : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.add_photo_alternate_outlined, color: BK.ink3, size: 24),
+                SizedBox(height: 3),
+                Text('Tambah', style: TextStyle(fontSize: 10.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+              ]),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (var i = 0; i < _gallery.length; i++)
+              SizedBox(
+                width: tile,
+                height: tile,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.network(
+                        _gallery[i],
+                        width: tile,
+                        height: tile,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: tile, height: tile, color: BK.card2,
+                          child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 22),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: -6,
+                      right: -6,
+                      child: GestureDetector(
+                        onTap: () => _removeGalleryAt(i),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(color: BK.crit, shape: BoxShape.circle, border: Border.all(color: BK.bg, width: 2)),
+                          child: const Icon(Icons.close_rounded, color: Colors.white, size: 13),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            addTile,
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Text('Foto suasana tempat/produk. Tampil di section "Galeri" di landing. Opsional.',
+            style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+      ],
+    );
   }
 
   Future<bool> _confirmDiscard() async {

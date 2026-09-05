@@ -79,7 +79,7 @@ class BusinessProfileHubScreen extends StatelessWidget {
             context,
             icon: Icons.palette_outlined,
             title: 'Branding',
-            sub: 'Logo & banner',
+            sub: 'Logo, banner & galeri',
             onTap: () => Navigator.of(context).push(
                 adaptiveRoute(const BusinessBrandingScreen())),
           ),
