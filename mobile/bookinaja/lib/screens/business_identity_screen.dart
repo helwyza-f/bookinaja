@@ -457,6 +457,23 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         location: 'Kalimat di bawah nama',
                         badge: _Badge.wajib,
                         field: 'tagline'),
+                    // Field hero landing (tampil di hero, tepat setelah tagline)
+                    // — diletakkan di sini agar urutan form = urutan landing.
+                    if (_pb != null) ...[
+                      const SizedBox(height: 8),
+                      _pbDefaultNote(),
+                      const SizedBox(height: 12),
+                      ..._landingGroups(tier: 'A', onlyTypes: const {'hero'}),
+                      _group('FITUR (CHIPS DI ATAS)', field: 'features', badge: _Badge.wajib),
+                      _featuresEditor(),
+                      const SizedBox(height: 8),
+                      _group('TOMBOL BOOKING', field: 'cta'),
+                      _field('Label tombol', _cta,
+                          hint: 'mis. Cek ketersediaan',
+                          location: 'Tombol besar di hero (CTA)',
+                          badge: _Badge.wajib,
+                          field: 'cta'),
+                    ],
                     const SizedBox(height: 8),
                     _group('TENTANG · SECTION BAWAH'),
                     _field('Tentang', _about,
@@ -506,37 +523,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         Text('Zona waktu: $_timezone', style: const TextStyle(fontSize: 12, color: BK.ink3)),
                       ]),
                     ],
-                    // Editor tampilan landing (fitur & CTA) — dulu cuma di web,
-                    // kini satu tempat bareng identitas biar tak terpencar.
+                    // Section bawah landing (Keunggulan + lainnya). Hero desc,
+                    // fitur & CTA sudah dipindah ke bagian hero di atas.
                     if (_pb != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(11),
-                        decoration: BoxDecoration(
-                          color: BK.card2,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Row(children: [
-                          Icon(Icons.info_outline_rounded, size: 15, color: BK.ink3),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text('Teks abu-abu = default yang sedang tampil. Biarkan kosong untuk pakai default, isi untuk mengganti.',
-                                style: TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35)),
-                          ),
-                        ]),
-                      ),
-                      const SizedBox(height: 12),
-                      // Tier A (penting): hero desc -> fitur -> CTA -> keunggulan.
-                      ..._landingGroups(tier: 'A', onlyTypes: const {'hero'}),
-                      _group('FITUR (CHIPS DI ATAS)', field: 'features', badge: _Badge.wajib),
-                      _featuresEditor(),
-                      const SizedBox(height: 8),
-                      _group('TOMBOL BOOKING', field: 'cta'),
-                      _field('Label tombol', _cta,
-                          hint: 'mis. Cek ketersediaan',
-                          location: 'Tombol besar di hero (CTA)',
-                          badge: _Badge.wajib,
-                          field: 'cta'),
                       const SizedBox(height: 8),
                       ..._landingGroups(tier: 'A', onlyTypes: const {'highlights'}),
                       // Tier B (bisa nanti): katalog, galeri, tentang, testimoni, faq.
@@ -890,6 +879,20 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       _kLandingFields.any((f) => f.tier == 'B' && _secTypes.contains(f.type));
 
   /// Render field teks section per grup (hanya section yang dipakai tenant).
+  /// Catatan "teks abu-abu = default" untuk field page-builder.
+  Widget _pbDefaultNote() => Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
+        child: const Row(children: [
+          Icon(Icons.info_outline_rounded, size: 15, color: BK.ink3),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text('Teks abu-abu = default yang sedang tampil. Biarkan kosong untuk pakai default, isi untuk mengganti.',
+                style: TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35)),
+          ),
+        ]),
+      );
+
   List<Widget> _landingGroups({required String tier, Set<String>? onlyTypes}) {
     final fields = _kLandingFields
         .where((f) => f.tier == tier && _secTypes.contains(f.type) && (onlyTypes == null || onlyTypes.contains(f.type)))
