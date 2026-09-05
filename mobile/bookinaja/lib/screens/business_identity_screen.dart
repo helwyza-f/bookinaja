@@ -528,13 +528,15 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                       const SizedBox(height: 12),
                       // Tier A (penting): hero desc -> fitur -> CTA -> keunggulan.
                       ..._landingGroups(tier: 'A', onlyTypes: const {'hero'}),
-                      _group('FITUR (CHIPS DI ATAS)', field: 'features'),
+                      _group('FITUR (CHIPS DI ATAS)', field: 'features', badge: _Badge.wajib),
                       _featuresEditor(),
                       const SizedBox(height: 8),
                       _group('TOMBOL BOOKING', field: 'cta'),
                       _field('Label tombol', _cta,
                           hint: 'mis. Cek ketersediaan',
-                          location: 'Tombol besar di hero (CTA)'),
+                          location: 'Tombol besar di hero (CTA)',
+                          badge: _Badge.wajib,
+                          field: 'cta'),
                       const SizedBox(height: 8),
                       ..._landingGroups(tier: 'A', onlyTypes: const {'highlights'}),
                       // Tier B (bisa nanti): katalog, galeri, tentang, testimoni, faq.
@@ -579,13 +581,17 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
   }
 
-  Widget _group(String t, {String? field}) {
+  Widget _group(String t, {String? field, _Badge? badge}) {
     final canPreview = field != null && _previewUrl.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Row(children: [
         Text(t,
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+        if (badge != null) ...[
+          const SizedBox(width: 8),
+          _badgeChip(badge),
+        ],
         const Spacer(),
         if (canPreview)
           InkWell(
@@ -614,6 +620,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       ('Nama bisnis', _name.text.trim().isNotEmpty, 'name'),
       ('Kategori', _customCategory ? _customCat.text.trim().isNotEmpty : _category.trim().isNotEmpty, 'category'),
       ('Tagline', _tagline.text.trim().isNotEmpty, 'tagline'),
+      // Field hero landing kini wajib (hanya bila editor landing tersedia).
+      if (_pb != null) ('Deskripsi hero', (_sec['hero.description']?.text.trim().isNotEmpty ?? false), 'hero_desc'),
+      if (_pb != null) ('Fitur (chips)', _features.isNotEmpty, 'features'),
+      if (_pb != null) ('Label tombol', _cta.text.trim().isNotEmpty, 'cta'),
       ('Tentang', _about.text.trim().isNotEmpty, 'about_us'),
       ('Nomor WhatsApp', _whatsapp.text.trim().isNotEmpty, 'whatsapp'),
       ('Titik lokasi di peta', _lat != null && _lng != null, 'location'),
@@ -901,7 +911,13 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         final nm = _name.text.trim();
         hint = hint.replaceAll('<nama bisnis>', nm.isEmpty ? 'bisnis ini' : nm);
       }
-      widgets.add(_field(f.label, ctl, hint: hint.isEmpty ? null : hint, maxLines: f.maxLines, badge: _Badge.opsional));
+      // Deskripsi hero kini WAJIB (tampil di hero); prop lain tetap opsional.
+      final isHeroDesc = f.type == 'hero' && f.key == 'description';
+      widgets.add(_field(f.label, ctl,
+          hint: hint.isEmpty ? null : hint,
+          maxLines: f.maxLines,
+          badge: isHeroDesc ? _Badge.wajib : _Badge.opsional,
+          field: isHeroDesc ? 'hero_desc' : null));
     }
     if (widgets.isNotEmpty) widgets.add(const SizedBox(height: 8));
     return widgets;
@@ -926,7 +942,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Badge singkat keunggulan bisnismu. Kosongkan untuk pakai default.',
+        const Text('Badge singkat keunggulan bisnismu. Isi minimal 1 (tampil sebagai chip di hero).',
             style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
         const SizedBox(height: 8),
         if (_features.isNotEmpty)
