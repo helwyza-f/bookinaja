@@ -1834,6 +1834,9 @@ func (r *Repository) SetTenantPublished(ctx context.Context, tenantID uuid.UUID,
 		r.getPublicDiscoverFeedCacheKey(),
 		r.getProfileCacheKey(slugKey),
 		r.getPublicProfileCacheKey(slugKey),
+		// Landing (/public/landing) dipakai app customer; wajib ikut dibust agar
+		// gate CTA (fnb/is_published) tak basi sampai TTL 1 jam.
+		r.getLandingCacheKey(slugKey),
 		fmt.Sprintf("tenant_id_by_slug:%s", slugKey),
 	)
 	return nil
@@ -1874,10 +1877,17 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 	if r.rdb != nil {
 		r.rdb.Del(ctx, "discover:dinein:feed:v1")
 		// fnb_published kini ikut di PublicTenantProfile (gate landing pos_only),
-		// jadi cache /public/site by slug wajib dibuang agar gate ikut berubah.
+		// jadi cache /public/site (profile) DAN /public/landing wajib dibuang agar
+		// gate ikut berubah. /public/landing dipakai app customer; tanpa ini CTA
+		// "Pesan sekarang" tetap muncul di app sampai TTL 1 jam walau sudah OFF.
 		var slug string
 		if err := r.db.GetContext(ctx, &slug, `SELECT slug FROM tenants WHERE id = $1`, tenantID); err == nil && slug != "" {
-			r.rdb.Del(ctx, r.getPublicProfileCacheKey(strings.ToLower(strings.TrimSpace(slug))))
+			slugKey := strings.ToLower(strings.TrimSpace(slug))
+			r.rdb.Del(ctx,
+				r.getPublicProfileCacheKey(slugKey),
+				r.getLandingCacheKey(slugKey),
+				r.getPublicDiscoverFeedCacheKey(),
+			)
 		}
 	}
 	return nil
