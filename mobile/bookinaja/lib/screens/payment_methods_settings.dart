@@ -58,6 +58,9 @@ String? _incompleteReason(PaymentMethod m) {
       return (meta.bankName.trim().isEmpty || meta.accountNumber.trim().isEmpty)
           ? 'lengkapi penyedia dan nomor HP'
           : null;
+    case PaymentManualKind.custom:
+      // Metode bebas: cukup punya nama. Tak ada field wajib.
+      return m.displayName.trim().isEmpty ? 'beri nama metode' : null;
   }
 }
 
@@ -262,6 +265,12 @@ class _View extends StatelessWidget {
             subtitle: const Text('DANA / GoPay / OVO / ShopeePay'),
             onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.ewallet)),
           ),
+          ListTile(
+            leading: const Icon(Icons.tune_rounded, color: BK.accent),
+            title: const Text('Custom / Lainnya'),
+            subtitle: const Text('Bebas — mis. QRIS EDC, Debit EDC. Nama sendiri, tanpa field wajib.'),
+            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.custom)),
+          ),
           const SizedBox(height: 8),
         ]),
       ),
@@ -390,6 +399,7 @@ class _MethodCardState extends State<_MethodCard> {
   late final TextEditingController _accName;
   late final TextEditingController _accNumber;
   late final TextEditingController _instructions;
+  late final TextEditingController _name; // nama metode (custom, editable)
   late String _qrUrl;
   String? _qrLocalPreview;
   bool _uploadingQr = false;
@@ -405,6 +415,7 @@ class _MethodCardState extends State<_MethodCard> {
     _accName = TextEditingController(text: m.meta.accountName);
     _accNumber = TextEditingController(text: m.meta.accountNumber);
     _instructions = TextEditingController(text: m.instructions);
+    _name = TextEditingController(text: m.displayName);
     _qrUrl = m.meta.qrImageUrl;
   }
 
@@ -414,11 +425,14 @@ class _MethodCardState extends State<_MethodCard> {
     _accName.dispose();
     _accNumber.dispose();
     _instructions.dispose();
+    _name.dispose();
     super.dispose();
   }
 
   void _pushMeta() {
     widget.onChanged(widget.method.copyWith(
+      // Nama hanya editable untuk metode custom; preset tetap pakai nama default.
+      displayName: widget.method.manualKind == PaymentManualKind.custom ? _name.text : null,
       instructions: _instructions.text,
       meta: widget.method.meta.copyWith(
         bankName: _bank.text,
@@ -540,6 +554,7 @@ class _MethodCardState extends State<_MethodCard> {
           _bank.text.trim().isEmpty || _accName.text.trim().isEmpty || _accNumber.text.trim().isEmpty,
         PaymentManualKind.ewallet => _bank.text.trim().isEmpty || _accNumber.text.trim().isEmpty,
         PaymentManualKind.qris => false,
+        PaymentManualKind.custom => false, // tak butuh rekening; gating nama via _incompleteReason
       };
       if (needsQr) return Pill.crit('Aktif · unggah QR');
       if (needsAcc) return Pill.crit('Aktif · lengkapi rekening');
@@ -554,6 +569,8 @@ class _MethodCardState extends State<_MethodCard> {
     switch (m.manualKind) {
       case PaymentManualKind.qris:
         return 'Aktif · QR terpasang';
+      case PaymentManualKind.custom:
+        return _qrUrl.isNotEmpty ? 'Aktif · QR terpasang' : 'Aktif · dicatat di kasir';
       case PaymentManualKind.ewallet:
       case PaymentManualKind.transfer:
         final parts = [
@@ -594,6 +611,16 @@ class _MethodCardState extends State<_MethodCard> {
           _field('Nomor rekening', _accNumber, hint: 'Nomor tujuan transfer', keyboard: TextInputType.number, onChanged: _refreshPill),
           const SizedBox(height: 10),
           _field('Instruksi (opsional)', _instructions, hint: 'Catatan untuk customer', maxLines: 2),
+        ];
+      case PaymentManualKind.custom:
+        // Metode bebas: nama sendiri + (opsional) QR & instruksi. Cocok untuk
+        // mesin QRIS/Debit EDC yang dicatat di kasir.
+        return [
+          _field('Nama metode', _name, hint: 'mis. QRIS EDC, Debit EDC, Kartu Kredit', onChanged: _refreshPill),
+          const SizedBox(height: 10),
+          _qrPicker(),
+          const SizedBox(height: 10),
+          _field('Instruksi (opsional)', _instructions, hint: 'mis. Bayar di mesin EDC lalu simpan struk', maxLines: 2),
         ];
     }
   }
@@ -725,6 +752,7 @@ class _MethodCardState extends State<_MethodCard> {
     final c = m.category.toLowerCase();
     final code = m.code.toLowerCase();
     if (c.contains('cash') || code.contains('cash')) return Icons.payments_outlined;
+    if (m.manualKind == PaymentManualKind.custom) return Icons.tune_rounded;
     if (c.contains('qris') || code.contains('qris')) return Icons.qr_code_2_rounded;
     if (c.contains('ewallet') || c.contains('wallet')) return Icons.account_balance_wallet_outlined;
     if (m.isGateway) return Icons.credit_card_rounded;

@@ -1,5 +1,7 @@
 /// Ragam metode manual — menentukan bentuk form detail.
-enum PaymentManualKind { transfer, ewallet, qris }
+/// `custom` = metode bebas (mis. "QRIS EDC", "Debit EDC") tanpa field rekening
+/// wajib: admin cukup memberi nama + (opsional) gambar QR & instruksi.
+enum PaymentManualKind { transfer, ewallet, qris, custom }
 
 /// Metode pembayaran tenant (`/admin/payment-methods`). Mencakup tunai,
 /// gateway (Midtrans/Xendit), dan manual (transfer bank / e-wallet / QRIS).
@@ -53,7 +55,10 @@ class PaymentMethod {
   /// Subtipe metode manual, menentukan form yang tepat.
   PaymentManualKind get manualKind {
     final c = category.toLowerCase();
-    final k = '$c ${code.toLowerCase()}';
+    final k = '$c ${code.toLowerCase()} ${provider.toLowerCase()}';
+    if (k.contains('custom') || k.contains('lainnya') || k.contains('edc')) {
+      return PaymentManualKind.custom;
+    }
     if (k.contains('qris')) return PaymentManualKind.qris;
     if (k.contains('ewallet') || k.contains('wallet')) return PaymentManualKind.ewallet;
     return PaymentManualKind.transfer;
@@ -92,13 +97,14 @@ class PaymentMethod {
 
   PaymentMethod copyWith({
     bool? isActive,
+    String? displayName,
     String? instructions,
     PaymentMethodMeta? meta,
   }) =>
       PaymentMethod(
         id: id,
         code: code,
-        displayName: displayName,
+        displayName: displayName ?? this.displayName,
         category: category,
         verificationType: verificationType,
         provider: provider,

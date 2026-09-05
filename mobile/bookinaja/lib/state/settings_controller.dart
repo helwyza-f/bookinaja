@@ -90,6 +90,7 @@ class PaymentMethodsController extends ChangeNotifier {
       PaymentManualKind.qris => ('qris_$suffix', 'QRIS', 'qris_static'),
       PaymentManualKind.ewallet => ('ewallet_$suffix', 'E-wallet', 'ewallet'),
       PaymentManualKind.transfer => ('transfer_$suffix', 'Transfer Bank', 'bank_transfer'),
+      PaymentManualKind.custom => ('custom_$suffix', 'Metode Lainnya', 'custom'),
     };
     final list = [
       ...items,
