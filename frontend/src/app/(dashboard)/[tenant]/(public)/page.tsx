@@ -144,6 +144,9 @@ export default function TenantPublicLanding() {
               }
             : null
         }
+        // Tenant menerima order online? Bedakan landing pos mode katalog-saja
+        // (etalase) dari mode bisa-order untuk banner ajakan yang tepat.
+        acceptsOrders={fnbPublished}
         pageConfig={resolvedProfile?.landing_page_config}
         themeConfig={resolvedProfile?.landing_theme_config}
         bookingFormConfig={resolvedProfile?.booking_form_config}

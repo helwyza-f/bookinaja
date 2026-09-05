@@ -73,26 +73,34 @@ export function MenuSectionBody({
     );
   }, [visibleItems, activeCategory]);
 
-  const orderBanner =
-    orderHint === "app" ? (
-      <div
-        className={cn(
-          "mb-6 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
-          themeVisuals.emptyStateClass,
-        )}
+  // Banner ajakan mode-aware (dikendalikan orderHint dari renderer):
+  //  • "app"     → tenant menerima order: ajak pesan lewat app / scan QR meja.
+  //  • "catalog" → mode katalog-saja (etalase): banner NETRAL, tanpa ajakan
+  //                pesan online yang menyesatkan (order online belum aktif).
+  //  • "none"    → ordering web aktif, keranjang menggantikan banner.
+  const bannerCopy =
+    orderHint === "app"
+      ? "Pesan langsung dari meja lewat app Bookinaja atau scan QR di tempat."
+      : orderHint === "catalog"
+        ? "Katalog menu kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat."
+        : null;
+  const orderBanner = bannerCopy ? (
+    <div
+      className={cn(
+        "mb-6 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
+        themeVisuals.emptyStateClass,
+      )}
+    >
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
+        style={{ backgroundColor: primaryColor }}
+        aria-hidden
       >
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
-          style={{ backgroundColor: primaryColor }}
-          aria-hidden
-        >
-          🍽️
-        </span>
-        <span className={themeVisuals.bodyClass}>
-          Pesan langsung dari meja lewat app Bookinaja atau scan QR di tempat.
-        </span>
-      </div>
-    ) : null;
+        🍽️
+      </span>
+      <span className={themeVisuals.bodyClass}>{bannerCopy}</span>
+    </div>
+  ) : null;
 
   if (!visibleItems.length) {
     return (

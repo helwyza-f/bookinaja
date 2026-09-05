@@ -40,6 +40,10 @@ type BuilderRendererProps = {
   /** Order web (Fase 2). Bila enabled, section menu memunculkan stepper qty +
    *  keranjang. Hanya di landing publik nyata (bukan pratinjau editor). */
   menuOrdering?: MenuOrderingConfig | null;
+  /** Tenant menerima order online (fnb_published). Membedakan landing pos mode
+   *  KATALOG-SAJA (etalase, is_published) dari mode BISA-ORDER: banner ajakan
+   *  "pesan/scan QR" hanya relevan bila menerima order. */
+  acceptsOrders?: boolean;
   pageConfig?: LandingPageConfig | null;
   themeConfig?: LandingThemeConfig | null;
   bookingFormConfig?: BookingFormConfig | null;
@@ -57,6 +61,7 @@ export function LandingBuilderRenderer({
   resources,
   menuItems = [],
   menuOrdering = null,
+  acceptsOrders = false,
   pageConfig,
   themeConfig,
   bookingFormConfig,
@@ -187,6 +192,7 @@ export function LandingBuilderRenderer({
               resources,
               menuItems,
               menuOrdering,
+              acceptsOrders,
               theme,
               themeVisuals,
               content,
@@ -223,6 +229,7 @@ function renderSection({
   resources,
   menuItems,
   menuOrdering,
+  acceptsOrders,
   theme,
   themeVisuals,
   content,
@@ -236,6 +243,7 @@ function renderSection({
   resources: BuilderResource[];
   menuItems: BuilderMenuItem[];
   menuOrdering: MenuOrderingConfig | null;
+  acceptsOrders: boolean;
   theme: LandingThemeConfig;
   themeVisuals: ReturnType<typeof getThemeVisuals>;
   content: { banner: string; tagline: string; description: string; features: string[] };
@@ -495,8 +503,18 @@ function renderSection({
                     variant={sectionVariant || "grouped"}
                     showUnavailable={section.props?.show_unavailable !== false}
                     showPrices={section.props?.show_prices !== false}
-                    // order_hint disembunyikan saat ordering aktif (cart menggantikan banner).
-                    orderHint={menuOrdering?.enabled ? "none" : String(section.props?.order_hint || "app")}
+                    // Banner ajakan mode-aware:
+                    //  • ordering aktif → "none" (keranjang menggantikan banner)
+                    //  • tenant TIDAK menerima order (katalog-saja) → "catalog"
+                    //    (banner netral, tanpa ajakan pesan/scan QR yang menyesatkan)
+                    //  • selainnya (pratinjau tenant bisa-order) → order_hint tenant / "app"
+                    orderHint={
+                      menuOrdering?.enabled
+                        ? "none"
+                        : acceptsOrders
+                          ? String(section.props?.order_hint || "app")
+                          : "catalog"
+                    }
                     primaryColor={theme.primary_color}
                     preset={theme.preset}
                     radiusStyle={theme.radius_style}
