@@ -198,7 +198,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
           const SizedBox(height: 14),
         ],
-        if (order.attempts.any((a) => a.hasProof)) ...[
+        if (order.attempts.any((a) => a.hasProof || a.isPending)) ...[
           ..._proofSection(order),
           const SizedBox(height: 10),
         ],
@@ -597,14 +597,21 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     }
   }
 
-  /// Section bukti pembayaran — hanya muncul bila ada attempt yang berbukti.
+  /// Section pembayaran yang perlu ditinjau: attempt menunggu verifikasi (dengan
+  /// ATAU tanpa bukti — mis. cash / metode tanpa upload) + attempt berbukti.
   List<Widget> _proofSection(PosOrder order) {
-    final proofs = order.attempts.where((a) => a.hasProof).toList();
-    if (proofs.isEmpty) return const [];
+    final list = order.attempts.where((a) => a.hasProof || a.isPending).toList();
+    if (list.isEmpty) return const [];
+    final anyPending = list.any((a) => a.isPending);
     return [
-      _sectionHeader('Bukti pembayaran', subtitle: 'Tampilan hanya untuk transaksi yang punya lampiran'),
+      _sectionHeader(
+        anyPending ? 'Perlu verifikasi pembayaran' : 'Bukti pembayaran',
+        subtitle: anyPending
+            ? 'Tinjau lalu Terima atau Tolak pembayaran yang diajukan customer'
+            : 'Lampiran bukti transaksi',
+      ),
       const SizedBox(height: 10),
-      for (final a in proofs) Padding(padding: const EdgeInsets.only(bottom: 10), child: _proofCard(a)),
+      for (final a in list) Padding(padding: const EdgeInsets.only(bottom: 10), child: _proofCard(a)),
     ];
   }
 
@@ -643,33 +650,50 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          GestureDetector(
-            onTap: () => _viewProof(a.proofUrl),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 170,
-                width: double.infinity,
-                child: Image.network(
-                  a.proofUrl,
-                  fit: BoxFit.cover,
-                  loadingBuilder: (ctx, child, progress) =>
-                      progress == null ? child : const BKSkeleton(width: double.infinity, height: 170, radius: 12),
-                  errorBuilder: (ctx, _, _) => Container(
-                    color: BK.card2,
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 28),
+          if (a.hasProof) ...[
+            GestureDetector(
+              onTap: () => _viewProof(a.proofUrl),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 170,
+                  width: double.infinity,
+                  child: Image.network(
+                    a.proofUrl,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (ctx, child, progress) =>
+                        progress == null ? child : const BKSkeleton(width: double.infinity, height: 170, radius: 12),
+                    errorBuilder: (ctx, _, _) => Container(
+                      color: BK.card2,
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 28),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(children: [
-            const Icon(Icons.zoom_in_rounded, size: 15, color: BK.ink3),
-            const SizedBox(width: 5),
-            const Text('Ketuk untuk perbesar', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
-          ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Icon(Icons.zoom_in_rounded, size: 15, color: BK.ink3),
+              const SizedBox(width: 5),
+              const Text('Ketuk untuk perbesar', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+            ]),
+          ] else ...[
+            // Metode tanpa lampiran (cash / transfer tanpa upload) — tetap bisa
+            // diverifikasi manual oleh kasir.
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                const Icon(Icons.info_outline_rounded, size: 16, color: BK.ink3),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Diajukan tanpa lampiran bukti. Konfirmasi pembayaran diterima sebelum menerima.',
+                      style: TextStyle(fontSize: 12, color: BK.ink2)),
+                ),
+              ]),
+            ),
+          ],
           if (a.payerNote.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
             Text('Catatan: ${a.payerNote}', style: const TextStyle(fontSize: 12, color: BK.ink2)),
