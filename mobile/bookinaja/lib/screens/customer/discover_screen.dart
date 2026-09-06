@@ -179,21 +179,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            // Header ramping: judul + lonceng. Sort dipindah ke filter strip
+            // (eksplisit), search jadi pill tipis di bawah.
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
               child: Row(
                 children: [
                   const Expanded(
-                    child: Text('Jelajah', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
-                  ),
-                  // Urutkan terdekat — minta izin lokasi hanya saat ditekan.
-                  IconButton(
-                    onPressed: _locating ? null : () => _ensurePosition(ask: true),
-                    tooltip: _pos != null ? 'Diurutkan terdekat' : 'Urutkan terdekat',
-                    icon: _locating
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent))
-                        : Icon(_pos != null ? Icons.my_location_rounded : Icons.location_searching_rounded,
-                            color: _pos != null ? BK.accent : BK.ink2),
+                    child: Text('Jelajah', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink)),
                   ),
                   _NotificationBell(
                     unread: context.watch<NotificationsController>().unread,
@@ -205,17 +198,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-              child: TextField(
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-                decoration: InputDecoration(
-                  hintText: 'Cari tempat / kategori…',
-                  prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
-                  isDense: true,
-                  filled: true,
-                  fillColor: BK.card,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              child: SizedBox(
+                height: 42,
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                  style: const TextStyle(fontSize: 13.5),
+                  decoration: InputDecoration(
+                    hintText: 'Cari tempat / kategori…',
+                    hintStyle: const TextStyle(fontSize: 13.5, color: BK.ink3),
+                    prefixIcon: const Icon(Icons.search, size: 19, color: BK.ink3),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    filled: true,
+                    fillColor: BK.card,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.line)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.line)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.accent)),
+                  ),
                 ),
               ),
             ),
@@ -250,10 +250,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   return Column(
                     children: [
                       _typeBar(),
-                      if (categories.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        _categoryBar(categories),
-                      ],
+                      const SizedBox(height: 10),
+                      _filterStrip(categories),
                       const SizedBox(height: 4),
                       // Feed per jenis dalam PageView → geser kiri/kanan antar-tab,
                       // selaras dengan pill (dua arah: tap & swipe).
@@ -316,10 +314,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _composedList(List<TenantDirectoryItem> list, String type) {
-    final cat = type == _type ? _category : '';
-    final unfiltered = _query.isEmpty && cat.isEmpty && type.isEmpty;
-    final promo = unfiltered ? list.where((t) => t.promoLabel.isNotEmpty).take(10).toList() : const <TenantDirectoryItem>[];
-    final favs = unfiltered ? list.where((t) => _favIds.contains(t.id)).take(10).toList() : const <TenantDirectoryItem>[];
+    // Rail tetap tampil selama bukan pencarian teks — discovery tak jadi datar
+    // begitu user pindah jenis/kategori (dulu rail hanya di tab Semua polos).
+    final showRails = _query.isEmpty;
+    final promo = showRails ? list.where((t) => t.promoLabel.isNotEmpty).take(10).toList() : const <TenantDirectoryItem>[];
+    final favs = showRails ? list.where((t) => _favIds.contains(t.id)).take(10).toList() : const <TenantDirectoryItem>[];
     final hasRails = promo.isNotEmpty || favs.isNotEmpty;
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 6, 0, kFloatingNavReserve),
@@ -376,23 +375,59 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return list;
   }
 
-  /// Baris kategori — chip ringan (outline), hanya yang terpilih terisi. Jauh
-  /// lebih tenang dari ChoiceChip default yang berat.
-  Widget _categoryBar(List<String> categories) => SizedBox(
+  /// Aksen mengikuti tab aktif — oranye saat Makan, biru selain itu. Dipakai
+  /// hanya untuk chip terpilih & sort (bukan mewarnai isi kartu → list tenang).
+  Color get _modeAccent => _type == 'makan' ? BK.makan : BK.accent;
+
+  /// Satu baris filter horizontal: toggle "Terdekat" (sort eksplisit) + chip
+  /// kategori. Menggantikan ikon sort tersembunyi + baris kategori terpisah —
+  /// tak lagi ada "sandwich" dua baris kontrol.
+  Widget _filterStrip(List<String> categories) => SizedBox(
         height: 34,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           children: [
-            _catChip('Semua', _category.isEmpty, () => setState(() => _category = '')),
+            _sortChip(),
+            if (categories.isNotEmpty)
+              Container(width: 1, height: 20, margin: const EdgeInsets.only(right: 8), color: BK.line),
+            if (categories.isNotEmpty)
+              _catChip('Semua', _category.isEmpty, () => setState(() => _category = '')),
             for (final cat in categories)
               _catChip(_prettyCat(cat), _category == cat, () => setState(() => _category = cat)),
           ],
         ),
       );
 
-  /// Aksen mengikuti tab aktif — oranye saat Makan, biru selain itu.
-  Color get _modeAccent => _type == 'makan' ? BK.makan : BK.accent;
+  /// Toggle urutkan terdekat — eksplisit (ikon + label), minta izin lokasi saat
+  /// ditekan. Aktif = terisi aksen; loading = spinner kecil.
+  Widget _sortChip() {
+    final on = _pos != null;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: _locating ? null : () => _ensurePosition(ask: true),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: on ? _modeAccent : Colors.transparent,
+            borderRadius: BorderRadius.circular(BK.rPill),
+            border: Border.all(color: on ? _modeAccent : BK.line),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (_locating)
+              const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent))
+            else
+              Icon(Icons.near_me_rounded, size: 14, color: on ? Colors.white : BK.ink2),
+            const SizedBox(width: 5),
+            Text('Terdekat',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+          ]),
+        ),
+      ),
+    );
+  }
 
   Widget _catChip(String label, bool active, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(right: 8),
@@ -403,7 +438,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 13),
             decoration: BoxDecoration(
               color: active ? _modeAccent : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(BK.rPill),
               border: Border.all(color: active ? _modeAccent : BK.line),
             ),
             child: Text(label,
@@ -540,41 +575,41 @@ class _TenantCard extends StatelessWidget {
     );
   }
 
-  /// Pill buka/tutup pada hero kartu (putih transparan + dot warna).
-  /// Aksen per niat: Makan = oranye, Booking/hybrid = biru. Bikin kartu terasa
-  /// "dunia"-nya masing-masing walau di tab Semua.
-  Color get _accent => t.isMakanOnly ? BK.makan : BK.accent;
-
-  /// Pill sinyal aksi sesuai niat (bukan tombol — kartu tap ke profil).
-  /// Makan → "Pesan di meja" (oranye); Booking → "Cek slot" (biru).
-  Widget _ctaPill() {
-    final (String label, IconData icon, Color fg, Color bg) = t.isMakanOnly
-        ? ('Pesan di meja', Icons.restaurant_menu_rounded, BK.makan, BK.makanSoft)
-        : ('Cek slot', Icons.event_available_rounded, BK.accent, BK.accentSoft);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 12, color: fg),
-        const SizedBox(width: 5),
-        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
-      ]),
-    );
+  /// Baris meta sekunder yang tenang: kategori · jarak · buka/tutup. Kategori
+  /// menyusut (ellipsis) bila panjang; status buka diberi warna, sisanya ink3.
+  Widget _metaLine() {
+    final open = _isOpenNow(t.openTime, t.closeTime);
+    final parts = <Widget>[];
+    void sep() {
+      if (parts.isNotEmpty) parts.add(const Text('  ·  ', style: TextStyle(fontSize: 12, color: BK.ink3)));
+    }
+    if (t.businessCategory.isNotEmpty) {
+      parts.add(Flexible(
+        child: Text(_pretty(t.businessCategory),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+      ));
+    }
+    if (distanceKm != null) {
+      sep();
+      parts.add(Text('${distanceKm!.toStringAsFixed(1)} km', style: const TextStyle(fontSize: 12, color: BK.ink3)));
+    }
+    if (open != null) {
+      sep();
+      parts.add(Text(open ? 'Buka' : 'Tutup',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: open ? BK.live : BK.ink3)));
+    }
+    return Row(children: parts);
   }
 
-  Widget _openBadge(bool open) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(20)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 7, height: 7, decoration: BoxDecoration(color: open ? BK.live : BK.ink3, shape: BoxShape.circle)),
-          const SizedBox(width: 5),
-          Text(open ? 'Buka' : 'Tutup',
-              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: open ? BK.live : BK.ink2)),
-        ]),
-      );
+  static String _pretty(String c) => c
+      .replaceAll('_', ' ')
+      .split(' ')
+      .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+      .join(' ');
 
   @override
   Widget build(BuildContext context) {
+    final hasRating = rating != null && rating!.count > 0;
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
       onTap: () => Navigator.of(context).push(
@@ -590,18 +625,18 @@ class _TenantCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
                   child: AspectRatio(
-                    aspectRatio: 16 / 8,
+                    aspectRatio: 16 / 9,
                     child: BkImage(t.heroImage, cdnWidth: 800, error: _imgFallback()),
                   ),
                 ),
+                // Satu badge jenis (kiri-atas) + hati (kanan-atas). Buka/tutup
+                // pindah ke baris teks → hero bersih.
                 Positioned(top: 8, left: 8, child: _typeBadge()),
-                if (_isOpenNow(t.openTime, t.closeTime) != null)
-                  Positioned(bottom: 8, left: 8, child: _openBadge(_isOpenNow(t.openTime, t.closeTime)!)),
                 Positioned(
                   top: 8,
                   right: 8,
                   child: Material(
-                    color: Colors.black.withValues(alpha: 0.32),
+                    color: Colors.black.withValues(alpha: 0.30),
                     shape: const CircleBorder(),
                     child: IconButton(
                       iconSize: 20,
@@ -615,56 +650,52 @@ class _TenantCard extends StatelessWidget {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Nama + rating satu baris — hierarki jelas.
                   Row(
                     children: [
                       Expanded(
                         child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink)),
                       ),
-                      if (t.promoLabel.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(20)),
-                          child: Text(t.promoLabel, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: BK.crit)),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      if (distanceKm != null) ...[
-                        Text('${distanceKm!.toStringAsFixed(1)} km',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _accent)),
-                        const Text(' · ', style: TextStyle(fontSize: 12, color: BK.ink3)),
-                      ],
-                      Expanded(
-                        child: Text(
-                          [
-                            if (t.businessCategory.isNotEmpty) t.businessCategory,
-                            if (t.resourceCount > 0) '${t.resourceCount} unit',
-                          ].join(' · '),
-                          style: const TextStyle(fontSize: 12, color: BK.ink3),
-                        ),
-                      ),
-                      if (rating != null && rating!.count > 0) ...[
+                      if (hasRating) ...[
+                        const SizedBox(width: 8),
                         const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF5A524)),
                         const SizedBox(width: 2),
-                        Text('${rating!.average.toStringAsFixed(1)} (${rating!.count})',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink2)),
+                        Text(rating!.average.toStringAsFixed(1),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.ink2)),
+                        Text(' (${rating!.count})', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
+                  _metaLine(),
+                  const SizedBox(height: 9),
+                  // Harga netral (bukan aksen warna) + promo pill di kanan. List
+                  // campuran jadi tenang; warna disimpan untuk badge jenis saja.
                   Row(children: [
                     if (t.startingPrice > 0)
-                      Text('mulai Rp${rupiah(t.startingPrice)}',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _accent)),
+                      Text.rich(TextSpan(children: [
+                        const TextSpan(text: 'mulai ', style: TextStyle(fontSize: 12, color: BK.ink3)),
+                        TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                      ]))
+                    else
+                      const SizedBox.shrink(),
                     const Spacer(),
-                    _ctaPill(),
+                    if (t.promoLabel.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.local_offer_rounded, size: 11, color: BK.crit),
+                          const SizedBox(width: 4),
+                          Text(t.promoLabel, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: BK.crit)),
+                        ]),
+                      ),
                   ]),
                 ],
               ),
