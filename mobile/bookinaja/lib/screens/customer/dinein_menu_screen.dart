@@ -17,9 +17,15 @@ import 'customer_order_detail_screen.dart';
 ///    kirim, customer memilih "di tempat (pilih meja)" atau "bawa pulang".
 /// Alur: menu tenant → keranjang → kirim (wajib login) → detail order.
 class DineInMenuScreen extends StatefulWidget {
-  const DineInMenuScreen({super.key, this.qrToken, this.tenantId, this.tenantName})
-      : assert(qrToken != null || tenantId != null,
-            'Butuh qrToken (scan) atau tenantId (discovery)');
+  const DineInMenuScreen({
+    super.key,
+    this.qrToken,
+    this.tenantId,
+    this.tenantName,
+  }) : assert(
+         qrToken != null || tenantId != null,
+         'Butuh qrToken (scan) atau tenantId (discovery)',
+       );
 
   /// Entry via scan QR meja.
   final String? qrToken;
@@ -29,8 +35,11 @@ class DineInMenuScreen extends StatefulWidget {
   final String? tenantName;
 
   /// Entry dari feed "Makan di tempat" (tanpa scan).
-  const DineInMenuScreen.forTenant({Key? key, required String tenantId, String? tenantName})
-      : this(key: key, tenantId: tenantId, tenantName: tenantName);
+  const DineInMenuScreen.forTenant({
+    Key? key,
+    required String tenantId,
+    String? tenantName,
+  }) : this(key: key, tenantId: tenantId, tenantName: tenantName);
 
   @override
   State<DineInMenuScreen> createState() => _DineInMenuScreenState();
@@ -46,7 +55,8 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   String? _tableId; // null = belum/tak ada meja (discovery)
   String _tableLabel = '';
   bool _takeaway = false; // dipilih customer di alur discovery
-  List<PublicTable> _tables = const []; // meja aktif tenant (discovery, non-scan)
+  List<PublicTable> _tables =
+      const []; // meja aktif tenant (discovery, non-scan)
   List<FnbItem> _menu = const [];
   String _category = ''; // '' = semua kategori
   final Map<String, int> _cart = {}; // fnbItemId → qty
@@ -66,7 +76,13 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   /// Menu setelah filter kategori aktif.
   List<FnbItem> get _visibleMenu => _category.isEmpty
       ? _menu
-      : _menu.where((m) => (m.categoryLabel.isEmpty ? 'Lainnya' : m.categoryLabel) == _category).toList();
+      : _menu
+            .where(
+              (m) =>
+                  (m.categoryLabel.isEmpty ? 'Lainnya' : m.categoryLabel) ==
+                  _category,
+            )
+            .toList();
 
   bool get _fromScan => widget.qrToken != null;
 
@@ -103,7 +119,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       if (!_fromScan) {
         try {
           tables = await _repo.tables(_tenantId);
-        } catch (_) {/* tenant tanpa meja / offline → takeaway saja */}
+        } catch (_) {
+          /* tenant tanpa meja / offline → takeaway saja */
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -148,7 +166,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => _CartReviewSheet(
         menu: _menu,
         initialCart: Map<String, int>.from(_cart),
@@ -183,9 +203,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     final auth = context.read<AuthController>();
     if (!auth.isCustomer) {
       // Gate login: setelah login, kembali & lanjutkan.
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const CustomerAuthScreen()),
-      );
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const CustomerAuthScreen()));
       if (!mounted) return;
       if (!context.read<AuthController>().isCustomer) {
         BkToast.error(context, 'Login dulu untuk mengirim pesanan');
@@ -205,21 +225,27 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       if (orderId.isEmpty) throw Exception('Pesanan gagal dibuat.');
       // Transisi fade (bukan zoom bawaan) agar tak ada kilatan bar oranye saat
       // pindah ke detail order.
-      Navigator.of(context).pushReplacement(_fadeRoute(CustomerOrderDetailScreen(orderId: orderId)));
+      Navigator.of(context).pushReplacement(
+        _fadeRoute(CustomerOrderDetailScreen(orderId: orderId)),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      BkToast.error(context, 'Gagal mengirim pesanan',
-          subtitle: '$e'.replaceFirst('Exception: ', ''));
+      BkToast.error(
+        context,
+        'Gagal mengirim pesanan',
+        subtitle: '$e'.replaceFirst('Exception: ', ''),
+      );
     }
   }
 
   /// Route fade sederhana — dipakai saat pindah ke detail order.
   PageRoute<T> _fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
-        transitionDuration: const Duration(milliseconds: 220),
-        pageBuilder: (_, _, _) => page,
-        transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
-      );
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (_, _, _) => page,
+    transitionsBuilder: (_, anim, _, child) =>
+        FadeTransition(opacity: anim, child: child),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -228,59 +254,67 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     final subtitle = _tableLabel.isNotEmpty
         ? 'Meja $_tableLabel'
         : (_takeaway ? 'Bawa pulang' : 'Menu');
-    return Stack(
-      children: [
-        Scaffold(
-          backgroundColor: BK.bg,
-          appBar: AppBar(
-            backgroundColor: BK.card,
-            foregroundColor: BK.ink,
-            elevation: 0,
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _tenantName.isNotEmpty ? _tenantName : 'Pesan',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600),
-                ),
-              ],
+    return Scaffold(
+      backgroundColor: BK.bg,
+      appBar: AppBar(
+        backgroundColor: BK.card,
+        foregroundColor: BK.ink,
+        elevation: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _tenantName.isNotEmpty ? _tenantName : 'Pesan',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
             ),
-          ),
-          body: Column(children: [
-            // Chip filter KATEGORI menu (Semua / Makanan / Minuman / …).
-            if (!_loading && _error == null && _categories.length > 1) _categoryBar(),
-            Expanded(child: _buildBody()),
-          ]),
-          bottomNavigationBar: _buildBottomBar(),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 12,
+                color: BK.ink3,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-        if (_submitting) const _SendingOverlay(),
-      ],
+      ),
+      body: Column(
+        children: [
+          // Chip filter KATEGORI menu (Semua / Makanan / Minuman / …).
+          if (!_loading && _error == null && _categories.length > 1)
+            _categoryBar(),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+      bottomNavigationBar: _buildBottomBar(),
     );
   }
 
   Widget _categoryBar() {
     Widget chip(String label, bool sel, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: GestureDetector(
-            onTap: onTap,
-            child: Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: sel ? BK.makan : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: sel ? BK.makan : BK.line),
-              ),
-              child: Text(label,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : BK.ink2)),
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: sel ? BK.makan : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: sel ? BK.makan : BK.line),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: sel ? Colors.white : BK.ink2,
             ),
           ),
-        );
+        ),
+      ),
+    );
     return Container(
       color: BK.card,
       padding: const EdgeInsets.only(bottom: 10),
@@ -290,8 +324,13 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           children: [
-            chip('Semua', _category.isEmpty, () => setState(() => _category = '')),
-            for (final c in _categories) chip(c, _category == c, () => setState(() => _category = c)),
+            chip(
+              'Semua',
+              _category.isEmpty,
+              () => setState(() => _category = ''),
+            ),
+            for (final c in _categories)
+              chip(c, _category == c, () => setState(() => _category = c)),
           ],
         ),
       ),
@@ -327,7 +366,8 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     // (banyak kategori). Saat satu kategori dipilih → daftar rata tanpa header.
     final groups = <String, List<FnbItem>>{};
     for (final m in _visibleMenu) {
-      (groups[m.categoryLabel.isEmpty ? 'Lainnya' : m.categoryLabel] ??= []).add(m);
+      (groups[m.categoryLabel.isEmpty ? 'Lainnya' : m.categoryLabel] ??= [])
+          .add(m);
     }
     final singleGroup = groups.length <= 1;
     return ListView(
@@ -337,8 +377,15 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           if (!singleGroup)
             Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 8),
-              child: Text(entry.key.toUpperCase(),
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.4)),
+              child: Text(
+                entry.key.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: BK.ink3,
+                  letterSpacing: 0.4,
+                ),
+              ),
             ),
           for (int i = 0; i < entry.value.length; i++) ...[
             _menuTile(entry.value[i]),
@@ -363,26 +410,46 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: BkImage(item.imageUrl, width: 60, height: 60, cdnWidth: 120, error: _imgFallback()),
+            child: BkImage(
+              item.imageUrl,
+              width: 60,
+              height: 60,
+              cdnWidth: 120,
+              error: _imgFallback(),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: BK.ink)),
+                Text(
+                  item.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: BK.ink,
+                  ),
+                ),
                 if (item.description.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(item.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                    child: Text(
+                      item.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: BK.ink3),
+                    ),
                   ),
                 const SizedBox(height: 4),
-                Text(_rupiah(item.price),
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: BK.makan, fontSize: 13.5)),
+                Text(
+                  _rupiah(item.price),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: BK.makan,
+                    fontSize: 13.5,
+                  ),
+                ),
               ],
             ),
           ),
@@ -393,11 +460,14 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   Widget _imgFallback() => Container(
-        width: 60,
-        height: 60,
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
-        child: const Icon(Icons.restaurant, color: BK.ink3, size: 22),
-      );
+    width: 60,
+    height: 60,
+    decoration: BoxDecoration(
+      color: BK.card2,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: const Icon(Icons.restaurant, color: BK.ink3, size: 22),
+  );
 
   Widget _stepper(FnbItem item, int qty) {
     if (qty == 0) {
@@ -406,10 +476,15 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         style: OutlinedButton.styleFrom(
           foregroundColor: BK.makan,
           side: const BorderSide(color: BK.makan),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         ),
-        child: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.w700)),
+        child: const Text(
+          'Tambah',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       );
     }
     return Row(
@@ -417,7 +492,10 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         _roundBtn(Icons.remove, () => _setQty(item, qty - 1)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text('$qty', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          child: Text(
+            '$qty',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
         ),
         _roundBtn(Icons.add, () => _setQty(item, qty + 1)),
       ],
@@ -425,15 +503,18 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   Widget _roundBtn(IconData icon, VoidCallback onTap) => InkWell(
-        onTap: onTap,
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: BK.makanSoft,
         borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: BK.makanSoft, borderRadius: BorderRadius.circular(8)),
-          child: Icon(icon, size: 18, color: BK.makan),
-        ),
-      );
+      ),
+      child: Icon(icon, size: 18, color: BK.makan),
+    ),
+  );
 
   Widget? _buildBottomBar() {
     if (_loading || _error != null || _cart.isEmpty) return null;
@@ -448,33 +529,79 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: _submitting
-                ? const Center(
-                    child: SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
-                : Row(children: [
-                    // Badge jumlah item.
-                    Container(
-                      width: 30, height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(9)),
-                      child: Text('$_itemCount',
-                          style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 14)),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('Lihat keranjang',
-                          style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white, fontSize: 15)),
-                    ),
-                    Text(_rupiah(_total),
-                        style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 15)),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.chevron_right_rounded, color: Colors.white),
-                  ]),
+                ? const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: Colors.white,
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Text(
+                        'Mengirim pesanan…',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      // Badge jumlah item.
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          '$_itemCount',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'Lihat keranjang',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _rupiah(_total),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Colors.white,
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),
     );
   }
-
 }
 
 String _rupiah(int v) {
@@ -553,12 +680,12 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   }
 
   void _setQty(FnbItem m, int qty) => setState(() {
-        if (qty <= 0) {
-          _cart.remove(m.id);
-        } else {
-          _cart[m.id] = qty;
-        }
-      });
+    if (qty <= 0) {
+      _cart.remove(m.id);
+    } else {
+      _cart[m.id] = qty;
+    }
+  });
 
   void _submit() {
     Navigator.pop(context, (
@@ -575,86 +702,170 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     final lines = _lines;
     return Padding(
       padding: EdgeInsets.only(
-        left: 18, right: 18, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 18,
+        left: 18,
+        right: 18,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 18,
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Center(
-          child: Container(
-            width: 40, height: 4,
-            decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: BK.line,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        Row(children: [
-          const Text('Ringkasan pesanan',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
-          const Spacer(),
-          Text('${lines.fold<int>(0, (a, m) => a + (_cart[m.id] ?? 0))} item',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink3)),
-        ]),
-        const SizedBox(height: 12),
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(children: [
-              for (final m in lines)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: BkImage(m.imageUrl, width: 44, height: 44, cdnWidth: 88, error: Container(
-                        width: 44, height: 44, color: BK.card2,
-                        child: const Icon(Icons.restaurant, size: 18, color: BK.ink3),
-                      )),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(m.name,
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.ink)),
-                        const SizedBox(height: 2),
-                        Text('${_rupiah(m.price)} × ${_cart[m.id] ?? 0}',
-                            style: const TextStyle(fontSize: 12, color: BK.ink3)),
-                      ]),
-                    ),
-                    const SizedBox(width: 8),
-                    Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                      _miniStepper(m),
-                      const SizedBox(height: 5),
-                      Text(_rupiah(m.price * (_cart[m.id] ?? 0)),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.makan)),
-                    ]),
-                  ]),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Text(
+                'Ringkasan pesanan',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: BK.ink,
                 ),
-            ]),
+              ),
+              const Spacer(),
+              Text(
+                '${lines.fold<int>(0, (a, m) => a + (_cart[m.id] ?? 0))} item',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: BK.ink3,
+                ),
+              ),
+            ],
           ),
-        ),
-        const Divider(height: 20),
-        // --- Cara ambil (inline) ---
-        _takeSection(),
-        const SizedBox(height: 12),
-        Row(children: [
-          const Text('Subtotal', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: BK.ink2)),
-          const Spacer(),
-          Text(_rupiah(_total), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BK.ink)),
-        ]),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _notesCtrl,
-          minLines: 1,
-          maxLines: 3,
-          style: const TextStyle(fontSize: 14, color: BK.ink),
-          decoration: InputDecoration(
-            labelText: 'Catatan (opsional)',
-            hintText: 'Mis. pedas, tanpa bawang, es sedikit',
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          const SizedBox(height: 12),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  for (final m in lines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: BkImage(
+                              m.imageUrl,
+                              width: 44,
+                              height: 44,
+                              cdnWidth: 88,
+                              error: Container(
+                                width: 44,
+                                height: 44,
+                                color: BK.card2,
+                                child: const Icon(
+                                  Icons.restaurant,
+                                  size: 18,
+                                  color: BK.ink3,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  m.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: BK.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${_rupiah(m.price)} × ${_cart[m.id] ?? 0}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: BK.ink3,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _miniStepper(m),
+                              const SizedBox(height: 5),
+                              Text(
+                                _rupiah(m.price * (_cart[m.id] ?? 0)),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: BK.makan,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
-        _submitButton(),
-      ]),
+          const Divider(height: 20),
+          // --- Cara ambil (inline) ---
+          _takeSection(),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Text(
+                'Subtotal',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: BK.ink2,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                _rupiah(_total),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: BK.ink,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notesCtrl,
+            minLines: 1,
+            maxLines: 3,
+            style: const TextStyle(fontSize: 14, color: BK.ink),
+            decoration: InputDecoration(
+              labelText: 'Catatan (opsional)',
+              hintText: 'Mis. pedas, tanpa bawang, es sedikit',
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _submitButton(),
+        ],
+      ),
     );
   }
 
@@ -662,68 +873,138 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   /// bawa pulang + pilih meja; tanpa meja → info bawa pulang / ambil ke kasir.
   Widget _takeSection() {
     if (_isScan) {
-      return _pillRow(Icons.table_restaurant_rounded, 'Makan di tempat', 'Meja ${widget.fixedTableLabel}');
+      return _pillRow(
+        Icons.table_restaurant_rounded,
+        'Makan di tempat',
+        'Meja ${widget.fixedTableLabel}',
+      );
     }
     if (!_hasTables) {
-      return _pillRow(Icons.storefront_rounded, 'Bawa pulang', 'Ambil di kasir saat siap');
+      return _pillRow(
+        Icons.storefront_rounded,
+        'Bawa pulang',
+        'Ambil di kasir saat siap',
+      );
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('CARA AMBIL',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: BK.ink3)),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(child: _modeToggle('Di tempat', Icons.table_restaurant_rounded, !_takeaway,
-            () => setState(() => _takeaway = false))),
-        const SizedBox(width: 8),
-        Expanded(child: _modeToggle('Bawa pulang', Icons.storefront_rounded, _takeaway,
-            () => setState(() => _takeaway = true))),
-      ]),
-      if (!_takeaway) ...[
-        const SizedBox(height: 10),
-        Text(_tableId.isEmpty ? 'Pilih meja kamu' : 'Meja terpilih',
-            style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'CARA AMBIL',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+            color: BK.ink3,
+          ),
+        ),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in widget.tables) _tableChip(t),
-        ]),
+        Row(
+          children: [
+            Expanded(
+              child: _modeToggle(
+                'Di tempat',
+                Icons.table_restaurant_rounded,
+                !_takeaway,
+                () => setState(() => _takeaway = false),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _modeToggle(
+                'Bawa pulang',
+                Icons.storefront_rounded,
+                _takeaway,
+                () => setState(() => _takeaway = true),
+              ),
+            ),
+          ],
+        ),
+        if (!_takeaway) ...[
+          const SizedBox(height: 10),
+          Text(
+            _tableId.isEmpty ? 'Pilih meja kamu' : 'Meja terpilih',
+            style: const TextStyle(
+              fontSize: 12,
+              color: BK.ink3,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final t in widget.tables) _tableChip(t)],
+          ),
+        ],
       ],
-    ]);
+    );
   }
 
-  Widget _pillRow(IconData icon, String title, String sub) => Row(children: [
-        Container(
-          width: 40, height: 40,
-          decoration: BoxDecoration(color: BK.makanSoft, borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: BK.makan, size: 20),
+  Widget _pillRow(IconData icon, String title, String sub) => Row(
+    children: [
+      Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: BK.makanSoft,
+          borderRadius: BorderRadius.circular(12),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+        child: Icon(icon, color: BK.makan, size: 20),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: BK.ink,
+              ),
+            ),
             const SizedBox(height: 1),
             Text(sub, style: const TextStyle(fontSize: 12, color: BK.ink3)),
-          ]),
+          ],
         ),
-      ]);
+      ),
+    ],
+  );
 
-  Widget _modeToggle(String label, IconData icon, bool on, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: on ? BK.makanSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: on ? BK.makan : BK.line, width: on ? 1.5 : 1),
+  Widget _modeToggle(
+    String label,
+    IconData icon,
+    bool on,
+    VoidCallback onTap,
+  ) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: on ? BK.makanSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: on ? BK.makan : BK.line, width: on ? 1.5 : 1),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 17, color: on ? BK.makan : BK.ink3),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: on ? BK.makan : BK.ink2,
+            ),
           ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 17, color: on ? BK.makan : BK.ink3),
-            const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: on ? BK.makan : BK.ink2)),
-          ]),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 
   Widget _tableChip(PublicTable t) {
     final on = _tableId == t.id;
@@ -739,15 +1020,23 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           borderRadius: BorderRadius.circular(BK.rPill),
           border: Border.all(color: on ? BK.makan : BK.line),
         ),
-        child: Text(t.label,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+        child: Text(
+          t.label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: on ? Colors.white : BK.ink2,
+          ),
+        ),
       ),
     );
   }
 
   Widget _submitButton() {
     final enabled = _canSubmit;
-    final label = (!_isScan && _hasTables && !_takeaway && _tableId.isEmpty) ? 'Pilih meja dulu' : 'Kirim pesanan';
+    final label = (!_isScan && _hasTables && !_takeaway && _tableId.isEmpty)
+        ? 'Pilih meja dulu'
+        : 'Kirim pesanan';
     return Material(
       color: enabled ? BK.makan : BK.line,
       borderRadius: BorderRadius.circular(16),
@@ -756,15 +1045,33 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         onTap: enabled ? _submit : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          child: Row(children: [
-            Icon(Icons.send_rounded, size: 18, color: enabled ? Colors.white : BK.ink3),
-            const SizedBox(width: 10),
-            Text(label,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: enabled ? Colors.white : BK.ink3)),
-            const Spacer(),
-            Text(_rupiah(_total),
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: enabled ? Colors.white : BK.ink3)),
-          ]),
+          child: Row(
+            children: [
+              Icon(
+                Icons.send_rounded,
+                size: 18,
+                color: enabled ? Colors.white : BK.ink3,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: enabled ? Colors.white : BK.ink3,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                _rupiah(_total),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: enabled ? Colors.white : BK.ink3,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -773,95 +1080,30 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   Widget _miniStepper(FnbItem m) {
     final qty = _cart[m.id] ?? 0;
     Widget btn(IconData icon, VoidCallback onTap) => InkWell(
-          onTap: onTap,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: BK.makanSoft,
           borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 28, height: 28,
-            decoration: BoxDecoration(color: BK.makanSoft, borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, size: 16, color: BK.makan),
-          ),
-        );
-    return Row(children: [
-      btn(Icons.remove, () => _setQty(m, qty - 1)),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Text('$qty', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+        ),
+        child: Icon(icon, size: 16, color: BK.makan),
       ),
-      btn(Icons.add, () => _setQty(m, qty + 1)),
-    ]);
-  }
-}
-
-/// Overlay saat mengirim pesanan: scrim gelap + kartu putih dengan ring progres
-/// oranye mengelilingi ikon kirim yang berdenyut halus. Menutup seluruh layar
-/// agar tak ada kilatan transisi & customer paham prosesnya jalan.
-class _SendingOverlay extends StatefulWidget {
-  const _SendingOverlay();
-  @override
-  State<_SendingOverlay> createState() => _SendingOverlayState();
-}
-
-class _SendingOverlayState extends State<_SendingOverlay> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: ColoredBox(
-        color: Colors.black.withValues(alpha: 0.38),
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),
-            margin: const EdgeInsets.symmetric(horizontal: 48),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: BK.elev3,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 78, height: 78,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      const SizedBox(
-                        width: 78, height: 78,
-                        child: CircularProgressIndicator(strokeWidth: 3, color: BK.makan),
-                      ),
-                      // Ikon kirim berdenyut di lingkaran lembut.
-                      ScaleTransition(
-                        scale: Tween<double>(begin: 0.86, end: 1.0)
-                            .animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
-                        child: Container(
-                          width: 54, height: 54,
-                          decoration: const BoxDecoration(color: BK.makanSoft, shape: BoxShape.circle),
-                          child: const Icon(Icons.send_rounded, color: BK.makan, size: 24),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text('Mengirim pesanan…',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink)),
-                const SizedBox(height: 5),
-                const Text('Sebentar ya, pesananmu sedang diteruskan ke tenant.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.35)),
-              ],
-            ),
+    );
+    return Row(
+      children: [
+        btn(Icons.remove, () => _setQty(m, qty - 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Text(
+            '$qty',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
           ),
         ),
-      ),
+        btn(Icons.add, () => _setQty(m, qty + 1)),
+      ],
     );
   }
 }
