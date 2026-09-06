@@ -61,6 +61,10 @@ void main() async {
     CustomerAuthRepository(api, tokenStore),
   )..bootstrap();
 
+  // 401 dari sesi yang sedang login (token kedaluwarsa/dicabut) → force-logout
+  // terpusat. `_AuthGate` menampilkan LandingScreen alih-alih toast acak.
+  api.onUnauthorized = () => authController.forceLogout();
+
   final notificationsRepo = NotificationsRepository(api);
   final notificationsController = NotificationsController(notificationsRepo);
   final adminNotificationsRepo = AdminNotificationsRepository(api);

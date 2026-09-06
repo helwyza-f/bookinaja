@@ -52,6 +52,12 @@ class ApiClient {
   String? _token;
   String? _tenantSlug;
 
+  /// Dipanggil sekali saat server menolak dengan 401 pada sesi yang SEDANG
+  /// terautentikasi (ada bearer token). Dipakai untuk force-logout terpusat →
+  /// `_AuthGate` mengarahkan balik ke landing, alih-alih toast "sesi berakhir"
+  /// acak di layar mana pun. Tidak ter-trigger oleh 401 saat login (token kosong).
+  void Function()? onUnauthorized;
+
   String? get token => _token;
   String? get tenantSlug => _tenantSlug;
 
@@ -105,6 +111,7 @@ class ApiClient {
     _logResponse('POST', uri, res.statusCode, sw.elapsedMilliseconds, res.body);
     final parsed = res.body.isEmpty ? null : _tryDecode(res.body);
     if (res.statusCode >= 200 && res.statusCode < 300) return parsed;
+    _maybeHandleUnauthorized(res.statusCode);
     final msg = (parsed is Map && parsed['error'] is String) ? parsed['error'] as String : 'Gagal upload (${res.statusCode}).';
     throw ApiException(res.statusCode, msg);
   }
@@ -140,6 +147,8 @@ class ApiClient {
     final parsed = res.body.isEmpty ? null : _tryDecode(res.body);
     if (res.statusCode >= 200 && res.statusCode < 300) return parsed;
 
+    _maybeHandleUnauthorized(res.statusCode);
+
     var msg = (parsed is Map && parsed['error'] is String)
         ? parsed['error'] as String
         : 'Terjadi kesalahan (${res.statusCode}).';
@@ -152,6 +161,15 @@ class ApiClient {
     }
     final details = parsed is Map ? Map<String, dynamic>.from(parsed) : null;
     throw ApiException(res.statusCode, msg, code: code, details: details);
+  }
+
+  /// Panggil handler sesi-berakhir hanya bila 401 muncul saat token terpasang
+  /// (sesi asli kedaluwarsa/dicabut). 401 tanpa token = kegagalan login biasa,
+  /// ditangani layar auth sendiri — jangan force-logout.
+  void _maybeHandleUnauthorized(int status) {
+    if (status != 401) return;
+    if (_token == null || _token!.isEmpty) return;
+    onUnauthorized?.call();
   }
 
   dynamic _tryDecode(String s) {

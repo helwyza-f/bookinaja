@@ -439,6 +439,32 @@ class AuthController extends ChangeNotifier {
     await PushService.instance.unregister(); // lepas token FCM perangkat ini
     await GoogleAuthService.signOut(); // lepas sesi Google lokal bila ada
     await _repo.logout();
+    _clearSessionState();
+    notifyListeners();
+  }
+
+  bool _forcingLogout = false;
+
+  /// Force-logout terpusat saat server menolak 401 (token kedaluwarsa/dicabut).
+  /// Berbeda dari [logout] biasa: TIDAK memanggil unregister FCM (panggilan
+  /// jaringan yang bisa 401 lagi & memicu re-entrancy) dan di-guard agar hanya
+  /// jalan sekali bila banyak request gagal berbarengan. Setelah state bersih,
+  /// `_AuthGate` otomatis menampilkan LandingScreen. Aman dipanggil dari callback
+  /// sinkron ApiClient.onUnauthorized (fire-and-forget).
+  Future<void> forceLogout() async {
+    if (_forcingLogout || _role == AuthRole.none) return;
+    _forcingLogout = true;
+    try {
+      await GoogleAuthService.signOut();
+      await _repo.logout(); // pembersihan lokal (secure storage + ApiClient)
+      _clearSessionState();
+      notifyListeners();
+    } finally {
+      _forcingLogout = false;
+    }
+  }
+
+  void _clearSessionState() {
     _account = null;
     _workspace = null;
     _customer = null;
@@ -447,6 +473,5 @@ class AuthController extends ChangeNotifier {
     _grace = GraceState.none;
     _bootstrapRole = '';
     _permissions = const {};
-    notifyListeners();
   }
 }
