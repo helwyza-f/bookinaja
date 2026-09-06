@@ -38,6 +38,33 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   bool _locating = false;
   StreamSubscription<RealtimeEvent>? _rtSub;
   Timer? _rtDebounce;
+  // Feed ikut meluncur antar-tab (Semua/Booking/Makan) selaras pill segmented.
+  final PageController _pageCtrl = PageController();
+
+  int _typeIndex(String t) => t == '' ? 0 : (t == 'booking' ? 1 : 2);
+  String _typeForIndex(int i) => i == 0 ? '' : (i == 1 ? 'booking' : 'makan');
+
+  /// Ganti jenis via tap segmen → pill & feed meluncur bareng. Reset kategori
+  /// (kategori berbeda per jenis).
+  void _goType(String value) {
+    if (_type == value) return;
+    setState(() {
+      _type = value;
+      _category = '';
+    });
+    _pageCtrl.animateToPage(_typeIndex(value),
+        duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  }
+
+  /// Geser feed manual → selaraskan pill & reset kategori saat halaman menetap.
+  void _onPageChanged(int i) {
+    final v = _typeForIndex(i);
+    if (v == _type) return;
+    setState(() {
+      _type = v;
+      _category = '';
+    });
+  }
 
   @override
   void initState() {
@@ -66,6 +93,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void dispose() {
     _rtSub?.cancel();
     _rtDebounce?.cancel();
+    _pageCtrl.dispose();
     super.dispose();
   }
 
@@ -216,19 +244,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           if (t.businessCategory.toLowerCase().contains(_query)) return true;
                           return t.tags.any((tag) => tag.toLowerCase().contains(_query));
                         }).toList();
-                  // Filter jenis (Semua/Booking/Makan) dulu, baru kategori.
-                  final byType = _type.isEmpty
-                      ? filtered
-                      : filtered.where((t) => _type == 'makan' ? t.offersDinein : t.offersBooking).toList();
-                  final categories = _categories(byType);
-                  var list = _category.isEmpty ? byType : byType.where((t) => t.businessCategory == _category).toList();
-                  if (_pos != null) {
-                    list = [...list]..sort((a, b) {
-                        final da = _distanceKm(a.latitude, a.longitude) ?? double.infinity;
-                        final db = _distanceKm(b.latitude, b.longitude) ?? double.infinity;
-                        return da.compareTo(db);
-                      });
-                  }
+                  // Kategori mengikuti jenis aktif (chip bar tetap di atas, di luar
+                  // PageView).
+                  final categories = _categories(_byType(filtered, _type));
                   return Column(
                     children: [
                       _typeBar(),
@@ -237,17 +255,29 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         _categoryBar(categories),
                       ],
                       const SizedBox(height: 4),
+                      // Feed per jenis dalam PageView → geser kiri/kanan antar-tab,
+                      // selaras dengan pill (dua arah: tap & swipe).
                       Expanded(
-                        child: list.isEmpty
-                            ? const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci / kategori lain.')
-                            : RefreshIndicator(
-                                color: BK.accent,
-                                onRefresh: () async {
-                                  _metaLoaded = false;
-                                  await c.load();
-                                },
-                                child: _composedList(list),
-                              ),
+                        child: PageView.builder(
+                          controller: _pageCtrl,
+                          onPageChanged: _onPageChanged,
+                          itemCount: 3,
+                          itemBuilder: (context, i) {
+                            final type = _typeForIndex(i);
+                            final list = _pageList(filtered, type);
+                            if (list.isEmpty) {
+                              return const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci / kategori lain.');
+                            }
+                            return RefreshIndicator(
+                              color: BK.accent,
+                              onRefresh: () async {
+                                _metaLoaded = false;
+                                await c.load();
+                              },
+                              child: _composedList(list, type),
+                            );
+                          },
+                        ),
                       ),
                     ],
                   );
@@ -263,8 +293,31 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// Daftar Discover: saat tak difilter, tampilkan rail Promo & Favorit di atas,
   /// lalu daftar utama berjudul (Terdekat/Semua tempat). Saat difilter, daftar
   /// datar biasa agar hasil pencarian jelas.
-  Widget _composedList(List<TenantDirectoryItem> list) {
-    final unfiltered = _query.isEmpty && _category.isEmpty && _type.isEmpty;
+  /// Set tenant untuk satu jenis (sebelum filter kategori) — dasar daftar
+  /// kategori & feed per halaman PageView.
+  List<TenantDirectoryItem> _byType(List<TenantDirectoryItem> filtered, String type) =>
+      type.isEmpty ? filtered : filtered.where((t) => type == 'makan' ? t.offersDinein : t.offersBooking).toList();
+
+  /// Daftar feed untuk satu halaman (jenis). Kategori hanya diterapkan pada
+  /// jenis yang sedang aktif (halaman tetangga tampil tanpa kategori karena
+  /// pindah jenis mereset kategori). Diurut terdekat bila ada posisi.
+  List<TenantDirectoryItem> _pageList(List<TenantDirectoryItem> filtered, String type) {
+    final byType = _byType(filtered, type);
+    final cat = type == _type ? _category : '';
+    var list = cat.isEmpty ? byType : byType.where((t) => t.businessCategory == cat).toList();
+    if (_pos != null) {
+      list = [...list]..sort((a, b) {
+          final da = _distanceKm(a.latitude, a.longitude) ?? double.infinity;
+          final db = _distanceKm(b.latitude, b.longitude) ?? double.infinity;
+          return da.compareTo(db);
+        });
+    }
+    return list;
+  }
+
+  Widget _composedList(List<TenantDirectoryItem> list, String type) {
+    final cat = type == _type ? _category : '';
+    final unfiltered = _query.isEmpty && cat.isEmpty && type.isEmpty;
     final promo = unfiltered ? list.where((t) => t.promoLabel.isNotEmpty).take(10).toList() : const <TenantDirectoryItem>[];
     final favs = unfiltered ? list.where((t) => _favIds.contains(t.id)).take(10).toList() : const <TenantDirectoryItem>[];
     final hasRails = promo.isNotEmpty || favs.isNotEmpty;
@@ -402,10 +455,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() {
-          _type = value;
-          _category = ''; // kategori berbeda per jenis → reset
-        }),
+        onTap: () => _goType(value), // pill & feed meluncur bareng
         child: Center(
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 200),
