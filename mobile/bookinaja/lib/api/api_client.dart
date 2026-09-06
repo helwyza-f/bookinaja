@@ -208,11 +208,17 @@ class ApiClient {
   /// lalu false.
   Future<bool> _handleUnauthorized(bool allowRefresh) async {
     if (_token == null || _token!.isEmpty) return false; // bukan sesi login → biarkan
-    if (allowRefresh && tokenRefresher != null) {
+    // allowRefresh==false berarti ini retry SETELAH refresh sukses tapi tetap 401.
+    // Itu bukan "sesi mati" — melainkan endpoint yang memang tak diizinkan untuk
+    // token peran ini (mis. staff memanggil inbox customer). Jangan force-logout;
+    // biarkan jadi ApiException(401) biasa.
+    if (!allowRefresh) return false;
+    if (tokenRefresher != null) {
       final newToken = await _refreshOnce();
-      if (newToken != null && newToken.isNotEmpty) return true; // siap retry
+      if (newToken != null && newToken.isNotEmpty) return true; // token diperbarui → retry
     }
-    onUnauthorized?.call(); // refresh gagal/nonaktif → sesi berakhir
+    // Refresh gagal (token kedaluwarsa/dicabut) atau tak ada refresher → sesi berakhir.
+    onUnauthorized?.call();
     return false;
   }
 

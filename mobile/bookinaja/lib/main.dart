@@ -78,9 +78,14 @@ void main() async {
   // Push notification (FCM) — best-effort; gagal init tak menghentikan app.
   PushService.instance.bindApi(api);
   PushService.instance.onMessageReceived = () {
-    // Segarkan badge kedua inbox (customer & staff) — event bisa untuk salah satu.
-    notificationsController.refresh();
-    adminNotificationsController.refresh();
+    // Segarkan HANYA inbox yang sesuai peran sesi aktif. Menyegarkan inbox
+    // customer saat login staff (atau sebaliknya) menembak endpoint lintas-peran
+    // → 401 sah → jangan sampai memicu alur sesi-berakhir.
+    if (authController.isCustomer) {
+      notificationsController.refresh();
+    } else if (authController.isStaff) {
+      adminNotificationsController.refresh();
+    }
   };
   await PushService.instance.init();
 
