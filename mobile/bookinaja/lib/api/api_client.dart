@@ -58,6 +58,15 @@ class ApiClient {
   /// acak di layar mana pun. Tidak ter-trigger oleh 401 saat login (token kosong).
   void Function()? onUnauthorized;
 
+  /// Ditugaskan untuk menukar refresh token → access token baru (POST
+  /// /auth/refresh) saat request kena 401. Mengembalikan access token baru bila
+  /// berhasil (client sudah di-setToken & disimpan), atau null bila gagal —
+  /// null memicu [onUnauthorized]. Lihat SessionRefresher.
+  Future<String?> Function()? tokenRefresher;
+
+  // Single-flight: banyak request yang 401 berbarengan hanya memicu SATU refresh.
+  Future<String?>? _refreshInFlight;
+
   String? get token => _token;
   String? get tenantSlug => _tenantSlug;
 
@@ -85,7 +94,7 @@ class ApiClient {
 
   /// Upload satu file (multipart) — field 'image', dipakai untuk bukti pembayaran.
   /// Mengembalikan body JSON terurai (mis. {url, mime_type, size}).
-  Future<dynamic> uploadFile(String path, String filePath, {String field = 'image'}) async {
+  Future<dynamic> uploadFile(String path, String filePath, {String field = 'image', bool allowRefresh = true}) async {
     final uri = _uri(path);
     final sw = Stopwatch()..start();
     final req = http.MultipartRequest('POST', uri);
@@ -111,12 +120,35 @@ class ApiClient {
     _logResponse('POST', uri, res.statusCode, sw.elapsedMilliseconds, res.body);
     final parsed = res.body.isEmpty ? null : _tryDecode(res.body);
     if (res.statusCode >= 200 && res.statusCode < 300) return parsed;
-    _maybeHandleUnauthorized(res.statusCode);
+    if (res.statusCode == 401) {
+      final refreshed = await _handleUnauthorized(allowRefresh);
+      if (refreshed) {
+        return uploadFile(path, filePath, field: field, allowRefresh: false);
+      }
+    }
     final msg = (parsed is Map && parsed['error'] is String) ? parsed['error'] as String : 'Gagal upload (${res.statusCode}).';
     throw ApiException(res.statusCode, msg);
   }
 
-  Future<dynamic> _request(String method, String path, {Object? body}) async {
+  /// POST /auth/refresh mentah — tanpa interceptor 401 & tanpa bearer wajib.
+  /// Menukar refresh token dengan pasangan token baru. Dipakai SessionRefresher;
+  /// jangan dipakai untuk request biasa (tak melalui logika retry/force-logout).
+  Future<Map<String, dynamic>> refreshTokens(String refreshToken) async {
+    final uri = _uri('/auth/refresh');
+    final res = await _client
+        .post(uri,
+            headers: const {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: jsonEncode({'refresh_token': refreshToken}))
+        .timeout(AppConfig.requestTimeout);
+    final parsed = res.body.isEmpty ? null : _tryDecode(res.body);
+    if (res.statusCode >= 200 && res.statusCode < 300 && parsed is Map) {
+      return Map<String, dynamic>.from(parsed);
+    }
+    final code = (parsed is Map && parsed['code'] is String) ? parsed['code'] as String : null;
+    throw ApiException(res.statusCode, 'Perbarui sesi gagal (${res.statusCode}).', code: code);
+  }
+
+  Future<dynamic> _request(String method, String path, {Object? body, bool allowRefresh = true}) async {
     final uri = _uri(path);
     final headers = _headers();
     final bodyStr = body == null ? null : jsonEncode(body);
@@ -147,7 +179,13 @@ class ApiClient {
     final parsed = res.body.isEmpty ? null : _tryDecode(res.body);
     if (res.statusCode >= 200 && res.statusCode < 300) return parsed;
 
-    _maybeHandleUnauthorized(res.statusCode);
+    // 401 pada sesi terautentikasi → coba refresh sekali lalu ulang request.
+    if (res.statusCode == 401) {
+      final refreshed = await _handleUnauthorized(allowRefresh);
+      if (refreshed) {
+        return _request(method, path, body: body, allowRefresh: false);
+      }
+    }
 
     var msg = (parsed is Map && parsed['error'] is String)
         ? parsed['error'] as String
@@ -163,13 +201,35 @@ class ApiClient {
     throw ApiException(res.statusCode, msg, code: code, details: details);
   }
 
-  /// Panggil handler sesi-berakhir hanya bila 401 muncul saat token terpasang
-  /// (sesi asli kedaluwarsa/dicabut). 401 tanpa token = kegagalan login biasa,
-  /// ditangani layar auth sendiri — jangan force-logout.
-  void _maybeHandleUnauthorized(int status) {
-    if (status != 401) return;
-    if (_token == null || _token!.isEmpty) return;
-    onUnauthorized?.call();
+  /// Tangani 401 pada sesi terautentikasi: coba refresh sekali (single-flight);
+  /// mengembalikan true bila token berhasil diperbarui (pemanggil boleh retry).
+  /// Bila tak ada token (gagal login biasa) → false, tak melakukan apa-apa.
+  /// Bila refresh gagal / tak tersedia → panggil [onUnauthorized] (force-logout)
+  /// lalu false.
+  Future<bool> _handleUnauthorized(bool allowRefresh) async {
+    if (_token == null || _token!.isEmpty) return false; // bukan sesi login → biarkan
+    if (allowRefresh && tokenRefresher != null) {
+      final newToken = await _refreshOnce();
+      if (newToken != null && newToken.isNotEmpty) return true; // siap retry
+    }
+    onUnauthorized?.call(); // refresh gagal/nonaktif → sesi berakhir
+    return false;
+  }
+
+  Future<String?> _refreshOnce() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+    final f = () async {
+      try {
+        return await tokenRefresher!();
+      } catch (_) {
+        return null;
+      } finally {
+        _refreshInFlight = null;
+      }
+    }();
+    _refreshInFlight = f;
+    return f;
   }
 
   dynamic _tryDecode(String s) {

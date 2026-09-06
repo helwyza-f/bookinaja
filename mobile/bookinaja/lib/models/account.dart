@@ -27,13 +27,15 @@ class Account {
 /// Hasil POST /auth/login → token account + profil.
 class AuthResult {
   final String token;
+  final String refreshToken;
   final Account account;
-  const AuthResult({required this.token, required this.account});
+  const AuthResult({required this.token, this.refreshToken = '', required this.account});
 
   factory AuthResult.fromJson(Map<String, dynamic> j) {
     final acc = (j['account'] is Map) ? Map<String, dynamic>.from(j['account'] as Map) : <String, dynamic>{};
     return AuthResult(
       token: '${j['token'] ?? j['access_token'] ?? ''}',
+      refreshToken: '${j['refresh_token'] ?? ''}',
       account: Account.fromJson(acc),
     );
   }

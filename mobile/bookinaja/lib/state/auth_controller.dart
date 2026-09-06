@@ -436,6 +436,7 @@ class AuthController extends ChangeNotifier {
   // ---------------- Umum ----------------
 
   Future<void> logout() async {
+    await _repo.revokeServerSession(); // cabut refresh token di server (best-effort)
     await PushService.instance.unregister(); // lepas token FCM perangkat ini
     await GoogleAuthService.signOut(); // lepas sesi Google lokal bila ada
     await _repo.logout();

@@ -184,7 +184,7 @@ class AuthRepository {
     final result = AuthResult.fromJson(Map<String, dynamic>.from(res as Map));
     _api.setToken(result.token);
     RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
-    await _store.saveAccount(token: result.token, name: result.account.name, email: result.account.email);
+    await _store.saveAccount(token: result.token, refreshToken: result.refreshToken, name: result.account.name, email: result.account.email);
     return result.account;
   }
 
@@ -195,7 +195,7 @@ class AuthRepository {
     final result = AuthResult.fromJson(Map<String, dynamic>.from(res as Map));
     _api.setToken(result.token);
     RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
-    await _store.saveAccount(token: result.token, name: result.account.name, email: result.account.email);
+    await _store.saveAccount(token: result.token, refreshToken: result.refreshToken, name: result.account.name, email: result.account.email);
     return result.account;
   }
 
@@ -339,6 +339,17 @@ class AuthRepository {
     _api.setTenant(null);
     RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
     await _store.clearWorkspace();
+  }
+
+  /// Best-effort: cabut refresh token di server. Hanya untuk logout yang
+  /// diinisiasi user (bukan force-logout 401, yang harus bebas-jaringan). Semua
+  /// error didiamkan — logout lokal tak boleh gagal karena server.
+  Future<void> revokeServerSession() async {
+    final rt = await _store.refreshToken();
+    if (rt == null || rt.isEmpty) return;
+    try {
+      await _api.post('/auth/logout', body: {'refresh_token': rt});
+    } catch (_) {/* diamkan */}
   }
 
   Future<void> logout() async {

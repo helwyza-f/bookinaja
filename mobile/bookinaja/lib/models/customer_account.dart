@@ -44,13 +44,15 @@ class CustomerAccount {
 /// `{token, customer:{...}}`.
 class CustomerAuthResult {
   final String token;
+  final String refreshToken;
   final CustomerAccount customer;
-  const CustomerAuthResult({required this.token, required this.customer});
+  const CustomerAuthResult({required this.token, this.refreshToken = '', required this.customer});
 
   factory CustomerAuthResult.fromJson(Map<String, dynamic> j) {
     final cust = (j['customer'] is Map) ? Map<String, dynamic>.from(j['customer'] as Map) : <String, dynamic>{};
     return CustomerAuthResult(
       token: '${j['token'] ?? j['access_token'] ?? ''}',
+      refreshToken: '${j['refresh_token'] ?? ''}',
       customer: CustomerAccount.fromJson(cust),
     );
   }

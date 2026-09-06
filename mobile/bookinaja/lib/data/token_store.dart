@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// bertahan lintas-logout untuk mempercepat login berikutnya.
 class TokenStore {
   static const _kToken = 'auth_token';
+  static const _kRefresh = 'refresh_token'; // rotasi via POST /auth/refresh
   static const _kRole = 'auth_role'; // 'staff' | 'customer'
   static const _kName = 'account_name';
   static const _kEmail = 'account_email';
@@ -28,7 +29,7 @@ class TokenStore {
 
   // Semua kunci sesi yang pindah ke secure storage (untuk migrasi & clear).
   static const _secureKeys = [
-    _kToken, _kRole, _kName, _kEmail, _kWsSlug, _kWsName, _kWsRole, _kCustomerJson,
+    _kToken, _kRefresh, _kRole, _kName, _kEmail, _kWsSlug, _kWsName, _kWsRole, _kCustomerJson,
   ];
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage(
@@ -87,8 +88,9 @@ class TokenStore {
     } catch (_) {/* diamkan */}
   }
 
-  Future<void> saveAccount({required String token, required String name, required String email}) async {
+  Future<void> saveAccount({required String token, required String name, required String email, String refreshToken = ''}) async {
     await _set(_kToken, token);
+    if (refreshToken.isNotEmpty) await _set(_kRefresh, refreshToken);
     await _set(_kRole, 'staff');
     await _set(_kName, name);
     await _set(_kEmail, email);
@@ -105,13 +107,27 @@ class TokenStore {
 
   /// Simpan sesi customer: token + profil (JSON). Membersihkan jejak workspace
   /// staff agar tidak tercampur bila sebelumnya login staff.
-  Future<void> saveCustomer({required String token, required String customerJson}) async {
+  Future<void> saveCustomer({required String token, required String customerJson, String refreshToken = ''}) async {
     await _set(_kToken, token);
+    if (refreshToken.isNotEmpty) await _set(_kRefresh, refreshToken);
     await _set(_kRole, 'customer');
     await _set(_kCustomerJson, customerJson);
     for (final k in [_kWsSlug, _kWsName, _kWsRole]) {
       await _del(k);
     }
+  }
+
+  /// Refresh token tersimpan (untuk POST /auth/refresh), atau null.
+  Future<String?> refreshToken() async {
+    final t = await _get(_kRefresh);
+    return (t == null || t.isEmpty) ? null : t;
+  }
+
+  /// Perbarui pasangan token setelah rotasi refresh berhasil. Hanya menimpa
+  /// access token (+ refresh baru bila ada); role/nama/workspace tetap.
+  Future<void> updateSessionTokens({required String accessToken, String? refreshToken}) async {
+    await _set(_kToken, accessToken);
+    if (refreshToken != null && refreshToken.isNotEmpty) await _set(_kRefresh, refreshToken);
   }
 
   /// Perbarui hanya profil customer tersimpan (token tetap). Dipakai setelah

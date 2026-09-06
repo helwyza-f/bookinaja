@@ -181,7 +181,7 @@ class CustomerAuthRepository {
     _api.setToken(result.token);
     _api.setTenant(null); // customer tidak terikat satu tenant
     RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
-    await _store.saveCustomer(token: result.token, customerJson: jsonEncode(result.customer.toJson()));
+    await _store.saveCustomer(token: result.token, refreshToken: result.refreshToken, customerJson: jsonEncode(result.customer.toJson()));
     return result.customer;
   }
 }

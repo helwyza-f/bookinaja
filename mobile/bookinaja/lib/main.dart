@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
 import 'data/token_store.dart';
+import 'data/session_refresher.dart';
 import 'data/feedback_settings.dart';
 import 'ui/deep_link_service.dart';
 import 'repositories/auth_repository.dart';
@@ -55,6 +56,10 @@ void main() async {
   await BkFeedbackSettings.instance.load(); // preferensi haptic/suara lokal
   final api = ApiClient();
   final tokenStore = TokenStore();
+
+  // Refresh-on-401: sebelum force-logout, ApiClient coba tukar refresh token
+  // (secure storage) → access token baru, lalu ulang request. Gagal → onUnauthorized.
+  api.tokenRefresher = SessionRefresher(api, tokenStore).refresh;
 
   final authController = AuthController(
     AuthRepository(api, tokenStore),
