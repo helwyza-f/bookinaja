@@ -131,9 +131,10 @@ type AuthResponse struct {
 }
 
 type GoogleAuthResponse struct {
-	Status     string    `json:"status"`
-	Token      string    `json:"token,omitempty"`
-	Customer   *Customer `json:"customer,omitempty"`
+	Status       string    `json:"status"`
+	Token        string    `json:"token,omitempty"`
+	RefreshToken string    `json:"refresh_token,omitempty"`
+	Customer     *Customer `json:"customer,omitempty"`
 	ClaimToken string    `json:"claim_token,omitempty"`
 	Profile    any       `json:"profile,omitempty"`
 	Message    string    `json:"message,omitempty"`

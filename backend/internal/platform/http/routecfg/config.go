@@ -34,6 +34,7 @@ type Config struct {
 	ReservationHandler    *reservation.Handler
 	CustomerHandler       *customer.Handler
 	AuthHandler           *auth.Handler
+	RefreshHandler        *auth.RefreshHandler
 	FnbHandler            *fnb.Handler
 	ExpenseHandler        *expense.Handler
 	CashHandler           *cash.Handler

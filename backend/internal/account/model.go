@@ -127,8 +127,9 @@ type PasswordResetVerifyReq struct {
 }
 
 type AuthResponse struct {
-	Token   string  `json:"token"`
-	Account Account `json:"account"`
+	Token        string  `json:"token"`
+	RefreshToken string  `json:"refresh_token,omitempty"`
+	Account      Account `json:"account"`
 }
 
 // PasswordSetupReq = buat password pertama kali (tanpa password lama). Hanya

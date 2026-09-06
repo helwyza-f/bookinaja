@@ -128,6 +128,17 @@ func main() {
 	resendMailer := mailer.NewResendFromEnv()
 
 	authSvc := auth.NewService()
+	// Refresh token: menerbitkan & merotasi sesi durable untuk account (staff)
+	// & customer. Minter mencetak ulang access token dari fungsi murni (secret),
+	// tanpa mengikat paket auth ke service account/customer.
+	refreshSvc := auth.NewRefreshService(db, map[auth.SubjectType]auth.AccessMinter{
+		auth.SubjectAccount: func(_ context.Context, sub auth.RefreshSubject) (string, error) {
+			return authSvc.GenerateAccountToken(sub.SubjectID)
+		},
+		auth.SubjectCustomer: func(_ context.Context, sub auth.RefreshSubject) (string, error) {
+			return customer.GenerateAuthToken(sub.SubjectID.String(), sub.TenantIDString(), sub.TenantSlug, 72*time.Hour)
+		},
+	})
 	accountSvc := account.NewService(
 		accountRepo,
 		authSvc,
@@ -171,8 +182,11 @@ func main() {
 	reconciler := smartdevice.NewReconciler(smartDeviceSvc, 90*time.Second)
 
 	authHdl := auth.NewHandler(authSvc, tenantSvc)
+	refreshHdl := auth.NewRefreshHandler(refreshSvc)
 	accountHdl := account.NewHandler(accountSvc)
+	accountHdl.SetRefreshIssuer(refreshSvc)
 	customerHdl := customer.NewHandler(customerSvc)
+	customerHdl.SetRefreshIssuer(refreshSvc)
 	expenseHdl := expense.NewHandler(expenseSvc)
 	cashHdl := cash.NewHandler(cashSvc)
 	tenantHdl := tenant.NewHandler(tenantSvc)
@@ -227,6 +241,7 @@ func main() {
 		ReservationHandler:    reservationHdl,
 		CustomerHandler:       customerHdl,
 		AuthHandler:           authHdl,
+		RefreshHandler:        refreshHdl,
 		FnbHandler:            fnbHdl,
 		PromoHandler:          promoHdl,
 		ExpenseHandler:        expenseHdl,

@@ -10,16 +10,41 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/storage"
 )
 
 type Handler struct {
 	service *Service
+	refresh *auth.RefreshService
 }
 
 func NewHandler(s *Service) *Handler {
 	return &Handler{service: s}
+}
+
+// SetRefreshIssuer menyematkan penerbit refresh token. Opsional — nil = login
+// tetap jalan tanpa refresh_token (klien lama aman).
+func (h *Handler) SetRefreshIssuer(r *auth.RefreshService) { h.refresh = r }
+
+// issueRefresh menerbitkan refresh token customer; gagal diabaikan agar login
+// utama tak batal. Mengembalikan "" bila nonaktif/gagal.
+func (h *Handler) issueRefresh(c *gin.Context, customerID string) string {
+	if h.refresh == nil {
+		return ""
+	}
+	id, err := uuid.Parse(customerID)
+	if err != nil {
+		return ""
+	}
+	tok, err := h.refresh.Issue(c.Request.Context(), auth.RefreshSubject{
+		Type: auth.SubjectCustomer, SubjectID: id, Role: "customer",
+	}, c.Request.UserAgent(), c.ClientIP())
+	if err != nil {
+		return ""
+	}
+	return tok
 }
 
 // --- CUSTOMER AUTH ENDPOINTS (PUBLIC) ---
@@ -78,8 +103,9 @@ func (h *Handler) VerifyOTP(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"token":    tokenString,
-		"customer": cust,
+		"token":         tokenString,
+		"refresh_token": h.issueRefresh(c, cust.ID.String()),
+		"customer":      cust,
 	})
 }
 
@@ -106,8 +132,9 @@ func (h *Handler) CustomerLoginEmail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"token":    tokenString,
-		"customer": cust,
+		"token":         tokenString,
+		"refresh_token": h.issueRefresh(c, cust.ID.String()),
+		"customer":      cust,
 	})
 }
 
@@ -136,6 +163,7 @@ func (h *Handler) CustomerGoogleLogin(c *gin.Context) {
 	}
 
 	result.Token = tokenString
+	result.RefreshToken = h.issueRefresh(c, result.Customer.ID.String())
 	c.JSON(http.StatusOK, result)
 }
 
@@ -459,6 +487,13 @@ func (h *Handler) DeleteMe(c *gin.Context) {
 	if err := h.service.DeleteMyAccount(c.Request.Context(), customerIDStr.(string)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	// Cabut semua refresh token agar sesi lama tak bisa mint access token untuk
+	// akun yang sudah dihapus.
+	if h.refresh != nil {
+		if id, err := uuid.Parse(customerIDStr.(string)); err == nil {
+			_ = h.refresh.RevokeAllForSubject(c.Request.Context(), auth.SubjectCustomer, id, "account_deleted")
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Akun berhasil dihapus"})
 }

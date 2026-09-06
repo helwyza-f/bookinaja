@@ -23,4 +23,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 	r.POST("/admin/password/reset/request", cfg.TenantHandler.RequestOwnerPasswordReset)
 	r.POST("/admin/password/reset/verify", cfg.TenantHandler.VerifyOwnerPasswordReset)
 	r.POST("/admin/email/verify", cfg.TenantHandler.VerifyOwnerEmail)
+
+	// Refresh token (account staff & customer) — publik: kredensialnya adalah
+	// refresh_token di body, bukan bearer (yang mungkin sudah kedaluwarsa).
+	if cfg.RefreshHandler != nil {
+		r.POST("/auth/refresh", cfg.RefreshHandler.Refresh)
+		r.POST("/auth/logout", cfg.RefreshHandler.Logout)
+	}
 }

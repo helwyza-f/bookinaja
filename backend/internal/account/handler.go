@@ -7,15 +7,36 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/platform/http/upload"
 )
 
 type Handler struct {
 	service *Service
+	refresh *auth.RefreshService
 }
 
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
+}
+
+// SetRefreshIssuer menyematkan penerbit refresh token. Opsional — bila nil,
+// login tetap jalan tanpa refresh_token (klien lama tak terpengaruh).
+func (h *Handler) SetRefreshIssuer(r *auth.RefreshService) { h.refresh = r }
+
+// issueRefresh menerbitkan refresh token account; gagal diabaikan (login utama
+// tak boleh batal hanya karena refresh gagal). Mengembalikan "" bila nonaktif.
+func (h *Handler) issueRefresh(c *gin.Context, accountID uuid.UUID) string {
+	if h.refresh == nil {
+		return ""
+	}
+	tok, err := h.refresh.Issue(c.Request.Context(), auth.RefreshSubject{
+		Type: auth.SubjectAccount, SubjectID: accountID, Role: "account",
+	}, c.Request.UserAgent(), c.ClientIP())
+	if err != nil {
+		return ""
+	}
+	return tok
 }
 
 func (h *Handler) Signup(c *gin.Context) {
@@ -52,6 +73,7 @@ func (h *Handler) Login(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 		return
 	}
+	res.RefreshToken = h.issueRefresh(c, res.Account.ID)
 	c.JSON(http.StatusOK, res)
 }
 
@@ -67,6 +89,7 @@ func (h *Handler) GoogleAuth(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 		return
 	}
+	res.RefreshToken = h.issueRefresh(c, res.Account.ID)
 	c.JSON(http.StatusOK, res)
 }
 
