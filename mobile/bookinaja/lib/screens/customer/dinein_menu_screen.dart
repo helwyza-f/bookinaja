@@ -258,35 +258,10 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           ]),
           bottomNavigationBar: _buildBottomBar(),
         ),
-        if (_submitting) _sendingOverlay(),
+        if (_submitting) const _SendingOverlay(),
       ],
     );
   }
-
-  /// Overlay "Mengirim pesanan…" bermaskot — menutup seluruh layar saat submit
-  /// agar tidak ada kilatan transisi mentah, dan customer paham prosesnya jalan.
-  Widget _sendingOverlay() => Positioned.fill(
-        child: ColoredBox(
-          color: BK.bg.withValues(alpha: 0.92),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                SizedBox(
-                  width: 44, height: 44,
-                  child: CircularProgressIndicator(strokeWidth: 3, color: BK.makan),
-                ),
-                SizedBox(height: 18),
-                Text('Mengirim pesanan…',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
-                SizedBox(height: 4),
-                Text('Sebentar ya, pesananmu sedang diteruskan ke tenant.',
-                    style: TextStyle(fontSize: 12.5, color: BK.ink3)),
-              ],
-            ),
-          ),
-        ),
-      );
 
   Widget _categoryBar() {
     Widget chip(String label, bool sel, VoidCallback onTap) => Padding(
@@ -814,5 +789,79 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
       ),
       btn(Icons.add, () => _setQty(m, qty + 1)),
     ]);
+  }
+}
+
+/// Overlay saat mengirim pesanan: scrim gelap + kartu putih dengan ring progres
+/// oranye mengelilingi ikon kirim yang berdenyut halus. Menutup seluruh layar
+/// agar tak ada kilatan transisi & customer paham prosesnya jalan.
+class _SendingOverlay extends StatefulWidget {
+  const _SendingOverlay();
+  @override
+  State<_SendingOverlay> createState() => _SendingOverlayState();
+}
+
+class _SendingOverlayState extends State<_SendingOverlay> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.black.withValues(alpha: 0.38),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),
+            margin: const EdgeInsets.symmetric(horizontal: 48),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: BK.elev3,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 78, height: 78,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const SizedBox(
+                        width: 78, height: 78,
+                        child: CircularProgressIndicator(strokeWidth: 3, color: BK.makan),
+                      ),
+                      // Ikon kirim berdenyut di lingkaran lembut.
+                      ScaleTransition(
+                        scale: Tween<double>(begin: 0.86, end: 1.0)
+                            .animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+                        child: Container(
+                          width: 54, height: 54,
+                          decoration: const BoxDecoration(color: BK.makanSoft, shape: BoxShape.circle),
+                          child: const Icon(Icons.send_rounded, color: BK.makan, size: 24),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text('Mengirim pesanan…',
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                const SizedBox(height: 5),
+                const Text('Sebentar ya, pesananmu sedang diteruskan ke tenant.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.35)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
