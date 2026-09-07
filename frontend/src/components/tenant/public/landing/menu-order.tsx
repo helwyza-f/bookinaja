@@ -18,6 +18,8 @@ export type MenuOrderingConfig = {
   tenantId: string;
   tenantSlug?: string;
   tableToken?: string;
+  /** Label meja hasil resolve QR (mis. "Meja 1") — konteks dine-in yang tampil. */
+  tableLabel?: string;
 };
 
 type MenuCart = {
@@ -212,8 +214,36 @@ export function MenuOrderProvider({
     }
   };
 
+  // Konteks dine-in: bila datang dari QR meja (?table=), tampilkan meja yang
+  // dituju agar customer yakin pesanannya diantar ke meja yang benar.
+  const dineIn = Boolean(config.tableToken);
+  const tableName = config.tableLabel?.trim() || (dineIn ? "meja kamu" : "");
+
   return (
     <MenuCartContext.Provider value={cart}>
+      {dineIn ? (
+        <div
+          className="mb-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/5"
+          role="status"
+        >
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base text-white"
+            style={{ backgroundColor: primaryColor }}
+            aria-hidden
+          >
+            🍽️
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              Pesan untuk {tableName}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Pesanan diantar ke meja • bayar di kasir
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {children}
 
       {count > 0 ? (
@@ -226,7 +256,7 @@ export function MenuOrderProvider({
           >
             <span className="flex items-center gap-2 text-sm font-bold">
               <ShoppingBag className="h-4 w-4" />
-              {count} item
+              {count} item{dineIn ? ` · ${tableName}` : ""}
             </span>
             <span className="text-sm font-black tabular-nums">
               Rp{total.toLocaleString("id-ID")}
@@ -242,12 +272,22 @@ export function MenuOrderProvider({
             onClick={() => (!submitting ? setSheetOpen(false) : null)}
           />
           <div className="relative z-10 w-full max-w-[440px] rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">Konfirmasi pesanan</h3>
+            <div className="mb-3 flex items-start justify-between">
+              <div className="min-w-0">
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">Konfirmasi pesanan</h3>
+                {dineIn ? (
+                  <span
+                    className="mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
+                    style={{ backgroundColor: primaryColor }}
+                  >
+                    🍽️ {tableName}
+                  </span>
+                ) : null}
+              </div>
               <button
                 type="button"
                 onClick={() => (!submitting ? setSheetOpen(false) : null)}
-                className="text-sm font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                className="shrink-0 text-sm font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white"
               >
                 Tutup
               </button>
@@ -277,8 +317,8 @@ export function MenuOrderProvider({
               className="mb-3 min-h-16"
             />
             <p className="mb-3 text-xs leading-5 text-slate-400">
-              {config.tableToken
-                ? "Pesanan akan dikirim ke kasir dan diantar ke meja kamu. Pembayaran di kasir."
+              {dineIn
+                ? `Pesanan dikirim ke kasir dan diantar ke ${tableName}. Pembayaran di kasir.`
                 : "Pesanan bawa pulang akan disiapkan kasir. Pembayaran di kasir."}
             </p>
             <Button

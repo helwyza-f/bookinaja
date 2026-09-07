@@ -31,12 +31,49 @@ export default function TenantPublicLanding() {
   const [flagsResolved, setFlagsResolved] = useState(false);
   // Token meja dari QR (?table=<qr_token>) → order dine-in terikat meja (Fase 2).
   const [tableToken, setTableToken] = useState<string>("");
+  // Label meja hasil resolve (mis. "Meja 1") → tampil sebagai konteks dine-in.
+  const [tableLabel, setTableLabel] = useState<string>("");
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setEditorPreview(params.get("preview") === "1");
     setTableToken((params.get("table") || "").trim());
     setFlagsResolved(true);
   }, []);
+
+  // Resolve token meja → label, agar customer melihat "Meja X" sepanjang alur.
+  useEffect(() => {
+    if (!tableToken) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.get(`/public/customer/tables/${encodeURIComponent(tableToken)}`);
+        if (!cancelled) setTableLabel(String(res.data?.table_label || "").trim());
+      } catch {
+        /* token tak resolve → banner tetap generik "meja kamu" */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tableToken]);
+
+  // Menu-first: datang dari QR meja → langsung buka bagian menu (lewati hero
+  // marketing). Tunggu #menu ter-render, lalu scroll. Marketing tetap bisa
+  // digulir ke atas bila customer mau.
+  useEffect(() => {
+    if (!tableToken) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const el = document.getElementById("menu");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.clearInterval(timer);
+      } else if (++tries > 40) {
+        window.clearInterval(timer);
+      }
+    }, 150);
+    return () => window.clearInterval(timer);
+  }, [tableToken, flagsResolved]);
   const { mutate } = useSWRConfig();
   const { profile: initialProfile } = useTenant();
 
@@ -141,6 +178,7 @@ export default function TenantPublicLanding() {
                 tenantId: String(resolvedProfile.id),
                 tenantSlug: typeof tenantSlug === "string" ? tenantSlug : undefined,
                 tableToken: tableToken || undefined,
+                tableLabel: tableLabel || undefined,
               }
             : null
         }
