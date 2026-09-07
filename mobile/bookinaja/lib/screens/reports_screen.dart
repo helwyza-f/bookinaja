@@ -56,17 +56,17 @@ class _HubState extends State<_Hub> {
   _Section _section = _Section.penjualan;
   bool _printing = false;
 
-  List<_Section> _sections(AuthController auth) => [
-    _Section.penjualan,
-    _Section.transaksi,
-    _Section.piutang,
-    _Section.biaya,
-    _Section.pelanggan,
-    if (auth.hasPosActivity) _Section.kas,
-  ];
+  @override
+  void initState() {
+    super.initState();
+    // Muat data section default (Penjualan) begitu layar dibuka — kalau tidak,
+    // skeleton menggantung karena ensure* hanya terpicu saat pindah tab.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadSectionData(_section);
+    });
+  }
 
-  void _selectSection(_Section s) {
-    setState(() => _section = s);
+  void _loadSectionData(_Section s) {
     final c = context.read<ReportsController>();
     switch (s) {
       case _Section.penjualan:
@@ -79,6 +79,20 @@ class _HubState extends State<_Hub> {
       default:
         break;
     }
+  }
+
+  List<_Section> _sections(AuthController auth) => [
+    _Section.penjualan,
+    _Section.transaksi,
+    _Section.piutang,
+    _Section.biaya,
+    _Section.pelanggan,
+    if (auth.hasPosActivity) _Section.kas,
+  ];
+
+  void _selectSection(_Section s) {
+    setState(() => _section = s);
+    _loadSectionData(s);
   }
 
   Future<void> _export() async {
@@ -174,8 +188,11 @@ class _HubState extends State<_Hub> {
 
   Widget _content(BuildContext context, ReportsController c, AuthController auth, ReportBundle b) {
     final tablet = context.isTablet;
+    // Ruang bawah = clearance floating nav + safe-area, agar konten terakhir bisa
+    // discroll melewati pill nav (tak ketutup) di semua ukuran layar.
+    final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
     final list = ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, 6, 16, bottomPad),
       children: [
         _RingkasanHeader(bundle: b, prev: c.prevSummary),
         const SizedBox(height: 18),
@@ -386,31 +403,16 @@ class _RingkasanHeader extends StatelessWidget {
           Expanded(child: _kpi('Omzet', 'Rp ${rupiah(b.omzet)}', BK.accent, Icons.trending_up_rounded,
               _delta(b.omzet, prev?.omzet, true))),
           const SizedBox(width: 10),
-          Expanded(child: _kpi('Biaya', 'Rp ${rupiah(b.biaya)}', BK.crit, Icons.trending_down_rounded,
-              _delta(b.biaya, prev?.biaya, false))),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
           Expanded(child: _kpi('Diterima', 'Rp ${rupiah(b.diterima)}', BK.live, Icons.check_circle_outline,
               _delta(b.diterima, prev?.diterima, true))),
-          const SizedBox(width: 10),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
           Expanded(child: _kpi('Piutang', 'Rp ${rupiah(b.piutang)}', BK.pend, Icons.hourglass_bottom_rounded,
               _delta(b.piutang, prev?.piutang, false))),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
+          const SizedBox(width: 10),
           Expanded(child: _kpi('Transaksi', '${b.transaksi}', BK.ink, Icons.receipt_long_rounded,
               _delta(b.transaksi, prev?.transaksi, true))),
-          const SizedBox(width: 10),
-          Expanded(child: _kpi('Rata-rata (AOV)', b.aov == null ? '—' : 'Rp ${rupiah(b.aov!)}', BK.accent,
-              Icons.calculate_outlined, null)),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: _kpi('Pelanggan', b.customersCount > 0 ? '${b.customersCount}' : '—', BK.live,
-              Icons.people_alt_outlined, _delta(b.customersCount, prev?.customersCount, true))),
-          const SizedBox(width: 10),
-          Expanded(child: _kpi('Kanal utama', _topChannel(b), BK.pend, Icons.hub_outlined, null)),
         ]),
         if (prev != null) ...[
           const SizedBox(height: 10),
@@ -418,11 +420,6 @@ class _RingkasanHeader extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  String _topChannel(ReportBundle b) {
-    if (b.bookingRevenue == 0 && b.posRevenue == 0) return '—';
-    return b.posRevenue >= b.bookingRevenue ? 'Kasir' : 'Booking';
   }
 
   _DeltaChip? _delta(int cur, int? prevVal, bool higherIsBetter) {
@@ -1387,14 +1384,14 @@ class _ExpenseRowTile extends StatelessWidget {
   }
 }
 
-/// Skeleton shimmer meniru bentuk konten laporan (hero laba + 6 KPI + list).
+/// Skeleton shimmer meniru bentuk konten laporan (hero laba + 4 KPI + list).
 class _ReportsSkeleton extends StatelessWidget {
   const _ReportsSkeleton();
 
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, 6, 16, kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         Container(
@@ -1418,7 +1415,7 @@ class _ReportsSkeleton extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        for (int r = 0; r < 3; r++) ...[
+        for (int r = 0; r < 2; r++) ...[
           const Row(children: [
             Expanded(child: _CardSkeleton()),
             SizedBox(width: 10),

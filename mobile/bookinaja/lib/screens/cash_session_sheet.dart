@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/cash.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
+import '../ui/app_shell.dart';
 import '../ui/toast.dart';
 import '../utils/money_input.dart';
 import 'reports_screen.dart';
@@ -94,10 +95,20 @@ class _CashSheet extends StatelessWidget {
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
             onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ReportsScreen()),
-              );
+              // Bila Laporan tersedia sebagai tab (mode pos_only), pindah ke tab
+              // itu agar tampilan konsisten dgn nav — bukan push route duplikat.
+              // Mode lain (Laporan bukan tab): push seperti biasa.
+              final rootNav = Navigator.of(context, rootNavigator: true);
+              final asTab = ShellNav.instance.hasTab('Laporan');
+              if (asTab) {
+                // Tutup sheet + semua route di atas shell (mis. Kasir), lalu
+                // pindah ke tab Laporan → satu tampilan konsisten.
+                rootNav.popUntil((route) => route.isFirst);
+                ShellNav.instance.requestTab('Laporan');
+              } else {
+                Navigator.of(context).pop();
+                rootNav.push(MaterialPageRoute(builder: (_) => const ReportsScreen()));
+              }
             },
             icon: const Icon(Icons.insights_outlined, size: 18),
             label: const Text('Lihat laporan'),
@@ -235,8 +246,12 @@ class _CashSheet extends StatelessWidget {
     try {
       final closed = await ctrl.closeSession(countedAmount: counted);
       if (!context.mounted) return;
-      Navigator.of(context).pop();
-      _showVariance(context, closed);
+      // Tangkap navigator SEBELUM pop; context sheet jadi defunct setelah pop,
+      // jadi dialog varian pakai context navigator yang tetap hidup.
+      final nav = Navigator.of(context);
+      final navCtx = nav.context;
+      nav.pop();
+      _showVariance(navCtx, closed);
     } catch (e) {
       if (context.mounted) BkToast.error(context, 'Gagal menutup shift', subtitle: '$e');
     }
@@ -293,22 +308,46 @@ String _fmtDateTime(DateTime dt) {
 }
 
 /// Dialog input angka (rupiah). Return null bila batal.
-Future<int?> _askAmount(BuildContext context, {required String title, required String label, bool allowZero = false}) async {
-  final ctrl = TextEditingController();
-  int parse() => parseThousands(ctrl.text);
-  final result = await showDialog<int>(
+/// Dialog input nominal. Controller dimiliki State (dibuang saat unmount, SETELAH
+/// animasi keluar & keyboard turun) — bukan segera setelah pop, yang memicu
+/// "TextEditingController used after disposed" + korupsi tree (_dependents).
+Future<int?> _askAmount(BuildContext context, {required String title, required String label, bool allowZero = false}) {
+  return showDialog<int>(
     context: context,
-    builder: (dctx) => AlertDialog(
+    builder: (_) => _AmountDialog(title: title, label: label, allowZero: allowZero),
+  );
+}
+
+class _AmountDialog extends StatefulWidget {
+  const _AmountDialog({required this.title, required this.label, required this.allowZero});
+  final String title;
+  final String label;
+  final bool allowZero;
+  @override
+  State<_AmountDialog> createState() => _AmountDialogState();
+}
+
+class _AmountDialogState extends State<_AmountDialog> {
+  final _ctrl = TextEditingController();
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       backgroundColor: BK.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
+      title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w700)),
+        Text(widget.label, style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         TextField(
-          controller: ctrl,
+          controller: _ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: const [ThousandsInputFormatter()],
@@ -339,48 +378,67 @@ Future<int?> _askAmount(BuildContext context, {required String title, required S
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(dctx).pop(),
+          onPressed: () => Navigator.of(context).pop(),
           style: TextButton.styleFrom(foregroundColor: BK.ink3),
           child: const Text('Batal'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size(96, 44)),
           onPressed: () {
-            final v = parse();
-            if (v <= 0 && !allowZero) return;
-            Navigator.of(dctx).pop(v);
+            final v = parseThousands(_ctrl.text);
+            if (v <= 0 && !widget.allowZero) return;
+            Navigator.of(context).pop(v);
           },
           child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
-    ),
-  );
-  ctrl.dispose();
-  return result;
+    );
+  }
 }
 
 /// Dialog input teks bebas. Return null bila batal, '' bila dikosongkan.
-Future<String?> _askText(BuildContext context, {required String title, required String label, bool required = false}) async {
-  final ctrl = TextEditingController();
-  final result = await showDialog<String>(
+Future<String?> _askText(BuildContext context, {required String title, required String label, bool required = false}) {
+  return showDialog<String>(
     context: context,
-    builder: (dctx) => StatefulBuilder(
-      builder: (dctx, setLocal) => AlertDialog(
+    builder: (_) => _TextDialog(title: title, label: label, required: required),
+  );
+}
+
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({required this.title, required this.label, required this.required});
+  final String title;
+  final String label;
+  final bool required;
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  final _ctrl = TextEditingController();
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       backgroundColor: BK.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
+      title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
       content: TextField(
-        controller: ctrl,
+        controller: _ctrl,
         autofocus: true,
-        onChanged: required ? (_) => setLocal(() {}) : null,
+        onChanged: widget.required ? (_) => setState(() {}) : null,
         style: const TextStyle(fontSize: 15, color: BK.ink),
         decoration: InputDecoration(
           isDense: true,
           filled: true,
           fillColor: BK.card2,
-          hintText: label,
+          hintText: widget.label,
           hintStyle: const TextStyle(color: BK.ink3),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           enabledBorder: OutlineInputBorder(
@@ -397,21 +455,18 @@ Future<String?> _askText(BuildContext context, {required String title, required 
       actions: [
         // Wajib → tak ada "Lewati" (harus beralasan); opsional → boleh dilewati.
         TextButton(
-          onPressed: () => Navigator.of(dctx).pop(required ? null : ''),
+          onPressed: () => Navigator.of(context).pop(widget.required ? null : ''),
           style: TextButton.styleFrom(foregroundColor: BK.ink3),
-          child: Text(required ? 'Batal' : 'Lewati'),
+          child: Text(widget.required ? 'Batal' : 'Lewati'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size(96, 44)),
-          onPressed: (required && ctrl.text.trim().isEmpty)
+          onPressed: (widget.required && _ctrl.text.trim().isEmpty)
               ? null
-              : () => Navigator.of(dctx).pop(ctrl.text.trim()),
+              : () => Navigator.of(context).pop(_ctrl.text.trim()),
           child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
-      ),
-    ),
-  );
-  ctrl.dispose();
-  return result;
+    );
+  }
 }

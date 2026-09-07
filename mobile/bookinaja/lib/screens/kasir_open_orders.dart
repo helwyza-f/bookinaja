@@ -38,7 +38,13 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen>
   }
 
   void _reload() {
-    setState(() => _future = context.read<PosController>().fetchOpenOrders());
+    if (!mounted) return;
+    // Block body — arrow `() => _future = ...` MENGEMBALIKAN Future (nilai
+    // assignment), yang dilarang setState dan memicu exception di tengah frame.
+    final f = context.read<PosController>().fetchOpenOrders();
+    setState(() {
+      _future = f;
+    });
   }
 
   void _onRealtimeEvent(RealtimeEvent event) {

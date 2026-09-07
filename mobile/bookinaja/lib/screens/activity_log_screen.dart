@@ -24,8 +24,11 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = context.read<SettingsRepository>().getActivity());
-    await _future;
+    final f = context.read<SettingsRepository>().getActivity();
+    setState(() {
+      _future = f;
+    });
+    await f;
   }
 
   @override

@@ -19,6 +19,23 @@ import '../screens/kasir.dart';
 import '../screens/kasir_open_orders.dart';
 import '../screens/reports_screen.dart';
 
+/// Jembatan navigasi shell untuk kode di luar pohon shell (mis. bottom sheet
+/// yang di-overlay root Navigator, sehingga tak bisa pakai InheritedWidget).
+/// Shell mendaftarkan label destinasi aktifnya & mendengar permintaan pindah tab.
+class ShellNav {
+  ShellNav._();
+  static final ShellNav instance = ShellNav._();
+
+  /// Label destinasi yang sedang tampil di nav (diperbarui shell tiap build).
+  List<String> currentLabels = const [];
+
+  /// Permintaan pindah ke tab berlabel X; shell mendengarkan & mereset ke null.
+  final ValueNotifier<String?> jumpTo = ValueNotifier<String?>(null);
+
+  bool hasTab(String label) => currentLabels.contains(label);
+  void requestTab(String label) => jumpTo.value = label;
+}
+
 /// Satu destinasi shell (Home/Booking/POS/Lainnya).
 class _Dest {
   const _Dest({
@@ -68,12 +85,27 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
     super.initState();
     _menuCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 240))
       ..addListener(() => setState(() {}));
+    ShellNav.instance.jumpTo.addListener(_onJumpRequest);
   }
 
   @override
   void dispose() {
+    ShellNav.instance.jumpTo.removeListener(_onJumpRequest);
     _menuCtrl.dispose();
     super.dispose();
+  }
+
+  /// Permintaan pindah tab dari luar (mis. cash sheet → tab Laporan).
+  void _onJumpRequest() {
+    final label = ShellNav.instance.jumpTo.value;
+    if (label == null || !mounted) return;
+    ShellNav.instance.jumpTo.value = null; // konsumsi sekali
+    final dests = _destinations(context.read<AuthController>());
+    final i = dests.indexWhere((d) => d.label == label);
+    if (i >= 0) {
+      _closeMenu();
+      setState(() => _index = i);
+    }
   }
 
   void _toggleMenu() => _menuOpen ? _menuCtrl.reverse() : _menuCtrl.forward();
@@ -268,6 +300,9 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
 
     final dests = _destinations(auth);
     final actions = _actions(auth);
+    // Daftarkan label tab aktif agar kode luar (mis. cash sheet) tahu apakah
+    // Laporan tersedia sebagai tab & bisa memintanya, bukan push route baru.
+    ShellNav.instance.currentLabels = [for (final d in dests) d.label];
     final safeIndex = _index >= dests.length ? 0 : _index;
     final tablet = context.isTablet;
     // Keyboard terbuka → sembunyikan pill (viewInsets.bottom naik saat body

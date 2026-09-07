@@ -237,12 +237,17 @@ class ReportsController extends ChangeNotifier {
   void _scheduleReload() {
     _refreshDebounce?.cancel();
     _refreshDebounce = Timer(const Duration(milliseconds: 500), () {
-      // Segarkan overview rentang aktif + invalidasi section lazy agar dimuat
-      // ulang saat dibuka lagi (data baru masuk).
+      // Segarkan overview rentang aktif. Section lazy yang SUDAH termuat ikut
+      // di-refetch (bukan sekadar di-null-kan) agar tak tersangkut skeleton bila
+      // sedang ditampilkan — mis. tab Kas terbuka saat shift dibuka/ditutup.
       final st = _cur;
-      st.customers = null;
+      final hadSales = st.sales?.hasData == true;
+      final hadCustomers = st.customers?.hasData == true;
       st.sales = null;
+      st.customers = null;
       refresh();
+      if (hadSales) ensureSales();
+      if (hadCustomers) ensureCustomers();
     });
   }
 
