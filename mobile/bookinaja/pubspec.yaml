@@ -62,9 +62,14 @@ dependencies:
   image: ^4.0.0
   # Minta izin Bluetooth/lokasi runtime (Android 12+ butuh BLUETOOTH_SCAN/CONNECT).
   permission_handler: ^11.3.1
-  # Export laporan: tulis CSV ke file sementara lalu bagikan via share sheet OS.
+  # Export laporan: tulis CSV/PDF/XLSX ke file sementara lalu bagikan via share sheet OS.
   path_provider: ^2.1.4
   share_plus: ^10.1.2
+  # Export per-section: PDF terformat (pdf) + berbagi/cetak (printing). XLSX ditulis
+  # sendiri via archive (paket excel pin archive^3 → bentrok image/splash archive^4).
+  pdf: ^3.11.1
+  printing: ^5.13.3
+  archive: ^4.0.0
   # Kalender booking (tampilan bulan/minggu + penanda kepadatan per hari).
   table_calendar: ^3.1.2
 

@@ -12,7 +12,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
-import '../utils/report_export.dart';
+import '../utils/report_section_export.dart';
 import '../utils/z_report_print.dart';
 import 'booking_detail.dart';
 import 'cash_session_sheet.dart';
@@ -31,6 +31,9 @@ class ReportsScreen extends StatelessWidget {
     );
   }
 }
+
+/// Format berkas export per-section.
+enum _Fmt { pdf, xlsx }
 
 /// Section yang tersedia di hub (Kas hanya bila ada aktivitas POS).
 enum _Section { penjualan, transaksi, piutang, biaya, pelanggan, kas }
@@ -95,16 +98,231 @@ class _HubState extends State<_Hub> {
     _loadSectionData(s);
   }
 
+  bool _exporting = false;
+
+  /// Export section AKTIF ke PDF/Excel. Memuat data section bila perlu, lalu
+  /// menawarkan pilihan format lewat sheet.
   Future<void> _export() async {
+    if (_exporting) return;
     final c = context.read<ReportsController>();
+    final repo = context.read<ReportsRepository>();
+    final auth = context.read<AuthController>();
     final b = c.overview.data;
     if (b == null) {
       BkToast.info(context, 'Data belum siap', subtitle: 'Tunggu laporan selesai dimuat lalu coba lagi.');
       return;
     }
-    final repo = context.read<ReportsRepository>();
-    BkToast.info(context, 'Menyiapkan CSV…', subtitle: 'Menarik semua transaksi periode ini.');
-    await shareReportCsvAll(context, repo, b, c.range.from, c.range.to, c.range.label);
+    final fmt = await _pickFormat(_section.label);
+    if (fmt == null || !mounted) return;
+    setState(() => _exporting = true);
+    BkToast.info(context, 'Menyiapkan ${fmt == _Fmt.pdf ? 'PDF' : 'Excel'}…',
+        subtitle: 'Section ${_section.label} · ${c.range.label}');
+    try {
+      final doc = await _buildSectionDoc(c, repo, auth, b, _section);
+      if (!mounted) return;
+      if (!doc.hasData) {
+        BkToast.info(context, 'Tidak ada data', subtitle: 'Section ${_section.label} kosong pada periode ini.');
+        return;
+      }
+      fmt == _Fmt.pdf ? await exportSectionPdf(context, doc) : await exportSectionXlsx(context, doc);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal export', subtitle: '$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<_Fmt?> _pickFormat(String sectionLabel) {
+    return showModalBottomSheet<_Fmt>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40, height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+              ),
+              Text('Export $sectionLabel',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+              const SizedBox(height: 2),
+              const Text('Pilih format berkas',
+                  style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 14),
+              _fmtTile(ctx, _Fmt.pdf, Icons.picture_as_pdf_rounded, BK.crit, 'PDF', 'Rapi & siap cetak/bagikan'),
+              const SizedBox(height: 10),
+              _fmtTile(ctx, _Fmt.xlsx, Icons.grid_on_rounded, BK.live, 'Excel (.xlsx)', 'Bisa diolah ulang di spreadsheet'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fmtTile(BuildContext ctx, _Fmt fmt, IconData icon, Color color, String title, String subtitle) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => Navigator.of(ctx).pop(fmt),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.line),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42, height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bangun dokumen export untuk sebuah section dari data yang tersedia +
+  /// tarik data tambahan bila perlu (transaksi/piutang → semua halaman).
+  Future<ReportExportDoc> _buildSectionDoc(
+    ReportsController c,
+    ReportsRepository repo,
+    AuthController auth,
+    ReportBundle b,
+    _Section s,
+  ) async {
+    final biz = auth.workspace?.name ?? '';
+    ReportExportDoc doc(List<ReportTable> tables) => ReportExportDoc(
+          businessName: biz,
+          sectionLabel: s.label,
+          periodLabel: c.range.label,
+          tables: tables,
+        );
+
+    String d(DateTime? x) {
+      if (x == null) return '';
+      final l = x.toLocal();
+      String two(int n) => n.toString().padLeft(2, '0');
+      return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
+    }
+
+    switch (s) {
+      case _Section.penjualan:
+        await c.ensureSales();
+        final sd = c.sales.data;
+        return doc([
+          ReportTable(
+            title: 'Ringkasan',
+            columns: const [ReportColumn('Metrik'), ReportColumn('Nilai', numeric: true, money: true)],
+            rows: [
+              ['Omzet', b.omzet],
+              ['Diterima', b.diterima],
+              ['Piutang', b.piutang],
+              ['Biaya', b.biaya],
+              ['Laba kotor', b.laba],
+              ['Omzet Booking', b.bookingRevenue],
+              ['Omzet Kasir', b.posRevenue],
+            ],
+          ),
+          if (sd != null)
+            ReportTable(
+              title: 'Penerimaan per Metode',
+              columns: const [ReportColumn('Metode'), ReportColumn('Transaksi', numeric: true), ReportColumn('Jumlah', numeric: true, money: true)],
+              rows: [for (final m in sd.methods) [m.label, m.count, m.amount]],
+            ),
+          if (sd != null)
+            ReportTable(
+              title: 'Produk Terjual',
+              columns: const [ReportColumn('Produk'), ReportColumn('Qty', numeric: true), ReportColumn('Omzet', numeric: true, money: true)],
+              rows: [for (final p in sd.products) [p.name, p.qty, p.revenue]],
+            ),
+          if (sd != null)
+            ReportTable(
+              title: 'Harian',
+              columns: const [ReportColumn('Tanggal'), ReportColumn('Omzet', numeric: true, money: true), ReportColumn('Diterima', numeric: true, money: true), ReportColumn('Transaksi', numeric: true)],
+              rows: [for (final t in sd.series) [d(t.day).substring(0, 10), t.revenue, t.received, t.txn]],
+            ),
+        ]);
+      case _Section.transaksi:
+      case _Section.piutang:
+        final all = await repo.allTransactions(from: c.range.from, to: c.range.to);
+        final rows = s == _Section.piutang ? all.where((t) => t.outstanding > 0).toList() : all;
+        return doc([
+          ReportTable(
+            title: s == _Section.piutang ? 'Piutang (belum lunas)' : 'Transaksi',
+            columns: const [
+              ReportColumn('Tanggal'), ReportColumn('Kanal'), ReportColumn('Ref'), ReportColumn('Pelanggan'),
+              ReportColumn('Resource'), ReportColumn('Metode'), ReportColumn('Status'),
+              ReportColumn('Total', numeric: true, money: true), ReportColumn('Dibayar', numeric: true, money: true), ReportColumn('Sisa', numeric: true, money: true),
+            ],
+            rows: [
+              for (final t in rows)
+                [d(t.date), t.channel, t.ref, t.customer, t.resource, t.paymentMethod, t.paymentStatus, t.total, t.paid, t.outstanding],
+            ],
+          ),
+        ]);
+      case _Section.biaya:
+        return doc([
+          ReportTable(
+            title: 'Biaya Operasional',
+            columns: const [
+              ReportColumn('Tanggal'), ReportColumn('Ref'), ReportColumn('Judul'),
+              ReportColumn('Kategori'), ReportColumn('Vendor'), ReportColumn('Jumlah', numeric: true, money: true),
+            ],
+            rows: [for (final e in b.expenses) [d(e.date), e.ref, e.title, e.category, e.vendor, e.amount]],
+          ),
+        ]);
+      case _Section.pelanggan:
+        await c.ensureCustomers();
+        final cs = c.customers.data ?? const [];
+        return doc([
+          ReportTable(
+            title: 'Pelanggan',
+            columns: const [
+              ReportColumn('Nama'), ReportColumn('Telepon'), ReportColumn('Kunjungan', numeric: true),
+              ReportColumn('Belanja', numeric: true, money: true), ReportColumn('Terakhir'),
+            ],
+            rows: [for (final r in cs) [r.name, r.phone, r.visits, r.spent, d(r.lastVisit)]],
+          ),
+        ]);
+      case _Section.kas:
+        await c.ensureSales();
+        final sd = c.sales.data;
+        return doc([
+          ReportTable(
+            title: 'Penerimaan (Kas)',
+            columns: const [ReportColumn('Metode'), ReportColumn('Jumlah', numeric: true, money: true)],
+            rows: [for (final m in (sd?.methods ?? const [])) [m.label, m.amount]],
+          ),
+          ReportTable(
+            title: 'Produk Terjual',
+            columns: const [ReportColumn('Produk'), ReportColumn('Qty', numeric: true)],
+            rows: [for (final p in (sd?.products ?? const [])) [p.name, p.qty]],
+          ),
+        ]);
+    }
   }
 
   Future<void> _printZReport() async {
@@ -149,8 +367,9 @@ class _HubState extends State<_Hub> {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
+        titleSpacing: 16,
         title: const Text('Laporan',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
         actions: [
           if (auth.hasPosActivity)
             IconButton(
@@ -161,9 +380,11 @@ class _HubState extends State<_Hub> {
               onPressed: _printing ? null : _printZReport,
             ),
           IconButton(
-            tooltip: 'Export CSV',
-            icon: const Icon(Icons.ios_share_rounded, color: BK.ink2, size: 20),
-            onPressed: _export,
+            tooltip: 'Export ${_section.label} (PDF/Excel)',
+            icon: _exporting
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.ios_share_rounded, color: BK.ink2, size: 20),
+            onPressed: _exporting ? null : _export,
           ),
         ],
       ),
@@ -318,7 +539,7 @@ class _PeriodBar extends StatelessWidget {
       child: Column(
         children: [
           SizedBox(
-            height: 32,
+            height: 34,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
@@ -353,11 +574,11 @@ class _PeriodBar extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: active ? BK.accent : BK.line),
         ),
         child: Row(
