@@ -603,14 +603,47 @@ type reportFilterOptions struct {
 	SourceColumn  string
 }
 
+// defaultReportTZ — pasar tunggal (Indonesia). Dipakai bila tenant tak menyetel
+// timezone; menjaga batas hari laporan sesuai kalender lokal, bukan UTC.
+const defaultReportTZ = "Asia/Jakarta"
+
+func reportTZ(q ReportQuery) string {
+	if tz := strings.TrimSpace(q.Timezone); tz != "" {
+		return tz
+	}
+	return defaultReportTZ
+}
+
+// reportTZResolve mengisi timezone laporan dari kolom tenants.timezone (fallback
+// Asia/Jakarta) bila belum diset. Dipanggil sekali per query laporan; batas
+// tanggal lalu diinterpretasi di zona tenant. Gagal baca → default aman.
+func (r *Repository) reportTZResolve(ctx context.Context, tenantID uuid.UUID, current string) string {
+	if strings.TrimSpace(current) != "" {
+		return current
+	}
+	var tz string
+	if err := r.db.GetContext(ctx, &tz,
+		`SELECT COALESCE(NULLIF(BTRIM(timezone), ''), $2) FROM tenants WHERE id = $1`,
+		tenantID, defaultReportTZ); err != nil || strings.TrimSpace(tz) == "" {
+		return defaultReportTZ
+	}
+	return tz
+}
+
 func buildReportWhere(q ReportQuery, opts reportFilterOptions, initialArgs ...any) (string, []any) {
 	where := []string{}
 	args := append([]any{}, initialArgs...)
+	tz := reportTZ(q)
+	// Batas tanggal diinterpretasi di zona tenant: `from::date AT TIME ZONE tz`
+	// mengubah tengah-malam lokal → instant TIMESTAMPTZ yang benar, jadi kolom
+	// UTC dibandingkan pada jendela hari lokal (bukan hari UTC).
 	if q.From != "" && opts.DateColumn != "" {
-		appendReportFilter(&where, &args, opts.DateColumn+" >= $%d::date", q.From)
+		args = append(args, q.From, tz)
+		where = append(where, fmt.Sprintf("%s >= ($%d::date AT TIME ZONE $%d)", opts.DateColumn, len(args)-1, len(args)))
 	}
 	if q.To != "" && opts.DateColumn != "" {
-		appendReportFilter(&where, &args, opts.DateColumn+" < ($%d::date + INTERVAL '1 day')", q.To)
+		args = append(args, q.To, tz)
+		where = append(where, fmt.Sprintf("%s < (($%d::date + INTERVAL '1 day') AT TIME ZONE $%d)", opts.DateColumn, len(args)-1, len(args)))
 	}
 	if q.Status != "" && q.Status != "all" && len(opts.StatusColumns) > 0 {
 		args = append(args, q.Status)
@@ -717,6 +750,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 
 func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	q, offset := reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := r.revenueReportBaseSQL()
 	whereSQL, args := buildReportWhere(q, reportFilterOptions{
 		DateColumn:    "tanggal",
@@ -774,6 +808,7 @@ func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, 
 // RevenueTimeseries — deret waktu harian: revenue/received/txn per hari (tanggal::date).
 func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := r.revenueReportBaseSQL()
 	whereSQL, args := buildReportWhere(q, reportFilterOptions{
 		DateColumn:    "tanggal",
@@ -781,12 +816,16 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 		MethodColumn:  "payment_method",
 		SourceColumn:  "tipe",
 	}, tenantID)
-	rows, err := r.db.QueryxContext(ctx, base+` SELECT
-			tanggal::date AS day,
+	// Bucket hari mengikuti zona tenant (bukan UTC) agar transaksi larut malam
+	// tak lompat ke hari berikutnya di grafik.
+	args = append(args, reportTZ(q))
+	tzArg := len(args)
+	rows, err := r.db.QueryxContext(ctx, base+fmt.Sprintf(` SELECT
+			(tanggal AT TIME ZONE $%d)::date AS day,
 			COALESCE(SUM(total), 0) AS revenue,
 			COALESCE(SUM(paid), 0) AS received,
 			COUNT(*) AS txn
-		FROM report`+whereSQL+` GROUP BY 1 ORDER BY 1`, args...)
+		FROM report`+whereSQL+` GROUP BY 1 ORDER BY 1`, tzArg), args...)
 	if err != nil {
 		return TenantSeriesRes{}, err
 	}
@@ -800,6 +839,7 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 // PaymentBreakdown — penerimaan per metode bayar (SUM paid + COUNT) dari revenue.
 func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := r.revenueReportBaseSQL()
 	whereSQL, args := buildReportWhere(q, reportFilterOptions{
 		DateColumn:    "tanggal",
@@ -838,15 +878,16 @@ func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q
 // ProductMix — produk terjual (POS): qty + omzet per item dalam rentang.
 func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	where := []string{"o.tenant_id = $1", "LOWER(COALESCE(o.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
 	args := []any{tenantID}
 	if q.From != "" {
-		args = append(args, q.From)
-		where = append(where, fmt.Sprintf("o.created_at >= $%d::date", len(args)))
+		args = append(args, q.From, reportTZ(q))
+		where = append(where, fmt.Sprintf("o.created_at >= ($%d::date AT TIME ZONE $%d)", len(args)-1, len(args)))
 	}
 	if q.To != "" {
-		args = append(args, q.To)
-		where = append(where, fmt.Sprintf("o.created_at < ($%d::date + INTERVAL '1 day')", len(args)))
+		args = append(args, q.To, reportTZ(q))
+		where = append(where, fmt.Sprintf("o.created_at < (($%d::date + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
 	}
 	rows, err := r.db.QueryxContext(ctx, `
 		SELECT
@@ -872,6 +913,7 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 
 func (r *Repository) ListTenantExpenseReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	q, offset := reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := `
 		WITH report AS (
 			SELECT
@@ -909,6 +951,7 @@ func (r *Repository) ListTenantTransactionReport(ctx context.Context, tenantID u
 
 func (r *Repository) ListTenantCustomerReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	q, offset := reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := `
 		WITH report AS (
 			SELECT
@@ -942,6 +985,7 @@ func (r *Repository) ListTenantCustomerReport(ctx context.Context, tenantID uuid
 
 func (r *Repository) ListTenantLedgerEntries(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantLedgerReportRes, error) {
 	q, offset := reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := `
 		WITH report AS (
 			SELECT *
@@ -1001,6 +1045,7 @@ func (r *Repository) ListTenantLedgerEntries(ctx context.Context, tenantID uuid.
 
 func (r *Repository) ListTenantMidtransNotifications(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantMidtransNotificationReportRes, error) {
 	q, offset := reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := `
 		WITH report AS (
 			SELECT *

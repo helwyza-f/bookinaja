@@ -137,7 +137,7 @@ func (s *Service) CreateOrder(ctx context.Context, tenantID uuid.UUID, createdBy
 // CreateMenuOrder membuat sales order jenis "menu" (kasir F&B standalone) tanpa
 // resource. Item diambil dari katalog fnb tenant; harga di-snapshot dari server.
 // Order ini masuk buku terpisah (source sales_order), lepas dari booking.
-func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, createdByUserID *uuid.UUID, input CreateMenuOrderInput) (*Order, error) {
+func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, createdByUserID *uuid.UUID, actorPushID string, input CreateMenuOrderInput) (*Order, error) {
 	if len(input.Items) == 0 {
 		return nil, errors.New("keranjang menu masih kosong")
 	}
@@ -237,7 +237,7 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	}
 
 	s.recordEvent(ctx, tenantID, order.ID, "created", "Pesanan dibuat", 0, "")
-	s.notifyOrderChange(ctx, tenantID, order.ID, "order.menu.created", nil)
+	s.notifyOrderChange(ctx, tenantID, order.ID, "order.menu.created", nil, actorPushID)
 	return s.repo.GetByID(ctx, tenantID, order.ID)
 }
 
@@ -1250,15 +1250,19 @@ func (s *Service) recordEvent(ctx context.Context, tenantID, orderID uuid.UUID, 
 	})
 }
 
-func (s *Service) notifyOrderChange(ctx context.Context, tenantID, orderID uuid.UUID, eventType string, meta map[string]any) {
+// notifyOrderChange menyegarkan realtime + (untuk event "created") push staff.
+// [excludePushOwner] opsional: id pemilik device-token pelaku (accountID/userID)
+// yang TIDAK ingin dipush balik — mis. kasir yang membuat order. Kosongkan untuk
+// perilaku default (kecualikan created_by_user_id order).
+func (s *Service) notifyOrderChange(ctx context.Context, tenantID, orderID uuid.UUID, eventType string, meta map[string]any, excludePushOwner ...string) {
 	order, err := s.GetByID(ctx, tenantID, orderID)
 	if err != nil || order == nil {
 		return
 	}
-	s.emitOrderRealtime(eventType, order, meta)
+	s.emitOrderRealtime(eventType, order, meta, excludePushOwner...)
 }
 
-func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[string]any) {
+func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[string]any, excludePushOwner ...string) {
 	if order == nil {
 		return
 	}
@@ -1321,8 +1325,13 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 		if order.GrandTotal > 0 {
 			body = fmt.Sprintf("%s · Rp%.0f", body, order.GrandTotal)
 		}
+		// Utamakan id pelaku eksplisit (pemilik device-token: accountID/userID);
+		// jatuh ke created_by_user_id bila tak diberikan. created_by_user_id saja
+		// tak cukup untuk sesi account-first (token terdaftar atas accountID).
 		exclude := ""
-		if order.CreatedByUserID != nil {
+		if len(excludePushOwner) > 0 && strings.TrimSpace(excludePushOwner[0]) != "" {
+			exclude = strings.TrimSpace(excludePushOwner[0])
+		} else if order.CreatedByUserID != nil {
 			exclude = order.CreatedByUserID.String()
 		}
 		data := map[string]string{"type": eventType, "order_id": order.ID.String()}

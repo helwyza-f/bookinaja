@@ -90,6 +90,18 @@ func userIDFromContext(c *gin.Context) *uuid.UUID {
 	return &parsed
 }
 
+// pushActorFromContext mengembalikan id pemilik device-token untuk pelaku
+// request — SAMA dengan pemetaan di push.ownerFromContext (account → accountID,
+// admin/staff → userID). Dipakai agar notifikasi "pesanan baru" TIDAK dikirim
+// balik ke perangkat kasir yang membuatnya. Tak bisa pakai created_by_user_id
+// karena untuk sesi account-first, token terdaftar atas accountID (bukan userID).
+func pushActorFromContext(c *gin.Context) string {
+	if c.GetString("authType") == "account" {
+		return strings.TrimSpace(c.GetString("accountID"))
+	}
+	return strings.TrimSpace(c.GetString("userID"))
+}
+
 func customerIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	raw, ok := c.Get("customerID")
 	if !ok || raw == nil {
@@ -137,7 +149,7 @@ func (h *Handler) CreateMenuOrder(c *gin.Context) {
 		return
 	}
 
-	order, err := h.service.CreateMenuOrder(c.Request.Context(), tenantID, userIDFromContext(c), req)
+	order, err := h.service.CreateMenuOrder(c.Request.Context(), tenantID, userIDFromContext(c), pushActorFromContext(c), req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

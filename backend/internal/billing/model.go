@@ -229,6 +229,11 @@ type ReportQuery struct {
 	PrevTo   string
 	// Bucket granularitas timeseries (day; default day).
 	Bucket string
+	// Timezone tenant (IANA, mis. "Asia/Jakarta"). Batas tanggal from/to
+	// diinterpretasi pada zona ini — kolom waktu disimpan TIMESTAMPTZ (UTC),
+	// jadi tanpa ini "hari ini" meleset ke hari UTC (transaksi dini hari/larut
+	// malam WIB terbuang dari laporan). Default via reportTZ().
+	Timezone string
 }
 
 // TenantSeriesRes — hasil endpoint agregat tanpa pagination (timeseries,
