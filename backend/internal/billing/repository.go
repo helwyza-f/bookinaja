@@ -678,6 +678,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				b.status AS status_booking,
 				b.payment_status AS status_bayar,
 				b.payment_method,
+				COALESCE(NULLIF(pmb.display_name, ''), b.payment_method) AS payment_method_label,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				COALESCE(b.balance_due, 0)::numeric AS sisa,
@@ -685,6 +686,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			FROM bookings b
 			LEFT JOIN customers c ON c.id = b.customer_id
 			LEFT JOIN resources res ON res.id = b.resource_id
+			LEFT JOIN tenant_payment_methods pmb ON pmb.tenant_id = b.tenant_id AND pmb.code = b.payment_method
 			WHERE b.tenant_id = $1
 			  AND LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
 			UNION ALL
@@ -699,6 +701,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				so.status AS status_booking,
 				so.payment_status AS status_bayar,
 				so.payment_method,
+				COALESCE(NULLIF(pms.display_name, ''), so.payment_method) AS payment_method_label,
 				COALESCE(so.grand_total, 0)::numeric AS total,
 				COALESCE(so.paid_amount, 0)::numeric AS paid,
 				COALESCE(so.balance_due, 0)::numeric AS sisa,
@@ -706,6 +709,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			FROM sales_orders so
 			LEFT JOIN customers c ON c.id = so.customer_id
 			LEFT JOIN resources res ON res.id = so.resource_id
+			LEFT JOIN tenant_payment_methods pms ON pms.tenant_id = so.tenant_id AND pms.code = so.payment_method
 			WHERE so.tenant_id = $1
 			  AND LOWER(COALESCE(so.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
 		)`
