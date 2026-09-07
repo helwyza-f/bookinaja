@@ -15,3 +15,11 @@ backend/.env.prod
 
 # Flutter Android build artifacts
 mobile/bookinaja/android/build/
+
+# Signing keys & sertifikat — JANGAN commit (private key material)
+docs/bookinaja-signing-backup.zip
+docs/certificates.zip
+docs/*.der
+docs/*.jks
+docs/*.keystore
+docs/*.p12
