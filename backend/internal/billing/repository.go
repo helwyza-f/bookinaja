@@ -669,6 +669,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 		WITH report AS (
 			SELECT
 				'booking'::text AS tipe,
+				b.id::text AS id,
 				b.id::text AS ref,
 				COALESCE(c.name, '-') AS customer,
 				COALESCE(res.name, '-') AS resource,
@@ -688,6 +689,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			UNION ALL
 			SELECT
 				'pos'::text AS tipe,
+				so.id::text AS id,
 				so.order_number AS ref,
 				COALESCE(c.name, '-') AS customer,
 				COALESCE(res.name, '-') AS resource,
