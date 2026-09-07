@@ -488,6 +488,39 @@ func (s *Service) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQu
 	return s.repo.ProductMix(ctx, tenantID, q)
 }
 
+// SalesInsight menjalankan ketiga agregat section Penjualan secara paralel &
+// menggabungkannya ke satu respons — memangkas 3 round-trip klien jadi 1.
+func (s *Service) SalesInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (SalesInsightRes, error) {
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		res  SalesInsightRes
+		errs []error
+	)
+	run := func(fn func() (TenantSeriesRes, error), dst *TenantSeriesRes) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r, err := fn()
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				errs = append(errs, err)
+				return
+			}
+			*dst = r
+		}()
+	}
+	run(func() (TenantSeriesRes, error) { return s.repo.RevenueTimeseries(ctx, tenantID, q) }, &res.Series)
+	run(func() (TenantSeriesRes, error) { return s.repo.PaymentBreakdown(ctx, tenantID, q) }, &res.PaymentBreakdown)
+	run(func() (TenantSeriesRes, error) { return s.repo.ProductMix(ctx, tenantID, q) }, &res.ProductMix)
+	wg.Wait()
+	if len(errs) > 0 {
+		return SalesInsightRes{}, errs[0]
+	}
+	return res, nil
+}
+
 func (s *Service) ListTenantMidtransNotifications(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantMidtransNotificationReportRes, error) {
 	return s.repo.ListTenantMidtransNotifications(ctx, tenantID, q)
 }

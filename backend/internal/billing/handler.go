@@ -466,6 +466,21 @@ func (h *Handler) GetTenantProductMix(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GetTenantSalesInsight menggabungkan timeseries + payment-breakdown +
+// product-mix dalam satu respons (dieksekusi paralel di service).
+func (h *Handler) GetTenantSalesInsight(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.SalesInsight(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 func parsePagination(c *gin.Context, defaultPage, defaultPageSize int) (int, int) {
 	page := defaultPage
 	pageSize := defaultPageSize

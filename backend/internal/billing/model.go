@@ -236,3 +236,12 @@ type ReportQuery struct {
 type TenantSeriesRes struct {
 	Items []map[string]any `json:"items"`
 }
+
+// SalesInsightRes — gabungan tiga agregat section Penjualan dalam satu respons
+// (dulu 3 request terpisah dari mobile: timeseries + payment-breakdown +
+// product-mix). Dijalankan paralel di server → satu round-trip untuk klien.
+type SalesInsightRes struct {
+	Series           TenantSeriesRes `json:"series"`
+	PaymentBreakdown TenantSeriesRes `json:"payment_breakdown"`
+	ProductMix       TenantSeriesRes `json:"product_mix"`
+}

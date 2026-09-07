@@ -420,6 +420,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/timeseries", cfg.BillingHandler.GetTenantRevenueTimeseries)
 				reports.GET("/payment-breakdown", cfg.BillingHandler.GetTenantPaymentBreakdown)
 				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
+				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
+				reports.GET("/sales-insight", cfg.BillingHandler.GetTenantSalesInsight)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.
