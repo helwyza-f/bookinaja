@@ -802,11 +802,25 @@ func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q
 		StatusColumns: []string{"status", "status_bayar"},
 		SourceColumn:  "tipe",
 	}, tenantID)
+	// Resolusi label ramah: kode metode (mis. custom_xxxx) → display_name tenant,
+	// agar laporan tak menampilkan kode mentah "Custom_xxxx". Fallback ke kode
+	// bila metode sudah dihapus.
+	args = append(args, tenantID)
+	pmArg := len(args)
 	rows, err := r.db.QueryxContext(ctx, base+` SELECT
-			COALESCE(NULLIF(payment_method, ''), 'lainnya') AS method,
-			COALESCE(SUM(paid), 0) AS amount,
-			COUNT(*) AS count
-		FROM report`+whereSQL+` GROUP BY 1 HAVING COALESCE(SUM(paid),0) <> 0 ORDER BY amount DESC`, args...)
+			b.method AS method,
+			COALESCE(NULLIF(pm.display_name, ''), b.method) AS label,
+			b.amount AS amount,
+			b.count AS count
+		FROM (
+			SELECT
+				COALESCE(NULLIF(payment_method, ''), 'lainnya') AS method,
+				COALESCE(SUM(paid), 0) AS amount,
+				COUNT(*) AS count
+			FROM report`+whereSQL+` GROUP BY 1 HAVING COALESCE(SUM(paid),0) <> 0
+		) b
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = `+fmt.Sprintf("$%d", pmArg)+` AND pm.code = b.method
+		ORDER BY b.amount DESC`, args...)
 	if err != nil {
 		return TenantSeriesRes{}, err
 	}
