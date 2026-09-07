@@ -158,7 +158,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           chips: [
             DetailHeroChip(_statusLabel(order.status), dot: _statusColor(order.status)),
             DetailHeroChip(_payLabel(order.paymentStatus), dot: _paymentColor(order.paymentStatus)),
-            DetailHeroChip(_methodLabel(order.paymentMethod), icon: Icons.payments_rounded),
+            DetailHeroChip(_methodLabel(order.paymentMethod, order.paymentMethodLabel), icon: Icons.payments_rounded),
           ],
         ),
         const SizedBox(height: 14),
@@ -357,7 +357,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           'Pembayaran ${a.methodLabel}', 'Rp${rupiah(a.amount)} · ${_attemptText(a.status)}'));
     }
     if (o.completedAt != null) {
-      final method = _methodLabel(o.paymentMethod);
+      final method = _methodLabel(o.paymentMethod, o.paymentMethodLabel);
       ev.add(_TlEvent(o.completedAt!, Icons.check_circle_rounded, BK.live, 'Bon ditutup',
           method == '-' ? null : 'Pembayaran $method'));
     }
@@ -861,12 +861,15 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   /// Label metode bayar yang ramah dibaca.
-  String _methodLabel(String m) {
+  String _methodLabel(String m, [String label = '']) {
     final k = m.toLowerCase().trim();
     if (k.isEmpty) return '-';
     if (k == 'cash') return 'Tunai';
     if (k.contains('qris') || k.contains('qr')) return 'QRIS';
     if (k.contains('transfer') || k.contains('bank') || k.contains('va')) return 'Transfer bank';
+    // Metode custom tenant: pakai display_name (mis. "custom_xxxx" → "QRIS Toko").
+    final l = label.trim();
+    if (l.isNotEmpty && l.toLowerCase() != k) return l;
     return m;
   }
 

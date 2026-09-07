@@ -110,10 +110,12 @@ func (r *Repository) GetByID(ctx context.Context, tenantID, id uuid.UUID) (*Orde
 			so.*,
 			COALESCE(r.name, '') AS resource_name,
 			COALESCE(c.name, '')  AS customer_name,
-			COALESCE(c.phone, '') AS customer_phone
+			COALESCE(c.phone, '') AS customer_phone,
+			COALESCE(NULLIF(pm.display_name, ''), so.payment_method) AS payment_method_label
 		FROM sales_orders so
 		LEFT JOIN resources r ON r.id = so.resource_id
 		LEFT JOIN customers c ON c.id = so.customer_id
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = so.tenant_id AND pm.code = so.payment_method
 		WHERE so.id = $1 AND so.tenant_id = $2
 		LIMIT 1`, id, tenantID)
 	if err != nil {
@@ -133,9 +135,11 @@ func (r *Repository) GetByCustomer(ctx context.Context, tenantID, customerID, id
 	err := r.db.GetContext(ctx, &order, `
 		SELECT
 			so.*,
-			COALESCE(r.name, '') AS resource_name
+			COALESCE(r.name, '') AS resource_name,
+			COALESCE(NULLIF(pm.display_name, ''), so.payment_method) AS payment_method_label
 		FROM sales_orders so
 		LEFT JOIN resources r ON r.id = so.resource_id
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = so.tenant_id AND pm.code = so.payment_method
 		WHERE so.id = $1
 		  AND so.tenant_id = $2
 		  AND so.customer_id = $3
@@ -157,9 +161,11 @@ func (r *Repository) GetByCustomerGlobal(ctx context.Context, customerID, id uui
 	err := r.db.GetContext(ctx, &order, `
 		SELECT
 			so.*,
-			COALESCE(r.name, '') AS resource_name
+			COALESCE(r.name, '') AS resource_name,
+			COALESCE(NULLIF(pm.display_name, ''), so.payment_method) AS payment_method_label
 		FROM sales_orders so
 		LEFT JOIN resources r ON r.id = so.resource_id
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = so.tenant_id AND pm.code = so.payment_method
 		WHERE so.id = $1
 		  AND so.customer_id = $2
 		LIMIT 1`, id, customerID)

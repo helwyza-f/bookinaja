@@ -118,6 +118,7 @@ class PosOrder {
   final String status;
   final String paymentStatus;
   final String paymentMethod;
+  final String paymentMethodLabel; // display_name tenant (mis. "QRIS Toko"), fallback kode
   final DateTime? createdAt;
   final DateTime? completedAt;
   final List<PosPaymentMethod> methods;
@@ -141,6 +142,7 @@ class PosOrder {
     required this.status,
     required this.paymentStatus,
     this.paymentMethod = '',
+    this.paymentMethodLabel = '',
     this.createdAt,
     this.completedAt,
     this.methods = const [],
@@ -216,6 +218,7 @@ class PosOrder {
       status: '${j['status'] ?? ''}',
       paymentStatus: '${j['payment_status'] ?? ''}',
       paymentMethod: '${j['payment_method'] ?? ''}',
+      paymentMethodLabel: '${j['payment_method_label'] ?? ''}',
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
       completedAt: DateTime.tryParse('${j['completed_at'] ?? ''}')?.toLocal(),
       methods: methods,
@@ -247,6 +250,7 @@ class PosOrder {
       status: status ?? this.status,
       paymentStatus: paymentStatus ?? this.paymentStatus,
       paymentMethod: paymentMethod,
+      paymentMethodLabel: paymentMethodLabel,
       createdAt: createdAt,
       completedAt: completedAt,
       methods: methods ?? this.methods,

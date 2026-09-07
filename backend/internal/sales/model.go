@@ -37,6 +37,10 @@ type Order struct {
 	BalanceDue        float64               `db:"balance_due" json:"balance_due"`
 	PaymentStatus     string                `db:"payment_status" json:"payment_status"`
 	PaymentMethod     string                `db:"payment_method" json:"payment_method"`
+	// Nama tampil metode bayar (display_name tenant), diisi query detail via
+	// LEFT JOIN tenant_payment_methods — agar klien tak menampilkan kode mentah
+	// mis. "custom_xxxx". Fallback ke kode bila metode sudah dihapus.
+	PaymentMethodLabel string               `db:"payment_method_label" json:"payment_method_label"`
 	Notes             string                `db:"notes" json:"notes"`
 	CreatedByUserID   *uuid.UUID            `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
 	CompletedAt       *time.Time            `db:"completed_at" json:"completed_at,omitempty"`
