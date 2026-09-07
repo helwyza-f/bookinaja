@@ -27,8 +27,13 @@ class ReportsRepository {
         ? '&prev_from=${_fmt(prevFrom)}&prev_to=${_fmt(prevTo)}'
         : '';
     final q = '${_range(from, to)}&page=1&page_size=$pageSize';
-    final revenue = await _api.get('/reports/revenue?$q$prevQ');
-    final expenses = await _api.get('/reports/expenses?$q');
+    // Paralel — dulu berurutan (revenue lalu expenses) → 2× latensi tiap ganti periode.
+    final results = await Future.wait([
+      _api.get('/reports/revenue?$q$prevQ'),
+      _api.get('/reports/expenses?$q'),
+    ]);
+    final revenue = results[0];
+    final expenses = results[1];
 
     final revSummary = revenue is Map ? revenue['summary'] : null;
     final expSummary = expenses is Map ? expenses['summary'] : null;

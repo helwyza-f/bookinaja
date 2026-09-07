@@ -58,16 +58,9 @@ class _Hub extends StatefulWidget {
 class _HubState extends State<_Hub> {
   _Section _section = _Section.penjualan;
   bool _printing = false;
+  String? _lastRangeKey; // deteksi ganti periode → muat ulang section aktif
 
-  @override
-  void initState() {
-    super.initState();
-    // Muat data section default (Penjualan) begitu layar dibuka — kalau tidak,
-    // skeleton menggantung karena ensure* hanya terpicu saat pindah tab.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadSectionData(_section);
-    });
-  }
+  // Muat awal & muat saat ganti periode ditangani di build() via _lastRangeKey.
 
   void _loadSectionData(_Section s) {
     final c = context.read<ReportsController>();
@@ -361,6 +354,15 @@ class _HubState extends State<_Hub> {
   Widget build(BuildContext context) {
     final c = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
+    // Ganti periode → data section aktif (Penjualan/Pelanggan/Kas) untuk rentang
+    // baru belum termuat. Picu muat begitu rentang berubah, jika tidak skeleton
+    // section menggantung sampai user tap ulang chip-nya.
+    if (_lastRangeKey != c.range.key) {
+      _lastRangeKey = c.range.key;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadSectionData(_section);
+      });
+    }
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -467,7 +469,7 @@ class _HubState extends State<_Hub> {
   List<Widget> _sectionContent(BuildContext context, ReportsController c, AuthController auth, ReportBundle b) {
     switch (_section) {
       case _Section.penjualan:
-        return [_SalesSection(sales: c.sales, auth: auth)];
+        return [_SalesSection(sales: c.sales, auth: auth, bundle: b)];
       case _Section.transaksi:
         return [_TxnSection(controller: c)];
       case _Section.piutang:
@@ -840,7 +842,8 @@ class _DeltaChip extends StatelessWidget {
 class _SalesSection extends StatefulWidget {
   final AsyncValue<SalesData> sales;
   final AuthController auth;
-  const _SalesSection({required this.sales, required this.auth});
+  final ReportBundle bundle; // omzet per kanal (booking/pos) dari overview
+  const _SalesSection({required this.sales, required this.auth, required this.bundle});
 
   @override
   State<_SalesSection> createState() => _SalesSectionState();
@@ -868,16 +871,21 @@ class _SalesSectionState extends State<_SalesSection> {
               BKCard(child: _TrendChart(series: d.series)),
               const SizedBox(height: 20),
             ],
-            if (showChannels && d.channelTotal > 0) ...[
+            if (showChannels && (widget.bundle.bookingRevenue + widget.bundle.posRevenue) > 0) ...[
               _sectionLabel('OMZET PER KANAL'),
               const SizedBox(height: 8),
-              BKCard(
-                child: Column(children: [
-                  _barRow('Booking', d.bookingRevenue, d.channelTotal, BK.accent),
-                  const SizedBox(height: 12),
-                  _barRow('Kasir', d.posRevenue, d.channelTotal, BK.pend),
-                ]),
-              ),
+              Builder(builder: (_) {
+                final booking = widget.bundle.bookingRevenue;
+                final pos = widget.bundle.posRevenue;
+                final total = booking + pos;
+                return BKCard(
+                  child: Column(children: [
+                    _barRow('Booking', booking, total, BK.accent),
+                    const SizedBox(height: 12),
+                    _barRow('Kasir', pos, total, BK.pend),
+                  ]),
+                );
+              }),
               const SizedBox(height: 20),
             ],
             _sectionLabel('PENERIMAAN PER METODE'),

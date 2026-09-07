@@ -210,16 +210,11 @@ class ReportsController extends ChangeNotifier {
     st.sales = const AsyncValue.loading();
     notifyListeners();
     try {
+      // Insight murni (series/metode/produk). Omzet per kanal TIDAK di-inject di
+      // sini — diambil UI dari bundle overview agar section tak tergantung urutan
+      // muat (dulu: skeleton menggantung bila ganti periode saat tab Penjualan).
       final data = await _repo.salesInsight(from: r.from, to: r.to);
-      // Omzet per kanal diambil dari ringkasan overview (sudah dimuat, gratis).
-      final ov = _state(r).overview.data;
-      _state(r).sales = AsyncValue.data(SalesData(
-        series: data.series,
-        methods: data.methods,
-        products: data.products,
-        bookingRevenue: ov?.bookingRevenue ?? 0,
-        posRevenue: ov?.posRevenue ?? 0,
-      ));
+      _state(r).sales = AsyncValue.data(data);
     } catch (e) {
       _state(r).sales = AsyncValue.error(e);
     }
