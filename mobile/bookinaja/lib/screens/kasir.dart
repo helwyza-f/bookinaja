@@ -719,8 +719,10 @@ class _CustomerRow extends StatelessWidget {
         : 'Tambah pelanggan (opsional)';
     return InkWell(
       onTap: () => _openCustomerPicker(context, ctrl),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 10, 12, 2),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        alignment: Alignment.centerLeft,
         child: Row(children: [
           Icon(has ? Icons.person_rounded : Icons.person_add_alt_1_outlined,
               size: 18, color: has ? BK.accent : BK.ink3),
@@ -794,10 +796,14 @@ class _TableRowState extends State<_TableRow> {
     final label = has
         ? 'Meja ${ctrl.tableLabel?.isNotEmpty == true ? ctrl.tableLabel! : ''}'.trim()
         : 'Tambah meja (opsional)';
-    return InkWell(
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      const Divider(height: 1, indent: 46, color: BK.line),
+      InkWell(
       onTap: () => _openTablePicker(context, ctrl, tables),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 2, 12, 6),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        alignment: Alignment.centerLeft,
         child: Row(children: [
           Icon(has ? Icons.table_restaurant_rounded : Icons.table_restaurant_outlined,
               size: 18, color: has ? BK.accent : BK.ink3),
@@ -822,7 +828,8 @@ class _TableRowState extends State<_TableRow> {
             const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
         ]),
       ),
-    );
+    ),
+    ]);
   }
 }
 
