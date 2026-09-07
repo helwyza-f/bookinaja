@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getCentralCustomerAuthUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
 import { type BuilderMenuItem } from "@/lib/page-builder";
+import { cn } from "@/lib/utils";
 
 // Konfigurasi order web (Fase 2). enabled hanya di landing publik nyata (bukan
 // pratinjau editor). tableToken dari ?table=<qr_token> URL → order terikat meja.
@@ -40,7 +41,9 @@ export function useMenuCart() {
 type CartLine = { item: BuilderMenuItem; qty: number };
 
 // Stepper qty pada kartu menu, muncul hanya saat ordering aktif & item Ready.
-export function MenuQtyStepper({ item }: { item: BuilderMenuItem }) {
+// [block] → lebar penuh (kartu grid sempit di mobile) agar tombol/stepper rapi
+// & seragam; default compact (varian list).
+export function MenuQtyStepper({ item, block = false }: { item: BuilderMenuItem; block?: boolean }) {
   const cart = useMenuCart();
   if (!cart?.active || !item.is_available) return null;
   const qty = cart.qtyOf(item.id);
@@ -49,7 +52,10 @@ export function MenuQtyStepper({ item }: { item: BuilderMenuItem }) {
       <button
         type="button"
         onClick={() => cart.inc(item)}
-        className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-white transition-transform hover:scale-105"
+        className={cn(
+          "items-center justify-center gap-1 rounded-full px-3 text-xs font-bold text-white transition-transform hover:scale-[1.02]",
+          block ? "flex w-full py-2.5" : "inline-flex py-1.5",
+        )}
         style={{ backgroundColor: cart.primaryColor }}
       >
         <Plus className="h-3.5 w-3.5" /> Tambah
@@ -57,12 +63,17 @@ export function MenuQtyStepper({ item }: { item: BuilderMenuItem }) {
     );
   }
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-1 py-0.5 dark:border-white/15">
+    <div
+      className={cn(
+        "items-center rounded-full border border-slate-200 dark:border-white/15",
+        block ? "flex w-full justify-between px-1.5 py-1" : "inline-flex gap-2 px-1 py-0.5",
+      )}
+    >
       <button
         type="button"
         aria-label="Kurangi"
         onClick={() => cart.dec(item.id)}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-white"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white"
         style={{ backgroundColor: cart.primaryColor }}
       >
         <Minus className="h-3.5 w-3.5" />
@@ -72,7 +83,7 @@ export function MenuQtyStepper({ item }: { item: BuilderMenuItem }) {
         type="button"
         aria-label="Tambah"
         onClick={() => cart.inc(item)}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-white"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white"
         style={{ backgroundColor: cart.primaryColor }}
       >
         <Plus className="h-3.5 w-3.5" />

@@ -103,7 +103,13 @@ export function PaymentPanel({
 
   const method = usable.find((m) => m.code === selected) || usable[0];
   const kind = manualKindOf(method);
-  const needsProof = method?.verification_type === "manual" && method.code !== "cash" && kind !== "cash";
+  const isCustom = kind === "custom";
+  // Metode custom (mis. mesin EDC) — bukti OPSIONAL, selaras sisi admin (QR/
+  // bukti tak wajib). Backend menerima attempt manual tanpa proof_url.
+  const needsProof =
+    method?.verification_type === "manual" && method.code !== "cash" && kind !== "cash" && !isCustom;
+  // Tampilkan area unggah untuk metode manual non-cash (custom = opsional).
+  const showProofUpload = method?.verification_type === "manual" && kind !== "cash";
 
   const uploadProof = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -244,7 +250,7 @@ export function PaymentPanel({
         })}
       </div>
 
-      {kind === "qris" && method?.metadata?.qr_image_url ? (
+      {(kind === "qris" || kind === "custom") && method?.metadata?.qr_image_url ? (
         <div className="rounded-[0.9rem] border border-[#E2E6EE] p-3 dark:border-white/10">
           <img
             src={method.metadata.qr_image_url}
@@ -262,10 +268,14 @@ export function PaymentPanel({
             placeholder="Referensi / catatan (opsional)"
             className="h-11 w-full rounded-[0.9rem] border border-[#E2E6EE] bg-white px-3 text-[14px] text-[#0D1526] outline-none focus:border-[#2F6BFF] dark:border-white/10 dark:bg-[#0b0f19] dark:text-white"
           />
-          {needsProof ? (
+          {showProofUpload ? (
             <label className="flex cursor-pointer items-center gap-2 rounded-[0.9rem] border border-dashed border-slate-300 px-4 py-3 text-[13px] text-[#475069] dark:border-white/15 dark:text-slate-300">
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {proofUrl ? "Bukti siap — ganti bukti" : "Upload bukti transfer"}
+              {proofUrl
+                ? "Bukti siap — ganti bukti"
+                : isCustom
+                  ? "Upload bukti (opsional)"
+                  : "Upload bukti transfer"}
               <input
                 type="file"
                 accept="image/*"
@@ -300,13 +310,15 @@ export function PaymentPanel({
   );
 }
 
-function manualKindOf(m?: PaymentMethod): "transfer" | "qris" | "cash" | "gateway" | "ewallet" {
+function manualKindOf(m?: PaymentMethod): "transfer" | "qris" | "cash" | "gateway" | "ewallet" | "custom" {
   const code = String(m?.code || "").toLowerCase();
   const cat = String(m?.category || "").toLowerCase();
   const prov = String(m?.provider || "").toLowerCase();
   const vt = String(m?.verification_type || "").toLowerCase();
   if (cat === "gateway" || vt === "auto" || vt === "gateway") return "gateway";
   if (code === "cash" || prov === "cash" || vt === "cash") return "cash";
+  // Metode bebas buatan tenant (mis. EDC) — provider/kode "custom".
+  if (prov === "custom" || code.startsWith("custom")) return "custom";
   const k = `${cat} ${code} ${prov}`;
   if (k.includes("qris")) return "qris";
   if (k.includes("ewallet") || k.includes("wallet")) return "ewallet";
@@ -323,6 +335,7 @@ function metaOf(m: PaymentMethod) {
     );
   }
   if (kind === "qris") return "Scan QRIS lalu unggah bukti";
+  if (kind === "custom") return "Bayar di tempat • unggah bukti opsional";
   if (kind === "cash") return "Bayar langsung ke kasir";
   return "Verifikasi otomatis (kartu/VA/QRIS)";
 }

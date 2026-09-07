@@ -87,11 +87,11 @@ export function MenuItemCard({
         {item.description ? (
           <p className={cn("mt-1.5 line-clamp-2 text-xs leading-5", tone.body)}>{item.description}</p>
         ) : null}
-        {/* Kartu grid sempit di mobile (2 kolom) → susun harga di atas, aksi di
-            bawah agar tombol "Tambah"/stepper tak terpotong tepi kartu. */}
-        <div className="mt-auto flex flex-col gap-2 pt-3">
+        {/* Kartu grid sempit di mobile (2 kolom) → harga di atas, aksi lebar
+            penuh di bawah agar tombol "Tambah"/stepper rapi & tak terpotong. */}
+        <div className="mt-auto flex flex-col gap-2.5 pt-3">
           {price}
-          <MenuQtyStepper item={item} />
+          <MenuQtyStepper item={item} block />
         </div>
       </div>
     </Card>
