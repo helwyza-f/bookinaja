@@ -314,57 +314,23 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _composedList(List<TenantDirectoryItem> list, String type) {
-    // Rail tetap tampil selama bukan pencarian teks — discovery tak jadi datar
-    // begitu user pindah jenis/kategori (dulu rail hanya di tab Semua polos).
-    final showRails = _query.isEmpty;
-    final promo = showRails ? list.where((t) => t.promoLabel.isNotEmpty).take(10).toList() : const <TenantDirectoryItem>[];
-    final favs = showRails ? list.where((t) => _favIds.contains(t.id)).take(10).toList() : const <TenantDirectoryItem>[];
-    final hasRails = promo.isNotEmpty || favs.isNotEmpty;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 6, 0, kFloatingNavReserve),
+    // Satu daftar datar (tanpa rail Promo/Favorit terpisah) — jumlah tenant
+    // masih sedikit, jadi section rail malah menduplikasi kartu yang sama. Info
+    // promo & status favorit tetap tampil sebagai badge di tiap kartu.
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, kFloatingNavReserve),
       physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        if (promo.isNotEmpty) ...[_railHeader('Promo', Icons.local_offer_rounded, BK.crit), _rail(promo)],
-        if (favs.isNotEmpty) ...[_railHeader('Favoritmu', Icons.favorite_rounded, BK.crit), _rail(favs)],
-        if (hasRails) _railHeader(_pos != null ? 'Terdekat' : 'Semua tempat', null, BK.ink3),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(children: [
-            for (int i = 0; i < list.length; i++) ...[
-              _TenantCard(
-                list[i],
-                isFavorite: _favIds.contains(list[i].id),
-                rating: _ratings[list[i].id],
-                distanceKm: _distanceKm(list[i].latitude, list[i].longitude),
-                onToggleFav: () => _toggleFav(list[i].id),
-              ),
-              if (i < list.length - 1) const SizedBox(height: 12),
-            ],
-          ]),
-        ),
-      ],
+      itemCount: list.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, i) => _TenantCard(
+        list[i],
+        isFavorite: _favIds.contains(list[i].id),
+        rating: _ratings[list[i].id],
+        distanceKm: _distanceKm(list[i].latitude, list[i].longitude),
+        onToggleFav: () => _toggleFav(list[i].id),
+      ),
     );
   }
-
-  Widget _railHeader(String title, IconData? icon, Color color) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Row(children: [
-          if (icon != null) ...[Icon(icon, size: 15, color: color), const SizedBox(width: 6)],
-          Text(title.toUpperCase(),
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.ink)),
-        ]),
-      );
-
-  Widget _rail(List<TenantDirectoryItem> items) => SizedBox(
-        height: 176,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 12),
-          itemBuilder: (_, i) => _RailCard(items[i], rating: _ratings[items[i].id]),
-        ),
-      );
 
   List<String> _categories(List<TenantDirectoryItem> items) {
     final set = <String>{};
@@ -718,75 +684,3 @@ class _TenantCard extends StatelessWidget {
 
 /// Kartu ringkas untuk rail horizontal (Promo/Favorit). Lebih kecil dari
 /// [_TenantCard]; tap → profil tenant.
-class _RailCard extends StatelessWidget {
-  final TenantDirectoryItem t;
-  final ({double average, int count})? rating;
-  const _RailCard(this.t, {required this.rating});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 150,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(BK.radius),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => TenantProfileScreen(slug: t.slug, fallbackName: t.name)),
-        ),
-        child: BKCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 10,
-                    child: BkImage(t.heroImage, cdnWidth: 300, error: Container(color: BK.card2)),
-                  ),
-                ),
-                if (t.promoLabel.isNotEmpty)
-                  Positioned(
-                    top: 6, left: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(color: BK.crit, borderRadius: BorderRadius.circular(20)),
-                      child: Text(t.promoLabel, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
-                    ),
-                  ),
-              ]),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
-                    const SizedBox(height: 3),
-                    Row(children: [
-                      if (rating != null && rating!.count > 0) ...[
-                        const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF5A524)),
-                        const SizedBox(width: 2),
-                        Text(rating!.average.toStringAsFixed(1),
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
-                      ] else
-                        Expanded(
-                          child: Text(t.businessCategory, maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
-                        ),
-                      if (t.startingPrice > 0) ...[
-                        const Spacer(),
-                        Text('Rp${rupiah(t.startingPrice)}',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.accent)),
-                      ],
-                    ]),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

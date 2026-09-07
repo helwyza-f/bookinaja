@@ -373,10 +373,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             // menu inline. offersDinein=true → bisa pesan; etalase
                             // (fnb OFF) → katalog read-only + notice jujur.
                             if (p.appMode != 'booking_only') ...[
-                              if (p.offersDinein) ...[
-                                const SizedBox(height: 16),
-                                _makanCta(p),
-                              ] else if (p.menuPreview.isNotEmpty) ...[
+                              // CTA "Pesan sekarang" di atas menu dihapus — sudah
+                              // ada CTA sticky di bawah. Etalase (fnb OFF) tetap
+                              // menampilkan notice jujur bahwa belum bisa pesan.
+                              if (!p.offersDinein && p.menuPreview.isNotEmpty) ...[
                                 const SizedBox(height: 16),
                                 _catalogNotice(),
                               ],
@@ -422,8 +422,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               ),
                             ],
                             // Section Resource hanya untuk bisnis booking; tenant
-                            // Makan-saja tak menampilkan katalog unit.
-                            if (p.offersBooking || p.resources.isNotEmpty) ...[
+                            // Makan-saja / pos_only tak menampilkan katalog unit —
+                            // sadar-mode: pos_only sembunyikan walau resource lama
+                            // masih tersimpan (mode di-switch balik dari booking_pos).
+                            if (p.appMode != 'pos_only' && (p.offersBooking || p.resources.isNotEmpty)) ...[
                             const SizedBox(height: 16),
                             _section(
                               key: _catalogKey,
@@ -556,7 +558,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   /// self-order). Hybrid → keduanya: Menu (sekunder) + Booking (utama).
   Widget _actionBar(TenantProfile p) {
     final offersMakan = p.offersDinein;
-    final offersBooking = p.offersBooking || p.resources.isNotEmpty;
+    // Sadar-mode: pos_only tak menawarkan booking walau resource lama tersimpan.
+    final offersBooking = p.appMode != 'pos_only' && (p.offersBooking || p.resources.isNotEmpty);
     // Tenant tanpa dua-duanya (langka) → sembunyikan bar, cukup konten + Lokasi.
     if (!offersMakan && !offersBooking) return const SizedBox.shrink();
 
@@ -793,25 +796,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           ]),
         ),
         const SizedBox(width: 8),
-        if (orderable)
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('Rp${rupiah(item.price)}',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.makan)),
-            const SizedBox(height: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: BK.makan, borderRadius: BorderRadius.circular(999)),
-              child: const Text('+ Tambah',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
-            ),
-          ])
-        else
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(999), border: Border.all(color: BK.line)),
-            child: Text('Rp${rupiah(item.price)}',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink3)),
-          ),
+        // Tombol "+ Tambah" dihapus: mengetuk baris/menu langsung membuka layar
+        // menu lengkap (self-order), jadi Tambah di sini mubazir. Cukup harga.
+        Text('Rp${rupiah(item.price)}',
+            style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: orderable ? BK.makan : BK.ink3)),
       ]),
     );
     // Orderable → seluruh baris membuka self-order; read-only → tak tappable.
@@ -932,46 +923,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       ),
     ].map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     return images.toSet().toList();
-  }
-
-  /// CTA "Pesan / Makan di tempat" untuk tenant F&B → buka menu self-order.
-  /// Dipakai warna sistem Makan (oranye) agar konsisten dgn segmen Makan.
-  Widget _makanCta(TenantProfile p) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.radius),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => DineInMenuScreen.forTenant(tenantId: p.id, tenantName: p.name),
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: BK.makanSoft,
-          borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: BK.makan.withValues(alpha: 0.35)),
-        ),
-        child: Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: BK.makan, borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.restaurant_menu_rounded, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.offersBooking ? 'Makan di tempat' : 'Pesan sekarang',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BK.ink)),
-              const SizedBox(height: 2),
-              const Text('Lihat menu & pesan sendiri dari meja / bawa pulang',
-                  style: TextStyle(fontSize: 12, color: BK.ink2, height: 1.3)),
-            ]),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: BK.makan),
-        ]),
-      ),
-    );
   }
 
   Widget _locationSection(TenantProfile p) {
