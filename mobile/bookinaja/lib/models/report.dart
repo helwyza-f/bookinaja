@@ -162,7 +162,11 @@ class SalesData {
     return items.whereType<Map>().map((e) {
       final j = Map<String, dynamic>.from(e);
       final code = '${j['method'] ?? j['method_code'] ?? ''}';
-      return MethodLine(code: code, label: _methodLabel(code), amount: _money(j['amount']), count: _money(j['count']));
+      // Backend kini kirim `label` (display_name tenant, mis. "Metode Lainnya").
+      // Fallback ke pemetaan lokal untuk kode built-in / metode terhapus.
+      final raw = '${j['label'] ?? ''}'.trim();
+      final label = raw.isNotEmpty && raw.toLowerCase() != code.toLowerCase() ? raw : _methodLabel(code);
+      return MethodLine(code: code, label: label, amount: _money(j['amount']), count: _money(j['count']));
     }).toList();
   }
 

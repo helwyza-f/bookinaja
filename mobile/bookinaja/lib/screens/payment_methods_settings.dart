@@ -614,11 +614,11 @@ class _MethodCardState extends State<_MethodCard> {
         ];
       case PaymentManualKind.custom:
         // Metode bebas: nama sendiri + (opsional) QR & instruksi. Cocok untuk
-        // mesin QRIS/Debit EDC yang dicatat di kasir.
+        // mesin QRIS/Debit EDC yang dicatat di kasir. QR TAK wajib (mis. EDC).
         return [
           _field('Nama metode', _name, hint: 'mis. QRIS EDC, Debit EDC, Kartu Kredit', onChanged: _refreshPill),
           const SizedBox(height: 10),
-          _qrPicker(),
+          _qrPicker(optional: true),
           const SizedBox(height: 10),
           _field('Instruksi (opsional)', _instructions, hint: 'mis. Bayar di mesin EDC lalu simpan struk', maxLines: 2),
         ];
@@ -655,7 +655,7 @@ class _MethodCardState extends State<_MethodCard> {
     );
   }
 
-  Widget _qrPicker() {
+  Widget _qrPicker({bool optional = false}) {
     Widget inner;
     if (_uploadingQr) {
       inner = const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
@@ -670,8 +670,12 @@ class _MethodCardState extends State<_MethodCard> {
       inner = _qrPlaceholder();
     }
     final hasQr = _qrUrl.isNotEmpty || _qrLocalPreview != null;
+    // Untuk metode custom (mis. EDC) QR tak wajib → jangan tampilkan border/teks
+    // merah "Wajib" yang menyesatkan.
+    final showMissing = !hasQr && !optional;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Gambar QR (QRIS)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(optional ? 'Gambar QR (opsional)' : 'Gambar QR (QRIS)',
+          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 6),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         GestureDetector(
@@ -681,7 +685,7 @@ class _MethodCardState extends State<_MethodCard> {
             decoration: BoxDecoration(
               color: BK.card2,
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: hasQr ? BK.line : BK.crit.withValues(alpha: 0.4)),
+              border: Border.all(color: showMissing ? BK.crit.withValues(alpha: 0.4) : BK.line),
             ),
             child: inner,
           ),
@@ -689,8 +693,13 @@ class _MethodCardState extends State<_MethodCard> {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(hasQr ? 'QR terpasang. Ketuk gambar untuk ganti.' : 'Wajib: unggah QR statis dari galeri.',
-                style: TextStyle(fontSize: 12, color: hasQr ? BK.ink3 : BK.crit, height: 1.35)),
+            Text(
+                hasQr
+                    ? 'QR terpasang. Ketuk gambar untuk ganti.'
+                    : (optional
+                        ? 'Opsional — hanya bila pakai QRIS statis. Metode non-QR (mis. EDC) boleh kosong.'
+                        : 'Wajib: unggah QR statis dari galeri.'),
+                style: TextStyle(fontSize: 12, color: showMissing ? BK.crit : BK.ink3, height: 1.35)),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
