@@ -634,16 +634,19 @@ func buildReportWhere(q ReportQuery, opts reportFilterOptions, initialArgs ...an
 	where := []string{}
 	args := append([]any{}, initialArgs...)
 	tz := reportTZ(q)
-	// Batas tanggal diinterpretasi di zona tenant: `from::date AT TIME ZONE tz`
+	// Batas tanggal diinterpretasi di zona tenant: `from::timestamp AT TIME ZONE tz`
 	// mengubah tengah-malam lokal → instant TIMESTAMPTZ yang benar, jadi kolom
 	// UTC dibandingkan pada jendela hari lokal (bukan hari UTC).
+	// PENTING: harus `::timestamp` (bukan `::date`). `date AT TIME ZONE tz`
+	// keliru meng-cast date→timestamptz(UTC) lalu membacanya ulang ke wall-clock
+	// zona → arah konversi terbalik (mis. batas jadi 07:00 lokal, bukan 17:00 UTC).
 	if q.From != "" && opts.DateColumn != "" {
 		args = append(args, q.From, tz)
-		where = append(where, fmt.Sprintf("%s >= ($%d::date AT TIME ZONE $%d)", opts.DateColumn, len(args)-1, len(args)))
+		where = append(where, fmt.Sprintf("%s >= ($%d::timestamp AT TIME ZONE $%d)", opts.DateColumn, len(args)-1, len(args)))
 	}
 	if q.To != "" && opts.DateColumn != "" {
 		args = append(args, q.To, tz)
-		where = append(where, fmt.Sprintf("%s < (($%d::date + INTERVAL '1 day') AT TIME ZONE $%d)", opts.DateColumn, len(args)-1, len(args)))
+		where = append(where, fmt.Sprintf("%s < (($%d::timestamp + INTERVAL '1 day') AT TIME ZONE $%d)", opts.DateColumn, len(args)-1, len(args)))
 	}
 	if q.Status != "" && q.Status != "all" && len(opts.StatusColumns) > 0 {
 		args = append(args, q.Status)
@@ -883,11 +886,11 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 	args := []any{tenantID}
 	if q.From != "" {
 		args = append(args, q.From, reportTZ(q))
-		where = append(where, fmt.Sprintf("o.created_at >= ($%d::date AT TIME ZONE $%d)", len(args)-1, len(args)))
+		where = append(where, fmt.Sprintf("o.created_at >= ($%d::timestamp AT TIME ZONE $%d)", len(args)-1, len(args)))
 	}
 	if q.To != "" {
 		args = append(args, q.To, reportTZ(q))
-		where = append(where, fmt.Sprintf("o.created_at < (($%d::date + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
+		where = append(where, fmt.Sprintf("o.created_at < (($%d::timestamp + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
 	}
 	rows, err := r.db.QueryxContext(ctx, `
 		SELECT
