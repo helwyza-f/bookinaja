@@ -90,18 +90,15 @@ class ReportsRepository {
   }
 
   /// Insight penjualan (Fase 2): deret waktu harian + penerimaan per metode +
-  /// produk terjual — dari endpoint asli (akurat, tanpa agregasi cash per hari).
+  /// produk terjual. Satu endpoint gabungan (`/reports/sales-insight`) → server
+  /// menjalankan ketiganya paralel, klien cukup 1 round-trip (dulu 3).
   Future<SalesData> salesInsight({required DateTime from, required DateTime to}) async {
-    final r = _range(from, to);
-    final results = await Future.wait([
-      _api.get('/reports/timeseries?$r&bucket=day'),
-      _api.get('/reports/payment-breakdown?$r'),
-      _api.get('/reports/product-mix?$r'),
-    ]);
+    final res = await _api.get('/reports/sales-insight?${_range(from, to)}&bucket=day');
+    final map = res is Map ? res : const {};
     return SalesData(
-      series: SalesData.parseSeries(results[0]),
-      methods: SalesData.parseMethods(results[1]),
-      products: SalesData.parseProducts(results[2]),
+      series: SalesData.parseSeries(map['series']),
+      methods: SalesData.parseMethods(map['payment_breakdown']),
+      products: SalesData.parseProducts(map['product_mix']),
     );
   }
 
