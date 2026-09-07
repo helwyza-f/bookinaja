@@ -22,13 +22,12 @@ class KasirOpenOrdersScreen extends StatefulWidget {
   State<KasirOpenOrdersScreen> createState() => _KasirOpenOrdersScreenState();
 }
 
-class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen>
-    with SingleTickerProviderStateMixin {
+class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
   late Future<List<PosOrder>> _future;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
   bool _wasVisible = false;
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+  int _tab = 0; // 0 = Terbuka, 1 = Riwayat
 
   @override
   void initState() {
@@ -72,7 +71,6 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen>
   void dispose() {
     _refreshDebounce?.cancel();
     _realtimeSub?.cancel();
-    _tabs.dispose();
     super.dispose();
   }
 
@@ -95,33 +93,50 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen>
         backgroundColor: BK.bg,
         elevation: 0,
         titleSpacing: 16,
-        title: const Text('Pesanan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: false,
-          labelColor: BK.accent,
-          unselectedLabelColor: BK.ink3,
-          indicatorColor: BK.accent,
-          indicatorSize: TabBarIndicatorSize.label,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-          tabs: const [Tab(text: 'Terbuka'), Tab(text: 'Riwayat')],
-        ),
+        title: const Text('Pesanan',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _openBody(),
-          const KasirHistoryList(),
+          // Segmen meluncur (Terbuka / Riwayat) — satu nada dengan hub lain.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+            child: _SegTabs(
+              index: _tab,
+              openCount: _openCount,
+              onSelect: (i) => setState(() => _tab = i),
+            ),
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: _tab,
+              children: [
+                _openBody(),
+                const KasirHistoryList(),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
+  // Jumlah bon terbuka untuk badge segmen; null selama belum termuat.
+  int? _openCount;
+
   Widget _openBody() {
     return FutureBuilder<List<PosOrder>>(
       future: _future,
       builder: (context, snap) {
+        if (snap.hasData) {
+          // Sinkronkan badge segmen setelah frame (hindari setState saat build).
+          final n = snap.data!.length;
+          if (_openCount != n) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _openCount = n);
+            });
+          }
+        }
         if (snap.connectionState == ConnectionState.waiting) {
           return const LoadingList(count: 4);
         }
@@ -141,25 +156,199 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen>
         }
         final orders = snap.data ?? const [];
         if (orders.isEmpty) {
-          return const StateView(
-            mascot: MascotPose.empty,
-            icon: Icons.table_restaurant_outlined,
-            color: BK.ink3,
-            title: 'Tidak ada pesanan terbuka',
-            hint: 'Buka pesanan dari keranjang kasir untuk memulai bon berjalan.',
+          return RefreshIndicator(
+            color: BK.accent,
+            onRefresh: () async => _reload(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [
+                SizedBox(height: 72),
+                StateView(
+                  mascot: MascotPose.empty,
+                  icon: Icons.table_restaurant_outlined,
+                  color: BK.ink3,
+                  title: 'Tidak ada pesanan terbuka',
+                  hint: 'Buka pesanan dari keranjang kasir untuk memulai bon berjalan.',
+                ),
+              ],
+            ),
           );
         }
+        final outstanding = orders.fold<int>(0, (a, o) => a + (o.balanceDue > 0 ? o.balanceDue : 0));
         return RefreshIndicator(
           color: BK.accent,
           onRefresh: () async => _reload(),
           child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            itemCount: orders.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, i) => _OpenOrderCard(order: orders[i], time: _time, onChanged: _reload),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+            itemCount: orders.length + 1,
+            separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 14 : 12),
+            itemBuilder: (_, i) {
+              if (i == 0) return _SummaryStrip(count: orders.length, outstanding: outstanding);
+              final o = orders[i - 1];
+              return _OpenOrderCard(order: o, time: _time, onChanged: _reload);
+            },
           ),
         );
       },
+    );
+  }
+}
+
+/// Kontrol segmen dengan pil meluncur (AnimatedAlign) — konsisten dg hub lain.
+class _SegTabs extends StatelessWidget {
+  final int index;
+  final int? openCount;
+  final ValueChanged<int> onSelect;
+  const _SegTabs({required this.index, required this.onSelect, this.openCount});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: BK.card2,
+        borderRadius: BorderRadius.circular(BK.rPill),
+        border: Border.all(color: BK.line),
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final tabW = c.maxWidth / 2;
+          return Stack(
+            children: [
+              AnimatedAlign(
+                alignment: index == 0 ? Alignment.centerLeft : Alignment.centerRight,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: Container(
+                  width: tabW,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.circular(BK.rPill),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x140D1526), blurRadius: 10, offset: Offset(0, 3)),
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(child: _tab('Terbuka', 0, badge: openCount)),
+                  Expanded(child: _tab('Riwayat', 1)),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _tab(String label, int i, {int? badge}) {
+    final active = index == i;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onSelect(i),
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                color: active ? BK.ink : BK.ink3,
+              ),
+            ),
+            if (badge != null && badge > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: active ? BK.pendSoft : BK.card2,
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                ),
+                child: Text(
+                  '$badge',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: active ? BK.pend : BK.ink3,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ringkasan bon berjalan: jumlah bon + total belum tertagih. Memberi bobot
+/// pada layar (mengisi ruang kosong) & konteks langsung, senada KPI Laporan.
+class _SummaryStrip extends StatelessWidget {
+  final int count;
+  final int outstanding;
+  const _SummaryStrip({required this.count, required this.outstanding});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _stat(
+            icon: Icons.receipt_long_rounded,
+            color: BK.pend,
+            label: 'Bon terbuka',
+            value: '$count',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _stat(
+            icon: Icons.account_balance_wallet_outlined,
+            color: outstanding > 0 ? BK.crit : BK.live,
+            label: 'Belum tertagih',
+            value: 'Rp${rupiah(outstanding)}',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stat({required IconData icon, required Color color, required String label, required String value}) {
+    return BKCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(11)),
+            child: Icon(icon, color: color, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label.toUpperCase(),
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .5, color: BK.ink3)),
+                const SizedBox(height: 2),
+                Text(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: BK.ink)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -170,11 +359,33 @@ class _OpenOrderCard extends StatelessWidget {
   final VoidCallback onChanged;
   const _OpenOrderCard({required this.order, required this.time, required this.onChanged});
 
+  // Ikon + label kanal (dine-in / takeaway / kasir) untuk konteks cepat.
+  ({IconData icon, String? tag}) get _channel {
+    if (order.isDineIn) {
+      final t = order.tableLabel.trim();
+      return (icon: Icons.restaurant_rounded, tag: t.isEmpty ? 'Dine-in' : 'Meja $t');
+    }
+    if (order.isTakeaway) return (icon: Icons.takeout_dining_rounded, tag: 'Takeaway');
+    return (icon: Icons.storefront_rounded, tag: null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final itemCount = order.items.fold<int>(0, (a, l) => a + l.quantity);
+    final settled = order.isPrepaidSettled;
+    final badgeColor = settled ? BK.live : BK.pend;
+    final ch = _channel;
+
+    // Baris meta: kanal/meja · pelanggan · item · waktu.
+    final meta = <String>[
+      if (ch.tag != null) ch.tag!,
+      if (order.customerName.trim().isNotEmpty) order.customerName.trim(),
+      if (itemCount > 0) '$itemCount item',
+      if (time(order.createdAt).isNotEmpty) time(order.createdAt),
+    ].join(' · ');
+
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(BK.radius),
       onTap: () async {
         await Navigator.of(context).push(
           adaptiveRoute(KasirOrderDetailScreen(orderId: order.id)),
@@ -190,10 +401,10 @@ class _OpenOrderCard extends StatelessWidget {
               height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: BK.pendSoft,
+                color: badgeColor.withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.receipt_long_rounded, color: BK.pend, size: 22),
+              child: Icon(ch.icon, color: badgeColor, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -211,12 +422,14 @@ class _OpenOrderCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _statusChip(order.isPrepaidSettled ? 'Lunas' : 'Terbuka', order.isPrepaidSettled ? BK.live : BK.pend),
+                      settled ? Pill.live('Lunas') : Pill.pend('Terbuka'),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${itemCount > 0 ? '$itemCount item · ' : ''}${time(order.createdAt)}',
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11.5, color: BK.ink3),
                   ),
                   const SizedBox(height: 8),
@@ -243,14 +456,6 @@ class _OpenOrderCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _statusChip(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
-      child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
     );
   }
 }

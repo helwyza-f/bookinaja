@@ -74,13 +74,20 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
     return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
   }
 
-  ({String label, Color color}) _payBadge(PosOrder o) {
+  Pill _payBadge(PosOrder o) {
     final s = o.paymentStatus.toLowerCase();
-    if (s == 'settled' || s == 'paid') return (label: 'Lunas', color: BK.live);
-    if (s.contains('await') || s.contains('verif')) return (label: 'Verifikasi', color: BK.pend);
-    if (s == 'rejected') return (label: 'Ditolak', color: BK.crit);
-    if (s == 'partial_paid') return (label: 'DP', color: BK.accent);
-    return (label: o.paymentStatus.isEmpty ? 'Belum bayar' : o.paymentStatus, color: BK.ink3);
+    if (s == 'settled' || s == 'paid') return Pill.live('Lunas');
+    if (s.contains('await') || s.contains('verif')) return Pill.pend('Verifikasi');
+    if (s == 'rejected') return Pill.crit('Ditolak');
+    if (s == 'partial_paid') return Pill.acc('DP');
+    return Pill.mut(o.paymentStatus.isEmpty ? 'Belum bayar' : o.paymentStatus);
+  }
+
+  // Ikon kanal (dine-in / takeaway / kasir) untuk konteks cepat.
+  IconData _channelIcon(PosOrder o) {
+    if (o.isDineIn) return Icons.restaurant_rounded;
+    if (o.isTakeaway) return Icons.takeout_dining_rounded;
+    return Icons.storefront_rounded;
   }
 
   @override
@@ -125,39 +132,38 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
               itemBuilder: (_, i) {
                 final o = orders[i];
                 final badge = _payBadge(o);
+                final settled = o.paymentStatus.toLowerCase() == 'settled' ||
+                    o.paymentStatus.toLowerCase() == 'paid';
+                final iconColor = settled ? BK.live : BK.ink3;
+                final table = o.isDineIn && o.tableLabel.trim().isNotEmpty ? 'Meja ${o.tableLabel.trim()}' : null;
+                final meta = <String>[
+                  ?table,
+                  if (o.customerName.trim().isNotEmpty) o.customerName.trim(),
+                  if (_time(o.createdAt) != '-') _time(o.createdAt),
+                ].join(' · ');
                 return InkWell(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(BK.radius),
                   onTap: () {
                     Navigator.of(context).push(
                       adaptiveRoute(KasirOrderDetailScreen(orderId: o.id),),
                     );
                   },
-                  child: Container(
+                  child: BKCard(
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: BK.card,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: BK.line),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x0A0D1526),
-                          blurRadius: 16,
-                          offset: Offset(0, 6),
-                        ),
-                      ],
-                    ),
                     child: Row(
                       children: [
                         Container(
                           width: 46,
                           height: 46,
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: badge.color.withValues(alpha: .12),
+                            color: iconColor.withValues(alpha: .12),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Icon(
-                            Icons.receipt_long_rounded,
-                            color: badge.color,
+                            _channelIcon(o),
+                            color: iconColor,
+                            size: 22,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -174,20 +180,22 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        fontSize: 13.8,
+                                        fontSize: 14.5,
                                         color: BK.ink,
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  _badge(badge.label, badge.color),
+                                  badge,
                                 ],
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                _time(o.createdAt),
+                                meta,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 11.8,
+                                  fontSize: 11.5,
                                   color: BK.ink3,
                                 ),
                               ),
@@ -229,23 +237,5 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
           );
         },
       );
-  }
-
-  Widget _badge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          color: color,
-        ),
-      ),
-    );
   }
 }
