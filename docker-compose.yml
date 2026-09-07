@@ -29,38 +29,105 @@ services:
       options:
         max-size: "10m"
 
-  # 3. BACKEND (Go) - Port digeser ke 8081
-  backend:
+  # ---------------------------------------------------------------------------
+  # BLUE-GREEN: dua slot backend + dua slot frontend dengan port TETAP.
+  # Normalnya hanya SATU slot yang jalan (dipilih lewat --profile blue|green).
+  # Saat deploy, slot nganggur diisi container baru, di-health-check, lalu
+  # nginx di-flip ke port slot baru; slot lama baru dimatikan setelah drain.
+  # Kedua slot memakai image yang sama (image:) → build cukup sekali.
+  # ---------------------------------------------------------------------------
+
+  # 3a. BACKEND (Go) - slot BLUE :8081
+  backend_blue:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: bookinaja_api
+    image: bookinaja-backend:latest
+    container_name: bookinaja_api_blue
+    profiles: ["blue"]
     restart: always
     ports:
-      - "8081:8080" # Luar: 8081, Dalam: 8080
+      - "8081:8080"
     env_file: ./backend/.env
     environment:
       MIGRATION_PATH: /app/migrations
-    depends_on:
-      - db
-      - redis
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
 
-  # 4. FRONTEND (Next.js) - Port digeser ke 3001
-  frontend:
+  # 3b. BACKEND (Go) - slot GREEN :8082
+  backend_green:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: bookinaja-backend:latest
+    container_name: bookinaja_api_green
+    profiles: ["green"]
+    restart: always
+    ports:
+      - "8082:8080"
+    env_file: ./backend/.env
+    environment:
+      MIGRATION_PATH: /app/migrations
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+
+  # 4a. FRONTEND (Next.js) - slot BLUE :3001
+  frontend_blue:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: bookinaja_fe
+    image: bookinaja-frontend:latest
+    container_name: bookinaja_fe_blue
+    profiles: ["blue"]
     restart: always
     ports:
-      - "3001:3000" # Luar: 3001, Dalam: 3000
+      - "3001:3000"
     env_file: ./frontend/.env
-    depends_on:
-      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+
+  # 4b. FRONTEND (Next.js) - slot GREEN :3002
+  frontend_green:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: bookinaja-frontend:latest
+    container_name: bookinaja_fe_green
+    profiles: ["green"]
+    restart: always
+    ports:
+      - "3002:3000"
+    env_file: ./frontend/.env
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
     logging:
       driver: "json-file"
       options:

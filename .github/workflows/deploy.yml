@@ -80,7 +80,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "backend/main,backend/migrations,backend/internal,backend/Dockerfile,backend/.env,frontend/.next/standalone,frontend/.next/static,frontend/public,frontend/Dockerfile,frontend/.env,docker-compose.yml"
+          source: "backend/main,backend/migrations,backend/internal,backend/Dockerfile,backend/.env,frontend/.next/standalone,frontend/.next/static,frontend/public,frontend/Dockerfile,frontend/.env,docker-compose.yml,scripts/deploy-swap.sh"
           target: "~/bookinaja"
           strip_components: 0
           overwrite: true
@@ -96,6 +96,8 @@ jobs:
             cd ~/bookinaja
             export DOCKER_BUILDKIT=1
             export COMPOSE_DOCKER_CLI_BUILD=1
-            sudo docker compose build --parallel backend frontend
-            sudo docker compose up -d --no-deps --force-recreate backend frontend
-            sudo docker image prune -f
+            # Normalkan line-ending (repo Windows) & pastikan executable
+            sed -i 's/\r$//' scripts/deploy-swap.sh
+            chmod +x scripts/deploy-swap.sh
+            # Zero-downtime blue-green swap (gating /health/ready + auto-rollback)
+            ./scripts/deploy-swap.sh
