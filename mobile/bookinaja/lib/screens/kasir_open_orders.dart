@@ -12,8 +12,9 @@ import 'kasir_order_detail.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Daftar pesanan terbuka (bon berjalan) — dine-in / self-order yang belum
-/// ditutup. Ketuk untuk membuka detail & aksinya (tambah item, bayar & tutup).
+/// Hub Pesanan kasir — satu tempat untuk bon **Terbuka** (berjalan, belum
+/// ditutup) dan **Riwayat** (transaksi final). Menggantikan dua destinasi lama
+/// (papan aksi "Kasir" + daftar "Order") yang isinya tumpang tindih.
 class KasirOpenOrdersScreen extends StatefulWidget {
   const KasirOpenOrdersScreen({super.key});
 
@@ -21,11 +22,13 @@ class KasirOpenOrdersScreen extends StatefulWidget {
   State<KasirOpenOrdersScreen> createState() => _KasirOpenOrdersScreenState();
 }
 
-class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
+class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen>
+    with SingleTickerProviderStateMixin {
   late Future<List<PosOrder>> _future;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
   bool _wasVisible = false;
+  late final TabController _tabs = TabController(length: 2, vsync: this);
 
   @override
   void initState() {
@@ -63,6 +66,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
   void dispose() {
     _refreshDebounce?.cancel();
     _realtimeSub?.cancel();
+    _tabs.dispose();
     super.dispose();
   }
 
@@ -85,69 +89,71 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Text('Pesanan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
-            SizedBox(height: 2),
-            Text('Bon berjalan yang masih terbuka', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),
-          ],
+        title: const Text('Pesanan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+        bottom: TabBar(
+          controller: _tabs,
+          isScrollable: false,
+          labelColor: BK.accent,
+          unselectedLabelColor: BK.ink3,
+          indicatorColor: BK.accent,
+          indicatorSize: TabBarIndicatorSize.label,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+          tabs: const [Tab(text: 'Terbuka'), Tab(text: 'Riwayat')],
         ),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              adaptiveRoute(const KasirHistoryScreen()),
-            ),
-            style: TextButton.styleFrom(foregroundColor: BK.accent),
-            icon: const Icon(Icons.history_rounded, size: 18),
-            label: const Text('Riwayat', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          ),
-          const SizedBox(width: 10),
+      ),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          _openBody(),
+          const KasirHistoryList(),
         ],
       ),
-      body: FutureBuilder<List<PosOrder>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const LoadingList(count: 4);
-          }
-          if (snap.hasError) {
-            return StateView(
-              mascot: MascotPose.error,
-              icon: Icons.wifi_off_rounded,
-              color: BK.crit,
-              title: 'Gagal memuat',
-              hint: '${snap.error}',
-              action: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                onPressed: _reload,
-                child: const Text('Coba lagi'),
-              ),
-            );
-          }
-          final orders = snap.data ?? const [];
-          if (orders.isEmpty) {
-            return const StateView(
-              mascot: MascotPose.empty,
-              icon: Icons.table_restaurant_outlined,
-              color: BK.ink3,
-              title: 'Tidak ada pesanan terbuka',
-              hint: 'Buka pesanan dari keranjang kasir untuk memulai bon berjalan.',
-            );
-          }
-          return RefreshIndicator(
-            color: BK.accent,
-            onRefresh: () async => _reload(),
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-              itemCount: orders.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (_, i) => _OpenOrderCard(order: orders[i], time: _time, onChanged: _reload),
+    );
+  }
+
+  Widget _openBody() {
+    return FutureBuilder<List<PosOrder>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const LoadingList(count: 4);
+        }
+        if (snap.hasError) {
+          return StateView(
+            mascot: MascotPose.error,
+            icon: Icons.wifi_off_rounded,
+            color: BK.crit,
+            title: 'Gagal memuat',
+            hint: '${snap.error}',
+            action: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: _reload,
+              child: const Text('Coba lagi'),
             ),
           );
-        },
-      ),
+        }
+        final orders = snap.data ?? const [];
+        if (orders.isEmpty) {
+          return const StateView(
+            mascot: MascotPose.empty,
+            icon: Icons.table_restaurant_outlined,
+            color: BK.ink3,
+            title: 'Tidak ada pesanan terbuka',
+            hint: 'Buka pesanan dari keranjang kasir untuk memulai bon berjalan.',
+          );
+        }
+        return RefreshIndicator(
+          color: BK.accent,
+          onRefresh: () async => _reload(),
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            itemCount: orders.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (_, i) => _OpenOrderCard(order: orders[i], time: _time, onChanged: _reload),
+          ),
+        );
+      },
     );
   }
 }

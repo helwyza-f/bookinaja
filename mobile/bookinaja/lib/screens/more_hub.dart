@@ -6,7 +6,6 @@ import '../state/auth_controller.dart';
 import '../ui/responsive.dart';
 import '../widgets/master_detail.dart';
 import '../widgets/langganan_hero.dart';
-import 'kasir.dart';
 import 'customers.dart';
 import 'settings_hub.dart';
 import 'business_profile_hub.dart';
@@ -54,9 +53,8 @@ class MoreHubScreen extends StatelessWidget {
       if (owner && auth.kasirEnabled)
         _tile(context, Icons.room_service_outlined, 'Terima pesanan customer',
             'Tayang & self-order vs pure kasir', () => go(const DineInPublishScreen())),
-      if (auth.kasirEnabled && auth.can(Perm.posRead))
-        _tile(context, Icons.shopping_cart_outlined, 'Kasir / Direct sale', 'Buat order walk-in',
-            () => go(const KasirScreen())),
+      // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini — sudah jadi
+      // tombol tengah shell di semua mode kasir, jadi tak perlu diulang.
     ];
 
     // KEUANGAN — laporan & biaya, gated per izin.

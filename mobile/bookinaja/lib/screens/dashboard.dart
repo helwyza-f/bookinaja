@@ -34,6 +34,7 @@ import 'kasir_open_orders.dart';
 import 'kasir_order_detail.dart';
 import 'reports_screen.dart';
 import 'expenses_screen.dart';
+import 'fnb_menu_screen.dart';
 import 'subscription_screen.dart';
 import 'onboarding_progress_screen.dart';
 import 'dinein_publish_screen.dart';
@@ -138,6 +139,38 @@ class DashboardScreen extends StatelessWidget {
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // Mode booking_pos: order kasir yang perlu ditindak (bon terbuka / belum
+      // bayar / verifikasi bukti) ikut tampil di Home dengan baris aktual yang
+      // bisa langsung ditap — bukan hanya di tab POS.
+      if (dash.posActionOrders.isNotEmpty) ...[
+        _SectionLabel('PERLU DITINDAK', count: dash.posNeedsAction, countColor: BK.pend),
+        const SizedBox(height: 9),
+        BKCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Column(children: [
+            for (int i = 0; i < dash.posActionOrders.length && i < 3; i++) ...[
+              _AttentionOrderRow(dash.posActionOrders[i]),
+              if (i < dash.posActionOrders.length - 1 && i < 2)
+                const Divider(height: 1, color: BK.line),
+            ],
+            if (dash.posActionOrders.length > 3) ...[
+              const Divider(height: 1, color: BK.line),
+              InkWell(
+                onTap: () => _go(context, const KasirOpenOrdersScreen()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text('Lihat ${dash.posActionOrders.length - 3} order lainnya',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent)),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
+                  ]),
+                ),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 18),
+      ],
       if (dash.live.isNotEmpty) ...[
         _SectionLabel('SESI AKTIF', count: dash.live.length, countColor: BK.live),
         const SizedBox(height: 9),
@@ -682,7 +715,9 @@ class _Hero extends StatelessWidget {
       gradient: const [BK.accent, Color(0xFF1C47C9)],
       shadow: const Color(0x332F6BFF),
       label: 'OMZET HARI INI',
-      value: loading ? null : 'Rp${rupiah(dash.omzet)}',
+      // omzetDisplay = booking + POS standalone (kasir/self-order) di mode
+      // booking_pos; di booking murni posOmzet=0 → sama dengan omzet booking.
+      value: loading ? null : 'Rp${rupiah(dash.omzetDisplay)}',
       badge: loading
           ? null
           : (needs > 0
@@ -1087,16 +1122,27 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
   Future<ReportBundle>? _yesterday;
   Future<List<PosOrder>>? _openOrders;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
+  String? _boundSlug; // workspace yang datanya sedang dimuat
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _yesterday ??= _loadYesterday();
-    _openOrders ??= _loadOpenOrders();
+    final slug = context.read<AuthController>().workspace?.slug ?? '';
+    // Ganti workspace → muat ulang (jangan pertahankan future milik tenant lama).
+    // Tanpa ini `??=` menahan data workspace sebelumnya sampai State dibuang.
+    if (slug != _boundSlug) {
+      final isSwitch = _boundSlug != null; // bukan mount pertama
+      _boundSlug = slug;
+      _yesterday = _loadYesterday();
+      _openOrders = _loadOpenOrders();
+      // ReportsController auto-load "hari ini" saat dibuat, jadi hanya perlu
+      // refresh eksplisit saat benar-benar berpindah workspace.
+      if (isSwitch) context.read<ReportsController>().refresh(ReportPeriod.today);
+    }
     // Setelan/sesi kas (opt-in) — supaya dashboard bisa mengingatkan bila fitur
     // sesi kas aktif tapi belum ada shift dibuka hari ini. bindTenant membuang
     // state kas milik workspace lama saat berpindah.
-    context.read<CashController>().bindTenant(context.read<AuthController>().workspace?.slug ?? '');
+    context.read<CashController>().bindTenant(slug);
     context.read<CashController>().ensureLoaded();
 
     _realtimeSub ??= RealtimeBus.instance.events.listen((event) {
@@ -1133,18 +1179,14 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     // Fitur sesi kas aktif tapi belum ada shift dibuka → ingatkan di dashboard.
     // Tanpa float awal, kas fisik mustahil direkonsiliasi di tutup buku.
     final needsShift = cash.sessionEnabled && cash.session == null;
-    // Aksi cepat kasir gated per izin peran (owner selalu lolos).
+    // Aksi cepat kasir gated per izin peran (owner selalu lolos). "Kasir" (buat
+    // order), "Pesanan", & "Laporan" sudah jadi tombol tengah / destinasi nav —
+    // tak diulang di sini agar tak redundan. Sisakan yang tak ada di nav: Menu
+    // F&B (sering diubah kasir) & Biaya.
     final quick = <Widget>[
-      if (auth.can(Perm.posRead))
-        _QuickAction(Icons.shopping_cart_outlined, 'Kasir', BK.live, onTap: () {
-          if (guardCanTransact(context, action: 'order kasir')) _go(context, const KasirScreen());
-        }),
-      if (auth.can(Perm.posRead))
-        _QuickAction(Icons.receipt_long_outlined, 'Order', BK.accent,
-            onTap: () => _go(context, const KasirOpenOrdersScreen())),
-      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
-        _QuickAction(Icons.bar_chart, 'Laporan', const Color(0xFF6366F1),
-            onTap: () => _go(context, const ReportsScreen())),
+      if (auth.can(Perm.fnbRead))
+        _QuickAction(Icons.ramen_dining_outlined, 'Menu F&B', BK.accent,
+            onTap: () => _go(context, const FnbMenuScreen())),
       if (auth.can(Perm.expensesRead))
         _QuickAction(Icons.payments_outlined, 'Biaya', BK.crit,
             onTap: () => _go(context, const ExpensesScreen())),
@@ -1357,11 +1399,11 @@ class _KasirTxnRow extends StatelessWidget {
         child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 38,
+            height: 38,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
-            child: const Icon(Icons.receipt_long_outlined, color: BK.accent, size: 18),
+            child: const Icon(Icons.receipt_long_outlined, color: BK.accent, size: 19),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1427,18 +1469,16 @@ class _AttentionBlock extends StatelessWidget {
           );
         }
 
+        // Wrapper identik dgn kartu "Transaksi terakhir" (padding horizontal +
+        // baris ber-padding vertikal sendiri) supaya tinggi kedua kartu selaras.
         return BKCard(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (int i = 0; i < rows.length; i++) ...[
                 rows[i],
-                if (i < rows.length - 1) ...[
-                  const SizedBox(height: 8),
-                  const Divider(height: 1, color: BK.line),
-                  const SizedBox(height: 8),
-                ],
+                if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
               ],
             ],
           ),
@@ -1450,6 +1490,9 @@ class _AttentionBlock extends StatelessWidget {
 
 List<TxnRow> _attentionTxns(ReportBundle b) => b.transactions
     .where((t) {
+      // Dashboard kasir hanya untuk pos_only → jangan tampilkan baris booking
+      // (yang tak punya order id, tak bisa ditap). Sama dgn "Transaksi terakhir".
+      if (t.type != 'pos') return false;
       final s = t.status.toLowerCase();
       if (s == 'cancelled' || s == 'void' || s == 'batal') return false;
       
@@ -1481,15 +1524,15 @@ class _AttentionTxnRow extends StatelessWidget {
     return InkWell(
       onTap: txn.id.isEmpty ? null : () => _go(context, KasirOrderDetailScreen(orderId: txn.id)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
-              child: const Icon(Icons.error_outline_rounded, color: BK.pend, size: 18),
+              child: const Icon(Icons.error_outline_rounded, color: BK.pend, size: 19),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1522,42 +1565,56 @@ class _AttentionOrderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = _cleanLabel(order.orderNumber).isNotEmpty ? _cleanLabel(order.orderNumber) : 'Bon terbuka';
+    // Judul: nama pemesan bila ada; kalau tidak, nomor bon ringkas ("Bon #F9F586")
+    // — bukan nomor SO panjang yang teknis.
+    final customer = _cleanLabel(order.customerName);
+    final num = _cleanLabel(order.orderNumber);
+    final shortNum = num.contains('-') ? num.split('-').last : num;
+    final title = customer.isNotEmpty
+        ? customer
+        : (shortNum.isNotEmpty ? 'Bon #$shortNum' : 'Bon terbuka');
+    // Status ringkas + warnanya sesuai keadaan aktual (perlu verifikasi vs bon
+    // terbuka vs lunas-tapi-terbuka) — tak lagi selalu "Bon terbuka".
+    final needsVerify = order.attempts.any((a) => a.isPending);
+    final (String stateLabel, Color stateColor) = needsVerify
+        ? ('Perlu verifikasi', BK.pend)
+        : order.isPrepaidSettled
+            ? ('Lunas · terbuka', BK.live)
+            : ('Bon terbuka', BK.crit);
     final meta = [
       if (order.items.isNotEmpty) '${order.items.fold<int>(0, (a, l) => a + l.quantity)} item',
       if (_cleanLabel(order.paymentMethod).isNotEmpty) _humanPaymentMethod(order.paymentMethod),
-      if (_cleanLabel(order.paymentStatus).isNotEmpty) _humanPaymentStatus(order.paymentStatus),
       if (order.createdAt != null) _humanClock(order.createdAt!),
     ].join(' · ');
     final amount = order.balanceDue > 0 ? order.balanceDue : order.grandTotal;
     return InkWell(
       onTap: () => _go(context, KasirOrderDetailScreen(orderId: order.id)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
         Container(
-          width: 34,
-          height: 34,
+          width: 38,
+          height: 38,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
-          child: const Icon(Icons.receipt_long_rounded, color: BK.crit, size: 18),
+          child: Icon(Icons.receipt_long_rounded, color: stateColor, size: 19),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 11),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700, color: BK.ink)),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
             if (meta.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+              const SizedBox(height: 1),
+              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
             ],
           ]),
         ),
         const SizedBox(width: 10),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('Rp${rupiah(amount)}', style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text('Rp${rupiah(amount)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
           const SizedBox(height: 2),
-          const Text('Bon terbuka', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.crit)),
+          Text(stateLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: stateColor)),
         ]),
       ],
         ),

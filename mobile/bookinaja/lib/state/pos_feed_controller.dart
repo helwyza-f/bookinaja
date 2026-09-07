@@ -51,10 +51,13 @@ class PosFeedController extends ChangeNotifier {
   /// Item setelah filter pencarian (customer / resource / no HP). Saat
   /// [includeBookings] false (mode pos_only), anchor booking disembunyikan —
   /// hanya sales-order yang tampil.
-  List<PosActionItem> filtered(String query, {bool includeBookings = true}) {
+  List<PosActionItem> filtered(String query, {bool includeBookings = true, bool includeSalesOrders = true}) {
     final q = query.trim().toLowerCase();
     return items.where((it) {
       if (!includeBookings && it.kind == 'booking') return false;
+      // Mode booking murni (booking_only): sales-order/POS tak berlaku — jangan
+      // tampilkan bon kasir yang bocor dari feed.
+      if (!includeSalesOrders && it.isSalesOrder) return false;
       if (q.isEmpty) return true;
       return it.customerName.toLowerCase().contains(q) ||
           it.resourceName.toLowerCase().contains(q) ||
@@ -68,14 +71,14 @@ class PosFeedController extends ChangeNotifier {
     List<PosActionItem> live,
     List<PosActionItem> siap,
     List<PosActionItem> lainnya,
-  }) lanes({String query = '', bool includeBookings = true}) {
+  }) lanes({String query = '', bool includeBookings = true, bool includeSalesOrders = true}) {
     final now = DateTime.now();
     final prioritas = <PosActionItem>[];
     final live = <PosActionItem>[];
     final siap = <PosActionItem>[];
     final lainnya = <PosActionItem>[];
 
-    for (final it in filtered(query, includeBookings: includeBookings)) {
+    for (final it in filtered(query, includeBookings: includeBookings, includeSalesOrders: includeSalesOrders)) {
       switch (it.lane(now, windowMinutes)) {
         case PosActionLane.prioritas:
           prioritas.add(it);

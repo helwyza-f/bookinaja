@@ -17,6 +17,7 @@ import '../screens/more_hub.dart';
 import '../screens/create_booking.dart';
 import '../screens/kasir.dart';
 import '../screens/kasir_open_orders.dart';
+import '../screens/reports_screen.dart';
 
 /// Satu destinasi shell (Home/Booking/POS/Lainnya).
 class _Dest {
@@ -99,24 +100,34 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
           label: 'Booking',
           body: () => const BookingsScreen(),
         ),
-      if (showOps)
+      // Mode booking (booking_only / booking_pos): papan operasional gabungan
+      // (booking + order). Label: booking + penjualan → "POS"; booking murni →
+      // "Operasi". Di pos_only papan ini TIDAK dipakai — isinya tumpang tindih
+      // dengan hub "Pesanan" di bawah, jadi dihilangkan agar tak redundan.
+      if (auth.bookingEnabled && showOps)
         _Dest(
-          // Papan operasional. Label: pos_only → "Kasir"; booking + penjualan →
-          // "POS"; booking murni (booking_only) → "Operasi" (bukan point-of-sale).
-          icon: auth.bookingEnabled ? Icons.sensors_outlined : Icons.point_of_sale_outlined,
-          activeIcon: auth.bookingEnabled ? Icons.sensors : Icons.point_of_sale,
-          label: !auth.bookingEnabled ? 'Kasir' : (auth.hasPosActivity ? 'POS' : 'Operasi'),
+          icon: Icons.sensors_outlined,
+          activeIcon: Icons.sensors,
+          label: auth.hasPosActivity ? 'POS' : 'Operasi',
           body: () => const OperationsScreen(),
         ),
-      // Mode POS-only tak punya tab Booking → tambah "Order" (daftar pesanan/bon)
-      // agar jumlah destinasi genap (2 kiri + 2 kanan mengapit tombol tengah),
-      // seimbang seperti mode booking. Mode booking sudah 4 destinasi.
+      // Mode POS-only: satu hub "Pesanan" (bon Terbuka + Riwayat) sebagai daftar
+      // transaksi tunggal — menggantikan papan aksi "Kasir" + daftar "Order".
       if (!auth.bookingEnabled && showOps)
         _Dest(
           icon: Icons.receipt_long_outlined,
           activeIcon: Icons.receipt_long,
-          label: 'Order',
+          label: 'Pesanan',
           body: () => const KasirOpenOrdersScreen(),
+        ),
+      // Mode POS-only: Laporan dinaikkan jadi destinasi (bukan aksi cepat) —
+      // sekaligus menyeimbangkan nav jadi 2+2 mengapit tombol tengah.
+      if (!auth.bookingEnabled && auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
+        _Dest(
+          icon: Icons.bar_chart_outlined,
+          activeIcon: Icons.bar_chart,
+          label: 'Laporan',
+          body: () => const ReportsScreen(),
         ),
       _Dest(
         icon: Icons.more_horiz,

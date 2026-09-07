@@ -28,6 +28,9 @@ class _OperationsScreenState extends State<OperationsScreen>
   // Mode kasir-saja (pos_only): tak ada booking, jadi lane Live/Siap (sesi &
   // booking terjadwal) selalu kosong. Tampilkan hanya Prioritas & Transaksi.
   late final bool _posOnly = !context.read<AuthController>().bookingEnabled;
+  // Tampilkan sales-order/POS hanya bila tenant memang berjualan (pos_only atau
+  // booking_pos). Di booking_only, bon kasir tak berlaku → jangan tampil.
+  late final bool _showSales = context.read<AuthController>().hasPosActivity;
   late final TabController _tabController =
       TabController(length: _posOnly ? 2 : 4, vsync: this);
 
@@ -59,7 +62,7 @@ class _OperationsScreenState extends State<OperationsScreen>
     // Pakai `_posOnly` (di-capture sekali di init, sama dengan panjang
     // TabController) — bukan `auth.bookingEnabled` yang bisa berubah runtime —
     // agar struktur tab & isi lane tak pernah mismatch di tengah sesi.
-    final lanes = ctrl.lanes(query: _query, includeBookings: !_posOnly);
+    final lanes = ctrl.lanes(query: _query, includeBookings: !_posOnly, includeSalesOrders: _showSales);
 
     return Scaffold(
       backgroundColor: BK.bg,
@@ -518,34 +521,57 @@ class _PosActionCard extends StatelessWidget {
     final amount = showOwed ? owed : item.total;
     final amountLabel = showOwed ? (partial ? 'Sisa tagihan' : 'Belum dibayar') : 'Nilai transaksi';
     final unit = item.resourceName.isNotEmpty ? item.resourceName : 'Unit';
+    // Warna & label tipe agar kartu Booking vs Order kasir langsung terbaca beda:
+    // strip tepi kiri + overline + avatar berwarna sesuai tipe.
+    final typeColor = isSales ? const Color(0xFF6366F1) : BK.accent;
+    final typeLabel = isSales ? 'ORDER KASIR' : 'BOOKING';
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isSales ? const Color(0xFFFAFAFF) : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: BK.line),
           boxShadow: const [
             BoxShadow(color: Color(0x0A0D1526), blurRadius: 14, offset: Offset(0, 5)),
           ],
         ),
-        child: Column(
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Strip tipe di tepi kiri — penanda paling cepat terbaca.
+              Container(width: 5, color: typeColor),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Baris 1 — identitas + status.
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _avatar(isSales),
+                _avatar(isSales, typeColor),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(
+                        typeLabel,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.6,
+                          color: typeColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
                       Text(
                         item.customerName.isNotEmpty
                             ? item.customerName
@@ -559,29 +585,29 @@ class _PosActionCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Row(
+                      // Wrap (bukan Row): saat sempit, badge fulfillment turun ke
+                      // baris berikut alih-alih memotong teks channel ("Bawa pu…").
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Flexible(
-                            child: Text(
-                              isSales
-                                  ? (item.isDineIn
-                                      ? (item.tableLabel.isNotEmpty
-                                          ? 'Pesan di Meja · Meja ${item.tableLabel}'
-                                          : 'Pesan di Meja')
-                                      : item.isTakeaway
-                                          ? 'Pesan dari app · Bawa pulang'
-                                          : 'Kasir')
-                                  : unit,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: item.isSelfOrder ? BK.accent : BK.ink3,
-                                fontWeight: item.isSelfOrder ? FontWeight.w700 : FontWeight.w500),
-                            ),
+                          Text(
+                            isSales
+                                ? (item.isDineIn
+                                    ? (item.tableLabel.isNotEmpty
+                                        ? 'Pesan di Meja · Meja ${item.tableLabel}'
+                                        : 'Pesan di Meja')
+                                    : item.isTakeaway
+                                        ? 'Pesan dari app · Bawa pulang'
+                                        : 'Kasir')
+                                : unit,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: item.isSelfOrder ? BK.accent : BK.ink3,
+                              fontWeight: item.isSelfOrder ? FontWeight.w700 : FontWeight.w500),
                           ),
-                          if (item.fulfillmentBadge.isNotEmpty) ...[
-                            const SizedBox(width: 6),
+                          if (item.fulfillmentBadge.isNotEmpty)
                             Builder(builder: (_) {
                               final c = item.fulfillmentStatus == 'ready'
                                   ? BK.live
@@ -590,7 +616,6 @@ class _PosActionCard extends StatelessWidget {
                                       : BK.accent;
                               return Pill(item.fulfillmentBadge, fg: c, bg: _soft(c));
                             }),
-                          ],
                         ],
                       ),
                     ],
@@ -648,22 +673,27 @@ class _PosActionCard extends StatelessWidget {
               ],
             ),
           ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _avatar(bool isSales) {
+  Widget _avatar(bool isSales, Color typeColor) {
     return Container(
       width: 44,
       height: 44,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isSales ? BK.card2 : BK.accentSoft,
+        color: isSales ? typeColor.withValues(alpha: .12) : BK.accentSoft,
         borderRadius: BorderRadius.circular(13),
       ),
       child: isSales
-          ? const Icon(Icons.shopping_bag_outlined, size: 21, color: BK.ink2)
+          ? Icon(Icons.shopping_bag_outlined, size: 21, color: typeColor)
           : Text(
               item.customerName.trim().isNotEmpty
                   ? item.customerName.trim()[0].toUpperCase()

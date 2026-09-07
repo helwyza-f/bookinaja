@@ -15,11 +15,24 @@ import 'toast.dart';
 /// terbuka: muat setelan nota, auto-print, cetak manual, dan tampilkan success
 /// screen dengan opsi "Cetak nota".
 
+/// Cache setelan nota per-sesi — dibaca tiap penjualan lunas (auto-print) &
+/// cetak manual. Tanpa cache, tiap transaksi menembak jaringan. Di-invalidasi
+/// oleh layar Nota/Struk setelah owner menyimpan perubahan
+/// ([clearReceiptSettingsCache]).
+ReceiptSettings? _cachedReceiptSettings;
+
+/// Buang cache setelan nota (panggil setelah owner menyimpan perubahan nota).
+void clearReceiptSettingsCache() => _cachedReceiptSettings = null;
+
 /// Muat pengaturan nota; bila plan mengunci branding (403) atau gagal, pakai
-/// default agar printer tetap bisa dipakai.
+/// default agar printer tetap bisa dipakai. Hasil sukses di-cache per sesi.
 Future<ReceiptSettings> loadReceiptSettings(BuildContext context) async {
+  final cached = _cachedReceiptSettings;
+  if (cached != null) return cached;
   try {
-    return await context.read<SettingsRepository>().getReceiptSettings();
+    final s = await context.read<SettingsRepository>().getReceiptSettings();
+    _cachedReceiptSettings = s;
+    return s;
   } catch (_) {
     return const ReceiptSettings(
       title: 'Struk Bookinaja',

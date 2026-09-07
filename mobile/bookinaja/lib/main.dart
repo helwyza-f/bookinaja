@@ -214,7 +214,8 @@ class BookinajaAdmin extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DiscoveryController(discoveryRepo)),
         ChangeNotifierProvider(create: (_) => MyBookingsController(customerBookingRepo)),
         ChangeNotifierProvider(create: (_) => BookingsController(bookingRepo)),
-        ChangeNotifierProvider(create: (_) => DashboardController(bookingRepo)),
+        ChangeNotifierProvider(
+            create: (_) => DashboardController(bookingRepo, posRepo: posRepo, reportsRepo: reportsRepo)),
         ChangeNotifierProvider(create: (_) => PosController(posRepo)),
         ChangeNotifierProvider(
           create: (_) => CustomersController(customersRepo),
@@ -269,10 +270,13 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     // Muat data awal setelah frame pertama. Booking di-skip saat mode pos_only.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final bookingEnabled = context.read<AuthController>().bookingEnabled;
+      final auth = context.read<AuthController>();
+      final bookingEnabled = auth.bookingEnabled;
       // Selaraskan mode dulu supaya load() dashboard tak memanggil endpoint
       // booking di tenant pos_only (setBookingMode(true) tak memicu reload).
-      context.read<DashboardController>().setBookingMode(bookingEnabled);
+      final dash = context.read<DashboardController>();
+      dash.setKasirActive(auth.kasirEnabled); // POS-aware sebelum load pertama
+      dash.setBookingMode(bookingEnabled);
       if (bookingEnabled) {
         context.read<BookingsController>().load();
       }
@@ -289,7 +293,9 @@ class _HomeShellState extends State<HomeShell> {
     // provider di tengah build). setBookingMode no-op bila mode tak berubah.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<DashboardController>().setBookingMode(auth.bookingEnabled);
+      final dash = context.read<DashboardController>();
+      dash.setKasirActive(auth.kasirEnabled);
+      dash.setBookingMode(auth.bookingEnabled);
     });
     final workspaceSlug = auth.workspace?.slug ?? '';
     if (workspaceSlug.isNotEmpty) {

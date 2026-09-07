@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
@@ -30,7 +31,6 @@ class KasirScreen extends StatefulWidget with FullWidthPage {
 
 class _KasirScreenState extends State<KasirScreen> {
   bool _headerVisible = true;
-  bool _promptedStaleSession = false; // cegah prompt sesi basi berulang
 
   @override
   void initState() {
@@ -44,47 +44,13 @@ class _KasirScreenState extends State<KasirScreen> {
     });
   }
 
-  /// Muat setelan/sesi kas (opt-in; senyap bila fitur mati), lalu ingatkan
-  /// sekali bila ada sesi kas basi (dibuka kemarin, belum ditutup).
+  /// Muat setelan/sesi kas (opt-in; senyap bila fitur mati). Peringatan sesi
+  /// basi cukup lewat banner appbar persisten + badge dompet — tak perlu dialog
+  /// interupsi tiap buka kasir.
   Future<void> _initCash() async {
     final cash = context.read<CashController>();
     cash.bindTenant(context.read<AuthController>().workspace?.slug ?? '');
     await cash.ensureLoaded();
-    if (!mounted) return;
-    if (!_promptedStaleSession && cash.session?.stale == true) {
-      _promptedStaleSession = true;
-      _promptStaleSession(cash.session!);
-    }
-  }
-
-  /// Sheet peringatan sekali: sesi kas kemarin belum ditutup.
-  Future<void> _promptStaleSession(CashSession s) async {
-    final close = await showDialog<bool>(
-      context: context,
-      builder: (dctx) => AlertDialog(
-        backgroundColor: BK.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(children: const [
-          Icon(Icons.warning_amber_rounded, color: BK.crit, size: 22),
-          SizedBox(width: 10),
-          Expanded(child: Text('Sesi kas belum ditutup', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: BK.ink))),
-        ]),
-        content: Text(
-          'Sesi kas dibuka ${s.openedClock.isEmpty ? 'kemarin' : 'kemarin pukul ${s.openedClock}'} dan belum ditutup. '
-          'Tutup buku dulu supaya penjualan hari ini tak tercampur ke laporan kemarin.',
-          style: const TextStyle(fontSize: 13.5, color: BK.ink2, height: 1.4),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Nanti', style: TextStyle(color: BK.ink2))),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: BK.accent),
-            onPressed: () => Navigator.pop(dctx, true),
-            child: const Text('Tutup buku'),
-          ),
-        ],
-      ),
-    );
-    if (close == true && mounted) showCashSheet(context);
   }
 
   /// Sembunyikan header (search + chip) saat scroll turun, munculkan saat naik.
@@ -393,9 +359,13 @@ class _MenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = context.watch<PosController>();
-    final qty = ctrl.qtyOf(m.id);
-    return BKCard(
+    // Selector: hanya kartu yang qty-nya berubah yang rebuild — bukan seluruh
+    // grid setiap kali cart berubah (add 1 item tak lagi me-rebuild semua kartu).
+    return Selector<PosController, int>(
+      selector: (_, c) => c.qtyOf(m.id),
+      builder: (context, qty, _) {
+        final ctrl = context.read<PosController>();
+        return BKCard(
       padding: EdgeInsets.zero,
       border: qty > 0 ? BK.accent : BK.line,
       child: Column(
@@ -408,12 +378,13 @@ class _MenuCard extends StatelessWidget {
                 child: AspectRatio(
                   aspectRatio: 1,
                   child: m.hasImage
-                      ? Image.network(
-                          cdnImage(m.imageUrl, width: 320),
+                      ? CachedNetworkImage(
+                          // cache disk → tak re-download tiap scroll/rebuild.
+                          imageUrl: cdnImage(m.imageUrl, width: 320),
                           fit: BoxFit.cover,
-                          loadingBuilder: (ctx, child, progress) =>
-                              progress == null ? child : _MenuThumbPlaceholder(loading: true, label: m.name),
-                          errorBuilder: (ctx, _, _) => _MenuThumbPlaceholder(label: m.name),
+                          fadeInDuration: const Duration(milliseconds: 150),
+                          placeholder: (ctx, _) => _MenuThumbPlaceholder(loading: true, label: m.name),
+                          errorWidget: (ctx, _, _) => _MenuThumbPlaceholder(label: m.name),
                         )
                       : _MenuThumbPlaceholder(label: m.name),
                 ),
@@ -523,6 +494,8 @@ class _MenuCard extends StatelessWidget {
           ),
         ],
       ),
+        );
+      },
     );
   }
 
@@ -530,10 +503,10 @@ class _MenuCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(9)),
-          child: Icon(i, color: Colors.white, size: 16),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(10)),
+          child: Icon(i, color: Colors.white, size: 18),
       ),
     );
 }
@@ -746,12 +719,12 @@ class _CartBody extends StatelessWidget {
 
   Widget _miniStep(IconData i, VoidCallback onTap) => InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(9),
         child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: BK.line)),
-          child: Icon(i, size: 16, color: BK.ink),
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(9), border: Border.all(color: BK.line)),
+          child: Icon(i, size: 18, color: BK.ink),
         ),
       );
 }

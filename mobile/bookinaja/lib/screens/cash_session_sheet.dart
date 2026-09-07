@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cash.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../utils/money_input.dart';
 import 'daily_report_screen.dart';
 
 /// Sheet operasi kas untuk Kasir: buka laci, buka/tutup shift, kas masuk/keluar.
@@ -18,6 +18,9 @@ Future<void> showCashSheet(BuildContext context) async {
     context: context,
     isScrollControlled: true,
     backgroundColor: BK.card,
+    // Batasi lebar di tablet → sheet ter-center, tak melar penuh (selaras
+    // dengan sheet pembayaran).
+    constraints: const BoxConstraints(maxWidth: 520),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
     builder: (_) => ChangeNotifierProvider<CashController>.value(
       value: ctrl,
@@ -286,26 +289,11 @@ String _fmtDateTime(DateTime dt) {
   return '${t.day} ${_months[t.month]}, $hh:$mm';
 }
 
-/// Formatter ribuan: 30000 → 30.000 saat mengetik.
-class _ThousandsFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return const TextEditingValue(text: '');
-    final n = int.tryParse(digits) ?? 0;
-    final formatted = rupiah(n);
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-    );
-  }
-}
-
 /// Dialog input angka (rupiah). Return null bila batal.
-Future<int?> _askAmount(BuildContext context, {required String title, required String label, bool allowZero = false}) {
+Future<int?> _askAmount(BuildContext context, {required String title, required String label, bool allowZero = false}) async {
   final ctrl = TextEditingController();
-  int parse() => int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-  return showDialog<int>(
+  int parse() => parseThousands(ctrl.text);
+  final result = await showDialog<int>(
     context: context,
     builder: (dctx) => AlertDialog(
       backgroundColor: BK.card,
@@ -320,7 +308,7 @@ Future<int?> _askAmount(BuildContext context, {required String title, required S
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
-          inputFormatters: [_ThousandsFormatter()],
+          inputFormatters: const [ThousandsInputFormatter()],
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink),
           decoration: InputDecoration(
             isDense: true,
@@ -364,12 +352,14 @@ Future<int?> _askAmount(BuildContext context, {required String title, required S
       ],
     ),
   );
+  ctrl.dispose();
+  return result;
 }
 
 /// Dialog input teks bebas. Return null bila batal, '' bila dikosongkan.
-Future<String?> _askText(BuildContext context, {required String title, required String label, bool required = false}) {
+Future<String?> _askText(BuildContext context, {required String title, required String label, bool required = false}) async {
   final ctrl = TextEditingController();
-  return showDialog<String>(
+  final result = await showDialog<String>(
     context: context,
     builder: (dctx) => StatefulBuilder(
       builder: (dctx, setLocal) => AlertDialog(
@@ -419,4 +409,6 @@ Future<String?> _askText(BuildContext context, {required String title, required 
       ),
     ),
   );
+  ctrl.dispose();
+  return result;
 }

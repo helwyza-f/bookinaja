@@ -12,6 +12,7 @@ import '../models/receipt_settings.dart';
 import '../repositories/settings_repository.dart';
 import '../services/thermal_printer.dart';
 import '../theme.dart';
+import '../ui/receipt_actions.dart' show clearReceiptSettingsCache;
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 
@@ -129,6 +130,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     setState(() => _saving = true);
     try {
       final saved = await _repo.saveReceiptSettings(_collect());
+      clearReceiptSettingsCache(); // setelan berubah → cache auto-print basi
       if (!mounted) return;
       setState(() {
         _bind(saved);
@@ -149,6 +151,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
     if (_locked) return;
     try {
       final saved = await _repo.saveReceiptSettings(_collect());
+      clearReceiptSettingsCache(); // setelan berubah → cache auto-print basi
       if (!mounted) return;
       // Ambil hanya field non-teks dari hasil server; controller teks dibiarkan.
       setState(() => _s = _s.copyWith(

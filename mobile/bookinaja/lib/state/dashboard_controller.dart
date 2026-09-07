@@ -5,18 +5,25 @@ import '../models/booking.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../repositories/booking_repository.dart';
+import '../repositories/pos_repository.dart';
+import '../repositories/reports_repository.dart';
+import '../models/pos_order.dart';
 
 /// Ringkasan dashboard: omzet hari ini, sesi aktif, booking perlu perhatian.
 class DashboardController extends ChangeNotifier {
-  DashboardController(this._repo) {
+  DashboardController(this._repo, {this.posRepo, this.reportsRepo}) {
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
   }
   final BookingRepository _repo;
+  // Sumber POS — hanya dipakai di mode gabungan (booking_pos) agar Home juga
+  // memuat omzet + order kasir yang perlu ditindak. Null di mode booking murni.
+  final PosRepository? posRepo;
+  final ReportsRepository? reportsRepo;
 
   bool loading = true;
   String? error;
 
-  int omzet = 0;
+  int omzet = 0; // omzet booking (dari analytics-summary)
   int bookingsToday = 0;
   int needsAction = 0;
   int activeCount = 0;
@@ -24,14 +31,34 @@ class DashboardController extends ChangeNotifier {
   List<LiveSession> live = const [];
   List<Booking> upcoming = const []; // beberapa booking berikutnya (soonest first)
 
+  // ---- POS (mode booking_pos) ----
+  /// Kasir aktif (booking_pos + posStandalone). Diselaraskan dari HomeShell.
+  bool _kasirActive = false;
+  bool get kasirActive => _kasirActive;
+
+  /// Omzet POS standalone hari ini (kasir/self-order tanpa booking). analytics-
+  /// summary hanya menjumlahkan grand_total booking, jadi tanpa ini omzet Home
+  /// mengecil di mode gabungan. Dihitung dari selisih total laporan (booking+POS)
+  /// dengan omzet booking.
+  int posOmzet = 0;
+
+  /// Order kasir yang masih terbuka (perlu ditindak: bon berjalan, belum bayar,
+  /// atau menunggu verifikasi bukti). Sumber = daftar order terbuka — sama dengan
+  /// "BUTUH PERHATIAN" di dashboard kasir, agar hitungannya konsisten lintas mode.
+  List<PosOrder> posActionOrders = const [];
+  int get posNeedsAction => posActionOrders.length;
+
+  /// Omzet gabungan yang ditampilkan di hero: booking + POS standalone.
+  int get omzetDisplay => omzet + posOmzet;
+
   /// Sesi live yang sudah lewat waktu selesai (repo menandai remaining='lewat').
   /// Ini bukan "beres" — perlu di-checkout/perpanjang, jadi ikut dihitung
   /// sebagai aksi yang menunggu (lihat needsActionTotal).
   int get overtimeCount => live.where((s) => s.remaining == 'lewat').length;
 
-  /// Total aksi menunggu untuk hero: booking pending/review/dp + sesi overtime.
-  /// (needsAction murni booking; overtime datang dari sesi live.)
-  int get needsActionTotal => needsAction + overtimeCount;
+  /// Total aksi menunggu untuk hero: booking pending/review/dp + sesi overtime +
+  /// order kasir perlu ditindak (mode booking_pos). Home jadi satu hub aksi.
+  int get needsActionTotal => needsAction + overtimeCount + posNeedsAction;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
@@ -50,11 +77,27 @@ class DashboardController extends ChangeNotifier {
     } else {
       _refreshDebounce?.cancel();
       omzet = bookingsToday = needsAction = activeCount = 0;
+      posOmzet = 0;
+      posActionOrders = const [];
       live = const [];
       upcoming = const [];
       loading = false;
       error = null;
       notifyListeners();
+    }
+  }
+
+  /// Selaraskan status kasir (booking_pos). Saat mati, bersihkan agregat POS agar
+  /// tak menyisakan angka/aksi kasir di tenant yang berpindah ke booking murni.
+  void setKasirActive(bool active) {
+    if (active == _kasirActive) return;
+    _kasirActive = active;
+    if (!active) {
+      posOmzet = 0;
+      posActionOrders = const [];
+      notifyListeners();
+    } else if (_bookingMode) {
+      load(silent: true);
     }
   }
 
@@ -159,8 +202,43 @@ class DashboardController extends ChangeNotifier {
     } catch (e) {
       if (!silent) error = e.toString();
     }
+    // Mode booking_pos: muat sisi POS (omzet standalone + order perlu ditindak)
+    // agar Home menampilkan gambaran gabungan, bukan booking saja. Best-effort:
+    // kegagalan/izin kurang tak menimpa data booking yang sudah tampil.
+    await _loadPos();
     loading = false;
     notifyListeners();
+  }
+
+  /// Muat agregat POS untuk mode booking_pos. Dipisah agar kegagalannya (mis.
+  /// staff tanpa izin laporan) tak menggagalkan seluruh dashboard.
+  Future<void> _loadPos() async {
+    if (!_bookingMode || !_kasirActive) return;
+    final pos = posRepo;
+    final reports = reportsRepo;
+    if (pos != null) {
+      try {
+        // Semua order terbuka dianggap perlu ditindak (bon berjalan / belum
+        // bayar / menunggu verifikasi) — konsisten dengan dashboard kasir.
+        posActionOrders = await pos.listOpenOrders();
+      } catch (_) {
+        // Biarkan daftar lama; jangan kosongkan agar badge tak berkedip.
+      }
+    }
+    // Omzet POS = total laporan (booking + POS) − omzet booking. Endpoint laporan
+    // butuh izin reports.read; bila 403/gagal, posOmzet tetap 0 → hero jatuh ke
+    // omzet booking (perilaku lama) alih-alih menampilkan angka salah.
+    if (reports != null) {
+      try {
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final bundle = await reports.bundle(from: today, to: today);
+        final combined = bundle.omzet;
+        posOmzet = combined > omzet ? combined - omzet : 0;
+      } catch (_) {
+        posOmzet = 0;
+      }
+    }
   }
 
   @override

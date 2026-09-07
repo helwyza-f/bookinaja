@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -9,17 +8,7 @@ import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
-
-/// Formatter ribuan untuk field uang: 53000 → 53.000 saat mengetik.
-class _ThousandsInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return const TextEditingValue(text: '');
-    final formatted = rupiah(int.tryParse(digits) ?? 0);
-    return TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length));
-  }
-}
+import '../utils/money_input.dart';
 
 /// Hasil dari [PosPaymentSheet] saat pembayaran berhasil.
 class PosPaymentOutcome {
@@ -84,10 +73,16 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     return list;
   }
 
-  int get _cashReceived => int.tryParse(_cashCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  int get _cashReceived => parseThousands(_cashCtrl.text);
   int get _change => (_cashReceived - widget.total);
 
-  bool get _canConfirm => _method != null;
+  /// Boleh konfirmasi bila metode terpilih dan — khusus tunai bayar-tutup —
+  /// uang yang diketik tidak kurang dari tagihan (kosong = tak dilacak, boleh).
+  bool get _canConfirm {
+    if (_method == null) return false;
+    if (_method!.isCash && !_keepOpen && _cashReceived > 0 && _change < 0) return false;
+    return true;
+  }
 
   Future<void> _confirm() async {
     final ctrl = context.read<PosController>();
@@ -174,7 +169,10 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
               const Text('METODE PEMBAYARAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3, letterSpacing: 0.4)),
               const SizedBox(height: 10),
               for (final method in _methods) _methodTile(method, method.code == m?.code),
-              if (m != null && m.isCash) ...[const SizedBox(height: 16), ..._cashFields()],
+              // Field tunai (uang diterima + kembalian) hanya relevan saat
+              // bayar-tutup. Prabayar (bon tetap terbuka) mengabaikan nilai ini,
+              // jadi disembunyikan agar tak menyesatkan.
+              if (m != null && m.isCash && !_keepOpen) ...[const SizedBox(height: 16), ..._cashFields()],
               if (m != null && m.isManual) ...[const SizedBox(height: 16), ..._manualFields()],
               const SizedBox(height: 12),
               Container(
@@ -322,7 +320,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       TextField(
         controller: _cashCtrl,
         keyboardType: TextInputType.number,
-        inputFormatters: [_ThousandsInputFormatter()],
+        inputFormatters: const [ThousandsInputFormatter()],
         onChanged: (_) => setState(() {}),
         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink),
         decoration: InputDecoration(

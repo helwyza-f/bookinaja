@@ -8,14 +8,52 @@ import 'kasir_order_detail.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
 
-class KasirHistoryScreen extends StatefulWidget {
+/// Layar riwayat kasir standalone (dibuka dari mana pun yang butuh header
+/// sendiri). Isi daftarnya = [KasirHistoryList], yang juga dipakai sebagai tab
+/// "Riwayat" di hub Pesanan agar tak ada dua implementasi daftar riwayat.
+class KasirHistoryScreen extends StatelessWidget {
   const KasirHistoryScreen({super.key});
 
   @override
-  State<KasirHistoryScreen> createState() => _KasirHistoryScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: BK.bg,
+      appBar: AppBar(
+        centerTitle: false,
+        backgroundColor: BK.bg,
+        elevation: 0,
+        titleSpacing: 16,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Text(
+              'Riwayat Kasir',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Transaksi final yang sudah lewat',
+              style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
+      body: const KasirHistoryList(),
+    );
+  }
 }
 
-class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
+/// Daftar riwayat transaksi kasir (tanpa Scaffold) — bisa disematkan sebagai tab
+/// atau di dalam layar lain.
+class KasirHistoryList extends StatefulWidget {
+  const KasirHistoryList({super.key});
+
+  @override
+  State<KasirHistoryList> createState() => _KasirHistoryListState();
+}
+
+class _KasirHistoryListState extends State<KasirHistoryList> {
   late Future<List<PosOrder>> _future;
 
   @override
@@ -47,30 +85,7 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: BK.bg,
-      appBar: AppBar(
-        centerTitle: false,
-        backgroundColor: BK.bg,
-        elevation: 0,
-        titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Text(
-              'Riwayat Kasir',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink),
-            ),
-            SizedBox(height: 2),
-            Text(
-              'Transaksi final yang sudah lewat',
-              style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500),
-            ),
-          ],
-        ),
-      ),
-      body: FutureBuilder<List<PosOrder>>(
+    return FutureBuilder<List<PosOrder>>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
@@ -213,8 +228,7 @@ class _KasirHistoryScreenState extends State<KasirHistoryScreen> {
             ),
           );
         },
-      ),
-    );
+      );
   }
 
   Widget _badge(String label, Color color) {
