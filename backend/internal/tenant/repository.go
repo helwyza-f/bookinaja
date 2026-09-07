@@ -2630,6 +2630,16 @@ func (r *Repository) UpdateStaffRole(ctx context.Context, role StaffRole) (*Staf
 	return &role, nil
 }
 
+// CountStaffByRole menghitung staff aktif yang masih memakai peran ini — dipakai
+// untuk memblokir penghapusan peran yang akan meng-orphan izin staff.
+func (r *Repository) CountStaffByRole(ctx context.Context, tenantID, roleID uuid.UUID) (int, error) {
+	var n int
+	err := r.db.GetContext(ctx, &n,
+		`SELECT COUNT(*) FROM users WHERE tenant_id = $1 AND role_id = $2 AND role = 'staff'`,
+		tenantID, roleID)
+	return n, err
+}
+
 func (r *Repository) DeleteStaffRole(ctx context.Context, tenantID, roleID uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx, `DELETE FROM staff_roles WHERE tenant_id = $1 AND id = $2 AND is_default = false`, tenantID, roleID)
 	if err == nil {

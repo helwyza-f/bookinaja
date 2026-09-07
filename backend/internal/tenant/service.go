@@ -3926,6 +3926,16 @@ func (s *Service) UpdateStaffRole(ctx context.Context, tenantID, roleID uuid.UUI
 }
 
 func (s *Service) DeleteStaffRole(ctx context.Context, tenantID, roleID uuid.UUID) error {
+	// Cegah peran dihapus selagi masih dipakai staff — kalau tidak, role_id staff
+	// menggantung → izin menjadi kosong (LEFT JOIN staff_roles NULL) → beranda
+	// staff error. Owner harus memindahkan staff ke peran lain lebih dulu.
+	n, err := s.repo.CountStaffByRole(ctx, tenantID, roleID)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return fmt.Errorf("peran masih dipakai %d staff — pindahkan staff ke peran lain dulu", n)
+	}
 	return s.repo.DeleteStaffRole(ctx, tenantID, roleID)
 }
 
