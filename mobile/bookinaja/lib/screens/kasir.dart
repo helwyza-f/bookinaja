@@ -817,14 +817,30 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
     Navigator.of(context).pop();
   }
 
+  bool _newOpen = false; // form pelanggan baru (sekunder) terbuka?
+
+  InputDecoration _dec(String hint, IconData icon) => InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: BK.ink3, fontSize: 13.5),
+        isDense: true,
+        filled: true,
+        fillColor: BK.card2,
+        prefixIcon: Icon(icon, size: 18, color: BK.ink3),
+        contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent, width: 1.4)),
+      );
+
   @override
   Widget build(BuildContext context) {
     final q = _q.trim().toLowerCase();
     final items = (_all ?? [])
         .where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q))
         .toList();
+    final phoneOk = _phoneCtrl.text.trim().isNotEmpty;
     return DraggableScrollableSheet(
-      initialChildSize: 0.75,
+      initialChildSize: 0.7,
       minChildSize: 0.4,
       maxChildSize: 0.95,
       expand: false,
@@ -838,66 +854,22 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
           const SizedBox(height: 10),
           Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
           const Padding(
-            padding: EdgeInsets.fromLTRB(18, 14, 18, 4),
+            padding: EdgeInsets.fromLTRB(18, 12, 18, 2),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('Pelanggan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Pelanggan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BK.ink)),
+                SizedBox(height: 1),
+                Text('Lampirkan ke pesanan — opsional', style: TextStyle(fontSize: 12, color: BK.ink3)),
+              ]),
             ),
           ),
-          // Form pelanggan baru.
+          // Aksi utama: cari & pilih pelanggan tersimpan.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-            child: Column(children: [
-              Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _nameCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      hintText: 'Nama (opsional)',
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.badge_outlined, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(
-                      hintText: 'No. HP',
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.phone_outlined, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
-                  onPressed: _useNew,
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Gunakan pelanggan ini'),
-                ),
-              ),
-            ]),
-          ),
-          const Divider(height: 18, color: BK.line),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
               onChanged: (v) => setState(() => _q = v),
-              decoration: InputDecoration(
-                hintText: 'Cari pelanggan tersimpan',
-                isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+              decoration: _dec('Cari nama atau No. HP', Icons.search_rounded),
             ),
           ),
           Expanded(
@@ -906,16 +878,18 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                 : _all == null
                     ? const Center(child: CircularProgressIndicator(color: BK.accent))
                     : items.isEmpty
-                        ? const Center(child: Text('Tak ada pelanggan cocok.', style: TextStyle(color: BK.ink3)))
+                        ? Center(
+                            child: Text(q.isEmpty ? 'Belum ada pelanggan tersimpan.' : 'Tak ada pelanggan cocok.',
+                                style: const TextStyle(color: BK.ink3, fontSize: 13)))
                         : ListView.separated(
                             controller: scroll,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                             itemCount: items.length,
                             separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
                             itemBuilder: (_, i) {
                               final c = items[i];
                               return ListTile(
-                                contentPadding: EdgeInsets.zero,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                                 leading: CircleAvatar(
                                   backgroundColor: BK.accentSoft,
                                   child: Text(
@@ -931,6 +905,69 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                               );
                             },
                           ),
+          ),
+          // Aksi sekunder: tambah pelanggan baru (tersembunyi sampai diketuk agar
+          // daftar tersimpan tetap jadi fokus utama).
+          const Divider(height: 1, color: BK.line),
+          SafeArea(
+            top: false,
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              child: _newOpen
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Row(children: [
+                          const Expanded(
+                            child: Text('Pelanggan baru',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                          ),
+                          GestureDetector(
+                            onTap: () => setState(() => _newOpen = false),
+                            child: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                          ),
+                        ]),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _nameCtrl,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: _dec('Nama (opsional)', Icons.badge_outlined),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          onChanged: (_) => setState(() {}),
+                          decoration: _dec('No. HP (wajib)', Icons.phone_outlined),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(46)),
+                            onPressed: phoneOk ? _useNew : null,
+                            icon: const Icon(Icons.check_rounded, size: 18),
+                            label: const Text('Gunakan pelanggan ini', style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                      ]),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: BK.accent,
+                          side: const BorderSide(color: BK.line),
+                          minimumSize: const Size.fromHeight(46),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () => setState(() => _newOpen = true),
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                        label: const Text('Pelanggan baru', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+            ),
           ),
         ]),
       ),

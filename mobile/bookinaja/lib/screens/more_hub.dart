@@ -35,7 +35,9 @@ class MoreHubScreen extends StatelessWidget {
 
     // KELOLA — data harian, gated per mode + izin peran.
     final kelola = <Widget>[
-      if (auth.bookingEnabled && auth.can(Perm.customersRead))
+      // Customer relevan di semua mode: kasir pun mengumpulkan pelanggan
+      // (opsional saat order + sync CRM). Gating cukup lewat izin, bukan mode.
+      if (auth.can(Perm.customersRead))
         _tile(context, Icons.people_outline, 'Customer', 'Profil & histori pelanggan',
             () => go(const CustomersScreen())),
       if (auth.bookingEnabled && auth.can(Perm.resourcesRead))

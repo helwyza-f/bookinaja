@@ -18,6 +18,14 @@ class CustomersRepository {
     return list.whereType<Map>().map((e) => Customer.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
+  /// Detail lengkap satu pelanggan (poin, member sejak, last visit, sumber).
+  /// GET /customers/:id. Dipakai untuk memperkaya objek ringkas dari list.
+  Future<Customer> detail(String id) async {
+    final res = await _api.get('/customers/$id');
+    final m = (res is Map && res['data'] is Map) ? res['data'] as Map : (res is Map ? res : const {});
+    return Customer.fromJson(Map<String, dynamic>.from(m));
+  }
+
   /// Riwayat transaksi customer. GET /customers/:id/history → {items:[...]}.
   Future<List<CustomerHistoryItem>> history(String id) async {
     if (AppConfig.useDemoData) {
