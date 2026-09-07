@@ -99,6 +99,10 @@ services:
     ports:
       - "3001:3000"
     env_file: ./frontend/.env
+    # Next standalone bind ke $HOSTNAME (Docker set ke container-id -> IP eth0),
+    # bikin healthcheck ke 127.0.0.1 gagal. Paksa bind 0.0.0.0.
+    environment:
+      HOSTNAME: "0.0.0.0"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 5s
@@ -122,6 +126,10 @@ services:
     ports:
       - "3002:3000"
     env_file: ./frontend/.env
+    # Next standalone bind ke $HOSTNAME (Docker set ke container-id -> IP eth0),
+    # bikin healthcheck ke 127.0.0.1 gagal. Paksa bind 0.0.0.0.
+    environment:
+      HOSTNAME: "0.0.0.0"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 5s
