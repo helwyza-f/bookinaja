@@ -421,7 +421,49 @@ func parseReportQuery(c *gin.Context) ReportQuery {
 		Method:   c.Query("method"),
 		Source:   c.Query("source"),
 		Search:   c.Query("search"),
+		PrevFrom: c.Query("prev_from"),
+		PrevTo:   c.Query("prev_to"),
+		Bucket:   c.Query("bucket"),
 	}
+}
+
+func (h *Handler) GetTenantRevenueTimeseries(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.RevenueTimeseries(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) GetTenantPaymentBreakdown(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.PaymentBreakdown(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) GetTenantProductMix(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ProductMix(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }
 
 func parsePagination(c *gin.Context, defaultPage, defaultPageSize int) (int, int) {

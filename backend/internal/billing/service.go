@@ -476,6 +476,18 @@ func (s *Service) ListTenantLedgerEntries(ctx context.Context, tenantID uuid.UUI
 	return s.repo.ListTenantLedgerEntries(ctx, tenantID, q)
 }
 
+func (s *Service) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	return s.repo.RevenueTimeseries(ctx, tenantID, q)
+}
+
+func (s *Service) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	return s.repo.PaymentBreakdown(ctx, tenantID, q)
+}
+
+func (s *Service) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	return s.repo.ProductMix(ctx, tenantID, q)
+}
+
 func (s *Service) ListTenantMidtransNotifications(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantMidtransNotificationReportRes, error) {
 	return s.repo.ListTenantMidtransNotifications(ctx, tenantID, q)
 }

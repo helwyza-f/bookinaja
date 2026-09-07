@@ -6,7 +6,7 @@ import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../utils/money_input.dart';
-import 'daily_report_screen.dart';
+import 'reports_screen.dart';
 
 /// Sheet operasi kas untuk Kasir: buka laci, buka/tutup shift, kas masuk/keluar.
 /// Hanya dipanggil bila fitur cash drawer/sesi kas aktif.
@@ -93,11 +93,14 @@ class _CashSheet extends StatelessWidget {
           const SizedBox(height: 8),
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const DailyReportScreen()),
-            ),
-            icon: const Icon(Icons.receipt_long_outlined, size: 18),
-            label: const Text('Lihat laporan harian'),
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ReportsScreen()),
+              );
+            },
+            icon: const Icon(Icons.insights_outlined, size: 18),
+            label: const Text('Lihat laporan'),
           ),
         ]),
       ),

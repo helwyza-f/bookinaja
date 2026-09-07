@@ -232,7 +232,7 @@ class DashboardController extends ChangeNotifier {
       try {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
-        final bundle = await reports.bundle(from: today, to: today);
+        final (bundle, _) = await reports.overview(from: today, to: today);
         final combined = bundle.omzet;
         posOmzet = combined > omzet ? combined - omzet : 0;
       } catch (_) {

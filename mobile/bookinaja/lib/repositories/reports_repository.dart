@@ -1,7 +1,8 @@
 import '../api/api_client.dart';
 import '../models/report.dart';
 
-/// Laporan tenant (owner). Endpoint: /reports/{revenue,expenses}.
+/// Laporan tenant (owner). Endpoint: /reports/{revenue,expenses,customers,
+/// timeseries,payment-breakdown,product-mix}.
 /// Periode via query ?from=YYYY-MM-DD&to=YYYY-MM-DD (to inklusif per hari).
 class ReportsRepository {
   ReportsRepository(this._api);
@@ -10,23 +11,110 @@ class ReportsRepository {
   String _fmt(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  /// Ambil laporan gabungan (pendapatan + biaya) untuk satu periode.
-  Future<ReportBundle> bundle({required DateTime from, required DateTime to}) async {
-    final range = 'from=${_fmt(from)}&to=${_fmt(to)}&page_size=100';
-    final revenue = await _api.get('/reports/revenue?$range');
-    final expenses = await _api.get('/reports/expenses?$range');
+  String _range(DateTime from, DateTime to) => 'from=${_fmt(from)}&to=${_fmt(to)}';
+
+  /// Ambil laporan gabungan (ringkasan + halaman transaksi pertama + biaya).
+  /// Bila [prevFrom]/[prevTo] diisi, revenue menyertakan prev_summary → Δ% tanpa
+  /// request kedua. Mengembalikan (current, prev?).
+  Future<(ReportBundle, ReportBundle?)> overview({
+    required DateTime from,
+    required DateTime to,
+    DateTime? prevFrom,
+    DateTime? prevTo,
+    int pageSize = 50,
+  }) async {
+    final prevQ = (prevFrom != null && prevTo != null)
+        ? '&prev_from=${_fmt(prevFrom)}&prev_to=${_fmt(prevTo)}'
+        : '';
+    final q = '${_range(from, to)}&page=1&page_size=$pageSize';
+    final revenue = await _api.get('/reports/revenue?$q$prevQ');
+    final expenses = await _api.get('/reports/expenses?$q');
 
     final revSummary = revenue is Map ? revenue['summary'] : null;
     final expSummary = expenses is Map ? expenses['summary'] : null;
 
-    return ReportBundle(
-      omzet: ReportBundle.summaryInt(revSummary, 'total'),
-      diterima: ReportBundle.summaryInt(revSummary, 'paid'),
-      piutang: ReportBundle.summaryInt(revSummary, 'outstanding'),
-      transaksi: ReportBundle.summaryInt(revSummary, 'entries'),
-      biaya: ReportBundle.summaryInt(expSummary, 'total'),
+    final base = ReportBundle.fromSummary(revSummary, expSummary: expSummary);
+    final current = ReportBundle(
+      omzet: base.omzet,
+      diterima: base.diterima,
+      piutang: base.piutang,
+      transaksi: base.transaksi,
+      biaya: base.biaya,
+      bookingRevenue: base.bookingRevenue,
+      posRevenue: base.posRevenue,
+      customersCount: base.customersCount,
+      avgOrderValue: base.avgOrderValue,
       transactions: ReportBundle.parseTxns(revenue),
       expenses: ReportBundle.parseExpenses(expenses),
     );
+
+    ReportBundle? prev;
+    if (revSummary is Map && revSummary['prev_summary'] != null) {
+      prev = ReportBundle.fromSummary(revSummary['prev_summary']);
+    }
+    return (current, prev);
+  }
+
+  /// Satu halaman transaksi (revenue rows). [status]/[type] opsional untuk filter.
+  Future<TxnPage> transactions({
+    required DateTime from,
+    required DateTime to,
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+    String? type,
+  }) async {
+    final sb = StringBuffer('${_range(from, to)}&page=$page&page_size=$pageSize');
+    if (status != null && status.isNotEmpty) sb.write('&status=$status');
+    if (type != null && type.isNotEmpty) sb.write('&source=$type');
+    final res = await _api.get('/reports/revenue?${sb.toString()}');
+    final rows = ReportBundle.parseTxns(res);
+    final total = res is Map ? ReportBundle.summaryInt(res, 'total') : rows.length;
+    return TxnPage(rows: rows, total: total, page: page);
+  }
+
+  /// Top pelanggan (agregat lifetime, terurut belanja desc di server).
+  Future<List<CustomerRow>> customers({
+    required DateTime from,
+    required DateTime to,
+    int pageSize = 50,
+  }) async {
+    final q = '${_range(from, to)}&page=1&page_size=$pageSize';
+    final res = await _api.get('/reports/customers?$q');
+    return ReportBundle.parseCustomers(res);
+  }
+
+  /// Insight penjualan (Fase 2): deret waktu harian + penerimaan per metode +
+  /// produk terjual — dari endpoint asli (akurat, tanpa agregasi cash per hari).
+  Future<SalesData> salesInsight({required DateTime from, required DateTime to}) async {
+    final r = _range(from, to);
+    final results = await Future.wait([
+      _api.get('/reports/timeseries?$r&bucket=day'),
+      _api.get('/reports/payment-breakdown?$r'),
+      _api.get('/reports/product-mix?$r'),
+    ]);
+    return SalesData(
+      series: SalesData.parseSeries(results[0]),
+      methods: SalesData.parseMethods(results[1]),
+      products: SalesData.parseProducts(results[2]),
+    );
+  }
+
+  /// Tarik SEMUA halaman transaksi (untuk export CSV lengkap).
+  Future<List<TxnRow>> allTransactions({
+    required DateTime from,
+    required DateTime to,
+    int pageSize = 200,
+    int maxPages = 100,
+  }) async {
+    final all = <TxnRow>[];
+    var page = 1;
+    while (page <= maxPages) {
+      final res = await transactions(from: from, to: to, page: page, pageSize: pageSize);
+      all.addAll(res.rows);
+      if (res.rows.isEmpty || all.length >= res.total) break;
+      page++;
+    }
+    return all;
   }
 }

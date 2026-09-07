@@ -417,6 +417,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/customers", cfg.BillingHandler.ListTenantCustomerReport)
 				reports.GET("/ledger", cfg.BillingHandler.ListTenantLedgerEntries)
 				reports.GET("/midtrans-notifications", cfg.BillingHandler.ListTenantMidtransNotifications)
+				reports.GET("/timeseries", cfg.BillingHandler.GetTenantRevenueTimeseries)
+				reports.GET("/payment-breakdown", cfg.BillingHandler.GetTenantPaymentBreakdown)
+				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

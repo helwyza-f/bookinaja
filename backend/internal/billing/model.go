@@ -223,4 +223,16 @@ type ReportQuery struct {
 	Method   string
 	Source   string
 	Search   string
+	// PrevFrom/PrevTo (opsional) — bila diisi, summary revenue menyertakan
+	// prev_summary (ringkasan periode sebelumnya) untuk Δ% tanpa request kedua.
+	PrevFrom string
+	PrevTo   string
+	// Bucket granularitas timeseries (day; default day).
+	Bucket string
+}
+
+// TenantSeriesRes — hasil endpoint agregat tanpa pagination (timeseries,
+// product-mix, payment-breakdown). Items berisi seluruh baris.
+type TenantSeriesRes struct {
+	Items []map[string]any `json:"items"`
 }

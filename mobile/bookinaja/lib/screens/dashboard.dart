@@ -1137,7 +1137,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
       _openOrders = _loadOpenOrders();
       // ReportsController auto-load "hari ini" saat dibuat, jadi hanya perlu
       // refresh eksplisit saat benar-benar berpindah workspace.
-      if (isSwitch) context.read<ReportsController>().refresh(ReportPeriod.today);
+      if (isSwitch) context.read<ReportsController>().refresh();
     }
     // Setelan/sesi kas (opt-in) — supaya dashboard bisa mengingatkan bila fitur
     // sesi kas aktif tapi belum ada shift dibuka hari ini. bindTenant membuang
@@ -1165,7 +1165,8 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
-    return repo.bundle(from: yesterday, to: yesterday);
+    final (bundle, _) = await repo.overview(from: yesterday, to: yesterday);
+    return bundle;
   }
 
   Future<List<PosOrder>> _loadOpenOrders() => context.read<PosController>().fetchOpenOrders();
@@ -1175,7 +1176,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     final reports = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
     final cash = context.watch<CashController>();
-    final state = reports.stateFor(ReportPeriod.today);
+    final state = reports.overview;
     // Fitur sesi kas aktif tapi belum ada shift dibuka → ingatkan di dashboard.
     // Tanpa float awal, kas fisik mustahil direkonsiliasi di tutup buku.
     final needsShift = cash.sessionEnabled && cash.session == null;
@@ -1215,7 +1216,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
         SizedBox(height: 9),
         _ListSkeleton(),
       ]),
-      error: (e) => _ErrorCard(onRetry: () => reports.refresh(ReportPeriod.today)),
+      error: (e) => _ErrorCard(onRetry: () => reports.refresh()),
       data: (b) {
         final txns = b.transactions
             .where((t) {
@@ -1265,7 +1266,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
           child: RefreshIndicator(
             color: BK.accent,
             onRefresh: () async {
-              await reports.refresh(ReportPeriod.today);
+              await reports.refresh();
               if (mounted) setState(() { _openOrders = _loadOpenOrders(); });
             },
             child: ListView(

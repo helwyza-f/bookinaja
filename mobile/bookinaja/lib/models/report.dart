@@ -1,4 +1,4 @@
-// Model laporan tenant. Endpoint: /admin/reports/{revenue,expenses}.
+// Model laporan tenant. Endpoint: /reports/{revenue,expenses,transactions,customers}.
 // Backend mengembalikan {items:[...], total, summary:{...}} dengan nilai
 // numerik sering berupa string (numeric Postgres) — parsing di sini defensif.
 
@@ -60,6 +60,162 @@ class TxnRow {
         outstanding: _money(j['sisa']),
         date: _date(j['tanggal']),
       );
+
+  bool get isPos => type == 'pos';
+
+  /// Kanal penjualan (Fase 1: hanya Booking vs Kasir; self-order menyusul Fase 2).
+  String get channel => isPos ? 'Kasir' : 'Booking';
+}
+
+/// Satu baris pelanggan dari /reports/customers (agregat lifetime per tenant).
+class CustomerRow {
+  final String id;
+  final String name;
+  final String phone;
+  final String tier;
+  final int visits;
+  final int spent;
+  final DateTime? lastVisit;
+
+  const CustomerRow({
+    this.id = '',
+    this.name = '',
+    this.phone = '',
+    this.tier = '',
+    this.visits = 0,
+    this.spent = 0,
+    this.lastVisit,
+  });
+
+  factory CustomerRow.fromJson(Map<String, dynamic> j) => CustomerRow(
+        id: '${j['ref'] ?? j['id'] ?? ''}',
+        name: '${j['nama'] ?? j['name'] ?? ''}',
+        phone: '${j['phone'] ?? ''}',
+        tier: '${j['tier'] ?? ''}',
+        visits: _money(j['kunjungan'] ?? j['total_visits']),
+        spent: _money(j['belanja'] ?? j['total_spent']),
+        lastVisit: _date(j['terakhir'] ?? j['last_visit']),
+      );
+}
+
+/// Satu halaman transaksi: baris akumulatif + total keseluruhan (untuk "N dari total").
+class TxnPage {
+  final List<TxnRow> rows;
+  final int total; // COUNT hasil filter di server
+  final int page; // halaman terakhir yang termuat (1-based)
+  const TxnPage({this.rows = const [], this.total = 0, this.page = 1});
+
+  bool get hasMore => rows.length < total;
+
+  TxnPage merge(List<TxnRow> more, int total, int page) =>
+      TxnPage(rows: [...rows, ...more], total: total, page: page);
+}
+
+/// Satu titik deret waktu harian (dari /reports/timeseries).
+class TimePoint {
+  final DateTime day;
+  final int revenue;
+  final int received;
+  final int txn;
+  const TimePoint({required this.day, this.revenue = 0, this.received = 0, this.txn = 0});
+
+  factory TimePoint.fromJson(Map<String, dynamic> j) => TimePoint(
+        day: _date(j['day']) ?? DateTime(1970),
+        revenue: _money(j['revenue']),
+        received: _money(j['received']),
+        txn: _money(j['txn']),
+      );
+}
+
+/// Data section Penjualan (Fase 2): deret waktu + penerimaan per metode +
+/// produk terjual + omzet per kanal. Semua dari endpoint asli (bukan agregasi cash).
+class SalesData {
+  final List<TimePoint> series;
+  final List<MethodLine> methods; // /reports/payment-breakdown
+  final List<ProductLine> products; // /reports/product-mix
+  final int bookingRevenue;
+  final int posRevenue;
+
+  const SalesData({
+    this.series = const [],
+    this.methods = const [],
+    this.products = const [],
+    this.bookingRevenue = 0,
+    this.posRevenue = 0,
+  });
+
+  int get channelTotal => bookingRevenue + posRevenue;
+  int get totalReceived => methods.fold(0, (s, m) => s + m.amount);
+  int get totalItems => products.fold(0, (s, p) => s + p.qty);
+  int get maxDayRevenue => series.fold(0, (m, p) => p.revenue > m ? p.revenue : m);
+
+  static List<TimePoint> parseSeries(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items
+        .whereType<Map>()
+        .map((e) => TimePoint.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  static List<MethodLine> parseMethods(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) {
+      final j = Map<String, dynamic>.from(e);
+      final code = '${j['method'] ?? j['method_code'] ?? ''}';
+      return MethodLine(code: code, label: _methodLabel(code), amount: _money(j['amount']), count: _money(j['count']));
+    }).toList();
+  }
+
+  static List<ProductLine> parseProducts(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) {
+      final j = Map<String, dynamic>.from(e);
+      return ProductLine(
+        name: '${j['name'] ?? ''}',
+        qty: _money(j['qty']),
+        revenue: _money(j['revenue']),
+        category: '${j['category'] ?? ''}',
+      );
+    }).toList();
+  }
+}
+
+/// Label ramah untuk kode metode bayar mentah.
+String _methodLabel(String code) {
+  switch (code.toLowerCase()) {
+    case 'cash':
+    case 'tunai':
+      return 'Tunai';
+    case 'transfer':
+    case 'bank_transfer':
+      return 'Transfer';
+    case 'qris':
+      return 'QRIS';
+    case 'ewallet':
+    case 'e-wallet':
+      return 'E-wallet';
+    case '':
+    case 'lainnya':
+      return 'Lainnya';
+    default:
+      return code[0].toUpperCase() + code.substring(1);
+  }
+}
+
+class MethodLine {
+  final String code;
+  final String label;
+  final int amount;
+  final int count;
+  const MethodLine({this.code = '', this.label = '', this.amount = 0, this.count = 0});
+}
+
+class ProductLine {
+  final String name;
+  final int qty;
+  final int revenue;
+  final String category;
+  const ProductLine({this.name = '', this.qty = 0, this.revenue = 0, this.category = ''});
 }
 
 /// Satu baris biaya operasional.
@@ -97,6 +253,10 @@ class ReportBundle {
   final int piutang; // sisa tagihan
   final int transaksi; // jumlah transaksi
   final int biaya; // total biaya operasional
+  final int bookingRevenue; // by_channel (Fase 2)
+  final int posRevenue; // by_channel (Fase 2)
+  final int customersCount; // pelanggan unik (Fase 2)
+  final int avgOrderValue; // AOV dari server (Fase 2); 0 bila tak ada
   final List<TxnRow> transactions;
   final List<ExpenseRow> expenses;
 
@@ -106,6 +266,10 @@ class ReportBundle {
     this.piutang = 0,
     this.transaksi = 0,
     this.biaya = 0,
+    this.bookingRevenue = 0,
+    this.posRevenue = 0,
+    this.customersCount = 0,
+    this.avgOrderValue = 0,
     this.transactions = const [],
     this.expenses = const [],
   });
@@ -113,9 +277,43 @@ class ReportBundle {
   /// Laba kotor = pendapatan diterima − biaya operasional.
   int get laba => diterima - biaya;
 
+  /// Nilai rata-rata transaksi (AOV). Pakai nilai server bila ada; else hitung
+  /// lokal. Null bila tak ada transaksi (guard bagi-nol).
+  int? get aov => avgOrderValue > 0
+      ? avgOrderValue
+      : (transaksi > 0 ? (omzet / transaksi).round() : null);
+
+  /// Bangun bundle-ringkasan (KPI only) dari objek `summary` respons revenue.
+  static ReportBundle fromSummary(dynamic revSummary, {dynamic expSummary}) => ReportBundle(
+        omzet: summaryInt(revSummary, 'total'),
+        diterima: summaryInt(revSummary, 'paid'),
+        piutang: summaryInt(revSummary, 'outstanding'),
+        transaksi: summaryInt(revSummary, 'entries'),
+        biaya: summaryInt(expSummary, 'total'),
+        bookingRevenue: summaryInt(revSummary, 'booking_total'),
+        posRevenue: summaryInt(revSummary, 'pos_total'),
+        customersCount: summaryInt(revSummary, 'customers_count'),
+        avgOrderValue: summaryInt(revSummary, 'avg_order_value'),
+      );
+
   static int summaryInt(dynamic summary, String key) {
     if (summary is Map && summary[key] != null) return _money(summary[key]);
     return 0;
+  }
+
+  static List<CustomerRow> parseCustomers(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items
+        .whereType<Map>()
+        .map((e) => CustomerRow.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// Delta persen antara nilai [current] dan [previous]. Null bila basis 0
+  /// (tampilkan "—", jangan NaN/-100%).
+  static double? deltaPct(int current, int previous) {
+    if (previous == 0) return null;
+    return (current - previous) / previous * 100;
   }
 
   static List<TxnRow> parseTxns(dynamic res) {

@@ -671,6 +671,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				'booking'::text AS tipe,
 				b.id::text AS id,
 				b.id::text AS ref,
+				b.customer_id::text AS customer_id,
 				COALESCE(c.name, '-') AS customer,
 				COALESCE(res.name, '-') AS resource,
 				b.status AS status,
@@ -691,6 +692,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				'pos'::text AS tipe,
 				so.id::text AS id,
 				so.order_number AS ref,
+				so.customer_id::text AS customer_id,
 				COALESCE(c.name, '-') AS customer,
 				COALESCE(res.name, '-') AS resource,
 				so.status AS status,
@@ -717,23 +719,137 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 		SearchColumns: []string{"ref", "customer", "resource", "status", "status_bayar", "payment_method"},
 		StatusColumns: []string{"status", "status_bayar"},
 		MethodColumn:  "payment_method",
+		SourceColumn:  "tipe", // filter kanal: ?source=booking|pos
 	}, tenantID)
 
 	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY tanggal DESC", q.PageSize, offset)
 	if err != nil {
 		return TenantReportRowsRes{}, err
 	}
+	summary, err := r.revenueSummary(ctx, base, whereSQL, args)
+	if err != nil {
+		return TenantReportRowsRes{}, err
+	}
+	// prev_summary (opsional) — ringkasan periode sebelumnya untuk Δ% satu request.
+	if q.PrevFrom != "" && q.PrevTo != "" {
+		prevQ := ReportQuery{From: q.PrevFrom, To: q.PrevTo, Status: q.Status, Method: q.Method, Source: q.Source, Search: q.Search}
+		prevWhere, prevArgs := buildReportWhere(prevQ, reportFilterOptions{
+			DateColumn:    "tanggal",
+			SearchColumns: []string{"ref", "customer", "resource", "status", "status_bayar", "payment_method"},
+			StatusColumns: []string{"status", "status_bayar"},
+			MethodColumn:  "payment_method",
+			SourceColumn:  "tipe",
+		}, tenantID)
+		if prevSummary, perr := r.revenueSummary(ctx, base, prevWhere, prevArgs); perr == nil {
+			summary["prev_summary"] = prevSummary
+		}
+	}
+	res.Summary = normalizeReportRow(summary)
+	return res, nil
+}
+
+// revenueSummary menghitung ringkasan (total/paid/outstanding/entries) plus
+// by_channel (booking/pos), avg_order_value, dan customers_count untuk satu WHERE.
+func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, args []any) (map[string]any, error) {
 	summary := map[string]any{}
 	if err := r.db.QueryRowxContext(ctx, base+` SELECT
 			COALESCE(SUM(total), 0) AS total,
 			COALESCE(SUM(paid), 0) AS paid,
 			COALESCE(SUM(sisa), 0) AS outstanding,
-			COUNT(*) AS entries
+			COUNT(*) AS entries,
+			COALESCE(SUM(total) FILTER (WHERE tipe = 'booking'), 0) AS booking_total,
+			COALESCE(SUM(total) FILTER (WHERE tipe = 'pos'), 0) AS pos_total,
+			COALESCE(ROUND(SUM(total) / NULLIF(COUNT(*), 0)), 0) AS avg_order_value,
+			COUNT(DISTINCT customer_id) FILTER (WHERE customer_id IS NOT NULL) AS customers_count
 		FROM report`+whereSQL, args...).MapScan(summary); err != nil {
-		return TenantReportRowsRes{}, err
+		return nil, err
 	}
-	res.Summary = normalizeReportRow(summary)
-	return res, nil
+	return normalizeReportRow(summary), nil
+}
+
+// RevenueTimeseries — deret waktu harian: revenue/received/txn per hari (tanggal::date).
+func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	base := r.revenueReportBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		StatusColumns: []string{"status", "status_bayar"},
+		MethodColumn:  "payment_method",
+		SourceColumn:  "tipe",
+	}, tenantID)
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			tanggal::date AS day,
+			COALESCE(SUM(total), 0) AS revenue,
+			COALESCE(SUM(paid), 0) AS received,
+			COUNT(*) AS txn
+		FROM report`+whereSQL+` GROUP BY 1 ORDER BY 1`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// PaymentBreakdown — penerimaan per metode bayar (SUM paid + COUNT) dari revenue.
+func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	base := r.revenueReportBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		StatusColumns: []string{"status", "status_bayar"},
+		SourceColumn:  "tipe",
+	}, tenantID)
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			COALESCE(NULLIF(payment_method, ''), 'lainnya') AS method,
+			COALESCE(SUM(paid), 0) AS amount,
+			COUNT(*) AS count
+		FROM report`+whereSQL+` GROUP BY 1 HAVING COALESCE(SUM(paid),0) <> 0 ORDER BY amount DESC`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// ProductMix — produk terjual (POS): qty + omzet per item dalam rentang.
+func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	where := []string{"o.tenant_id = $1", "LOWER(COALESCE(o.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
+	args := []any{tenantID}
+	if q.From != "" {
+		args = append(args, q.From)
+		where = append(where, fmt.Sprintf("o.created_at >= $%d::date", len(args)))
+	}
+	if q.To != "" {
+		args = append(args, q.To)
+		where = append(where, fmt.Sprintf("o.created_at < ($%d::date + INTERVAL '1 day')", len(args)))
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT
+			i.item_name AS name,
+			COALESCE(NULLIF(i.item_type, ''), 'lainnya') AS category,
+			COALESCE(SUM(i.quantity), 0) AS qty,
+			COALESCE(SUM(i.subtotal), 0) AS revenue
+		FROM sales_order_items i
+		JOIN sales_orders o ON o.id = i.sales_order_id
+		WHERE `+strings.Join(where, " AND ")+`
+		GROUP BY i.item_name, category
+		ORDER BY qty DESC, name ASC
+		LIMIT 100`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
 }
 
 func (r *Repository) ListTenantExpenseReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {

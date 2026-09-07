@@ -5,67 +5,221 @@ import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../repositories/reports_repository.dart';
 import 'async_value.dart';
+import 'report_period.dart';
 
-/// Periode laporan yang bisa dipilih.
-enum ReportPeriod { today, week, month }
+/// Filter transaksi. Nilai `serverStatus`/`serverSource` dikirim apa adanya ke
+/// query backend (`status=`, `source=`); null = tanpa filter.
+class TxnFilter {
+  final String? status; // settled | partial | unpaid | null
+  final String? type; // booking | pos | null
+  const TxnFilter({this.status, this.type});
 
-extension ReportPeriodLabel on ReportPeriod {
-  String get label => switch (this) {
-    ReportPeriod.today => 'Hari ini',
-    ReportPeriod.week => '7 hari',
-    ReportPeriod.month => 'Bulan ini',
+  String get statusLabel => switch (status) {
+    'settled' => 'Lunas',
+    'partial' => 'DP',
+    'unpaid' => 'Belum bayar',
+    _ => 'Semua status',
   };
+
+  String get typeLabel => switch (type) {
+    'booking' => 'Booking',
+    'pos' => 'Kasir',
+    _ => 'Semua kanal',
+  };
+
+  bool get isActive => status != null || type != null;
+
+  TxnFilter copyWith({Object? status = _keep, Object? type = _keep}) => TxnFilter(
+    status: status == _keep ? this.status : status as String?,
+    type: type == _keep ? this.type : type as String?,
+  );
+
+  static const _keep = Object();
 }
 
-/// State layar Laporan — bundel pendapatan+biaya per periode. Tiap periode
-/// di-cache sendiri agar pindah tab tak perlu fetch ulang (tak ada kedip):
-/// kunjungan pertama memuat, berikutnya instan dari cache.
+/// State per satu rentang: ringkasan + Δ%, halaman transaksi (akumulatif),
+/// dan section lazy (pelanggan, agregasi harian). Tiap section dimuat sekali.
+class _RangeState {
+  AsyncValue<ReportBundle> overview = const AsyncValue.loading();
+  ReportBundle? prevSummary; // periode sebelumnya (untuk Δ%)
+
+  TxnFilter txnFilter = const TxnFilter();
+  AsyncValue<TxnPage> txns = const AsyncValue.loading();
+  bool loadingMore = false;
+
+  AsyncValue<List<CustomerRow>>? customers;
+  AsyncValue<SalesData>? sales;
+}
+
+/// Hub Laporan v2 — mengelola rentang aktif + cache per-rentang. Section dimuat
+/// malas (lazy) agar buka tab tak menarik semua data sekaligus.
 class ReportsController extends ChangeNotifier {
   ReportsController(this._repo) {
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
-    ensureLoaded(period);
+    ensureOverview();
   }
   final ReportsRepository _repo;
 
-  ReportPeriod period = ReportPeriod.today;
-  final Map<ReportPeriod, AsyncValue<ReportBundle>> _cache = {};
+  ReportRange range = ReportRange.of(ReportPeriod.today);
+  final Map<String, _RangeState> _cache = {};
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
-  /// State untuk satu periode (loading bila belum pernah dimuat).
-  AsyncValue<ReportBundle> stateFor(ReportPeriod p) =>
-      _cache[p] ?? const AsyncValue.loading();
+  static const int _pageSize = 50;
 
-  ({DateTime from, DateTime to}) _rangeFor(ReportPeriod p) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return switch (p) {
-      ReportPeriod.today => (from: today, to: today),
-      ReportPeriod.week => (
-        from: today.subtract(const Duration(days: 6)),
-        to: today,
-      ),
-      ReportPeriod.month => (from: DateTime(now.year, now.month, 1), to: today),
-    };
+  _RangeState _state(ReportRange r) => _cache.putIfAbsent(r.key, () => _RangeState());
+  _RangeState get _cur => _state(range);
+
+  // --- Getter untuk UI (rentang aktif) ---
+  AsyncValue<ReportBundle> get overview => _cur.overview;
+  ReportBundle? get prevSummary => _cur.prevSummary;
+  AsyncValue<TxnPage> get txns => _cur.txns;
+  bool get loadingMore => _cur.loadingMore;
+  TxnFilter get txnFilter => _cur.txnFilter;
+  AsyncValue<List<CustomerRow>> get customers => _cur.customers ?? const AsyncValue.loading();
+  AsyncValue<SalesData> get sales => _cur.sales ?? const AsyncValue.loading();
+
+  // --- Navigasi periode ---
+  void setPreset(ReportPeriod p) => _setRange(ReportRange.of(p));
+  void setCustom(DateTime from, DateTime to) => _setRange(ReportRange.custom(from, to));
+  void goPrev() => _setRange(range.prev);
+  void goNext() {
+    final n = range.next();
+    if (n != null) _setRange(n);
   }
 
-  void setPeriod(ReportPeriod p) {
-    if (p == period) return;
-    period = p;
-    ensureLoaded(p);
+  bool get canGoNext => range.next() != null;
+
+  void _setRange(ReportRange r) {
+    if (r.key == range.key) return;
+    range = r;
+    notifyListeners();
+    ensureOverview();
+  }
+
+  // --- Overview (ringkasan + Δ% + halaman transaksi pertama + biaya) ---
+  Future<void> ensureOverview() async {
+    final st = _cur;
+    if (st.overview.hasData) return;
+    await _fetchOverview(range);
+  }
+
+  Future<void> refresh() => _fetchOverview(range, keepWhileLoading: true);
+
+  Future<void> _fetchOverview(ReportRange r, {bool keepWhileLoading = false}) async {
+    final st = _state(r);
+    if (!keepWhileLoading || !st.overview.hasData) {
+      st.overview = const AsyncValue.loading();
+      st.txns = const AsyncValue.loading();
+    }
+    notifyListeners();
+    try {
+      final prev = r.previousPeriod;
+      final (bundle, prevSummary) = await _repo.overview(
+        from: r.from,
+        to: r.to,
+        prevFrom: prev.from,
+        prevTo: prev.to,
+        pageSize: _pageSize,
+      );
+      st.overview = AsyncValue.data(bundle);
+      st.prevSummary = prevSummary;
+      st.txns = AsyncValue.data(
+        TxnPage(rows: bundle.transactions, total: bundle.transaksi, page: 1),
+      );
+    } catch (e) {
+      st.overview = AsyncValue.error(e);
+      st.txns = AsyncValue.error(e);
+    }
     notifyListeners();
   }
 
-  /// Muat sekali bila belum ada data ter-cache untuk [p].
-  Future<void> ensureLoaded(ReportPeriod p) async {
-    if (_cache[p]?.hasData == true) return;
-    await _fetch(p);
+  // --- Transaksi: filter + load-more ---
+  Future<void> setTxnFilter(TxnFilter f) async {
+    final st = _cur;
+    st.txnFilter = f;
+    st.txns = const AsyncValue.loading();
+    notifyListeners();
+    await _fetchTxnPage(range, 1, replace: true);
   }
 
-  /// Pull-to-refresh satu periode — tak menjatuhkan ke skeleton bila sudah ada
-  /// data (hindari kedip), data lama dipertahankan sampai yang baru datang.
-  Future<void> refresh(ReportPeriod p) => _fetch(p, keepWhileLoading: true);
+  Future<void> loadMoreTxns() async {
+    final st = _cur;
+    final cur = st.txns.data;
+    if (cur == null || st.loadingMore || !cur.hasMore) return;
+    st.loadingMore = true;
+    notifyListeners();
+    await _fetchTxnPage(range, cur.page + 1, replace: false);
+    st.loadingMore = false;
+    notifyListeners();
+  }
 
+  Future<void> _fetchTxnPage(ReportRange r, int page, {required bool replace}) async {
+    final st = _state(r);
+    final f = st.txnFilter;
+    try {
+      final res = await _repo.transactions(
+        from: r.from,
+        to: r.to,
+        page: page,
+        pageSize: _pageSize,
+        status: f.status,
+        type: f.type,
+      );
+      if (replace) {
+        st.txns = AsyncValue.data(res);
+      } else {
+        final cur = st.txns.data;
+        st.txns = AsyncValue.data(
+          cur == null ? res : cur.merge(res.rows, res.total, res.page),
+        );
+      }
+    } catch (e) {
+      if (replace) st.txns = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
+  // --- Section lazy: pelanggan & agregasi harian ---
+  Future<void> ensureCustomers() async {
+    final st = _cur;
+    if (st.customers?.hasData == true) return;
+    final r = range;
+    st.customers = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      final list = await _repo.customers(from: r.from, to: r.to);
+      _state(r).customers = AsyncValue.data(list);
+    } catch (e) {
+      _state(r).customers = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
+  Future<void> ensureSales() async {
+    final st = _cur;
+    if (st.sales?.hasData == true) return;
+    final r = range;
+    st.sales = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      final data = await _repo.salesInsight(from: r.from, to: r.to);
+      // Omzet per kanal diambil dari ringkasan overview (sudah dimuat, gratis).
+      final ov = _state(r).overview.data;
+      _state(r).sales = AsyncValue.data(SalesData(
+        series: data.series,
+        methods: data.methods,
+        products: data.products,
+        bookingRevenue: ov?.bookingRevenue ?? 0,
+        posRevenue: ov?.posRevenue ?? 0,
+      ));
+    } catch (e) {
+      _state(r).sales = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
+  // --- Realtime ---
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
@@ -83,28 +237,13 @@ class ReportsController extends ChangeNotifier {
   void _scheduleReload() {
     _refreshDebounce?.cancel();
     _refreshDebounce = Timer(const Duration(milliseconds: 500), () {
-      // Home hanya menampilkan ringkasan "hari ini", jadi reload periode aktif
-      // sudah cukup untuk menjaga angka tetap segar.
-      if (_cache[period] != null) {
-        refresh(period);
-      } else {
-        ensureLoaded(period);
-      }
+      // Segarkan overview rentang aktif + invalidasi section lazy agar dimuat
+      // ulang saat dibuka lagi (data baru masuk).
+      final st = _cur;
+      st.customers = null;
+      st.sales = null;
+      refresh();
     });
-  }
-
-  Future<void> _fetch(ReportPeriod p, {bool keepWhileLoading = false}) async {
-    if (!keepWhileLoading || _cache[p] == null) {
-      _cache[p] = const AsyncValue.loading();
-      notifyListeners();
-    }
-    try {
-      final r = _rangeFor(p);
-      _cache[p] = AsyncValue.data(await _repo.bundle(from: r.from, to: r.to));
-    } catch (e) {
-      _cache[p] = AsyncValue.error(e);
-    }
-    notifyListeners();
   }
 
   @override
