@@ -11,9 +11,19 @@ export function cn(...inputs: ClassValue[]) {
  * Kembalikan URL `src` yang bisa dipakai langsung sebagai `src` iframe,
  * atau string kosong kalau tidak ada yang valid.
  */
-/** Embed peta OpenStreetMap dari koordinat (sumber utama sejak map picker). */
+/**
+ * Embed peta dari koordinat. Pakai Google Maps Embed (konsisten dgn app) bila
+ * `NEXT_PUBLIC_GOOGLE_MAPS_KEY` di-set — key HARUS di-restrict ke HTTP referrer
+ * `bookinaja.com/*` + Maps Embed API aktif. Bila key kosong, jatuh ke embed
+ * OpenStreetMap (tanpa key) supaya peta tetap tampil.
+ */
 export function mapEmbedFromCoords(lat?: number | null, lng?: number | null): string {
   if (lat == null || lng == null || Number.isNaN(lat) || Number.isNaN(lng)) return ""
+  const key = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "").trim()
+  if (key) {
+    // Mode "place" dgn q=lat,lng → menampilkan penanda di titik tsb.
+    return `https://www.google.com/maps/embed/v1/place?key=${key}&q=${lat},${lng}&zoom=16`
+  }
   const d = 0.004 // radius bbox kecil supaya titik terlihat dekat
   const bbox = `${lng - d},${lat - d},${lng + d},${lat + d}`
   return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`
