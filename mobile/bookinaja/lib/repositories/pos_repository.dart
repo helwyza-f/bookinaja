@@ -35,6 +35,7 @@ class PosRepository {
     String? customerId,
     String? customerName,
     String? customerPhone,
+    String? tableId,
   }) async {
     final res = await _api.post('/sales-orders/menu', body: {
       'items': lines.map((l) => {'fnb_item_id': l.item.id, 'quantity': l.qty}).toList(),
@@ -42,6 +43,7 @@ class PosRepository {
       if (customerId != null && customerId.trim().isNotEmpty) 'customer_id': customerId.trim(),
       if (customerName != null && customerName.trim().isNotEmpty) 'customer_name': customerName.trim(),
       if (customerPhone != null && customerPhone.trim().isNotEmpty) 'customer_phone': customerPhone.trim(),
+      if (tableId != null && tableId.trim().isNotEmpty) 'table_id': tableId.trim(),
     });
     final id = '${_asMap(res)['id'] ?? ''}';
     if (id.isEmpty) throw Exception('Order gagal dibuat (id kosong)');

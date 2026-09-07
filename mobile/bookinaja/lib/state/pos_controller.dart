@@ -98,6 +98,28 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Meja opsional untuk order kasir (walk-in). Hanya relasi/label — tidak
+  // mengubah channel order (tetap "kasir"). Direset per order, sama seperti
+  // pelanggan. Baris meja di UI hanya tampil bila tenant punya meja aktif.
+  String? tableId;
+  String? tableLabel;
+
+  bool get hasTable => tableId != null && tableId!.trim().isNotEmpty;
+
+  /// Ikat order ke meja terpilih ([id] dari daftar `/tables`, [label] untuk
+  /// tampil di chip). Kosongkan lewat [clearTable].
+  void setTable({required String id, String? label}) {
+    tableId = id.trim().isNotEmpty ? id.trim() : null;
+    tableLabel = (label != null && label.trim().isNotEmpty) ? label.trim() : null;
+    notifyListeners();
+  }
+
+  void clearTable() {
+    tableId = null;
+    tableLabel = null;
+    notifyListeners();
+  }
+
   // Order yang sudah dibuat untuk cart saat ini tapi belum lunas (mis.
   // settle/submit gagal di tengah jalan). Dipakai ulang saat retry agar
   // tidak menumpuk order duplikat/orphan.
@@ -169,11 +191,14 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Reset pelanggan terpilih tanpa notify (dipanggil dari alur yang sudah notify).
+  // Reset pelanggan & meja terpilih tanpa notify (dipanggil dari alur yang
+  // sudah notify).
   void _resetCustomer() {
     customerId = null;
     customerName = null;
     customerPhone = null;
+    tableId = null;
+    tableLabel = null;
   }
 
   /// Buat order untuk cart saat ini, atau pakai ulang order yang sudah
@@ -186,6 +211,7 @@ class PosController extends ChangeNotifier {
       customerId: customerId,
       customerName: customerName,
       customerPhone: customerPhone,
+      tableId: tableId,
     );
     _pendingOrderId = id;
     return id;
@@ -311,6 +337,7 @@ class PosController extends ChangeNotifier {
           customerId: customerId,
           customerName: customerName,
           customerPhone: customerPhone,
+          tableId: tableId,
         );
       }
       _pendingOrderId = null; // jangan dibatalkan — ini pesanan terbuka yang sah

@@ -366,6 +366,10 @@ class _OpenOrderCard extends StatelessWidget {
       return (icon: Icons.restaurant_rounded, tag: t.isEmpty ? 'Dine-in' : 'Meja $t');
     }
     if (order.isTakeaway) return (icon: Icons.takeout_dining_rounded, tag: 'Takeaway');
+    // Order kasir (walk-in) yang diikat ke meja secara opsional: tampilkan
+    // labelnya agar staf tahu tujuan antar, tanpa mengubah kanal ke dine-in.
+    final t = order.tableLabel.trim();
+    if (t.isNotEmpty) return (icon: Icons.table_restaurant_rounded, tag: 'Meja $t');
     return (icon: Icons.storefront_rounded, tag: null);
   }
 

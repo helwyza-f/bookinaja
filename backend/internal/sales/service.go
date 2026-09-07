@@ -165,6 +165,27 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		customerID = &cust.ID
 	}
 
+	// Meja opsional: bila di-set, validasi milik-tenant & aktif lalu snapshot
+	// label. Channel tetap "kasir" — ini order walk-in staff, bukan self-order
+	// dine-in customer; meja hanya relasi/label untuk operasional & laporan.
+	var tableID *uuid.UUID
+	tableLabel := ""
+	if raw := strings.TrimSpace(input.TableID); raw != "" {
+		if s.tables == nil {
+			return nil, errors.New("fitur meja belum aktif")
+		}
+		parsed, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, errors.New("table_id invalid")
+		}
+		lbl, err := s.tables.ValidateTable(ctx, tenantID, parsed)
+		if err != nil {
+			return nil, err
+		}
+		tableID = &parsed
+		tableLabel = lbl
+	}
+
 	now := time.Now()
 	order := Order{
 		ID:              uuid.New(),
@@ -172,6 +193,8 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		CustomerID:      customerID,
 		ResourceID:      nil,
 		OrderKind:       "menu",
+		TableID:         tableID,
+		TableLabel:      tableLabel,
 		AccessToken:     uuid.New(),
 		OrderNumber:     generateOrderNumber(now),
 		Status:          "open",

@@ -12,6 +12,7 @@ import '../models/menu_item.dart';
 import '../models/cash.dart';
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
+import '../repositories/tables_admin_repository.dart';
 import '../ui/receipt_actions.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
@@ -632,6 +633,7 @@ class _CartBody extends StatelessWidget {
           sheet ? Flexible(child: list) : Expanded(child: list),
           const Divider(height: 1, color: BK.line),
           if (!empty) _CustomerRow(ctrl: ctrl),
+          if (!empty) _TableRow(ctrl: ctrl),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(children: [
@@ -745,6 +747,177 @@ class _CustomerRow extends StatelessWidget {
             )
           else
             const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Baris meja opsional di keranjang kasir. Hanya dirender bila tenant punya
+/// minimal satu meja aktif (`/tables`) — tenant tanpa meja tak melihat opsi ini.
+/// Kosong → tombol "Tambah meja"; terisi → chip label meja + tombol hapus.
+class _TableRow extends StatefulWidget {
+  const _TableRow({required this.ctrl});
+  final PosController ctrl;
+
+  @override
+  State<_TableRow> createState() => _TableRowState();
+}
+
+class _TableRowState extends State<_TableRow> {
+  List<TenantTable>? _tables; // null = memuat; [] = tak ada meja aktif
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final list = await context.read<TablesAdminRepository>().list();
+      if (mounted) setState(() => _tables = list.where((t) => t.isActive).toList());
+    } catch (_) {
+      // Gagal muat (mis. tak berizin fnb) → baris tak ditampilkan, senyap.
+      if (mounted) setState(() => _tables = const []);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tables = _tables;
+    // Sembunyikan total selama memuat & bila tenant tak punya meja aktif.
+    if (tables == null || tables.isEmpty) return const SizedBox.shrink();
+
+    final ctrl = context.watch<PosController>();
+    final has = ctrl.hasTable;
+    final label = has
+        ? 'Meja ${ctrl.tableLabel?.isNotEmpty == true ? ctrl.tableLabel! : ''}'.trim()
+        : 'Tambah meja (opsional)';
+    return InkWell(
+      onTap: () => _openTablePicker(context, ctrl, tables),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 2, 12, 6),
+        child: Row(children: [
+          Icon(has ? Icons.table_restaurant_rounded : Icons.table_restaurant_outlined,
+              size: 18, color: has ? BK.accent : BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: has ? BK.ink : BK.ink2)),
+          ),
+          if (has)
+            IconButton(
+              tooltip: 'Hapus meja',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+              onPressed: ctrl.clearTable,
+            )
+          else
+            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+}
+
+Future<void> _openTablePicker(BuildContext context, PosController ctrl, List<TenantTable> tables) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _PosTableSheet(ctrl: ctrl, tables: tables),
+  );
+}
+
+/// Sheet pilih meja untuk order kasir — daftar meja aktif tenant. Opsional:
+/// bisa ditutup tanpa memilih. Tak ada create di sini (kelola meja di admin).
+class _PosTableSheet extends StatelessWidget {
+  const _PosTableSheet({required this.ctrl, required this.tables});
+  final PosController ctrl;
+  final List<TenantTable> tables;
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.55,
+      minChildSize: 0.35,
+      maxChildSize: 0.9,
+      expand: false,
+      builder: (context, scroll) => Container(
+        decoration: const BoxDecoration(
+          color: BK.bg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(children: [
+          const SizedBox(height: 10),
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(18, 12, 18, 2),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Meja', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BK.ink)),
+                SizedBox(height: 1),
+                Text('Lampirkan ke pesanan — opsional', style: TextStyle(fontSize: 12, color: BK.ink3)),
+              ]),
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              controller: scroll,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              itemCount: tables.length,
+              separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
+              itemBuilder: (_, i) {
+                final t = tables[i];
+                final selected = ctrl.tableId == t.id;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: CircleAvatar(
+                    backgroundColor: selected ? BK.accent : BK.accentSoft,
+                    child: Icon(Icons.table_restaurant_rounded,
+                        size: 18, color: selected ? Colors.white : BK.accent),
+                  ),
+                  title: Text(t.label.isEmpty ? 'Meja' : t.label,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                  trailing: selected
+                      ? const Icon(Icons.check_circle_rounded, color: BK.accent)
+                      : const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+                  onTap: () {
+                    ctrl.setTable(id: t.id, label: t.label);
+                    Navigator.of(context).pop();
+                  },
+                );
+              },
+            ),
+          ),
+          if (ctrl.hasTable)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.crit,
+                    side: const BorderSide(color: BK.line),
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () {
+                    ctrl.clearTable();
+                    Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Lepas meja', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
         ]),
       ),
     );

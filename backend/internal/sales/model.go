@@ -118,8 +118,12 @@ type CreateMenuOrderInput struct {
 	CustomerID    string               `json:"customer_id"`
 	CustomerName  string               `json:"customer_name"`
 	CustomerPhone string               `json:"customer_phone"`
-	Notes         string               `json:"notes"`
-	Items         []MenuOrderItemInput `json:"items"`
+	// TableID opsional: mengikat order kasir ke meja tenant (label di-snapshot).
+	// Kosong = tanpa meja (perilaku lama). Meja hanya relasi/label; channel tetap
+	// "kasir" (order walk-in staff, bukan self-order dine-in customer).
+	TableID string               `json:"table_id"`
+	Notes   string               `json:"notes"`
+	Items   []MenuOrderItemInput `json:"items"`
 }
 
 // CreateDineInOrderInput membuat sales order self-order dine-in dari customer:

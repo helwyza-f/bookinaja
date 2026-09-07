@@ -879,14 +879,18 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   List<Widget> _orderContext(PosOrder order) {
     final hasCustomer = order.customerName.trim().isNotEmpty || order.customerPhone.trim().isNotEmpty;
     final hasNotes = order.notes.trim().isNotEmpty;
-    if (!order.isSelfOrder && !hasCustomer && !hasNotes) return const [];
+    final hasTable = order.tableLabel.trim().isNotEmpty;
+    if (!order.isSelfOrder && !hasCustomer && !hasNotes && !hasTable) return const [];
 
     // Baris "dari mana / di mana".
     final (String srcLabel, IconData srcIcon, Color srcColor) = order.isDineIn
-        ? (order.tableLabel.trim().isNotEmpty ? 'Pesan di Meja · Meja ${order.tableLabel}' : 'Pesan di Meja', Icons.qr_code_2_rounded, BK.accent)
+        ? (hasTable ? 'Pesan di Meja · Meja ${order.tableLabel}' : 'Pesan di Meja', Icons.qr_code_2_rounded, BK.accent)
         : order.isTakeaway
             ? ('Pesan dari app · Bawa pulang', Icons.takeout_dining_rounded, BK.accent)
-            : ('Input kasir (walk-in)', Icons.point_of_sale_rounded, BK.ink3);
+            // Walk-in kasir; bila diikat ke meja secara opsional, tampilkan labelnya.
+            : hasTable
+                ? ('Input kasir · Meja ${order.tableLabel}', Icons.table_restaurant_rounded, BK.accent)
+                : ('Input kasir (walk-in)', Icons.point_of_sale_rounded, BK.ink3);
 
     Widget row(IconData icon, Color color, String text, {String? trailing}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
