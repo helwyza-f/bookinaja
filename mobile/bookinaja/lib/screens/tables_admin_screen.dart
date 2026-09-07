@@ -1,12 +1,18 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
 import '../theme.dart';
 import '../repositories/tables_admin_repository.dart';
+import '../state/auth_controller.dart';
 import '../ui/toast.dart';
+import '../utils/table_qr_poster.dart';
 import '../widgets/adaptive_page.dart';
 import 'dinein_publish_screen.dart';
 
@@ -151,6 +157,64 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     return res == true;
   }
 
+  /// Render QR meja jadi poster PNG ber-branding Bookinaja lalu buka share
+  /// sheet OS — dari sana user bisa Simpan ke Galeri/Files atau langsung Cetak.
+  Future<void> _downloadQr(TenantTable t) async {
+    final tenantName = context.read<AuthController>().workspace?.name ?? '';
+    final url = AppConfig.tableQrUrl(t.qrToken);
+    try {
+      final bytes = await buildTableQrPoster(url: url, tableLabel: t.label, tenantName: tenantName);
+      final dir = await getTemporaryDirectory();
+      final safe = t.label.trim().isEmpty
+          ? t.id
+          : t.label.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '-');
+      final file = File('${dir.path}/qr-meja-$safe.png');
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'image/png')],
+        subject: 'QR Meja ${t.label}',
+        text: 'QR Pesan di Meja — ${t.label}',
+      );
+    } catch (e) {
+      if (mounted) {
+        BkToast.error(context, 'Gagal menyiapkan QR', subtitle: '$e'.replaceFirst('Exception: ', ''));
+      }
+    }
+  }
+
+  bool _exportingAll = false;
+
+  /// Susun semua QR meja jadi satu PDF (satu poster ber-branding per halaman)
+  /// lalu buka share sheet — praktis untuk cetak massal saat setup.
+  Future<void> _downloadAllQr() async {
+    if (_tables.isEmpty || _exportingAll) return;
+    setState(() => _exportingAll = true);
+    final tenantName = context.read<AuthController>().workspace?.name ?? '';
+    try {
+      final entries = [
+        for (final t in _tables)
+          TableQrEntry(url: AppConfig.tableQrUrl(t.qrToken), tableLabel: t.label),
+      ];
+      final bytes = await buildTablesQrPdf(tables: entries, tenantName: tenantName);
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/qr-meja-semua.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'application/pdf')],
+        subject: 'QR Meja — ${_tables.length} meja',
+        text: 'Kumpulan QR Pesan di Meja',
+      );
+    } catch (e) {
+      if (mounted) {
+        BkToast.error(context, 'Gagal menyiapkan PDF', subtitle: '$e'.replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _exportingAll = false);
+    }
+  }
+
   void _showQr(TenantTable t) {
     // Universal link (apex): app terinstall → buka app; tak ada → web
     // /table/<token> → redirect ke landing tenant + konteks meja. Token
@@ -207,6 +271,15 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _downloadQr(t);
+            },
+            icon: const Icon(Icons.download_rounded, size: 18),
+            label: const Text('Unduh QR', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
         ],
       ),
     );
@@ -221,6 +294,21 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         foregroundColor: BK.ink,
         elevation: 0,
         title: const Text('Meja & QR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        actions: [
+          if (_tables.isNotEmpty)
+            _exportingAll
+                ? const Padding(
+                    padding: EdgeInsets.only(right: 16),
+                    child: Center(
+                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent)),
+                    ),
+                  )
+                : IconButton(
+                    tooltip: 'Unduh semua QR (PDF)',
+                    icon: const Icon(Icons.download_for_offline_outlined),
+                    onPressed: _downloadAllQr,
+                  ),
+        ],
       ),
       floatingActionButton: _tables.isEmpty
           ? null
