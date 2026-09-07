@@ -1017,20 +1017,51 @@ func (r *Repository) GetPastHistory(ctx context.Context, customerID uuid.UUID, l
 // Wajib difilter tenant_id agar tidak bocor lintas-workspace.
 func (r *Repository) GetTransactionHistory(ctx context.Context, customerID, tenantID uuid.UUID, limit int) ([]RecentHistoryDTO, error) {
 	var history []RecentHistoryDTO
+	// Riwayat gabungan booking + order kasir (sales_orders). Sebelumnya hanya
+	// booking, sehingga di tenant kasir (pos_only) riwayat pelanggan tampak
+	// kosong walau ada order. Kolom kedua cabang harus identik untuk UNION.
 	query := `
-		SELECT
-			'booking' as kind, b.id, b.tenant_id, t.name as tenant_name, t.slug as tenant_slug,
-			res.name as resource, b.start_time as date, b.end_time as end_date,
-			b.grand_total, b.deposit_amount, b.paid_amount, b.balance_due,
-			b.status, b.payment_status, b.payment_method,
-			COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) +
-			COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0) as total_spent
-		FROM bookings b
-		JOIN resources res ON b.resource_id = res.id
-		JOIN tenants t ON t.id = b.tenant_id
-		WHERE b.customer_id = $1
-			AND b.tenant_id = $2
-		ORDER BY b.start_time DESC
+		SELECT * FROM (
+			SELECT
+				'booking' AS kind, b.id, b.tenant_id, t.name AS tenant_name, t.slug AS tenant_slug,
+				res.name AS resource, b.start_time AS date, b.end_time AS end_date,
+				COALESCE(b.grand_total, 0)::bigint AS grand_total,
+				COALESCE(b.deposit_amount, 0)::bigint AS deposit_amount,
+				COALESCE(b.paid_amount, 0)::bigint AS paid_amount,
+				COALESCE(b.balance_due, 0)::bigint AS balance_due,
+				COALESCE(b.status, '') AS status,
+				COALESCE(b.payment_status, '') AS payment_status,
+				COALESCE(b.payment_method, '') AS payment_method,
+				(COALESCE((SELECT SUM(price_at_booking) FROM booking_options WHERE booking_id = b.id), 0) +
+				 COALESCE((SELECT SUM(price_at_purchase * quantity) FROM order_items WHERE booking_id = b.id), 0))::bigint AS total_spent,
+				''::text AS channel, ''::text AS table_label, ''::text AS fulfillment_status
+			FROM bookings b
+			JOIN resources res ON b.resource_id = res.id
+			JOIN tenants t ON t.id = b.tenant_id
+			WHERE b.customer_id = $1 AND b.tenant_id = $2
+			  AND LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
+			UNION ALL
+			SELECT
+				'order' AS kind, so.id, so.tenant_id, t.name AS tenant_name, t.slug AS tenant_slug,
+				COALESCE(res.name, '') AS resource, so.created_at AS date, so.completed_at AS end_date,
+				COALESCE(so.grand_total, 0)::bigint AS grand_total,
+				0::bigint AS deposit_amount,
+				COALESCE(so.paid_amount, 0)::bigint AS paid_amount,
+				COALESCE(so.balance_due, 0)::bigint AS balance_due,
+				COALESCE(so.status, '') AS status,
+				COALESCE(so.payment_status, '') AS payment_status,
+				COALESCE(so.payment_method, '') AS payment_method,
+				COALESCE(so.grand_total, 0)::bigint AS total_spent,
+				COALESCE(so.channel, '') AS channel,
+				COALESCE(so.table_label, '') AS table_label,
+				COALESCE(so.fulfillment_status, '') AS fulfillment_status
+			FROM sales_orders so
+			LEFT JOIN resources res ON so.resource_id = res.id
+			JOIN tenants t ON t.id = so.tenant_id
+			WHERE so.customer_id = $1 AND so.tenant_id = $2
+			  AND LOWER(COALESCE(so.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
+		) h
+		ORDER BY h.date DESC
 		LIMIT $3`
 	err := r.db.SelectContext(ctx, &history, query, customerID, tenantID, limit)
 	return history, err
