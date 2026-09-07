@@ -149,6 +149,20 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 			return nil, errors.New("customer_id invalid")
 		}
 		customerID = &parsed
+	} else if phone := strings.TrimSpace(input.CustomerPhone); phone != "" {
+		// Tanpa id tapi ada nomor → find-or-create pelanggan by phone (upsert),
+		// pola sama seperti booking. customerSvc opsional; bila nil, tolak jelas.
+		if s.customerSvc == nil {
+			return nil, errors.New("layanan pelanggan tidak tersedia")
+		}
+		cust, err := s.customerSvc.Register(ctx, customer.RegisterReq{
+			Name:  strings.TrimSpace(input.CustomerName),
+			Phone: phone,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("gagal menyiapkan data pelanggan: %w", err)
+		}
+		customerID = &cust.ID
 	}
 
 	now := time.Now()
@@ -759,6 +773,7 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 			s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
 				"flow": "direct_sale",
 			})
+			s.syncCustomerVisit(ctx, order)
 		}
 		return PaymentCheckoutRes{
 			Amount:       order.BalanceDue,
@@ -877,6 +892,7 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 		s.notifyOrderChange(ctx, tenantID, attempt.SalesOrderID, "order.completed", map[string]any{
 			"flow": "direct_sale",
 		})
+		s.syncCustomerVisit(ctx, order)
 	}
 	return nil
 }
@@ -960,8 +976,20 @@ func (s *Service) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID, i
 		s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
 			"flow": "direct_sale",
 		})
+		s.syncCustomerVisit(ctx, order)
 	}
 	return nil
+}
+
+// syncCustomerVisit menambah statistik CRM (kunjungan + belanja) SEKALI saat
+// order POS selesai (lunas & bon ditutup) — analog hook booking "completed".
+// Best-effort & hanya untuk order yang tertaut pelanggan; transisi "completed"
+// bersifat sekali per order sehingga tak terjadi hitung ganda.
+func (s *Service) syncCustomerVisit(ctx context.Context, order *Order) {
+	if s.customerSvc == nil || order == nil || order.CustomerID == nil {
+		return
+	}
+	_ = s.customerSvc.SyncStats(ctx, *order.CustomerID, int64(order.GrandTotal))
 }
 
 func (s *Service) Close(ctx context.Context, tenantID, orderID uuid.UUID) error {
@@ -982,6 +1010,7 @@ func (s *Service) Close(ctx context.Context, tenantID, orderID uuid.UUID) error 
 	s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
 		"flow": "direct_sale",
 	})
+	s.syncCustomerVisit(ctx, order)
 	return nil
 }
 

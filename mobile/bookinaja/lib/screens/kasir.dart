@@ -10,6 +10,8 @@ import '../ui/status.dart';
 import '../ui/mascot.dart';
 import '../models/menu_item.dart';
 import '../models/cash.dart';
+import '../models/customer.dart';
+import '../repositories/customers_repository.dart';
 import '../ui/receipt_actions.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
@@ -20,8 +22,9 @@ import 'cash_session_sheet.dart';
 import '../widgets/adaptive_page.dart';
 
 /// Perkiraan tinggi header (search + chip) — dipakai sebagai padding atas grid
-/// agar item pertama tak tertutup header yang mengambang.
-const double _kHeaderHeight = 112;
+/// agar item pertama tak tertutup header yang mengambang. Dilebihkan sedikit
+/// supaya border & shadow kartu baris pertama tak ke-clip di balik chip filter.
+const double _kHeaderHeight = 124;
 
 class KasirScreen extends StatefulWidget with FullWidthPage {
   const KasirScreen({super.key});
@@ -161,20 +164,20 @@ class _KasirScreenState extends State<KasirScreen> {
                       hint: ctrl.query.isEmpty ? 'Tambahkan item F&B lewat pengaturan.' : 'Coba kata kunci lain.',
                     )
                   : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, _kHeaderHeight + 4, 16, 16),
-                      // HP: 2 kolom (childAspectRatio 0.64, disengaja). Tablet:
-                      // kolom menyesuaikan lebar (maxCrossAxisExtent) supaya
-                      // katalog memanfaatkan layar lebar.
+                      padding: const EdgeInsets.fromLTRB(16, _kHeaderHeight + 8, 16, 16),
+                      // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
+                      // (maxCrossAxisExtent ~200) supaya katalog padat & rapi di
+                      // layar lebar. Rasio 0.74 = gambar persegi + nama & harga.
                       gridDelegate: context.isTablet
                           ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 220,
-                              childAspectRatio: 0.64,
+                              maxCrossAxisExtent: 200,
+                              childAspectRatio: 0.74,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             )
                           : const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              childAspectRatio: 0.64,
+                              childAspectRatio: 0.74,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             ),
@@ -365,150 +368,120 @@ class _MenuCard extends StatelessWidget {
       selector: (_, c) => c.qtyOf(m.id),
       builder: (context, qty, _) {
         final ctrl = context.read<PosController>();
-        return BKCard(
-      padding: EdgeInsets.zero,
-      border: qty > 0 ? BK.accent : BK.line,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: m.hasImage
-                      ? CachedNetworkImage(
-                          // cache disk → tak re-download tiap scroll/rebuild.
-                          imageUrl: cdnImage(m.imageUrl, width: 320),
-                          fit: BoxFit.cover,
-                          fadeInDuration: const Duration(milliseconds: 150),
-                          placeholder: (ctx, _) => _MenuThumbPlaceholder(loading: true, label: m.name),
-                          errorWidget: (ctx, _, _) => _MenuThumbPlaceholder(label: m.name),
-                        )
-                      : _MenuThumbPlaceholder(label: m.name),
+        // Seluruh kartu adalah tombol tambah — ketuk di mana pun menambah 1.
+        // Kontrol qty ringkas mengambang di sudut gambar (bukan CTA "Tambah"
+        // besar yang membuat katalog ramai & tinggi kartu tak seragam).
+        return InkWell(
+          onTap: () => ctrl.add(m),
+          borderRadius: BorderRadius.circular(BK.radius),
+          child: BKCard(
+            padding: EdgeInsets.zero,
+            border: qty > 0 ? BK.accent : BK.line,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: m.hasImage
+                            ? CachedNetworkImage(
+                                // cache disk → tak re-download tiap scroll/rebuild.
+                                imageUrl: cdnImage(m.imageUrl, width: 320),
+                                fit: BoxFit.cover,
+                                fadeInDuration: const Duration(milliseconds: 150),
+                                placeholder: (ctx, _) => _MenuThumbPlaceholder(loading: true, label: m.name),
+                                errorWidget: (ctx, _, _) => _MenuThumbPlaceholder(label: m.name),
+                              )
+                            : _MenuThumbPlaceholder(label: m.name),
+                      ),
+                    ),
+                    // Kontrol qty di sudut kanan-bawah gambar: "+" bulat saat 0,
+                    // stepper pil [− n +] saat sudah dipilih.
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: qty == 0 ? _addFab(() => ctrl.add(m)) : _qtyPill(qty, () => ctrl.remove(m), () => ctrl.add(m)),
+                    ),
+                  ],
                 ),
-              ),
-              Positioned(
-                left: 10,
-                top: 10,
-                child: AnimatedOpacity(
-                  opacity: qty > 0 ? 1 : 0,
-                  duration: const Duration(milliseconds: 180),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: BK.ink,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$qty item',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          m.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, height: 1.1, color: BK.ink),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Rp${rupiah(m.price)}',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    m.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      height: 1.1,
-                      color: BK.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Rp${rupiah(m.price)}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: BK.ink2,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (qty == 0)
-                    SizedBox(
-                      width: double.infinity,
-                      height: 34,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: BK.accentSoft,
-                          foregroundColor: BK.accent,
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        onPressed: () => ctrl.add(m),
-                        child: const Text(
-                          'Tambah',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: BK.accentSoft,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: BK.accent.withValues(alpha: .10)),
-                      ),
-                      child: Row(
-                        children: [
-                          _stepBtn(Icons.remove, () => ctrl.remove(m)),
-                          Expanded(
-                            child: Text(
-                              '$qty',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 14,
-                                color: BK.ink,
-                              ),
-                            ),
-                          ),
-                          _stepBtn(Icons.add, () => ctrl.add(m)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
-        ],
-      ),
         );
       },
     );
   }
 
-  Widget _stepBtn(IconData i, VoidCallback onTap) => InkWell(
+  /// "+" bulat mengambang — penanda kartu bisa diketuk untuk menambah.
+  Widget _addFab(VoidCallback onTap) => GestureDetector(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
         child: Container(
           width: 34,
           height: 34,
-          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(10)),
-          child: Icon(i, color: Colors.white, size: 18),
-      ),
-    );
+          decoration: BoxDecoration(
+            color: BK.accent,
+            borderRadius: BorderRadius.circular(11),
+            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))],
+          ),
+          child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+        ),
+      );
+
+  /// Stepper pil [− n +] mengambang saat item sudah di keranjang.
+  Widget _qtyPill(int qty, VoidCallback onRemove, VoidCallback onAdd) => Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, onRemove),
+          Container(
+            constraints: const BoxConstraints(minWidth: 22),
+            alignment: Alignment.center,
+            child: Text('$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: BK.ink)),
+          ),
+          _stepBtn(Icons.add, onAdd),
+        ]),
+      );
+
+  Widget _stepBtn(IconData i, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(9)),
+          child: Icon(i, color: Colors.white, size: 16),
+        ),
+      );
 }
 
 class _MenuThumbPlaceholder extends StatelessWidget {
@@ -658,6 +631,7 @@ class _CartBody extends StatelessWidget {
           ),
           sheet ? Flexible(child: list) : Expanded(child: list),
           const Divider(height: 1, color: BK.line),
+          if (!empty) _CustomerRow(ctrl: ctrl),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(children: [
@@ -727,6 +701,241 @@ class _CartBody extends StatelessWidget {
           child: Icon(i, size: 18, color: BK.ink),
         ),
       );
+}
+
+/// Baris pelanggan opsional di keranjang kasir. Kosong → tombol "Tambah
+/// pelanggan"; terisi → chip nama + tombol hapus. Ketuk untuk buka picker.
+class _CustomerRow extends StatelessWidget {
+  const _CustomerRow({required this.ctrl});
+  final PosController ctrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = ctrl.hasCustomer;
+    final label = has
+        ? (ctrl.customerName?.isNotEmpty == true ? ctrl.customerName! : (ctrl.customerPhone ?? 'Pelanggan'))
+        : 'Tambah pelanggan (opsional)';
+    return InkWell(
+      onTap: () => _openCustomerPicker(context, ctrl),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 10, 12, 2),
+        child: Row(children: [
+          Icon(has ? Icons.person_rounded : Icons.person_add_alt_1_outlined,
+              size: 18, color: has ? BK.accent : BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: has ? BK.ink : BK.ink2)),
+              if (has && ctrl.customerPhone?.isNotEmpty == true && ctrl.customerName?.isNotEmpty == true)
+                Text(ctrl.customerPhone!, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+            ]),
+          ),
+          if (has)
+            IconButton(
+              tooltip: 'Hapus pelanggan',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+              onPressed: ctrl.clearCustomer,
+            )
+          else
+            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+}
+
+Future<void> _openCustomerPicker(BuildContext context, PosController ctrl) async {
+  final repo = context.read<CustomersRepository>();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _PosCustomerSheet(ctrl: ctrl, repo: repo),
+  );
+}
+
+/// Sheet pilih/tambah pelanggan untuk order kasir. Daftar existing (cari
+/// nama/HP) + form pelanggan baru (nama+HP → find-or-create by phone di server).
+class _PosCustomerSheet extends StatefulWidget {
+  const _PosCustomerSheet({required this.ctrl, required this.repo});
+  final PosController ctrl;
+  final CustomersRepository repo;
+
+  @override
+  State<_PosCustomerSheet> createState() => _PosCustomerSheetState();
+}
+
+class _PosCustomerSheetState extends State<_PosCustomerSheet> {
+  List<Customer>? _all;
+  String? _error;
+  String _q = '';
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final list = await widget.repo.list();
+      if (mounted) setState(() => _all = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
+    }
+  }
+
+  void _pickExisting(Customer c) {
+    widget.ctrl.setCustomer(id: c.id, name: c.name, phone: c.phone);
+    Navigator.of(context).pop();
+  }
+
+  void _useNew() {
+    final name = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+    if (phone.isEmpty) {
+      BkToast.info(context, 'Nomor HP wajib', subtitle: 'Isi nomor HP pelanggan baru.');
+      return;
+    }
+    widget.ctrl.setCustomer(name: name, phone: phone);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.trim().toLowerCase();
+    final items = (_all ?? [])
+        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q))
+        .toList();
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scroll) => Container(
+        decoration: const BoxDecoration(
+          color: BK.bg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Column(children: [
+          const SizedBox(height: 10),
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(18, 14, 18, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Pelanggan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            ),
+          ),
+          // Form pelanggan baru.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _nameCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      hintText: 'Nama (opsional)',
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.badge_outlined, size: 18),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      hintText: 'No. HP',
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 18),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
+                  onPressed: _useNew,
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Gunakan pelanggan ini'),
+                ),
+              ),
+            ]),
+          ),
+          const Divider(height: 18, color: BK.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              onChanged: (v) => setState(() => _q = v),
+              decoration: InputDecoration(
+                hintText: 'Cari pelanggan tersimpan',
+                isDense: true,
+                prefixIcon: const Icon(Icons.search, size: 20),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _error != null
+                ? Center(child: Text(_error!, style: const TextStyle(color: BK.ink3)))
+                : _all == null
+                    ? const Center(child: CircularProgressIndicator(color: BK.accent))
+                    : items.isEmpty
+                        ? const Center(child: Text('Tak ada pelanggan cocok.', style: TextStyle(color: BK.ink3)))
+                        : ListView.separated(
+                            controller: scroll,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            itemCount: items.length,
+                            separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
+                            itemBuilder: (_, i) {
+                              final c = items[i];
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  backgroundColor: BK.accentSoft,
+                                  child: Text(
+                                    (c.name.isNotEmpty ? c.name[0] : '?').toUpperCase(),
+                                    style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                                title: Text(c.name.isEmpty ? 'Tanpa nama' : c.name,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                                subtitle: c.phone.isEmpty ? null : Text(c.phone, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                                trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+                                onTap: () => _pickExisting(c),
+                              );
+                            },
+                          ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 Future<void> _openPayment(BuildContext context, PosController ctrl) async {

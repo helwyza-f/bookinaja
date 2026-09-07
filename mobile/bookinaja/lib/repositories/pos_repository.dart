@@ -27,10 +27,21 @@ class PosRepository {
   }
 
   /// Buat order menu (belum dibayar). Kembalikan id-nya.
-  Future<String> createMenuOrder(List<CartLine> lines, {String? notes}) async {
+  /// Pelanggan opsional: [customerId] (existing) ATAU [customerName]+[customerPhone]
+  /// (find-or-create by phone di server). Kosong = walk-in anonim.
+  Future<String> createMenuOrder(
+    List<CartLine> lines, {
+    String? notes,
+    String? customerId,
+    String? customerName,
+    String? customerPhone,
+  }) async {
     final res = await _api.post('/sales-orders/menu', body: {
       'items': lines.map((l) => {'fnb_item_id': l.item.id, 'quantity': l.qty}).toList(),
       if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      if (customerId != null && customerId.trim().isNotEmpty) 'customer_id': customerId.trim(),
+      if (customerName != null && customerName.trim().isNotEmpty) 'customer_name': customerName.trim(),
+      if (customerPhone != null && customerPhone.trim().isNotEmpty) 'customer_phone': customerPhone.trim(),
     });
     final id = '${_asMap(res)['id'] ?? ''}';
     if (id.isEmpty) throw Exception('Order gagal dibuat (id kosong)');

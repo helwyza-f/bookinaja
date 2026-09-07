@@ -72,6 +72,32 @@ class PosController extends ChangeNotifier {
   bool submitting = false; // sedang melunasi/mengirim bukti
   String? checkoutError;
 
+  // Pelanggan opsional untuk order kasir (walk-in). Bisa dari daftar (id) atau
+  // input baru (nama+HP → find-or-create by phone di server). Direset per order.
+  String? customerId;
+  String? customerName;
+  String? customerPhone;
+
+  bool get hasCustomer =>
+      (customerName != null && customerName!.trim().isNotEmpty) ||
+      (customerPhone != null && customerPhone!.trim().isNotEmpty);
+
+  /// Set pelanggan terpilih. [id] diisi bila dari daftar existing; untuk
+  /// pelanggan baru cukup [name]+[phone].
+  void setCustomer({String? id, String? name, String? phone}) {
+    customerId = (id != null && id.trim().isNotEmpty) ? id.trim() : null;
+    customerName = (name != null && name.trim().isNotEmpty) ? name.trim() : null;
+    customerPhone = (phone != null && phone.trim().isNotEmpty) ? phone.trim() : null;
+    notifyListeners();
+  }
+
+  void clearCustomer() {
+    customerId = null;
+    customerName = null;
+    customerPhone = null;
+    notifyListeners();
+  }
+
   // Order yang sudah dibuat untuk cart saat ini tapi belum lunas (mis.
   // settle/submit gagal di tengah jalan). Dipakai ulang saat retry agar
   // tidak menumpuk order duplikat/orphan.
@@ -139,7 +165,15 @@ class PosController extends ChangeNotifier {
   void clearCart() {
     _cart.clear();
     _discardPendingOrder();
+    _resetCustomer();
     notifyListeners();
+  }
+
+  // Reset pelanggan terpilih tanpa notify (dipanggil dari alur yang sudah notify).
+  void _resetCustomer() {
+    customerId = null;
+    customerName = null;
+    customerPhone = null;
   }
 
   /// Buat order untuk cart saat ini, atau pakai ulang order yang sudah
@@ -147,7 +181,12 @@ class PosController extends ChangeNotifier {
   Future<String> _ensureOrder() async {
     final existing = _pendingOrderId;
     if (existing != null) return existing;
-    final id = await _repo.createMenuOrder(cart);
+    final id = await _repo.createMenuOrder(
+      cart,
+      customerId: customerId,
+      customerName: customerName,
+      customerPhone: customerPhone,
+    );
     _pendingOrderId = id;
     return id;
   }
@@ -266,10 +305,17 @@ class PosController extends ChangeNotifier {
         id = _pendingOrderId!;
       } else {
         if (_pendingOrderId != null) _repo.cancelOrder(_pendingOrderId!).catchError((_) {});
-        id = await _repo.createMenuOrder(cart, notes: notes);
+        id = await _repo.createMenuOrder(
+          cart,
+          notes: notes,
+          customerId: customerId,
+          customerName: customerName,
+          customerPhone: customerPhone,
+        );
       }
       _pendingOrderId = null; // jangan dibatalkan — ini pesanan terbuka yang sah
       _cart.clear();
+      _resetCustomer();
       RealtimeBus.instance.publish(RealtimeEvent(
         type: 'order.updated',
         entityId: id,
@@ -288,6 +334,7 @@ class PosController extends ChangeNotifier {
       await _repo.settleCash(id, method: method, keepOpen: true);
       _pendingOrderId = null; // bon sah — jangan dibatalkan
       _cart.clear();
+      _resetCustomer();
       RealtimeBus.instance.publish(RealtimeEvent(
         type: 'order.updated',
         entityId: id,
@@ -309,6 +356,7 @@ class PosController extends ChangeNotifier {
       await _repo.submitManual(id, method: method, proofUrl: url, note: note, keepOpen: true);
       _pendingOrderId = null;
       _cart.clear();
+      _resetCustomer();
       RealtimeBus.instance.publish(RealtimeEvent(
         type: 'order.updated',
         entityId: id,
@@ -414,6 +462,7 @@ class PosController extends ChangeNotifier {
     lastResult = result;
     _pendingOrderId = null;
     _cart.clear();
+    _resetCustomer();
   }
 
   void clearResult() {

@@ -10,42 +10,42 @@ import (
 )
 
 type Order struct {
-	ID              uuid.UUID             `db:"id" json:"id"`
-	TenantID        uuid.UUID             `db:"tenant_id" json:"tenant_id"`
-	CustomerID      *uuid.UUID            `db:"customer_id" json:"customer_id,omitempty"`
-	ResourceID      *uuid.UUID            `db:"resource_id" json:"resource_id,omitempty"`
-	OrderKind       string                `db:"order_kind" json:"order_kind"`
-	Channel         string                `db:"channel" json:"channel"`
-	TableID         *uuid.UUID            `db:"table_id" json:"table_id,omitempty"`
-	TableLabel      string                `db:"table_label" json:"table_label"`
-	AccessToken     uuid.UUID             `db:"access_token" json:"access_token,omitempty"`
-	ResourceName    string                `db:"resource_name" json:"resource_name,omitempty"`
+	ID           uuid.UUID  `db:"id" json:"id"`
+	TenantID     uuid.UUID  `db:"tenant_id" json:"tenant_id"`
+	CustomerID   *uuid.UUID `db:"customer_id" json:"customer_id,omitempty"`
+	ResourceID   *uuid.UUID `db:"resource_id" json:"resource_id,omitempty"`
+	OrderKind    string     `db:"order_kind" json:"order_kind"`
+	Channel      string     `db:"channel" json:"channel"`
+	TableID      *uuid.UUID `db:"table_id" json:"table_id,omitempty"`
+	TableLabel   string     `db:"table_label" json:"table_label"`
+	AccessToken  uuid.UUID  `db:"access_token" json:"access_token,omitempty"`
+	ResourceName string     `db:"resource_name" json:"resource_name,omitempty"`
 	// CustomerName/CustomerPhone hanya terisi di GetByID (detail) via LEFT JOIN
 	// customers — agar kasir tahu siapa & kontak pemesan. List lain biarkan kosong.
-	CustomerName    string                `db:"customer_name" json:"customer_name,omitempty"`
-	CustomerPhone   string                `db:"customer_phone" json:"customer_phone,omitempty"`
-	OrderNumber     string                `db:"order_number" json:"order_number"`
-	Status          string                `db:"status" json:"status"`
+	CustomerName  string `db:"customer_name" json:"customer_name,omitempty"`
+	CustomerPhone string `db:"customer_phone" json:"customer_phone,omitempty"`
+	OrderNumber   string `db:"order_number" json:"order_number"`
+	Status        string `db:"status" json:"status"`
 	// FulfillmentStatus = progres penyiapan self-order (placed/preparing/ready),
 	// terpisah dari status bayar. Wajib ada field ini karena kolom baru di
 	// sales_orders ikut di setiap SELECT so.* (sqlx safe-mode).
-	FulfillmentStatus string              `db:"fulfillment_status" json:"fulfillment_status"`
-	Subtotal        float64               `db:"subtotal" json:"subtotal"`
-	DiscountAmount  float64               `db:"discount_amount" json:"discount_amount"`
-	GrandTotal      float64               `db:"grand_total" json:"grand_total"`
-	PaidAmount      float64               `db:"paid_amount" json:"paid_amount"`
-	BalanceDue      float64               `db:"balance_due" json:"balance_due"`
-	PaymentStatus   string                `db:"payment_status" json:"payment_status"`
-	PaymentMethod   string                `db:"payment_method" json:"payment_method"`
-	Notes           string                `db:"notes" json:"notes"`
-	CreatedByUserID *uuid.UUID            `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
-	CompletedAt     *time.Time            `db:"completed_at" json:"completed_at,omitempty"`
-	CreatedAt       time.Time             `db:"created_at" json:"created_at"`
-	UpdatedAt       time.Time             `db:"updated_at" json:"updated_at"`
-	PaymentMethods  []OrderPaymentMethod  `db:"-" json:"payment_methods"`
-	PaymentAttempts []OrderPaymentAttempt `db:"-" json:"payment_attempts"`
-	Items           []OrderItem           `db:"-" json:"items"`
-	Events          []OrderEvent          `db:"-" json:"events"`
+	FulfillmentStatus string                `db:"fulfillment_status" json:"fulfillment_status"`
+	Subtotal          float64               `db:"subtotal" json:"subtotal"`
+	DiscountAmount    float64               `db:"discount_amount" json:"discount_amount"`
+	GrandTotal        float64               `db:"grand_total" json:"grand_total"`
+	PaidAmount        float64               `db:"paid_amount" json:"paid_amount"`
+	BalanceDue        float64               `db:"balance_due" json:"balance_due"`
+	PaymentStatus     string                `db:"payment_status" json:"payment_status"`
+	PaymentMethod     string                `db:"payment_method" json:"payment_method"`
+	Notes             string                `db:"notes" json:"notes"`
+	CreatedByUserID   *uuid.UUID            `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
+	CompletedAt       *time.Time            `db:"completed_at" json:"completed_at,omitempty"`
+	CreatedAt         time.Time             `db:"created_at" json:"created_at"`
+	UpdatedAt         time.Time             `db:"updated_at" json:"updated_at"`
+	PaymentMethods    []OrderPaymentMethod  `db:"-" json:"payment_methods"`
+	PaymentAttempts   []OrderPaymentAttempt `db:"-" json:"payment_attempts"`
+	Items             []OrderItem           `db:"-" json:"items"`
+	Events            []OrderEvent          `db:"-" json:"events"`
 }
 
 // OrderEvent adalah satu entri timeline riwayat sebuah sales order.
@@ -112,10 +112,14 @@ type MenuOrderItemInput struct {
 }
 
 // CreateMenuOrderInput membuat sales order jenis "menu" tanpa resource.
+// Pelanggan opsional: pakai CustomerID (existing) ATAU CustomerName+CustomerPhone
+// (find-or-create by phone, sama seperti flow booking). Kosong = walk-in anonim.
 type CreateMenuOrderInput struct {
-	CustomerID string               `json:"customer_id"`
-	Notes      string               `json:"notes"`
-	Items      []MenuOrderItemInput `json:"items"`
+	CustomerID    string               `json:"customer_id"`
+	CustomerName  string               `json:"customer_name"`
+	CustomerPhone string               `json:"customer_phone"`
+	Notes         string               `json:"notes"`
+	Items         []MenuOrderItemInput `json:"items"`
 }
 
 // CreateDineInOrderInput membuat sales order self-order dine-in dari customer:
