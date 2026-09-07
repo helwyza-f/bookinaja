@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/account.dart';
 import '../models/customer_account.dart';
 import '../models/subscription_view.dart';
@@ -172,7 +173,31 @@ class AuthController extends ChangeNotifier {
   /// agar gating booking/kasir/nav ikut ter-update tanpa login ulang.
   Future<void> refreshAppMode() => _refreshAppMode();
 
+  // Intro sekali-tampil untuk pemasangan pertama (SharedPreferences).
+  static const _kIntroSeen = 'intro_seen';
+  bool _introSeen = true; // aman-default: jangan tampilkan intro sampai flag dibaca
+
+  /// True bila user sudah pernah melihat onboarding intro (atau sudah login).
+  bool get introSeen => _introSeen;
+
+  /// Tandai intro sudah dilihat lalu pindah ke landing. Best-effort persist.
+  Future<void> markIntroSeen() async {
+    _introSeen = true;
+    notifyListeners();
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_kIntroSeen, true);
+    } catch (_) {/* diamkan — cukup untuk sesi ini */}
+  }
+
   Future<void> bootstrap() async {
+    // Baca flag intro dulu (murah); menentukan onboarding vs langsung landing.
+    try {
+      final p = await SharedPreferences.getInstance();
+      _introSeen = p.getBool(_kIntroSeen) ?? false;
+    } catch (_) {
+      _introSeen = true; // gagal baca → jangan blokir dengan intro
+    }
     // Coba restore sesi customer dulu; kalau bukan, baru sesi staff.
     final cust = await _customerRepo.restore();
     if (cust != null) {

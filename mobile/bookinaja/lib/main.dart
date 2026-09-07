@@ -46,6 +46,8 @@ import 'state/pos_feed_controller.dart';
 import 'state/discovery_controller.dart';
 import 'state/my_bookings_controller.dart';
 import 'theme.dart';
+import 'screens/splash_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
@@ -242,14 +244,17 @@ class BookinajaAdmin extends StatelessWidget {
   }
 }
 
-/// Menentukan layar awal: booting → splash, belum login → LoginScreen, sudah → HomeShell.
+/// Menentukan layar awal: booting → splash, install pertama → onboarding,
+/// belum login → Landing, sudah → HomeShell.
 class _AuthGate extends StatelessWidget {
   const _AuthGate();
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
-    if (auth.booting) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (auth.booting) return const SplashScreen();
+    // Pemasangan pertama (belum pernah lihat intro & belum login) → onboarding.
+    if (!auth.isLoggedIn && !auth.introSeen) {
+      return OnboardingScreen(onDone: auth.markIntroSeen);
     }
     if (!auth.isLoggedIn) return const LandingScreen();
     if (auth.isCustomer) return const CustomerHomeShell();

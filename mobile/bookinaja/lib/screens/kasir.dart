@@ -837,6 +837,9 @@ Future<void> _openTablePicker(BuildContext context, PosController ctrl, List<Ten
 
 /// Sheet pilih meja untuk order kasir — daftar meja aktif tenant. Opsional:
 /// bisa ditutup tanpa memilih. Tak ada create di sini (kelola meja di admin).
+/// Sheet pilih meja — baris full-width (tap target lega), tinggi sheet
+/// menyesuaikan isi (tak melompong saat meja sedikit) & scroll bila banyak.
+/// Baris terpilih ter-highlight aksen. Ketuk = pilih & tutup.
 class _PosTableSheet extends StatelessWidget {
   const _PosTableSheet({required this.ctrl, required this.tables});
   final PosController ctrl;
@@ -844,80 +847,127 @@ class _PosTableSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.55,
-      minChildSize: 0.35,
-      maxChildSize: 0.9,
-      expand: false,
-      builder: (context, scroll) => Container(
-        decoration: const BoxDecoration(
-          color: BK.bg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(children: [
-          const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 12, 18, 2),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Meja', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BK.ink)),
-                SizedBox(height: 1),
-                Text('Lampirkan ke pesanan — opsional', style: TextStyle(fontSize: 12, color: BK.ink3)),
-              ]),
+    final maxList = MediaQuery.of(context).size.height * 0.55;
+    return Container(
+      decoration: const BoxDecoration(
+        color: BK.bg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Pilih meja', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: BK.ink)),
+                  SizedBox(height: 2),
+                  Text('Lampirkan ke pesanan — opsional', style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+                ]),
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView.separated(
-              controller: scroll,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              itemCount: tables.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
-              itemBuilder: (_, i) {
-                final t = tables[i];
-                final selected = ctrl.tableId == t.id;
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: CircleAvatar(
-                    backgroundColor: selected ? BK.accent : BK.accentSoft,
-                    child: Icon(Icons.table_restaurant_rounded,
-                        size: 18, color: selected ? Colors.white : BK.accent),
-                  ),
-                  title: Text(t.label.isEmpty ? 'Meja' : t.label,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-                  trailing: selected
-                      ? const Icon(Icons.check_circle_rounded, color: BK.accent)
-                      : const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-                  onTap: () {
-                    ctrl.setTable(id: t.id, label: t.label);
-                    Navigator.of(context).pop();
+            Flexible(
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                constraints: BoxConstraints(maxHeight: maxList),
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: BK.line),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemCount: tables.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1, indent: 60, color: BK.line),
+                  itemBuilder: (_, i) {
+                    final t = tables[i];
+                    final selected = ctrl.tableId == t.id;
+                    return _TableRowTile(
+                      label: t.label.isEmpty ? '—' : t.label,
+                      selected: selected,
+                      onTap: () {
+                        ctrl.setTable(id: t.id, label: t.label);
+                        Navigator.of(context).pop();
+                      },
+                    );
                   },
-                );
-              },
-            ),
-          ),
-          if (ctrl.hasTable)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: BK.crit,
-                    side: const BorderSide(color: BK.line),
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () {
-                    ctrl.clearTable();
-                    Navigator.of(context).pop();
-                  },
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Lepas meja', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: SizedBox(
+                width: double.infinity,
+                child: ctrl.hasTable
+                    ? OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: BK.crit,
+                          side: const BorderSide(color: BK.line),
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: () {
+                          ctrl.clearTable();
+                          Navigator.of(context).pop();
+                        },
+                        icon: const Icon(Icons.link_off_rounded, size: 18),
+                        label: const Text('Lepas meja', style: TextStyle(fontWeight: FontWeight.w800)),
+                      )
+                    : TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: BK.ink3,
+                          minimumSize: const Size.fromHeight(46),
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Nanti saja', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris meja full-width: ikon bulat + "Meja X" + centang bila terpilih.
+class _TableRowTile extends StatelessWidget {
+  const _TableRowTile({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: selected ? BK.accentSoft : BK.card,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: selected ? BK.accent : BK.accentSoft,
+            child: Icon(Icons.table_restaurant_rounded, size: 18, color: selected ? Colors.white : BK.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text('Meja $label',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: BK.ink)),
+          ),
+          Icon(
+            selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+            color: selected ? BK.accent : BK.ink3,
+          ),
         ]),
       ),
     );
@@ -1005,6 +1055,22 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent, width: 1.4)),
       );
 
+  Widget _emptyState(IconData icon, String title, {String? hint}) => Padding(
+        padding: const EdgeInsets.fromLTRB(28, 24, 28, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 40, color: BK.ink3),
+            const SizedBox(height: 12),
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(color: BK.ink2, fontSize: 13.5, fontWeight: FontWeight.w600)),
+            if (hint != null) ...[
+              const SizedBox(height: 4),
+              Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: BK.ink3, fontSize: 12)),
+            ],
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final q = _q.trim().toLowerCase();
@@ -1012,18 +1078,16 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
         .where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q))
         .toList();
     final phoneOk = _phoneCtrl.text.trim().isNotEmpty;
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.95,
-      expand: false,
-      builder: (context, scroll) => Container(
-        decoration: const BoxDecoration(
-          color: BK.bg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Column(children: [
+    final maxSheet = MediaQuery.of(context).size.height * 0.88;
+    return Container(
+      decoration: const BoxDecoration(
+        color: BK.bg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheet),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
           Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
           const Padding(
@@ -1045,38 +1109,49 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
               decoration: _dec('Cari nama atau No. HP', Icons.search_rounded),
             ),
           ),
-          Expanded(
+          Flexible(
             child: _error != null
-                ? Center(child: Text(_error!, style: const TextStyle(color: BK.ink3)))
+                ? _emptyState(Icons.error_outline_rounded, _error!)
                 : _all == null
-                    ? const Center(child: CircularProgressIndicator(color: BK.accent))
+                    ? const SizedBox(height: 140, child: Center(child: CircularProgressIndicator(color: BK.accent)))
                     : items.isEmpty
-                        ? Center(
-                            child: Text(q.isEmpty ? 'Belum ada pelanggan tersimpan.' : 'Tak ada pelanggan cocok.',
-                                style: const TextStyle(color: BK.ink3, fontSize: 13)))
-                        : ListView.separated(
-                            controller: scroll,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
-                            itemBuilder: (_, i) {
-                              final c = items[i];
-                              return ListTile(
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                                leading: CircleAvatar(
-                                  backgroundColor: BK.accentSoft,
-                                  child: Text(
-                                    (c.name.isNotEmpty ? c.name[0] : '?').toUpperCase(),
-                                    style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w800),
+                        ? _emptyState(
+                            q.isEmpty ? Icons.people_outline_rounded : Icons.search_off_rounded,
+                            q.isEmpty ? 'Belum ada pelanggan tersimpan.' : 'Tak ada pelanggan cocok.',
+                            hint: q.isEmpty ? 'Tambahkan lewat "Pelanggan baru" di bawah.' : null,
+                          )
+                        : Container(
+                            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            decoration: BoxDecoration(
+                              color: BK.card,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: BK.line),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              padding: EdgeInsets.zero,
+                              itemCount: items.length,
+                              separatorBuilder: (_, _) => const Divider(height: 1, indent: 60, color: BK.line),
+                              itemBuilder: (_, i) {
+                                final c = items[i];
+                                return ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                                  leading: CircleAvatar(
+                                    backgroundColor: BK.accentSoft,
+                                    child: Text(
+                                      (c.name.isNotEmpty ? c.name[0] : '?').toUpperCase(),
+                                      style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w800),
+                                    ),
                                   ),
-                                ),
-                                title: Text(c.name.isEmpty ? 'Tanpa nama' : c.name,
-                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-                                subtitle: c.phone.isEmpty ? null : Text(c.phone, style: const TextStyle(fontSize: 12, color: BK.ink3)),
-                                trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-                                onTap: () => _pickExisting(c),
-                              );
-                            },
+                                  title: Text(c.name.isEmpty ? 'Tanpa nama' : c.name,
+                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                                  subtitle: c.phone.isEmpty ? null : Text(c.phone, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                                  trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+                                  onTap: () => _pickExisting(c),
+                                );
+                              },
+                            ),
                           ),
           ),
           // Aksi sekunder: tambah pelanggan baru (tersembunyi sampai diketuk agar

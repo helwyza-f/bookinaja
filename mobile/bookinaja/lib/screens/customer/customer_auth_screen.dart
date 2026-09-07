@@ -27,6 +27,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   bool _otpSent = false;
   bool _sendingOtp = false;
   bool _resendingOtp = false;
+  bool _otpError = false; // state kotak OTP merah + pesan inline
 
   // Email
   final _email = TextEditingController();
@@ -73,8 +74,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   }
 
   Future<void> _verifyOtp() async {
-    if (_otp.text.trim().length < 4) {
-      _err('Kode OTP belum lengkap');
+    if (_otp.text.trim().length < 6) {
+      setState(() => _otpError = true);
       return;
     }
     final auth = context.read<AuthController>();
@@ -86,7 +87,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     if (ok) {
       _popToRoot();
     } else {
-      _err('Verifikasi gagal', auth.error ?? 'Kode salah / kedaluwarsa.');
+      // Error inline (kotak merah + pesan) — konsep layar kode.
+      setState(() => _otpError = true);
     }
   }
 
@@ -212,16 +214,31 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       autofillHints: const [AutofillHints.telephoneNumber],
     ),
     if (_otpSent) ...[
-      const SizedBox(height: 12),
-      BkAuthField(
-        controller: _otp,
-        label: 'Kode OTP',
-        icon: Icons.password_outlined,
-        keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.done,
-        autofillHints: const [AutofillHints.oneTimeCode],
-        onSubmitted: submitting ? null : _verifyOtp,
+      const SizedBox(height: 18),
+      const Text(
+        'Masukkan 6 digit kode dari WhatsApp',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
       ),
+      const SizedBox(height: 12),
+      BkOtpField(
+        controller: _otp,
+        length: 6,
+        hasError: _otpError,
+        enabled: !submitting,
+        onChanged: (_) {
+          if (_otpError) setState(() => _otpError = false);
+        },
+        onCompleted: submitting ? null : (_) => _verifyOtp(),
+      ),
+      if (_otpError) ...[
+        const SizedBox(height: 10),
+        const Text(
+          'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+        ),
+      ],
       Align(
         alignment: Alignment.centerRight,
         child: TextButton(
@@ -314,6 +331,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   final _password = TextEditingController();
   final _otp = TextEditingController();
   bool _sent = false; // true setelah OTP aktivasi terkirim
+  bool _otpError = false;
   bool _busy = false;
 
   @override
@@ -364,8 +382,8 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   }
 
   Future<void> _verify() async {
-    if (_otp.text.trim().length < 4) {
-      _err('Kode OTP belum lengkap');
+    if (_otp.text.trim().length < 6) {
+      setState(() => _otpError = true);
       return;
     }
     final auth = context.read<AuthController>();
@@ -377,7 +395,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
     if (ok) {
       Navigator.of(context).popUntil((r) => r.isFirst);
     } else {
-      _err('Verifikasi gagal', auth.error ?? 'Kode salah / kedaluwarsa.');
+      setState(() => _otpError = true);
     }
   }
 
@@ -433,15 +451,30 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
             onPressed: _register,
           ),
         ] else ...[
-          BkAuthField(
-            controller: _otp,
-            label: 'Kode OTP',
-            icon: Icons.password_outlined,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            onSubmitted: submitting ? null : _verify,
+          const Text(
+            'Masukkan 6 digit kode dari WhatsApp',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 12),
+          BkOtpField(
+            controller: _otp,
+            length: 6,
+            hasError: _otpError,
+            enabled: !submitting,
+            onChanged: (_) {
+              if (_otpError) setState(() => _otpError = false);
+            },
+            onCompleted: submitting ? null : (_) => _verify(),
+          ),
+          if (_otpError) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 16),
           BkAuthButton(
             label: 'Verifikasi & masuk',
@@ -503,6 +536,7 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
   final _otp = TextEditingController();
   bool _sent = false;
   bool _busy = false;
+  bool _otpError = false;
 
   @override
   void dispose() {
@@ -543,8 +577,8 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
   }
 
   Future<void> _verify() async {
-    if (_otp.text.trim().length < 4) {
-      _err('Kode OTP belum lengkap');
+    if (_otp.text.trim().length < 6) {
+      setState(() => _otpError = true);
       return;
     }
     final auth = context.read<AuthController>();
@@ -556,7 +590,7 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
     if (ok) {
       Navigator.of(context).popUntil((r) => r.isFirst);
     } else {
-      _err('Verifikasi gagal', auth.error ?? 'Kode salah / kedaluwarsa.');
+      setState(() => _otpError = true);
     }
   }
 
@@ -592,15 +626,30 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
           const SizedBox(height: 16),
           BkAuthButton(label: 'Kirim OTP', loading: _busy, onPressed: _claim),
         ] else ...[
-          BkAuthField(
-            controller: _otp,
-            label: 'Kode OTP',
-            icon: Icons.password_outlined,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            onSubmitted: submitting ? null : _verify,
+          const Text(
+            'Masukkan 6 digit kode dari WhatsApp',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 12),
+          BkOtpField(
+            controller: _otp,
+            length: 6,
+            hasError: _otpError,
+            enabled: !submitting,
+            onChanged: (_) {
+              if (_otpError) setState(() => _otpError = false);
+            },
+            onCompleted: submitting ? null : (_) => _verify(),
+          ),
+          if (_otpError) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 16),
           BkAuthButton(
             label: 'Verifikasi & masuk',
@@ -629,6 +678,7 @@ class _CustomerForgotPasswordScreenState
   final _newPass = TextEditingController();
   bool _sent = false;
   bool _busy = false;
+  bool _otpError = false;
 
   @override
   void dispose() {
@@ -667,8 +717,8 @@ class _CustomerForgotPasswordScreenState
   }
 
   Future<void> _verify() async {
-    if (_otp.text.trim().length < 4) {
-      _err('Kode OTP belum lengkap');
+    if (_otp.text.trim().length < 6) {
+      setState(() => _otpError = true);
       return;
     }
     if (_newPass.text.length < 6) {
@@ -686,7 +736,10 @@ class _CustomerForgotPasswordScreenState
       BkToast.success(context, 'Password diperbarui. Silakan masuk.');
       Navigator.of(context).pop();
     } catch (e) {
-      if (mounted) _err('Gagal reset password', '$e');
+      if (mounted) {
+        setState(() => _otpError = true);
+        _err('Gagal reset password', '$e');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -719,14 +772,30 @@ class _CustomerForgotPasswordScreenState
             onPressed: _request,
           ),
         ] else ...[
-          BkAuthField(
-            controller: _otp,
-            label: 'Kode OTP',
-            icon: Icons.password_outlined,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.oneTimeCode],
+          const Text(
+            'Masukkan 6 digit kode dari WhatsApp',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 12),
+          BkOtpField(
+            controller: _otp,
+            length: 6,
+            hasError: _otpError,
+            enabled: !_busy,
+            autofocus: false,
+            onChanged: (_) {
+              if (_otpError) setState(() => _otpError = false);
+            },
+          ),
+          if (_otpError) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 12),
           BkAuthField(
             controller: _newPass,

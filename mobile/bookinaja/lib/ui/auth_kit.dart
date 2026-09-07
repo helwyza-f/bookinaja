@@ -265,6 +265,160 @@ class _BkAuthFieldState extends State<BkAuthField> {
   }
 }
 
+/// Input OTP bergaya kotak per-digit (segmented) — konsep seperti kode e-mail:
+/// tiap digit punya kotaknya sendiri, kotak aktif ter-highlight aksen, dan
+/// state error mewarnai semua kotak merah. Terikat ke satu [controller] biasa
+/// sehingga logika verifikasi lama (baca `controller.text`) tetap jalan.
+class BkOtpField extends StatefulWidget {
+  const BkOtpField({
+    super.key,
+    required this.controller,
+    this.length = 6,
+    this.hasError = false,
+    this.enabled = true,
+    this.autofocus = true,
+    this.onChanged,
+    this.onCompleted,
+  });
+
+  final TextEditingController controller;
+  final int length;
+  final bool hasError;
+  final bool enabled;
+  final bool autofocus;
+  final ValueChanged<String>? onChanged;
+
+  /// Dipanggil sekali saat semua digit terisi — enak untuk auto-verifikasi.
+  final ValueChanged<String>? onCompleted;
+
+  @override
+  State<BkOtpField> createState() => _BkOtpFieldState();
+}
+
+class _BkOtpFieldState extends State<BkOtpField> {
+  late final FocusNode _focus;
+  String _lastValue = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _focus = FocusNode();
+    widget.controller.addListener(_onChanged);
+    _lastValue = widget.controller.text;
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onChanged);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onChanged() {
+    final v = widget.controller.text;
+    if (v == _lastValue) return; // hanya reaksi pada perubahan teks nyata
+    _lastValue = v;
+    setState(() {});
+    widget.onChanged?.call(v);
+    if (v.length == widget.length) {
+      _focus.unfocus();
+      widget.onCompleted?.call(v);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.controller.text;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.enabled ? () => _focus.requestFocus() : null,
+      child: Stack(
+        children: [
+          Row(
+            children: [
+              for (int i = 0; i < widget.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _box(i, text)),
+              ],
+            ],
+          ),
+          // Field asli transparan menumpuk di atas kotak: menangkap ketukan,
+          // keyboard, paste, dan autofill kode OTP — tapi tak terlihat.
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0,
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _focus,
+                enabled: widget.enabled,
+                autofocus: widget.autofocus,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                showCursor: false,
+                enableInteractiveSelection: false,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(widget.length),
+                ],
+                style: const TextStyle(color: Colors.transparent, height: 1),
+                cursorColor: Colors.transparent,
+                decoration: const InputDecoration(
+                  counterText: '',
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _box(int i, String text) {
+    final filled = i < text.length;
+    final char = filled ? text[i] : '';
+    // Kotak "aktif" = posisi digit berikutnya yang akan diisi (saat fokus).
+    final isCursor = _focus.hasFocus && i == text.length && text.length < widget.length;
+
+    final Color border;
+    double width = 1.4;
+    if (widget.hasError) {
+      border = BK.crit;
+      width = 1.6;
+    } else if (isCursor) {
+      border = BK.accent;
+      width = 1.8;
+    } else if (filled) {
+      border = BK.accent;
+    } else {
+      border = BK.line;
+    }
+
+    return AspectRatio(
+      aspectRatio: 0.82,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: border, width: width),
+        ),
+        child: Text(
+          char,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: widget.hasError ? BK.crit : BK.ink,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Tombol utama auth — konsisten + loading + haptic ringan saat ditekan.
 class BkAuthButton extends StatelessWidget {
   const BkAuthButton({
