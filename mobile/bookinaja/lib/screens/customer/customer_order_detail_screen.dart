@@ -685,19 +685,25 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   @override
   Widget build(BuildContext context) {
     final needsProof = _method != null && _needsProof(_method!);
+    // Tinggi di-cap & CTA dipatok agar tombol selalu terjangkau — sheet ini
+    // bisa panjang (QR + detail rekening + bukti).
+    final maxH = MediaQuery.of(context).size.height * 0.9;
     return Padding(
-      padding: EdgeInsets.only(
-        left: 20, right: 20, top: 18, bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Bayar Rp${rupiah(widget.amount)}',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
-          const SizedBox(height: 4),
-          const Text('Pilih metode transfer/QRIS, upload bukti, lalu ajukan. Pembayaran diverifikasi tenant.',
-              style: TextStyle(fontSize: 12.5, color: BK.ink3)),
-          const SizedBox(height: 14),
-          for (final m in widget.methods) _methodTile(m),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Bayar Rp${rupiah(widget.amount)}',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                const SizedBox(height: 4),
+                const Text('Pilih metode, ikuti instruksi, lalu ajukan. Pembayaran diverifikasi tenant.',
+                    style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+                const SizedBox(height: 14),
+                _methodSelector(),
           if (_method != null && _method!.instructions.isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(
@@ -774,19 +780,77 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),
-          const SizedBox(height: 16),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
-            onPressed: _canSubmit
-                ? () => Navigator.pop(context, (method: _method!.code, note: _noteCtrl.text.trim(), proofUrl: _proofUrl ?? ''))
-                : null,
-            child: Text(
-                _method == null
-                    ? 'Pilih metode dulu'
-                    : (_uploading ? 'Mengunggah bukti…' : (needsProof && (_proofUrl == null || _proofUrl!.isEmpty) ? 'Upload bukti dulu' : 'Ajukan pembayaran')),
-                style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+            ),
           ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
+                onPressed: _canSubmit
+                    ? () => Navigator.pop(context, (method: _method!.code, note: _noteCtrl.text.trim(), proofUrl: _proofUrl ?? ''))
+                    : null,
+                child: Text(
+                    _method == null
+                        ? 'Pilih metode dulu'
+                        : (_uploading ? 'Mengunggah bukti…' : (needsProof && (_proofUrl == null || _proofUrl!.isEmpty) ? 'Upload bukti dulu' : 'Ajukan pembayaran')),
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Selektor adaptif: ≤3 metode = tile penuh; >3 = grid chip 2-kolom ringkas.
+  Widget _methodSelector() {
+    if (widget.methods.length <= 3) {
+      return Column(children: [for (final m in widget.methods) _methodTile(m)]);
+    }
+    final rows = <Widget>[];
+    for (var i = 0; i < widget.methods.length; i += 2) {
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          Expanded(child: _methodChip(widget.methods[i])),
+          const SizedBox(width: 8),
+          Expanded(child: i + 1 < widget.methods.length ? _methodChip(widget.methods[i + 1]) : const SizedBox.shrink()),
+        ]),
+      ));
+    }
+    return Column(children: rows);
+  }
+
+  Widget _methodChip(PaymentMethodOption m) {
+    final on = _method?.code == m.code;
+    final c = '${m.category} ${m.code}'.toLowerCase();
+    final icon = c.contains('qr')
+        ? Icons.qr_code_2_rounded
+        : (c.contains('wallet') || c.contains('ewallet'))
+            ? Icons.account_balance_wallet_outlined
+            : Icons.account_balance_rounded;
+    return GestureDetector(
+      onTap: () => setState(() => _method = m),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: on ? BK.accentSoft : BK.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
+        ),
+        child: Row(children: [
+          Icon(icon, size: 18, color: on ? BK.accent : BK.ink2),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(m.displayName,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
+          ),
+          if (on) const Icon(Icons.check_circle_rounded, size: 16, color: BK.accent),
         ]),
       ),
     );

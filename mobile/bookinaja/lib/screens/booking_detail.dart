@@ -885,6 +885,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   String? _proofPath; // path lokal foto yang dipilih
   String? _proofUrl; // url setelah terunggah
   bool _uploading = false;
+  bool _showNote = false; // catatan admin dikolaps sampai diminta
   String? _error;
 
   @override
@@ -974,9 +975,13 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   Widget build(BuildContext context) {
     final isCash = _method == _cashCode;
     final canSubmit = _method != null && !_uploading;
+    // Tinggi di-cap & CTA dipatok (di luar scroll) agar "Catat pembayaran" selalu
+    // terjangkau walau metode banyak / field terbuka / keyboard naik.
+    final maxH = MediaQuery.of(context).size.height * 0.9;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
           Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
@@ -986,66 +991,33 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
             ]),
           ),
-          // Total tagihan
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14)),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Total tagihan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: BK.ink2)),
-                const SizedBox(height: 2),
-                Text('Rp${rupiah(widget.amount)}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BK.ink)),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Total tagihan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: BK.ink2)),
+                    const SizedBox(height: 2),
+                    Text('Rp${rupiah(widget.amount)}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BK.ink)),
+                  ]),
+                ),
+                const SizedBox(height: 18),
+                const Text('METODE PEMBAYARAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3, letterSpacing: 0.4)),
+                const SizedBox(height: 10),
+                _methodSelector(isCash),
+                // Foto bukti + catatan hanya relevan untuk pembayaran non-tunai.
+                if (_method != null && !isCash) ...[const SizedBox(height: 16), ..._proofNoteFields()],
               ]),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('METODE PEMBAYARAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3, letterSpacing: 0.4)),
-              const SizedBox(height: 10),
-              // Tunai — langsung tercatat lunas (tanpa verifikasi).
-              _methodTile(icon: Icons.payments_rounded, label: 'Tunai (cash)', selected: isCash, onTap: () => setState(() => _method = _cashCode)),
-              for (final m in widget.methods)
-                _methodTile(
-                  icon: _methodIcon(m),
-                  label: m.displayName,
-                  subtitle: 'Bukti opsional · menunggu verifikasi',
-                  selected: _method == m.code,
-                  onTap: () => setState(() => _method = m.code),
-                ),
-              // Foto bukti + catatan hanya relevan untuk pembayaran non-tunai.
-              if (_method != null && !isCash) ...[
-                const SizedBox(height: 6),
-                const Text('FOTO BUKTI (OPSIONAL)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
-                const SizedBox(height: 8),
-                _proofPreview(),
-                if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: const TextStyle(color: BK.crit, fontSize: 12))),
-                const SizedBox(height: 14),
-                const Text('CATATAN ADMIN (OPSIONAL)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _note,
-                  maxLines: 2,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    hintText: 'mis. transfer BCA a.n. Budi, ref 8821',
-                    isDense: true,
-                    filled: true, fillColor: BK.bg,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
-                  ),
-                ),
-              ],
-            ]),
           ),
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
@@ -1060,6 +1032,176 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
       ),
     );
   }
+
+  /// Selektor adaptif: ≤3 metode (termasuk Tunai) = tile penuh; >3 = Tunai
+  /// primer + grid chip 2-kolom agar ringkas walau tenant punya banyak metode.
+  Widget _methodSelector(bool isCash) {
+    final cashTile = _methodTile(
+      icon: Icons.payments_rounded, label: 'Tunai (cash)', selected: isCash,
+      onTap: () => setState(() => _method = _cashCode),
+    );
+    if (1 + widget.methods.length <= 3) {
+      return Column(children: [
+        cashTile,
+        for (final m in widget.methods)
+          _methodTile(
+            icon: _methodIcon(m), label: m.displayName,
+            subtitle: 'Bukti opsional · menunggu verifikasi',
+            selected: _method == m.code,
+            onTap: () => setState(() => _method = m.code),
+          ),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      cashTile,
+      const SizedBox(height: 2),
+      _methodGrid(widget.methods),
+      const SizedBox(height: 8),
+      Row(children: const [
+        Icon(Icons.info_outline_rounded, size: 13, color: BK.ink3),
+        SizedBox(width: 6),
+        Expanded(
+          child: Text('Metode non-tunai: bukti opsional · menunggu verifikasi',
+              style: TextStyle(fontSize: 11, color: BK.ink3)),
+        ),
+      ]),
+    ]);
+  }
+
+  Widget _methodGrid(List<PaymentMethodOption> list) {
+    final rows = <Widget>[];
+    for (var i = 0; i < list.length; i += 2) {
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          Expanded(child: _methodChip(list[i])),
+          const SizedBox(width: 8),
+          Expanded(child: i + 1 < list.length ? _methodChip(list[i + 1]) : const SizedBox.shrink()),
+        ]),
+      ));
+    }
+    return Column(children: rows);
+  }
+
+  Widget _methodChip(PaymentMethodOption m) {
+    final on = _method == m.code;
+    return GestureDetector(
+      onTap: () => setState(() => _method = m.code),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: on ? BK.accentSoft : BK.bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
+        ),
+        child: Row(children: [
+          Icon(_methodIcon(m), size: 18, color: on ? BK.accent : BK.ink2),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(m.displayName,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
+          ),
+          if (on) const Icon(Icons.check_circle_rounded, size: 16, color: BK.accent),
+        ]),
+      ),
+    );
+  }
+
+  /// Bukti & catatan (opsional) dikolaps jadi chip — tak lagi memakan ~200px.
+  List<Widget> _proofNoteFields() {
+    final hasProof = _proofUrl != null && _proofPath != null;
+    return [
+      Row(children: [
+        Expanded(
+          child: _uploading
+              ? _uploadingChip()
+              : hasProof
+                  ? _proofAttached()
+                  : _attachProofButton(),
+        ),
+        if (!_showNote && _note.text.isEmpty) ...[
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BK.ink2, side: const BorderSide(color: BK.line),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            ),
+            onPressed: () => setState(() => _showNote = true),
+            icon: const Icon(Icons.notes_rounded, size: 16),
+            label: const Text('Catatan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ]),
+      if (_error != null)
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: const TextStyle(color: BK.crit, fontSize: 12))),
+      if (_showNote || _note.text.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _note,
+          maxLines: 2,
+          autofocus: _showNote && _note.text.isEmpty,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'mis. transfer BCA a.n. Budi, ref 8821',
+            isDense: true,
+            filled: true, fillColor: BK.bg,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _attachProofButton() => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: BK.ink2, side: const BorderSide(color: BK.line),
+          padding: const EdgeInsets.symmetric(vertical: 12), alignment: Alignment.center,
+        ),
+        onPressed: _pickSource,
+        icon: const Icon(Icons.add_a_photo_outlined, size: 17),
+        label: const Text('Lampirkan bukti (opsional)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+      );
+
+  Widget _uploadingChip() => Container(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(width: 10),
+          Text('Mengunggah…', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+        ]),
+      );
+
+  Widget _proofAttached() => Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+        child: Row(children: [
+          GestureDetector(
+            onTap: _pickSource,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(File(_proofPath!), width: 40, height: 40, fit: BoxFit.cover),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text('Bukti terlampir · ketuk untuk ganti',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+            onPressed: () => setState(() { _proofPath = null; _proofUrl = null; }),
+          ),
+        ]),
+      );
 
   Widget _methodTile({required IconData icon, required String label, String? subtitle, required bool selected, required VoidCallback onTap}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -1087,82 +1229,5 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         ),
       );
 
-  Widget _proofPreview() {
-    // Sedang unggah — tampilkan preview yang di-overlay spinner.
-    if (_uploading && _proofPath != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(children: [
-          Image.file(File(_proofPath!), height: 170, width: double.infinity, fit: BoxFit.cover),
-          Positioned.fill(
-            child: Container(
-              color: Colors.black.withValues(alpha: .38),
-              child: const Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-                  SizedBox(height: 8),
-                  Text('Mengunggah…', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                ]),
-              ),
-            ),
-          ),
-        ]),
-      );
-    }
-    // Sudah terunggah — preview penuh, ketuk untuk ganti, ada tombol hapus.
-    if (_proofUrl != null && _proofPath != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(children: [
-          Image.file(File(_proofPath!), height: 170, width: double.infinity, fit: BoxFit.cover),
-          Positioned.fill(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(onTap: _pickSource),
-            ),
-          ),
-          Positioned(
-            left: 8, bottom: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: BK.live, borderRadius: BorderRadius.circular(999)),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.check_circle_rounded, color: Colors.white, size: 13),
-                SizedBox(width: 4),
-                Text('Bukti terlampir', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ),
-          Positioned(
-            top: 8, right: 8,
-            child: GestureDetector(
-              onTap: () => setState(() { _proofPath = null; _proofUrl = null; }),
-              child: Container(
-                padding: const EdgeInsets.all(5),
-                decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                child: const Icon(Icons.close_rounded, color: Colors.white, size: 16),
-              ),
-            ),
-          ),
-        ]),
-      );
-    }
-    // Kosong — placeholder unggah.
-    return GestureDetector(
-      onTap: _pickSource,
-      child: Container(
-        height: 112,
-        width: double.infinity,
-        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
-        child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.add_a_photo_outlined, color: BK.ink3, size: 26),
-          SizedBox(height: 8),
-          Text('Unggah foto bukti', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: BK.ink2)),
-          SizedBox(height: 2),
-          Text('Kamera atau galeri', style: TextStyle(fontSize: 11, color: BK.ink3)),
-        ]),
-      ),
-    );
-  }
 }
 
