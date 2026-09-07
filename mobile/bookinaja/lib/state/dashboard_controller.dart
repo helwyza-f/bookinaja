@@ -31,6 +31,22 @@ class DashboardController extends ChangeNotifier {
   List<LiveSession> live = const [];
   List<Booking> upcoming = const []; // beberapa booking berikutnya (soonest first)
 
+  // ---- Izin (agar beranda degrade, bukan error, untuk staff izin terbatas) ----
+  // Home selalu tampil untuk semua staff; tanpa cek izin, load() menembak
+  // endpoint yang mungkin 403 → kartu "Gagal memuat". Flag ini melewati fetch
+  // yang tak berizin sehingga Home tampil terbatas, bukan rusak.
+  bool _canBookings = true;
+  bool _canAnalytics = true;
+  bool _canReports = true;
+  bool _canPos = true;
+
+  void setPermissions({required bool bookings, required bool analytics, required bool reports, required bool pos}) {
+    _canBookings = bookings;
+    _canAnalytics = analytics;
+    _canReports = reports;
+    _canPos = pos;
+  }
+
   // ---- POS (mode booking_pos) ----
   /// Kasir aktif (booking_pos + posStandalone). Diselaraskan dari HomeShell.
   bool _kasirActive = false;
@@ -174,14 +190,17 @@ class DashboardController extends ChangeNotifier {
       notifyListeners();
     }
     try {
+      // Fetch hanya yang berizin (staff tanpa analytics.read/bookings.read tetap
+      // dapat Home terbatas alih-alih 403). summaryToday→analytics.read;
+      // activeSessions & listAll→bookings.read.
       final r = await Future.wait([
-        _repo.summaryToday(),
-        _repo.activeSessions(),
-        _repo.listAll(),
+        _canAnalytics ? _repo.summaryToday() : Future.value(null),
+        _canBookings ? _repo.activeSessions() : Future.value(const <LiveSession>[]),
+        _canBookings ? _repo.listAll() : Future.value(const <Booking>[]),
       ]);
-      final s = r[0] as ({int omzet, int bookingsToday});
-      omzet = s.omzet;
-      bookingsToday = s.bookingsToday;
+      final s = r[0] as ({int omzet, int bookingsToday})?;
+      omzet = s?.omzet ?? 0;
+      bookingsToday = s?.bookingsToday ?? 0;
       live = r[1] as List<LiveSession>;
       activeCount = live.length;
       final bookings = r[2] as List<Booking>;
@@ -216,7 +235,7 @@ class DashboardController extends ChangeNotifier {
     if (!_bookingMode || !_kasirActive) return;
     final pos = posRepo;
     final reports = reportsRepo;
-    if (pos != null) {
+    if (pos != null && _canPos) {
       try {
         // Semua order terbuka dianggap perlu ditindak (bon berjalan / belum
         // bayar / menunggu verifikasi) — konsisten dengan dashboard kasir.
@@ -228,7 +247,7 @@ class DashboardController extends ChangeNotifier {
     // Omzet POS = total laporan (booking + POS) − omzet booking. Endpoint laporan
     // butuh izin reports.read; bila 403/gagal, posOmzet tetap 0 → hero jatuh ke
     // omzet booking (perilaku lama) alih-alih menampilkan angka salah.
-    if (reports != null) {
+    if (reports != null && _canReports) {
       try {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);

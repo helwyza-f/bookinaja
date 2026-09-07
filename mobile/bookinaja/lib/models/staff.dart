@@ -133,7 +133,7 @@ const List<PermissionGroup> kPermissionCatalog = [
   ], scope: PermScope.booking),
   PermissionGroup('Pelanggan', Icons.people_outline, [
     PermissionDef('customers.read', 'Lihat pelanggan'),
-  ], scope: PermScope.booking),
+  ], scope: PermScope.always),
   PermissionGroup('Biaya operasional', Icons.payments_outlined, [
     PermissionDef('expenses.read', 'Lihat biaya'),
     PermissionDef('expenses.create', 'Catat biaya'),

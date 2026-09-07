@@ -36,6 +36,7 @@ import 'state/admin_notifications_controller.dart';
 import 'repositories/customer_payment_repository.dart';
 import 'realtime/realtime_channels.dart';
 import 'realtime/realtime_client.dart';
+import 'models/permissions.dart';
 import 'state/auth_controller.dart';
 import 'state/bookings_controller.dart';
 import 'state/dashboard_controller.dart';
@@ -275,9 +276,17 @@ class _HomeShellState extends State<HomeShell> {
       // Selaraskan mode dulu supaya load() dashboard tak memanggil endpoint
       // booking di tenant pos_only (setBookingMode(true) tak memicu reload).
       final dash = context.read<DashboardController>();
+      // Sadar-izin: staff dengan peran terbatas tetap dapat Home yang degrade
+      // (bukan "Gagal memuat") — fetch yang tak berizin dilewati.
+      dash.setPermissions(
+        bookings: auth.can(Perm.bookingsRead),
+        analytics: auth.can(Perm.analyticsRead),
+        reports: auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]),
+        pos: auth.can(Perm.posRead),
+      );
       dash.setKasirActive(auth.kasirEnabled); // POS-aware sebelum load pertama
       dash.setBookingMode(bookingEnabled);
-      if (bookingEnabled) {
+      if (bookingEnabled && auth.can(Perm.bookingsRead)) {
         context.read<BookingsController>().load();
       }
       context.read<DashboardController>().load();
@@ -294,6 +303,12 @@ class _HomeShellState extends State<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final dash = context.read<DashboardController>();
+      dash.setPermissions(
+        bookings: auth.can(Perm.bookingsRead),
+        analytics: auth.can(Perm.analyticsRead),
+        reports: auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]),
+        pos: auth.can(Perm.posRead),
+      );
       dash.setKasirActive(auth.kasirEnabled);
       dash.setBookingMode(auth.bookingEnabled);
     });

@@ -54,11 +54,18 @@ class _RangeState {
 /// Hub Laporan v2 — mengelola rentang aktif + cache per-rentang. Section dimuat
 /// malas (lazy) agar buka tab tak menarik semua data sekaligus.
 class ReportsController extends ChangeNotifier {
-  ReportsController(this._repo) {
-    _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
-    ensureOverview();
+  /// [autoLoad] false → jangan fetch/berlangganan realtime (dipakai dashboard
+  /// kasir untuk staff TANPA izin `reports.read`, agar tak menembak endpoint
+  /// yang pasti 403; UI menampilkan state terkunci, bukan error).
+  ReportsController(this._repo, {bool autoLoad = true}) : _autoLoad = autoLoad {
+    if (autoLoad) {
+      _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
+      ensureOverview();
+    }
   }
   final ReportsRepository _repo;
+  final bool _autoLoad;
+  bool get canLoad => _autoLoad;
 
   ReportRange range = ReportRange.of(ReportPeriod.today);
   final Map<String, _RangeState> _cache = {};

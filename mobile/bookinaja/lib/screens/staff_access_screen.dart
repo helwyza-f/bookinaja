@@ -86,40 +86,50 @@ class _StaffViewState extends State<_StaffView> {
     }
   }
 
-  // ── Segmented control (Tim / Peran) ────────────────────────────────────────
+  // ── Segmented control (Tim / Peran) — indikator pil MELUNCUR ────────────────
   Widget _segment() {
-    Widget seg(int i, String label, IconData icon) {
+    const items = [('Tim', Icons.people_outline), ('Peran', Icons.shield_outlined)];
+    Widget seg(int i) {
       final on = _tab == i;
       return Expanded(
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => setState(() => _tab = i),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            decoration: BoxDecoration(
-              color: on ? BK.card : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: on ? [BoxShadow(color: BK.ink.withValues(alpha: .06), blurRadius: 6, offset: const Offset(0, 2))] : null,
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 16, color: on ? BK.accent : BK.ink3),
-              const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.ink : BK.ink3)),
-            ]),
-          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(items[i].$2, size: 16, color: on ? BK.accent : BK.ink3),
+            const SizedBox(width: 6),
+            Text(items[i].$1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.ink : BK.ink3)),
+          ]),
         ),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Container(
+        height: 42,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
-        child: Row(children: [
-          seg(0, 'Tim', Icons.people_outline),
-          seg(1, 'Peran', Icons.shield_outlined),
-        ]),
+        child: LayoutBuilder(
+          builder: (context, c) => Stack(alignment: Alignment.center, children: [
+            // Pil putih yang meluncur ke segmen aktif (bukan cross-fade warna).
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: _tab == 0 ? Alignment.centerLeft : Alignment.centerRight,
+              child: Container(
+                width: c.maxWidth / 2,
+                height: c.maxHeight,
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: .06), blurRadius: 6, offset: const Offset(0, 2))],
+                ),
+              ),
+            ),
+            Row(children: [seg(0), seg(1)]),
+          ]),
+        ),
       ),
     );
   }
@@ -535,6 +545,9 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
   Future<void> _save(StaffController c) async {
     final name = _name.text.trim();
     if (name.isEmpty) return BkToast.error(context, 'Nama peran wajib diisi');
+    // Tanpa floor izin: owner bebas membuat peran least-privilege (mis. kasir
+    // yang tak bisa lihat laporan). Beranda staff aman lewat degrade (Home tak
+    // memuat data yang tak berizin), jadi tak perlu memaksa izin baca apa pun.
     // Kirim hanya key dari katalog penuh (buang legacy). Tetap pertahankan izin
     // lintas-mode yang mungkin sudah ada di peran ini walau grupnya tak tampil.
     final catalogKeys = kPermissionCatalog.expand((g) => g.perms).map((p) => p.key).toSet();
@@ -628,6 +641,8 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
               ),
             ),
             const SizedBox(height: 20),
+            // Preset cepat — hanya saat membuat peran baru (mulai dari 0).
+            if (!_isEdit) _presets(cat),
             Row(children: [
               _label('IZIN AKSES'),
               const Spacer(),
@@ -656,6 +671,51 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
         ),
       ),
+    );
+  }
+
+  /// Preset izin cepat untuk peran umum — dipotong ke katalog mode aktif.
+  Widget _presets(List<PermissionGroup> cat) {
+    final catalogKeys = cat.expand((g) => g.perms).map((p) => p.key).toSet();
+    void apply(String name, Set<String> keys) => setState(() {
+          if (_name.text.trim().isEmpty) _name.text = name;
+          _perms
+            ..clear()
+            ..addAll(keys.where(catalogKeys.contains));
+        });
+    Widget chip(String label, Set<String> keys) => ActionChip(
+          label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          onPressed: () => apply(label, keys),
+          backgroundColor: BK.card,
+          side: const BorderSide(color: BK.line),
+          labelStyle: const TextStyle(color: BK.ink),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _label('MULAI DARI PRESET'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          // Kasir: jualan + lihat menu (bukan ubah) + cetak nota. Sengaja TANPA
+          // reports.read → kasir tak melihat laporan/omzet (least-privilege).
+          chip('Kasir', const {
+            'pos.read', 'pos.order.add', 'pos.checkout', 'pos.cash.settle',
+            'fnb.read', 'customers.read', 'receipts.print',
+          }),
+          chip('Manajer', const {
+            'bookings.read', 'bookings.create', 'bookings.update', 'bookings.confirm', 'bookings.cancel',
+            'sessions.start', 'sessions.extend', 'sessions.complete',
+            'pos.read', 'pos.order.add', 'pos.checkout', 'pos.cash.settle',
+            'resources.read', 'fnb.read', 'fnb.create', 'fnb.update', 'customers.read',
+            'expenses.read', 'expenses.create', 'analytics.read', 'reports.read',
+            'receipts.print', 'receipts.send',
+          }),
+          chip('Staf Booking', const {
+            'bookings.read', 'bookings.create', 'bookings.update', 'bookings.confirm', 'bookings.cancel',
+            'sessions.start', 'sessions.extend', 'sessions.complete',
+            'resources.read', 'customers.read', 'analytics.read',
+          }),
+        ]),
+      ]),
     );
   }
 
