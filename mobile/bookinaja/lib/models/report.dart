@@ -26,6 +26,7 @@ class TxnRow {
   final String status;
   final String paymentStatus;
   final String paymentMethod;
+  final String paymentMethodLabel; // display_name tenant (mis. "QRIS EDC")
   final int total;
   final int paid;
   final int outstanding;
@@ -40,6 +41,7 @@ class TxnRow {
     this.status = '',
     this.paymentStatus = '',
     this.paymentMethod = '',
+    this.paymentMethodLabel = '',
     this.total = 0,
     this.paid = 0,
     this.outstanding = 0,
@@ -55,6 +57,7 @@ class TxnRow {
         status: '${j['status'] ?? ''}',
         paymentStatus: '${j['status_bayar'] ?? ''}',
         paymentMethod: '${j['payment_method'] ?? ''}',
+        paymentMethodLabel: '${j['payment_method_label'] ?? ''}',
         total: _money(j['total']),
         paid: _money(j['paid']),
         outstanding: _money(j['sisa']),
@@ -62,6 +65,14 @@ class TxnRow {
       );
 
   bool get isPos => type == 'pos';
+
+  /// Nama metode ramah: display_name tenant bila ada (mis. "QRIS EDC"), jika
+  /// tidak kode mentah. Caller boleh memoles kode built-in (cash→Tunai).
+  String get methodLabelOrCode {
+    final l = paymentMethodLabel.trim();
+    if (l.isNotEmpty && l.toLowerCase() != paymentMethod.trim().toLowerCase()) return l;
+    return paymentMethod;
+  }
 
   /// Kanal penjualan (Fase 1: hanya Booking vs Kasir; self-order menyusul Fase 2).
   String get channel => isPos ? 'Kasir' : 'Booking';

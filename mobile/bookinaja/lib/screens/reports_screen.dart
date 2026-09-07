@@ -272,7 +272,7 @@ class _HubState extends State<_Hub> {
             ],
             rows: [
               for (final t in rows)
-                [d(t.date), t.channel, t.ref, t.customer, t.resource, t.paymentMethod, t.paymentStatus, t.total, t.paid, t.outstanding],
+                [d(t.date), t.channel, t.ref, t.customer, t.resource, t.methodLabelOrCode, t.paymentStatus, t.total, t.paid, t.outstanding],
             ],
           ),
         ]);

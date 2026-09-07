@@ -1416,7 +1416,7 @@ class _KasirTxnRow extends StatelessWidget {
     final meta = [
       if (ref.isNotEmpty && ref != title) ref,
       if (resource.isNotEmpty) resource,
-      if (_cleanLabel(txn.paymentMethod).isNotEmpty) _humanPaymentMethod(txn.paymentMethod),
+      if (_cleanLabel(txn.paymentMethod).isNotEmpty) _humanPaymentMethod(txn.paymentMethod, label: txn.paymentMethodLabel),
       if (_cleanLabel(txn.paymentStatus).isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
       if (txn.date != null) _humanClock(txn.date!),
     ].join(' · ');
@@ -1545,7 +1545,7 @@ class _AttentionTxnRow extends StatelessWidget {
     final meta = [
       if (customer.isNotEmpty && customer != title) customer,
       if (resource.isNotEmpty) resource,
-      if (_cleanLabel(txn.paymentMethod).isNotEmpty) _humanPaymentMethod(txn.paymentMethod),
+      if (_cleanLabel(txn.paymentMethod).isNotEmpty) _humanPaymentMethod(txn.paymentMethod, label: txn.paymentMethodLabel),
       if (_cleanLabel(txn.paymentStatus).isNotEmpty) _humanPaymentStatus(txn.paymentStatus),
       if (txn.date != null) _humanClock(txn.date!),
     ].join(' · ');
@@ -1651,11 +1651,16 @@ class _AttentionOrderRow extends StatelessWidget {
   }
 }
 
-String _humanPaymentMethod(String raw) {
+/// Nama metode ramah untuk daftar transaksi. [label] = display_name tenant
+/// (mis. "QRIS EDC") dipakai untuk kode custom yang tak dikenali, agar tak
+/// bocor sebagai "custom_xxxx".
+String _humanPaymentMethod(String raw, {String label = ''}) {
   final s = raw.toLowerCase();
   if (s == 'cash') return 'Tunai';
   if (s.contains('qris')) return 'QRIS';
   if (s.contains('transfer') || s.contains('bank')) return 'Transfer';
+  final l = label.trim();
+  if (l.isNotEmpty && l.toLowerCase() != s) return l;
   return raw;
 }
 
