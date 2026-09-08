@@ -468,6 +468,13 @@ func (r *Repository) UpdateCheckout(ctx context.Context, tenantID, orderID uuid.
 	return err
 }
 
+// completesOnSettleSQL bernilai true bila pelunasan boleh langsung menutup bon:
+// order menu/direct-sale yang BUKAN self-order yang masih disiapkan. Self-order
+// (dine-in/takeaway) baru "completed" saat Lunas DAN Siap — bila dibayar sebelum
+// dapur menandai 'ready', order berhenti di 'paid' (bon terbuka) dan penutupan
+// menyusul lewat SetFulfillmentStatus saat status penyiapan mencapai 'ready'.
+const completesOnSettleSQL = `order_kind IN ('menu', 'direct_sale') AND (channel NOT IN ('dinein', 'takeaway') OR fulfillment_status = 'ready')`
+
 func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID, paymentMethod, notes string, keepOpen bool) error {
 	// Walk-in tunai (F&B menu & direct-sale) tidak punya tahap pelunasan
 	// berikutnya: bayar = selesai. Langsung tutup ke 'completed' dalam satu
@@ -482,11 +489,11 @@ func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID
 		SET
 			status = CASE
 				WHEN $5 THEN status
-				WHEN order_kind IN ('menu', 'direct_sale') THEN 'completed'
+				WHEN `+completesOnSettleSQL+` THEN 'completed'
 				ELSE 'paid' END,
 			completed_at = CASE
 				WHEN $5 THEN completed_at
-				WHEN order_kind IN ('menu', 'direct_sale') THEN COALESCE(completed_at, NOW())
+				WHEN `+completesOnSettleSQL+` THEN COALESCE(completed_at, NOW())
 				ELSE completed_at END,
 			payment_status = 'settled',
 			payment_method = $3,
@@ -522,6 +529,19 @@ func (r *Repository) UpdateFulfillmentStatus(ctx context.Context, tenantID, orde
 		SET fulfillment_status = $3, updated_at = NOW()
 		WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, status)
 	return err
+}
+
+// GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant
+// ('pay_first' default | 'pay_later').
+func (r *Repository) GetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	var timing string
+	err := r.db.GetContext(ctx, &timing, `
+		SELECT COALESCE(NULLIF(BTRIM(self_order_payment_timing), ''), 'pay_first')
+		FROM tenants WHERE id = $1`, tenantID)
+	if err != nil {
+		return "pay_first", err
+	}
+	return timing, nil
 }
 
 func (r *Repository) Close(ctx context.Context, tenantID, orderID uuid.UUID) error {
@@ -732,11 +752,11 @@ func (r *Repository) ApplyManualSettlementPayment(ctx context.Context, orderID u
 		UPDATE sales_orders
 		SET status = CASE
 				WHEN $3 THEN status
-				WHEN order_kind IN ('menu', 'direct_sale') THEN 'completed'
+				WHEN `+completesOnSettleSQL+` THEN 'completed'
 				ELSE 'paid' END,
 			completed_at = CASE
 				WHEN $3 THEN completed_at
-				WHEN order_kind IN ('menu', 'direct_sale') THEN COALESCE(completed_at, NOW())
+				WHEN `+completesOnSettleSQL+` THEN COALESCE(completed_at, NOW())
 				ELSE completed_at END,
 			payment_status = 'settled',
 			payment_method = $2,

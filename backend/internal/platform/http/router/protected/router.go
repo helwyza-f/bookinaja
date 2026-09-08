@@ -207,6 +207,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.POST("/tenant/unpublish", cfg.TenantHandler.UnpublishTenant)
 					ownerAdmin.POST("/tenant/fnb-publish", cfg.TenantHandler.SetFnbPublished)
 					ownerAdmin.GET("/tenant/dinein-readiness", cfg.TenantHandler.DineInReadiness)
+					ownerAdmin.GET("/tenant/self-order-timing", cfg.TenantHandler.GetSelfOrderPaymentTiming)
+					ownerAdmin.PUT("/tenant/self-order-timing", cfg.TenantHandler.SetSelfOrderPaymentTiming)
 					ownerAdmin.PUT("/profile", cfg.TenantHandler.UpdateProfile)
 					ownerAdmin.GET("/page-builder", cfg.TenantHandler.GetPageBuilder)
 					ownerAdmin.PUT("/page-builder", cfg.TenantHandler.UpdatePageBuilder)

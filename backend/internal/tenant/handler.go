@@ -897,6 +897,53 @@ func (h *Handler) SetFnbPublished(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"fnb_published": req.Published})
 }
 
+// GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant.
+func (h *Handler) GetSelfOrderPaymentTiming(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+	timing, err := h.service.GetSelfOrderPaymentTiming(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat konfig alur bayar"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"self_order_payment_timing": timing})
+}
+
+// SetSelfOrderPaymentTiming menyetel konfig alur bayar self-order (dine-in/
+// takeaway): {"timing": "pay_first"|"pay_later"}.
+func (h *Handler) SetSelfOrderPaymentTiming(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+	var req struct {
+		Timing string `json:"timing"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	if err := h.service.SetSelfOrderPaymentTiming(c.Request.Context(), tID, req.Timing); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"self_order_payment_timing": strings.ToLower(strings.TrimSpace(req.Timing))})
+}
+
 // DineInReadiness melaporkan kesiapan tayang "Makan di tempat" untuk admin UI.
 func (h *Handler) DineInReadiness(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")

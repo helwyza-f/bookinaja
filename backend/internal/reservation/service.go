@@ -400,10 +400,10 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		return nil, fmt.Errorf("GAGAL MEMUAT PENGATURAN DP: %w", err)
 	}
 	_, depositAmount, _, balanceDue, _, _ := resolveBookingLifecycle(grandTotal, paymentMode, dpPercentage)
-	amountDueNow := grandTotal
-	if depositAmount > 0 {
-		amountDueNow = depositAmount
-	}
+	// Yang ditagih di muka = deposit (partial=DP, full=grand total sebagai DP).
+	// Mode "none" tak menagih apa pun sekarang: bayar di tempat/pelunasan setelah
+	// sesi, jadi amount_due_now = 0 (bukan grand total).
+	amountDueNow := depositAmount
 
 	return &BookingPreviewResult{
 		GrandTotal:         grandTotal,
@@ -690,9 +690,32 @@ func (s *Service) ExtendSession(ctx context.Context, bookingID string, tenantID 
 				"actor_role":          actor.Role,
 				"additional_duration": additionalDuration,
 			})
+			s.notifyInSessionActivity(tID, detail, actor,
+				"session_extended", "Sesi diperpanjang",
+				"Durasi sesi kamu diperpanjang. Cek detail di aplikasi.",
+				"Sesi diperpanjang", "Customer memperpanjang durasi sesi.")
 		}
 	}
 	return err
+}
+
+// notifyInSessionActivity mengirim push dua arah untuk aktivitas di dalam sesi
+// (perpanjang sesi, add-on, F&B). Customer sebagai actor → beri tahu staff;
+// staff/admin sebagai actor → beri tahu customer. Best-effort & async.
+func (s *Service) notifyInSessionActivity(tenantID uuid.UUID, detail *BookingDetail, actor ActorContext, custType, custTitle, custBody, staffTitle, staffBody string) {
+	if detail == nil {
+		return
+	}
+	data := map[string]string{"booking_id": detail.ID.String()}
+	if actor.Type == "customer" {
+		if s.staffNotifier != nil {
+			go s.staffNotifier.NotifyTenantStaff(context.Background(), tenantID.String(), "", staffTitle, staffBody, data)
+		}
+		return
+	}
+	if s.custNotifier != nil && detail.CustomerID != uuid.Nil {
+		go s.custNotifier.NotifyCustomer(context.Background(), detail.CustomerID, custType, custTitle, custBody, data)
+	}
 }
 
 // UpdateStatus menangani transisi status (Ongoing, Completed, dll) & Sinkronisasi CRM Stats
@@ -1352,6 +1375,10 @@ func (s *Service) AddAddonOrder(ctx context.Context, bookingID string, tenantID 
 				"actor_role":    actor.Role,
 				"item_id":       itemID,
 			})
+			s.notifyInSessionActivity(tID, detail, actor,
+				"addon_added", "Add-on ditambahkan",
+				"Add-on baru ditambahkan ke sesimu. Cek detail di aplikasi.",
+				"Add-on baru", "Customer menambahkan add-on ke sesi.")
 		}
 	}
 	return err
@@ -1409,6 +1436,10 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 				"fnb_item_id":   req.FnbItemID,
 				"quantity":      req.Quantity,
 			})
+			s.notifyInSessionActivity(tID, detail, actor,
+				"fnb_added", "Pesanan F&B ditambahkan",
+				"Pesanan makanan/minuman ditambahkan ke sesimu. Cek detail di aplikasi.",
+				"Pesanan F&B baru", "Customer memesan F&B di sesinya.")
 		}
 	}
 	return err

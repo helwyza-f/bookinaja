@@ -692,6 +692,10 @@ type Tenant struct {
 	// tujuan menggagalkan seluruh scan.
 	FnbPublished bool `db:"fnb_published" json:"fnb_published"`
 
+	// Alur bayar self-order (migration 000088): 'pay_first' (default) | 'pay_later'.
+	// WAJIB dipetakan — `SELECT *` + sqlx mode aman.
+	SelfOrderPaymentTiming string `db:"self_order_payment_timing" json:"self_order_payment_timing"`
+
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	// WAJIB dipetakan sejak migrasi 000067 menambah kolomnya — `SELECT *` +
 	// sqlx mode aman: kolom tanpa field tujuan menggagalkan seluruh scan.

@@ -1986,6 +1986,26 @@ func (r *Repository) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bo
 	return published, err
 }
 
+// GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant
+// ('pay_first' default | 'pay_later').
+func (r *Repository) GetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	var timing string
+	err := r.db.GetContext(ctx, &timing,
+		`SELECT COALESCE(NULLIF(BTRIM(self_order_payment_timing), ''), 'pay_first') FROM tenants WHERE id = $1`, tenantID)
+	if err == sql.ErrNoRows {
+		return "pay_first", nil
+	}
+	return timing, err
+}
+
+// SetSelfOrderPaymentTiming menyetel konfig alur bayar self-order tenant.
+func (r *Repository) SetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID, timing string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET self_order_payment_timing = $2, updated_at = NOW() WHERE id = $1`,
+		tenantID, timing)
+	return err
+}
+
 // DineInDiscoverFeed mengembalikan tenant yang opt-in dine-in (fnb_published) &
 // bisa jual (app_mode ≠ booking_only). Bila lat/lng dikirim, urut berdasarkan
 // jarak (haversine, km) dan isi distance_km; jika tidak, urut nama & distance -1.

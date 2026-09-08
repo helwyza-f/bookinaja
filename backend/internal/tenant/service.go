@@ -3212,6 +3212,21 @@ func (s *Service) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bool,
 	return s.repo.IsFnbPublished(ctx, tenantID)
 }
 
+// GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant.
+func (s *Service) GetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	return s.repo.GetSelfOrderPaymentTiming(ctx, tenantID)
+}
+
+// SetSelfOrderPaymentTiming menyetel konfig alur bayar self-order. Hanya
+// menerima 'pay_first' atau 'pay_later'.
+func (s *Service) SetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID, timing string) error {
+	timing = strings.ToLower(strings.TrimSpace(timing))
+	if timing != "pay_first" && timing != "pay_later" {
+		return errors.New("timing tidak valid")
+	}
+	return s.repo.SetSelfOrderPaymentTiming(ctx, tenantID, timing)
+}
+
 // DineInPublishReadiness memeriksa kesiapan tayang "Makan di tempat".
 //   - blocking: mencegah tayang (app_mode booking_only, atau belum ada menu F&B).
 //   - warnings: boleh tayang tapi terbatas (belum ada meja aktif → hanya takeaway).

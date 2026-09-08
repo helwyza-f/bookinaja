@@ -488,6 +488,12 @@ func (s *Service) GetByIDForCustomer(ctx context.Context, tenantID *uuid.UUID, o
 	if err := s.repo.HydrateOrderPayments(ctx, order, methods); err != nil {
 		return nil, err
 	}
+	// Sertakan konfig alur bayar self-order agar app tahu kapan mengarahkan bayar.
+	if order.Channel == "dinein" || order.Channel == "takeaway" {
+		if timing, tErr := s.repo.GetSelfOrderPaymentTiming(ctx, order.TenantID); tErr == nil {
+			order.SelfOrderPaymentTiming = timing
+		}
+	}
 	return order, nil
 }
 
@@ -790,13 +796,17 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 			"flow":        "direct_sale",
 		})
 		s.recordEvent(ctx, tenantID, orderID, "payment", "Pembayaran diterima", int64(order.BalanceDue), method.Code)
-		// Prabayar (keepOpen) tidak menutup bon → jangan emit completed.
-		if !input.KeepOpen && (order.OrderKind == "menu" || order.OrderKind == "direct_sale") {
-			s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
-			s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
-				"flow": "direct_sale",
-			})
-			s.syncCustomerVisit(ctx, order)
+		// Prabayar (keepOpen) tidak menutup bon → jangan emit completed. Self-order
+		// yang dibayar sebelum 'ready' berhenti di 'paid' (belum completed) —
+		// penutupan menyusul saat penyiapan mencapai 'ready'. Cek status aktual.
+		if !input.KeepOpen {
+			if closed, _ := s.repo.GetByID(ctx, tenantID, orderID); closed != nil && closed.Status == "completed" {
+				s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
+				s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
+					"flow": "direct_sale",
+				})
+				s.syncCustomerVisit(ctx, order)
+			}
 		}
 		return PaymentCheckoutRes{
 			Amount:       order.BalanceDue,
@@ -993,13 +1003,17 @@ func (s *Service) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID, i
 	s.recordEvent(ctx, tenantID, orderID, "payment", "Pembayaran tunai diterima", int64(order.BalanceDue), normalizePaymentMethod(input.PaymentMethod))
 	// Walk-in tunai langsung tertutup di SettleCash (lihat repo). Emit
 	// order.completed agar POS feed & dashboard membuangnya dari daftar aktif.
-	// Prabayar (keepOpen) tidak menutup bon → jangan emit completed.
-	if !input.KeepOpen && (order.OrderKind == "menu" || order.OrderKind == "direct_sale") {
-		s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
-		s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
-			"flow": "direct_sale",
-		})
-		s.syncCustomerVisit(ctx, order)
+	// Prabayar (keepOpen) tidak menutup bon → jangan emit completed. Self-order
+	// yang dibayar sebelum 'ready' berhenti di 'paid' — penutupan menyusul saat
+	// penyiapan mencapai 'ready'. Cek status aktual sebelum emit.
+	if !input.KeepOpen {
+		if closed, _ := s.repo.GetByID(ctx, tenantID, orderID); closed != nil && closed.Status == "completed" {
+			s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
+			s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
+				"flow": "direct_sale",
+			})
+			s.syncCustomerVisit(ctx, order)
+		}
 	}
 	return nil
 }
@@ -1146,7 +1160,30 @@ func (s *Service) SetFulfillmentStatus(ctx context.Context, tenantID, orderID uu
 	s.notifyOrderChange(ctx, tenantID, orderID, "order.fulfillment", map[string]any{
 		"fulfillment_status": next,
 	})
+
+	// Aturan "Lunas DAN Siap": begitu penyiapan mencapai 'ready' & order sudah
+	// lunas, bon ditutup (completed). Bila belum lunas, order tetap terbuka sampai
+	// pelunasan (SettleCash/manual settle akan menutupnya karena fulfillment sudah
+	// 'ready').
+	if next == FulfillmentReady && orderIsSettled(order) {
+		if err := s.repo.Close(ctx, tenantID, orderID); err == nil {
+			s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
+			s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
+				"flow": "self_order",
+			})
+			s.syncCustomerVisit(ctx, order)
+		}
+	}
 	return s.GetByID(ctx, tenantID, orderID)
+}
+
+// orderIsSettled true bila pembayaran order sudah lunas (tidak ada sisa tagihan).
+func orderIsSettled(o *Order) bool {
+	if o == nil {
+		return false
+	}
+	ps := strings.ToLower(strings.TrimSpace(o.PaymentStatus))
+	return o.BalanceDue <= 0 && (ps == "settled" || ps == "paid")
 }
 
 func (s *Service) prepareOrderItem(ctx context.Context, tenantID, orderID uuid.UUID, input AddItemInput) (*OrderItem, error) {

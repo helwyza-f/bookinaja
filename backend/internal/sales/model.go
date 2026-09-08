@@ -50,6 +50,10 @@ type Order struct {
 	PaymentAttempts   []OrderPaymentAttempt `db:"-" json:"payment_attempts"`
 	Items             []OrderItem           `db:"-" json:"items"`
 	Events            []OrderEvent          `db:"-" json:"events"`
+	// SelfOrderPaymentTiming = konfig alur bayar self-order tenant
+	// ('pay_first' | 'pay_later'). Diisi hanya pada detail customer agar app
+	// tahu kapan mengarahkan pembayaran. Bukan kolom sales_orders.
+	SelfOrderPaymentTiming string `db:"-" json:"self_order_payment_timing,omitempty"`
 }
 
 // OrderEvent adalah satu entri timeline riwayat sebuah sales order.
