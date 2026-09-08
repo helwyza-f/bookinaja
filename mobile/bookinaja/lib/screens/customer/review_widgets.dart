@@ -5,6 +5,7 @@ import '../../theme.dart';
 import '../../models/review.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
+import '../../ui/toast.dart';
 
 /// Bintang rating. [onRate] non-null → interaktif (form ulasan).
 class RatingStars extends StatelessWidget {
@@ -73,8 +74,16 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
       } else {
         await _repo.remove(widget.tenantId);
       }
+      if (mounted) {
+        next
+            ? BkToast.success(context, 'Ditambahkan ke favorit')
+            : BkToast.info(context, 'Dihapus dari favorit');
+      }
     } catch (_) {
-      if (mounted) setState(() => _fav = !next);
+      if (mounted) {
+        setState(() => _fav = !next);
+        BkToast.error(context, 'Gagal memperbarui favorit', subtitle: 'Coba lagi.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

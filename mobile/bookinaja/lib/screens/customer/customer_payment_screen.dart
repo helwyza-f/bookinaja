@@ -12,6 +12,7 @@ import '../../models/customer_payment.dart';
 import '../../repositories/customer_payment_repository.dart';
 import '../../state/customer_shell_tab.dart';
 import '../../state/my_bookings_controller.dart';
+import 'customer_booking_detail_screen.dart';
 import '../../ui/mascot.dart';
 
 /// Pembayaran manual booking customer: pilih metode (transfer/QRIS), lihat
@@ -202,10 +203,20 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         'Pembayaran terkirim',
         subtitle: 'Menunggu verifikasi admin. Cek status di "Booking Saya".',
       );
-      // Tutup ke shell & langsung buka tab "Booking Saya" agar customer melihat
-      // booking yang baru dibayar (bukan mendarat di Discover).
+      // Tutup stack flow+pembayaran ke shell, buka tab "Booking Saya", lalu
+      // langsung tumpuk detail booking di atasnya — back dari detail kembali ke
+      // list, bukan ke form/pembayaran.
+      final nav = Navigator.of(context);
+      final bookingId = widget.bookingId;
       CustomerShellTab.go(CustomerShellTab.bookings);
-      Navigator.of(context).popUntil((r) => r.isFirst);
+      nav.popUntil((r) => r.isFirst);
+      nav
+          .push(MaterialPageRoute(
+            builder: (_) => CustomerBookingDetailScreen(bookingId: bookingId),
+          ))
+          .then((_) {
+        myBookings.loadAll();
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);

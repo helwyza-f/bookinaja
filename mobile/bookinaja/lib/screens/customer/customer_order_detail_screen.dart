@@ -21,7 +21,9 @@ import '../../realtime/realtime_channels.dart';
 import '../../realtime/realtime_client.dart';
 import '../../realtime/realtime_event.dart';
 import '../../repositories/customer_booking_repository.dart';
+import '../../state/auth_controller.dart';
 import '../../widgets/fulfillment_stepper.dart';
+import 'customer_auth_screen.dart';
 
 /// Detail order (F&B / direct sale) milik customer — paralel dengan booking
 /// detail: rincian item, total, status & riwayat pembayaran, plus ajukan
@@ -42,6 +44,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   Timer? _rtDebounce;
   bool _rtStarted = false;
+  bool _promptedPayFirst = false;
 
   @override
   void initState() {
@@ -100,6 +103,10 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Deep-link order (mis. scan QR "tunjukkan ke kasir") bisa membuka app tanpa
+    // sesi customer. Alih-alih error jaringan yang menyesatkan, tampilkan ajakan
+    // masuk yang jelas; setelah login, layar rebuild & memuat order.
+    final isCustomer = context.watch<AuthController>().isCustomer;
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -108,7 +115,9 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         title: const Text('Detail Order', style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
         iconTheme: const IconThemeData(color: BK.ink),
       ),
-      body: FutureBuilder<CustomerOrderDetail>(
+      body: !isCustomer
+          ? _loginRequired()
+          : FutureBuilder<CustomerOrderDetail>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
@@ -132,6 +141,12 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           if (!_rtStarted && o.customerId.isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) => _startRealtime(o.customerId));
           }
+          // Tenant "bayar dulu" (pay_first): begitu order self-order dibuat &
+          // belum dibayar, langsung buka pembayaran sekali. Pay-later melewati ini.
+          if (!_promptedPayFirst && o.isSelfOrder && o.isPayFirst && o.canPay) {
+            _promptedPayFirst = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) => _autoPromptPayFirst(o));
+          }
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -152,15 +167,42 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           );
         },
       ),
-      bottomNavigationBar: FutureBuilder<CustomerOrderDetail>(
-        future: _future,
-        builder: (context, snap) {
-          if (!snap.hasData || !snap.data!.canPay) return const SizedBox.shrink();
-          return _payBar(snap.data!);
-        },
-      ),
+      bottomNavigationBar: !isCustomer
+          ? null
+          : FutureBuilder<CustomerOrderDetail>(
+              future: _future,
+              builder: (context, snap) {
+                if (!snap.hasData || !snap.data!.canPay) return const SizedBox.shrink();
+                return _payBar(snap.data!);
+              },
+            ),
     );
   }
+
+  // Belum ada sesi customer (mis. buka lewat scan QR sebelum login). Ajakan masuk
+  // yang jelas; setelah login (auth berubah), build ulang & muat order.
+  Widget _loginRequired() => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: StateView(
+            mascot: MascotPose.happy,
+            icon: Icons.lock_outline_rounded,
+            color: BK.accent,
+            title: 'Masuk dulu untuk melihat pesanan',
+            hint: 'Pesanan ini terhubung ke akunmu. Masuk untuk melihat status & membayar.',
+            action: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CustomerAuthScreen()),
+                );
+                if (mounted) setState(_reload);
+              },
+              child: const Text('Masuk'),
+            ),
+          ),
+        ),
+      );
 
   Widget _hero(CustomerOrderDetail o) => BKCard(
         child: Column(
@@ -334,12 +376,15 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(color: BK.makanSoft, borderRadius: BorderRadius.circular(10)),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-                  Icon(Icons.info_outline_rounded, size: 15, color: BK.makan),
-                  SizedBox(width: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.info_outline_rounded, size: 15, color: BK.makan),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text('Kamu bisa bayar online sekarang lewat tombol di bawah, atau langsung bayar di kasir. Pilih salah satu — jangan keduanya.',
-                        style: TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35)),
+                    child: Text(
+                        o.isPayFirst
+                            ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan. Bayar online lewat tombol di bawah, atau di kasir.'
+                            : 'Kamu bisa bayar online sekarang lewat tombol di bawah, atau langsung bayar di kasir. Pilih salah satu — jangan keduanya.',
+                        style: const TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35)),
                   ),
                 ]),
               ),
@@ -433,7 +478,17 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               child: QrImageView(data: 'bookinaja://order/${widget.orderId}', version: QrVersions.auto, size: 200, gapless: false),
             ),
             const SizedBox(height: 16),
-            Text(code, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: BK.ink)),
+            // Nomor pesanan untuk kasir ketik manual. Kode bisa panjang
+            // (mis. SO-20260908-5E4B4B) → susutkan agar selalu muat satu baris.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                code,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 0.5, color: BK.ink),
+              ),
+            ),
             if (o.tableLabel.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text('Meja ${o.tableLabel}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink2)),
@@ -538,6 +593,18 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           label: Text('Bayar Rp${rupiah(o.balanceDue)}', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
       );
+
+  // Auto-buka pembayaran untuk tenant pay_first: utamakan gateway otomatis bila
+  // ada, jika tidak buka sheet transfer/QRIS manual. Bila belum ada metode apa
+  // pun, biarkan customer bayar di kasir (tanpa modal).
+  Future<void> _autoPromptPayFirst(CustomerOrderDetail o) async {
+    if (!mounted || _busy) return;
+    if (_hasGateway(o)) {
+      await _payOnline(o);
+    } else if (o.manualMethods.isNotEmpty) {
+      await _payManual(o);
+    }
+  }
 
   Future<void> _payManual(CustomerOrderDetail o) async {
     final methods = o.manualMethods;

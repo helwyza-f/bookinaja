@@ -11,6 +11,7 @@ import '../widgets/responsive_cards.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
+import 'kasir_scan_screen.dart';
 import '../ui/mascot.dart';
 
 /// POS "action desk" — daftar **transaksi** (booking + sales-order) yang perlu
@@ -81,6 +82,18 @@ class _OperationsScreenState extends State<OperationsScreen>
             const Text('Perlu ditindak sekarang', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),
           ],
         ),
+        actions: [
+          // Scan QR "tunjukkan ke kasir" milik customer → buka detail order.
+          if (_posOnly || auth.hasPosActivity)
+            IconButton(
+              tooltip: 'Scan pesanan',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const KasirScanScreen()),
+              ),
+              icon: const Icon(Icons.qr_code_scanner_rounded, color: BK.ink),
+            ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: ctrl.state.when(
         loading: () => const LoadingList(),

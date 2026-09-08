@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../theme.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/mascot.dart';
+import '../../ui/toast.dart';
 import '../../models/favorite_tenant.dart';
 import '../../repositories/favorites_repository.dart';
 import 'tenant_profile_screen.dart';
@@ -53,7 +54,9 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
     setState(() => _items = _items.where((e) => e.tenantId != t.tenantId).toList());
     try {
       await _repo.remove(t.tenantId);
+      if (mounted) BkToast.info(context, 'Dihapus dari favorit');
     } catch (_) {
+      if (mounted) BkToast.error(context, 'Gagal menghapus favorit', subtitle: 'Coba lagi.');
       _load();
     }
   }

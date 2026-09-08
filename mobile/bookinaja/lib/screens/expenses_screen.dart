@@ -156,29 +156,21 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cats = ['all', ...kExpenseCategories];
+    // Chip filter dinamis: hanya kategori yang benar-benar dipakai. Sembunyikan
+    // seluruh baris filter (cari + chip) saat memang belum ada entri & tak ada
+    // filter aktif — tak berguna di kondisi kosong.
+    final cats = ['all', ...c.usedCategories];
+    final showFilters = c.items.isNotEmpty || c.isFilterActive;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Ringkasan
-        Row(children: [
-          Expanded(
-            child: _SummaryTile(
-              label: 'Total pengeluaran',
-              value: 'Rp ${rupiah(c.summary.total)}',
-              icon: Icons.payments_rounded,
-              tone: BK.crit,
-            ),
-          ),
-          const SizedBox(width: 10),
-          _SummaryTile(
-            label: 'Catatan',
-            value: '${c.summary.entries}',
-            icon: Icons.receipt_long_rounded,
-            tone: BK.accent,
-            compact: true,
-          ),
-        ]),
+        _SummaryTile(
+          label: 'Total pengeluaran',
+          value: 'Rp ${rupiah(c.totalAmount)}',
+          icon: Icons.payments_rounded,
+          tone: BK.crit,
+        ),
         const SizedBox(height: 12),
         // Rentang tanggal
         InkWell(
@@ -208,53 +200,58 @@ class _Header extends StatelessWidget {
             ]),
           ),
         ),
-        const SizedBox(height: 10),
-        // Pencarian
-        TextField(
-          onChanged: c.search,
-          style: const TextStyle(fontSize: 14, color: BK.ink),
-          decoration: InputDecoration(
-            hintText: 'Cari judul, vendor, catatan…',
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 14),
-            prefixIcon: const Icon(Icons.search, color: BK.ink3, size: 20),
-            isDense: true,
-            filled: true,
-            fillColor: BK.card,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+        if (showFilters) ...[
+          const SizedBox(height: 10),
+          // Pencarian
+          TextField(
+            onChanged: c.search,
+            style: const TextStyle(fontSize: 14, color: BK.ink),
+            decoration: InputDecoration(
+              hintText: 'Cari judul, vendor, catatan…',
+              hintStyle: const TextStyle(color: BK.ink3, fontSize: 14),
+              prefixIcon: const Icon(Icons.search, color: BK.ink3, size: 20),
+              isDense: true,
+              filled: true,
+              fillColor: BK.card,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        // Kategori chips
-        SizedBox(
-          height: 34,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: cats.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
-              final cat = cats[i];
-              final on = c.category == cat;
-              return GestureDetector(
-                onTap: () => c.setCategory(cat),
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: on ? BK.ink : BK.card,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: on ? BK.ink : BK.line),
-                  ),
-                  child: Text(cat == 'all' ? 'Semua' : cat,
-                      style: TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2)),
-                ),
-              );
-            },
-          ),
-        ),
+          // Kategori chips — hanya bila ada >1 kategori terpakai (kalau cuma satu,
+          // chip filter tak menambah nilai).
+          if (cats.length > 2) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: cats.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final cat = cats[i];
+                  final on = c.category == cat;
+                  return GestureDetector(
+                    onTap: () => c.setCategory(cat),
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: on ? BK.ink : BK.card,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: on ? BK.ink : BK.line),
+                      ),
+                      child: Text(cat == 'all' ? 'Semua' : cat,
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2)),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ],
       ]),
     );
   }
@@ -265,13 +262,12 @@ class _SummaryTile extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color tone;
-  final bool compact;
-  const _SummaryTile({required this.label, required this.value, required this.icon, required this.tone, this.compact = false});
+  const _SummaryTile({required this.label, required this.value, required this.icon, required this.tone});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: compact ? 92 : null,
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -373,8 +369,10 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
     _title = TextEditingController(text: e?.title ?? '');
     _amount = TextEditingController(text: e != null && e.amount > 0 ? rupiah(e.amount) : '');
     _notes = TextEditingController(text: e?.notes ?? '');
-    _category = e?.category ?? 'Operasional';
-    if (!kExpenseCategories.contains(_category)) _category = 'Lainnya';
+    // Pertahankan kategori apa adanya (termasuk custom) saat edit — jangan paksa
+    // ke 'Lainnya'. Default catatan baru: 'Operasional'.
+    final cat = e?.category.trim() ?? '';
+    _category = cat.isEmpty ? 'Operasional' : cat;
     _date = e?.expenseDate ?? DateTime.now();
     _receiptUrl = e?.receiptUrl;
   }
@@ -504,8 +502,14 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final maxHeight = MediaQuery.of(context).size.height * 0.92;
+    final mq = MediaQuery.of(context);
+    final bottomInset = mq.viewInsets.bottom;
+    // Tinggi maksimum diukur dari ruang yang TERSISA di atas keyboard, bukan
+    // tinggi layar penuh — mencegah sheet melebihi layar saat keyboard naik
+    // (penyebab footer/CTA "melompat" & terasa nge-lag). Footer tetap terpaku
+    // rapi di atas keyboard.
+    final avail = mq.size.height - mq.padding.top - bottomInset;
+    final maxHeight = (avail * 0.94).clamp(280.0, mq.size.height);
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: ConstrainedBox(
@@ -661,6 +665,14 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
   }
 
   Future<void> _pickCategory() async {
+    // Gabungan preset + kategori yang sudah dipakai tenant (custom) + kategori
+    // aktif saat ini — bukan daftar tetap. Distinct, urutan preset lebih dulu.
+    final options = <String>[
+      ...kExpenseCategories,
+      ...widget.controller.usedCategories,
+      _category,
+    ].map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+    if (!mounted) return;
     final picked = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: BK.card,
@@ -676,21 +688,83 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
               child: Text('Kategori', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
             ),
           ),
-          for (final cat in kExpenseCategories)
-            ListTile(
-              title: Text(cat,
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: _category == cat ? BK.accent : BK.ink)),
-              trailing: _category == cat ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
-              onTap: () => Navigator.pop(ctx, cat),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final cat in options)
+                  ListTile(
+                    title: Text(cat,
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: _category == cat ? BK.accent : BK.ink)),
+                    trailing: _category == cat ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
+                    onTap: () => Navigator.pop(ctx, cat),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.add_rounded, color: BK.accent, size: 20),
+                  title: const Text('Kategori baru…',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.accent)),
+                  onTap: () => Navigator.pop(ctx, _kNewCategorySentinel),
+                ),
+              ],
             ),
+          ),
           const SizedBox(height: 8),
         ]),
       ),
     );
-    if (picked != null) setState(() => _category = picked);
+    if (picked == null || !mounted) return;
+    if (picked == _kNewCategorySentinel) {
+      final custom = await _promptCustomCategory();
+      if (custom != null && custom.isNotEmpty && mounted) setState(() => _category = custom);
+      return;
+    }
+    setState(() => _category = picked);
+  }
+
+  static const _kNewCategorySentinel = ' __new__';
+
+  /// Dialog input kategori custom (bebas ketik). Backend menyimpan kategori
+  /// sebagai teks bebas, jadi tak terbatas preset.
+  Future<String?> _promptCustomCategory() async {
+    final ctrl = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Text('Kategori baru', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(fontSize: 14, color: BK.ink),
+          decoration: InputDecoration(
+            hintText: 'mis. Sewa tempat, Listrik…',
+            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13.5),
+            isDense: true,
+            filled: true,
+            fillColor: BK.bg,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+          ),
+          onSubmitted: (v) => Navigator.pop(dctx, v.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () => Navigator.pop(dctx, ctrl.text.trim()),
+            child: const Text('Pakai'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    return result;
   }
 
   Widget _dateRow() {

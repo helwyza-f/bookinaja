@@ -36,6 +36,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   bool _etalasePublished = false;
   bool _etalaseBusy = false;
   List<String> _etalaseBlocking = const [];
+  // Alur bayar self-order: 'pay_first' (bayar dulu) | 'pay_later' (bayar nanti).
+  String _timing = 'pay_first';
+  bool _timingBusy = false;
 
   @override
   void initState() {
@@ -53,6 +56,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         final o = await repo.getOnboardingProgress();
         etalase = o['is_published'] == true;
       } catch (_) {}
+      String timing = 'pay_first';
+      try {
+        timing = await repo.getSelfOrderTiming();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _published = r['published'] == true;
@@ -60,6 +67,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
         _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
         _etalasePublished = etalase;
+        _timing = timing == 'pay_later' ? 'pay_later' : 'pay_first';
         _loading = false;
       });
     } catch (e) {
@@ -113,6 +121,30 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         return 'Tambahkan minimal 1 menu/produk di Menu F&B.';
       default:
         return code;
+    }
+  }
+
+  Future<void> _setTiming(String value) async {
+    if (_timingBusy || value == _timing) return;
+    final prev = _timing;
+    setState(() {
+      _timing = value;
+      _timingBusy = true;
+    });
+    try {
+      await context.read<SettingsRepository>().setSelfOrderTiming(value);
+      if (!mounted) return;
+      BkToast.success(
+        context,
+        value == 'pay_first' ? 'Customer bayar saat memesan' : 'Customer bisa bayar belakangan',
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _timing = prev);
+        BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+      }
+    } finally {
+      if (mounted) setState(() => _timingBusy = false);
     }
   }
 
@@ -186,6 +218,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 ],
                 const SizedBox(height: 14),
                 _switchCard(),
+                if (_published) ...[
+                  const SizedBox(height: 14),
+                  _timingCard(),
+                ],
                 if (!_published && !_ready && _blocking.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   _reasonsCard(
@@ -296,6 +332,66 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
             style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4),
           ),
         ),
+      ),
+    );
+  }
+
+  // Pemilih alur bayar self-order: bayar dulu vs bayar nanti. Terpisah dari
+  // status penyiapan — order tetap "selesai" hanya saat Lunas DAN Siap.
+  Widget _timingCard() => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: BK.line),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Alur pembayaran pesanan',
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+          const SizedBox(height: 4),
+          Text(
+            _timingBusy ? 'Menyimpan…' : 'Kapan customer membayar pesanan self-order.',
+            style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          _timingOption(
+            value: 'pay_first',
+            title: 'Bayar dulu',
+            desc: 'Customer diarahkan membayar saat memesan. Cocok untuk takeaway / antrean ramai.',
+          ),
+          const SizedBox(height: 8),
+          _timingOption(
+            value: 'pay_later',
+            title: 'Bayar nanti',
+            desc: 'Customer pesan dulu, bayar belakangan (mis. sebelum pulang). Cocok untuk dine-in santai.',
+          ),
+        ]),
+      );
+
+  Widget _timingOption({required String value, required String title, required String desc}) {
+    final on = _timing == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: _timingBusy ? null : () => _setTiming(value),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: on ? BK.accent.withValues(alpha: 0.06) : BK.bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? BK.accent.withValues(alpha: 0.6) : BK.line),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(on ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 20, color: on ? BK.accent : BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+              const SizedBox(height: 2),
+              Text(desc, style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.4)),
+            ]),
+          ),
+        ]),
       ),
     );
   }

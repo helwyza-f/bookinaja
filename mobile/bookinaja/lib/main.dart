@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
@@ -56,6 +57,17 @@ import 'ui/push_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Android 15 (targetSdk 35) memaksa edge-to-edge: konten digambar di belakang
+  // system bar. Buat kedua bar transparan dengan ikon gelap (tema terang) —
+  // inset bawah ditangani global di MaterialApp.builder agar tak ada konten
+  // ketutup nav bawah di layar mana pun.
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  ));
   await BkFeedbackSettings.instance.load(); // preferensi haptic/suara lokal
   final api = ApiClient();
   final tokenStore = TokenStore();
@@ -236,7 +248,21 @@ class BookinajaAdmin extends StatelessWidget {
         builder: (context, child) => GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-          child: child,
+          // Inset bawah global: edge-to-edge (Android 15) menaruh konten di
+          // belakang nav bar. SafeArea bawah di sini melindungi SEMUA layar
+          // sekali jalan — tanpa menyentuh status bar/kamera cutout (top/kiri/
+          // kanan dibiarkan agar AppBar & layar full-bleed atas tetap normal).
+          // SafeArea bersarang di dalam layar (mis. pill nav, pay bar) tidak
+          // dobel karena inset sudah dikonsumsi di sini.
+          child: ColoredBox(
+            color: BK.bg,
+            child: SafeArea(
+              top: false,
+              left: false,
+              right: false,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         ),
         home: const _AuthGate(),
       ),

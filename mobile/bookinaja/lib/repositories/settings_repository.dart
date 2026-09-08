@@ -344,6 +344,18 @@ class SettingsRepository {
   Future<void> setFnbPublished(bool published) =>
       _api.post('/admin/tenant/fnb-publish', body: {'published': published});
 
+  /// GET /admin/tenant/self-order-timing → {self_order_payment_timing}.
+  /// Alur bayar self-order: 'pay_first' (bayar dulu) | 'pay_later' (bayar nanti).
+  Future<String> getSelfOrderTiming() async {
+    final res = await _api.get('/admin/tenant/self-order-timing');
+    final m = res is Map ? Map<String, dynamic>.from(res) : const {};
+    return '${m['self_order_payment_timing'] ?? 'pay_first'}';
+  }
+
+  /// PUT /admin/tenant/self-order-timing {timing}.
+  Future<void> setSelfOrderTiming(String timing) =>
+      _api.put('/admin/tenant/self-order-timing', body: {'timing': timing});
+
   // --- Payment Setup Wizard ---
 
   // --- Staff & akses (roles + staff) ---

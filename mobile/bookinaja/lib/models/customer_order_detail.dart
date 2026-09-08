@@ -45,9 +45,13 @@ class CustomerOrderDetail {
     this.attempts = const [],
     this.methods = const [],
     this.fulfillmentStatus = 'placed',
+    this.selfOrderPaymentTiming = 'pay_first',
   });
 
   final String fulfillmentStatus; // placed | preparing | ready (self-order)
+  /// Konfig tenant: 'pay_first' (bayar saat memesan) | 'pay_later' (bayar nanti).
+  final String selfOrderPaymentTiming;
+  bool get isPayFirst => selfOrderPaymentTiming != 'pay_later';
   bool get isDineIn => channel == 'dinein';
   bool get isTakeaway => channel == 'takeaway';
   bool get isSelfOrder => isDineIn || isTakeaway;
@@ -120,6 +124,7 @@ class CustomerOrderDetail {
       balanceDue: j['balance_due'] != null ? money(j['balance_due']) : (total - paid).clamp(0, total),
       notes: '${j['notes'] ?? ''}',
       fulfillmentStatus: '${j['fulfillment_status'] ?? 'placed'}',
+      selfOrderPaymentTiming: '${j['self_order_payment_timing'] ?? 'pay_first'}'.toLowerCase(),
       createdAt: '${j['created_at'] ?? ''}',
       items: asList(j['items']).whereType<Map>().map((e) => OrderLine.fnb(Map<String, dynamic>.from(e))).toList(),
       attempts: asList(j['payment_attempts'])

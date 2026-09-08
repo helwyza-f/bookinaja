@@ -15,7 +15,6 @@ class ExpenseController extends ChangeNotifier {
   final ExpenseRepository _repo;
 
   AsyncValue<List<Expense>> state = const AsyncValue.loading();
-  ExpenseSummary summary = const ExpenseSummary();
   String query = '';
   String category = 'all';
   late DateTime from;
@@ -24,19 +23,35 @@ class ExpenseController extends ChangeNotifier {
 
   List<Expense> get items => state.data ?? const [];
 
-  /// Filter pencarian lokal (judul/kategori/vendor/catatan), urut tanggal
-  /// terbaru dulu.
+  /// Kategori yang benar-benar dipakai dalam rentang termuat (untuk chip filter
+  /// dinamis) — bukan daftar tetap. Urut alfabet.
+  List<String> get usedCategories {
+    final set = items
+        .map((e) => e.category.trim())
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return set;
+  }
+
+  /// Filter kategori + pencarian (judul/kategori/vendor/catatan) — keduanya
+  /// LOKAL agar chip stabil (tak ikut menyusut saat satu kategori dipilih) &
+  /// ganti kategori instan tanpa round-trip. Urut tanggal terbaru dulu.
   List<Expense> get filtered {
     final q = query.trim().toLowerCase();
-    final list = q.isEmpty
-        ? [...items]
-        : items.where((e) {
-            final hay = [e.title, e.category, e.vendor, e.notes].join(' ').toLowerCase();
-            return hay.contains(q);
-          }).toList();
+    final list = items.where((e) {
+      if (category != 'all' && e.category.trim() != category) return false;
+      if (q.isEmpty) return true;
+      final hay = [e.title, e.category, e.vendor, e.notes].join(' ').toLowerCase();
+      return hay.contains(q);
+    }).toList();
     list.sort((a, b) => (b.expenseDate ?? DateTime(0)).compareTo(a.expenseDate ?? DateTime(0)));
     return list;
   }
+
+  /// Total pengeluaran untuk hasil terfilter saat ini (lokal — sadar kategori).
+  int get totalAmount => filtered.fold(0, (a, e) => a + e.amount);
 
   bool get isFilterActive =>
       query.trim().isNotEmpty || category != 'all' || !_isDefaultRange;
@@ -60,7 +75,7 @@ class ExpenseController extends ChangeNotifier {
   void setCategory(String c) {
     if (c == category) return;
     category = c;
-    load();
+    notifyListeners(); // filter lokal — tak perlu muat ulang dari server.
   }
 
   void setRange(DateTime f, DateTime t) {
@@ -82,17 +97,10 @@ class ExpenseController extends ChangeNotifier {
     state = const AsyncValue.loading();
     notifyListeners();
     try {
-      final list = await _repo.list(category: category, from: from, to: to);
+      // Selalu muat SEMUA kategori dalam rentang; kategori difilter lokal agar
+      // chip stabil & total sadar-kategori dihitung di klien.
+      final list = await _repo.list(category: 'all', from: from, to: to);
       state = AsyncValue.data(list);
-      // Ringkasan best-effort — kegagalan tak boleh mematikan daftar.
-      try {
-        summary = await _repo.summary(category: category, from: from, to: to);
-      } catch (_) {
-        summary = ExpenseSummary(
-          total: list.fold(0, (a, e) => a + e.amount),
-          entries: list.length,
-        );
-      }
     } catch (e) {
       state = AsyncValue.error(e);
     }

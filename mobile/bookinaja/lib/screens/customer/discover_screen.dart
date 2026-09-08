@@ -8,6 +8,7 @@ import '../../realtime/realtime_event.dart';
 import '../../theme.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/responsive.dart';
+import '../../ui/toast.dart';
 import '../../models/discovery.dart';
 import '../../state/discovery_controller.dart';
 import '../../repositories/favorites_repository.dart';
@@ -161,12 +162,18 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     });
     try {
       wasFav ? await repo.remove(tenantId) : await repo.add(tenantId);
+      if (mounted) {
+        wasFav
+            ? BkToast.info(context, 'Dihapus dari favorit')
+            : BkToast.success(context, 'Ditambahkan ke favorit');
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
           _favIds = {..._favIds};
           wasFav ? _favIds.add(tenantId) : _favIds.remove(tenantId);
         });
+        BkToast.error(context, 'Gagal memperbarui favorit', subtitle: 'Coba lagi.');
       }
     }
   }

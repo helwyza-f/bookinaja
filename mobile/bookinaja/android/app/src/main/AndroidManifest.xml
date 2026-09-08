@@ -7,6 +7,10 @@
          tanpa deklarasi, prompt tak muncul & notifikasi terblokir. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
+    <!-- Scan QR pesanan customer di kasir (mobile_scanner). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+
     <!-- Printer thermal Bluetooth. Android <=11 pakai BLUETOOTH/ADMIN + lokasi
          (syarat scan BLE). Android 12+ (API 31) pakai BLUETOOTH_SCAN/CONNECT;
          neverForLocation menegaskan scan bukan untuk melacak lokasi. -->

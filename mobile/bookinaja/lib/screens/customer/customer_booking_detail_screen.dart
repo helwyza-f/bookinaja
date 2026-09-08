@@ -157,7 +157,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 if (d.isActive) ...[
                   const SizedBox(height: 12),
                   _liveBanner(d),
-                  if (d.enableFnb || (d.enableAddons && d.resourceAddons.isNotEmpty)) ...[
+                  if (d.enableFnb || d.enableAddons) ...[
                     const SizedBox(height: 10),
                     _sessionExtras(d),
                   ],
@@ -294,8 +294,8 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 label: const Text('Tambah F&B', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ),
-          if (d.enableFnb && d.enableAddons && d.resourceAddons.isNotEmpty) const SizedBox(width: 10),
-          if (d.enableAddons && d.resourceAddons.isNotEmpty)
+          if (d.enableFnb && d.enableAddons) const SizedBox(width: 10),
+          if (d.enableAddons)
             Expanded(
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(

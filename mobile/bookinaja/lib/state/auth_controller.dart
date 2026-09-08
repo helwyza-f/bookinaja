@@ -461,12 +461,23 @@ class AuthController extends ChangeNotifier {
   // ---------------- Umum ----------------
 
   Future<void> logout() async {
-    await _repo.revokeServerSession(); // cabut refresh token di server (best-effort)
-    await PushService.instance.unregister(); // lepas token FCM perangkat ini
-    await GoogleAuthService.signOut(); // lepas sesi Google lokal bila ada
-    await _repo.logout();
+    // Feedback instan: bersihkan sesi & lempar ke landing DULU (notifyListeners
+    // → _AuthGate rebuild), baru pembersihan jaringan di belakang. Sebelumnya UI
+    // menunggu 3 round-trip (revoke server + unregister FCM + Google) → terasa
+    // "loading" tanpa feedback saat ditekan.
     _clearSessionState();
     notifyListeners();
+    // Token store & ApiClient masih utuh sampai _repo.logout() → revoke server
+    // tetap bisa memakai refresh token. Semua best-effort (jaringan mati/lambat
+    // tak menghalangi keluar).
+    try {
+      await _repo.revokeServerSession(); // cabut refresh token di server
+      await PushService.instance.unregister(); // lepas token FCM perangkat ini
+      await GoogleAuthService.signOut(); // lepas sesi Google lokal bila ada
+    } catch (_) {
+      // Diabaikan: sesi lokal sudah dibersihkan; pembersihan server best-effort.
+    }
+    await _repo.logout();
   }
 
   bool _forcingLogout = false;

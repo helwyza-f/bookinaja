@@ -10,7 +10,9 @@ import '../../state/auth_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import '../../state/customer_booking_controller.dart';
 import '../../repositories/customer_reservation_repository.dart';
+import '../../state/customer_shell_tab.dart';
 import 'customer_payment_screen.dart';
+import 'customer_booking_detail_screen.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
@@ -142,13 +144,33 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       );
       return;
     }
-    unawaited(context.read<MyBookingsController>().loadAll());
-    // Booking dibuat → lanjut ke pembayaran (ganti layar agar back tidak balik ke form).
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => CustomerPaymentScreen(bookingId: created.id),
-      ),
-    );
+    final myBookings = context.read<MyBookingsController>();
+    unawaited(myBookings.loadAll());
+    // Hanya tenant dengan tagihan di muka (DP/lunas: mode partial/full) yang
+    // butuh bayar sekarang. Mode "none" (tanpa DP, bayar di tempat) langsung ke
+    // detail booking — pelunasan baru tersedia setelah sesi selesai.
+    final mode = _c.preview?.paymentMode.toLowerCase() ?? '';
+    final payNow = mode == 'partial' || mode == 'full';
+    if (payNow) {
+      // Ganti layar agar back tidak balik ke form.
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => CustomerPaymentScreen(bookingId: created.id),
+        ),
+      );
+      return;
+    }
+    // Tanpa tagihan di muka → bersihkan stack flow, buka tab "Booking Saya",
+    // lalu tumpuk detail booking (back dari detail kembali ke list).
+    final nav = Navigator.of(context);
+    final bookingId = created.id;
+    CustomerShellTab.go(CustomerShellTab.bookings);
+    nav.popUntil((r) => r.isFirst);
+    nav
+        .push(MaterialPageRoute(
+          builder: (_) => CustomerBookingDetailScreen(bookingId: bookingId),
+        ))
+        .then((_) => myBookings.loadAll());
   }
 
   @override
