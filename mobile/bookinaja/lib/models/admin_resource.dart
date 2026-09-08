@@ -268,6 +268,9 @@ class AdminResource {
   final String paymentMode;
   final bool dpEnabled;
   final double dpPercentage;
+  // Granularitas jam-mulai booking (menit antar-slot), terpisah dari durasi
+  // paket. Default 30. Contoh: 15 → customer bisa mulai 09:00/09:15/09:30…
+  final int slotIntervalMinutes;
   final List<ResourceItem> items;
 
   const AdminResource({
@@ -283,6 +286,7 @@ class AdminResource {
     this.paymentMode = '',
     this.dpEnabled = false,
     this.dpPercentage = 0,
+    this.slotIntervalMinutes = 30,
     this.items = const [],
   });
 
@@ -316,6 +320,9 @@ class AdminResource {
       paymentMode: '${j['payment_mode'] ?? ''}',
       dpEnabled: j['dp_enabled'] == true,
       dpPercentage: pct(j['dp_percentage']),
+      slotIntervalMinutes: (j['slot_interval_minutes'] is num && (j['slot_interval_minutes'] as num) > 0)
+          ? (j['slot_interval_minutes'] as num).toInt()
+          : 30,
       items: items,
     );
   }
@@ -333,6 +340,7 @@ class AdminResource {
         'payment_mode': paymentMode,
         'dp_enabled': dpEnabled,
         'dp_percentage': dpPercentage,
+        'slot_interval_minutes': slotIntervalMinutes,
       };
 
   AdminResource copyWith({
@@ -347,6 +355,7 @@ class AdminResource {
     String? paymentMode,
     bool? dpEnabled,
     double? dpPercentage,
+    int? slotIntervalMinutes,
     List<ResourceItem>? items,
   }) =>
       AdminResource(
@@ -362,6 +371,7 @@ class AdminResource {
         paymentMode: paymentMode ?? this.paymentMode,
         dpEnabled: dpEnabled ?? this.dpEnabled,
         dpPercentage: dpPercentage ?? this.dpPercentage,
+        slotIntervalMinutes: slotIntervalMinutes ?? this.slotIntervalMinutes,
         items: items ?? this.items,
       );
 }

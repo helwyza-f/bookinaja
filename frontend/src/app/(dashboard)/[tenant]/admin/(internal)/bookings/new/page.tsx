@@ -131,6 +131,7 @@ export default function NewManualBookingPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
+  const [slotIntervalMin, setSlotIntervalMin] = useState<number>(30);
   const [isReturning, setIsReturning] = useState(false);
 
   // Form State
@@ -309,6 +310,8 @@ export default function NewManualBookingPage() {
               return { start_min: h * 60 + m, end_min: eh * 60 + em };
             });
             setBusySlots(normalized);
+            const iv = Number(res.data.slot_interval_minutes);
+            setSlotIntervalMin(Number.isFinite(iv) && iv > 0 ? iv : 30);
           })
           .catch(() => setBusySlots([]));
       }
@@ -347,7 +350,8 @@ export default function NewManualBookingPage() {
     // >1 jam tetap bisa mulai per jam (mis. paket 3 jam mulai 09/10/11…), bukan
     // hanya kelipatan durasinya. Samakan dgn slotStartStep() di mobile.
     const window = selectedItem.unit_duration || 60;
-    const startStep = window <= 60 ? window : 60;
+    // Granularitas jam-mulai per resource (default 30m), terpisah dari durasi.
+    const startStep = slotIntervalMin > 0 ? slotIntervalMin : 30;
     const slots: string[] = [];
     let current = parse(tenantOpenTime, "HH:mm", new Date());
     const end = parse(
@@ -362,7 +366,7 @@ export default function NewManualBookingPage() {
       current = addMinutes(current, startStep);
     }
     return slots;
-  }, [selectedItem, isInterday, tenantOpenTime, operatingWindow]);
+  }, [selectedItem, isInterday, tenantOpenTime, operatingWindow, slotIntervalMin]);
 
   const recommendedWalkInSlot = useMemo(() => {
     if (bookingMode !== "walkin") return "";

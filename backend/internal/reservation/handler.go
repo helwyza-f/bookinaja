@@ -178,7 +178,10 @@ func (h *Handler) Availability(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"busy_slots": busy})
+	c.JSON(http.StatusOK, gin.H{
+		"busy_slots":            busy,
+		"slot_interval_minutes": h.service.GetResourceSlotInterval(c.Request.Context(), resourceID),
+	})
 }
 
 // Status mengambil detail booking berdasarkan Access Token (Tiket Guest)

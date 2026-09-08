@@ -86,6 +86,8 @@ export default function ResourceDetailPage() {
   const [gallery, setGallery] = useState<string[]>([]);
   const [operatingMode, setOperatingMode] = useState("timed");
   const [category, setCategory] = useState("");
+  // Granularitas jam-mulai booking (menit antar-slot), terpisah dari durasi paket.
+  const [slotInterval, setSlotInterval] = useState<number>(30);
 
   const fetchData = useCallback(
     async (useCache = true) => {
@@ -122,6 +124,9 @@ export default function ResourceDetailPage() {
         setGallery(data.gallery || []);
         setOperatingMode(data.operating_mode || "timed");
         setCategory(data.category || "");
+        setSlotInterval(
+          Number(data.slot_interval_minutes) > 0 ? Number(data.slot_interval_minutes) : 30,
+        );
       } catch (err: unknown) {
         if (
           typeof err === "object" &&
@@ -170,6 +175,7 @@ export default function ResourceDetailPage() {
         gallery,
         operating_mode: operatingMode,
         category: category.trim().toUpperCase(),
+        slot_interval_minutes: slotInterval,
       });
       toast.success("Tampilan resource berhasil diperbarui");
       setIsEditMode(false);
@@ -404,6 +410,33 @@ export default function ResourceDetailPage() {
                     Jadi chip filter di katalog landing. Samakan penulisannya
                     untuk unit sejenis; chip muncul otomatis kalau ada lebih
                     dari satu kategori.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Granularitas slot mulai
+                  </div>
+                  <div className="flex gap-2">
+                    {[15, 30, 60].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setSlotInterval(v)}
+                        className={cn(
+                          "h-11 flex-1 rounded-xl border px-4 text-sm font-semibold transition",
+                          slotInterval === v
+                            ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
+                            : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-300",
+                        )}
+                      >
+                        {v} mnt
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    Jarak antar jam-mulai booking, terpisah dari durasi paket.
+                    Lebih halus (mis. 15 mnt) = customer bisa mulai 10:15 selama
+                    waktunya kosong.
                   </p>
                 </div>
                 <div className="space-y-2">

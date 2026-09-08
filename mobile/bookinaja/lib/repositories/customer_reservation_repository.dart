@@ -68,11 +68,14 @@ class CustomerReservationRepository {
   static List _asList(dynamic v) => v is List ? v : const [];
 
   /// GET /guest/availability/:resource_id?date=YYYY-MM-DD → busy slots.
-  Future<List<BusySlot>> availability(String resourceId, DateTime date) async {
+  Future<({List<BusySlot> busy, int intervalMin})> availability(String resourceId, DateTime date) async {
     final d = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final res = await _api.get('/guest/availability/$resourceId?date=$d');
-    final slots = (res is Map) ? _asList(res['busy_slots']) : const [];
-    return slots.whereType<Map>().map((e) => BusySlot.fromJson(Map<String, dynamic>.from(e))).toList();
+    final map = res is Map ? res : const {};
+    final slots = _asList(map['busy_slots']);
+    final busy = slots.whereType<Map>().map((e) => BusySlot.fromJson(Map<String, dynamic>.from(e))).toList();
+    final interval = (map['slot_interval_minutes'] is num) ? (map['slot_interval_minutes'] as num).toInt() : 30;
+    return (busy: busy, intervalMin: interval > 0 ? interval : 30);
   }
 
   /// POST /public/promos/preview — validasi kode promo untuk booking.

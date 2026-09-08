@@ -4,7 +4,6 @@ import '../models/catalog.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
-import '../utils/slot_engine.dart';
 import 'async_value.dart';
 
 /// Status validasi nomor WA di form booking (mengikuti flow customer web).
@@ -44,6 +43,8 @@ class CreateBookingController extends ChangeNotifier {
   ResourcePackage? pkg;
   DateTime date = DateTime.now();
   List<BusySlot> _busy = const [];
+  // Granularitas jam-mulai (menit) dari resource. Default 30; server bisa timpa.
+  int _slotIntervalMin = 30;
   bool busyLoading = false;
   String? slot; // "HH:mm" (hanya untuk paket berbasis jam/sesi)
   int duration = 1;
@@ -112,7 +113,7 @@ class CreateBookingController extends ChangeNotifier {
   List<({String label, bool available, bool past})> get slots {
     if (pkg == null || isInterday) return const [];
     final window = unitMinutes; // durasi 1 unit = window overlap
-    final startStep = slotStartStep(unitMinutes); // jam-mulai per jam utk paket >1 jam
+    final startStep = _slotIntervalMin > 0 ? _slotIntervalMin : 30; // granularitas jam-mulai per resource
     final out = <({String label, bool available, bool past})>[];
     final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
     for (int s = _openMin; s + window <= _closeMin; s += startStep) {
@@ -267,7 +268,9 @@ class CreateBookingController extends ChangeNotifier {
     busyLoading = true;
     notifyListeners();
     try {
-      _busy = await _catalog.availability(resource!.resourceId, date);
+      final res = await _catalog.availability(resource!.resourceId, date);
+      _busy = res.busy;
+      _slotIntervalMin = res.intervalMin;
     } catch (_) {
       _busy = const [];
     }

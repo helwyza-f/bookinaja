@@ -33,6 +33,8 @@ class CustomerBookingController extends ChangeNotifier {
   TenantPackage? pkg;
   DateTime date = DateTime.now();
   List<BusySlot> _busy = const [];
+  // Granularitas jam-mulai (menit) dari resource. Default 30; server bisa timpa.
+  int _slotIntervalMin = 30;
   bool busyLoading = false;
   String? slot; // "HH:mm"
   int duration = 1;
@@ -118,6 +120,7 @@ class CustomerBookingController extends ChangeNotifier {
       openMin: _openMin,
       closeMin: _closeMin,
       stepMin: unitMinutes,
+      startStepMin: _slotIntervalMin, // granularitas jam-mulai terpisah dari durasi
       date: date,
       busy: _busy,
     );
@@ -217,7 +220,9 @@ class CustomerBookingController extends ChangeNotifier {
     busyLoading = true;
     notifyListeners();
     try {
-      _busy = await _repo.availability(resource.id, date);
+      final res = await _repo.availability(resource.id, date);
+      _busy = res.busy;
+      _slotIntervalMin = res.intervalMin;
     } catch (_) {
       _busy = const [];
     }

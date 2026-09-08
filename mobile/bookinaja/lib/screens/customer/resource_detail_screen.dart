@@ -36,6 +36,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   late Future<_ResourceDetailData> _future;
   DateTime _peekDate = DateTime.now();
   List<BusySlot> _busySlots = const [];
+  int _slotIntervalMin = 30;
   bool _peekLoading = false;
   bool _peekLoaded = false;
   String? _lightboxImage;
@@ -65,10 +66,11 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     _peekLoading = true;
     if (mounted) setState(() {});
     try {
-      final slots = await context
+      final res = await context
           .read<DiscoveryRepository>()
           .resourceAvailability(widget.resourceId, _peekDate);
-      _busySlots = slots;
+      _busySlots = res.busy;
+      _slotIntervalMin = res.intervalMin;
     } catch (_) {
       _busySlots = const [];
     } finally {
@@ -584,6 +586,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
       openMin: window.open,
       closeMin: window.close,
       stepMin: best.unitDuration,
+      startStepMin: _slotIntervalMin,
       date: _peekDate,
       busy: _busySlots,
     );

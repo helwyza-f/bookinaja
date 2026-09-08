@@ -37,18 +37,19 @@ class DiscoveryRepository {
   }
 
   /// GET /guest/availability/:resource_id?date=YYYY-MM-DD → busy slots.
-  Future<List<BusySlot>> resourceAvailability(String id, DateTime date) async {
+  Future<({List<BusySlot> busy, int intervalMin})> resourceAvailability(String id, DateTime date) async {
     final d =
         '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final res = await _api.get(
       '/guest/availability/${Uri.encodeComponent(id)}?date=$d',
     );
-    final slots = (res is Map && res['busy_slots'] is List)
-        ? res['busy_slots'] as List
-        : const [];
-    return slots
+    final map = res is Map ? res : const {};
+    final slots = map['busy_slots'] is List ? map['busy_slots'] as List : const [];
+    final busy = slots
         .whereType<Map>()
         .map((e) => BusySlot.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+    final interval = (map['slot_interval_minutes'] is num) ? (map['slot_interval_minutes'] as num).toInt() : 30;
+    return (busy: busy, intervalMin: interval > 0 ? interval : 30);
   }
 }

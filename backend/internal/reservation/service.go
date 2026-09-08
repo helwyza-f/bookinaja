@@ -1447,6 +1447,20 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 
 // --- UTILITIES & SEARCH ---
 
+// GetResourceSlotInterval mengembalikan granularitas jam-mulai resource (menit
+// antar-slot kandidat). Default 30 bila tak diset / invalid.
+func (s *Service) GetResourceSlotInterval(ctx context.Context, resourceID string) int {
+	rID, err := uuid.Parse(resourceID)
+	if err != nil || s == nil || s.resourceRepo == nil {
+		return 30
+	}
+	r, err := s.resourceRepo.GetOneWithItems(ctx, rID)
+	if err != nil || r == nil || r.SlotIntervalMinutes <= 0 {
+		return 30
+	}
+	return r.SlotIntervalMinutes
+}
+
 func (s *Service) GetAvailability(ctx context.Context, resourceID string, date time.Time) ([]map[string]string, error) {
 	rID, err := uuid.Parse(resourceID)
 	if err != nil {

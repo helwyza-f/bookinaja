@@ -358,6 +358,8 @@ class _ViewState extends State<_View> {
             if (r.about.isNotEmpty) _advancedRow('Tentang', r.about),
             _advancedRow('Mode operasi', r.operatingMode.isEmpty ? 'Default' : r.operatingMode),
             const SizedBox(height: 14),
+            _slotIntervalSection(context, c, r),
+            const SizedBox(height: 14),
             const Divider(height: 1, color: BK.line),
             const SizedBox(height: 12),
             _dpOverrideSection(context, c, r),
@@ -386,6 +388,57 @@ class _ViewState extends State<_View> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Granularitas jam-mulai booking (menit antar-slot) — terpisah dari durasi
+  /// paket. Mis. 15 → customer bisa mulai 09:00/09:15/09:30… selama muat & tak
+  /// bentrok. Disimpan langsung saat dipilih.
+  Widget _slotIntervalSection(BuildContext context, ResourceDetailController c, AdminResource r) {
+    Future<void> pick(int v) async {
+      if (v == r.slotIntervalMinutes) return;
+      final ok = await c.saveBasics(r.copyWith(slotIntervalMinutes: v));
+      if (!context.mounted) return;
+      ok
+          ? BkToast.success(context, 'Granularitas slot: $v menit')
+          : BkToast.error(context, c.error ?? 'Gagal menyimpan');
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Granularitas slot mulai',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink)),
+        const Text('Jarak antar jam-mulai booking. Halus = lebih fleksibel.',
+            style: TextStyle(fontSize: 11, color: BK.ink3)),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final v in const [15, 30, 60]) ...[
+              Expanded(
+                child: GestureDetector(
+                  onTap: c.saving ? null : () => pick(v),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: r.slotIntervalMinutes == v ? BK.ink : BK.card,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: r.slotIntervalMinutes == v ? BK.ink : BK.line),
+                    ),
+                    child: Text('$v mnt',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: r.slotIntervalMinutes == v ? Colors.white : BK.ink2)),
+                  ),
+                ),
+              ),
+              if (v != 60) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      ],
     );
   }
 

@@ -797,7 +797,7 @@ class _DetailView extends StatelessWidget {
     final count = await showModalBottomSheet<int>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => ExtendSheet(detail: d, loadBusy: (date) => catalog.availability(d.resourceId, date)),
+      builder: (_) => ExtendSheet(detail: d, loadBusy: (date) async => (await catalog.availability(d.resourceId, date)).busy),
     );
     if (count != null && count > 0 && context.mounted) {
       await _run(context, () => c.extend(count), 'Sesi diperpanjang $count ${d.unitLabel}');

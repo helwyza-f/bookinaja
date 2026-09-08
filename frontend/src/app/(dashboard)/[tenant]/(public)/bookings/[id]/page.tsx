@@ -145,6 +145,8 @@ export default function ResourceBookingDetail() {
 
   const [resource, setResource] = useState<any>(null);
   const [busySlots, setBusySlots] = useState<any[]>([]);
+  // Granularitas jam-mulai (menit) per resource dari server. Default 30.
+  const [slotIntervalMin, setSlotIntervalMin] = useState<number>(30);
   const [loading, setLoading] = useState(true);
 
   // Scroll Refs
@@ -318,6 +320,8 @@ export default function ResourceBookingDetail() {
             },
           );
           setBusySlots(normalized);
+          const iv = Number(resBusy.data.slot_interval_minutes);
+          setSlotIntervalMin(Number.isFinite(iv) && iv > 0 ? iv : 30);
         } catch {
           console.error("Gagal sinkron jadwal");
           setBusySlots([]);
@@ -397,7 +401,9 @@ export default function ResourceBookingDetail() {
     // dengan slotStartStep() di mobile (lib/utils/slot_engine.dart).
     const window =
       selectedItem.unit_duration > 0 ? selectedItem.unit_duration : 60;
-    const startStep = window <= 60 ? window : 60;
+    // Granularitas jam-mulai TERPISAH dari durasi paket (config per resource,
+    // default 30m). Memungkinkan mulai mis. 10:15 selama muat & tak bentrok.
+    const startStep = slotIntervalMin > 0 ? slotIntervalMin : 30;
     const operatingWindow = getOperatingWindow(
       profile.open_time || "08:00",
       profile.close_time || "22:00",
@@ -417,7 +423,7 @@ export default function ResourceBookingDetail() {
       currentMinutes += startStep;
     }
     return slots;
-  }, [selectedItem, profile, isInterday, packageTimeWindow, dayLockAllowed]);
+  }, [selectedItem, profile, isInterday, packageTimeWindow, dayLockAllowed, slotIntervalMin]);
 
   const formattedSelectedDate = useMemo(() => {
     if (!date) return "";

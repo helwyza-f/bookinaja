@@ -200,6 +200,7 @@ export default function ResourceDetailPage() {
   // --- Availability peek (hanya untuk resource berbasis jadwal) ---
   const [peekDate, setPeekDate] = useState<Date>(() => new Date());
   const [peekBusy, setPeekBusy] = useState<BusyInterval[]>([]);
+  const [peekIntervalMin, setPeekIntervalMin] = useState<number>(30);
   const [peekLoading, setPeekLoading] = useState(false);
 
   const peekDays = useMemo(
@@ -226,6 +227,8 @@ export default function ResourceDetailPage() {
           },
         );
         setPeekBusy(busy);
+        const iv = Number(res.data?.slot_interval_minutes);
+        setPeekIntervalMin(Number.isFinite(iv) && iv > 0 ? iv : 30);
       } catch {
         if (alive) setPeekBusy([]);
       } finally {
@@ -240,9 +243,13 @@ export default function ResourceDetailPage() {
 
   const peekSlots = useMemo<PeekSlot[]>(() => {
     if (isDirectSale) return [];
-    const step = bestPrice?.unit_duration && bestPrice.unit_duration > 0
+    // Window = durasi 1 sesi (dicek overlap & harus muat sebelum tutup).
+    // Stride jam-mulai TERPISAH = interval per resource (default 30m) → slot
+    // fleksibel (mis. 10:15) selama muat & tak bentrok. Selaras dg flow booking.
+    const window = bestPrice?.unit_duration && bestPrice.unit_duration > 0
       ? bestPrice.unit_duration
       : 60;
+    const startStep = peekIntervalMin > 0 ? peekIntervalMin : 30;
     const { openMinutes, closeMinutes } = getOperatingWindow(
       profile?.open_time,
       profile?.close_time,
@@ -252,8 +259,8 @@ export default function ResourceDetailPage() {
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
     const slots: PeekSlot[] = [];
-    for (let start = openMinutes; start + step <= closeMinutes; start += step) {
-      const end = start + step;
+    for (let start = openMinutes; start + window <= closeMinutes; start += startStep) {
+      const end = start + window;
       const overlapsBusy = peekBusy.some(
         (b) => start < b.endMin && end > b.startMin,
       );
@@ -261,7 +268,7 @@ export default function ResourceDetailPage() {
       slots.push({ time: minutesToClock(start), available: !overlapsBusy && !inPast });
     }
     return slots;
-  }, [isDirectSale, bestPrice, profile?.open_time, profile?.close_time, peekBusy, peekDate]);
+  }, [isDirectSale, bestPrice, profile?.open_time, profile?.close_time, peekBusy, peekDate, peekIntervalMin]);
 
   const peekAvailableCount = useMemo(
     () => peekSlots.filter((s) => s.available).length,
