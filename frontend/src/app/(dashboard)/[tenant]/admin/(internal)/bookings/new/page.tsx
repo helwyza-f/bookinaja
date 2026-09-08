@@ -37,6 +37,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import api from "@/lib/api";
+import { effectiveStartStep } from "@/lib/slot-engine";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -350,8 +351,9 @@ export default function NewManualBookingPage() {
     // >1 jam tetap bisa mulai per jam (mis. paket 3 jam mulai 09/10/11…), bukan
     // hanya kelipatan durasinya. Samakan dgn slotStartStep() di mobile.
     const window = selectedItem.unit_duration || 60;
-    // Granularitas jam-mulai per resource (default 30m), terpisah dari durasi.
-    const startStep = slotIntervalMin > 0 ? slotIntervalMin : 30;
+    // Granularitas jam-mulai per resource (default 30m), terpisah dari durasi,
+    // tapi tak pernah lebih kasar dari durasi sesi itu sendiri.
+    const startStep = effectiveStartStep(slotIntervalMin, window);
     const slots: string[] = [];
     let current = parse(tenantOpenTime, "HH:mm", new Date());
     const end = parse(

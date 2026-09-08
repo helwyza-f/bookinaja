@@ -684,30 +684,48 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: slots
-                      .map(
-                        (slot) => Container(
-                          width: 70,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: slot.available ? BK.accentSoft : BK.card2,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: slot.available ? BK.accentSoft : BK.line,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            slot.label,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: slot.available ? BK.accent : BK.ink3,
-                            ),
-                          ),
+                  children: slots.map((slot) {
+                    // Tiga state: tersedia (accent), lewat (redup+coret), penuh
+                    // (merah lembut). Dibedakan jelas agar tak terlihat sama.
+                    final Color bg;
+                    final Color fg;
+                    final Color line;
+                    if (slot.available) {
+                      bg = BK.accentSoft;
+                      fg = BK.accent;
+                      line = BK.accentSoft;
+                    } else if (slot.past) {
+                      bg = BK.card2;
+                      fg = BK.ink3;
+                      line = BK.line;
+                    } else {
+                      bg = BK.pend.withValues(alpha: 0.10);
+                      fg = BK.pend;
+                      line = BK.pend.withValues(alpha: 0.30);
+                    }
+                    return Container(
+                      width: 70,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: line),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        slot.label,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: fg,
+                          decoration: slot.past
+                              ? TextDecoration.lineThrough
+                              : TextDecoration.none,
+                          decorationColor: fg,
                         ),
-                      )
-                      .toList(),
+                      ),
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 10),
                 Text(

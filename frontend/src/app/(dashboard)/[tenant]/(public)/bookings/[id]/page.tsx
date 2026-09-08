@@ -33,6 +33,7 @@ import {
   Zap,
 } from "lucide-react";
 import api from "@/lib/api";
+import { effectiveStartStep } from "@/lib/slot-engine";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -402,8 +403,8 @@ export default function ResourceBookingDetail() {
     const window =
       selectedItem.unit_duration > 0 ? selectedItem.unit_duration : 60;
     // Granularitas jam-mulai TERPISAH dari durasi paket (config per resource,
-    // default 30m). Memungkinkan mulai mis. 10:15 selama muat & tak bentrok.
-    const startStep = slotIntervalMin > 0 ? slotIntervalMin : 30;
+    // default 30m), tapi tak pernah lebih kasar dari durasi sesi itu sendiri.
+    const startStep = effectiveStartStep(slotIntervalMin, window);
     const operatingWindow = getOperatingWindow(
       profile.open_time || "08:00",
       profile.close_time || "22:00",

@@ -4,6 +4,7 @@ import '../models/catalog.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
+import '../utils/slot_engine.dart';
 import 'async_value.dart';
 
 /// Status validasi nomor WA di form booking (mengikuti flow customer web).
@@ -113,7 +114,9 @@ class CreateBookingController extends ChangeNotifier {
   List<({String label, bool available, bool past})> get slots {
     if (pkg == null || isInterday) return const [];
     final window = unitMinutes; // durasi 1 unit = window overlap
-    final startStep = _slotIntervalMin > 0 ? _slotIntervalMin : 30; // granularitas jam-mulai per resource
+    // Granularitas jam-mulai per resource, tapi tak pernah lebih kasar dari
+    // durasi sesi (effectiveStartStep) — sesi pendek tetap rapat.
+    final startStep = effectiveStartStep(_slotIntervalMin, window);
     final out = <({String label, bool available, bool past})>[];
     final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
     for (int s = _openMin; s + window <= _closeMin; s += startStep) {

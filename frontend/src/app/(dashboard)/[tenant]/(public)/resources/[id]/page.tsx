@@ -23,6 +23,7 @@ import { addDays, format, isSameDay } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { effectiveStartStep } from "@/lib/slot-engine";
 import { cn, resolveMapEmbedSrc } from "@/lib/utils";
 import { BLUR_DATA_URL } from "@/lib/blur-placeholder";
 import { Badge } from "@/components/ui/badge";
@@ -249,7 +250,8 @@ export default function ResourceDetailPage() {
     const window = bestPrice?.unit_duration && bestPrice.unit_duration > 0
       ? bestPrice.unit_duration
       : 60;
-    const startStep = peekIntervalMin > 0 ? peekIntervalMin : 30;
+    // Step efektif: interval per resource, tak pernah lebih kasar dari durasi sesi.
+    const startStep = effectiveStartStep(peekIntervalMin, window);
     const { openMinutes, closeMinutes } = getOperatingWindow(
       profile?.open_time,
       profile?.close_time,

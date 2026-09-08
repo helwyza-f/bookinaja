@@ -149,6 +149,32 @@ class CustomerBookingRepository {
         .toList();
   }
 
+  /// GET /user/me/bookings/:id/availability — versi lengkap untuk picker
+  /// reschedule: slot sibuk (tanpa booking ini sendiri), interval jam-mulai, &
+  /// jam operasional tenant untuk batas grid.
+  Future<({List<BusySlot> busy, int intervalMin, String openTime, String closeTime})>
+      rescheduleAvailability(String id, DateTime date) async {
+    final d = '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+    final res = await _api.get('/user/me/bookings/$id/availability?date=$d');
+    final map = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    final raw = map['busy_slots'];
+    final busy = raw is List
+        ? raw
+            .whereType<Map>()
+            .map((e) => BusySlot.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : <BusySlot>[];
+    final iv = map['slot_interval_minutes'];
+    return (
+      busy: busy,
+      intervalMin: (iv is num && iv > 0) ? iv.toInt() : 30,
+      openTime: '${map['open_time'] ?? '09:00'}',
+      closeTime: '${map['close_time'] ?? '22:00'}',
+    );
+  }
+
   /// GET /customer/fnb?booking_id=:id → menu F&B tenant untuk booking ini.
   /// Return record ringan (id, nama, harga, kategori) — hanya item tersedia.
   Future<List<({String id, String name, int price, String category})>> fnbMenu(String bookingId) async {

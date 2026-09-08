@@ -414,12 +414,17 @@ func (h *Handler) CustomerBookingAvailability(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
 		return
 	}
-	busy, err := h.service.GetCustomerAvailabilityByBooking(c.Request.Context(), bookingID, tenantID, customerID, targetDate)
+	avail, err := h.service.GetCustomerAvailabilityByBooking(c.Request.Context(), bookingID, tenantID, customerID, targetDate)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MENGAMBIL DATA JADWAL"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"busy_slots": busy})
+	c.JSON(http.StatusOK, gin.H{
+		"busy_slots":            avail.Busy,
+		"slot_interval_minutes": avail.IntervalMin,
+		"open_time":             avail.OpenTime,
+		"close_time":            avail.CloseTime,
+	})
 }
 
 func (h *Handler) GetCustomerLiveSnapshot(c *gin.Context) {

@@ -478,6 +478,13 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	if err := s.validateBookingSchedule(ctx, tID, localStart, localEnd, mainPriceUnit, isManualWalkIn); err != nil {
 		return nil, nil, err
 	}
+	// Validasi alignment interval slot (jaring pengaman). Walk-in manual admin
+	// boleh jam bebas; unit inter-hari tak punya konsep interval jam-mulai.
+	if !isManualWalkIn && !isInterdayPriceUnit(mainPriceUnit) {
+		if err := s.validateStartAlignment(ctx, tID, resDetail.SlotIntervalMinutes, unitMinutes, localStart); err != nil {
+			return nil, nil, err
+		}
+	}
 	// Penguncian jam paket (opsional): tolak kalau paket dikunci ke rentang jam
 	// tertentu dan booking berada di luar rentang itu.
 	if err := validatePackageTimeWindow(mainItemMetadata, localStart, localEnd); err != nil {
@@ -1161,6 +1168,15 @@ func (s *Service) RescheduleForCustomer(ctx context.Context, bookingID, tenantID
 		}
 	}
 
+	// Reschedule mandiri customer memakai grid slot → jam-mulai baru wajib
+	// sejajar interval (jaring pengaman; reschedule oleh staff tetap bebas).
+	interval := s.GetResourceSlotInterval(ctx, detail.ResourceID.String())
+	totalMin := int(newEnd.Sub(newStart).Minutes())
+	localStart := newStart.In(s.resolveTenantLocation(ctx, detail.TenantID))
+	if err := s.validateStartAlignment(ctx, detail.TenantID, interval, totalMin, localStart); err != nil {
+		return nil, err
+	}
+
 	if err := s.Reschedule(ctx, bookingID, detail.TenantID.String(), newStart, newEnd, strings.TrimSpace(reason), ActorContext{Type: "customer", Name: detail.CustomerName}); err != nil {
 		return nil, err
 	}
@@ -1461,6 +1477,46 @@ func (s *Service) GetResourceSlotInterval(ctx context.Context, resourceID string
 	return r.SlotIntervalMinutes
 }
 
+// effectiveSlotStep = granularitas jam-mulai EFEKTIF. Aturan: step tak pernah
+// lebih kasar dari durasi sesi itu sendiri, sehingga sesi pendek (mis. 15 menit)
+// tetap rapat walau interval resource diset 30/60. min(interval, durasi) bila
+// durasi>0. Minimal 1. Harus konsisten dengan slot_engine.dart (mobile) &
+// slotEngine.ts (web).
+func effectiveSlotStep(intervalMin, durationMin int) int {
+	step := intervalMin
+	if step <= 0 {
+		step = 30
+	}
+	if durationMin > 0 && durationMin < step {
+		step = durationMin
+	}
+	if step < 1 {
+		step = 1
+	}
+	return step
+}
+
+// validateStartAlignment menolak jam-mulai yang tidak sejajar interval slot
+// efektif (relatif jam buka). Ini jaring pengaman tingkat server agar interval
+// jadi aturan nyata, bukan sekadar filter UI — klien lama/bug/panggilan API
+// langsung tak bisa menembus. Dilewati untuk unit inter-hari & walk-in manual.
+func (s *Service) validateStartAlignment(ctx context.Context, tenantID uuid.UUID, intervalMin, unitMinutes int, localStart time.Time) error {
+	openTime := "09:00"
+	if s != nil && s.repo != nil {
+		if dbOpen, _, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
+			openTime = dbOpen
+		}
+	}
+	openMin := clockMinutes(openTime, 9*60)
+	step := effectiveSlotStep(intervalMin, unitMinutes)
+	startMin := localStart.Hour()*60 + localStart.Minute()
+	diff := startMin - openMin
+	if diff < 0 || diff%step != 0 {
+		return errors.New("WAKTU MULAI TIDAK SESUAI INTERVAL SLOT")
+	}
+	return nil
+}
+
 func (s *Service) GetAvailability(ctx context.Context, resourceID string, date time.Time) ([]map[string]string, error) {
 	rID, err := uuid.Parse(resourceID)
 	if err != nil {
@@ -1697,12 +1753,45 @@ func (s *Service) GetCustomerFnbMenuByBooking(ctx context.Context, bookingID, te
 	return s.GetCustomerFnbMenu(ctx, detail.TenantID.String(), search)
 }
 
-func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingID, tenantID, customerID string, date time.Time) ([]map[string]string, error) {
+// BookingAvailability = payload availability untuk picker reschedule customer:
+// slot sibuk (KECUALI booking ini sendiri, agar bisa geser menutupi slot lama),
+// granularitas interval, dan jam operasional tenant untuk batas grid.
+type BookingAvailability struct {
+	Busy        []map[string]string `json:"busy_slots"`
+	IntervalMin int                 `json:"slot_interval_minutes"`
+	OpenTime    string              `json:"open_time"`
+	CloseTime   string              `json:"close_time"`
+}
+
+func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingID, tenantID, customerID string, date time.Time) (*BookingAvailability, error) {
 	detail, err := s.ensureCustomerLiveSessionAccessible(ctx, bookingID, tenantID, customerID)
 	if err != nil {
 		return nil, err
 	}
-	return s.GetAvailability(ctx, detail.ResourceID.String(), date)
+	busy, err := s.GetAvailability(ctx, detail.ResourceID.String(), date)
+	if err != nil {
+		return nil, err
+	}
+	// Buang okupansi booking ini sendiri → customer boleh menggeser jadwal
+	// melewati/menimpa slot lamanya sendiri.
+	filtered := make([]map[string]string, 0, len(busy))
+	for _, b := range busy {
+		if b["id"] != bookingID {
+			filtered = append(filtered, b)
+		}
+	}
+	openTime, closeTime := "09:00", "22:00"
+	if s.repo != nil {
+		if o, c, e := s.repo.GetTenantOperatingHours(ctx, detail.TenantID); e == nil {
+			openTime, closeTime = o, c
+		}
+	}
+	return &BookingAvailability{
+		Busy:        filtered,
+		IntervalMin: s.GetResourceSlotInterval(ctx, detail.ResourceID.String()),
+		OpenTime:    openTime,
+		CloseTime:   closeTime,
+	}, nil
 }
 
 func (s *Service) GetCustomerLiveSnapshot(ctx context.Context, bookingID, tenantID, customerID string, date time.Time) (map[string]any, error) {

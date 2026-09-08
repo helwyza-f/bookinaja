@@ -42,6 +42,17 @@ int slotStartStep(int unitMinutes) {
   return u <= 60 ? u : 60;
 }
 
+/// Granularitas jam-mulai EFEKTIF: step tak pernah lebih kasar dari durasi sesi.
+/// Menjamin sesi pendek (mis. 15 menit) tetap rapat walau interval resource
+/// diset 30/60. min(interval, durasi) bila durasi>0. Minimal 1. Harus konsisten
+/// dengan effectiveSlotStep() di backend (service.go) & slotEngine.ts (web).
+int effectiveStartStep(int intervalMin, int unitMinutes) {
+  final window = unitMinutes > 0 ? unitMinutes : 60;
+  var step = intervalMin > 0 ? intervalMin : slotStartStep(window);
+  if (step > window) step = window;
+  return step < 1 ? 1 : step;
+}
+
 /// Bangun daftar slot mulai untuk satu hari.
 /// [stepMin] = durasi 1 unit paket (window yang dicek overlap-nya, dan minimal
 /// yang harus muat sebelum jam tutup). [startStepMin] = jarak antar jam-mulai
@@ -57,7 +68,11 @@ List<DaySlot> buildDaySlots({
   DateTime? now,
 }) {
   final window = stepMin > 0 ? stepMin : 60;
-  final startStep = (startStepMin != null && startStepMin > 0) ? startStepMin : slotStartStep(window);
+  // Step efektif: interval per-resource, tapi tak pernah lebih kasar dari durasi
+  // sesi (window) — lihat effectiveStartStep.
+  final startStep = (startStepMin != null && startStepMin > 0)
+      ? effectiveStartStep(startStepMin, window)
+      : slotStartStep(window);
   final n = now ?? DateTime.now();
   final isToday = date.year == n.year && date.month == n.month && date.day == n.day;
   final nowMin = n.hour * 60 + n.minute;

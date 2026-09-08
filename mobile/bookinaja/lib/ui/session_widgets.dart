@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../models/booking_detail.dart';
 import '../models/catalog.dart';
+import '../utils/slot_engine.dart';
 import 'mascot.dart';
 
 /// Widget sesi berjalan yang dipakai bersama oleh Booking Detail sisi admin &
@@ -175,6 +176,260 @@ class _ExtendSheetState extends State<ExtendSheet> {
             Text(blocked ? 'Bentrok jadwal' : (cost > 0 ? '+Rp${rupiah(cost)} · ${d.unitLabel}' : d.unitLabel),
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: blocked ? BK.crit : BK.ink2)),
           ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet ubah jadwal (reschedule) berbasis grid — konsisten dengan flow
+/// booking. Durasi tetap (booking digeser utuh); customer pilih tanggal lalu
+/// jam-mulai yang sejajar interval, muat sebelum tutup, & tak bentrok booking
+/// lain. [loadAvailability] mengambil slot sibuk + interval + jam operasional
+/// untuk tanggal terpilih. Balik via Navigator.pop((start, end)) waktu LOKAL;
+/// null = urung.
+class RescheduleSheet extends StatefulWidget {
+  final BookingDetail detail;
+  final Future<({List<BusySlot> busy, int intervalMin, String openTime, String closeTime})>
+      Function(DateTime date) loadAvailability;
+  const RescheduleSheet({super.key, required this.detail, required this.loadAvailability});
+  @override
+  State<RescheduleSheet> createState() => _RescheduleSheetState();
+}
+
+class _RescheduleSheetState extends State<RescheduleSheet> {
+  late DateTime _date;
+  List<BusySlot> _busy = const [];
+  int _intervalMin = 30;
+  int _openMin = 9 * 60;
+  int _closeMin = 22 * 60;
+  bool _loading = true;
+  int? _selectedStart; // menit dari 00:00
+
+  int get _durationMin {
+    final s = widget.detail.startLocal;
+    final e = widget.detail.endLocal;
+    if (s == null || e == null) return widget.detail.unitDurationMin;
+    final diff = e.difference(s).inMinutes;
+    return diff > 0 ? diff : widget.detail.unitDurationMin;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final cur = widget.detail.startLocal;
+    _date = (cur != null && cur.isAfter(now)) ? cur : now;
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final a = await widget.loadAvailability(_date);
+      final w = operatingWindow(a.openTime, a.closeTime);
+      _busy = a.busy;
+      _intervalMin = a.intervalMin;
+      _openMin = w.open;
+      _closeMin = w.close;
+    } catch (_) {
+      _busy = const [];
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  List<DaySlot> get _slots => buildDaySlots(
+        openMin: _openMin,
+        closeMin: _closeMin,
+        stepMin: _durationMin, // window = durasi penuh booking
+        startStepMin: _intervalMin,
+        date: _date,
+        busy: _busy,
+      );
+
+  String _shortDow(int weekday) {
+    const names = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    return names[(weekday - 1) % 7];
+  }
+
+  String _hm(int min) =>
+      '${(min ~/ 60).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final slots = _slots;
+    final availableCount = slots.where((s) => s.available).length;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              const Expanded(
+                  child: Text('Ubah jadwal',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(10)),
+                child: Text('Durasi $_durationMin mnt',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.accent)),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            const Text('Pilih tanggal & jam-mulai baru. Durasi tetap; slot yang bentrok/lewat terkunci.',
+                style: TextStyle(fontSize: 12, color: BK.ink3)),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 58,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 30,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final day = DateTime.now().add(Duration(days: i));
+                  final selected = _date.year == day.year && _date.month == day.month && _date.day == day.day;
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _date = DateTime(day.year, day.month, day.day);
+                        _selectedStart = null;
+                      });
+                      _load();
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 62,
+                      decoration: BoxDecoration(
+                        color: selected ? BK.accent : BK.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: selected ? BK.accent : BK.line),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            i == 0 ? 'Hari ini' : i == 1 ? 'Besok' : _shortDow(day.weekday),
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: selected ? Colors.white70 : BK.ink3),
+                          ),
+                          const SizedBox(height: 2),
+                          Text('${day.day}',
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: selected ? Colors.white : BK.ink)),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_loading)
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+            else ...[
+              Text(
+                availableCount > 0 ? '$availableCount slot tersedia' : 'Belum ada slot kosong',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: availableCount > 0 ? BK.live : BK.pend),
+              ),
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 260),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: slots.map((slot) {
+                      final on = _selectedStart == slot.startMin;
+                      final Color bg;
+                      final Color fg;
+                      final Color line;
+                      if (on) {
+                        bg = BK.accent;
+                        fg = Colors.white;
+                        line = BK.accent;
+                      } else if (slot.available) {
+                        bg = BK.accentSoft;
+                        fg = BK.accent;
+                        line = BK.accentSoft;
+                      } else if (slot.past) {
+                        bg = BK.card2;
+                        fg = BK.ink3;
+                        line = BK.line;
+                      } else {
+                        bg = BK.pend.withValues(alpha: 0.10);
+                        fg = BK.pend;
+                        line = BK.pend.withValues(alpha: 0.30);
+                      }
+                      return GestureDetector(
+                        onTap: slot.available ? () => setState(() => _selectedStart = slot.startMin) : null,
+                        child: Container(
+                          width: 72,
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: line),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            slot.label,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: fg,
+                              decoration: slot.past ? TextDecoration.lineThrough : TextDecoration.none,
+                              decorationColor: fg,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+              if (_selectedStart != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    const Icon(Icons.schedule, size: 16, color: BK.accent),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Jadwal baru: ${_hm(_selectedStart!)} → ${_hm(_selectedStart! + _durationMin)}',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent),
+                    ),
+                  ]),
+                ),
+              ],
+            ],
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: BK.accent,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  disabledBackgroundColor: BK.line),
+              onPressed: _selectedStart == null
+                  ? null
+                  : () {
+                      final start = DateTime(
+                          _date.year, _date.month, _date.day, _selectedStart! ~/ 60, _selectedStart! % 60);
+                      final end = start.add(Duration(minutes: _durationMin));
+                      Navigator.pop(context, (start: start, end: end));
+                    },
+              child: Text(_selectedStart == null ? 'Pilih jam dulu' : 'Simpan jadwal baru',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ],
         ),
       ),
     );

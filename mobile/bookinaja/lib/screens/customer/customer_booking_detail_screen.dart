@@ -591,35 +591,29 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   // --- Ubah jadwal (customer) ---
   Future<void> _rescheduleSheet(BookingDetail d) async {
-    final curStart = DateTime.tryParse(d.startTime)?.toLocal();
-    final curEnd = DateTime.tryParse(d.endTime)?.toLocal();
-    if (curStart == null || curEnd == null) {
+    if (d.startLocal == null || d.endLocal == null) {
       BkToast.error(context, 'Jadwal tidak valid');
       return;
     }
-    final duration = curEnd.difference(curStart);
-    final now = DateTime.now();
-    final date = await showDatePicker(
+    final repo = context.read<CustomerBookingRepository>();
+    final picked = await showModalBottomSheet<({DateTime start, DateTime end})>(
       context: context,
-      initialDate: curStart.isBefore(now) ? now : curStart,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 180)),
-      helpText: 'Pilih tanggal baru',
+      isScrollControlled: true,
+      backgroundColor: BK.bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => RescheduleSheet(
+        detail: d,
+        loadAvailability: (date) => repo.rescheduleAvailability(widget.bookingId, date),
+      ),
     );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(curStart),
-      helpText: 'Pilih jam mulai baru',
-    );
-    if (time == null || !mounted) return;
-    final newStart = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    final newEnd = newStart.add(duration);
+    if (picked == null || !mounted) return;
     try {
-      await context.read<CustomerBookingRepository>().reschedule(widget.bookingId, start: newStart, end: newEnd);
+      await repo.reschedule(widget.bookingId, start: picked.start, end: picked.end);
       if (!mounted) return;
       BkToast.success(context, 'Jadwal diubah');
-      setState(() => _future = context.read<CustomerBookingRepository>().detail(widget.bookingId));
+      setState(() => _future = repo.detail(widget.bookingId));
     } catch (e) {
       if (!mounted) return;
       BkToast.error(context, friendlyError(e));
