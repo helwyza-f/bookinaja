@@ -8,6 +8,7 @@ import '../../ui/mascot.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
 import '../../models/booking_detail.dart';
+import '../../ui/detail_kit.dart';
 import '../../realtime/realtime_bus.dart';
 import '../../realtime/realtime_channels.dart';
 import '../../realtime/realtime_client.dart';
@@ -154,18 +155,12 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   const SizedBox(height: 12),
                   _holdBanner(d),
                 ],
-                if (d.isActive) ...[
+                if (d.isActive && (d.enableFnb || d.enableAddons)) ...[
                   const SizedBox(height: 12),
-                  _liveBanner(d),
-                  if (d.enableFnb || d.enableAddons) ...[
-                    const SizedBox(height: 10),
-                    _sessionExtras(d),
-                  ],
+                  _sessionExtras(d),
                 ],
-                const SizedBox(height: 12),
-                _scheduleCard(d),
                 if (d.statusRaw == 'pending' || d.statusRaw == 'confirmed') ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                         foregroundColor: BK.accent, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(46)),
@@ -174,18 +169,21 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                     label: const Text('Ubah jadwal', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ],
-                if (d.statusRaw != 'cancelled') ...[
-                  const SizedBox(height: 12),
-                  _stepsCard(d),
+                // Satu baris "langkah berikutnya" untuk booking terkonfirmasi yang
+                // menunggu waktu sesi (menggantikan kartu Langkah 1-2-3 yang tebal
+                // & redundan dengan hint pembayaran + action bar).
+                if (d.statusRaw == 'confirmed') ...[
+                  const SizedBox(height: 10),
+                  _hintLine(Icons.info_outline, _nextStep(d)),
                 ],
-                const SizedBox(height: 12),
                 if (d.options.isNotEmpty || d.orders.isNotEmpty) ...[
+                  _sectionLabel('Rincian'),
                   _itemsCard(d),
-                  const SizedBox(height: 12),
                 ],
+                _sectionLabel('Pembayaran'),
                 _paymentCard(d),
                 if (d.attempts.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  _sectionLabel('Riwayat pembayaran'),
                   _attemptsCard(d),
                 ],
                 if (d.cancellationReason.isNotEmpty) ...[
@@ -211,71 +209,67 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     );
   }
 
-  // --- Hero: tenant + resource + status ---
-  Widget _hero(BookingDetail d) => BKCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(d.resourceName,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
-                ),
-                _statusPill(d),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(d.sessionLabel, style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
-          ],
-        ),
-      );
+  // --- Hero seragam (detail_kit): resource + status/pembayaran + jadwal + timer ---
+  Widget _hero(BookingDetail d) {
+    final status = _statusChip(d);
+    return DetailHero(
+      title: d.resourceName,
+      subtitle: d.sessionLabel,
+      chips: [
+        DetailHeroChip(status.$1, dot: status.$2),
+        DetailHeroChip(d.paymentLabel, dot: d.isPaymentSettled ? BK.live : BK.pend),
+      ],
+      tiles: d.hasSchedule
+          ? [
+              DetailHeroTile(Icons.event_outlined, 'Tanggal', d.dateLabel),
+              DetailHeroTile(Icons.schedule, 'Jam', d.timeRangeLabel),
+            ]
+          : const [],
+      footer: (d.isActive && d.endTime.isNotEmpty)
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
+              child: SessionTimer(endIso: d.endTime),
+            )
+          : null,
+    );
+  }
 
-  Widget _statusPill(BookingDetail d) {
+  // Label + warna titik status untuk chip hero.
+  (String, Color) _statusChip(BookingDetail d) {
     switch (d.statusRaw) {
       case 'active':
       case 'ongoing':
-        return Pill.live('Berjalan');
+        return ('Berjalan', BK.live);
       case 'completed':
-        return Pill.acc('Selesai');
+        return ('Selesai', BK.accent);
       case 'cancelled':
-        return Pill.crit('Dibatalkan');
+        return ('Dibatalkan', BK.crit);
       case 'no_show':
-        return Pill.crit('Tidak hadir');
+        return ('Tidak hadir', BK.crit);
       case 'confirmed':
-        return Pill.acc('Terkonfirmasi');
+        return ('Terkonfirmasi', BK.accent);
       default:
-        return Pill.pend('Menunggu');
+        return ('Menunggu', BK.pend);
     }
   }
 
-  // --- Banner sesi berjalan (countdown ticking dari end_time) ---
-  Widget _liveBanner(BookingDetail d) {
-    final rem = d.remainingMinutes;
-    final warn = rem != null && rem <= 15;
-    return BKCard(
-      color: warn ? BK.critSoft : BK.liveSoft,
-      border: warn ? BK.crit : BK.live,
-      child: Row(
-        children: [
-          Icon(Icons.play_circle_fill, size: 20, color: warn ? BK.crit : BK.live),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Sesi sedang berjalan',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
-                Text('Berakhir ${d.timeRangeLabel.split('– ').last}',
-                    style: const TextStyle(fontSize: 12, color: BK.ink2)),
-              ],
+  // Baris petunjuk ringkas (satu kalimat) — pengganti kartu Langkah.
+  Widget _hintLine(IconData icon, String text) => Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 16, color: BK.ink3),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.45, color: BK.ink2)),
             ),
-          ),
-          SessionTimer(endIso: d.endTime, color: warn ? BK.crit : BK.live),
-        ],
-      ),
-    );
-  }
+          ],
+        ),
+      );
 
   // --- Tambah pesanan saat sesi berjalan (F&B / add-on) ---
   Widget _sessionExtras(BookingDetail d) => Row(
@@ -362,90 +356,6 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         }
       }
     }, success: '$n add-on ditambahkan');
-  }
-
-  // --- Jadwal ---
-  Widget _scheduleCard(BookingDetail d) => BKCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _cardTitle(Icons.event_outlined, 'Jadwal'),
-            const SizedBox(height: 10),
-            _row('Tanggal', d.dateLabel),
-            _row('Waktu', d.timeRangeLabel),
-          ],
-        ),
-      );
-
-  // --- Langkah / progress (hand-holding customer, port dari web) ---
-  Widget _stepsCard(BookingDetail d) {
-    final step = _bookingStep(d);
-    return BKCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _cardTitle(Icons.flag_outlined, 'Langkah'),
-          const SizedBox(height: 8),
-          Text(_nextStep(d), style: const TextStyle(fontSize: 13.5, height: 1.5, color: BK.ink)),
-          const SizedBox(height: 14),
-          _stepRow(1, step, 'Booking dibuat', 'Jadwal & resource tercatat.'),
-          _stepRow(2, step, 'Pembayaran',
-              step > 2 ? 'Pembayaran awal sudah tercatat.' : 'Selesaikan pembayaran sesuai tahap.'),
-          _stepRow(3, step, 'Sesi',
-              d.statusRaw == 'completed' ? 'Booking selesai.' : d.isActive ? 'Sesi sedang berjalan.' : 'Mulai sesi saat waktunya tiba.'),
-        ],
-      ),
-    );
-  }
-
-  Widget _stepRow(int index, int current, String title, String desc) {
-    final isDone = current > index;
-    final active = current == index;
-    final color = isDone ? BK.live : active ? BK.accent : BK.ink3;
-    final bg = isDone ? BK.liveSoft : active ? BK.accentSoft : BK.card2;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-            child: Icon(isDone ? Icons.check_rounded : Icons.circle_outlined, size: 16, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: active || isDone ? BK.ink : BK.ink2)),
-                Text(desc, style: const TextStyle(fontSize: 12, color: BK.ink3)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Tahap booking 1..3 — mirror resolveBookingStep di web.
-  int _bookingStep(BookingDetail d) {
-    if (d.statusRaw == 'active' || d.statusRaw == 'ongoing' || d.statusRaw == 'completed') return 3;
-    final p = d.paymentStatus;
-    if (p == 'awaiting_verification' ||
-        p == 'partial_paid' ||
-        p == 'settled' ||
-        p == 'paid' ||
-        (d.depositAmount > 0 && p != 'pending') ||
-        d.balanceDue <= 0) {
-      return 2;
-    }
-    return 1;
   }
 
   // Kalimat langkah berikutnya — mirror resolveNextStep, disesuaikan mobile
@@ -633,13 +543,17 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     }
   }
 
+  // Label seksi seragam (detail_kit) — dipakai di atas kartu.
+  Widget _sectionLabel(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+        child: DetailSectionHeader(t),
+      );
+
   // --- Rincian pesanan ---
   Widget _itemsCard(BookingDetail d) => BKCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _cardTitle(Icons.receipt_long_outlined, 'Rincian'),
-            const SizedBox(height: 10),
             for (final o in d.options) _lineRow(o.name, o.quantity, o.subtotal),
             for (final o in d.orders) _lineRow(o.name, o.quantity, o.subtotal),
           ],
@@ -661,24 +575,23 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         ),
       );
 
-  // --- Pembayaran ---
+  // --- Pembayaran (ringkasan stat-tile seragam dgn sisi admin) ---
   Widget _paymentCard(BookingDetail d) => BKCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                _cardTitle(Icons.payments_outlined, 'Pembayaran'),
-                const Spacer(),
-                _paymentPill(d),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _row('Total', 'Rp${rupiah(d.grandTotal)}', strong: true),
-            if (d.depositAmount > 0 && !d.isFullMode) _row(d.depositTerm, 'Rp${rupiah(d.depositAmount)}'),
-            if (d.paidAmount > 0) _row('Sudah dibayar', 'Rp${rupiah(d.paidAmount)}'),
-            if (d.balanceDue > 0) _row('Sisa tagihan', 'Rp${rupiah(d.balanceDue)}', danger: true),
-            const SizedBox(height: 10),
+            SummaryTiles([
+              SummaryTile('Total', 'Rp${rupiah(d.grandTotal)}', BK.ink),
+              SummaryTile('Dibayar', 'Rp${rupiah(d.paidAmount)}', BK.live),
+              d.isPaymentSettled
+                  ? const SummaryTile('Status', 'Lunas', BK.live)
+                  : SummaryTile('Sisa', 'Rp${rupiah((d.grandTotal - d.paidAmount).clamp(0, d.grandTotal))}', BK.pend),
+            ]),
+            if (d.depositAmount > 0 && !d.isFullMode && !d.isPaymentSettled) ...[
+              const SizedBox(height: 8),
+              _row(d.depositTerm, 'Rp${rupiah(d.depositAmount)}'),
+            ],
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(11),
@@ -710,15 +623,6 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     }
   }
 
-  Widget _paymentPill(BookingDetail d) {
-    if (d.isPaymentSettled) return Pill.live('Lunas');
-    if (d.hasPendingVerification || d.paymentStatus == 'awaiting_verification') {
-      return Pill.pend('Menunggu verifikasi');
-    }
-    if (d.balanceDue > 0 && d.paidAmount > 0) return Pill.acc(d.paymentLabel);
-    return Pill.mut(d.paymentLabel);
-  }
-
   // --- Riwayat bukti/percobaan pembayaran ---
   Widget _attemptsCard(BookingDetail d) {
     final list = [...d.pendingAttempts, ...d.historyAttempts];
@@ -726,8 +630,6 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(Icons.history_outlined, 'Riwayat pembayaran'),
-          const SizedBox(height: 6),
           for (final a in list) _attemptRow(a),
         ],
       ),
