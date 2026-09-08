@@ -724,6 +724,7 @@ func (r *Repository) GetOneWithItems(ctx context.Context, id uuid.UUID) (*Resour
 			r.image_url,
 			r.gallery,
 			r.status,
+			COALESCE(r.slot_interval_minutes, 30) AS slot_interval_minutes,
 			COALESCE(dep.override_enabled, dep.tenant_enabled, true) AS dp_enabled,
 			COALESCE(dep.override_percentage, dep.tenant_percentage, 40) AS dp_percentage,
 			COALESCE(dep.override_mode, dep.tenant_mode, 'partial') AS payment_mode,
