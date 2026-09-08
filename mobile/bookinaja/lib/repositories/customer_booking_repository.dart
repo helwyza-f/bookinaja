@@ -169,7 +169,7 @@ class CustomerBookingRepository {
     final iv = map['slot_interval_minutes'];
     return (
       busy: busy,
-      intervalMin: (iv is num && iv > 0) ? iv.toInt() : 30,
+      intervalMin: (iv is num && iv >= 0) ? iv.toInt() : 0,
       openTime: '${map['open_time'] ?? '09:00'}',
       closeTime: '${map['close_time'] ?? '22:00'}',
     );

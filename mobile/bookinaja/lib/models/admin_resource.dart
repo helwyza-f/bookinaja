@@ -286,7 +286,7 @@ class AdminResource {
     this.paymentMode = '',
     this.dpEnabled = false,
     this.dpPercentage = 0,
-    this.slotIntervalMinutes = 30,
+    this.slotIntervalMinutes = 0, // 0 = Auto (ikut durasi paket)
     this.items = const [],
   });
 
@@ -320,9 +320,9 @@ class AdminResource {
       paymentMode: '${j['payment_mode'] ?? ''}',
       dpEnabled: j['dp_enabled'] == true,
       dpPercentage: pct(j['dp_percentage']),
-      slotIntervalMinutes: (j['slot_interval_minutes'] is num && (j['slot_interval_minutes'] as num) > 0)
+      slotIntervalMinutes: (j['slot_interval_minutes'] is num && (j['slot_interval_minutes'] as num) >= 0)
           ? (j['slot_interval_minutes'] as num).toInt()
-          : 30,
+          : 0, // 0 = Auto
       items: items,
     );
   }

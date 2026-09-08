@@ -36,7 +36,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   late Future<_ResourceDetailData> _future;
   DateTime _peekDate = DateTime.now();
   List<BusySlot> _busySlots = const [];
-  int _slotIntervalMin = 30;
+  int _slotIntervalMin = 0; // 0 = Auto (step ikut durasi)
   bool _peekLoading = false;
   bool _peekLoaded = false;
   String? _lightboxImage;

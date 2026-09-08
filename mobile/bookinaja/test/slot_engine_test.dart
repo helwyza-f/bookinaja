@@ -69,26 +69,27 @@ void main() {
   });
 
   group('effectiveStartStep', () {
-    test('pakai interval saat interval <= durasi', () {
-      expect(effectiveStartStep(15, 75), 15); // paket 75m, interval 15
+    test('Auto (interval<=0) = back-to-back (step = durasi)', () {
+      expect(effectiveStartStep(0, 75), 75); // paket 75m → mulai tiap 75m
+      expect(effectiveStartStep(0, 60), 60);
+      expect(effectiveStartStep(-5, 45), 45);
+      expect(effectiveStartStep(0, 0), 60); // durasi invalid → fallback 60
+    });
+
+    test('override manual dipakai saat interval <= durasi', () {
+      expect(effectiveStartStep(15, 75), 15); // paket 75m, override 15
       expect(effectiveStartStep(30, 60), 30);
       expect(effectiveStartStep(60, 60), 60);
     });
 
-    test('di-clamp ke durasi saat interval > durasi (anti-regresi)', () {
+    test('override di-clamp ke durasi saat interval > durasi (anti-regresi)', () {
       expect(effectiveStartStep(30, 15), 15); // sesi 15m tetap rapat
       expect(effectiveStartStep(60, 25), 25);
       expect(effectiveStartStep(30, 25), 25);
     });
 
-    test('fallback saat interval invalid', () {
-      expect(effectiveStartStep(0, 60), 60);
-      expect(effectiveStartStep(-5, 45), 45);
-      expect(effectiveStartStep(0, 0), 60);
-    });
-
     test('tak pernah di bawah 1', () {
-      expect(effectiveStartStep(0, 1), 1);
+      expect(effectiveStartStep(1, 1), 1);
     });
   });
 
@@ -105,6 +106,18 @@ void main() {
         busy: const [],
       );
       expect(slots.map((s) => s.label), ['09:00', '09:15', '09:30', '09:45']);
+    });
+
+    test('Auto (startStepMin 0) pada sesi 75m → back-to-back', () {
+      final slots = buildDaySlots(
+        openMin: 9 * 60,
+        closeMin: 12 * 60,
+        stepMin: 75,
+        startStepMin: 0, // Auto
+        date: tomorrow,
+        busy: const [],
+      );
+      expect(slots.map((s) => s.label), ['09:00', '10:15']); // 11:30+75>12:00
     });
 
     test('sesi 15m + interval 30 → di-clamp jadi tiap 15 menit (rapat)', () {

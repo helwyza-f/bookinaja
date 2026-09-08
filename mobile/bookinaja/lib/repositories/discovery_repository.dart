@@ -49,7 +49,8 @@ class DiscoveryRepository {
         .whereType<Map>()
         .map((e) => BusySlot.fromJson(Map<String, dynamic>.from(e)))
         .toList();
-    final interval = (map['slot_interval_minutes'] is num) ? (map['slot_interval_minutes'] as num).toInt() : 30;
-    return (busy: busy, intervalMin: interval > 0 ? interval : 30);
+    // 0 = Auto (step ikut durasi paket di sisi engine); jangan dikoersi ke 30.
+    final interval = (map['slot_interval_minutes'] is num) ? (map['slot_interval_minutes'] as num).toInt() : 0;
+    return (busy: busy, intervalMin: interval < 0 ? 0 : interval);
   }
 }

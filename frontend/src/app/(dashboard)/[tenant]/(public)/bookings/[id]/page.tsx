@@ -147,7 +147,7 @@ export default function ResourceBookingDetail() {
   const [resource, setResource] = useState<any>(null);
   const [busySlots, setBusySlots] = useState<any[]>([]);
   // Granularitas jam-mulai (menit) per resource dari server. Default 30.
-  const [slotIntervalMin, setSlotIntervalMin] = useState<number>(30);
+  const [slotIntervalMin, setSlotIntervalMin] = useState<number>(0); // 0 = Auto
   const [loading, setLoading] = useState(true);
 
   // Scroll Refs
@@ -322,7 +322,7 @@ export default function ResourceBookingDetail() {
           );
           setBusySlots(normalized);
           const iv = Number(resBusy.data.slot_interval_minutes);
-          setSlotIntervalMin(Number.isFinite(iv) && iv > 0 ? iv : 30);
+          setSlotIntervalMin(Number.isFinite(iv) && iv >= 0 ? iv : 0);
         } catch {
           console.error("Gagal sinkron jadwal");
           setBusySlots([]);

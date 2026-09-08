@@ -200,7 +200,7 @@ class RescheduleSheet extends StatefulWidget {
 class _RescheduleSheetState extends State<RescheduleSheet> {
   late DateTime _date;
   List<BusySlot> _busy = const [];
-  int _intervalMin = 30;
+  int _intervalMin = 0; // 0 = Auto (step ikut durasi booking)
   int _openMin = 9 * 60;
   int _closeMin = 22 * 60;
   bool _loading = true;

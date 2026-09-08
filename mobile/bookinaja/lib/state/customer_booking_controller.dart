@@ -34,7 +34,7 @@ class CustomerBookingController extends ChangeNotifier {
   DateTime date = DateTime.now();
   List<BusySlot> _busy = const [];
   // Granularitas jam-mulai (menit) dari resource. Default 30; server bisa timpa.
-  int _slotIntervalMin = 30;
+  int _slotIntervalMin = 0; // 0 = Auto (step ikut durasi)
   bool busyLoading = false;
   String? slot; // "HH:mm"
   int duration = 1;

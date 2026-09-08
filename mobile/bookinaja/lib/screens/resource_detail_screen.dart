@@ -400,7 +400,7 @@ class _ViewState extends State<_View> {
       final ok = await c.saveBasics(r.copyWith(slotIntervalMinutes: v));
       if (!context.mounted) return;
       ok
-          ? BkToast.success(context, 'Granularitas slot: $v menit')
+          ? BkToast.success(context, v == 0 ? 'Granularitas slot: Auto' : 'Granularitas slot: $v menit')
           : BkToast.error(context, c.error ?? 'Gagal menyimpan');
     }
 
@@ -409,12 +409,12 @@ class _ViewState extends State<_View> {
       children: [
         const Text('Granularitas slot mulai',
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink)),
-        const Text('Jarak antar jam-mulai booking. Halus = lebih fleksibel.',
+        const Text('Auto = tanpa jeda (ikut durasi paket). Set manual untuk jam-mulai lebih fleksibel.',
             style: TextStyle(fontSize: 11, color: BK.ink3)),
         const SizedBox(height: 8),
         Row(
           children: [
-            for (final v in const [15, 30, 60]) ...[
+            for (final v in const [0, 15, 30, 60]) ...[
               Expanded(
                 child: GestureDetector(
                   onTap: c.saving ? null : () => pick(v),
@@ -426,7 +426,7 @@ class _ViewState extends State<_View> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: r.slotIntervalMinutes == v ? BK.ink : BK.line),
                     ),
-                    child: Text('$v mnt',
+                    child: Text(v == 0 ? 'Auto' : '$v mnt',
                         style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,

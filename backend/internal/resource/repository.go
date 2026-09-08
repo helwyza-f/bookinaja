@@ -601,7 +601,7 @@ func (r *Repository) Create(ctx context.Context, res Resource) (*Resource, error
         VALUES (
             :id, :tenant_id, :name, :category, :description, :about,
             :operating_mode, :image_url, :gallery, :status, :metadata,
-            CASE WHEN :slot_interval_minutes > 0 THEN :slot_interval_minutes ELSE 30 END
+            CASE WHEN :slot_interval_minutes > 0 THEN :slot_interval_minutes ELSE 0 END
         )`
 	_, err := r.db.NamedExecContext(ctx, query, res)
 	// Cache akan di-invalidate di level Service
@@ -622,7 +622,7 @@ func (r *Repository) Update(ctx context.Context, res Resource) error {
             gallery = :gallery,
             status = :status,
             metadata = :metadata,
-            slot_interval_minutes = CASE WHEN :slot_interval_minutes > 0 THEN :slot_interval_minutes ELSE slot_interval_minutes END
+            slot_interval_minutes = CASE WHEN :slot_interval_minutes >= 0 THEN :slot_interval_minutes ELSE 0 END
         WHERE id = :id AND tenant_id = :tenant_id`
 	_, err := r.db.NamedExecContext(ctx, query, res)
 	return err

@@ -132,7 +132,7 @@ export default function NewManualBookingPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
-  const [slotIntervalMin, setSlotIntervalMin] = useState<number>(30);
+  const [slotIntervalMin, setSlotIntervalMin] = useState<number>(0); // 0 = Auto
   const [isReturning, setIsReturning] = useState(false);
 
   // Form State
@@ -312,7 +312,7 @@ export default function NewManualBookingPage() {
             });
             setBusySlots(normalized);
             const iv = Number(res.data.slot_interval_minutes);
-            setSlotIntervalMin(Number.isFinite(iv) && iv > 0 ? iv : 30);
+            setSlotIntervalMin(Number.isFinite(iv) && iv >= 0 ? iv : 0);
           })
           .catch(() => setBusySlots([]));
       }

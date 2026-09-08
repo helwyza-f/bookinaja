@@ -201,7 +201,7 @@ export default function ResourceDetailPage() {
   // --- Availability peek (hanya untuk resource berbasis jadwal) ---
   const [peekDate, setPeekDate] = useState<Date>(() => new Date());
   const [peekBusy, setPeekBusy] = useState<BusyInterval[]>([]);
-  const [peekIntervalMin, setPeekIntervalMin] = useState<number>(30);
+  const [peekIntervalMin, setPeekIntervalMin] = useState<number>(0); // 0 = Auto
   const [peekLoading, setPeekLoading] = useState(false);
 
   const peekDays = useMemo(
@@ -229,7 +229,7 @@ export default function ResourceDetailPage() {
         );
         setPeekBusy(busy);
         const iv = Number(res.data?.slot_interval_minutes);
-        setPeekIntervalMin(Number.isFinite(iv) && iv > 0 ? iv : 30);
+        setPeekIntervalMin(Number.isFinite(iv) && iv >= 0 ? iv : 0);
       } catch {
         if (alive) setPeekBusy([]);
       } finally {

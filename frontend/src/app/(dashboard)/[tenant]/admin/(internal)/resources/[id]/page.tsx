@@ -87,7 +87,8 @@ export default function ResourceDetailPage() {
   const [operatingMode, setOperatingMode] = useState("timed");
   const [category, setCategory] = useState("");
   // Granularitas jam-mulai booking (menit antar-slot), terpisah dari durasi paket.
-  const [slotInterval, setSlotInterval] = useState<number>(30);
+  // 0 = Auto (ikut durasi paket / back-to-back).
+  const [slotInterval, setSlotInterval] = useState<number>(0);
 
   const fetchData = useCallback(
     async (useCache = true) => {
@@ -125,7 +126,7 @@ export default function ResourceDetailPage() {
         setOperatingMode(data.operating_mode || "timed");
         setCategory(data.category || "");
         setSlotInterval(
-          Number(data.slot_interval_minutes) > 0 ? Number(data.slot_interval_minutes) : 30,
+          Number(data.slot_interval_minutes) >= 0 ? Number(data.slot_interval_minutes) : 0,
         );
       } catch (err: unknown) {
         if (
@@ -417,7 +418,7 @@ export default function ResourceDetailPage() {
                     Granularitas slot mulai
                   </div>
                   <div className="flex gap-2">
-                    {[15, 30, 60].map((v) => (
+                    {[0, 15, 30, 60].map((v) => (
                       <button
                         key={v}
                         type="button"
@@ -429,14 +430,14 @@ export default function ResourceDetailPage() {
                             : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-slate-900/50 dark:text-slate-300",
                         )}
                       >
-                        {v} mnt
+                        {v === 0 ? "Auto" : `${v} mnt`}
                       </button>
                     ))}
                   </div>
                   <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Jarak antar jam-mulai booking, terpisah dari durasi paket.
-                    Lebih halus (mis. 15 mnt) = customer bisa mulai 10:15 selama
-                    waktunya kosong.
+                    <b>Auto</b> = tanpa jeda, mengikuti durasi paket (mis. paket 75
+                    mnt → mulai 09:00, 10:15, …). Set manual (15/30/60) untuk jam-mulai
+                    lebih fleksibel yang lepas dari durasi.
                   </p>
                 </div>
                 <div className="space-y-2">

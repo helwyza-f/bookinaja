@@ -1464,31 +1464,37 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 // --- UTILITIES & SEARCH ---
 
 // GetResourceSlotInterval mengembalikan granularitas jam-mulai resource (menit
-// antar-slot kandidat). Default 30 bila tak diset / invalid.
+// antar-slot kandidat). 0 = "Auto" (klien menurunkan dari durasi paket). Kembali
+// 0 (Auto) bila tak diset / invalid — bukan 30, agar default aman = back-to-back.
 func (s *Service) GetResourceSlotInterval(ctx context.Context, resourceID string) int {
 	rID, err := uuid.Parse(resourceID)
 	if err != nil || s == nil || s.resourceRepo == nil {
-		return 30
+		return 0
 	}
 	r, err := s.resourceRepo.GetOneWithItems(ctx, rID)
-	if err != nil || r == nil || r.SlotIntervalMinutes <= 0 {
-		return 30
+	if err != nil || r == nil || r.SlotIntervalMinutes < 0 {
+		return 0
 	}
 	return r.SlotIntervalMinutes
 }
 
-// effectiveSlotStep = granularitas jam-mulai EFEKTIF. Aturan: step tak pernah
-// lebih kasar dari durasi sesi itu sendiri, sehingga sesi pendek (mis. 15 menit)
-// tetap rapat walau interval resource diset 30/60. min(interval, durasi) bila
-// durasi>0. Minimal 1. Harus konsisten dengan slot_engine.dart (mobile) &
-// slotEngine.ts (web).
+// effectiveSlotStep = granularitas jam-mulai EFEKTIF.
+//   - interval <= 0  → "Auto": step = durasi sesi (back-to-back, tanpa jeda).
+//   - interval  > 0  → override manual, di-clamp min(interval, durasi) agar tak
+//     pernah lebih kasar dari sesinya sendiri.
+// Minimal 1. Harus konsisten dengan slot_engine.dart (mobile) & slot-engine.ts
+// (web).
 func effectiveSlotStep(intervalMin, durationMin int) int {
-	step := intervalMin
-	if step <= 0 {
-		step = 30
+	window := durationMin
+	if window <= 0 {
+		window = 60
 	}
-	if durationMin > 0 && durationMin < step {
-		step = durationMin
+	if intervalMin <= 0 {
+		return window // Auto = back-to-back
+	}
+	step := intervalMin
+	if step > window {
+		step = window
 	}
 	if step < 1 {
 		step = 1
