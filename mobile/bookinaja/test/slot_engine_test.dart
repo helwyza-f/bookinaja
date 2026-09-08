@@ -69,11 +69,12 @@ void main() {
   });
 
   group('effectiveStartStep', () {
-    test('Auto (interval<=0) = back-to-back (step = durasi)', () {
-      expect(effectiveStartStep(0, 75), 75); // paket 75m → mulai tiap 75m
-      expect(effectiveStartStep(0, 60), 60);
-      expect(effectiveStartStep(-5, 45), 45);
-      expect(effectiveStartStep(0, 0), 60); // durasi invalid → fallback 60
+    test('Auto (interval<=0) = halus 15m (fleksibel), di-clamp ke durasi', () {
+      expect(effectiveStartStep(0, 75), 15); // paket 75m → mulai tiap 15m
+      expect(effectiveStartStep(0, 60), 15);
+      expect(effectiveStartStep(-5, 45), 15);
+      expect(effectiveStartStep(0, 10), 10); // durasi < 15 → clamp ke durasi
+      expect(effectiveStartStep(0, 0), 15); // durasi invalid → window 60 → 15
     });
 
     test('override manual dipakai saat interval <= durasi', () {
@@ -108,16 +109,17 @@ void main() {
       expect(slots.map((s) => s.label), ['09:00', '09:15', '09:30', '09:45']);
     });
 
-    test('Auto (startStepMin 0) pada sesi 75m → back-to-back', () {
+    test('Auto (startStepMin 0) pada sesi 75m → mulai tiap 15m', () {
       final slots = buildDaySlots(
         openMin: 9 * 60,
-        closeMin: 12 * 60,
+        closeMin: 11 * 60,
         stepMin: 75,
-        startStepMin: 0, // Auto
+        startStepMin: 0, // Auto = 15m
         date: tomorrow,
         busy: const [],
       );
-      expect(slots.map((s) => s.label), ['09:00', '10:15']); // 11:30+75>12:00
+      // Window 75m dalam 09:00–11:00: mulai tiap 15m selama muat (last 09:45).
+      expect(slots.map((s) => s.label), ['09:00', '09:15', '09:30', '09:45']);
     });
 
     test('sesi 15m + interval 30 → di-clamp jadi tiap 15 menit (rapat)', () {

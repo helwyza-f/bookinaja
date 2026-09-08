@@ -409,7 +409,7 @@ class _ViewState extends State<_View> {
       children: [
         const Text('Granularitas slot mulai',
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink)),
-        const Text('Auto = tanpa jeda (ikut durasi paket). Set manual untuk jam-mulai lebih fleksibel.',
+        const Text('Auto = fleksibel (mulai tiap 15 mnt, bisa 09:15/09:30 kapan pun kosong). Set manual 30/60 untuk slot lebih sedikit.',
             style: TextStyle(fontSize: 11, color: BK.ink3)),
         const SizedBox(height: 8),
         Row(

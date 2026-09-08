@@ -1478,21 +1478,26 @@ func (s *Service) GetResourceSlotInterval(ctx context.Context, resourceID string
 	return r.SlotIntervalMinutes
 }
 
+// autoFineStepMin = granularitas jam-mulai default ("Auto"): halus 15 menit
+// supaya customer bisa mulai kapan pun slot kosong (mis. paket 75m bisa mulai
+// 09:15) — lepas dari durasi paket.
+const autoFineStepMin = 15
+
 // effectiveSlotStep = granularitas jam-mulai EFEKTIF.
-//   - interval <= 0  → "Auto": step = durasi sesi (back-to-back, tanpa jeda).
-//   - interval  > 0  → override manual, di-clamp min(interval, durasi) agar tak
-//     pernah lebih kasar dari sesinya sendiri.
-// Minimal 1. Harus konsisten dengan slot_engine.dart (mobile) & slot-engine.ts
-// (web).
+//   - interval <= 0  → "Auto": granularitas halus (15m) → jam-mulai fleksibel.
+//   - interval  > 0  → override manual (mis. 30/60) untuk slot lebih sedikit.
+// Selalu di-clamp min(step, durasi) agar tak pernah lebih kasar dari sesinya
+// sendiri. Minimal 1. Harus konsisten dengan slot_engine.dart (mobile) &
+// slot-engine.ts (web).
 func effectiveSlotStep(intervalMin, durationMin int) int {
 	window := durationMin
 	if window <= 0 {
 		window = 60
 	}
-	if intervalMin <= 0 {
-		return window // Auto = back-to-back
-	}
 	step := intervalMin
+	if step <= 0 {
+		step = autoFineStepMin // Auto = halus 15m (fleksibel)
+	}
 	if step > window {
 		step = window
 	}

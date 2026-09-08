@@ -3,14 +3,17 @@
 // tidak melenceng antar-halaman. Harus konsisten dengan effectiveSlotStep() di
 // backend (service.go) & effectiveStartStep() di mobile (slot_engine.dart).
 
+/// Granularitas jam-mulai default ("Auto"): halus 15 menit → jam-mulai fleksibel.
+export const AUTO_FINE_STEP_MIN = 15;
+
 /// Granularitas jam-mulai EFEKTIF:
-///   - interval <= 0 → "Auto": step = durasi sesi (back-to-back, tanpa jeda).
-///   - interval  > 0 → override manual, di-clamp min(interval, durasi) agar tak
-///     pernah lebih kasar dari sesinya sendiri.
-/// Minimal 1.
+///   - interval <= 0 → "Auto": granularitas halus (15m) → jam-mulai fleksibel
+///     (mis. paket 75m bisa mulai 09:15), lepas dari durasi.
+///   - interval  > 0 → override manual (30/60) untuk slot lebih sedikit.
+/// Selalu di-clamp min(step, durasi). Minimal 1.
 export function effectiveStartStep(intervalMin: number, unitMinutes: number): number {
   const window = unitMinutes > 0 ? unitMinutes : 60;
-  if (intervalMin <= 0) return window; // Auto = back-to-back
-  const step = intervalMin > window ? window : intervalMin;
+  let step = intervalMin > 0 ? intervalMin : AUTO_FINE_STEP_MIN;
+  if (step > window) step = window;
   return step < 1 ? 1 : step;
 }

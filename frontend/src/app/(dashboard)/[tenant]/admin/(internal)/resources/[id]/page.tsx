@@ -435,9 +435,9 @@ export default function ResourceDetailPage() {
                     ))}
                   </div>
                   <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    <b>Auto</b> = tanpa jeda, mengikuti durasi paket (mis. paket 75
-                    mnt → mulai 09:00, 10:15, …). Set manual (15/30/60) untuk jam-mulai
-                    lebih fleksibel yang lepas dari durasi.
+                    <b>Auto</b> = fleksibel: customer bisa mulai tiap 15 menit kapan
+                    pun slot kosong (mis. paket 75 mnt → 09:00, 09:15, 09:30, …),
+                    lepas dari durasi. Set manual (30/60) kalau mau slot lebih sedikit.
                   </p>
                 </div>
                 <div className="space-y-2">

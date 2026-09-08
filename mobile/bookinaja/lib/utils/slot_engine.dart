@@ -42,16 +42,18 @@ int slotStartStep(int unitMinutes) {
   return u <= 60 ? u : 60;
 }
 
+/// Granularitas jam-mulai default ("Auto"): halus 15 menit → jam-mulai fleksibel.
+const kAutoFineStepMin = 15;
+
 /// Granularitas jam-mulai EFEKTIF:
-///   - interval <= 0 → "Auto": step = durasi sesi (back-to-back, tanpa jeda).
-///   - interval  > 0 → override manual, di-clamp min(interval, durasi) agar tak
-///     pernah lebih kasar dari sesinya sendiri.
-/// Minimal 1. Harus konsisten dengan effectiveSlotStep() di backend (service.go)
-/// & slot-engine.ts (web).
+///   - interval <= 0 → "Auto": granularitas halus (15m) → jam-mulai fleksibel
+///     (mis. paket 75m bisa mulai 09:15), lepas dari durasi.
+///   - interval  > 0 → override manual (30/60) untuk slot lebih sedikit.
+/// Selalu di-clamp min(step, durasi). Minimal 1. Harus konsisten dengan
+/// effectiveSlotStep() di backend (service.go) & slot-engine.ts (web).
 int effectiveStartStep(int intervalMin, int unitMinutes) {
   final window = unitMinutes > 0 ? unitMinutes : 60;
-  if (intervalMin <= 0) return window; // Auto = back-to-back
-  var step = intervalMin;
+  var step = intervalMin > 0 ? intervalMin : kAutoFineStepMin;
   if (step > window) step = window;
   return step < 1 ? 1 : step;
 }
