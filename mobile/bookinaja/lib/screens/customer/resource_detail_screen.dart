@@ -681,10 +681,20 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: slots.map((slot) {
+                // Grid 4 kolom stretch penuh — seragam & seimbang kiri-kanan
+                // dengan grid slot di layar booking (customer_booking_flow).
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: slots.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisExtent: 42,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemBuilder: (_, i) {
+                    final slot = slots[i];
                     // Tiga state: tersedia (accent), lewat (redup+coret), penuh
                     // (merah lembut). Dibedakan jelas agar tak terlihat sama.
                     final Color bg;
@@ -704,8 +714,6 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       line = BK.pend.withValues(alpha: 0.30);
                     }
                     return Container(
-                      width: 70,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         color: bg,
                         borderRadius: BorderRadius.circular(12),
@@ -725,7 +733,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                         ),
                       ),
                     );
-                  }).toList(),
+                  },
                 ),
                 const SizedBox(height: 10),
                 Text(
