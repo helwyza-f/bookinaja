@@ -150,18 +150,18 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 _hero(o),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 if (o.isSelfOrder && !o.isCancelled && o.status != 'completed') ...[
                   _fulfillmentCard(o),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                 ],
-                if (o.items.isNotEmpty) ...[_itemsCard(o), const SizedBox(height: 12)],
+                if (o.items.isNotEmpty) ...[_itemsCard(o), const SizedBox(height: 16)],
                 _paymentCard(o),
-                if (o.attempts.isNotEmpty) ...[const SizedBox(height: 12), _attemptsCard(o)],
-                if (o.notes.isNotEmpty) ...[const SizedBox(height: 12), _notesCard(o)],
+                if (o.attempts.isNotEmpty) ...[const SizedBox(height: 16), _attemptsCard(o)],
+                if (o.notes.isNotEmpty) ...[const SizedBox(height: 16), _notesCard(o)],
               ],
             ),
           );
@@ -211,7 +211,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             Row(children: [
               Expanded(
                 child: Text(o.orderNumber.isEmpty ? o.kindLabel : '#${o.orderNumber}',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+                    style: BKText.h2),
               ),
               _statusPill(o),
             ]),
@@ -220,7 +220,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               if (o.isDineIn) 'Pesan di Meja' else o.kindLabel,
               if (o.isDineIn && o.tableLabel.isNotEmpty) 'Meja ${o.tableLabel}',
               if (!o.isDineIn && o.resourceName.isNotEmpty) o.resourceName,
-            ].join(' · '), style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
+            ].join(' · '), style: BKText.bodySmN.copyWith(color: BK.ink2)),
           ],
         ),
       );
@@ -251,15 +251,15 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               size: 18, color: idx == 2 ? BK.live : BK.makan),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(headline, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+            child: Text(headline, style: BKText.t145),
           ),
           if (placedAt.isNotEmpty)
-            Text('Diterima $placedAt', style: const TextStyle(fontSize: 11.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+            Text('Diterima $placedAt', style: BKText.hint),
         ]),
         const SizedBox(height: 12),
         FulfillmentStepperRow(status: o.fulfillmentStatus, accent: BK.makan),
         const SizedBox(height: 10),
-        Text(sub, style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4)),
+        Text(sub, style: BKText.captionN.copyWith(height: 1.4)),
         // Order siap tapi belum lunas → tampilkan nomor + QR untuk ditunjukkan
         // ke kasir (kasir scan → order langsung terbuka di app staff).
         if (idx == 2 && !o.isSettled) ...[
@@ -282,7 +282,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               onPressed: _busy ? null : () => _cancelOrder(o),
               style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero),
               icon: const Icon(Icons.close_rounded, size: 16),
-              label: const Text('Batalkan pesanan', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              label: const Text('Batalkan pesanan', style: BKText.bodyMd),
             ),
           ),
         ],
@@ -336,15 +336,15 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             const SizedBox(height: 10),
             for (final it in o.items)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Text(it.quantity > 1 ? '${it.name}  ×${it.quantity}' : it.name,
-                        style: const TextStyle(fontSize: 13.5, color: BK.ink)),
+                        style: BKText.bodyN.copyWith(color: BK.ink)),
                   ),
                   const SizedBox(width: 8),
                   Text('Rp${rupiah(it.subtotal)}',
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                      style: BKText.bodyStrong),
                 ]),
               ),
           ],
@@ -375,7 +375,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: BK.makanSoft, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: BK.makanSoft, borderRadius: BorderRadius.circular(BK.r10)),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Icon(Icons.info_outline_rounded, size: 15, color: BK.makan),
                   const SizedBox(width: 8),
@@ -384,7 +384,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                         o.isPayFirst
                             ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan. Bayar online lewat tombol di bawah, atau di kasir.'
                             : 'Kamu bisa bayar online sekarang lewat tombol di bawah, atau langsung bayar di kasir. Pilih salah satu — jangan keduanya.',
-                        style: const TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35)),
+                        style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35)),
                   ),
                 ]),
               ),
@@ -404,7 +404,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                   onPressed: _busy ? null : () => _payOnline(o),
                   icon: const Icon(Icons.bolt_rounded, size: 18),
                   label: const Text('Bayar online otomatis (kartu/VA/QRIS)',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      style: BKText.bodyMd),
                 ),
               ),
             ],
@@ -418,7 +418,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                   style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero),
                   icon: const Icon(Icons.undo_rounded, size: 16),
                   label: const Text('Tarik pengajuan pembayaran',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      style: BKText.bodyMd),
                 ),
               ),
             ],
@@ -463,18 +463,18 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       builder: (ctx) => Dialog(
         backgroundColor: BK.card,
         insetPadding: const EdgeInsets.all(24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r20)),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Tunjukkan ke kasir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            const Text('Tunjukkan ke kasir', style: BKText.title),
             const SizedBox(height: 4),
             const Text('Kasir scan QR atau ketik nomor pesanan ini.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+                textAlign: TextAlign.center, style: BKText.bodySmN),
             const SizedBox(height: 18),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
               child: QrImageView(data: 'bookinaja://order/${widget.orderId}', version: QrVersions.auto, size: 200, gapless: false),
             ),
             const SizedBox(height: 16),
@@ -491,10 +491,10 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             ),
             if (o.tableLabel.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text('Meja ${o.tableLabel}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink2)),
+              Text('Meja ${o.tableLabel}', style: BKText.bodyMd.copyWith(color: BK.ink2)),
             ],
             const SizedBox(height: 12),
-            Text('Total Rp${rupiah(o.grandTotal)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.accent)),
+            Text('Total Rp${rupiah(o.grandTotal)}', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
             const SizedBox(height: 8),
             TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')),
           ]),
@@ -555,18 +555,18 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             ? Pill.crit(a.statusLabel)
             : Pill.pend(a.statusLabel);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Rp${rupiah(a.amount)}',
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
-            Text(a.methodLabel, style: const TextStyle(fontSize: 12, color: BK.ink2)),
+            Text(a.methodLabel, style: BKText.captionN.copyWith(color: BK.ink2)),
             if (a.isRejected && a.adminNote.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text('Catatan: ${a.adminNote}', style: const TextStyle(fontSize: 11, color: BK.crit)),
+                child: Text('Catatan: ${a.adminNote}', style: BKText.smallN.copyWith(color: BK.crit)),
               ),
           ]),
         ),
@@ -580,7 +580,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _cardTitle(Icons.sticky_note_2_outlined, 'Catatan'),
           const SizedBox(height: 6),
-          Text(o.notes, style: const TextStyle(fontSize: 13, color: BK.ink2)),
+          Text(o.notes, style: BKText.bodyMdN),
         ]),
       );
 
@@ -617,7 +617,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => _ManualPaySheet(orderId: widget.orderId, repo: repo, methods: methods, amount: o.balanceDue),
     );
     if (result == null || !mounted) return;
@@ -639,13 +639,13 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   Widget _cardTitle(IconData icon, String title) => Row(children: [
         Icon(icon, size: 16, color: BK.ink2),
         const SizedBox(width: 6),
-        Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.ink2)),
+        Text(title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
       ]);
 
   Widget _row(String k, String v, {bool strong = false, bool danger = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(k, style: const TextStyle(fontSize: 13, color: BK.ink2))),
+          Expanded(child: Text(k, style: BKText.bodyMdN)),
           const SizedBox(width: 8),
           Text(v,
               style: TextStyle(
@@ -693,7 +693,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 12),
@@ -765,10 +765,10 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('Bayar Rp${rupiah(widget.amount)}',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                    style: BKText.t17),
                 const SizedBox(height: 4),
                 const Text('Pilih metode, ikuti instruksi, lalu ajukan. Pembayaran diverifikasi tenant.',
-                    style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+                    style: BKText.bodySmN),
                 const SizedBox(height: 14),
                 _methodSelector(),
           if (_method != null && _method!.instructions.isNotEmpty) ...[
@@ -776,8 +776,8 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
-              child: Text(_method!.instructions, style: const TextStyle(fontSize: 12, height: 1.4, color: BK.accent)),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: Text(_method!.instructions, style: BKText.captionN.copyWith(color: BK.accent, height: 1.4)),
             ),
           ],
           // QRIS statis: tampilkan gambar QR tenant agar customer bisa scan.
@@ -785,10 +785,10 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
             const SizedBox(height: 10),
             Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Scan QRIS ini', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink2)),
+                Text('Scan QRIS ini', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
                 const SizedBox(height: 8),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   child: BkImage(
                     _method!.qrImageUrl,
                     cdnWidth: 520,
@@ -802,7 +802,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text('Setelah bayar, unggah bukti di bawah.', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                const Text('Setelah bayar, unggah bukti di bawah.', style: BKText.hintN),
               ]),
             ),
           ],
@@ -814,18 +814,18 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
                 child: Row(children: [
                   const Icon(Icons.account_balance_rounded, size: 18, color: BK.ink2),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       if (_method!.bankName.isNotEmpty)
-                        Text(_method!.bankName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                        Text(_method!.bankName, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
                       if (_method!.accountNumber.isNotEmpty)
-                        Text(_method!.accountNumber, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.ink, letterSpacing: 0.5)),
+                        Text(_method!.accountNumber, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
                       if (_method!.accountName.isNotEmpty)
-                        Text('a.n. ${_method!.accountName}', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                        Text('a.n. ${_method!.accountName}', style: BKText.hintN),
                     ]),
                   ),
                   const Icon(Icons.copy_rounded, size: 16, color: BK.ink3),
@@ -840,11 +840,11 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
           const SizedBox(height: 12),
           TextField(
             controller: _noteCtrl,
-            style: const TextStyle(fontSize: 14, color: BK.ink),
+            style: BKText.bodyLgN.copyWith(color: BK.ink),
             decoration: InputDecoration(
               labelText: 'Referensi / catatan (opsional)',
               isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
           ),
               ]),
@@ -906,7 +906,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: on ? BK.accentSoft : BK.card,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
         ),
         child: Row(children: [
@@ -915,7 +915,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
           Expanded(
             child: Text(m.displayName,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
+                style: BKText.bodyMd.copyWith(color: on ? BK.accent : BK.ink)),
           ),
           if (on) const Icon(Icons.check_circle_rounded, size: 16, color: BK.accent),
         ]),
@@ -927,7 +927,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     if (_proofLocalPath != null) {
       return Row(children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(BK.r10),
           child: Image.file(File(_proofLocalPath!), width: 52, height: 52, fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Container(width: 52, height: 52, color: BK.card2, child: const Icon(Icons.image_outlined, color: BK.ink3))),
         ),
@@ -938,13 +938,13 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               Icon(_uploading ? Icons.upload_rounded : Icons.check_circle, size: 16, color: _uploading ? BK.ink3 : BK.live),
               const SizedBox(width: 6),
               Text(_uploading ? 'Mengunggah…' : 'Bukti siap',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _uploading ? BK.ink3 : BK.live)),
+                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: _uploading ? BK.ink3 : BK.live)),
             ]),
             GestureDetector(
               onTap: _uploading ? null : _pickProof,
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.only(top: 2),
-                child: Text('Ganti bukti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent)),
+                child: Text('Ganti bukti', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
               ),
             ),
           ]),
@@ -958,7 +958,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.upload_file, size: 18, color: BK.accent),
       label: Text(_uploading ? 'Mengunggah…' : 'Upload bukti transfer',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          style: BKText.bodyMd),
     );
   }
 
@@ -972,13 +972,13 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: on ? BK.accentSoft : BK.card,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
           ),
           child: Row(children: [
             Icon(on ? Icons.radio_button_checked : Icons.radio_button_off, size: 20, color: on ? BK.accent : BK.ink3),
             const SizedBox(width: 10),
-            Expanded(child: Text(m.displayName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.ink))),
+            Expanded(child: Text(m.displayName, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700))),
           ]),
         ),
       ),

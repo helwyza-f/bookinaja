@@ -83,18 +83,18 @@ class _DetailView extends StatelessWidget {
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (sheetCtx) => StatefulBuilder(
         builder: (ctx, setSt) => SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3)))),
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4)))),
               const SizedBox(height: 16),
-              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text(title, style: BKText.t17),
               if (description != null) ...[
                 const SizedBox(height: 6),
-                Text(description, style: const TextStyle(fontSize: 13, color: BK.ink2, height: 1.4)),
+                Text(description, style: BKText.bodyMdN.copyWith(height: 1.4)),
               ],
               const SizedBox(height: 16),
               if (!required && !expanded)
@@ -108,7 +108,7 @@ class _DetailView extends StatelessWidget {
                   ),
                 )
               else ...[
-                Text(label.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+                Text(label.toUpperCase(), style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
                 const SizedBox(height: 8),
                 TextField(
                   controller: ctrl,
@@ -122,9 +122,9 @@ class _DetailView extends StatelessWidget {
                     filled: true,
                     fillColor: BK.card,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
                   ),
                 ),
               ],
@@ -162,7 +162,7 @@ class _DetailView extends StatelessWidget {
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg, elevation: 0,
-        title: Text('#${fallback.code}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BK.ink)),
+        title: Text('#${fallback.code}', style: BKText.titleSm),
         actions: [
           if (c.acting) const Padding(padding: EdgeInsets.only(right: 16), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))),
         ],
@@ -207,7 +207,7 @@ class _DetailView extends StatelessWidget {
           footer: (d.isActive && d.endTime.isNotEmpty)
               ? Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(BK.rSm)),
                   child: SessionTimer(endIso: d.endTime),
                 )
               : null,
@@ -216,7 +216,7 @@ class _DetailView extends StatelessWidget {
 
         // Verifikasi bukti transfer — hanya yang boleh ubah booking.
         if (d.hasPendingVerification && auth.can(Perm.bookingsUpdate)) ...[
-          const Text('PERLU VERIFIKASI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.crit)),
+          Text('PERLU VERIFIKASI', style: BKText.small.copyWith(color: BK.crit, letterSpacing: 1)),
           const SizedBox(height: 8),
           for (final a in d.pendingAttempts)
             BKCard(
@@ -225,18 +225,18 @@ class _DetailView extends StatelessWidget {
                 Row(children: [
                   const Icon(Icons.receipt_long, size: 18, color: BK.pend),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('${a.methodLabel} · Rp${rupiah(a.amount)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink))),
+                  Expanded(child: Text('${a.methodLabel} · Rp${rupiah(a.amount)}', style: BKText.bodyStrong)),
                 ]),
                 if (a.referenceCode.isNotEmpty || a.payerNote.isNotEmpty)
-                  Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (a.referenceCode.isNotEmpty) 'Ref ${a.referenceCode}', if (a.payerNote.isNotEmpty) a.payerNote].join(' · '), style: const TextStyle(fontSize: 11.5, color: BK.ink3))),
+                  Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (a.referenceCode.isNotEmpty) 'Ref ${a.referenceCode}', if (a.payerNote.isNotEmpty) a.payerNote].join(' · '), style: BKText.hintN)),
                 // Bukti bayar yang diupload customer — tap untuk lihat penuh.
                 if (a.proofUrl.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   GestureDetector(
                     onTap: () => _showProof(context, a.proofUrl),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(a.proofUrl, height: 170, width: double.infinity, fit: BoxFit.cover,
+                    child: ClipRRect(borderRadius: BorderRadius.circular(BK.r10), child: Image.network(a.proofUrl, height: 170, width: double.infinity, fit: BoxFit.cover,
                         loadingBuilder: (ctx, child, prog) => prog == null ? child : Container(height: 170, alignment: Alignment.center, color: BK.card2, child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
-                        errorBuilder: (_, _, _) => Container(height: 70, alignment: Alignment.center, color: BK.card2, child: const Text('Gagal memuat bukti bayar', style: TextStyle(fontSize: 12, color: BK.ink3))))),
+                        errorBuilder: (_, _, _) => Container(height: 70, alignment: Alignment.center, color: BK.card2, child: const Text('Gagal memuat bukti bayar', style: BKText.captionN)))),
                   ),
                 ],
                 const SizedBox(height: 10),
@@ -274,11 +274,11 @@ class _DetailView extends StatelessWidget {
               ]),
               if (d.statusRaw == 'cancelled' && d.cancellationReason.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text('Alasan: ${d.cancellationReason}', style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
+                Text('Alasan: ${d.cancellationReason}', style: BKText.bodySmN.copyWith(color: BK.ink2)),
               ],
               if (d.statusRaw == 'completed' && d.hasBalance) ...[
                 const SizedBox(height: 8),
-                Text('Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di bawah.', style: const TextStyle(fontSize: 12.5, color: BK.pend, fontWeight: FontWeight.w600)),
+                Text('Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di bawah.', style: BKText.bodySm.copyWith(color: BK.pend)),
               ],
             ]),
           ),
@@ -347,14 +347,14 @@ class _DetailView extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rSm)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Override DP', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.pend)),
+              Text('Override DP', style: BKText.micro.copyWith(color: BK.pend, letterSpacing: 0.6)),
               const SizedBox(height: 3),
               Text([
                 if (d.depositOverrideReason.isNotEmpty) d.depositOverrideReason else 'Sesi dijalankan tanpa DP.',
                 if (d.depositOverrideBy.isNotEmpty) 'Disetujui ${d.depositOverrideBy}',
-              ].join(' · '), style: const TextStyle(fontSize: 12, color: BK.ink2)),
+              ].join(' · '), style: BKText.captionN.copyWith(color: BK.ink2)),
             ]),
           ),
         ],
@@ -381,8 +381,8 @@ class _DetailView extends StatelessWidget {
             return BKCard(child: Column(children: [
               for (final o in lines)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-                  Expanded(child: Text('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', style: const TextStyle(fontSize: 13, color: BK.ink2))),
-                  Text('Rp${rupiah(o.subtotal)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                  Expanded(child: Text('${o.name}${o.quantity > 1 ? '  ×${o.quantity}' : ''}', style: BKText.bodyMdN)),
+                  Text('Rp${rupiah(o.subtotal)}', style: BKText.bodyMd),
                 ])),
             ]));
           }),
@@ -401,7 +401,7 @@ class _DetailView extends StatelessWidget {
             onPressed: disabled ? null : () => _confirmCancel(context),
             child: const Text('Batalkan booking'),
           ),
-          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Hanya untuk booking yang belum dimulai.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: BK.ink3))),
+          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Hanya untuk booking yang belum dimulai.', textAlign: TextAlign.center, style: BKText.smallN)),
         ],
       ],
     ));
@@ -409,39 +409,16 @@ class _DetailView extends StatelessWidget {
 
   Future<void> _confirmCancel(BuildContext context) async {
     final c = context.read<BookingDetailController>();
-    final reasonCtrl = TextEditingController();
-    final yes = await showDialog<bool>(
+    final reason = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Batalkan booking?'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Booking ${c.detail?.customerName ?? fallback.customer} akan dibatalkan. Hanya berlaku untuk booking yang belum dimulai.', style: const TextStyle(fontSize: 13)),
-          // D4: kalau ada pembayaran masuk, jelaskan nasibnya (tak auto-refund).
-          if ((c.detail?.paidAmount ?? 0) > 0) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(8)),
-              child: Text(
-                'Pembayaran Rp${rupiah(c.detail!.paidAmount)} yang sudah masuk tidak dikembalikan otomatis — proses refund manual bila perlu.',
-                style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.35),
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          TextField(controller: reasonCtrl, maxLines: 2, textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(labelText: 'Alasan (opsional)', hintText: 'mis. Customer minta reschedule', border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)), isDense: true)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Kembali')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.crit), onPressed: () => Navigator.pop(context, true), child: const Text('Ya, batalkan')),
-        ],
+      builder: (_) => _CancelDialog(
+        customerName: c.detail?.customerName ?? fallback.customer,
+        paidAmount: c.detail?.paidAmount ?? 0,
       ),
     );
-    if (yes == true && context.mounted) {
-      await _run(context, () => c.cancel(reason: reasonCtrl.text.trim()), 'Booking dibatalkan');
+    if (reason != null && context.mounted) {
+      await _run(context, () => c.cancel(reason: reason.trim()), 'Booking dibatalkan');
     }
-    reasonCtrl.dispose();
   }
 
   Future<void> _confirmNoShow(BuildContext context) async {
@@ -450,7 +427,7 @@ class _DetailView extends StatelessWidget {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Tandai tidak hadir?'),
-        content: Text('Booking ${c.detail?.customerName ?? fallback.customer} akan ditandai no-show. Pembayaran yang sudah masuk tidak berubah — pakai ini kalau customer tidak datang tanpa kabar.', style: const TextStyle(fontSize: 13)),
+        content: Text('Booking ${c.detail?.customerName ?? fallback.customer} akan ditandai no-show. Pembayaran yang sudah masuk tidak berubah — pakai ini kalau customer tidak datang tanpa kabar.', style: BKText.bodyMdN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Kembali')),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.crit), onPressed: () => Navigator.pop(context, true), child: const Text('Ya, tandai')),
@@ -519,7 +496,7 @@ class _DetailView extends StatelessWidget {
         Expanded(
           child: Text(
             d.internalNote.isEmpty ? 'Belum ada catatan. Pakai ini untuk komunikasi antar-shift (mis. permintaan khusus customer).' : d.internalNote,
-            style: TextStyle(fontSize: 12.5, height: 1.4, color: d.internalNote.isEmpty ? BK.ink3 : BK.ink2, fontStyle: d.internalNote.isEmpty ? FontStyle.italic : FontStyle.normal),
+            style: BKText.bodySmN.copyWith(color: d.internalNote.isEmpty ? BK.ink3 : BK.ink2, height: 1.4, fontStyle: d.internalNote.isEmpty ? FontStyle.italic : FontStyle.normal),
           ),
         ),
         const SizedBox(width: 8),
@@ -535,29 +512,13 @@ class _DetailView extends StatelessWidget {
 
   Future<void> _editNote(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
-    final ctrl = TextEditingController(text: d.internalNote);
-    final saved = await showDialog<bool>(
+    final note = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Catatan internal'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 4,
-          minLines: 3,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: 'mis. Customer bawa anak kecil, titip kursi tambahan', border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)), isDense: true),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.accent), onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
-        ],
-      ),
+      builder: (_) => _NoteDialog(initial: d.internalNote),
     );
-    if (saved == true && context.mounted) {
-      await _run(context, () => c.updateNote(ctrl.text.trim()), 'Catatan disimpan');
+    if (note != null && context.mounted) {
+      await _run(context, () => c.updateNote(note.trim()), 'Catatan disimpan');
     }
-    ctrl.dispose();
   }
 
   Widget _primary(String label, Color color, VoidCallback? onTap, {bool outline = false, String? hint}) {
@@ -577,7 +538,7 @@ class _DetailView extends StatelessWidget {
           ? button
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               button,
-              Padding(padding: const EdgeInsets.only(top: 3, left: 4), child: Text(hint, style: const TextStyle(fontSize: 11, color: BK.ink3))),
+              Padding(padding: const EdgeInsets.only(top: 3, left: 4), child: Text(hint, style: BKText.smallN)),
             ]),
     );
   }
@@ -638,10 +599,10 @@ class _DetailView extends StatelessWidget {
           const Icon(Icons.hourglass_top_rounded, size: 18, color: BK.pend),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Menunggu ${d.depositTerm} · Rp${rupiah(d.depositAmount)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+            Text('Menunggu ${d.depositTerm} · Rp${rupiah(d.depositAmount)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
             Text('Customer bisa bayar & unggah bukti ${d.depositTerm} sendiri, atau catat pembayaran manual di bawah. Sesi belum bisa dimulai sampai ${d.depositTerm} masuk (atau di-override).',
-                style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.35)),
+                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
           ])),
         ]),
       );
@@ -649,7 +610,7 @@ class _DetailView extends StatelessWidget {
   // Label grup aksi (tanpa divider) — memisahkan "Sesi" vs "Pembayaran".
   Widget _groupLabel(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 6, 2, 9),
-        child: Text(t.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: BK.ink3)),
+        child: Text(t.toUpperCase(), style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1)),
       );
 
   // Tombol F&B / Add-on (reflow: dua → berdampingan, satu → penuh).
@@ -686,33 +647,33 @@ class _DetailView extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         width: 38, height: 38,
-        decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.r10)),
         child: Icon(ok ? Icons.check_circle_outline : Icons.cancel_outlined, size: 20, color: color),
       ),
       const SizedBox(width: 11),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text('${a.methodLabel}${a.scopeLabel.isNotEmpty ? ' · ${a.scopeLabel}' : ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: BK.ink))),
-          Text('Rp${rupiah(a.amount)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: BK.ink)),
+          Expanded(child: Text('${a.methodLabel}${a.scopeLabel.isNotEmpty ? ' · ${a.scopeLabel}' : ''}', style: BKText.bodyMd)),
+          Text('Rp${rupiah(a.amount)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 2),
         Text([
           a.statusLabel,
           if (a.stampIso.isNotEmpty) _stamp(a.stampIso),
           if (a.referenceCode.isNotEmpty) 'Ref ${a.referenceCode}',
-        ].where((s) => s.isNotEmpty).join(' · '), style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.w600)),
+        ].where((s) => s.isNotEmpty).join(' · '), style: BKText.hint.copyWith(color: color)),
         if (a.adminNote.isNotEmpty || a.payerNote.isNotEmpty)
-          Padding(padding: const EdgeInsets.only(top: 2), child: Text([if (a.payerNote.isNotEmpty) a.payerNote, if (a.adminNote.isNotEmpty) 'Catatan: ${a.adminNote}'].join(' · '), style: const TextStyle(fontSize: 11.5, color: BK.ink3))),
+          Padding(padding: const EdgeInsets.only(top: 2), child: Text([if (a.payerNote.isNotEmpty) a.payerNote, if (a.adminNote.isNotEmpty) 'Catatan: ${a.adminNote}'].join(' · '), style: BKText.hintN)),
         if (a.proofUrl.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: GestureDetector(
               onTap: () => _showProof(context, a.proofUrl),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(a.proofUrl, width: 34, height: 34, fit: BoxFit.cover,
+                ClipRRect(borderRadius: BorderRadius.circular(BK.r6), child: Image.network(a.proofUrl, width: 34, height: 34, fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Container(width: 34, height: 34, color: BK.card2, child: const Icon(Icons.broken_image_outlined, size: 16, color: BK.ink3)))),
                 const SizedBox(width: 6),
-                const Text('Lihat bukti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: BK.accent)),
+                Text('Lihat bukti', style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.accent)),
               ]),
             ),
           ),
@@ -745,7 +706,7 @@ class _DetailView extends StatelessWidget {
           icon: const Icon(Icons.lock_open_outlined, size: 17),
           label: const Text('Mulai tanpa DP (override)', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
-        const Padding(padding: EdgeInsets.only(top: 3, left: 4), child: Text('Jalankan sesi tanpa DP; pelunasan nanti pakai total penuh.', style: TextStyle(fontSize: 11, color: BK.ink3))),
+        const Padding(padding: EdgeInsets.only(top: 3, left: 4), child: Text('Jalankan sesi tanpa DP; pelunasan nanti pakai total penuh.', style: BKText.smallN)),
       ]),
     );
   }
@@ -796,7 +757,7 @@ class _DetailView extends StatelessWidget {
     final catalog = context.read<CatalogRepository>();
     final count = await showModalBottomSheet<int>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => ExtendSheet(detail: d, loadBusy: (date) async => (await catalog.availability(d.resourceId, date)).busy),
     );
     if (count != null && count > 0 && context.mounted) {
@@ -809,7 +770,7 @@ class _DetailView extends StatelessWidget {
     final repo = context.read<PosRepository>();
     final picked = await showModalBottomSheet<List<({String id, int qty})>>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<MenuItem>(
         title: 'Tambah F&B',
         load: repo.listMenu,
@@ -828,7 +789,7 @@ class _DetailView extends StatelessWidget {
     final repo = context.read<CatalogRepository>();
     final picked = await showModalBottomSheet<List<({String id, int qty})>>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<Addon>(
         title: 'Tambah add-on',
         load: () async {
@@ -853,7 +814,7 @@ class _DetailView extends StatelessWidget {
     final title = scope == 'settlement' ? 'Lunasi pembayaran' : 'Catat ${d.depositTerm}';
     final result = await showModalBottomSheet<({String method, String proofUrl, String note, bool isCash})>(
       context: context, backgroundColor: BK.card, isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (sheetCtx) => _ManualPaySheet(controller: c, title: title, amount: amount, methods: d.manualMethods),
     );
     if (result == null || !context.mounted) return;
@@ -937,12 +898,12 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   void _pickSource() {
     showModalBottomSheet<void>(
       context: context, backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
             const SizedBox(height: 16),
             Row(children: [
               Expanded(child: _sourceOption(Icons.photo_camera_outlined, 'Kamera', () { Navigator.pop(ctx); _pick(ImageSource.camera); })),
@@ -956,15 +917,15 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   }
 
   Widget _sourceOption(IconData icon, String label, VoidCallback onTap) => InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 20),
-          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
+          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
           child: Column(children: [
             Icon(icon, size: 28, color: BK.accent),
             const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+            Text(label, style: BKText.bodyStrong),
           ]),
         ),
       );
@@ -984,11 +945,11 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         constraints: BoxConstraints(maxHeight: maxH),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
             child: Row(children: [
-              Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text(widget.title, style: BKText.t17),
             ]),
           ),
           Flexible(
@@ -998,15 +959,15 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Total tagihan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: BK.ink2)),
+                    Text('Total tagihan', style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
                     const SizedBox(height: 2),
                     Text('Rp${rupiah(widget.amount)}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BK.ink)),
                   ]),
                 ),
                 const SizedBox(height: 18),
-                const Text('METODE PEMBAYARAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3, letterSpacing: 0.4)),
+                Text('METODE PEMBAYARAN', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 0.4)),
                 const SizedBox(height: 10),
                 _methodSelector(isCash),
                 // Foto bukti + catatan hanya relevan untuk pembayaran non-tunai.
@@ -1062,7 +1023,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         SizedBox(width: 6),
         Expanded(
           child: Text('Metode non-tunai: bukti opsional · menunggu verifikasi',
-              style: TextStyle(fontSize: 11, color: BK.ink3)),
+              style: BKText.smallN),
         ),
       ]),
     ]);
@@ -1091,7 +1052,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: on ? BK.accentSoft : BK.bg,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
         ),
         child: Row(children: [
@@ -1100,7 +1061,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
           Expanded(
             child: Text(m.displayName,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
+                style: BKText.bodyMd.copyWith(color: on ? BK.accent : BK.ink)),
           ),
           if (on) const Icon(Icons.check_circle_rounded, size: 16, color: BK.accent),
         ]),
@@ -1129,12 +1090,12 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
             ),
             onPressed: () => setState(() => _showNote = true),
             icon: const Icon(Icons.notes_rounded, size: 16),
-            label: const Text('Catatan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            label: Text('Catatan', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
           ),
         ],
       ]),
       if (_error != null)
-        Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: const TextStyle(color: BK.crit, fontSize: 12))),
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: BKText.captionN.copyWith(color: BK.crit))),
       if (_showNote || _note.text.isNotEmpty) ...[
         const SizedBox(height: 10),
         TextField(
@@ -1148,9 +1109,9 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
             isDense: true,
             filled: true, fillColor: BK.bg,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
           ),
         ),
       ],
@@ -1164,28 +1125,28 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         ),
         onPressed: _pickSource,
         icon: const Icon(Icons.add_a_photo_outlined, size: 17),
-        label: const Text('Lampirkan bukti (opsional)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        label: Text('Lampirkan bukti (opsional)', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
       );
 
   Widget _uploadingChip() => Container(
         padding: const EdgeInsets.symmetric(vertical: 13),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
         child: const Row(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
           SizedBox(width: 10),
-          Text('Mengunggah…', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+          Text('Mengunggah…', style: BKText.bodySm),
         ]),
       );
 
   Widget _proofAttached() => Container(
         padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
         child: Row(children: [
           GestureDetector(
             onTap: _pickSource,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(BK.r8),
               child: Image.file(File(_proofPath!), width: 40, height: 40, fit: BoxFit.cover),
             ),
           ),
@@ -1193,7 +1154,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
           const Expanded(
             child: Text('Bukti terlampir · ketuk untuk ganti',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+                style: BKText.bodySm),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -1211,7 +1172,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
               color: selected ? BK.accentSoft : BK.bg,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(BK.rSm),
               border: Border.all(color: selected ? BK.accent : BK.line, width: selected ? 1.4 : 1),
             ),
             child: Row(children: [
@@ -1219,8 +1180,8 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: selected ? BK.accent : BK.ink)),
-                  if (subtitle != null) Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                  Text(label, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: selected ? BK.accent : BK.ink)),
+                  if (subtitle != null) Text(subtitle, style: BKText.smallN),
                 ]),
               ),
               Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined, size: 20, color: selected ? BK.accent : BK.ink3),
@@ -1229,5 +1190,96 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         ),
       );
 
+}
+
+/// Dialog catatan internal. Controller hidup di State-nya sendiri agar
+/// di-dispose SETELAH route dialog benar-benar lepas (mencegah assertion
+/// `_dependents.isEmpty` saat dispose sinkron di tengah animasi tutup).
+class _NoteDialog extends StatefulWidget {
+  final String initial;
+  const _NoteDialog({required this.initial});
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  late final TextEditingController _ctrl = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Catatan internal'),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        maxLines: 4,
+        minLines: 3,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(hintText: 'mis. Customer bawa anak kecil, titip kursi tambahan', border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)), isDense: true),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.accent), onPressed: () => Navigator.pop(context, _ctrl.text), child: const Text('Simpan')),
+      ],
+    );
+  }
+}
+
+/// Dialog konfirmasi batalkan booking (+ alasan opsional). Controller di State
+/// sendiri agar dispose aman setelah animasi tutup. Return: null = Kembali,
+/// String (bisa kosong) = konfirmasi batalkan dengan alasan tsb.
+class _CancelDialog extends StatefulWidget {
+  final String customerName;
+  final int paidAmount;
+  const _CancelDialog({required this.customerName, required this.paidAmount});
+
+  @override
+  State<_CancelDialog> createState() => _CancelDialogState();
+}
+
+class _CancelDialogState extends State<_CancelDialog> {
+  final TextEditingController _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Batalkan booking?'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Booking ${widget.customerName} akan dibatalkan. Hanya berlaku untuk booking yang belum dimulai.', style: BKText.bodyMdN),
+        // D4: kalau ada pembayaran masuk, jelaskan nasibnya (tak auto-refund).
+        if (widget.paidAmount > 0) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r8)),
+            child: Text(
+              'Pembayaran Rp${rupiah(widget.paidAmount)} yang sudah masuk tidak dikembalikan otomatis — proses refund manual bila perlu.',
+              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        TextField(controller: _ctrl, maxLines: 2, textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(labelText: 'Alasan (opsional)', hintText: 'mis. Customer minta reschedule', border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)), isDense: true)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kembali')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.crit), onPressed: () => Navigator.pop(context, _ctrl.text), child: const Text('Ya, batalkan')),
+      ],
+    );
+  }
 }
 

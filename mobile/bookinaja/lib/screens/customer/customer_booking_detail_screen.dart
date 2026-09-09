@@ -144,7 +144,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 _hero(d),
                 if (d.needsRefund) ...[
@@ -229,7 +229,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
+                  color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(BK.rSm)),
               child: SessionTimer(endIso: d.endTime),
             )
           : null,
@@ -258,14 +258,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   // Baris petunjuk ringkas (satu kalimat) — pengganti kartu Langkah.
   Widget _hintLine(IconData icon, String text) => Container(
         padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(icon, size: 16, color: BK.ink3),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.45, color: BK.ink2)),
+              child: Text(text, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.45)),
             ),
           ],
         ),
@@ -285,7 +285,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 ),
                 onPressed: _busy ? null : () => _addFnb(),
                 icon: const Icon(Icons.ramen_dining, size: 18, color: BK.accent),
-                label: const Text('Tambah F&B', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                label: const Text('Tambah F&B', style: BKText.bodyMd),
               ),
             ),
           if (d.enableFnb && d.enableAddons) const SizedBox(width: 10),
@@ -300,7 +300,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 ),
                 onPressed: _busy ? null : () => _addAddon(d),
                 icon: const Icon(Icons.add_circle_outline, size: 18, color: BK.accent),
-                label: const Text('Add-on', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                label: const Text('Add-on', style: BKText.bodyMd),
               ),
             ),
         ],
@@ -312,7 +312,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<({String id, String name, int price, String category})>(
         title: 'Tambah F&B',
         load: () => repo.fnbMenu(widget.bookingId),
@@ -337,7 +337,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<ResourceAddonSimple>(
         title: 'Tambah add-on',
         load: () async => d.resourceAddons,
@@ -405,18 +405,18 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.lock_clock_outlined, color: Color(0xFFB8860B), size: 20),
+          const Icon(Icons.lock_clock_outlined, color: BK.gold, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Slot dikunci sementara',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFFB8860B))),
+                Text('Slot dikunci sementara',
+                    style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.gold)),
                 const SizedBox(height: 3),
                 Text(
                   'Selesaikan pembayaran sebelum $hh:$mm${mins >= 0 ? ' (±$mins menit lagi)' : ''}, atau slot dilepas otomatis untuk orang lain.',
-                  style: const TextStyle(fontSize: 12.5, height: 1.5, color: BK.ink2),
+                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.5),
                 ),
               ],
             ),
@@ -443,14 +443,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Pembayaran akan direfund',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.crit)),
+                  Text('Pembayaran akan direfund',
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
                   const SizedBox(height: 3),
                   Text(
                     d.needsRefundReason.isNotEmpty
                         ? d.needsRefundReason
                         : 'Slot keburu diambil booking lain. Tenant akan memproses pengembalian danamu.',
-                    style: const TextStyle(fontSize: 12.5, height: 1.5, color: BK.ink2),
+                    style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.5),
                   ),
                 ],
               ),
@@ -474,7 +474,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   RatingStars(value: existing.rating, size: 20),
                   if (existing.comment.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    Text(existing.comment, style: const TextStyle(fontSize: 13, height: 1.45, color: BK.ink2)),
+                    Text(existing.comment, style: BKText.bodyMdN.copyWith(height: 1.45)),
                   ],
                   const SizedBox(height: 10),
                   OutlinedButton(
@@ -484,7 +484,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   ),
                 ] else ...[
                   const Text('Bagaimana pengalamanmu? Bantu tenant & customer lain dengan ulasanmu.',
-                      style: TextStyle(fontSize: 13, color: BK.ink2)),
+                      style: BKText.bodyMdN),
                   const SizedBox(height: 10),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: BK.accent),
@@ -511,7 +511,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       isScrollControlled: true,
       backgroundColor: BK.bg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
       builder: (_) => RescheduleSheet(
         detail: d,
@@ -545,7 +545,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   // Label seksi seragam (detail_kit) — dipakai di atas kartu.
   Widget _sectionLabel(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+        padding: const EdgeInsets.fromLTRB(2, 22, 2, 12),
         child: DetailSectionHeader(t),
       );
 
@@ -561,16 +561,16 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       );
 
   Widget _lineRow(String name, int qty, int subtotal) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Text(qty > 1 ? '$name  ×$qty' : name,
-                  style: const TextStyle(fontSize: 13.5, color: BK.ink)),
+                  style: BKText.bodyN.copyWith(color: BK.ink)),
             ),
             const SizedBox(width: 8),
-            Text('Rp${rupiah(subtotal)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+            Text('Rp${rupiah(subtotal)}', style: BKText.bodyStrong),
           ],
         ),
       );
@@ -595,9 +595,9 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
               child: Text(_paymentHint(d),
-                  style: const TextStyle(fontSize: 12, height: 1.45, color: BK.accent)),
+                  style: BKText.captionN.copyWith(color: BK.accent, height: 1.45)),
             ),
           ],
         ),
@@ -643,7 +643,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
             ? Pill.crit(a.statusLabel)
             : Pill.pend(a.statusLabel);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -653,23 +653,23 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               children: [
                 Row(children: [
                   Text('Rp${rupiah(a.amount)}',
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                      style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                   if (a.scopeLabel.isNotEmpty) ...[
                     const SizedBox(width: 6),
-                    Text('· ${a.scopeLabel}', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                    Text('· ${a.scopeLabel}', style: BKText.captionN),
                   ],
                 ]),
                 const SizedBox(height: 2),
-                Text(a.methodLabel, style: const TextStyle(fontSize: 12, color: BK.ink2)),
+                Text(a.methodLabel, style: BKText.captionN.copyWith(color: BK.ink2)),
                 if (a.proofUrl.isNotEmpty)
                   const Padding(
                     padding: EdgeInsets.only(top: 2),
-                    child: Text('Bukti terlampir', style: TextStyle(fontSize: 11, color: BK.ink3)),
+                    child: Text('Bukti terlampir', style: BKText.smallN),
                   ),
                 if (a.isRejected && a.adminNote.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text('Catatan: ${a.adminNote}', style: const TextStyle(fontSize: 11, color: BK.crit)),
+                    child: Text('Catatan: ${a.adminNote}', style: BKText.smallN.copyWith(color: BK.crit)),
                   ),
               ],
             ),
@@ -688,7 +688,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           children: [
             _cardTitle(Icons.cancel_outlined, 'Alasan pembatalan', color: BK.crit),
             const SizedBox(height: 6),
-            Text(d.cancellationReason, style: const TextStyle(fontSize: 13, color: BK.ink2)),
+            Text(d.cancellationReason, style: BKText.bodyMdN),
           ],
         ),
       );
@@ -837,7 +837,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => ExtendSheet(detail: d, loadBusy: (date) => repo.availability(widget.bookingId, date)),
     );
     if (units == null || units <= 0 || !mounted) return;
@@ -854,7 +854,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         builder: (ctx) => AlertDialog(
           backgroundColor: BK.card,
           title: Text(title),
-          content: Text(body, style: const TextStyle(fontSize: 13, color: BK.ink2)),
+          content: Text(body, style: BKText.bodyMdN),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Urung')),
             FilledButton(
@@ -882,7 +882,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Tindakan ini tidak bisa dibatalkan.', style: TextStyle(fontSize: 13, color: BK.ink2)),
+                const Text('Tindakan ini tidak bisa dibatalkan.', style: BKText.bodyMdN),
                 const SizedBox(height: 12),
                 TextField(
                   controller: ctrl,
@@ -922,16 +922,16 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 6),
-          Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: color)),
+          Text(title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: color)),
         ],
       );
 
   Widget _row(String k, String v, {bool strong = false, bool danger = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: Text(k, style: const TextStyle(fontSize: 13, color: BK.ink2))),
+            Expanded(child: Text(k, style: BKText.bodyMdN)),
             const SizedBox(width: 8),
             Text(
               v,

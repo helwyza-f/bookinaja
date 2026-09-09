@@ -17,9 +17,10 @@ class _FakeReservationRepo extends CustomerReservationRepository {
   int createCalls = 0;
 
   @override
-  Future<List<BusySlot>> availability(String resourceId, DateTime date) async {
+  Future<({List<BusySlot> busy, int intervalMin})> availability(
+      String resourceId, DateTime date) async {
     availabilityCalls += 1;
-    return const [];
+    return (busy: const <BusySlot>[], intervalMin: 0);
   }
 
   @override
