@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../theme.dart';
+import '../../ui/slot_picker.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../ui/mascot.dart';
@@ -408,61 +409,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         ],
       );
     }
-    final avail = slots.where((s) => s.available).length;
-    // Rentang jam yang akan terpakai oleh pilihan (mulai + durasi) → ditandai
-    // di picker agar user lihat slot mana yang bakal occupied.
-    int? selStart;
-    if (c.slot != null) {
-      for (final s in slots) {
-        if (s.label == c.slot) {
-          selStart = s.startMin;
-          break;
-        }
-      }
-    }
-    final spanEnd = selStart != null ? selStart + c.unitMinutes * c.duration : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            _label('SLOT MULAI'),
-            const Spacer(),
-            Container(
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: avail > 0 ? BK.liveSoft : BK.critSoft,
-                borderRadius: BorderRadius.circular(BK.r20),
-              ),
-              child: Text(
-                avail > 0 ? '$avail slot tersedia' : 'penuh',
-                style: BKText.small.copyWith(color: avail > 0 ? BK.live : BK.crit),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: slots.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            mainAxisExtent: 42,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-          ),
-          itemBuilder: (_, i) => _slotChip(
-            slots[i].label,
-            selected: c.slot == slots[i].label,
-            inSpan: spanEnd != null && selStart != null && slots[i].startMin > selStart && slots[i].startMin < spanEnd,
-            available: slots[i].available,
-            past: slots[i].past,
-            onTap: () => c.selectSlot(slots[i].label),
-          ),
-        ),
-      ],
+    return BkSlotPicker(
+      slots: [for (final s in slots) (label: s.label, available: s.available, past: s.past)],
+      selected: c.slot,
+      spanMinutes: c.unitMinutes * c.duration,
+      onSelect: c.selectSlot,
     );
   }
 
@@ -1010,70 +961,6 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       ),
     ),
   );
-
-  Widget _slotChip(
-    String label, {
-    required bool selected,
-    required bool available,
-    required bool past,
-    bool inSpan = false,
-    VoidCallback? onTap,
-  }) {
-    final Color bg, fg, border;
-    if (selected) {
-      bg = BK.accent;
-      fg = Colors.white;
-      border = BK.accent;
-    } else if (inSpan) {
-      // Jam yang akan ikut terpakai oleh durasi terpilih (occupied nanti).
-      bg = BK.accent.withValues(alpha: 0.34);
-      fg = BK.ink;
-      border = BK.accent;
-    } else if (past) {
-      // Lewat waktu → abu-abu netral (beda dari "penuh").
-      bg = BK.card2;
-      fg = BK.ink3;
-      border = BK.line;
-    } else if (!available) {
-      bg = BK.critSoft;
-      fg = BK.crit;
-      border = BK.critSoft;
-    } else {
-      bg = BK.accentSoft;
-      fg = BK.accent;
-      border = BK.shadowAccent;
-    }
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(BK.rSm),
-      child: InkWell(
-        onTap: available ? onTap : null,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(BK.rSm),
-            border: Border.all(color: border, width: (selected || inSpan) ? 1.5 : 1),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: BK.accent.withValues(alpha: .30),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: fg, decoration: (!available && !past)
-                  ? TextDecoration.lineThrough
-                  : null),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _sumRow(
     String title,

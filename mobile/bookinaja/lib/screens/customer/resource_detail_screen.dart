@@ -8,6 +8,7 @@ import '../../models/discovery.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
+import '../../ui/slot_picker.dart';
 import '../../utils/cdn_image.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/toast.dart';
@@ -550,7 +551,6 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
       date: _peekDate,
       busy: _busySlots,
     );
-    final availableCount = slots.where((s) => s.available).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,60 +622,11 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
       child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  availableCount > 0
-                      ? '$availableCount slot tersedia'
-                      : 'Belum ada slot kosong',
-                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: availableCount > 0 ? BK.live : BK.pend),
-                ),
-                const SizedBox(height: 10),
-                // Grid 4 kolom stretch penuh — seragam & seimbang kiri-kanan
-                // dengan grid slot di layar booking (customer_booking_flow).
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: slots.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisExtent: 42,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemBuilder: (_, i) {
-                    final slot = slots[i];
-                    // Tiga state: tersedia (accent), lewat (redup+coret), penuh
-                    // (merah lembut). Dibedakan jelas agar tak terlihat sama.
-                    final Color bg;
-                    final Color fg;
-                    final Color line;
-                    if (slot.available) {
-                      bg = BK.accentSoft;
-                      fg = BK.accent;
-                      line = BK.accentSoft;
-                    } else if (slot.past) {
-                      bg = BK.card2;
-                      fg = BK.ink3;
-                      line = BK.line;
-                    } else {
-                      bg = BK.pend.withValues(alpha: 0.10);
-                      fg = BK.pend;
-                      line = BK.pend.withValues(alpha: 0.30);
-                    }
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(BK.rSm),
-                        border: Border.all(color: line),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        slot.label,
-                        style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: fg, decoration: slot.past
-                              ? TextDecoration.lineThrough
-                              : TextDecoration.none, decorationColor: fg),
-                      ),
-                    );
-                  },
+                BkSlotPicker(
+                  slots: [for (final s in slots) (label: s.label, available: s.available, past: s.past)],
+                  selected: null,
+                  spanMinutes: 0,
+                  onSelect: null,
                 ),
                 const SizedBox(height: 10),
                 Text(

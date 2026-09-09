@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'slot_picker.dart';
 import '../models/booking_detail.dart';
 import '../models/catalog.dart';
 import '../utils/slot_engine.dart';
@@ -248,13 +249,9 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
     return names[(weekday - 1) % 7];
   }
 
-  String _hm(int min) =>
-      '${(min ~/ 60).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
     final slots = _slots;
-    final availableCount = slots.where((s) => s.available).length;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
@@ -323,75 +320,18 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
             if (_loading)
               const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
             else ...[
-              Text(
-                availableCount > 0 ? '$availableCount slot tersedia' : 'Belum ada slot kosong',
-                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: availableCount > 0 ? BK.live : BK.pend),
-              ),
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 260),
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: slots.map((slot) {
-                      final on = _selectedStart == slot.startMin;
-                      final Color bg;
-                      final Color fg;
-                      final Color line;
-                      if (on) {
-                        bg = BK.accent;
-                        fg = Colors.white;
-                        line = BK.accent;
-                      } else if (slot.available) {
-                        bg = BK.accentSoft;
-                        fg = BK.accent;
-                        line = BK.accentSoft;
-                      } else if (slot.past) {
-                        bg = BK.card2;
-                        fg = BK.ink3;
-                        line = BK.line;
-                      } else {
-                        bg = BK.pend.withValues(alpha: 0.10);
-                        fg = BK.pend;
-                        line = BK.pend.withValues(alpha: 0.30);
-                      }
-                      return GestureDetector(
-                        onTap: slot.available ? () => setState(() => _selectedStart = slot.startMin) : null,
-                        child: Container(
-                          width: 72,
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          decoration: BoxDecoration(
-                            color: bg,
-                            borderRadius: BorderRadius.circular(BK.rSm),
-                            border: Border.all(color: line),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            slot.label,
-                            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: fg, decoration: slot.past ? TextDecoration.lineThrough : TextDecoration.none, decorationColor: fg),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
-              if (_selectedStart != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-                  child: Row(children: [
-                    const Icon(Icons.schedule, size: 16, color: BK.accent),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Jadwal baru: ${_hm(_selectedStart!)} → ${_hm(_selectedStart! + _durationMin)}',
-                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
-                    ),
-                  ]),
-                ),
-              ],
+              BkSlotPicker(
+                slots: [for (final s in slots) (label: s.label, available: s.available, past: s.past)],
+                selected: () {
+                  for (final s in slots) { if (s.startMin == _selectedStart) return s.label; }
+                  return null;
+                }(),
+                spanMinutes: _durationMin,
+                onSelect: (label) {
+                  final s = slots.firstWhere((x) => x.label == label);
+                  setState(() => _selectedStart = s.startMin);
+                },
+              )
             ],
             const SizedBox(height: 14),
             FilledButton(

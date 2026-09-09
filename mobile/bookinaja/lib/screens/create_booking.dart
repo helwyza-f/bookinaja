@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
+import '../ui/slot_picker.dart';
 import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
 import '../repositories/catalog_repository.dart';
@@ -1194,124 +1195,11 @@ class _FlowState extends State<_Flow> {
         ],
       );
     }
-    final avail = slots.where((s) => s.available).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            _label('SLOT MULAI'),
-            const Spacer(),
-            Container(
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: avail > 0 ? BK.liveSoft : BK.critSoft,
-                borderRadius: BorderRadius.circular(BK.r20),
-              ),
-              child: Text(
-                avail > 0 ? '$avail slot tersedia' : 'penuh',
-                style: BKText.small.copyWith(color: avail > 0 ? BK.live : BK.crit),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: slots.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            mainAxisExtent: 42,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-          ),
-          itemBuilder: (_, i) {
-            final selStart = c.slot != null ? _labelMin(c.slot!) : null;
-            final spanEnd = selStart != null ? selStart + c.unitMinutes * c.duration : null;
-            final sMin = _labelMin(slots[i].label);
-            return _slotChip(
-              slots[i].label,
-              available: slots[i].available,
-              past: slots[i].past,
-              selected: c.slot == slots[i].label,
-              inSpan: spanEnd != null && selStart != null && sMin > selStart && sMin < spanEnd,
-              onTap: () => c.selectSlot(slots[i].label),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  // Parse "HH:mm" → menit dari 00:00 (untuk hitung rentang durasi di picker).
-  int _labelMin(String hm) {
-    final p = hm.split(':');
-    if (p.length < 2) return 0;
-    return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
-  }
-
-  Widget _slotChip(
-    String s, {
-    required bool available,
-    required bool past,
-    required bool selected,
-    bool inSpan = false,
-    required VoidCallback onTap,
-  }) {
-    final Color bg, fg, border;
-    if (selected) {
-      bg = BK.accent;
-      fg = Colors.white;
-      border = BK.accent;
-    } else if (inSpan) {
-      bg = BK.accent.withValues(alpha: 0.34);
-      fg = BK.ink;
-      border = BK.accent;
-    } else if (past) {
-      // Lewat waktu → abu-abu netral (beda dari "penuh").
-      bg = BK.card2;
-      fg = BK.ink3;
-      border = BK.line;
-    } else if (!available) {
-      bg = BK.critSoft;
-      fg = BK.crit;
-      border = BK.critSoft;
-    } else {
-      bg = BK.accentSoft;
-      fg = BK.accent;
-      border = BK.shadowAccent;
-    }
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(BK.rSm),
-      child: InkWell(
-        onTap: available ? onTap : null,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(BK.rSm),
-            border: Border.all(color: border, width: (selected || inSpan) ? 1.5 : 1),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: BK.accent.withValues(alpha: .30),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            s,
-            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: fg, decoration: (!available && !past)
-                  ? TextDecoration.lineThrough
-                  : null),
-          ),
-        ),
-      ),
+    return BkSlotPicker(
+      slots: slots,
+      selected: c.slot,
+      spanMinutes: c.unitMinutes * c.duration,
+      onSelect: c.selectSlot,
     );
   }
 
