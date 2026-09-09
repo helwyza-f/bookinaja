@@ -78,7 +78,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
         elevation: 0,
         centerTitle: false,
         title: const Text('Cash Drawer',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const BKSettingsSkeleton()
@@ -116,14 +116,14 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
   Widget _intro() => Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.radius)),
-        child: const Row(children: [
+        child: Row(children: [
           Icon(Icons.info_outline_rounded, size: 18, color: BK.ink3),
           SizedBox(width: 10),
           Expanded(
             child: Text(
               'Fitur opsional untuk bisnis yang punya laci kas. Kalau tak diaktifkan, '
               'kasir berjalan seperti biasa tanpa perubahan apa pun.',
-              style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35, fontWeight: FontWeight.w600),
+              style: BKText.hint.copyWith(height: 1.35),
             ),
           ),
         ]),
@@ -149,7 +149,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
               const SizedBox(width: 12),
               const Expanded(
                 child: Text('Pin sinyal laci',
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                    style: BKText.bodyStrong),
               ),
               _pinChip(2),
               const SizedBox(width: 6),
@@ -159,7 +159,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
           const Padding(
             padding: EdgeInsets.fromLTRB(52, 0, 16, 8),
             child: Text('Kebanyakan laci pakai pin 2. Ganti ke 5 kalau tak terbuka.',
-                style: TextStyle(fontSize: 11, color: BK.ink3)),
+                style: BKText.smallN),
           ),
           _divider(),
           _switch(
@@ -233,8 +233,7 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
           border: Border.all(color: active ? BK.accent : BK.line),
         ),
         child: Text('Pin $pin',
-            style: TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? Colors.white : BK.ink3)),
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: active ? Colors.white : BK.ink3)),
       ),
     );
   }
@@ -254,14 +253,14 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
       value: value,
       onChanged: onChanged,
       secondary: Icon(icon, size: 20, color: value ? BK.accent : BK.ink3),
-      title: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+      title: Text(title, style: BKText.bodyStrong),
+      subtitle: Text(subtitle, style: BKText.smallN),
     );
   }
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8, left: 2),
         child: Text(t,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 }

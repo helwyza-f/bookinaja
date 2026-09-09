@@ -43,7 +43,7 @@ class _StaffViewState extends State<_StaffView> {
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text('Staff & akses',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       floatingActionButton: (c.loading || c.locked || c.error != null)
           ? null
@@ -98,7 +98,7 @@ class _StaffViewState extends State<_StaffView> {
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(items[i].$2, size: 16, color: on ? BK.accent : BK.ink3),
             const SizedBox(width: 6),
-            Text(items[i].$1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.ink : BK.ink3)),
+            Text(items[i].$1, style: BKText.bodyMd.copyWith(color: on ? BK.ink : BK.ink3)),
           ]),
         ),
       );
@@ -109,7 +109,7 @@ class _StaffViewState extends State<_StaffView> {
       child: Container(
         height: 42,
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
         child: LayoutBuilder(
           builder: (context, c) => Stack(alignment: Alignment.center, children: [
             // Pil putih yang meluncur ke segmen aktif (bukan cross-fade warna).
@@ -122,7 +122,7 @@ class _StaffViewState extends State<_StaffView> {
                 height: c.maxHeight,
                 decoration: BoxDecoration(
                   color: BK.card,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(BK.r8),
                   boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: .06), blurRadius: 6, offset: const Offset(0, 2))],
                 ),
               ),
@@ -159,20 +159,20 @@ class _StaffViewState extends State<_StaffView> {
                   width: 42, height: 42,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [BK.accent, Color(0xFF7AA2FF)]),
-                    borderRadius: BorderRadius.circular(13),
+                    gradient: const LinearGradient(colors: [BK.accent, BK.accentGradTop]),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                   ),
-                  child: Text(s.initial, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
+                  child: Text(s.initial, style: BKText.t17.copyWith(color: Colors.white)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(s.name.isEmpty ? '(tanpa nama)' : s.name,
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                        style: BKText.t145),
                     const SizedBox(height: 2),
                     Text(s.email, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                        style: BKText.captionN),
                     const SizedBox(height: 7),
                     owner ? Pill.acc('Owner') : Pill.mut(s.role.isEmpty ? 'Tanpa peran' : s.role),
                   ]),
@@ -210,7 +210,7 @@ class _StaffViewState extends State<_StaffView> {
                 Container(
                   width: 42, height: 42,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(13)),
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
                   child: const Icon(Icons.shield_outlined, color: BK.accent, size: 21),
                 ),
                 const SizedBox(width: 12),
@@ -220,14 +220,14 @@ class _StaffViewState extends State<_StaffView> {
                       Flexible(
                         child: Text(r.name.isEmpty ? '(tanpa nama)' : r.name,
                             maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                            style: BKText.t145),
                       ),
                       if (r.isDefault) ...[const SizedBox(width: 8), Pill.acc('Default')],
                     ]),
                     const SizedBox(height: 2),
                     Text(r.description.isEmpty ? '$count izin diaktifkan' : r.description,
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                        style: BKText.captionN),
                   ]),
                 ),
                 const Icon(Icons.chevron_right, color: BK.ink3),
@@ -255,13 +255,13 @@ class _StaffViewState extends State<_StaffView> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 64, height: 64,
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
               child: Icon(icon, color: BK.ink3, size: 30),
             ),
             const SizedBox(height: 14),
-            Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink)),
+            Text(title, style: BKText.h3),
             const SizedBox(height: 4),
-            Text(hint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.4)),
+            Text(hint, textAlign: TextAlign.center, style: BKText.bodySmN.copyWith(height: 1.4)),
           ]),
         ),
       );
@@ -272,9 +272,9 @@ class _StaffViewState extends State<_StaffView> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.wifi_off_rounded, color: BK.crit, size: 30),
             const SizedBox(height: 10),
-            const Text('Gagal memuat', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+            Text('Gagal memuat', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text('${c.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+            Text('${c.error}', textAlign: TextAlign.center, style: BKText.bodySmN),
             const SizedBox(height: 16),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: BK.accent),
@@ -291,15 +291,15 @@ class _StaffViewState extends State<_StaffView> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 64, height: 64,
-              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r20)),
               child: const Icon(Icons.lock_outline_rounded, color: BK.pend, size: 30),
             ),
             const SizedBox(height: 14),
             const Text('Fitur paket lebih tinggi',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.h3),
             const SizedBox(height: 4),
-            const Text('Staff & akses (multi-user + peran) tersedia di paket berbayar. Upgrade untuk mengelola tim.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.4)),
+            Text('Staff & akses (multi-user + peran) tersedia di paket berbayar. Upgrade untuk mengelola tim.',
+                textAlign: TextAlign.center, style: BKText.bodySmN.copyWith(height: 1.4)),
           ]),
         ),
       );
@@ -388,7 +388,7 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(_isEdit ? 'Ubah staff' : 'Tambah staff',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
         actions: [
           if (_isEdit)
             IconButton(
@@ -430,13 +430,13 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
           style: FilledButton.styleFrom(
             backgroundColor: BK.accent,
             padding: const EdgeInsets.symmetric(vertical: 15),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
           ),
           onPressed: c.busy ? null : () => _save(c),
           child: c.busy
               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_isEdit ? 'Simpan perubahan' : 'Tambah staff',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                  style: BKText.h3),
         ),
       ),
     );
@@ -453,16 +453,16 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
               padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
                 color: _roleId == r.id ? BK.accentSoft : BK.card,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 border: Border.all(color: _roleId == r.id ? BK.accent : BK.line, width: _roleId == r.id ? 1.5 : 1),
               ),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(r.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _roleId == r.id ? BK.accent : BK.ink)),
+                    Text(r.name, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: _roleId == r.id ? BK.accent : BK.ink)),
                     if (r.description.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(r.description, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                      Text(r.description, style: BKText.hintN),
                     ],
                   ]),
                 ),
@@ -478,7 +478,7 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: BK.ink3)),
+        child: Text(t, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
       );
 
   Widget _field(TextEditingController ctrl, String hint,
@@ -488,7 +488,7 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
       obscureText: obscure,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: BK.ink),
+      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w500),
@@ -496,8 +496,8 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
         fillColor: BK.card,
         suffixIcon: suffix,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: BK.line)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
       ),
     );
   }
@@ -598,7 +598,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(_isEdit ? 'Ubah peran' : 'Peran baru',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
         actions: [
           if (_isEdit)
             IconButton(
@@ -626,9 +626,9 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Jadikan peran default', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                      Text('Jadikan peran default', style: BKText.bodyStrong),
                       SizedBox(height: 1),
-                      Text('Dipilih otomatis saat menambah staff baru', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                      Text('Dipilih otomatis saat menambah staff baru', style: BKText.hintN),
                     ]),
                   ),
                   Switch(
@@ -649,7 +649,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text('${_selectedCount(cat)}/$catTotal',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: BK.ink3)),
+                    style: BKText.caption.copyWith(fontWeight: FontWeight.w800)),
               ),
             ]),
             for (final g in cat) _permGroup(g),
@@ -662,13 +662,13 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
           style: FilledButton.styleFrom(
             backgroundColor: BK.accent,
             padding: const EdgeInsets.symmetric(vertical: 15),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
           ),
           onPressed: c.busy ? null : () => _save(c),
           child: c.busy
               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_isEdit ? 'Simpan peran' : 'Buat peran',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                  style: BKText.h3),
         ),
       ),
     );
@@ -684,7 +684,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
             ..addAll(keys.where(catalogKeys.contains));
         });
     Widget chip(String label, Set<String> keys) => ActionChip(
-          label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          label: Text(label, style: BKText.caption.copyWith(fontWeight: FontWeight.w700)),
           onPressed: () => apply(label, keys),
           backgroundColor: BK.card,
           side: const BorderSide(color: BK.line),
@@ -745,9 +745,9 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
             child: Row(children: [
               Icon(g.icon, size: 18, color: BK.accent),
               const SizedBox(width: 10),
-              Expanded(child: Text(g.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink))),
+              Expanded(child: Text(g.title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800))),
               Text(allOn ? 'Semua' : 'Pilih semua',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: allOn ? BK.accent : BK.ink3)),
+                  style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: allOn ? BK.accent : BK.ink3)),
             ]),
           ),
         ),
@@ -758,7 +758,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               child: Row(children: [
-                Expanded(child: Text(p.label, style: const TextStyle(fontSize: 13, color: BK.ink2))),
+                Expanded(child: Text(p.label, style: BKText.bodyMdN)),
                 Switch(
                   value: _perms.contains(p.key),
                   activeThumbColor: Colors.white,
@@ -774,21 +774,21 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: BK.ink3)),
+        child: Text(t, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
       );
 
   Widget _field(TextEditingController ctrl, String hint) {
     return TextField(
       controller: ctrl,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: BK.ink),
+      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w500),
         filled: true,
         fillColor: BK.card,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: BK.line)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
       ),
     );
   }
@@ -800,9 +800,9 @@ Future<bool?> _confirm(BuildContext context, String title, String body) {
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: BK.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: BK.ink, fontSize: 16)),
-      content: Text(body, style: const TextStyle(fontSize: 13, color: BK.ink2, height: 1.4)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+      title: Text(title, style: BKText.title),
+      content: Text(body, style: BKText.bodyMdN.copyWith(height: 1.4)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal', style: TextStyle(color: BK.ink2))),
         TextButton(

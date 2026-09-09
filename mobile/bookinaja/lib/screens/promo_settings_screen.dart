@@ -97,7 +97,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Promo & Voucher',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: BK.accent,
@@ -112,21 +112,21 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
             controller: _search,
             onSubmitted: (_) => _load(),
             textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: 14, color: BK.ink),
+            style: BKText.bodyLgN.copyWith(color: BK.ink),
             decoration: InputDecoration(
               hintText: 'Cari kode / nama promo',
-              hintStyle: const TextStyle(color: BK.ink3, fontSize: 13.5),
+              hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
               prefixIcon: const Icon(Icons.search_rounded, color: BK.ink3, size: 20),
               isDense: true,
               filled: true,
               fillColor: BK.card,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+                  borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
               enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+                  borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
               focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+                  borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
             ),
           ),
         ),
@@ -186,7 +186,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       height: 42,
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
       child: Stack(children: [
         // Pil indikator yang menggeser mengikuti segmen terpilih.
         AnimatedAlign(
@@ -199,7 +199,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: BK.card,
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(BK.r8),
                 boxShadow: [
                   BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 5, offset: const Offset(0, 1)),
                 ],
@@ -221,10 +221,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
                 child: Center(
                   child: AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 200),
-                    style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: sel ? BK.ink : BK.ink3),
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: sel ? BK.ink : BK.ink3),
                     child: Text(e.$2),
                   ),
                 ),
@@ -258,8 +255,7 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
                 ),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(unit,
-                      style: TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w700, color: active ? BK.accent : BK.ink3)),
+                      style: BKText.small.copyWith(color: active ? BK.accent : BK.ink3)),
                   Text(bigValue,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -286,14 +282,13 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
                           child: Text(p.code,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w900, fontSize: 14.5, color: BK.ink, letterSpacing: 0.5)),
+                              style: BKText.t145.copyWith(fontWeight: FontWeight.w900, letterSpacing: 0.5)),
                         ),
                         if (!active) ...[
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(6)),
+                            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r6)),
                             child: const Text('Nonaktif',
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: BK.ink3)),
                           ),
@@ -303,12 +298,12 @@ class _PromoSettingsScreenState extends State<PromoSettingsScreen> {
                       Text(p.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5, color: BK.ink2, fontWeight: FontWeight.w600)),
+                          style: BKText.bodySm),
                       const SizedBox(height: 4),
                       Text(_ruleSummary(p),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                          style: BKText.smallN),
                     ],
                   ),
                 ),

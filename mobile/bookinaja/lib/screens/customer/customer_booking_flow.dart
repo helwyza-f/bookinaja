@@ -188,7 +188,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             foregroundColor: BK.ink,
             title: Text(
               c.resource.name,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              style: BKText.title,
             ),
           ),
           body: ListView(
@@ -196,11 +196,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             children: [
               _label('PAKET'),
               if (c.packages.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
                     'Unit ini belum punya paket yang didukung booking mobile. Coba unit lain atau gunakan web.',
-                    style: TextStyle(fontSize: 13, color: BK.ink3),
+                    style: BKText.bodyMdN.copyWith(color: BK.ink3),
                   ),
                 )
               else
@@ -213,11 +213,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   padding: const EdgeInsets.only(top: 8, left: 2),
                   child: Text(
                     _fullDate(c.date),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: BK.ink2,
-                    ),
+                    style: BKText.bodySm,
                   ),
                 ),
                 if (c.busyLoading)
@@ -271,12 +267,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
     child: Text(
       t,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1,
-        color: BK.ink3,
-      ),
+      style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1),
     ),
   );
 
@@ -328,13 +319,13 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
               // Tandai awal bulan baru agar batas bulan jelas saat scroll.
               final newMonth = i > 0 && d.day == 1;
               return InkWell(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 onTap: () => c.setDate(d),
                 child: Container(
                   width: 54,
                   decoration: BoxDecoration(
                     color: on ? BK.accent : BK.card,
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(color: on ? BK.accent : BK.line),
                   ),
                   child: Column(
@@ -342,22 +333,14 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     children: [
                       Text(
                         newMonth ? _mon(d.month) : _dow(d.weekday),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: on
+                        style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: on
                               ? Colors.white70
-                              : (newMonth ? BK.accent : BK.ink3),
-                        ),
+                              : (newMonth ? BK.accent : BK.ink3)),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${d.day}',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: on ? Colors.white : BK.ink,
-                        ),
+                        style: BKText.t17.copyWith(color: on ? Colors.white : BK.ink),
                       ),
                     ],
                   ),
@@ -369,14 +352,14 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       ),
       const SizedBox(width: 8),
       InkWell(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(BK.rSm),
         onTap: () => _pickDate(c),
         child: Container(
           width: 48,
           height: 64,
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: BK.line),
           ),
           child: const Icon(
@@ -419,7 +402,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             ),
             child: const Text(
               'Belum ada slot untuk tanggal ini. Coba tanggal lain.',
-              style: TextStyle(fontSize: 12.5, color: BK.ink3),
+              style: BKText.bodySmN,
             ),
           ),
         ],
@@ -450,15 +433,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: avail > 0 ? BK.liveSoft : BK.critSoft,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(BK.r20),
               ),
               child: Text(
                 avail > 0 ? '$avail slot tersedia' : 'penuh',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: avail > 0 ? BK.live : BK.crit,
-                ),
+                style: BKText.small.copyWith(color: avail > 0 ? BK.live : BK.crit),
               ),
             ),
           ],
@@ -502,15 +481,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
                 color: BK.accentSoft,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(BK.r20),
               ),
               child: Text(
                 'maks $maxDur ${c.unitLabel}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: BK.accent,
-                ),
+                style: BKText.small.copyWith(color: BK.accent),
               ),
             ),
           ],
@@ -530,7 +505,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   width: 62,
                   decoration: BoxDecoration(
                     color: on ? BK.accent : BK.card,
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(
                       color: on ? BK.accent : BK.line,
                       width: on ? 1.5 : 1,
@@ -550,12 +525,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     children: [
                       Text(
                         '$val',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          height: 1,
-                          color: on ? Colors.white : BK.ink,
-                        ),
+                        style: BKText.h2.copyWith(color: on ? Colors.white : BK.ink, height: 1),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -594,17 +564,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              children: const [
+              children: [
                 Icon(Icons.schedule, size: 15, color: BK.accent),
                 SizedBox(width: 7),
                 Text(
                   'RANGKUMAN JADWAL',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: BK.accent,
-                  ),
+                  style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent, letterSpacing: 0.8),
                 ),
               ],
             ),
@@ -628,17 +593,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                       const SizedBox(height: 2),
                       Text(
                         hm(s),
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: BK.ink,
-                          height: 1,
-                        ),
+                        style: BKText.h1.copyWith(height: 1),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         _fullDate(s),
-                        style: const TextStyle(fontSize: 11, color: BK.ink2),
+                        style: BKText.smallN.copyWith(color: BK.ink2),
                       ),
                     ],
                   ),
@@ -667,17 +627,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                       const SizedBox(height: 2),
                       Text(
                         hm(e),
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: BK.accent,
-                          height: 1,
-                        ),
+                        style: BKText.h1.copyWith(color: BK.accent, height: 1),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         _fullDate(e),
-                        style: const TextStyle(fontSize: 11, color: BK.ink2),
+                        style: BKText.smallN.copyWith(color: BK.ink2),
                         textAlign: TextAlign.end,
                       ),
                     ],
@@ -698,7 +653,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => FutureBuilder<List<({String code, String name, String description, String label})>>(
         future: repo.activePromos(tenantId: c.tenant.id, resourceId: c.resource.id),
         builder: (ctx, snap) {
@@ -739,16 +694,16 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                       decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
                       child: ListTile(
                         leading: const Icon(Icons.local_offer_outlined, color: BK.accent),
-                        title: Text(p.name.isEmpty ? p.code : p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                        title: Text(p.name.isEmpty ? p.code : p.name, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
                         subtitle: Text(
                           [if (p.label.isNotEmpty) p.label, if (p.description.isNotEmpty) p.description].join(' · '),
                           maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: BK.ink3),
+                          style: BKText.captionN,
                         ),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(8)),
-                          child: Text(p.code, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: BK.accent)),
+                          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r8)),
+                          child: Text(p.code, style: BKText.caption.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                         ),
                         onTap: () => Navigator.pop(ctx, p.code),
                       ),
@@ -764,7 +719,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Promo tersedia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+                  const Text('Promo tersedia', style: BKText.title),
                   const SizedBox(height: 12),
                   body,
                 ],
@@ -790,13 +745,13 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Icon(Icons.lock_clock_outlined, size: 18, color: Color(0xFFB8860B)),
+          children: [
+            Icon(Icons.lock_clock_outlined, size: 18, color: BK.gold),
             SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
-                style: TextStyle(fontSize: 12, height: 1.5, color: BK.ink2),
+                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.5),
               ),
             ),
           ],
@@ -823,11 +778,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   vertical: 12,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   borderSide: const BorderSide(color: BK.line),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   borderSide: const BorderSide(color: BK.line),
                 ),
               ),
@@ -885,7 +840,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             style: TextButton.styleFrom(padding: const EdgeInsets.only(top: 4), foregroundColor: BK.accent),
             onPressed: () => _showPromoList(c),
             icon: const Icon(Icons.local_offer_outlined, size: 16),
-            label: const Text('Lihat promo tersedia', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            label: const Text('Lihat promo tersedia', style: BKText.bodyMd),
           ),
         ),
       if (c.promo != null && !c.promo!.valid && c.promo!.message.isNotEmpty)
@@ -893,7 +848,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           padding: const EdgeInsets.only(top: 6, left: 2),
           child: Text(
             c.promo!.message,
-            style: const TextStyle(fontSize: 12, color: BK.crit),
+            style: BKText.captionN.copyWith(color: BK.crit),
           ),
         ),
       if (c.promo?.valid ?? false)
@@ -901,11 +856,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           padding: const EdgeInsets.only(top: 6, left: 2),
           child: Text(
             'Promo ${c.promo!.label} aktif · potongan Rp${rupiah(c.promo!.discount)}',
-            style: const TextStyle(
-              fontSize: 12,
-              color: BK.live,
-              fontWeight: FontWeight.w600,
-            ),
+            style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.live),
           ),
         ),
     ],
@@ -935,22 +886,14 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         const Divider(height: 22, color: BK.line),
         Row(
           children: [
-            const Text(
+            Text(
               'Total',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                color: BK.ink,
-              ),
+              style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
             ),
             const Spacer(),
             Text(
               'Rp${rupiah(c.displayTotal)}',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-                color: BK.accent,
-              ),
+              style: BKText.h2.copyWith(color: BK.accent),
             ),
           ],
         ),
@@ -960,29 +903,29 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: BK.accentSoft,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(BK.rSm),
             ),
             child: Column(
               children: [
                 Row(
                   children: [
-                    const Text(
+                    Text(
                       'Bayar sekarang (DP)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink),
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const Spacer(),
                     Text(
                       'Rp${rupiah(c.amountDueNow ?? 0)}',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BK.accent),
+                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: BK.accent),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Text('Sisa dibayar di lokasi', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                    const Text('Sisa dibayar di lokasi', style: BKText.hintN),
                     const Spacer(),
-                    Text('Rp${rupiah(c.preview!.balanceDue)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+                    Text('Rp${rupiah(c.preview!.balanceDue)}', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
                   ],
                 ),
               ],
@@ -1008,20 +951,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             children: [
               Text(
                 c.hasDeposit ? 'Bayar sekarang (DP)' : 'Total booking',
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: BK.ink3,
-                ),
+                style: BKText.micro.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 2),
               Text(
                 'Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: BK.accent,
-                ),
+                style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: BK.accent),
               ),
             ],
           ),
@@ -1043,12 +978,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text(
+                  : Text(
                       'Lanjut ke pembayaran',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
+                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
                     ),
             ),
           ),
@@ -1061,23 +993,19 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
 
   Widget _choice(String label, bool on, VoidCallback onTap) => Material(
     color: on ? BK.accentSoft : BK.card,
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(BK.rSm),
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(BK.rSm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent : BK.line),
         ),
         child: Text(
           label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: on ? BK.accent : BK.ink2,
-          ),
+          style: BKText.bodySm.copyWith(color: on ? BK.accent : BK.ink2),
         ),
       ),
     ),
@@ -1113,18 +1041,18 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     } else {
       bg = BK.accentSoft;
       fg = BK.accent;
-      border = const Color(0x332F6BFF);
+      border = BK.shadowAccent;
     }
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(BK.rSm),
       child: InkWell(
         onTap: available ? onTap : null,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(BK.rSm),
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: border, width: (selected || inSpan) ? 1.5 : 1),
             boxShadow: selected
                 ? [
@@ -1138,14 +1066,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           ),
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              decoration: (!available && !past)
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: fg, decoration: (!available && !past)
                   ? TextDecoration.lineThrough
-                  : null,
-              color: fg,
-            ),
+                  : null),
           ),
         ),
       ),
@@ -1166,15 +1089,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           children: [
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: BK.ink,
-              ),
+              style: BKText.bodyStrong,
             ),
             if (sub != null) ...[
               const SizedBox(height: 2),
-              Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text(sub, style: BKText.hintN),
             ],
           ],
         ),
@@ -1182,11 +1101,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       const SizedBox(width: 10),
       Text(
         value,
-        style: TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-          color: valueColor ?? BK.ink,
-        ),
+        style: BKText.bodyStrong.copyWith(color: valueColor ?? BK.ink),
       ),
     ],
   );

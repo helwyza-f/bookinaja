@@ -48,11 +48,7 @@ class _SessionTimerState extends State<SessionTimer> {
       Icon(over ? Icons.warning_amber_rounded : Icons.timer_outlined, size: 16, color: widget.color),
       const SizedBox(width: 7),
       Text(over ? 'Lewat $label' : 'Sisa $label',
-          style: TextStyle(
-              color: widget.color,
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-              fontFeatures: const [FontFeature.tabularFigures()])),
+          style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: widget.color, fontFeatures: const [FontFeature.tabularFigures()])),
     ]);
   }
 }
@@ -111,16 +107,16 @@ class _ExtendSheetState extends State<ExtendSheet> {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Expanded(child: Text('Perpanjang sesi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink))),
+            const Expanded(child: Text('Perpanjang sesi', style: BKText.title)),
             if (d.endLocal != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(10)),
-                child: Text('Selesai kini ${_hm(endMin)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.accent)),
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                child: Text('Selesai kini ${_hm(endMin)}', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
               ),
           ]),
           const SizedBox(height: 4),
-          const Text('Pilih tambahan durasi. Opsi yang bentrok jadwal berikutnya terkunci.', style: TextStyle(fontSize: 12, color: BK.ink3)),
+          const Text('Pilih tambahan durasi. Opsi yang bentrok jadwal berikutnya terkunci.', style: BKText.captionN),
           const SizedBox(height: 14),
           if (_loading)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
@@ -159,7 +155,7 @@ class _ExtendSheetState extends State<ExtendSheet> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: on ? BK.accentSoft : BK.card,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(BK.r14),
             border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -170,11 +166,11 @@ class _ExtendSheetState extends State<ExtendSheet> {
               else
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   const Text('SELESAI', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: BK.ink3)),
-                  Text(_hm(newEnd), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                  Text(_hm(newEnd), style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                 ]),
             ]),
             Text(blocked ? 'Bentrok jadwal' : (cost > 0 ? '+Rp${rupiah(cost)} · ${d.unitLabel}' : d.unitLabel),
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: blocked ? BK.crit : BK.ink2)),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: blocked ? BK.crit : BK.ink2)),
           ]),
         ),
       ),
@@ -269,17 +265,17 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
             Row(children: [
               const Expanded(
                   child: Text('Ubah jadwal',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink))),
+                      style: BKText.title)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
                 child: Text('Durasi $_durationMin mnt',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.accent)),
+                    style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
               ),
             ]),
             const SizedBox(height: 4),
             const Text('Pilih tanggal & jam-mulai baru. Durasi tetap; slot yang bentrok/lewat terkunci.',
-                style: TextStyle(fontSize: 12, color: BK.ink3)),
+                style: BKText.captionN),
             const SizedBox(height: 14),
             SizedBox(
               height: 58,
@@ -298,12 +294,12 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                       });
                       _load();
                     },
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(BK.r14),
                     child: Container(
                       width: 62,
                       decoration: BoxDecoration(
                         color: selected ? BK.accent : BK.card,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(BK.r14),
                         border: Border.all(color: selected ? BK.accent : BK.line),
                       ),
                       child: Column(
@@ -311,17 +307,11 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                         children: [
                           Text(
                             i == 0 ? 'Hari ini' : i == 1 ? 'Besok' : _shortDow(day.weekday),
-                            style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: selected ? Colors.white70 : BK.ink3),
+                            style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: selected ? Colors.white70 : BK.ink3),
                           ),
                           const SizedBox(height: 2),
                           Text('${day.day}',
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                  color: selected ? Colors.white : BK.ink)),
+                              style: BKText.title.copyWith(fontWeight: FontWeight.w900, color: selected ? Colors.white : BK.ink)),
                         ],
                       ),
                     ),
@@ -335,10 +325,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
             else ...[
               Text(
                 availableCount > 0 ? '$availableCount slot tersedia' : 'Belum ada slot kosong',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: availableCount > 0 ? BK.live : BK.pend),
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: availableCount > 0 ? BK.live : BK.pend),
               ),
               const SizedBox(height: 10),
               ConstrainedBox(
@@ -376,19 +363,13 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                           padding: const EdgeInsets.symmetric(vertical: 9),
                           decoration: BoxDecoration(
                             color: bg,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(BK.rSm),
                             border: Border.all(color: line),
                           ),
                           alignment: Alignment.center,
                           child: Text(
                             slot.label,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: fg,
-                              decoration: slot.past ? TextDecoration.lineThrough : TextDecoration.none,
-                              decorationColor: fg,
-                            ),
+                            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: fg, decoration: slot.past ? TextDecoration.lineThrough : TextDecoration.none, decorationColor: fg),
                           ),
                         ),
                       );
@@ -400,13 +381,13 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
                   child: Row(children: [
                     const Icon(Icons.schedule, size: 16, color: BK.accent),
                     const SizedBox(width: 8),
                     Text(
                       'Jadwal baru: ${_hm(_selectedStart!)} → ${_hm(_selectedStart! + _durationMin)}',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent),
+                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
                     ),
                   ]),
                 ),
@@ -505,9 +486,9 @@ class CartPickerSheetState<T> extends State<CartPickerSheet<T>> {
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.82),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
             Padding(padding: const EdgeInsets.fromLTRB(20, 12, 12, 6), child: Row(children: [
-              Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text(widget.title, style: BKText.t17),
               const Spacer(),
               IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: BK.ink3)),
             ])),
@@ -516,16 +497,16 @@ class CartPickerSheetState<T> extends State<CartPickerSheet<T>> {
               child: TextField(
                 onChanged: (v) => setState(() => _query = v),
                 textInputAction: TextInputAction.search,
-                style: const TextStyle(fontSize: 14, color: BK.ink),
+                style: BKText.bodyLgN.copyWith(color: BK.ink),
                 decoration: InputDecoration(
                   hintText: 'Cari item…',
                   prefixIcon: const Icon(Icons.search, size: 19, color: BK.ink3),
                   isDense: true,
                   filled: true, fillColor: BK.card,
                   contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
                 ),
               ),
             ),
@@ -546,10 +527,10 @@ class CartPickerSheetState<T> extends State<CartPickerSheet<T>> {
                         padding: const EdgeInsets.symmetric(horizontal: 13),
                         decoration: BoxDecoration(
                           color: on ? BK.ink : BK.card,
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(BK.r20),
                           border: Border.all(color: on ? BK.ink : BK.line),
                         ),
-                        child: Text(cats[i], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: on ? Colors.white : BK.ink2)),
+                        child: Text(cats[i], style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: on ? Colors.white : BK.ink2)),
                       ),
                     );
                   },
@@ -572,9 +553,9 @@ class CartPickerSheetState<T> extends State<CartPickerSheet<T>> {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Row(children: [
                               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(widget.labelOf(it), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+                                Text(widget.labelOf(it), style: BKText.bodyStrong),
                                 const SizedBox(height: 1),
-                                Text('Rp${rupiah(widget.priceOf(it))}', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                                Text('Rp${rupiah(widget.priceOf(it))}', style: BKText.captionN),
                               ])),
                               _qtyStepper(qn,
                                   onMinus: qn > 0 ? () => setState(() { if (qn - 1 <= 0) { _qty.remove(id); } else { _qty[id] = qn - 1; } }) : null,
@@ -589,7 +570,7 @@ class CartPickerSheetState<T> extends State<CartPickerSheet<T>> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 15), disabledBackgroundColor: BK.line, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 15), disabledBackgroundColor: BK.line, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14))),
                   onPressed: count == 0 ? null : () => Navigator.pop(context, [
                     for (final e in _qty.entries) (id: e.key, qty: e.value),
                   ]),
@@ -608,18 +589,18 @@ class CartPickerSheetState<T> extends State<CartPickerSheet<T>> {
       return OutlinedButton(
         style: OutlinedButton.styleFrom(foregroundColor: BK.accent, backgroundColor: BK.accentSoft, side: BorderSide.none, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), minimumSize: const Size(0, 0)),
         onPressed: onPlus,
-        child: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+        child: const Text('Tambah', style: BKText.bodyMd),
       );
     }
     Widget btn(IconData ic, VoidCallback? on) => InkWell(
-          onTap: on, borderRadius: BorderRadius.circular(9),
+          onTap: on, borderRadius: BorderRadius.circular(BK.r8),
           child: Container(width: 30, height: 30, alignment: Alignment.center, child: Icon(ic, size: 18, color: on == null ? BK.ink3 : BK.accent)),
         );
     return Container(
-      decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         btn(Icons.remove, onMinus),
-        SizedBox(width: 22, child: Text('$q', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: BK.ink))),
+        SizedBox(width: 22, child: Text('$q', textAlign: TextAlign.center, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800))),
         btn(Icons.add, onPlus),
       ]),
     );

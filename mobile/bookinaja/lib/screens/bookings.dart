@@ -58,9 +58,9 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Booking', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BK.ink)),
+                  Text('Booking', style: BKText.h1),
                   SizedBox(height: 2),
-                  Text('Semua booking · cari & kelola', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),
+                  Text('Semua booking · cari & kelola', style: BKText.caption),
                 ],
               ),
               const Spacer(),
@@ -115,7 +115,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   Widget _viewToggle() {
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
       child: LayoutBuilder(
         builder: (context, c) {
           final segW = c.maxWidth / _segs.length;
@@ -135,7 +135,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     child: Container(
                       decoration: BoxDecoration(
                         color: BK.card,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(BK.r8),
                         boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: .06), blurRadius: 6, offset: const Offset(0, 2))],
                       ),
                     ),
@@ -174,7 +174,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       Icon(icon, size: 15, color: Color.lerp(BK.ink3, BK.accent, on)),
       const SizedBox(width: 6),
-      Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color.lerp(BK.ink3, BK.ink, on))),
+      Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: Color.lerp(BK.ink3, BK.ink, on))),
     ]);
   }
 
@@ -205,13 +205,13 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     padding: const EdgeInsets.symmetric(horizontal: 13),
                     decoration: BoxDecoration(
                       color: on ? BK.accent : BK.card,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(BK.r20),
                       border: Border.all(color: on ? BK.accent : BK.line),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.today_rounded, size: 13, color: on ? Colors.white : BK.ink3),
                       const SizedBox(width: 5),
-                      Text('Hari ini', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+                      Text('Hari ini', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
                     ]),
                   ),
                 );
@@ -225,10 +225,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                   padding: const EdgeInsets.symmetric(horizontal: 13),
                   decoration: BoxDecoration(
                     color: on ? BK.ink : BK.card,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(BK.r20),
                     border: Border.all(color: on ? BK.ink : BK.line),
                   ),
-                  child: Text(_filters[fi], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: on ? Colors.white : BK.ink2)),
+                  child: Text(_filters[fi], style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: on ? Colors.white : BK.ink2)),
                 ),
               );
             },
@@ -310,13 +310,13 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
               const SizedBox(height: 14),
               Row(children: [
                 Text(_agendaLabel(_selected),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                    style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(width: 8),
                 if (agenda.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(999)),
-                    child: Text('${agenda.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.accent)),
+                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                    child: Text('${agenda.length}', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                   ),
               ]),
               const SizedBox(height: 10),
@@ -327,10 +327,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     child: Column(children: [
                       const Icon(Icons.event_available_outlined, size: 34, color: BK.ink3),
                       const SizedBox(height: 8),
-                      const Text('Tidak ada booking', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                      const Text('Tidak ada booking', style: BKText.bodyStrong),
                       const SizedBox(height: 2),
                       Text('Tak ada jadwal di ${_agendaLabel(_selected).toLowerCase()}.',
-                          style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                          style: BKText.captionN),
                     ]),
                   ),
                 )
@@ -369,21 +369,21 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         }),
         onFormatChanged: (f) => setState(() => _format = f),
         onPageChanged: (foc) => _focused = foc,
-        headerStyle: const HeaderStyle(
+        headerStyle: HeaderStyle(
           titleCentered: true,
           formatButtonShowsNext: false,
-          titleTextStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink),
-          formatButtonTextStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.accent),
+          titleTextStyle: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
+          formatButtonTextStyle: BKText.small.copyWith(color: BK.accent),
           formatButtonDecoration: BoxDecoration(
             color: BK.accentSoft,
-            borderRadius: BorderRadius.all(Radius.circular(8)),
+            borderRadius: BorderRadius.all(Radius.circular(BK.r8)),
           ),
           leftChevronIcon: Icon(Icons.chevron_left, color: BK.ink2),
           rightChevronIcon: Icon(Icons.chevron_right, color: BK.ink2),
         ),
-        daysOfWeekStyle: const DaysOfWeekStyle(
-          weekdayStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3),
-          weekendStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3),
+        daysOfWeekStyle: DaysOfWeekStyle(
+          weekdayStyle: BKText.small.copyWith(color: BK.ink3),
+          weekendStyle: BKText.small.copyWith(color: BK.ink3),
         ),
         calendarStyle: const CalendarStyle(
           outsideDaysVisible: false,
@@ -405,7 +405,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
                   color: sel ? Colors.white : BK.accent,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(BK.rPill),
                 ),
                 child: Text('${events.length}',
                     style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: sel ? BK.accent : Colors.white)),
@@ -441,20 +441,20 @@ class _AgendaRow extends StatelessWidget {
               Text(b.startAt != null
                       ? '${b.startAt!.hour.toString().padLeft(2, '0')}:${b.startAt!.minute.toString().padLeft(2, '0')}'
                       : '--:--',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+                  style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
               if (b.endAt != null)
                 Text('${b.endAt!.hour.toString().padLeft(2, '0')}:${b.endAt!.minute.toString().padLeft(2, '0')}',
-                    style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                    style: BKText.smallN),
             ]),
           ),
           Container(width: 1, height: 38, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+                  style: BKText.bodyStrong),
               const SizedBox(height: 2),
               Text(b.resource, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  style: BKText.hintN),
             ]),
           ),
           const SizedBox(width: 8),
@@ -501,7 +501,7 @@ class _BookingRow extends StatelessWidget {
               Row(children: [
                 Expanded(
                   child: Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
                 ),
                 const SizedBox(width: 8),
                 statusPill(b.status),
@@ -515,12 +515,12 @@ class _BookingRow extends StatelessWidget {
                 if (b.payInfo != null) Flexible(child: bookingPayBadge(b.payInfo!)),
                 const SizedBox(width: 8),
                 const Spacer(),
-                Text('Rp ${rupiah(b.total)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: BK.ink)),
+                Text('Rp ${rupiah(b.total)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 // "sisa" hanya bila tak ada badge — badge sudah menandakan belum lunas.
                 if (remaining > 0 && b.payInfo == null) ...[
                   const SizedBox(width: 6),
                   Text('sisa Rp ${rupiah(remaining)}',
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.pend)),
+                      style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: BK.pend)),
                 ],
               ]),
             ]),
@@ -535,7 +535,7 @@ class _BookingRow extends StatelessWidget {
         const SizedBox(width: 5),
         Expanded(
           child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: BK.ink2, fontWeight: FontWeight.w500)),
+              style: BKText.hint.copyWith(fontWeight: FontWeight.w500, color: BK.ink2)),
         ),
       ]);
 }
@@ -558,8 +558,8 @@ Widget _avatar(String name) {
   final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
   return Container(
     width: 44, height: 44, alignment: Alignment.center,
-    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
-    child: Text(initial, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.accent)),
+    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+    child: Text(initial, style: BKText.h2.copyWith(color: BK.accent)),
   );
 }
 
@@ -597,7 +597,7 @@ class _SearchFieldState extends State<_SearchField> {
           controller: _c,
           onChanged: widget.ctrl.setQuery,
           textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 13.5, color: BK.ink),
+          style: BKText.bodyN.copyWith(color: BK.ink),
           decoration: const InputDecoration(hintText: 'Cari nama / kode…', border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 12)),
         )),
         if (_c.text.isNotEmpty)
@@ -620,7 +620,7 @@ Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
   };
   return Container(
     padding: EdgeInsets.symmetric(horizontal: large ? 10 : 8, vertical: large ? 6 : 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.rPill)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(icon, size: large ? 14 : 12, color: fg),
       SizedBox(width: large ? 6 : 5),

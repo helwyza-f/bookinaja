@@ -40,7 +40,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text('Log aktivitas',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: SafeArea(
         child: FutureBuilder<List<ActivityEntry>>(
@@ -77,17 +77,17 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
         Container(
           width: 40, height: 40,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
           child: Icon(e.icon, color: BK.accent, size: 20),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(e.label,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                style: BKText.bodyStrong),
             const SizedBox(height: 2),
             Text('${e.actor}${e.createdAt != null ? ' · ${_when(e.createdAt!)}' : ''}',
-                style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                style: BKText.hintN),
           ]),
         ),
       ]),
@@ -100,15 +100,15 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 64, height: 64,
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
               child: const Icon(Icons.history, color: BK.ink3, size: 30),
             ),
             const SizedBox(height: 14),
             const Text('Belum ada aktivitas',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.h3),
             const SizedBox(height: 4),
-            const Text('Perubahan staff, peran, dan pengaturan akan tercatat di sini.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.4)),
+            Text('Perubahan staff, peran, dan pengaturan akan tercatat di sini.',
+                textAlign: TextAlign.center, style: BKText.bodySmN.copyWith(height: 1.4)),
           ]),
         ),
       );
@@ -119,9 +119,9 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.wifi_off_rounded, color: BK.crit, size: 30),
             const SizedBox(height: 10),
-            const Text('Gagal memuat', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+            Text('Gagal memuat', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text(msg, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+            Text(msg, textAlign: TextAlign.center, style: BKText.bodySmN),
             const SizedBox(height: 16),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: BK.accent),

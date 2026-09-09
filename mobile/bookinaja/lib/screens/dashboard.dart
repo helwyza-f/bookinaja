@@ -161,7 +161,7 @@ class DashboardScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Text('Lihat ${dash.posActionOrders.length - 3} order lainnya',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent)),
+                        style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
                     const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
                   ]),
                 ),
@@ -213,7 +213,7 @@ class _GraceChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = switch (view.tone) {
       SubTone.soft => BK.pend,
-      SubTone.friction => const Color(0xFFEA6D24),
+      SubTone.friction => BK.friction,
       SubTone.locked => BK.crit,
       _ => BK.pend,
     };
@@ -222,11 +222,11 @@ class _GraceChip extends StatelessWidget {
       onTap: () => PaywallScreen.show(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(BK.r20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 13, color: color),
           const SizedBox(width: 5),
-          Text(view.pill, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+          Text(view.pill, style: BKText.small.copyWith(color: color)),
         ]),
       ),
     );
@@ -344,12 +344,12 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
               const Icon(Icons.room_service_outlined, color: BK.accent, size: 22),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Kasir siap. Terima order dari customer?',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                   SizedBox(height: 1),
                   Text('Aktifkan "Makan di tempat" agar customer bisa pesan sendiri (QR/app).',
-                      style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                      style: BKText.hintN),
                 ]),
               ),
               const Icon(Icons.arrow_forward_ios, size: 16, color: BK.ink3),
@@ -403,9 +403,9 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 1),
-                Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                Text(subtitle, style: BKText.hintN),
               ]),
             ),
             const Icon(Icons.arrow_forward_ios, size: 16, color: BK.ink3),
@@ -435,7 +435,7 @@ class _NotifBell extends StatelessWidget {
           width: 44,
           height: 44,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
+          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
           child: const Icon(Icons.notifications_none_rounded, color: BK.ink2, size: 22),
         ),
         if (unread > 0)
@@ -445,7 +445,7 @@ class _NotifBell extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-              decoration: BoxDecoration(color: BK.crit, borderRadius: BorderRadius.circular(9), border: Border.all(color: BK.bg, width: 1.5)),
+              decoration: BoxDecoration(color: BK.crit, borderRadius: BorderRadius.circular(BK.r8), border: Border.all(color: BK.bg, width: 1.5)),
               child: Text(unread > 99 ? '99+' : '$unread',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.3)),
@@ -468,9 +468,9 @@ class _Header extends StatelessWidget {
       children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${_greeting()},', style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w500)),
+            Text('${_greeting()},', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w500, color: BK.ink3)),
             const SizedBox(height: 1),
-            Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BK.ink)),
+            Text(name, style: BKText.h1),
             if (ws.isNotEmpty) ...[
               const SizedBox(height: 3),
               Row(children: [
@@ -480,7 +480,7 @@ class _Header extends StatelessWidget {
                   child: Text(
                     '$ws · ${_today()}',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: BK.ink3),
+                    style: BKText.captionN,
                   ),
                 ),
               ]),
@@ -498,12 +498,12 @@ class _Header extends StatelessWidget {
                 adaptiveRoute(const SubscriptionScreen())),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r20)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.access_time, size: 13, color: BK.pend),
                 const SizedBox(width: 5),
                 Text(auth.trialDaysLeft == 0 ? 'Trial · hari ini' : 'Trial · ${auth.trialDaysLeft} hari',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.pend)),
+                    style: BKText.small.copyWith(color: BK.pend)),
               ]),
             ),
           ),
@@ -584,7 +584,7 @@ class _HeroBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: .16),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(BK.rPill),
         border: Border.all(color: Colors.white.withValues(alpha: .22)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -599,7 +599,7 @@ class _HeroBadge extends StatelessWidget {
             ),
           ),
         const SizedBox(width: 6),
-        Text(text, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+        Text(text, style: BKText.hint.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
       ]),
     );
   }
@@ -615,7 +615,7 @@ class _HeroStatPanel extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         border: Border.all(color: Colors.white.withValues(alpha: .16)),
       ),
       child: Row(children: [
@@ -634,7 +634,7 @@ class _HeroStatPanel extends StatelessWidget {
                 else
                   Text(stats[i].$2!,
                       maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.1)),
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900, color: Colors.white, height: 1.1)),
                 const SizedBox(height: 3),
                 Text(stats[i].$1,
                     maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
@@ -681,7 +681,7 @@ class _HeroShell extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              Text(label, style: BKText.micro.copyWith(color: Colors.white70, letterSpacing: 1)),
               const SizedBox(height: 8),
               if (value == null)
                 const _Pulse(child: _SkelBox(width: 160, height: 30, color: Colors.white24))
@@ -712,8 +712,8 @@ class _Hero extends StatelessWidget {
     // hero bisa bilang "Semua beres" padahal ada sesi overtime menganga.
     final needs = dash.needsActionTotal;
     return _HeroShell(
-      gradient: const [BK.accent, Color(0xFF1C47C9)],
-      shadow: const Color(0x332F6BFF),
+      gradient: BK.heroGradient,
+      shadow: BK.shadowHero,
       label: 'OMZET HARI INI',
       // omzetDisplay = booking + POS standalone (kasir/self-order) di mode
       // booking_pos; di booking murni posOmzet=0 → sama dengan omzet booking.
@@ -747,7 +747,7 @@ class _QuickAction extends StatelessWidget {
     return SizedBox(
       width: 82,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         onTap: onTap,
         child: BKCard(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
@@ -756,13 +756,13 @@ class _QuickAction extends StatelessWidget {
               width: 42,
               height: 42,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(BK.rSm)),
               child: Icon(icon, size: 21, color: color),
             ),
             const SizedBox(height: 8),
             Text(label,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+                style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
           ]),
         ),
       ),
@@ -784,7 +784,7 @@ class _LiveRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(BK.rSm),
       onTap: s.id.isEmpty
           ? null
           : () async {
@@ -808,15 +808,15 @@ class _LiveRow extends StatelessWidget {
             width: 38,
             height: 38,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: BK.liveSoft, borderRadius: BorderRadius.circular(11)),
+            decoration: BoxDecoration(color: BK.liveSoft, borderRadius: BorderRadius.circular(BK.rSm)),
             child: const Icon(Icons.play_arrow_rounded, color: BK.live, size: 22),
           ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${s.resource} · ${s.customer}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+              Text('${s.resource} · ${s.customer}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
               const SizedBox(height: 1),
-              Text('${s.remaining} · selesai ${s.endsAt}', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text('${s.remaining} · selesai ${s.endsAt}', style: BKText.hintN),
             ]),
           ),
           const SizedBox(width: 6),
@@ -833,7 +833,7 @@ class _UpcomingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(BK.rSm),
       onTap: () async {
         await Navigator.of(context).push(adaptiveRoute(BookingDetailScreen(booking: b)));
         if (context.mounted) context.read<DashboardController>().load();
@@ -845,15 +845,15 @@ class _UpcomingRow extends StatelessWidget {
             width: 38,
             height: 38,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
-            child: Text(b.resource.trim().isNotEmpty ? b.resource.trim()[0].toUpperCase() : '?', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.accent)),
+            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+            child: Text(b.resource.trim().isNotEmpty ? b.resource.trim()[0].toUpperCase() : '?', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
           ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${b.resource} · ${b.customer}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+              Text('${b.resource} · ${b.customer}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
               const SizedBox(height: 1),
-              Text('${_when(b.startAt)} · ${_rel(b.startAt)}', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text('${_when(b.startAt)} · ${_rel(b.startAt)}', style: BKText.hintN),
               if (b.payInfo != null) ...[
                 const SizedBox(height: 7),
                 bookingPayBadge(b.payInfo!, large: true),
@@ -878,13 +878,13 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(children: [
-      Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+      Text(text, style: BKText.label),
       if (count != null && count! > 0) ...[
         const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-          decoration: BoxDecoration(color: countColor.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
-          child: Text('$count', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: countColor)),
+          decoration: BoxDecoration(color: countColor.withValues(alpha: .12), borderRadius: BorderRadius.circular(BK.rPill)),
+          child: Text('$count', style: BKText.micro.copyWith(color: countColor)),
         ),
       ],
       const SizedBox(width: 10),
@@ -904,15 +904,15 @@ class _EmptyCard extends StatelessWidget {
           width: 40,
           height: 40,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
           child: const Icon(Icons.event_available_outlined, color: BK.ink3, size: 20),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+            Text(title, style: BKText.bodyMd),
             const SizedBox(height: 2),
-            Text(hint, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+            Text(hint, style: BKText.hintN),
           ]),
         ),
       ]),
@@ -929,9 +929,9 @@ class _ErrorCard extends StatelessWidget {
       child: Column(children: [
         const Icon(Icons.wifi_off_rounded, color: BK.crit, size: 28),
         const SizedBox(height: 8),
-        const Text('Gagal memuat dashboard', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+        const Text('Gagal memuat dashboard', style: BKText.bodyStrong),
         const SizedBox(height: 2),
-        const Text('Periksa koneksi lalu coba lagi.', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+        const Text('Periksa koneksi lalu coba lagi.', style: BKText.hintN),
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
@@ -1061,7 +1061,7 @@ Widget _statusPill(BookingStatus status) {
   };
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.rPill)),
     child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg, letterSpacing: .3)),
   );
 }
@@ -1089,7 +1089,7 @@ List<Widget> _bookingQuick(BuildContext context, AuthController auth) => [
           if (guardCanTransact(context, action: 'order kasir')) _go(context, const KasirScreen());
         }),
       if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
-        _QuickAction(Icons.bar_chart, 'Laporan', const Color(0xFF6366F1),
+        _QuickAction(Icons.bar_chart, 'Laporan', const Color(0xFF6366F1), // design-ok: aksen varian one-off
             onTap: () => _go(context, const ReportsScreen())),
       if (auth.can(Perm.expensesRead))
         _QuickAction(Icons.payments_outlined, 'Biaya', BK.crit,
@@ -1313,8 +1313,8 @@ class _KasirHero extends StatelessWidget {
   Widget build(BuildContext context) {
     if (locked) {
       return const _HeroShell(
-        gradient: [BK.accent, Color(0xFF1C47C9)],
-        shadow: Color(0x332F6BFF),
+        gradient: BK.heroGradient,
+        shadow: BK.shadowHero,
         label: 'OMZET HARI INI',
         value: 'Perlu izin laporan',
         stats: [('Transaksi', '—'), ('Diterima', '—'), ('Piutang', '—')],
@@ -1345,23 +1345,23 @@ class _KasirHero extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(BK.rPill),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
                       color: Colors.white, size: 13),
                   const SizedBox(width: 4),
                   Text('${up ? '+' : '-'}${pct.abs().toStringAsFixed(1)}% vs kemarin',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                      style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                 ]),
               );
             },
           );
     return _HeroShell(
-      // Satu bahasa visual dengan hero booking (biru brand) — mode dibedakan
-      // lewat nama workspace, nav, & label stat, bukan warna hero.
-      gradient: const [BK.accent, Color(0xFF1C47C9)],
-      shadow: const Color(0x332F6BFF),
+      // Satu bahasa visual dengan hero booking (heroGradient tinta) — mode
+      // dibedakan lewat nama workspace, nav, & label stat, bukan warna hero.
+      gradient: BK.heroGradient,
+      shadow: BK.shadowHero,
       label: 'OMZET HARI INI',
       value: ready ? 'Rp${rupiah(b.omzet)}' : null,
       badge: ready ? _HeroBadge('${b.transaksi} struk', dot: BK.live, icon: Icons.receipt_long_rounded) : null,
@@ -1389,12 +1389,12 @@ class _OpenShiftCard extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.play_circle_outline_rounded, color: BK.pend, size: 22),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Kas belum dibuka hari ini', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text('Kas belum dibuka hari ini', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
               SizedBox(height: 1),
               Text('Buka shift dulu supaya kas bisa dihitung saat tutup buku.',
-                  style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  style: BKText.hintN),
             ]),
           ),
           const Icon(Icons.arrow_forward_ios, size: 16, color: BK.pend),
@@ -1430,25 +1430,25 @@ class _KasirTxnRow extends StatelessWidget {
             width: 38,
             height: 38,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
             child: const Icon(Icons.receipt_long_outlined, color: BK.accent, size: 19),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+              Text(title, style: BKText.bodyStrong),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
               ],
             ]),
           ),
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('Rp${rupiah(txn.total)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+            Text('Rp${rupiah(txn.total)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
             if (txn.outstanding > 0) ...[
               const SizedBox(height: 2),
-              Text('Sisa Rp${rupiah(txn.outstanding)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.crit)),
+              Text('Sisa Rp${rupiah(txn.outstanding)}', style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: BK.crit)),
             ],
           ]),
         ],
@@ -1493,7 +1493,7 @@ class _AttentionBlock extends StatelessWidget {
         if (rows.isEmpty) {
           return const BKCard(
             padding: EdgeInsets.all(14),
-            child: Text('Tidak ada item yang perlu perhatian khusus.', style: TextStyle(fontSize: 12, color: BK.ink3)),
+            child: Text('Tidak ada item yang perlu perhatian khusus.', style: BKText.captionN),
           );
         }
 
@@ -1559,7 +1559,7 @@ class _AttentionTxnRow extends StatelessWidget {
               width: 38,
               height: 38,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
               child: const Icon(Icons.error_outline_rounded, color: BK.pend, size: 19),
             ),
             const SizedBox(width: 10),
@@ -1568,7 +1568,7 @@ class _AttentionTxnRow extends StatelessWidget {
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700, color: BK.ink)),
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.smallN),
                 ],
               ]),
             ),
@@ -1577,7 +1577,7 @@ class _AttentionTxnRow extends StatelessWidget {
               Text('Rp${rupiah(txn.total)}', style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800, color: BK.ink)),
               if (txn.outstanding > 0) ...[
                 const SizedBox(height: 2),
-                Text('Sisa Rp${rupiah(txn.outstanding)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.crit)),
+                Text('Sisa Rp${rupiah(txn.outstanding)}', style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: BK.crit)),
               ],
             ]),
           ],
@@ -1625,24 +1625,24 @@ class _AttentionOrderRow extends StatelessWidget {
           width: 38,
           height: 38,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
           child: Icon(Icons.receipt_long_rounded, color: stateColor, size: 19),
         ),
         const SizedBox(width: 11),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
             if (meta.isNotEmpty) ...[
               const SizedBox(height: 1),
-              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
             ],
           ]),
         ),
         const SizedBox(width: 10),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('Rp${rupiah(amount)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text('Rp${rupiah(amount)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          Text(stateLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: stateColor)),
+          Text(stateLabel, style: BKText.small.copyWith(color: stateColor)),
         ]),
       ],
         ),

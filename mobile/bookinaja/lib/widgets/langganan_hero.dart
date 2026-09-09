@@ -25,7 +25,7 @@ class LanggananHero extends StatelessWidget {
     // Warna kartu naik bertingkat sesuai fase grace (soft→friksi→lock).
     final Color bg = switch (v.tone) {
       SubTone.soft => BK.pend, // amber — langganan berakhir, fitur masih penuh
-      SubTone.friction => const Color(0xFFEA6D24), // orange — kenyamanan dicabut
+      SubTone.friction => BK.friction, // orange — kenyamanan dicabut
       SubTone.locked => BK.crit, // merah — operasi dikunci
       _ => BK.accent, // trial/unknown — biru netral
     };
@@ -40,31 +40,31 @@ class LanggananHero extends StatelessWidget {
       onTap: open,
       child: Container(
         padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.r16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Expanded(
+            Expanded(
               child: Text('LANGGANAN',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: Colors.white70)),
+                  style: BKText.small.copyWith(color: Colors.white70, letterSpacing: 1)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(BK.r20)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(chipIcon, size: 12, color: Colors.white),
                 const SizedBox(width: 4),
-                Text(v.pill, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                Text(v.pill, style: BKText.small.copyWith(color: Colors.white)),
               ]),
             ),
           ]),
           const SizedBox(height: 8),
-          Text(v.headline, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
+          Text(v.headline, style: BKText.t20.copyWith(color: Colors.white)),
           if (v.countdown != null) ...[
             const SizedBox(height: 2),
-            Text(v.countdown!, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+            Text(v.countdown!, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: Colors.white)),
           ],
           const SizedBox(height: 4),
-          Text(v.meaning, style: const TextStyle(fontSize: 12.5, color: Colors.white, height: 1.4)),
+          Text(v.meaning, style: BKText.bodySmN.copyWith(color: Colors.white, height: 1.4)),
           const SizedBox(height: 13),
           SizedBox(
             width: double.infinity,
@@ -73,7 +73,7 @@ class LanggananHero extends StatelessWidget {
                 backgroundColor: Colors.white,
                 foregroundColor: bg,
                 padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: open,
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -101,17 +101,17 @@ class _ActiveHero extends StatelessWidget {
       child: BKCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Expanded(
+            Expanded(
               child: Text('LANGGANAN',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+                  style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
             ),
             Pill.live('Aktif'),
           ]),
           const SizedBox(height: 8),
-          Text(view.headline, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text(view.headline, style: BKText.t20),
           if (view.countdown != null) ...[
             const SizedBox(height: 3),
-            Text(view.countdown!, style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
+            Text(view.countdown!, style: BKText.bodySmN.copyWith(color: BK.ink2)),
           ],
           const SizedBox(height: 13),
           SizedBox(
@@ -122,7 +122,7 @@ class _ActiveHero extends StatelessWidget {
                 backgroundColor: BK.card2,
                 side: const BorderSide(color: BK.line),
                 padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: onTap,
               child: Text(view.cta, style: const TextStyle(fontWeight: FontWeight.w700)),

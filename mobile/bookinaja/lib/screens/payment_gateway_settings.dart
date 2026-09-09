@@ -174,7 +174,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
         content: Text(
             'Kredensial $label dihapus permanen. Konfigurasi provider lain tidak '
             'terpengaruh. Bila $label sedang aktif, pembayaran online dimatikan.',
-            style: const TextStyle(fontSize: 13.5, color: BK.ink2)),
+            style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           FilledButton(
@@ -225,7 +225,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Payment Gateway',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const LoadingList()
@@ -259,7 +259,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                     const Padding(
                       padding: EdgeInsets.only(top: 6, left: 2),
                       child: Text('Midtrans & Xendit disimpan terpisah. ● = sudah terisi.',
-                          style: TextStyle(fontSize: 11, color: BK.ink3)),
+                          style: BKText.smallN),
                     ),
                     const SizedBox(height: 14),
                     _section('LINGKUNGAN'),
@@ -274,7 +274,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                       padding: const EdgeInsets.only(bottom: 10, left: 2),
                       child: Text(
                         'Ambil dari dashboard ${_provider == 'xendit' ? 'Xendit' : 'Midtrans'}. Disimpan terenkripsi.',
-                        style: const TextStyle(fontSize: 11.5, color: BK.ink3),
+                        style: BKText.hintN,
                       ),
                     ),
                     _field('Server key', _serverKey,
@@ -288,7 +288,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                       const Padding(
                         padding: EdgeInsets.only(top: 4, left: 2),
                         child: Text('Dipakai di browser customer untuk Snap — bersifat publik.',
-                            style: TextStyle(fontSize: 11, color: BK.ink3)),
+                            style: BKText.smallN),
                       ),
                     ],
                     // Xendit: Callback verification token (verifikasi webhook).
@@ -300,7 +300,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                       const Padding(
                         padding: EdgeInsets.only(top: 4, left: 2),
                         child: Text('Dipakai untuk memverifikasi webhook dari Xendit.',
-                            style: TextStyle(fontSize: 11, color: BK.ink3)),
+                            style: BKText.smallN),
                       ),
                     ],
                     const SizedBox(height: 20),
@@ -368,7 +368,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
         Row(children: [
           Container(
             width: 44, height: 44,
-            decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.rSm)),
             child: Icon(icon, color: color),
           ),
           const SizedBox(width: 12),
@@ -379,7 +379,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                   child: Text(_gw.stateLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink)),
+                      style: BKText.t145),
                 ),
                 if (_gw.hasCredentials) ...[
                   const SizedBox(width: 8),
@@ -393,7 +393,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                     : _gw.isActive
                         ? 'Provider aktif — dipakai untuk pembayaran online.'
                         : 'Tersimpan, tapi bukan provider aktif. Jadikan aktif untuk memakainya.',
-                style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3),
+                style: BKText.hintN.copyWith(height: 1.3),
               ),
             ]),
           ),
@@ -414,7 +414,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
             _detailRow('Client key', _gw.clientKey.isNotEmpty ? _gw.clientKey : 'Belum diisi', ok: _gw.clientKey.isNotEmpty),
           if (_gw.lastError.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(_gw.lastError, style: const TextStyle(fontSize: 11, color: BK.crit)),
+            Text(_gw.lastError, style: BKText.smallN.copyWith(color: BK.crit)),
           ],
         ],
       ]),
@@ -429,14 +429,14 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
           const SizedBox(width: 8),
           SizedBox(
             width: 108,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+            child: Text(label, style: BKText.captionN),
           ),
           Expanded(
             child: Text(value,
                 textAlign: TextAlign.right,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+                style: BKText.bodySm),
           ),
         ]),
       );
@@ -444,8 +444,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
   Widget _section(String label) => Padding(
         padding: const EdgeInsets.only(bottom: 9, left: 2),
         child: Text(label,
-            style: const TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 
   /// Segmented dgn indikator yang MENGGESER (bukan crossfade warna) — mulus
@@ -462,7 +461,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
     return Container(
       padding: const EdgeInsets.all(4),
       height: 44,
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
       child: Stack(children: [
         AnimatedAlign(
           alignment: Alignment(indicatorX, 0),
@@ -474,7 +473,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
             child: Container(
               decoration: BoxDecoration(
                 color: BK.card,
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(BK.r8),
                 boxShadow: [
                   BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 5, offset: const Offset(0, 1)),
                 ],
@@ -492,10 +491,7 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
                 child: Center(
                   child: AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 200),
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: sel ? BK.ink : BK.ink3),
+                    style: BKText.bodyMd.copyWith(color: sel ? BK.ink : BK.ink3),
                     child: Text(e.value),
                   ),
                 ),
@@ -510,25 +506,25 @@ class _PaymentGatewaySettingsScreenState extends State<PaymentGatewaySettingsScr
   Widget _field(String label, TextEditingController controller,
       {String? hint, bool obscure = false}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 5),
       TextField(
         controller: controller,
         obscureText: obscure,
-        style: const TextStyle(fontSize: 13.5, color: BK.ink),
+        style: BKText.bodyN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(color: BK.ink3, fontSize: 12.5),
+          hintStyle: BKText.bodySmN,
           isDense: true,
           filled: true,
           fillColor: BK.card2,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
         ),
       ),
     ]);

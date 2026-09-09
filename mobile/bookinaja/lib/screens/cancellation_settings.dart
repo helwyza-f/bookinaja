@@ -28,7 +28,7 @@ class _View extends StatelessWidget {
     final c = context.watch<CancellationSettingsController>();
     return Scaffold(
       backgroundColor: BK.bg,
-      appBar: AppBar(backgroundColor: BK.bg, elevation: 0, title: const Text('Kebijakan Pembatalan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink))),
+      appBar: AppBar(backgroundColor: BK.bg, elevation: 0, title: const Text('Kebijakan Pembatalan', style: BKText.title)),
       body: c.state.when(
         loading: () => const LoadingList(),
         error: (e) => StateView(
@@ -73,18 +73,18 @@ class _View extends StatelessWidget {
         ])),
         const SizedBox(height: 11),
 
-        const Text('BATAS WAKTU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+        Text('BATAS WAKTU', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
         const SizedBox(height: 8),
         BKCard(child: Row(children: [
-          const Expanded(child: Text('Tak bisa cancel jika kurang dari …', style: TextStyle(fontSize: 13.5, color: BK.ink))),
+          Expanded(child: Text('Tak bisa cancel jika kurang dari …', style: BKText.bodyN.copyWith(color: BK.ink))),
           _stepBtn(Icons.remove, () => c.edit(p.copyWith(cutoffHours: (p.cutoffHours - 1).clamp(0, 168)))),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('${p.cutoffHours} jam', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('${p.cutoffHours} jam', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800))),
           _stepBtn(Icons.add, () => c.edit(p.copyWith(cutoffHours: (p.cutoffHours + 1).clamp(0, 168)))),
         ])),
-        Padding(padding: const EdgeInsets.only(top: 6, left: 4), child: Text(p.cutoffHours == 0 ? 'Bisa dibatalkan kapan saja.' : 'Contoh: 24 = tak bisa cancel < 24 jam sebelum mulai.', style: const TextStyle(fontSize: 11.5, color: BK.ink3))),
+        Padding(padding: const EdgeInsets.only(top: 6, left: 4), child: Text(p.cutoffHours == 0 ? 'Bisa dibatalkan kapan saja.' : 'Contoh: 24 = tak bisa cancel < 24 jam sebelum mulai.', style: BKText.hintN)),
         const SizedBox(height: 16),
 
-        const Text('REFUND DP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+        Text('REFUND DP', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
         const SizedBox(height: 8),
         Row(children: [
           _refundOpt('DP hangus', 'forfeit', p.refundMode == 'forfeit', () => c.edit(p.copyWith(refundMode: 'forfeit'))),
@@ -99,11 +99,11 @@ class _View extends StatelessWidget {
 
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
-          child: const Row(children: [
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+          child: Row(children: [
             Icon(Icons.info_outline, size: 18, color: BK.ink3),
             SizedBox(width: 9),
-            Expanded(child: Text('Hanya booking pending/terkonfirmasi yang bisa dibatalkan. Sesi yang sudah berjalan harus diakhiri.', style: TextStyle(fontSize: 12, color: BK.ink2))),
+            Expanded(child: Text('Hanya booking pending/terkonfirmasi yang bisa dibatalkan. Sesi yang sudah berjalan harus diakhiri.', style: BKText.captionN.copyWith(color: BK.ink2))),
           ]),
         ),
       ],
@@ -112,9 +112,9 @@ class _View extends StatelessWidget {
 
   Widget _switchRow(String title, String sub, bool value, ValueChanged<bool> onChanged) => Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+          Text(title, style: BKText.bodyStrong),
           const SizedBox(height: 2),
-          Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+          Text(sub, style: BKText.hintN),
         ])),
         const SizedBox(width: 10),
         Switch(value: value, activeThumbColor: BK.accent, onChanged: onChanged),
@@ -125,18 +125,18 @@ class _View extends StatelessWidget {
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-            decoration: BoxDecoration(color: on ? BK.accentSoft : BK.card, borderRadius: BorderRadius.circular(13), border: Border.all(color: on ? BK.accent : BK.line)),
+            decoration: BoxDecoration(color: on ? BK.accentSoft : BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: on ? BK.accent : BK.line)),
             child: Row(children: [
               Icon(on ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 18, color: on ? BK.accent : BK.ink3),
               const SizedBox(width: 8),
-              Expanded(child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2))),
+              Expanded(child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2))),
             ]),
           ),
         ),
       );
 
   Widget _stepBtn(IconData i, VoidCallback onTap) => InkWell(
-        onTap: onTap, borderRadius: BorderRadius.circular(10),
-        child: Container(width: 38, height: 38, decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10), border: Border.all(color: BK.line)), child: Icon(i, size: 18, color: BK.ink)),
+        onTap: onTap, borderRadius: BorderRadius.circular(BK.r10),
+        child: Container(width: 38, height: 38, decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10), border: Border.all(color: BK.line)), child: Icon(i, size: 18, color: BK.ink)),
       );
 }

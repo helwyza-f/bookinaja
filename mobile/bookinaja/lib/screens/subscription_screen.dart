@@ -61,7 +61,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Langganan',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: RefreshIndicator(
         color: BK.accent,
@@ -75,8 +75,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             if (!auth.isOwner)
               const _StaffNote()
             else ...[
-              const Text('Pilih paket',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+              Text('Pilih paket',
+                  style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
               const SizedBox(height: 10),
               IntervalToggle(value: _interval, onChanged: (v) => setState(() => _interval = v)),
               const SizedBox(height: 12),
@@ -97,12 +97,12 @@ class _StaffNote extends StatelessWidget {
     return BKCard(
       color: BK.accentSoft,
       border: BK.accentSoft,
-      child: Row(children: const [
+      child: Row(children: [
         Icon(Icons.info_outline, color: BK.accent, size: 20),
         SizedBox(width: 10),
         Expanded(
           child: Text('Hanya owner workspace yang bisa mengubah langganan. Minta owner untuk mengaktifkan atau upgrade paket.',
-              style: TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.35)),
+              style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.35)),
         ),
       ]),
     );
@@ -145,20 +145,20 @@ class SubscriptionStatusCard extends StatelessWidget {
     return BKCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(
+          Expanded(
             child: Text('PAKET AKTIF',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+                style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           ),
           if (loading) const BKSkeleton(width: 70, height: 20, radius: 20) else pill,
         ]),
         const SizedBox(height: 8),
-        Text(v.headline, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
+        Text(v.headline, style: BKText.t20),
         if (v.countdown != null) ...[
           const SizedBox(height: 3),
-          Text(v.countdown!, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+          Text(v.countdown!, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
         ],
         const SizedBox(height: 5),
-        Text(v.meaning, style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
+        Text(v.meaning, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
       ]),
     );
   }

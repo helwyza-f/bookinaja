@@ -42,10 +42,10 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
   }
 
   static const _tiers = <_TierInfo>[
-    _TierInfo('NEW', 'Baru', 'Pelanggan baru bergabung.', Color(0xFF8A93A8)),
+    _TierInfo('NEW', 'Baru', 'Pelanggan baru bergabung.', BK.ink3),
     _TierInfo('REGULAR', 'Reguler', 'Sudah beberapa kali bertransaksi.', BK.accent),
-    _TierInfo('GOLD', 'Gold', 'Pelanggan setia dengan transaksi rutin.', Color(0xFFB8860B)),
-    _TierInfo('VIP', 'VIP', 'Pelanggan prioritas dengan nilai tertinggi.', Color(0xFF7C3AED)),
+    _TierInfo('GOLD', 'Gold', 'Pelanggan setia dengan transaksi rutin.', BK.gold),
+    _TierInfo('VIP', 'VIP', 'Pelanggan prioritas dengan nilai tertinggi.', Color(0xFF7C3AED)), // design-ok: aksen varian one-off
   ];
 
   @override
@@ -88,33 +88,33 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
                     const Icon(Icons.workspace_premium, color: Colors.white, size: 20),
                     const SizedBox(width: 8),
                     Text('Tier ${active.label}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                   ],
                 ),
                 const SizedBox(height: 18),
                 Text('$points',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 40, height: 1)),
                 const SizedBox(height: 2),
-                const Text('poin loyalitas', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                Text('poin loyalitas', style: BKText.bodyMdN.copyWith(color: Colors.white70)),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          const Text('Cara mengumpulkan poin',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text('Cara mengumpulkan poin',
+              style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Setiap transaksi yang selesai di tenant Bookinaja menambah poin dan '
             'membantu kamu naik tier. Poin bisa dimanfaatkan untuk benefit yang '
             'ditawarkan tenant terkait.',
-            style: TextStyle(fontSize: 13, height: 1.55, color: BK.ink2),
+            style: BKText.bodyMdN.copyWith(height: 1.55),
           ),
           const SizedBox(height: 22),
-          const Text('Tingkatan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text('Tingkatan', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           for (final t in _tiers) _tierRow(t, isActive: t.code == tierCode),
           const SizedBox(height: 22),
-          const Text('Riwayat poin', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text('Riwayat poin', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           if (_loadingHistory)
             const BKInlineListSkeleton()
@@ -126,10 +126,10 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
               child: Column(children: [
                 Mascot(pose: MascotPose.empty, size: 72, tint: BK.accent),
                 const SizedBox(height: 10),
-                const Text('Belum ada aktivitas poin', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text('Belum ada aktivitas poin', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 const Text('Poin bertambah tiap kamu selesai booking atau pesan.',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: BK.ink3)),
+                    textAlign: TextAlign.center, style: BKText.captionN),
               ]),
             )
           else
@@ -153,16 +153,16 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
               children: [
                 Text(e.description.isNotEmpty ? e.description : (e.tenantName.isNotEmpty ? e.tenantName : 'Aktivitas poin'),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                    style: BKText.bodyMd),
                 const SizedBox(height: 2),
                 Text('${e.tenantName.isNotEmpty ? '${e.tenantName} · ' : ''}${e.createdAt.day}/${e.createdAt.month}/${e.createdAt.year}',
-                    style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                    style: BKText.hintN),
               ],
             ),
           ),
           const SizedBox(width: 8),
           Text('${positive ? '+' : ''}${e.points}',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: positive ? BK.live : BK.crit)),
+              style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: positive ? BK.live : BK.crit)),
         ],
       ),
     );
@@ -181,7 +181,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: t.color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: t.color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(BK.rSm)),
               child: Icon(Icons.star_rounded, color: t.color, size: 22),
             ),
             const SizedBox(width: 12),
@@ -191,7 +191,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
                 children: [
                   Row(
                     children: [
-                      Text(t.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+                      Text(t.label, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
                       if (isActive) ...[
                         const SizedBox(width: 8),
                         Container(
@@ -204,7 +204,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(t.desc, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                  Text(t.desc, style: BKText.captionN),
                 ],
               ),
             ),

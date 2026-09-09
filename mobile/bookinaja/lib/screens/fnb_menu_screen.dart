@@ -43,7 +43,7 @@ class _View extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Menu F&B',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       floatingActionButton: (c.state.hasData && canCreate)
           ? FloatingActionButton.extended(
@@ -110,15 +110,10 @@ class _View extends StatelessWidget {
                             padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
                             child: Row(children: [
                               Text(entry.key.toUpperCase(),
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 1,
-                                      color: BK.ink3)),
+                                  style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
                               const SizedBox(width: 8),
                               Text('${entry.value.length}',
-                                  style: const TextStyle(
-                                      fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
+                                  style: BKText.small.copyWith(color: BK.ink3)),
                             ]),
                           ),
                           BKCard(
@@ -157,25 +152,25 @@ class _View extends StatelessWidget {
           const SizedBox(height: 12),
           TextField(
             onChanged: c.search,
-            style: const TextStyle(fontSize: 14, color: BK.ink),
+            style: BKText.bodyLgN.copyWith(color: BK.ink),
             decoration: InputDecoration(
               hintText: 'Cari menu…',
-              hintStyle: const TextStyle(color: BK.ink3, fontSize: 14),
+              hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
               prefixIcon: const Icon(Icons.search, color: BK.ink3, size: 20),
               isDense: true,
               filled: true,
               fillColor: BK.card,
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 borderSide: const BorderSide(color: BK.line),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 borderSide: const BorderSide(color: BK.line),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 borderSide: const BorderSide(color: BK.accent),
               ),
             ),
@@ -190,15 +185,14 @@ class _View extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: warn ? BK.pendSoft : BK.card,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BK.rSm),
         border: Border.all(color: warn ? BK.pend.withValues(alpha: .35) : BK.line),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(value,
-            style: TextStyle(
-                fontSize: 15, fontWeight: FontWeight.w800, color: warn ? BK.pend : BK.ink)),
+            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: warn ? BK.pend : BK.ink)),
         const SizedBox(width: 5),
-        Text(label, style: TextStyle(fontSize: 12, color: warn ? BK.pend : BK.ink3)),
+        Text(label, style: BKText.captionN.copyWith(color: warn ? BK.pend : BK.ink3)),
       ]),
     );
   }
@@ -258,16 +252,10 @@ class _ItemRow extends StatelessWidget {
               Text(item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: ready ? BK.ink : BK.ink3,
-                    decoration: ready ? null : TextDecoration.lineThrough,
-                    decorationColor: BK.ink3,
-                  )),
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: ready ? BK.ink : BK.ink3, decoration: ready ? null : TextDecoration.lineThrough, decorationColor: BK.ink3)),
               const SizedBox(height: 2),
               Text('Rp ${rupiah(item.price)}',
-                  style: const TextStyle(fontSize: 12.5, color: BK.ink2, fontWeight: FontWeight.w600)),
+                  style: BKText.bodySm),
             ]),
           ),
           const SizedBox(width: 8),
@@ -278,10 +266,7 @@ class _ItemRow extends StatelessWidget {
               onChanged: (_) => onToggle(),
             ),
             Text(ready ? 'Ready' : 'Habis',
-                style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: ready ? BK.live : BK.pend)),
+                style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: ready ? BK.live : BK.pend)),
           ]),
         ]),
       ),
@@ -294,12 +279,12 @@ class _ItemRow extends StatelessWidget {
       return Container(
         width: 44,
         height: 44,
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
         child: const Icon(Icons.ramen_dining_outlined, color: BK.ink3, size: 20),
       );
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(BK.rSm),
       child: Image.network(cdnImage(url, width: 44), width: 44, height: 44, fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
                 width: 44,
@@ -412,9 +397,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Hapus item?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Hapus item?', style: BKText.title),
         content: Text('“${widget.existing!.name}” akan dihapus permanen dari menu.',
-            style: const TextStyle(fontSize: 13.5, color: BK.ink2)),
+            style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
           FilledButton(
@@ -449,23 +434,23 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         child: Container(
           decoration: const BoxDecoration(
             color: BK.bg,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22)),
           ),
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               // ── Header tetap ──
               const SizedBox(height: 10),
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2))),
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2))),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 12, 8, 8),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(_isEdit ? 'Edit item' : 'Tambah item',
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                          style: BKText.t17),
                       const SizedBox(height: 1),
-                      const Text('Menu F&B', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                      const Text('Menu F&B', style: BKText.hintN),
                     ]),
                   ),
                   IconButton(
@@ -486,18 +471,18 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                       const SizedBox(width: 14),
                       if (_imageUrl == null && _localPreview == null && !_uploading)
                         Expanded(
-                          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text('Tambah foto menu',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.accent)),
+                                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                             SizedBox(height: 3),
                             Text('Menu berfoto lebih menonjol di katalog kasir',
-                                style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+                                style: BKText.hintN.copyWith(height: 1.3)),
                           ]),
                         )
                       else
-                        const Expanded(
+                        Expanded(
                           child: Text('Ketuk foto untuk ganti atau hapus',
-                              style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+                              style: BKText.hintN.copyWith(height: 1.3)),
                         ),
                     ]),
                     const SizedBox(height: 14),
@@ -569,17 +554,17 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       inner = const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: BK.accent)));
     } else if (hasImage) {
       inner = ClipRRect(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(BK.r16),
         child: preview != null
             ? Image.file(File(preview), fit: BoxFit.cover, width: size, height: size)
             : Image.network(cdnImage(_imageUrl, width: 88), fit: BoxFit.cover, width: size, height: size,
                 errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: BK.ink3)),
       );
     } else {
-      inner = Column(mainAxisAlignment: MainAxisAlignment.center, children: const [
+      inner = Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(Icons.add_a_photo_outlined, color: BK.accent, size: 24),
         SizedBox(height: 4),
-        Text('Foto', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.accent)),
+        Text('Foto', style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
       ]);
     }
 
@@ -591,7 +576,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           height: size,
           decoration: BoxDecoration(
             color: hasImage ? BK.card : BK.accentSoft,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(BK.r16),
             border: Border.all(color: BK.accent.withValues(alpha: hasImage ? .35 : .45), width: 1.4),
           ),
           child: inner,
@@ -647,7 +632,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
 
   Widget _categorySelector() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Kategori', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text('Kategori', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 7),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final cat in _categoryOptions) _categoryChip(cat),
@@ -664,14 +649,14 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: BK.accentSoft,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: BK.accent.withValues(alpha: .4)),
         ),
-        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.add_rounded, size: 15, color: BK.accent),
           SizedBox(width: 4),
           Text('Baru',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: .3, color: BK.accent)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent, letterSpacing: .3)),
         ]),
       ),
     );
@@ -683,28 +668,28 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Kategori baru', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Kategori baru', style: BKText.title),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          style: const TextStyle(fontSize: 14, color: BK.ink),
+          style: BKText.bodyLgN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: 'mis. Barista Signature',
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13.5),
+            hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
             filled: true,
             fillColor: BK.bg,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.line),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.line),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.accent),
             ),
           ),
@@ -738,7 +723,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
         decoration: BoxDecoration(
           color: on ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent : BK.line),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -747,12 +732,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             const SizedBox(width: 5),
           ],
           Text(cat,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .3,
-                color: on ? Colors.white : BK.ink2,
-              )),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2, letterSpacing: .3)),
         ]),
       ),
     );
@@ -763,7 +743,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(BK.rSm),
         border: Border.all(color: BK.line),
       ),
       child: Row(children: [
@@ -772,7 +752,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         const SizedBox(width: 10),
         Expanded(
           child: Text(_available ? 'Ready — tersedia dijual' : 'Habis — disembunyikan dari kasir',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: BK.ink)),
+              style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
         ),
         Switch(
           value: _available,
@@ -788,31 +768,31 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
         const SizedBox(height: 5),
         TextField(
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboard,
           onChanged: onChanged,
-          style: const TextStyle(fontSize: 13.5, color: BK.ink),
+          style: BKText.bodyN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13),
+            hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
             isDense: true,
             filled: true,
             fillColor: BK.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.line),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.line),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.accent),
             ),
           ),

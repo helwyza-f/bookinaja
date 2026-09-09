@@ -18,13 +18,13 @@ class FeedbackSettingsScreen extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Umpan balik & suara',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          const Text('Atur getar & suara saat kamu memakai aplikasi. Preferensi ini tersimpan di perangkat ini saja.',
-              style: TextStyle(fontSize: 13, color: BK.ink2, height: 1.4)),
+          Text('Atur getar & suara saat kamu memakai aplikasi. Preferensi ini tersimpan di perangkat ini saja.',
+              style: BKText.bodyMdN.copyWith(height: 1.4)),
           const SizedBox(height: 16),
           ValueListenableBuilder<bool>(
             valueListenable: fx.haptics,
@@ -75,15 +75,15 @@ class FeedbackSettingsScreen extends StatelessWidget {
       child: Row(children: [
         Container(
           width: 40, height: 40,
-          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
           child: Icon(icon, color: BK.accent, size: 20),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+            Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+            Text(subtitle, style: BKText.hintN.copyWith(height: 1.3)),
           ]),
         ),
         Switch.adaptive(value: value, activeThumbColor: BK.accent, onChanged: onChanged),

@@ -186,7 +186,7 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Mode Aplikasi',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const BKSettingsSkeleton()
@@ -204,8 +204,8 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                   children: [
-                    const Text('Pilih bagaimana aplikasi bekerja. Kamu bisa nyalakan booking, kasir, atau keduanya.',
-                        style: TextStyle(fontSize: 13, color: BK.ink2, height: 1.4)),
+                    Text('Pilih bagaimana aplikasi bekerja. Kamu bisa nyalakan booking, kasir, atau keduanya.',
+                        style: BKText.bodyMdN.copyWith(height: 1.4)),
                     const SizedBox(height: 16),
                     for (final o in _options) ...[
                       _optionCard(o),
@@ -244,16 +244,16 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                  color: on ? BK.accent : BK.card2, borderRadius: BorderRadius.circular(11)),
+                  color: on ? BK.accent : BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
               child: Icon(o.icon, size: 20, color: on ? Colors.white : BK.ink3),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(o.label,
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
+                    style: BKText.t145.copyWith(color: on ? BK.accent : BK.ink)),
                 const SizedBox(height: 2),
-                Text(o.desc, style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.35)),
+                Text(o.desc, style: BKText.captionN.copyWith(height: 1.35)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -291,15 +291,15 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(10)),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Icon(Icons.info_outline_rounded, size: 16, color: BK.pend),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Semua kasir dimatikan — mode ini praktis jadi reservasi saja. '
                       'Pilih “Reservasi saja” bila memang tak butuh kasir.',
-                      style: TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35),
+                      style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35),
                     ),
                   ),
                 ]),
@@ -314,7 +314,7 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
   Widget _groupLabel(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 2, left: 2),
         child: Text(text,
-            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .8, color: BK.ink3)),
+            style: BKText.micro.copyWith(letterSpacing: .8)),
       );
 
   Widget _toggleRow({
@@ -326,15 +326,15 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
     // Seluruh baris bisa diketuk untuk toggle (bukan cuma switch mungil).
     return InkWell(
       onTap: () => onChanged(!value),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(BK.r8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+              Text(title, style: BKText.bodyMd),
               const SizedBox(height: 1),
-              Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+              Text(subtitle, style: BKText.smallN.copyWith(height: 1.3)),
             ]),
           ),
           const SizedBox(width: 8),

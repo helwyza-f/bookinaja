@@ -34,7 +34,7 @@ class _View extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Akun Owner', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Akun Owner', style: BKText.title),
       ),
       body: c.state.when(
         loading: () => const LoadingList(),
@@ -69,17 +69,17 @@ class _View extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: BK.accent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(BK.r14),
               border: Border.all(color: BK.accent.withValues(alpha: 0.25)),
             ),
             child: Row(children: [
               const Icon(Icons.info_outline_rounded, size: 20, color: BK.accent),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Kamu masuk pakai Google & belum punya password. Buat password '
                   'agar tetap bisa masuk lewat email walau tanpa akses Google.',
-                  style: TextStyle(fontSize: 12.5, height: 1.4, color: BK.ink2),
+                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
                 ),
               ),
             ]),
@@ -113,7 +113,7 @@ class _View extends StatelessWidget {
   }
 
   Widget _label(String t) => Text(t,
-      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3));
+      style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1));
 }
 
 class _ProfileHeader extends StatelessWidget {
@@ -130,8 +130,8 @@ class _ProfileHeader extends StatelessWidget {
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [BK.accent, Color(0xFF7AA2FF)]),
-            borderRadius: BorderRadius.circular(16),
+            gradient: const LinearGradient(colors: [BK.accent, BK.accentGradTop]),
+            borderRadius: BorderRadius.circular(BK.r16),
           ),
           child: Center(child: Text(initial, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 24))),
         ),
@@ -140,10 +140,10 @@ class _ProfileHeader extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(account.name.isEmpty ? 'Owner' : account.name,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.t17),
             const SizedBox(height: 3),
             Text(account.email, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+                style: BKText.bodySmN),
             const SizedBox(height: 7),
             account.emailVerified
                 ? Pill.live('Email terverifikasi')
@@ -165,16 +165,16 @@ class _GoogleRow extends StatelessWidget {
       child: Row(children: [
         Container(
           width: 40, height: 40,
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11)),
-          child: const Icon(Icons.g_mobiledata, color: Color(0xFF4285F4), size: 30),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+          child: const Icon(Icons.g_mobiledata, color: Color(0xFF4285F4), size: 30), // design-ok: aksen varian one-off
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Google', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+            const Text('Google', style: BKText.bodyStrong),
             Text(
               account.googleLinked ? 'Terhubung' : 'Belum terhubung · atur lewat web',
-              style: const TextStyle(fontSize: 11.5, color: BK.ink3),
+              style: BKText.hintN,
             ),
           ]),
         ),
@@ -201,14 +201,14 @@ class _DangerZone extends StatelessWidget {
         borderRadius: BorderRadius.circular(BK.radius),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [
+        Row(children: [
           Icon(Icons.warning_amber_rounded, size: 18, color: BK.crit),
           SizedBox(width: 8),
-          Text('Zona berbahaya', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.crit)),
+          Text('Zona berbahaya', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
         ]),
         const SizedBox(height: 6),
-        const Text('Menghapus akun menghilangkan seluruh workspace, booking, dan transaksi — permanen.',
-            style: TextStyle(fontSize: 12, color: BK.ink2, height: 1.4)),
+        Text('Menghapus akun menghilangkan seluruh workspace, booking, dan transaksi — permanen.',
+            style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
@@ -297,7 +297,7 @@ class _ChangePasswordScreenState extends State<_ChangePasswordScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: Text(widget.hasPassword ? 'Ubah password' : 'Buat password',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -317,11 +317,11 @@ class _ChangePasswordScreenState extends State<_ChangePasswordScreen> {
               activeColor: BK.accent,
               visualDensity: VisualDensity.compact,
             ),
-            const Text('Tampilkan password', style: TextStyle(fontSize: 12.5, color: BK.ink2)),
+            Text('Tampilkan password', style: BKText.bodySmN.copyWith(color: BK.ink2)),
           ]),
           if (_err != null) ...[
             const SizedBox(height: 4),
-            Text(_err!, style: const TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600)),
+            Text(_err!, style: BKText.bodySm.copyWith(color: BK.crit)),
           ],
           const SizedBox(height: 20),
           SizedBox(
@@ -330,7 +330,7 @@ class _ChangePasswordScreenState extends State<_ChangePasswordScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: BK.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: _saving ? null : _submit,
               child: _saving
@@ -345,7 +345,7 @@ class _ChangePasswordScreenState extends State<_ChangePasswordScreen> {
 
   Widget _field(String label, TextEditingController ctrl, {String? hint}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       TextField(
         controller: ctrl,
@@ -358,8 +358,8 @@ class _ChangePasswordScreenState extends State<_ChangePasswordScreen> {
           filled: true,
           fillColor: BK.card,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent, width: 1.5)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.5)),
         ),
       ),
     ]);
@@ -432,7 +432,7 @@ class _DeleteAccountScreenState extends State<_DeleteAccountScreen> {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Hapus akun', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.crit)),
+        title: Text('Hapus akun', style: BKText.title.copyWith(color: BK.crit)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -444,17 +444,17 @@ class _DeleteAccountScreenState extends State<_DeleteAccountScreen> {
               borderRadius: BorderRadius.circular(BK.radius),
               border: Border.all(color: BK.crit.withValues(alpha: 0.4)),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-              Text('Ini permanen', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.crit)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Ini permanen', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
               SizedBox(height: 6),
               Text('Seluruh workspace, booking, transaksi, dan pengaturan akan dihapus dan tidak bisa dipulihkan. Pastikan semua staff sudah dihapus terlebih dahulu.',
-                  style: TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.45)),
+                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.45)),
             ]),
           ),
           const SizedBox(height: 20),
           RichText(
             text: TextSpan(
-              style: const TextStyle(fontSize: 12.5, color: BK.ink2),
+              style: BKText.bodySmN.copyWith(color: BK.ink2),
               children: [
                 const TextSpan(text: 'Ketik slug workspace '),
                 TextSpan(text: slug.isEmpty ? '(tidak diketahui)' : slug, style: const TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
@@ -470,7 +470,7 @@ class _DeleteAccountScreenState extends State<_DeleteAccountScreen> {
           ),
           if (widget.hasPassword) ...[
             const SizedBox(height: 14),
-            const Text('Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+            Text('Password', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             TextField(
               controller: _password,
@@ -481,7 +481,7 @@ class _DeleteAccountScreenState extends State<_DeleteAccountScreen> {
           ],
           if (_err != null) ...[
             const SizedBox(height: 10),
-            Text(_err!, style: const TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600)),
+            Text(_err!, style: BKText.bodySm.copyWith(color: BK.crit)),
           ],
           const SizedBox(height: 20),
           SizedBox(
@@ -490,7 +490,7 @@ class _DeleteAccountScreenState extends State<_DeleteAccountScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: canDelete ? BK.crit : BK.ink3,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: _deleting || !canDelete ? null : () => _submit(slug),
               child: _deleting
@@ -508,8 +508,8 @@ class _DeleteAccountScreenState extends State<_DeleteAccountScreen> {
         filled: true,
         fillColor: BK.card,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.crit, width: 1.5)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.crit, width: 1.5)),
       );
 }
 
@@ -533,14 +533,14 @@ class _NavTile extends StatelessWidget {
         child: Row(children: [
           Container(
             width: 40, height: 40,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
             child: Icon(icon, color: BK.accent, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.ink)),
-              Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+              Text(subtitle, style: BKText.hintN),
             ]),
           ),
           const Icon(Icons.chevron_right, color: BK.ink3),

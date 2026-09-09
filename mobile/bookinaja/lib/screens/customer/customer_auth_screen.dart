@@ -143,9 +143,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text(
+          Text(
             'Belum punya akun?',
-            style: TextStyle(color: BK.ink3, fontSize: 13),
+            style: BKText.bodyMdN.copyWith(color: BK.ink3),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).push(
@@ -215,10 +215,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     ),
     if (_otpSent) ...[
       const SizedBox(height: 18),
-      const Text(
+      Text(
         'Masukkan 6 digit kode dari WhatsApp',
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
+        style: BKText.bodySm.copyWith(color: BK.ink3),
       ),
       const SizedBox(height: 12),
       BkOtpField(
@@ -233,10 +233,10 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       ),
       if (_otpError) ...[
         const SizedBox(height: 10),
-        const Text(
+        Text(
           'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+          style: BKText.bodySm.copyWith(color: BK.crit),
         ),
       ],
       Align(
@@ -257,7 +257,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                 },
           child: Text(
             _resendingOtp ? 'Mengirim ulang...' : 'Kirim ulang kode',
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
       ),
@@ -273,7 +273,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
         onPressed: () => setState(() => _otpSent = false),
         child: const Text(
           'Ganti nomor',
-          style: TextStyle(fontSize: 12.5, color: BK.ink3),
+          style: BKText.bodySmN,
         ),
       ),
   ];
@@ -305,9 +305,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
             builder: (_) => const CustomerForgotPasswordScreen(),
           ),
         ),
-        child: const Text(
+        child: Text(
           'Lupa password?',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
     ),
@@ -451,10 +451,10 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
             onPressed: _register,
           ),
         ] else ...[
-          const Text(
+          Text(
             'Masukkan 6 digit kode dari WhatsApp',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
+            style: BKText.bodySm.copyWith(color: BK.ink3),
           ),
           const SizedBox(height: 12),
           BkOtpField(
@@ -469,10 +469,10 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
           ),
           if (_otpError) ...[
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+              style: BKText.bodySm.copyWith(color: BK.crit),
             ),
           ],
           const SizedBox(height: 16),
@@ -501,9 +501,9 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
                       if (mounted) setState(() => _busy = false);
                     }
                   },
-            child: const Text(
+            child: Text(
               'Kirim ulang kode',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -626,10 +626,10 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
           const SizedBox(height: 16),
           BkAuthButton(label: 'Kirim OTP', loading: _busy, onPressed: _claim),
         ] else ...[
-          const Text(
+          Text(
             'Masukkan 6 digit kode dari WhatsApp',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
+            style: BKText.bodySm.copyWith(color: BK.ink3),
           ),
           const SizedBox(height: 12),
           BkOtpField(
@@ -644,10 +644,10 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
           ),
           if (_otpError) ...[
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+              style: BKText.bodySm.copyWith(color: BK.crit),
             ),
           ],
           const SizedBox(height: 16),
@@ -772,10 +772,10 @@ class _CustomerForgotPasswordScreenState
             onPressed: _request,
           ),
         ] else ...[
-          const Text(
+          Text(
             'Masukkan 6 digit kode dari WhatsApp',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
+            style: BKText.bodySm.copyWith(color: BK.ink3),
           ),
           const SizedBox(height: 12),
           BkOtpField(
@@ -790,10 +790,10 @@ class _CustomerForgotPasswordScreenState
           ),
           if (_otpError) ...[
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Kode salah atau kedaluwarsa. Coba lagi atau kirim ulang.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: BK.crit, fontWeight: FontWeight.w600),
+              style: BKText.bodySm.copyWith(color: BK.crit),
             ),
           ],
           const SizedBox(height: 12),
@@ -823,9 +823,9 @@ class _CustomerForgotPasswordScreenState
                       if (mounted) setState(() => _busy = false);
                     }
                   },
-            child: const Text(
+            child: Text(
               'Kirim ulang kode',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
         ],

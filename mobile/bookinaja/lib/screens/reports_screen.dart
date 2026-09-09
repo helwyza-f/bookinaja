@@ -130,7 +130,7 @@ class _HubState extends State<_Hub> {
       context: context,
       backgroundColor: BK.card,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -142,13 +142,13 @@ class _HubState extends State<_Hub> {
               Container(
                 width: 40, height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
               ),
               Text('Export $sectionLabel',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+                  style: BKText.title),
               const SizedBox(height: 2),
-              const Text('Pilih format berkas',
-                  style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w500)),
+              Text('Pilih format berkas',
+                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w500, color: BK.ink3)),
               const SizedBox(height: 14),
               _fmtTile(ctx, _Fmt.pdf, Icons.picture_as_pdf_rounded, BK.crit, 'PDF', 'Rapi & siap cetak/bagikan'),
               const SizedBox(height: 10),
@@ -176,7 +176,7 @@ class _HubState extends State<_Hub> {
             Container(
               width: 42, height: 42,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)),
+              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(BK.rSm)),
               child: Icon(icon, color: color, size: 22),
             ),
             const SizedBox(width: 12),
@@ -184,9 +184,9 @@ class _HubState extends State<_Hub> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+                  Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  Text(subtitle, style: BKText.hintN),
                 ],
               ),
             ),
@@ -370,8 +370,8 @@ class _HubState extends State<_Hub> {
         backgroundColor: BK.bg,
         elevation: 0,
         titleSpacing: 16,
-        title: const Text('Laporan',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+        title: Text('Laporan',
+            style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
         actions: [
           if (auth.hasPosActivity)
             IconButton(
@@ -448,16 +448,12 @@ class _HubState extends State<_Hub> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: active ? BK.accent : BK.card,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(BK.r10),
                 border: Border.all(color: active ? BK.accent : BK.line),
               ),
               child: Text(
                 s.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: active ? Colors.white : BK.ink2,
-                ),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2),
               ),
             ),
           );
@@ -561,7 +557,7 @@ class _PeriodBar extends StatelessWidget {
               Expanded(
                 child: Center(
                   child: Text(range.label,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                      style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 ),
               ),
               _navBtn(Icons.chevron_right_rounded, controller.canGoNext ? controller.goNext : null),
@@ -580,7 +576,7 @@ class _PeriodBar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(BK.r10),
           border: Border.all(color: active ? BK.accent : BK.line),
         ),
         child: Row(
@@ -590,10 +586,7 @@ class _PeriodBar extends StatelessWidget {
               const SizedBox(width: 5),
             ],
             Text(label,
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: active ? Colors.white : BK.ink2)),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2)),
           ],
         ),
       ),
@@ -665,7 +658,7 @@ class _RingkasanHeader extends StatelessWidget {
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600)),
+                  style: BKText.caption.copyWith(fontWeight: FontWeight.w600)),
             ),
           ]),
           const SizedBox(height: 8),
@@ -675,7 +668,7 @@ class _RingkasanHeader extends StatelessWidget {
                 child: Text(value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+                    style: BKText.title),
               ),
               if (delta != null) ...[const SizedBox(width: 6), delta],
             ],
@@ -696,8 +689,8 @@ class _RingkasanHeader extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: positive
-              ? [const Color(0xFF12B76A), const Color(0xFF0E9F5C)]
-              : [const Color(0xFFF04438), const Color(0xFFD92D20)],
+              ? [BK.live, const Color(0xFF0E9F5C)] // design-ok: aksen varian one-off
+              : [BK.crit, const Color(0xFFD92D20)], // design-ok: aksen varian one-off
         ),
         borderRadius: BorderRadius.circular(BK.radius),
       ),
@@ -708,16 +701,16 @@ class _RingkasanHeader extends StatelessWidget {
             const Icon(Icons.account_balance_wallet_outlined, color: Colors.white70, size: 18),
             const SizedBox(width: 7),
             Text(positive ? 'Laba kotor' : 'Rugi',
-                style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                style: BKText.bodySm.copyWith(color: Colors.white70)),
             const Spacer(),
             if (delta != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                    color: Colors.white24, borderRadius: BorderRadius.circular(20)),
+                    color: Colors.white24, borderRadius: BorderRadius.circular(BK.r20)),
                 child: Text(
                   '${delta >= 0 ? '▲' : '▼'} ${delta.abs().toStringAsFixed(0)}%',
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  style: BKText.small.copyWith(color: Colors.white),
                 ),
               ),
           ]),
@@ -726,7 +719,7 @@ class _RingkasanHeader extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text('Diterima Rp ${rupiah(b.diterima)} − Biaya Rp ${rupiah(b.biaya)}',
-              style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+              style: BKText.hintN.copyWith(color: Colors.white70)),
         ],
       ),
     );
@@ -763,7 +756,7 @@ class _CompareCardState extends State<_CompareCard> {
               const SizedBox(width: 10),
               const Expanded(
                 child: Text('Bandingkan dengan periode lalu',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                    style: BKText.bodyMd),
               ),
               Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: BK.ink3),
             ]),
@@ -791,26 +784,26 @@ class _CompareCardState extends State<_CompareCard> {
       child: Row(children: [
         Expanded(
           flex: 3,
-          child: Text(label, style: const TextStyle(fontSize: 12.5, color: BK.ink2, fontWeight: FontWeight.w600)),
+          child: Text(label, style: BKText.bodySm),
         ),
         Expanded(
           flex: 3,
           child: Text(fmt(cur),
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.ink)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
         ),
         Expanded(
           flex: 3,
           child: Text(fmt(prev),
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 12, color: BK.ink3)),
+              style: BKText.captionN),
         ),
         SizedBox(
           width: 52,
           child: Align(
             alignment: Alignment.centerRight,
             child: pct == null
-                ? const Text('—', style: TextStyle(fontSize: 11, color: BK.ink3))
+                ? const Text('—', style: BKText.smallN)
                 : _DeltaChip(pct: pct, higherIsBetter: higherIsBetter),
           ),
         ),
@@ -831,7 +824,7 @@ class _DeltaChip extends StatelessWidget {
     final color = good ? BK.live : BK.crit;
     return Text(
       '${up ? '▲' : '▼'}${pct.abs().toStringAsFixed(0)}%',
-      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color),
+      style: BKText.micro.copyWith(color: color),
     );
   }
 }
@@ -932,18 +925,15 @@ class _SalesSectionState extends State<_SalesSection> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: active ? BK.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(BK.r6),
             ),
             child: Text(label,
-                style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: active ? Colors.white : BK.ink3)),
+                style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink3)),
           ),
         );
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(9)),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r8)),
       child: Row(children: [
         seg('Qty', !_byRevenue, () => setState(() => _byRevenue = false)),
         seg('Omzet', _byRevenue, () => setState(() => _byRevenue = true)),
@@ -957,21 +947,21 @@ class _SalesSectionState extends State<_SalesSection> {
           SizedBox(
             width: 22,
             child: Text('$rank',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink3)),
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.ink3)),
           ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: BK.ink)),
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600)),
               if (p.category.isNotEmpty && p.category != 'lainnya')
-                Text(p.category, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                Text(p.category, style: BKText.smallN),
             ]),
           ),
           Text(_byRevenue ? 'Rp ${rupiah(p.revenue)}' : '${p.qty}',
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
-          if (!_byRevenue) const Text(' pcs', style: TextStyle(fontSize: 11, color: BK.ink3)),
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+          if (!_byRevenue) const Text(' pcs', style: BKText.smallN),
         ]),
       );
 }
@@ -1000,7 +990,7 @@ class _TrendChart extends StatelessWidget {
                       height: maxV > 0 ? (series[i].revenue / maxV * 96).clamp(2.0, 96.0) : 2,
                       decoration: BoxDecoration(
                         color: BK.accent.withValues(alpha: 0.85),
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.r4)),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -1029,16 +1019,16 @@ Widget _barRow(String label, int value, int total, Color color) {
           child: Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: BK.ink)),
+              style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
         ),
         Text('Rp ${rupiah(value)}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(width: 6),
-        Text('$pct%', style: const TextStyle(fontSize: 11, color: BK.ink3)),
+        Text('$pct%', style: BKText.smallN),
       ]),
       const SizedBox(height: 6),
       ClipRRect(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(BK.r6),
         child: LinearProgressIndicator(
           value: frac,
           minHeight: 7,
@@ -1068,7 +1058,7 @@ class _TxnSection extends StatelessWidget {
             _filterBar(context, c),
             const SizedBox(height: 10),
             Text('Menampilkan ${page.rows.length} dari ${page.total}',
-                style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600)),
+                style: BKText.caption.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             if (page.rows.isEmpty)
               _empty('Belum ada transaksi pada periode ini.')
@@ -1140,7 +1130,7 @@ class _TxnSection extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(BK.r8),
           border: Border.all(color: BK.line),
         ),
         child: Row(children: [
@@ -1148,7 +1138,7 @@ class _TxnSection extends StatelessWidget {
             child: Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink)),
+                style: BKText.bodySm.copyWith(color: BK.ink)),
           ),
           const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
         ]),
@@ -1182,8 +1172,8 @@ class _PiutangSection extends StatelessWidget {
                 border: Border.all(color: BK.pend.withValues(alpha: 0.25)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Total piutang',
-                    style: TextStyle(fontSize: 12.5, color: BK.pend, fontWeight: FontWeight.w700)),
+                Text('Total piutang',
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.pend)),
                 const SizedBox(height: 6),
                 Text('Rp ${rupiah(bundle.piutang)}',
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink)),
@@ -1249,10 +1239,10 @@ class _BiayaSection extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text('Rasio biaya terhadap omzet',
-                    style: const TextStyle(fontSize: 13, color: BK.ink2, fontWeight: FontWeight.w600)),
+                    style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
               ),
               Text('$ratio%',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BK.crit)),
+                  style: BKText.title.copyWith(fontWeight: FontWeight.w900, color: BK.crit)),
             ]),
           ),
           const SizedBox(height: 16),
@@ -1328,9 +1318,9 @@ class _CustomersSection extends StatelessWidget {
             width: 34,
             height: 34,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
             child: Text('$rank',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.accent)),
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -1338,17 +1328,17 @@ class _CustomersSection extends StatelessWidget {
               Text(c.name.isEmpty ? 'Tanpa nama' : c.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                  style: BKText.bodyStrong),
               const SizedBox(height: 2),
               Text('${c.visits} kunjungan${c.phone.isEmpty ? '' : ' · ${c.phone}'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  style: BKText.hintN),
             ]),
           ),
           const SizedBox(width: 8),
           Text('Rp ${rupiah(c.spent)}',
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         ]),
       );
 }
@@ -1376,7 +1366,7 @@ class _KasSection extends StatelessWidget {
               if (d.methods.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 6),
-                  child: Text('Belum ada penerimaan.', style: TextStyle(color: BK.ink3, fontSize: 12.5)),
+                  child: Text('Belum ada penerimaan.', style: BKText.bodySmN),
                 ),
             ]),
           ),
@@ -1420,14 +1410,14 @@ class _KasSection extends StatelessWidget {
 Widget _sectionLabel(String text, {int? count}) {
   return Row(children: [
     Text(text,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+        style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
     if (count != null) ...[
       const SizedBox(width: 8),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
         child: Text('$count',
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3)),
       ),
     ],
   ]);
@@ -1438,7 +1428,7 @@ Widget _empty(String msg) {
     child: Row(children: [
       const Icon(Icons.inbox_outlined, color: BK.ink3, size: 20),
       const SizedBox(width: 10),
-      Expanded(child: Text(msg, style: const TextStyle(fontSize: 13, color: BK.ink3))),
+      Expanded(child: Text(msg, style: BKText.bodyMdN.copyWith(color: BK.ink3))),
     ]),
   );
 }
@@ -1448,7 +1438,7 @@ Widget _sectionError(String msg) {
     child: Row(children: [
       const Icon(Icons.wifi_off_rounded, color: BK.crit, size: 20),
       const SizedBox(width: 10),
-      Expanded(child: Text(msg, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: BK.ink2))),
+      Expanded(child: Text(msg, maxLines: 3, overflow: TextOverflow.ellipsis, style: BKText.bodyMdN)),
     ]),
   );
 }
@@ -1526,7 +1516,7 @@ class _TxnRowTile extends StatelessWidget {
             height: 38,
             decoration: BoxDecoration(
               color: isPos ? BK.pendSoft : BK.accentSoft,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(BK.r10),
             ),
             child: Icon(isPos ? Icons.shopping_cart_outlined : Icons.event_note_outlined,
                 size: 18, color: isPos ? BK.pend : BK.accent),
@@ -1538,23 +1528,20 @@ class _TxnRowTile extends StatelessWidget {
                 t.customer.isEmpty || t.customer == '-' ? (isPos ? 'Order kasir' : 'Booking') : t.customer,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink),
+                style: BKText.bodyStrong,
               ),
               const SizedBox(height: 2),
               Text('${t.resource.isEmpty || t.resource == '-' ? '' : '${t.resource} · '}${_fmtDate(t.date)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  style: BKText.hintN),
             ]),
           ),
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(
               showOutstanding ? 'Sisa Rp ${rupiah(t.outstanding)}' : 'Rp ${rupiah(t.total)}',
-              style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: showOutstanding ? BK.pend : BK.ink),
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: showOutstanding ? BK.pend : BK.ink),
             ),
             const SizedBox(height: 3),
             _payPill(t.paymentStatus),
@@ -1588,7 +1575,7 @@ class _ExpenseRowTile extends StatelessWidget {
         Container(
           width: 38,
           height: 38,
-          decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(BK.r10)),
           child: const Icon(Icons.receipt_long_outlined, size: 18, color: BK.crit),
         ),
         const SizedBox(width: 11),
@@ -1597,17 +1584,17 @@ class _ExpenseRowTile extends StatelessWidget {
             Text(e.title.isEmpty ? 'Biaya' : e.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                style: BKText.bodyStrong),
             const SizedBox(height: 2),
             Text('${e.category.isEmpty ? '' : '${e.category} · '}${_fmtDate(e.date)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                style: BKText.hintN),
           ]),
         ),
         const SizedBox(width: 8),
         Text('− Rp ${rupiah(e.amount)}',
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.crit)),
+            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
       ]),
     );
   }

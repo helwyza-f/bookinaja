@@ -81,7 +81,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       height: sheetHeight,
       decoration: const BoxDecoration(
         color: BK.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22)),
       ),
       child: SafeArea(
         top: false,
@@ -92,7 +92,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               margin: const EdgeInsets.only(top: 10, bottom: 6),
               width: 40,
               height: 4,
-              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4)),
+              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4)),
             ),
             // Header: ikon fase + judul + tombol tutup.
             Padding(
@@ -103,7 +103,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   Container(
                     width: 44,
                     height: 44,
-                    decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(13)),
+                    decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(BK.rSm)),
                     child: Icon(icon, color: accent, size: 24),
                   ),
                   const SizedBox(width: 12),
@@ -111,7 +111,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 3),
                       child: Text(title,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink, height: 1.2)),
+                          style: BKText.h2.copyWith(height: 1.2)),
                     ),
                   ),
                   IconButton(
@@ -128,7 +128,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(message, style: const TextStyle(fontSize: 13.5, color: BK.ink2, height: 1.5)),
+                    Text(message, style: BKText.bodyN.copyWith(height: 1.5)),
                     const SizedBox(height: 18),
                     if (!auth.isOwner)
                       _StaffPaywallNote(accent: accent)
@@ -145,7 +145,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       Center(
                         child: Text(
                           'Data & booking-mu tetap aman.',
-                          style: TextStyle(fontSize: 11.5, color: BK.ink3),
+                          style: BKText.hintN,
                         ),
                       ),
                     ],
@@ -172,12 +172,12 @@ class _StaffPaywallNote extends StatelessWidget {
           const SizedBox(width: 10),
           const Expanded(
             child: Text('Hanya owner yang bisa mengaktifkan langganan.',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                style: BKText.bodyStrong),
           ),
         ]),
         const SizedBox(height: 8),
-        const Text('Sampaikan ke owner workspace untuk upgrade paket agar fitur kembali normal.',
-            style: TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
+        Text('Sampaikan ke owner workspace untuk upgrade paket agar fitur kembali normal.',
+            style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
         const SizedBox(height: 14),
         SizedBox(
           width: double.infinity,
@@ -187,7 +187,7 @@ class _StaffPaywallNote extends StatelessWidget {
               backgroundColor: BK.card2,
               side: const BorderSide(color: BK.line),
               padding: const EdgeInsets.symmetric(vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
             ),
             onPressed: () => Navigator.of(context).maybePop(),
             child: const Text('Mengerti', style: TextStyle(fontWeight: FontWeight.w700)),

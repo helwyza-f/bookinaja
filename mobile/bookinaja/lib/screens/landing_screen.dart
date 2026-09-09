@@ -40,7 +40,7 @@ class LandingScreen extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: BK.ink3),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
             icon: const Icon(Icons.store_mall_directory_outlined, size: 18),
-            label: const Text('Punya bisnis? Masuk sebagai tenant', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            label: const Text('Punya bisnis? Masuk sebagai tenant', style: BKText.bodyMd),
           ),
         ],
       ),

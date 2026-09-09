@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../theme.dart';
+
 import 'kasir_order_detail.dart';
 import 'customer/dinein_menu_screen.dart';
 
@@ -134,7 +136,7 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
                     Text(
                       'Izinkan akses kamera di pengaturan, atau ketik nomor pesanan di daftar order.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white60, fontSize: 12.5, height: 1.4),
+                      style: BKText.bodySmN.copyWith(color: Colors.white60, height: 1.4),
                     ),
                   ],
                 ),
@@ -149,7 +151,7 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
                 height: 240,
                 decoration: BoxDecoration(
                   border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 3),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(BK.r20),
                 ),
               ),
             ),
@@ -161,7 +163,7 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
             child: Text(
               'Arahkan ke QR "Tunjukkan ke kasir" pada layar customer.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13, height: 1.4),
+              style: BKText.bodyMdN.copyWith(color: Colors.white.withValues(alpha: 0.9), height: 1.4),
             ),
           ),
         ],

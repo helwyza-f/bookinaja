@@ -53,15 +53,15 @@ class BusinessProfileHubScreen extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Profil Bisnis',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 2, bottom: 12),
             child: Text('Atur bagaimana bisnismu tampil & ditemukan pelanggan.',
-                style: TextStyle(fontSize: 13, color: BK.ink2, height: 1.4)),
+                style: BKText.bodyMdN.copyWith(height: 1.4)),
           ),
           if (hasPreview) ...[
             _previewCard(context),
@@ -124,7 +124,7 @@ class BusinessProfileHubScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [BK.accent, Color(0xFF6E93FF)],
+            colors: [BK.accent, Color(0xFF6E93FF)], // design-ok: aksen varian one-off
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -135,17 +135,17 @@ class BusinessProfileHubScreen extends StatelessWidget {
           Container(
             width: 46,
             height: 46,
-            decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(13)),
+            decoration: BoxDecoration(color: BK.onImageSoft, borderRadius: BorderRadius.circular(BK.rSm)),
             child: const Icon(Icons.visibility_rounded, color: Colors.white, size: 24),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Pratinjau halaman',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
+                  style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
               SizedBox(height: 2),
               Text('Lihat tampilan halaman publik seperti yang dilihat pelanggan.',
-                  style: TextStyle(fontSize: 12, color: Color(0xEAFFFFFF), height: 1.35)),
+                  style: BKText.captionN.copyWith(color: BK.onImage, height: 1.35)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -178,22 +178,22 @@ class BusinessProfileHubScreen extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                    color: soon ? BK.card2 : BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+                    color: soon ? BK.card2 : BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
                 child: Icon(icon, color: soon ? BK.ink3 : BK.accent, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-                  Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                  Text(sub, style: BKText.hintN),
                 ]),
               ),
               if (soon)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('Segera',
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.ink3)),
+                  decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
+                  child: Text('Segera',
+                      style: BKText.micro.copyWith(fontWeight: FontWeight.w700)),
                 )
               else
                 const Icon(Icons.chevron_right, color: BK.ink3),

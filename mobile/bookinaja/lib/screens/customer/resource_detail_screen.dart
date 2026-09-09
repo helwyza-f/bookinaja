@@ -180,8 +180,8 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Color(0xAA000000),
-                              Color(0xDD000000),
+                              BK.scrimStrong,
+                              Color(0xDD000000), // design-ok: scrim/overlay ber-alpha
                             ],
                           ),
                         ),
@@ -212,11 +212,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                               detail.heroSummary,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 13.5,
-                                height: 1.45,
-                              ),
+                              style: BKText.bodyN.copyWith(color: Colors.white70, height: 1.45),
                             ),
                           ],
                         ),
@@ -240,11 +236,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                             detail.aboutBody,
                             maxLines: 4,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              height: 1.55,
-                              color: BK.ink2,
-                            ),
+                            style: BKText.bodyN.copyWith(height: 1.55),
                           ),
                         ),
                       ],
@@ -282,16 +274,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: BK.card,
-                                      borderRadius: BorderRadius.circular(999),
+                                      borderRadius: BorderRadius.circular(BK.rPill),
                                       border: Border.all(color: BK.line),
                                     ),
                                     child: Text(
                                       f,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: BK.ink2,
-                                      ),
+                                      style: BKText.bodySm,
                                     ),
                                   ),
                                 ),
@@ -303,16 +291,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: BK.card2,
-                                  borderRadius: BorderRadius.circular(999),
+                                  borderRadius: BorderRadius.circular(BK.rPill),
                                   border: Border.all(color: BK.line),
                                 ),
                                 child: Text(
                                   '+${detail.features.length - 6}',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: BK.ink3,
-                                  ),
+                                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink3),
                                 ),
                               ),
                           ],
@@ -344,16 +328,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: BK.card,
-                                    borderRadius: BorderRadius.circular(999),
+                                    borderRadius: BorderRadius.circular(BK.rPill),
                                     border: Border.all(color: BK.line),
                                   ),
                                   child: Text(
                                     '${item.name} · Rp${rupiah(item.price)}',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: BK.ink2,
-                                    ),
+                                    style: BKText.bodySm,
                                   ),
                                 ),
                               )
@@ -436,7 +416,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   }
 
   Widget _galleryTile(String url) => ClipRRect(
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(BK.r14),
     child: AspectRatio(
       aspectRatio: 4 / 3,
       child: Material(
@@ -452,7 +432,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x00000000), Color(0x33000000)],
+                    colors: [Color(0x00000000), BK.scrim], // design-ok: scrim/overlay ber-alpha
                   ),
                 ),
               ),
@@ -488,16 +468,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 children: [
                   Text(
                     item.name,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: BK.ink,
-                    ),
+                    style: BKText.t145,
                   ),
                   const SizedBox(height: 3),
                   Text(
                     durationLabel.isNotEmpty ? durationLabel : unitLabel,
-                    style: const TextStyle(fontSize: 12, color: BK.ink3),
+                    style: BKText.captionN,
                   ),
                 ],
               ),
@@ -505,20 +481,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             const SizedBox(width: 10),
             Text(
               'Rp${rupiah(item.price)}',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                color: BK.accent,
-              ),
+              style: BKText.title.copyWith(fontWeight: FontWeight.w900, color: BK.accent),
             ),
             const SizedBox(width: 4),
             Text(
               '/$unitLabel',
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: BK.ink3,
-              ),
+              style: BKText.hint.copyWith(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -540,7 +508,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: BK.card2,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(BK.rSm),
             ),
             child: const Icon(
               Icons.info_outline_rounded,
@@ -555,20 +523,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
               children: [
                 const Text(
                   'Booking belum tersedia',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: BK.ink,
-                  ),
+                  style: BKText.t145,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   msg,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.5,
-                    color: BK.ink3,
-                  ),
+                  style: BKText.bodySmN.copyWith(height: 1.5),
                 ),
               ],
             ),
@@ -615,12 +575,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   });
                   unawaited(_loadPeek(detail));
                 },
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(BK.r14),
                 child: Container(
                   width: 62,
                   decoration: BoxDecoration(
                     color: selected ? BK.accent : BK.card,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(BK.r14),
                     border: Border.all(color: selected ? BK.accent : BK.line),
                   ),
                   child: Column(
@@ -632,20 +592,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                             : i == 1
                             ? 'Besok'
                             : _shortDow(day.weekday),
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: selected ? Colors.white70 : BK.ink3,
-                        ),
+                        style: BKText.micro.copyWith(fontWeight: FontWeight.w700, color: selected ? Colors.white70 : BK.ink3),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${day.day}',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: selected ? Colors.white : BK.ink,
-                        ),
+                        style: BKText.title.copyWith(fontWeight: FontWeight.w900, color: selected ? Colors.white : BK.ink),
                       ),
                     ],
                   ),
@@ -674,11 +626,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   availableCount > 0
                       ? '$availableCount slot tersedia'
                       : 'Belum ada slot kosong',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: availableCount > 0 ? BK.live : BK.pend,
-                  ),
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: availableCount > 0 ? BK.live : BK.pend),
                 ),
                 const SizedBox(height: 10),
                 // Grid 4 kolom stretch penuh — seragam & seimbang kiri-kanan
@@ -716,21 +664,15 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                     return Container(
                       decoration: BoxDecoration(
                         color: bg,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(BK.rSm),
                         border: Border.all(color: line),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         slot.label,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: fg,
-                          decoration: slot.past
+                        style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: fg, decoration: slot.past
                               ? TextDecoration.lineThrough
-                              : TextDecoration.none,
-                          decorationColor: fg,
-                        ),
+                              : TextDecoration.none, decorationColor: fg),
                       ),
                     );
                   },
@@ -738,11 +680,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 const SizedBox(height: 10),
                 Text(
                   'Slot ini indikatif. Final booking dihitung di langkah berikutnya.',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: BK.ink3,
-                  ),
+                  style: BKText.hintN.copyWith(height: 1.4),
                 ),
               ],
             ),
@@ -771,22 +709,14 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 children: [
                   Text(
                     bookable ? 'Mulai dari' : 'Belum bisa booking',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: BK.ink3,
-                    ),
+                    style: BKText.micro.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     bookable ? best : 'Cek detail paket dulu',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: bookable ? BK.accent : BK.ink,
-                    ),
+                    style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: bookable ? BK.accent : BK.ink),
                   ),
                 ],
               ),
@@ -814,12 +744,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     padding: const EdgeInsets.only(top: 8, bottom: 8),
     child: Text(
       text.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 10.5,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.8,
-        color: BK.ink3,
-      ),
+      style: BKText.micro.copyWith(letterSpacing: 0.8),
     ),
   );
 

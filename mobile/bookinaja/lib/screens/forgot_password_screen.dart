@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/mascot.dart';
 import '../ui/status.dart';
@@ -86,7 +87,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             onPressed: _resending ? null : _resend,
             child: Text(
               _resending ? 'Mengirim ulang...' : 'Belum menerima? Kirim ulang',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: BKText.bodyMd,
             ),
           ),
         ],

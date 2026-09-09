@@ -83,9 +83,9 @@ class _KasirScreenState extends State<KasirScreen> {
         centerTitle: false,
         leadingWidth: 52,
         titleSpacing: 0,
-        title: const Text(
+        title: Text(
           'Kasir',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink),
+          style: BKText.t20.copyWith(fontWeight: FontWeight.w900),
         ),
         // Banner awareness: sesi kas kemarin belum ditutup → selalu tampil &
         // bisa diketuk untuk tutup buku.
@@ -106,10 +106,10 @@ class _KasirScreenState extends State<KasirScreen> {
                           'Sesi kas kemarin belum ditutup${session!.openedClock.isEmpty ? '' : ' (buka ${session.openedClock})'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.crit),
+                          style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
                         ),
                       ),
-                      const Text('Tutup buku', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: BK.crit)),
+                      Text('Tutup buku', style: BKText.caption.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
                       const Icon(Icons.chevron_right_rounded, size: 16, color: BK.crit),
                     ]),
                   ),
@@ -127,10 +127,10 @@ class _KasirScreenState extends State<KasirScreen> {
                 foregroundColor: BK.accent,
                 backgroundColor: BK.accentSoft,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
               ),
               icon: const Icon(Icons.receipt_long_rounded, size: 18),
-              label: const Text('Pesanan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              label: Text('Pesanan', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -219,22 +219,18 @@ class _KasirScreenState extends State<KasirScreen> {
                             color: Colors.transparent,
                             child: InkWell(
                               onTap: () => ctrl.setCategory(cat),
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(BK.rPill),
                               child: Container(
                                 alignment: Alignment.center,
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
                                 decoration: BoxDecoration(
                                   color: on ? BK.ink : BK.card,
-                                  borderRadius: BorderRadius.circular(999),
+                                  borderRadius: BorderRadius.circular(BK.rPill),
                                   border: Border.all(color: on ? BK.ink : BK.line),
                                 ),
                                 child: Text(
                                   cat,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: on ? Colors.white : BK.ink2,
-                                  ),
+                                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2),
                                 ),
                               ),
                             ),
@@ -260,8 +256,8 @@ class _KasirScreenState extends State<KasirScreen> {
                 decoration: const BoxDecoration(color: BK.card, border: Border(top: BorderSide(color: BK.line))),
                 child: Row(children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('${ctrl.cartCount} item', style: const TextStyle(fontSize: 12, color: BK.ink2)),
-                    Text('Rp${rupiah(ctrl.cartTotal)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+                    Text('${ctrl.cartCount} item', style: BKText.captionN.copyWith(color: BK.ink2)),
+                    Text('Rp${rupiah(ctrl.cartTotal)}', style: BKText.h2),
                   ]),
                   const Spacer(),
                   FilledButton.icon(
@@ -300,7 +296,7 @@ class _KasirScreenState extends State<KasirScreen> {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => ChangeNotifierProvider<PosController>.value(value: ctrl, child: const _CartSheet()),
     );
     if (!context.mounted) return;
@@ -339,18 +335,18 @@ class _SearchBar extends StatelessWidget {
       child: TextField(
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
-        style: const TextStyle(fontSize: 14, color: BK.ink),
+        style: BKText.bodyLgN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           isDense: true,
           hintText: 'Cari menu…',
-          hintStyle: const TextStyle(color: BK.ink3, fontSize: 14),
+          hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
           prefixIcon: const Icon(Icons.search_rounded, color: BK.ink3, size: 20),
           filled: true,
           fillColor: BK.bg,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
         ),
       ),
     );
@@ -419,12 +415,12 @@ class _MenuCard extends StatelessWidget {
                           m.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, height: 1.1, color: BK.ink),
+                          style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           'Rp${rupiah(m.price)}',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent),
+                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
                         ),
                       ],
                     ),
@@ -446,8 +442,8 @@ class _MenuCard extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             color: BK.accent,
-            borderRadius: BorderRadius.circular(11),
-            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))],
+            borderRadius: BorderRadius.circular(BK.rSm),
+            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
           ),
           child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
         ),
@@ -459,15 +455,15 @@ class _MenuCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(11),
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))],
+          borderRadius: BorderRadius.circular(BK.rSm),
+          boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, onRemove),
           Container(
             constraints: const BoxConstraints(minWidth: 22),
             alignment: Alignment.center,
-            child: Text('$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: BK.ink)),
+            child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
           ),
           _stepBtn(Icons.add, onAdd),
         ]),
@@ -479,7 +475,7 @@ class _MenuCard extends StatelessWidget {
           width: 28,
           height: 28,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(9)),
+          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.r8)),
           child: Icon(i, color: Colors.white, size: 16),
         ),
       );
@@ -494,18 +490,13 @@ class _MenuThumbPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final initials = _placeholderInitials(label);
     return Container(
-      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFFBE2B0), Color(0xFFF0C268)])),
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [BK.goldSoft, Color(0xFFF0C268)])), // design-ok: aksen varian one-off
       child: Center(
         child: loading
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70))
             : Text(
                 initials,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1,
-                ),
+                style: BKText.h1.copyWith(fontWeight: FontWeight.w900, color: Colors.white70, letterSpacing: 1),
               ),
       ),
     );
@@ -573,7 +564,7 @@ class _CartBody extends StatelessWidget {
                 Text('Keranjang kosong', style: TextStyle(color: BK.ink3, fontWeight: FontWeight.w600)),
                 SizedBox(height: 4),
                 Text('Ketuk “Tambah” di menu untuk mulai.',
-                    textAlign: TextAlign.center, style: TextStyle(color: BK.ink3, fontSize: 12)),
+                    textAlign: TextAlign.center, style: BKText.captionN),
               ]),
             ),
           )
@@ -591,14 +582,14 @@ class _CartBody extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(l.item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+                          style: BKText.bodyStrong),
                       const SizedBox(height: 2),
-                      Text('${l.qty} × Rp${rupiah(l.item.price)}', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                      Text('${l.qty} × Rp${rupiah(l.item.price)}', style: BKText.captionN),
                     ]),
                   ),
                   const SizedBox(width: 8),
                   Text('Rp${rupiah(l.subtotal)}',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: BK.ink)),
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(width: 10),
                   _miniStep(Icons.remove, () => ctrl.remove(l.item)),
                   SizedBox(width: 24, child: Text('${l.qty}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: BK.ink))),
@@ -615,15 +606,15 @@ class _CartBody extends StatelessWidget {
         children: [
           if (sheet) ...[
             const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
           ],
           Padding(
             padding: EdgeInsets.fromLTRB(18, sheet ? 12 : 16, 12, 4),
             child: Row(children: [
-              const Text('Keranjang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+              const Text('Keranjang', style: BKText.title),
               if (!empty) ...[
                 const SizedBox(width: 8),
-                Text('${ctrl.cartCount} item', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                Text('${ctrl.cartCount} item', style: BKText.captionN),
               ],
               const Spacer(),
               if (!empty)
@@ -637,9 +628,9 @@ class _CartBody extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(children: [
-              const Text('Total', style: TextStyle(fontSize: 13, color: BK.ink2)),
+              const Text('Total', style: BKText.bodyMdN),
               const Spacer(),
-              Text('Rp${rupiah(ctrl.cartTotal)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text('Rp${rupiah(ctrl.cartTotal)}', style: BKText.h2),
             ]),
           ),
           SafeArea(
@@ -656,12 +647,12 @@ class _CartBody extends StatelessWidget {
                         foregroundColor: BK.ink,
                         padding: EdgeInsets.zero,
                         side: const BorderSide(color: BK.line),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                       ),
                       onPressed: empty ? null : onOpenBon,
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Buka bon', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        child: Text('Buka bon', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                       ),
                     ),
                   ),
@@ -675,12 +666,12 @@ class _CartBody extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: BK.accent,
                         padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                       ),
                       onPressed: empty ? null : onPay,
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Ke pembayaran', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        child: Text('Ke pembayaran', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                       ),
                     ),
                   ),
@@ -695,11 +686,11 @@ class _CartBody extends StatelessWidget {
 
   Widget _miniStep(IconData i, VoidCallback onTap) => InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(BK.r8),
         child: Container(
           width: 36,
           height: 36,
-          decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(9), border: Border.all(color: BK.line)),
+          decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.r8), border: Border.all(color: BK.line)),
           child: Icon(i, size: 18, color: BK.ink),
         ),
       );
@@ -732,12 +723,9 @@ class _CustomerRow extends StatelessWidget {
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: has ? BK.ink : BK.ink2)),
+                  style: BKText.bodyStrong.copyWith(color: has ? BK.ink : BK.ink2)),
               if (has && ctrl.customerPhone?.isNotEmpty == true && ctrl.customerName?.isNotEmpty == true)
-                Text(ctrl.customerPhone!, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                Text(ctrl.customerPhone!, style: BKText.hintN),
             ]),
           ),
           if (has)
@@ -812,10 +800,7 @@ class _TableRowState extends State<_TableRow> {
             child: Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: has ? BK.ink : BK.ink2)),
+                style: BKText.bodyStrong.copyWith(color: has ? BK.ink : BK.ink2)),
           ),
           if (has)
             IconButton(
@@ -858,7 +843,7 @@ class _PosTableSheet extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: BK.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
       child: SafeArea(
         top: false,
@@ -866,15 +851,15 @@ class _PosTableSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
-            const Padding(
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Pilih meja', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: BK.ink)),
+                  Text('Pilih meja', style: BKText.t17.copyWith(fontWeight: FontWeight.w900)),
                   SizedBox(height: 2),
-                  Text('Lampirkan ke pesanan — opsional', style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+                  Text('Lampirkan ke pesanan — opsional', style: BKText.bodySmN),
                 ]),
               ),
             ),
@@ -884,7 +869,7 @@ class _PosTableSheet extends StatelessWidget {
                 constraints: BoxConstraints(maxHeight: maxList),
                 decoration: BoxDecoration(
                   color: BK.card,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(BK.r16),
                   border: Border.all(color: BK.line),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -918,7 +903,7 @@ class _PosTableSheet extends StatelessWidget {
                           foregroundColor: BK.crit,
                           side: const BorderSide(color: BK.line),
                           minimumSize: const Size.fromHeight(50),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                         ),
                         onPressed: () {
                           ctrl.clearTable();
@@ -969,7 +954,7 @@ class _TableRowTile extends StatelessWidget {
             child: Text('Meja $label',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: BK.ink)),
+                style: BKText.t145.copyWith(fontWeight: FontWeight.w700)),
           ),
           Icon(
             selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
@@ -1051,15 +1036,15 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
 
   InputDecoration _dec(String hint, IconData icon) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: BK.ink3, fontSize: 13.5),
+        hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
         isDense: true,
         filled: true,
         fillColor: BK.card2,
         prefixIcon: Icon(icon, size: 18, color: BK.ink3),
         contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent, width: 1.4)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.4)),
       );
 
   Widget _emptyState(IconData icon, String title, {String? hint}) => Padding(
@@ -1069,10 +1054,10 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
           children: [
             Icon(icon, size: 40, color: BK.ink3),
             const SizedBox(height: 12),
-            Text(title, textAlign: TextAlign.center, style: const TextStyle(color: BK.ink2, fontSize: 13.5, fontWeight: FontWeight.w600)),
+            Text(title, textAlign: TextAlign.center, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
             if (hint != null) ...[
               const SizedBox(height: 4),
-              Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: BK.ink3, fontSize: 12)),
+              Text(hint, textAlign: TextAlign.center, style: BKText.captionN),
             ],
           ],
         ),
@@ -1089,22 +1074,22 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
     return Container(
       decoration: const BoxDecoration(
         color: BK.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxSheet),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(3))),
-          const Padding(
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+          Padding(
             padding: EdgeInsets.fromLTRB(18, 12, 18, 2),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Pelanggan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BK.ink)),
+                Text('Pelanggan', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
                 SizedBox(height: 1),
-                Text('Lampirkan ke pesanan — opsional', style: TextStyle(fontSize: 12, color: BK.ink3)),
+                Text('Lampirkan ke pesanan — opsional', style: BKText.captionN),
               ]),
             ),
           ),
@@ -1131,7 +1116,7 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                             margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                             decoration: BoxDecoration(
                               color: BK.card,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(BK.r16),
                               border: Border.all(color: BK.line),
                             ),
                             clipBehavior: Clip.antiAlias,
@@ -1152,8 +1137,8 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                                     ),
                                   ),
                                   title: Text(c.name.isEmpty ? 'Tanpa nama' : c.name,
-                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-                                  subtitle: c.phone.isEmpty ? null : Text(c.phone, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                                  subtitle: c.phone.isEmpty ? null : Text(c.phone, style: BKText.captionN),
                                   trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
                                   onTap: () => _pickExisting(c),
                                 );
@@ -1174,9 +1159,9 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Row(children: [
-                          const Expanded(
+                          Expanded(
                             child: Text('Pelanggan baru',
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                           ),
                           GestureDetector(
                             onTap: () => setState(() => _newOpen = false),
@@ -1215,7 +1200,7 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
                           foregroundColor: BK.accent,
                           side: const BorderSide(color: BK.line),
                           minimumSize: const Size.fromHeight(46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                         ),
                         onPressed: () => setState(() => _newOpen = true),
                         icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
@@ -1241,7 +1226,7 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
     // Batasi lebar di layar lebar (tablet) → sheet ter-center, tak melar penuh.
     // Di HP lebar layar < 520 jadi tak berpengaruh.
     constraints: const BoxConstraints(maxWidth: 520),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
     builder: (_) => ChangeNotifierProvider<PosController>.value(
       value: ctrl,
       child: PosPaymentSheet(total: ctrl.cartTotal, methods: ctrl.paymentMethods),
@@ -1289,8 +1274,8 @@ void _showResult(BuildContext context, PosController ctrl, PosResult r) {
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
           decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rLg)),
           child: Column(children: [
-            const Text('Total dibayar',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent)),
+            Text('Total dibayar',
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
             const SizedBox(height: 4),
             Text('Rp${rupiah(r.total)}',
                 style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: BK.accent, height: 1.1)),

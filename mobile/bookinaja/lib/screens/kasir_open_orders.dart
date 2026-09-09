@@ -93,8 +93,8 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         titleSpacing: 16,
-        title: const Text('Pesanan',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+        title: Text('Pesanan',
+            style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
       ),
       body: Column(
         children: [
@@ -227,7 +227,7 @@ class _SegTabs extends StatelessWidget {
                     color: BK.card,
                     borderRadius: BorderRadius.circular(BK.rPill),
                     boxShadow: const [
-                      BoxShadow(color: Color(0x140D1526), blurRadius: 10, offset: Offset(0, 3)),
+                      BoxShadow(color: Color(0x140D1526), blurRadius: 10, offset: Offset(0, 3)), // design-ok: shadow ink custom
                     ],
                   ),
                 ),
@@ -272,11 +272,7 @@ class _SegTabs extends StatelessWidget {
                 ),
                 child: Text(
                   '$badge',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: active ? BK.pend : BK.ink3,
-                  ),
+                  style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: active ? BK.pend : BK.ink3),
                 ),
               ),
             ],
@@ -328,7 +324,7 @@ class _SummaryStrip extends StatelessWidget {
             width: 34,
             height: 34,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(11)),
+            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(BK.rSm)),
             child: Icon(icon, color: color, size: 18),
           ),
           const SizedBox(width: 10),
@@ -343,7 +339,7 @@ class _SummaryStrip extends StatelessWidget {
                 Text(value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: BK.ink)),
+                    style: BKText.h3.copyWith(fontWeight: FontWeight.w900)),
               ],
             ),
           ),
@@ -406,7 +402,7 @@ class _OpenOrderCard extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: badgeColor.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(BK.r14),
               ),
               child: Icon(ch.icon, color: badgeColor, size: 22),
             ),
@@ -422,7 +418,7 @@ class _OpenOrderCard extends StatelessWidget {
                           order.orderNumber,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink),
+                          style: BKText.t145,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -434,20 +430,20 @@ class _OpenOrderCard extends StatelessWidget {
                     meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: BK.ink3),
+                    style: BKText.hintN,
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Text(
                         'Rp${rupiah(order.grandTotal)}',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: BK.ink),
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
                       ),
                       if (order.balanceDue > 0) ...[
                         const SizedBox(width: 8),
                         Text(
                           'Sisa Rp${rupiah(order.balanceDue)}',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.crit),
+                          style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
                         ),
                       ],
                     ],

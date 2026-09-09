@@ -197,7 +197,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         elevation: 0,
         centerTitle: false,
         title: const Text('Terima pesanan customer',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const BKSettingsSkeleton()
@@ -249,12 +249,12 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           border: Border.all(color: BK.line),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Kendali penuh pintu pesanan',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+              style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
           SizedBox(height: 6),
           Text(
             'Aktif: bisnismu tampil di "Makan di tempat" dan customer bisa memesan sendiri lewat app, scan QR meja, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
@@ -272,7 +272,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
     return Container(
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         border: Border.all(color: effectiveOn ? BK.accent.withValues(alpha: 0.5) : BK.line),
       ),
       child: SwitchListTile(
@@ -283,7 +283,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         title: const Text(
           'Tayangkan halaman katalog',
-          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink),
+          style: BKText.t145,
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -295,7 +295,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     : effectiveOn
                         ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat menu (belum bisa pesan online).'
                         : 'Tampilkan katalog menu di halaman publik (slug.bookinaja.com), tanpa order online.',
-            style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4),
+            style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),
       ),
@@ -307,7 +307,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
     return Container(
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         border: Border.all(color: _published ? BK.accent.withValues(alpha: 0.5) : BK.line),
       ),
       child: SwitchListTile(
@@ -317,7 +317,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         title: Text(
           _published ? 'Menerima pesanan customer' : 'Terima pesanan dari customer',
-          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink),
+          style: BKText.t145,
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -329,7 +329,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     : canEnable
                         ? 'Nyalakan agar customer bisa memesan sendiri.'
                         : 'Lengkapi syarat di bawah dulu untuk bisa mengaktifkan.',
-            style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4),
+            style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),
       ),
@@ -342,16 +342,16 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           border: Border.all(color: BK.line),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Alur pembayaran pesanan',
-              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+              style: BKText.t145),
           const SizedBox(height: 4),
           Text(
             _timingBusy ? 'Menyimpan…' : 'Kapan customer membayar pesanan self-order.',
-            style: const TextStyle(fontSize: 12, color: BK.ink3, height: 1.4),
+            style: BKText.captionN.copyWith(height: 1.4),
           ),
           const SizedBox(height: 12),
           _timingOption(
@@ -371,13 +371,13 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   Widget _timingOption({required String value, required String title, required String desc}) {
     final on = _timing == value;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(BK.rSm),
       onTap: _timingBusy ? null : () => _setTiming(value),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: on ? BK.accent.withValues(alpha: 0.06) : BK.bg,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent.withValues(alpha: 0.6) : BK.line),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -386,9 +386,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text(title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
-              Text(desc, style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.4)),
+              Text(desc, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
             ]),
           ),
         ]),
@@ -406,14 +406,14 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(icon, size: 18, color: color),
             const SizedBox(width: 8),
-            Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: color)),
+            Text(title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: color)),
           ]),
           const SizedBox(height: 8),
           for (final it in items)

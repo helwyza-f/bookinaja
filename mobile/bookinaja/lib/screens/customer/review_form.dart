@@ -22,7 +22,7 @@ Future<bool> showReviewSheet(
     context: context,
     backgroundColor: BK.card,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
     builder: (ctx) => _ReviewSheet(
       repo: repo,
       bookingId: bookingId,
@@ -92,10 +92,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Beri ulasan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+          const Text('Beri ulasan', style: BKText.t17),
           if (widget.subtitle.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(widget.subtitle, style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+            Text(widget.subtitle, style: BKText.bodySmN),
           ],
           const SizedBox(height: 16),
           Center(
@@ -113,16 +113,16 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             controller: _comment,
             maxLines: 4,
             maxLength: 500,
-            style: const TextStyle(fontSize: 14, color: BK.ink),
+            style: BKText.bodyLgN.copyWith(color: BK.ink),
             decoration: InputDecoration(
               hintText: 'Ceritakan pengalamanmu (opsional)',
               isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
           ),
           if (_err != null) ...[
             const SizedBox(height: 6),
-            Text(_err!, style: const TextStyle(color: BK.crit, fontSize: 12.5)),
+            Text(_err!, style: BKText.bodySmN.copyWith(color: BK.crit)),
           ],
           const SizedBox(height: 8),
           FilledButton(
@@ -222,10 +222,10 @@ class _CustomerPendingReviewsScreenState extends State<CustomerPendingReviewsScr
                                 children: [
                                   Text(p.tenantName.isEmpty ? 'Tenant' : p.tenantName,
                                       maxLines: 1, overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+                                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
                                   if (p.resourceName.isNotEmpty) ...[
                                     const SizedBox(height: 2),
-                                    Text(p.resourceName, style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+                                    Text(p.resourceName, style: BKText.bodySmN),
                                   ],
                                 ],
                               ),

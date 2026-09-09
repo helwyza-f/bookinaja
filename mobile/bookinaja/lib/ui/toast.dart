@@ -239,13 +239,13 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(BK.r16),
                   onTap: exit,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                     decoration: BoxDecoration(
                       color: s.bg,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(BK.r16),
                       border: Border.all(color: s.accent.withValues(alpha: .22)),
                       boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: .10), blurRadius: 18, offset: const Offset(0, 6))],
                     ),
@@ -254,10 +254,10 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
                       const SizedBox(width: 11),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                          Text(it.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: BK.ink)),
+                          Text(it.title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
                           if (it.subtitle != null && it.subtitle!.isNotEmpty) ...[
                             const SizedBox(height: 1),
-                            Text(it.subtitle!, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.25)),
+                            Text(it.subtitle!, style: BKText.hintN.copyWith(height: 1.25)),
                           ],
                         ]),
                       ),

@@ -80,7 +80,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       context: context,
       backgroundColor: BK.card,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
       builder: (_) => SafeArea(
         child: Padding(
@@ -88,7 +88,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -119,13 +119,13 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
 
   Widget _proofSourceOption(IconData icon, String label, VoidCallback onTap) =>
       InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 20),
           decoration: BoxDecoration(
             color: BK.accentSoft,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(BK.r14),
             border: Border.all(color: BK.line),
           ),
           child: Column(
@@ -134,11 +134,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               const SizedBox(height: 8),
               Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: BK.ink,
-                ),
+                style: BKText.bodyStrong,
               ),
             ],
           ),
@@ -234,7 +230,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         foregroundColor: BK.ink,
         title: const Text(
           'Pembayaran',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          style: BKText.title,
         ),
       ),
       body: FutureBuilder<BookingPaymentInfo>(
@@ -276,14 +272,9 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                   children: [
                     _amountCard(info),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'METODE PEMBAYARAN',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: BK.ink3,
-                      ),
+                      style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.8),
                     ),
                     const SizedBox(height: 8),
                     if (methods.isEmpty)
@@ -291,7 +282,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                         info.needsDeposit
                             ? 'DP harus dibayar via transfer/QRIS, tapi tenant belum mengaktifkannya. Hubungi tenant.'
                             : 'Tenant belum mengaktifkan metode pembayaran manual. Hubungi tenant langsung.',
-                        style: const TextStyle(fontSize: 13, color: BK.ink3),
+                        style: BKText.bodyMdN.copyWith(color: BK.ink3),
                       )
                     else ...[
                       ...methods.map((m) => _methodTile(m)),
@@ -300,7 +291,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                           padding: EdgeInsets.only(top: 2, left: 2),
                           child: Text(
                             'Bayar di tempat (cash) tidak tersedia untuk DP — DP dibayar di muka via transfer/QRIS.',
-                            style: TextStyle(fontSize: 11.5, color: BK.ink3),
+                            style: BKText.hintN,
                           ),
                         ),
                     ],
@@ -320,11 +311,11 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                           filled: true,
                           fillColor: BK.card,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(BK.rSm),
                             borderSide: const BorderSide(color: BK.line),
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(BK.rSm),
                             borderSide: const BorderSide(color: BK.line),
                           ),
                         ),
@@ -348,7 +339,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       children: [
         Text(
           info.needsDeposit ? 'Bayar DP sekarang' : 'Total pembayaran',
-          style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+          style: BKText.bodySmN.copyWith(color: Colors.white70),
         ),
         const SizedBox(height: 4),
         Text(
@@ -363,7 +354,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
           const SizedBox(height: 4),
           Text(
             'dari total Rp${rupiah(info.grandTotal)} · sisa dilunasi di lokasi',
-            style: const TextStyle(fontSize: 11.5, color: Colors.white60),
+            style: BKText.hintN.copyWith(color: Colors.white60),
           ),
         ],
       ],
@@ -386,11 +377,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               Expanded(
                 child: Text(
                   m.label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: on ? BK.ink : BK.ink2,
-                  ),
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: on ? BK.ink : BK.ink2),
                 ),
               ),
               Icon(
@@ -416,7 +403,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: BK.accentSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BK.rSm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -424,7 +411,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
           if (m.qrImageUrl.isNotEmpty) ...[
             Center(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(BK.r10),
                 child: BkImage(
                   m.qrImageUrl,
                   height: 200,
@@ -440,28 +427,20 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               padding: const EdgeInsets.only(bottom: 3),
               child: Text(
                 l,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: BK.ink,
-                ),
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           if (m.instructions.isNotEmpty) ...[
             if (lines.isNotEmpty) const SizedBox(height: 6),
             Text(
               m.instructions,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: BK.ink2,
-                height: 1.4,
-              ),
+              style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
             ),
           ],
           if (lines.isEmpty && m.instructions.isEmpty && m.qrImageUrl.isEmpty)
             Text(
               'Ikuti arahan pembayaran dari tenant, lalu upload bukti.',
-              style: const TextStyle(fontSize: 12.5, color: BK.ink2),
+              style: BKText.bodySmN.copyWith(color: BK.ink2),
             ),
         ],
       ),
@@ -474,7 +453,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       return Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(BK.r10),
             child: Image.file(
               File(_proofLocalPath!),
               width: 56,
@@ -504,20 +483,16 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     const SizedBox(width: 6),
                     Text(
                       _uploading ? 'Mengunggah…' : 'Bukti siap dikirim',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: _uploading ? BK.ink3 : BK.live,
-                      ),
+                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: _uploading ? BK.ink3 : BK.live),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
                 GestureDetector(
                   onTap: _uploading ? null : _chooseProofSource,
-                  child: const Text(
+                  child: Text(
                     'Ganti bukti',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent),
+                    style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
                   ),
                 ),
               ],
@@ -545,7 +520,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                 : const Icon(Icons.upload_file, size: 18, color: BK.accent),
             label: Text(
               _uploading ? 'Mengunggah…' : 'Upload bukti transfer',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: BKText.bodyMd,
             ),
           ),
         ),
@@ -578,10 +553,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               )
             : Text(
                 'Kirim pembayaran · Rp${rupiah(info.amountDue)}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                ),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
               ),
         ),
       ),

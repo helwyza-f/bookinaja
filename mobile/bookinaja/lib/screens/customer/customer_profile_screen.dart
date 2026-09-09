@@ -51,9 +51,9 @@ class CustomerProfileScreen extends StatelessWidget {
                     Text(c?.name ?? 'Pelanggan',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                        style: BKText.t17),
                     const SizedBox(height: 2),
-                    Text(c?.phone ?? '', style: const TextStyle(fontSize: 13, color: BK.ink3)),
+                    Text(c?.phone ?? '', style: BKText.bodyMdN.copyWith(color: BK.ink3)),
                   ],
                 ),
               ),
@@ -73,21 +73,21 @@ class CustomerProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    const Icon(Icons.workspace_premium, color: Color(0xFFB8860B), size: 22),
+                    const Icon(Icons.workspace_premium, color: BK.gold, size: 22),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('${c?.tier ?? 'NEW'} · ${c?.loyaltyPoints ?? 0} poin',
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFFB8860B))),
+                              style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.gold)),
                           const SizedBox(height: 1),
                           const Text('Lihat tier & cara kumpulkan poin',
-                              style: TextStyle(fontSize: 12, color: BK.ink3)),
+                              style: BKText.captionN),
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: Color(0xFFB8860B)),
+                    const Icon(Icons.chevron_right, color: BK.gold),
                   ],
                 ),
               ),
@@ -122,7 +122,7 @@ class CustomerProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Center(
-            child: Text('Bookinaja · v$_appVersion', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+            child: Text('Bookinaja · v$_appVersion', style: BKText.hintN),
           ),
         ],
       ),
@@ -156,7 +156,7 @@ class CustomerProfileScreen extends StatelessWidget {
                 Container(
                   width: 30,
                   height: 30,
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(9)),
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r8)),
                   child: Icon(m.icon, size: 17, color: BK.accent),
                 ),
                 const SizedBox(width: 12),
@@ -164,10 +164,10 @@ class CustomerProfileScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(m.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.ink)),
+                      Text(m.title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
                       if (m.subtitle.isNotEmpty) ...[
                         const SizedBox(height: 1),
-                        Text(m.subtitle, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                        Text(m.subtitle, style: BKText.captionN),
                       ],
                     ],
                   ),

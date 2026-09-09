@@ -278,7 +278,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
                       child: Icon(a.icon, color: BK.accent, size: 18),
                     ),
                     const SizedBox(width: 10),
-                    Text(a.label, style: const TextStyle(fontWeight: FontWeight.w700, color: BK.ink, fontSize: 13.5)),
+                    Text(a.label, style: BKText.bodyStrong),
                   ],
                 ),
               ),

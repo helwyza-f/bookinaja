@@ -68,12 +68,12 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           backgroundColor: BK.bg,
           elevation: 0,
           titleSpacing: 16,
-          title: const Text('Aktivitas', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink)),
-          bottom: const TabBar(
+          title: Text('Aktivitas', style: BKText.t20.copyWith(fontWeight: FontWeight.w900)),
+          bottom: TabBar(
             labelColor: BK.accent,
             unselectedLabelColor: BK.ink3,
             indicatorColor: BK.accent,
-            labelStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+            labelStyle: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800),
             tabs: [Tab(text: 'Aktif'), Tab(text: 'Riwayat')],
           ),
         ),
@@ -157,7 +157,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             const SizedBox(width: 5),
           ],
           Text(text.toUpperCase(),
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: accent ? BK.accent : BK.ink3)),
+              style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: accent ? BK.accent : BK.ink3, letterSpacing: 0.8)),
         ]),
       );
 }
@@ -185,10 +185,10 @@ class _BookingCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(b.tenantName.isEmpty ? 'Tenant' : b.tenantName,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
             if (_contextLine(b).isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(_contextLine(b), style: const TextStyle(fontSize: 12.5, color: BK.ink2)),
+              Text(_contextLine(b), style: BKText.bodySmN.copyWith(color: BK.ink2)),
             ],
             // Progres penyiapan self-order (Diterima/Disiapkan/Siap) langsung di
             // kartu — customer tak perlu buka detail untuk tahu.
@@ -201,16 +201,16 @@ class _BookingCard extends StatelessWidget {
               children: [
                 const Icon(Icons.schedule, size: 14, color: BK.ink3),
                 const SizedBox(width: 5),
-                Text(_fmtDate(b.date), style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                Text(_fmtDate(b.date), style: BKText.captionN),
                 const Spacer(),
-                Text('Rp${rupiah(b.grandTotal)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text('Rp${rupiah(b.grandTotal)}', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
               ],
             ),
             if (b.balanceDue > 0) ...[
               const SizedBox(height: 4),
               Align(
                 alignment: Alignment.centerRight,
-                child: Text('Sisa Rp${rupiah(b.balanceDue)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.crit)),
+                child: Text('Sisa Rp${rupiah(b.balanceDue)}', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit)),
               ),
             ],
             // Badge status bayar (payment-truth) — jelas: perlu bayar, di lokasi,
@@ -232,7 +232,7 @@ class _BookingCard extends StatelessWidget {
                   ),
                   onPressed: () => _openPayment(context, b.id),
                   icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: const Text('Lanjutkan pembayaran', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                  label: Text('Lanjutkan pembayaran', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 ),
               ),
             ],
@@ -272,11 +272,11 @@ Widget _typeBadge(CustomerBookingItem b) {
       : ('Booking', Icons.event_available_rounded, BK.accent, BK.accentSoft);
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.r20)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(icon, size: 12, color: fg),
       const SizedBox(width: 5),
-      Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+      Text(label, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: fg)),
     ]),
   );
 }
@@ -298,11 +298,11 @@ Widget _fulfillPill(String status, String label, bool isDineIn) {
   final text = ready ? (isDineIn ? 'Siap diantar' : 'Siap diambil') : label;
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.rPill)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(ready ? Icons.check_circle_rounded : Icons.restaurant_rounded, size: 12, color: fg),
       const SizedBox(width: 5),
-      Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+      Text(text, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: fg)),
     ]),
   );
 }
@@ -317,11 +317,11 @@ Widget _payBadge(CustomerPayInfo info) {
   };
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.rPill)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(icon, size: 12, color: fg),
       const SizedBox(width: 5),
-      Text(info.label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg, letterSpacing: .2)),
+      Text(info.label, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: fg, letterSpacing: .2)),
     ]),
   );
 }

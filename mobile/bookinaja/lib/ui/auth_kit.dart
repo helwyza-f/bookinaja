@@ -83,11 +83,7 @@ class BkAuthScaffold extends StatelessWidget {
                     Text(
                       subtitle!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        color: BK.ink3,
-                        height: 1.4,
-                      ),
+                      style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4),
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -217,11 +213,7 @@ class _BkAuthFieldState extends State<BkAuthField> {
         labelText: widget.label,
         helperText: widget.helperText,
         floatingLabelBehavior: FloatingLabelBehavior.auto,
-        floatingLabelStyle: const TextStyle(
-          color: BK.accent,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-        ),
+        floatingLabelStyle: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 18,
@@ -408,11 +400,7 @@ class _BkOtpFieldState extends State<BkOtpField> {
         ),
         child: Text(
           char,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: widget.hasError ? BK.crit : BK.ink,
-          ),
+          style: BKText.h1.copyWith(color: widget.hasError ? BK.crit : BK.ink),
         ),
       ),
     );
@@ -454,7 +442,7 @@ class BkAuthButton extends StatelessWidget {
           )
         : Text(
             label,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
           );
 
     if (filled) {
@@ -465,7 +453,7 @@ class BkAuthButton extends StatelessWidget {
           style: FilledButton.styleFrom(
             backgroundColor: BK.accent,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(BK.r14),
             ),
           ),
           onPressed: (loading || onPressed == null) ? null : handle,
@@ -484,7 +472,7 @@ class BkAuthButton extends StatelessWidget {
           foregroundColor: BK.ink,
           side: const BorderSide(color: BK.line),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(BK.r14),
           ),
         ),
         onPressed: (loading || onPressed == null) ? null : handle,
@@ -499,11 +487,7 @@ class BkAuthButton extends StatelessWidget {
               )
             : Text(
                 label,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                  color: BK.ink,
-                ),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
               ),
       ),
     );
@@ -524,11 +508,7 @@ class BkAuthDivider extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: BK.ink3,
-              fontWeight: FontWeight.w600,
-            ),
+            style: BKText.caption.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         const Expanded(child: Divider(color: BK.line)),
@@ -570,7 +550,7 @@ class _BkGoogleButtonState extends State<BkGoogleButton> {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(BK.r14),
             onTapDown: (_) {
               if (!widget.loading && widget.onPressed != null) {
                 setState(() => _pressed = true);
@@ -587,7 +567,7 @@ class _BkGoogleButtonState extends State<BkGoogleButton> {
                     widget.onPressed!();
                   },
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(BK.r14),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -615,11 +595,7 @@ class _BkGoogleButtonState extends State<BkGoogleButton> {
                           const SizedBox(width: 10),
                           Text(
                             widget.label,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: BK.ink,
-                            ),
+                            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ],
                       ),
@@ -669,7 +645,7 @@ class BkAuthSegment extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: BK.card2,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
       ),
       child: Stack(
         children: [
@@ -685,7 +661,7 @@ class BkAuthSegment extends StatelessWidget {
                 height: 42,
                 decoration: BoxDecoration(
                   color: BK.card,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   boxShadow: BK.elev1,
                 ),
               ),
@@ -749,11 +725,7 @@ class _SegmentHit extends StatelessWidget {
               const SizedBox(width: 7),
               Text(
                 label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: selected ? BK.ink : BK.ink3,
-                ),
+                style: BKText.bodyStrong.copyWith(color: selected ? BK.ink : BK.ink3),
               ),
             ],
           ),

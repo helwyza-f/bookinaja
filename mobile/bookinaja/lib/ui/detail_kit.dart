@@ -51,12 +51,12 @@ class DetailHero extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [BK.accent, Color(0xFF1C47C9)],
+          colors: BK.heroGradient,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(BK.rLg),
-        boxShadow: const [BoxShadow(color: Color(0x332F6BFF), blurRadius: 24, offset: Offset(0, 10))],
+        boxShadow: const [BoxShadow(color: BK.shadowHero, blurRadius: 24, offset: Offset(0, 10))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (chips.isNotEmpty)
@@ -68,7 +68,7 @@ class DetailHero extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900, height: 1.1, letterSpacing: -.3)),
         if (subtitle != null && subtitle!.isNotEmpty) ...[
           const SizedBox(height: 3),
-          Text(subtitle!, style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w500)),
+          Text(subtitle!, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w500, color: Colors.white70)),
         ],
         if (tiles.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -105,13 +105,13 @@ class DetailHero extends StatelessWidget {
               ),
             ),
           const SizedBox(width: 6),
-          Text(c.label, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+          Text(c.label, style: BKText.hint.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
         ]),
       );
 
   Widget _tile(DetailHeroTile t) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(BK.rSm)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(t.icon, size: 12, color: Colors.white70),
@@ -121,7 +121,7 @@ class DetailHero extends StatelessWidget {
           ]),
           const SizedBox(height: 3),
           Text(t.value, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
         ]),
       );
 }
@@ -168,10 +168,10 @@ class DetailSectionHeader extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: BK.ink)),
+          Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
           if (subtitle != null && subtitle!.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(subtitle!, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+            Text(subtitle!, style: BKText.captionN),
           ],
         ]),
       ),
@@ -188,7 +188,7 @@ class DetailCountBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rPill)),
-        child: Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.ink3)),
+        child: Text('$count', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3)),
       );
 }
 
@@ -221,7 +221,7 @@ class SummaryTiles extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: t.color.withValues(alpha: .08),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           border: Border.all(color: t.color.withValues(alpha: .22)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -277,13 +277,13 @@ class _DetailTimelineState extends State<DetailTimeline> {
         padding: const EdgeInsets.only(bottom: 8),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(BK.r10),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
             child: Row(children: [
               Icon(icon, size: 18, color: BK.accent),
               const SizedBox(width: 6),
-              Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent)),
+              Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
             ]),
           ),
         ),
@@ -306,12 +306,12 @@ class _DetailTimelineState extends State<DetailTimeline> {
             padding: EdgeInsets.only(bottom: last ? 0 : 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(e.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink))),
-                if (e.time != null) Text(e.time!, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                Expanded(child: Text(e.title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800))),
+                if (e.time != null) Text(e.time!, style: BKText.hintN),
               ]),
               if (e.subtitle != null && e.subtitle!.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(e.subtitle!, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                Text(e.subtitle!, style: BKText.captionN),
               ],
             ]),
           ),

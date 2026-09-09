@@ -40,7 +40,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Customer', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Customer', style: BKText.h2),
       ),
       body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 4),
@@ -63,8 +63,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     ),
               isDense: true,
               filled: true, fillColor: BK.card,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: BK.line)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: BK.line)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
             ),
           ),
         ),
@@ -130,15 +130,15 @@ class _CustomerRow extends StatelessWidget {
         child: Row(children: [
           Container(
             width: 44, height: 44,
-            decoration: BoxDecoration(gradient: const LinearGradient(colors: [BK.accent, Color(0xFF7AA2FF)]), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [BK.accent, BK.accentGradTop]), borderRadius: BorderRadius.circular(BK.rSm)),
             child: Center(child: Text(c.name.isNotEmpty ? c.name[0].toUpperCase() : '?', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
           ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+              Text(c.name, style: BKText.bodyStrong),
               const SizedBox(height: 2),
-              Text('${c.sessions} sesi · ${c.phone}', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text('${c.sessions} sesi · ${c.phone}', style: BKText.hintN),
             ]),
           ),
           tierPill(c.tier),

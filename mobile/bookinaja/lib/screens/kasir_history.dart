@@ -26,15 +26,15 @@ class KasirHistoryScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             Text(
               'Riwayat Kasir',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink),
+              style: BKText.h2.copyWith(fontWeight: FontWeight.w900),
             ),
             SizedBox(height: 2),
             Text(
               'Transaksi final yang sudah lewat',
-              style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500),
+              style: BKText.caption,
             ),
           ],
         ),
@@ -158,7 +158,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: iconColor.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(BK.r14),
                           ),
                           child: Icon(
                             _channelIcon(o),
@@ -178,11 +178,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                                       o.orderNumber,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 14.5,
-                                        color: BK.ink,
-                                      ),
+                                      style: BKText.t145,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -194,31 +190,20 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                                 meta,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: BK.ink3,
-                                ),
+                                style: BKText.hintN,
                               ),
                               const SizedBox(height: 8),
                               Row(
                                 children: [
                                   Text(
                                     'Rp${rupiah(o.grandTotal)}',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900,
-                                      color: BK.ink,
-                                    ),
+                                    style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
                                   ),
                                   if (o.balanceDue > 0) ...[
                                     const SizedBox(width: 8),
                                     Text(
                                       'Sisa Rp${rupiah(o.balanceDue)}',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: BK.crit,
-                                      ),
+                                      style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
                                     ),
                                   ],
                                 ],

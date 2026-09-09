@@ -33,7 +33,7 @@ class _LandingPreviewScreenState extends State<LandingPreviewScreen> {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Preview', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Preview', style: BKText.title),
         actions: [
           IconButton(
             onPressed: () => _c.reload(),

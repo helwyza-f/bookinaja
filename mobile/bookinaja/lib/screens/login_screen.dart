@@ -130,13 +130,9 @@ class _LoginScreenState extends State<LoginScreen> {
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
               ),
-              child: const Text(
+              child: Text(
                 'Lupa password?',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
-                  color: BK.accent,
-                ),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
               ),
             ),
           ),
@@ -156,9 +152,9 @@ class _LoginScreenState extends State<LoginScreen> {
         footer: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
+            Text(
               'Belum punya akun?',
-              style: TextStyle(color: BK.ink3, fontSize: 13),
+              style: BKText.bodyMdN.copyWith(color: BK.ink3),
             ),
             TextButton(
               onPressed: () => Navigator.of(

@@ -192,8 +192,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
               child: Row(
                 children: [
-                  const Expanded(
-                    child: Text('Jelajah', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: BK.ink)),
+                  Expanded(
+                    child: Text('Jelajah', style: BKText.t20.copyWith(fontWeight: FontWeight.w900)),
                   ),
                   _NotificationBell(
                     unread: context.watch<NotificationsController>().unread,
@@ -210,10 +210,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 height: 42,
                 child: TextField(
                   onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-                  style: const TextStyle(fontSize: 13.5),
+                  style: BKText.bodyN,
                   decoration: InputDecoration(
                     hintText: 'Cari tempat / kategori…',
-                    hintStyle: const TextStyle(fontSize: 13.5, color: BK.ink3),
+                    hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
                     prefixIcon: const Icon(Icons.search, size: 19, color: BK.ink3),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
@@ -395,7 +395,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               Icon(Icons.near_me_rounded, size: 14, color: on ? Colors.white : BK.ink2),
             const SizedBox(width: 5),
             Text('Terdekat',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
           ]),
         ),
       ),
@@ -415,7 +415,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               border: Border.all(color: active ? _modeAccent : BK.line),
             ),
             child: Text(label,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2)),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink2)),
           ),
         ),
       );
@@ -427,7 +427,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         child: Container(
           height: 38,
           padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
           // Pill aktif MELUNCUR ke segmen yang ditekan (bukan crossfade warna).
           child: LayoutBuilder(builder: (context, c) {
             final idx = _type == '' ? 0 : (_type == 'booking' ? 1 : 2);
@@ -442,7 +442,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   height: double.infinity,
                   decoration: BoxDecoration(
                     color: BK.card,
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(BK.r8),
                     boxShadow: BK.elev1,
                   ),
                 ),
@@ -467,7 +467,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         child: Center(
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 200),
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: active ? color : BK.ink3),
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: active ? color : BK.ink3),
             child: Text(label),
           ),
         ),
@@ -539,7 +539,7 @@ class _TenantCard extends StatelessWidget {
             : ('Booking', BK.accent);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(BK.r20)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(t.isMakanOnly ? Icons.restaurant_rounded : Icons.event_available_rounded, size: 11, color: Colors.white),
         const SizedBox(width: 4),
@@ -554,22 +554,22 @@ class _TenantCard extends StatelessWidget {
     final open = _isOpenNow(t.openTime, t.closeTime);
     final parts = <Widget>[];
     void sep() {
-      if (parts.isNotEmpty) parts.add(const Text('  ·  ', style: TextStyle(fontSize: 12, color: BK.ink3)));
+      if (parts.isNotEmpty) parts.add(const Text('  ·  ', style: BKText.captionN));
     }
     if (t.businessCategory.isNotEmpty) {
       parts.add(Flexible(
         child: Text(_pretty(t.businessCategory),
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
       ));
     }
     if (distanceKm != null) {
       sep();
-      parts.add(Text('${distanceKm!.toStringAsFixed(1)} km', style: const TextStyle(fontSize: 12, color: BK.ink3)));
+      parts.add(Text('${distanceKm!.toStringAsFixed(1)} km', style: BKText.captionN));
     }
     if (open != null) {
       sep();
       parts.add(Text(open ? 'Buka' : 'Tutup',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: open ? BK.live : BK.ink3)));
+          style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: open ? BK.live : BK.ink3)));
     }
     return Row(children: parts);
   }
@@ -632,15 +632,15 @@ class _TenantCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                            style: BKText.h3),
                       ),
                       if (hasRating) ...[
                         const SizedBox(width: 8),
-                        const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF5A524)),
+                        const Icon(Icons.star_rounded, size: 15, color: BK.pend),
                         const SizedBox(width: 2),
                         Text(rating!.average.toStringAsFixed(1),
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.ink2)),
-                        Text(' (${rating!.count})', style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
+                        Text(' (${rating!.count})', style: BKText.hintN),
                       ],
                     ],
                   ),
@@ -652,9 +652,9 @@ class _TenantCard extends StatelessWidget {
                   Row(children: [
                     if (t.startingPrice > 0)
                       Text.rich(TextSpan(children: [
-                        const TextSpan(text: 'mulai ', style: TextStyle(fontSize: 12, color: BK.ink3)),
+                        const TextSpan(text: 'mulai ', style: BKText.captionN),
                         TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
-                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                       ]))
                     else
                       const SizedBox.shrink(),
@@ -666,7 +666,7 @@ class _TenantCard extends StatelessWidget {
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           const Icon(Icons.local_offer_rounded, size: 11, color: BK.crit),
                           const SizedBox(width: 4),
-                          Text(t.promoLabel, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: BK.crit)),
+                          Text(t.promoLabel, style: BKText.micro.copyWith(color: BK.crit)),
                         ]),
                       ),
                   ]),

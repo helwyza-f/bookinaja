@@ -399,7 +399,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Identitas & kontak',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
         actions: (_loading || _error != null)
             ? null
             : [
@@ -520,7 +520,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                       Row(children: [
                         const Icon(Icons.public, size: 15, color: BK.ink3),
                         const SizedBox(width: 6),
-                        Text('Zona waktu: $_timezone', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                        Text('Zona waktu: $_timezone', style: BKText.captionN),
                       ]),
                     ],
                     // Section bawah landing (Keunggulan + lainnya). Hero desc,
@@ -576,7 +576,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Row(children: [
         Text(t,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
         if (badge != null) ...[
           const SizedBox(width: 8),
           _badgeChip(badge),
@@ -584,14 +584,14 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         const Spacer(),
         if (canPreview)
           InkWell(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(BK.r6),
             onTap: () => _openPreviewFocus(field),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.visibility_outlined, size: 13, color: BK.accent),
                 SizedBox(width: 3),
-                Text('Lihat di halaman', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.accent)),
+                Text('Lihat di halaman', style: BKText.small.copyWith(color: BK.accent)),
               ]),
             ),
           ),
@@ -624,7 +624,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: allDone ? BK.liveSoft : BK.accentSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BK.rSm),
         border: Border.all(color: allDone ? BK.live : BK.accent.withValues(alpha: 0.4)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -635,13 +635,13 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           Expanded(
             child: Text(
                 allDone ? 'Langkah ini sudah lengkap' : 'Biar langkah ini beres, lengkapi $remaining hal:',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: allDone ? BK.live : BK.ink)),
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: allDone ? BK.live : BK.ink)),
           ),
         ]),
         if (!allDone) ...[
           const SizedBox(height: 4),
-          const Text('Ketuk item untuk lompat ke isiannya. Selain ini opsional.',
-              style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+          Text('Ketuk item untuk lompat ke isiannya. Selain ini opsional.',
+              style: BKText.smallN.copyWith(height: 1.3)),
         ],
         const SizedBox(height: 10),
         for (final it in items) _checkRow(it.$2, it.$1, () => _scrollToField(it.$3)),
@@ -651,7 +651,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
 
   Widget _checkRow(bool done, String label, VoidCallback onTap) {
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(BK.r8),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
@@ -661,12 +661,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: done ? BK.ink3 : BK.ink2,
-                  decoration: done ? TextDecoration.lineThrough : null,
-                )),
+                style: BKText.bodySm.copyWith(color: done ? BK.ink3 : BK.ink2, decoration: done ? TextDecoration.lineThrough : null)),
           ),
           // Petunjuk bisa diketuk — hanya untuk yang belum beres.
           if (!done) const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: BK.accent),
@@ -691,7 +686,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.r6)),
       child: Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
     );
   }
@@ -724,13 +719,13 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       key: _anchorKey('location'),
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BK.rSm),
         onTap: _openLocationPicker,
         child: Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: has ? BK.liveSoft : BK.card,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: has ? BK.live.withValues(alpha: .4) : BK.line),
           ),
           child: Row(children: [
@@ -740,8 +735,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  const Text('Titik lokasi di peta',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                  Text('Titik lokasi di peta',
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(width: 8),
                   _badgeChip(_Badge.wajib),
                 ]),
@@ -753,7 +748,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                       _address.text.trim(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.3, fontWeight: FontWeight.w500),
+                      style: BKText.caption.copyWith(color: BK.ink2, height: 1.3),
                     ),
                   const SizedBox(height: 2),
                   Text(
@@ -761,9 +756,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                     style: const TextStyle(fontSize: 10.5, color: BK.ink3, height: 1.2),
                   ),
                 ] else
-                  const Text(
+                  Text(
                     'Tandai lokasi bisnismu di peta (ala Gojek)',
-                    style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3),
+                    style: BKText.hintN.copyWith(height: 1.3),
                   ),
               ]),
             ),
@@ -782,7 +777,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
           color: selected ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: selected ? BK.accent : BK.line),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -794,11 +789,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             const SizedBox(width: 5),
           ],
           Text(label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : BK.ink2,
-              )),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: selected ? Colors.white : BK.ink2)),
         ]),
       ),
     );
@@ -809,7 +800,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .4, color: BK.ink3)),
+        child: Text(title, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: .4)),
       ),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in opts)
@@ -833,7 +824,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text('Kategori', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+          Text('Kategori', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           _badgeChip(_Badge.wajib),
         ]),
@@ -861,14 +852,14 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
               isDense: true,
               filled: true,
               fillColor: BK.card,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
             ),
           ),
           const Padding(
             padding: EdgeInsets.only(top: 5, left: 2),
             child: Text('Dipakai sebagai kategori bisnismu di halaman jelajah.',
-                style: TextStyle(fontSize: 11, color: BK.ink3)),
+                style: BKText.smallN),
           ),
         ],
       ]),
@@ -882,13 +873,13 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   /// Catatan "teks abu-abu = default" untuk field page-builder.
   Widget _pbDefaultNote() => Container(
         padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
-        child: const Row(children: [
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+        child: Row(children: [
           Icon(Icons.info_outline_rounded, size: 15, color: BK.ink3),
           SizedBox(width: 8),
           Expanded(
             child: Text('Teks abu-abu = default yang sedang tampil. Biarkan kosong untuk pakai default, isi untuk mengganti.',
-                style: TextStyle(fontSize: 11.5, color: BK.ink2, height: 1.35)),
+                style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35)),
           ),
         ]),
       );
@@ -945,8 +936,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Badge singkat keunggulan bisnismu. Isi minimal 1 (tampil sebagai chip di hero).',
-            style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+        Text('Badge singkat keunggulan bisnismu. Isi minimal 1 (tampil sebagai chip di hero).',
+            style: BKText.smallN.copyWith(height: 1.3)),
         const SizedBox(height: 8),
         if (_features.isNotEmpty)
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -955,15 +946,15 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                 padding: const EdgeInsets.only(left: 12, right: 6, top: 7, bottom: 7),
                 decoration: BoxDecoration(
                   color: BK.accentSoft,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   border: Border.all(color: BK.accent.withValues(alpha: 0.4)),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(_features[i],
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent)),
+                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
                   const SizedBox(width: 4),
                   InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(BK.r20),
                     onTap: () => setState(() {
                       _features.removeAt(i);
                       _dirty = true;
@@ -978,7 +969,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           Expanded(
             child: TextField(
               controller: _featureInput,
-              style: const TextStyle(fontSize: 14, color: BK.ink),
+              style: BKText.bodyLgN.copyWith(color: BK.ink),
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _addFeature(),
               decoration: InputDecoration(
@@ -987,9 +978,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                 filled: true,
                 fillColor: BK.card,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
               ),
             ),
           ),
@@ -999,7 +990,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             icon: const Icon(Icons.add_rounded, color: Colors.white),
             style: IconButton.styleFrom(
               backgroundColor: BK.accent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               padding: const EdgeInsets.all(12),
             ),
           ),
@@ -1030,7 +1021,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
         title: const Text('Cara pakai form ini',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            style: BKText.title),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: const [
           _LegendRow(
             icon: Icons.place_outlined,
@@ -1067,12 +1058,12 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Reset semua isian?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Reset semua isian?', style: BKText.title),
         content: const Text(
           'Semua field identitas, kontak, dan teks section akan dikosongkan '
           'seperti setup awal. Perubahan baru tersimpan setelah kamu menekan '
           '"Simpan".',
-          style: TextStyle(fontSize: 13.5, color: BK.ink2),
+          style: BKText.bodyN,
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
@@ -1111,8 +1102,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Buang perubahan?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        content: const Text('Perubahan identitas belum disimpan.', style: TextStyle(fontSize: 13.5, color: BK.ink2)),
+        title: const Text('Buang perubahan?', style: BKText.title),
+        content: const Text('Perubahan identitas belum disimpan.', style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Lanjut edit')),
           FilledButton(
@@ -1137,19 +1128,19 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+          Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
           if (badge != null) ...[const SizedBox(width: 8), _badgeChip(badge)],
           const Spacer(),
           if (canPreview)
             InkWell(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(BK.r6),
               onTap: () => _openPreviewFocus(field),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.visibility_outlined, size: 13, color: BK.accent),
                   SizedBox(width: 3),
-                  Text('Lihat di halaman', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.accent)),
+                  Text('Lihat di halaman', style: BKText.small.copyWith(color: BK.accent)),
                 ]),
               ),
             ),
@@ -1160,7 +1151,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             const Icon(Icons.place_outlined, size: 12, color: BK.ink3),
             const SizedBox(width: 4),
             Expanded(
-              child: Text(location, style: const TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+              child: Text(location, style: BKText.smallN.copyWith(height: 1.3)),
             ),
           ]),
         ],
@@ -1173,16 +1164,16 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             // Selalu rebuild: banner checklist wajib ikut update real-time.
             setState(() => _dirty = true);
           },
-          style: const TextStyle(fontSize: 14, color: BK.ink),
+          style: BKText.bodyLgN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
             isDense: true,
             filled: true,
             fillColor: BK.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
           ),
         ),
       ]),
@@ -1191,23 +1182,20 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
 
   Widget _timeField(String label, String value, VoidCallback onTap) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       InkWell(
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(BK.rSm),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(11), border: Border.all(color: BK.line)),
+          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
           child: Row(children: [
             const Icon(Icons.schedule, size: 16, color: BK.accent),
             const SizedBox(width: 10),
             Expanded(
               child: Text(value.isEmpty ? '—' : value,
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: value.isEmpty ? BK.ink3 : BK.ink)),
+                  style: BKText.bodyStrong.copyWith(color: value.isEmpty ? BK.ink3 : BK.ink)),
             ),
             const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
           ]),
@@ -1229,15 +1217,15 @@ class _LegendRow extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         padding: const EdgeInsets.all(7),
-        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(9)),
+        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r8)),
         child: Icon(icon, size: 18, color: BK.accent),
       ),
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text(title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          Text(body, style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.35)),
+          Text(body, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.35)),
         ]),
       ),
     ]);

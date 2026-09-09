@@ -112,9 +112,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Detail Transaksi',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink),
+          style: BKText.h2.copyWith(fontWeight: FontWeight.w900),
         ),
       ),
       body: _loading
@@ -176,7 +176,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: BK.liveSoft,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(BK.radius),
               border: Border.all(color: BK.live.withValues(alpha: .25)),
             ),
             child: Row(
@@ -219,7 +219,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           Container(
             decoration: BoxDecoration(
               color: BK.card,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(BK.r20),
               border: Border.all(color: BK.line),
             ),
             child: Column(
@@ -426,14 +426,14 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: BK.accent,
                     side: BorderSide(color: BK.accent.withValues(alpha: .35)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
                   ),
                   onPressed: _acting ? null : () => _addItems(order),
                   icon: const Icon(Icons.add_rounded, size: 20),
-                  label: const Text(
+                  label: Text(
                     'Tambah item',
                     maxLines: 1,
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -453,22 +453,22 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   ? FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: BK.live,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
                       ),
                       onPressed: _acting ? null : () => _closeBon(order),
                       icon: const Icon(Icons.check_circle_rounded, size: 20),
-                      label: const Text('Tutup bon',
-                          maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      label: Text('Tutup bon',
+                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                     )
                   : FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: BK.accent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
                       ),
                       onPressed: _acting ? null : () => _payAndClose(order),
                       icon: const Icon(Icons.point_of_sale_rounded, size: 20),
-                      label: const Text('Bayar & tutup',
-                          maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      label: Text('Bayar & tutup',
+                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                     ),
             ),
           ),
@@ -538,7 +538,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => ChangeNotifierProvider<PosController>.value(
         value: ctrl,
         child: PosPaymentSheet(total: billed, methods: ctrl.paymentMethods, orderId: order.id),
@@ -570,8 +570,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Batalkan pesanan?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        content: const Text('Pesanan terbuka ini akan dibatalkan.', style: TextStyle(fontSize: 13.5, color: BK.ink2)),
+        title: const Text('Batalkan pesanan?', style: BKText.title),
+        content: const Text('Pesanan terbuka ini akan dibatalkan.', style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Tidak')),
           FilledButton(
@@ -620,7 +620,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(BK.radius),
         border: Border.all(color: BK.line),
       ),
       child: Column(
@@ -633,7 +633,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   a.methodLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink),
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800),
                 ),
               ),
               const SizedBox(width: 8),
@@ -644,9 +644,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           Row(
             children: [
               if (a.amount > 0)
-                Text('Rp${rupiah(a.amount)}', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                Text('Rp${rupiah(a.amount)}', style: BKText.captionN),
               const Spacer(),
-              Text(_time(a.createdAt), style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text(_time(a.createdAt), style: BKText.hintN),
             ],
           ),
           const SizedBox(height: 10),
@@ -654,7 +654,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             GestureDetector(
               onTap: () => _viewProof(a.proofUrl),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 child: SizedBox(
                   height: 170,
                   width: double.infinity,
@@ -676,27 +676,27 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             Row(children: [
               const Icon(Icons.zoom_in_rounded, size: 15, color: BK.ink3),
               const SizedBox(width: 5),
-              const Text('Ketuk untuk perbesar', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+              const Text('Ketuk untuk perbesar', style: BKText.hintN),
             ]),
           ] else ...[
             // Metode tanpa lampiran (cash / transfer tanpa upload) — tetap bisa
             // diverifikasi manual oleh kasir.
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
               child: Row(children: [
                 const Icon(Icons.info_outline_rounded, size: 16, color: BK.ink3),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text('Diajukan tanpa lampiran bukti. Konfirmasi pembayaran diterima sebelum menerima.',
-                      style: TextStyle(fontSize: 12, color: BK.ink2)),
+                      style: BKText.captionN.copyWith(color: BK.ink2)),
                 ),
               ]),
             ),
           ],
           if (a.payerNote.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Catatan: ${a.payerNote}', style: const TextStyle(fontSize: 12, color: BK.ink2)),
+            Text('Catatan: ${a.payerNote}', style: BKText.captionN.copyWith(color: BK.ink2)),
           ],
           // CTA verifikasi — muncul untuk attempt yang masih menunggu keputusan.
           if (a.isPending && a.id.isNotEmpty) ...[
@@ -900,9 +900,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           child: Row(children: [
             Icon(icon, size: 17, color: color),
             const SizedBox(width: 10),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: BK.ink))),
+            Expanded(child: Text(text, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600))),
             if (trailing != null)
-              Text(trailing, style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+              Text(trailing, style: BKText.bodySm.copyWith(color: BK.ink3)),
           ]),
         );
 
@@ -911,7 +911,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(BK.radius),
           border: Border.all(color: order.isSelfOrder ? BK.accent.withValues(alpha: 0.3) : BK.line),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -929,7 +929,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: BK.pendSoft,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(BK.r16),
             border: Border.all(color: BK.pend.withValues(alpha: 0.35)),
           ),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -937,11 +937,11 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Catatan pemesan',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.pend, letterSpacing: 0.3)),
+                Text('Catatan pemesan',
+                    style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.pend, letterSpacing: 0.3)),
                 const SizedBox(height: 3),
                 Text(order.notes.trim(),
-                    style: const TextStyle(fontSize: 13, color: BK.ink, height: 1.4)),
+                    style: BKText.bodyMdN.copyWith(color: BK.ink, height: 1.4)),
               ]),
             ),
           ]),
@@ -970,12 +970,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(BK.radius),
         border: Border.all(color: BK.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Penyiapan pesanan',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
+        Text('Penyiapan pesanan',
+            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
         const SizedBox(height: 10),
         FulfillmentStepperRow(status: current, accent: BK.accent),
         const SizedBox(height: 12),
@@ -992,10 +992,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             ),
           )
         else
-          Row(children: const [
+          Row(children: [
             Icon(Icons.check_circle_rounded, size: 18, color: BK.live),
             SizedBox(width: 8),
-            Text('Siap diambil/diantar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.live)),
+            Text('Siap diambil/diantar', style: BKText.bodyMd.copyWith(color: BK.live)),
           ]),
       ]),
     );
@@ -1028,7 +1028,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                 height: 34,
                 decoration: BoxDecoration(
                   color: BK.card2,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                 ),
                 child: const Icon(Icons.local_mall_rounded, size: 18, color: BK.ink3),
               ),
@@ -1044,7 +1044,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                     const SizedBox(height: 4),
                     Text(
                       '${item.quantity} × Rp${rupiah(item.unitPrice)}',
-                      style: const TextStyle(fontSize: 12, color: BK.ink3),
+                      style: BKText.captionN,
                     ),
                   ],
                 ),
@@ -1052,7 +1052,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               const SizedBox(width: 10),
               Text(
                 'Rp${rupiah(item.subtotal)}',
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: BK.ink),
+                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900),
               ),
             ],
           ),
@@ -1119,15 +1119,15 @@ class _SquareAction extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: BK.card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           child: Container(
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(BK.r16),
               border: Border.all(color: borderColor),
             ),
             child: Icon(icon, color: onTap == null ? BK.ink3 : color, size: 24),
@@ -1218,20 +1218,20 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
       builder: (context, scrollCtrl) => Container(
         decoration: const BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
         ),
         child: Column(
           children: [
             const SizedBox(height: 10),
             Container(
               width: 40, height: 4,
-              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Tambah item', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BK.ink)),
+                child: Text('Tambah item', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
               ),
             ),
             Padding(
@@ -1244,7 +1244,7 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
                   filled: true,
                   fillColor: BK.card2,
                   contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r14), borderSide: BorderSide.none),
                 ),
               ),
             ),
@@ -1304,16 +1304,16 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: BK.card2,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         border: Border.all(color: BK.line),
       ),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 3),
-            Text('Rp${rupiah(m.price)}', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+            Text('Rp${rupiah(m.price)}', style: BKText.captionN),
           ]),
         ),
         const SizedBox(width: 8),
@@ -1326,14 +1326,14 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             ),
             onPressed: () => _inc(m),
-            child: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+            child: Text('Tambah', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
           )
         else
           Row(children: [
             _qtyBtn(Icons.remove, () => _dec(m)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text('$qty', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: BK.ink)),
+              child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
             ),
             _qtyBtn(Icons.add, () => _inc(m)),
           ]),
@@ -1345,10 +1345,10 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(BK.r8),
           child: Container(
             width: 30, height: 30,
-            decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(9)),
+            decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.r8)),
             child: Icon(i, color: Colors.white, size: 16),
           ),
         ),

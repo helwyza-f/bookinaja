@@ -108,7 +108,7 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Halaman landing',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
         actions: [
           if (!_loading && _error == null && _previewUrl.isNotEmpty)
             IconButton(
@@ -140,9 +140,9 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                     child: Row(children: [
-                      const Text('SECTION', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+                      Text('SECTION', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
                       const SizedBox(width: 8),
-                      Text('Tahan & geser untuk urutkan', style: TextStyle(fontSize: 11, color: BK.ink3.withValues(alpha: 0.8))),
+                      Text('Tahan & geser untuk urutkan', style: BKText.smallN.copyWith(color: BK.ink3.withValues(alpha: 0.8))),
                     ]),
                   ),
                   Expanded(
@@ -183,29 +183,29 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
   /// Tombol pratinjau ringan — buka pratinjau penuh (fullscreen) on-demand,
   /// bukan WebView inline (yang berat saat layar dibuka).
   Widget _previewButton() => InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BK.rSm),
         onTap: _openFullPreview,
         child: Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: BK.line),
           ),
           child: Row(children: [
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
               child: const Icon(Icons.visibility_rounded, color: BK.accent, size: 20),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Lihat pratinjau', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text('Lihat pratinjau', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 SizedBox(height: 1),
                 Text('Cek tampilan halaman setelah menyusun section.',
-                    style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+                    style: BKText.hintN.copyWith(height: 1.3)),
               ]),
             ),
             const Icon(Icons.fullscreen_rounded, size: 22, color: BK.ink3),
@@ -221,7 +221,7 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(BK.r14),
           border: Border.all(color: BK.line),
         ),
         child: Row(children: [
@@ -236,7 +236,7 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-                color: s.enabled ? BK.accentSoft : BK.card2, borderRadius: BorderRadius.circular(9)),
+                color: s.enabled ? BK.accentSoft : BK.card2, borderRadius: BorderRadius.circular(BK.r8)),
             child: Icon(_iconFor(s.type), size: 17, color: s.enabled ? BK.accent : BK.ink3),
           ),
           const SizedBox(width: 11),
@@ -245,9 +245,9 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
               Text(s.displayLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: s.enabled ? BK.ink : BK.ink3)),
+                  style: BKText.bodyStrong.copyWith(color: s.enabled ? BK.ink : BK.ink3)),
               if (s.variant.isNotEmpty)
-                Text('Gaya: ${s.variant}', style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                Text('Gaya: ${s.variant}', style: BKText.smallN),
             ]),
           ),
           Switch.adaptive(

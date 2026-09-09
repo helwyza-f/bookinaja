@@ -8,7 +8,7 @@ class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   // Sama dengan `color:` di konfigurasi flutter_native_splash (pubspec).
-  static const Color _brandDark = Color(0xFF1A181D);
+  static const Color _brandDark = Color(0xFF1A181D); // design-ok: aksen varian one-off
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +29,7 @@ class SplashScreen extends StatelessWidget {
               height: 24,
               child: CircularProgressIndicator(
                 strokeWidth: 2.4,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0x66FFFFFF)),
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0x66FFFFFF)), // design-ok: scrim/overlay ber-alpha
               ),
             ),
           ],

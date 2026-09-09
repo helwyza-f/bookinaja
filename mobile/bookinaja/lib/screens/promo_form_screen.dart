@@ -180,7 +180,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: Text(widget.isEdit ? 'Edit Promo' : 'Promo Baru',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const LoadingList()
@@ -234,7 +234,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(BK.radius),
         gradient: const LinearGradient(
-            colors: [BK.accent, Color(0xFF5B8BFF)],
+            colors: [BK.accent, Color(0xFF5B8BFF)], // design-ok: aksen varian one-off
             begin: Alignment.topLeft,
             end: Alignment.bottomRight),
         boxShadow: [
@@ -252,15 +252,14 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                 Text(name.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                    style: BKText.small.copyWith(color: Colors.white70, letterSpacing: 1)),
               ]),
               const SizedBox(height: 10),
               Text('Diskon ${_valueInt > 0 ? _discountLabel : '—'}',
                   style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
               Text(_validitySummary(),
-                  style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                  style: BKText.hintN.copyWith(color: Colors.white70)),
             ]),
           ),
         ),
@@ -278,8 +277,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
           child: RotatedBox(
             quarterTurns: 3,
             child: Text(code,
-                style: const TextStyle(
-                    color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 3)),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 3)),
           ),
         ),
       ]),
@@ -307,7 +305,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
         const SizedBox(height: 14),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Text(_type == 'percentage' ? '%' : 'Rp',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BK.ink3)),
+              style: BKText.h1.copyWith(color: BK.ink3)),
           const SizedBox(width: 12),
           Expanded(
             child: TextField(
@@ -344,7 +342,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   Widget _behaviorRow() {
     final floating = _behavior == 'floating';
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(BK.r10),
       onTap: () => setState(() => _behavior = floating ? 'locked' : 'floating'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
@@ -354,16 +352,16 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Perilaku diskon',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                  style: BKText.bodyStrong),
               Text(floating ? 'Floating — ikut naik bila total bertambah' : 'Locked — dihitung di booking awal',
-                  style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                  style: BKText.smallN),
             ]),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r8)),
             child: Text(floating ? 'Floating' : 'Locked',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+                style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
           ),
         ]),
       ),
@@ -407,7 +405,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
         Container(
           width: 40, height: 40,
           decoration: BoxDecoration(
-              color: _isActive ? BK.liveSoft : BK.card2, borderRadius: BorderRadius.circular(11)),
+              color: _isActive ? BK.liveSoft : BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
           child: Icon(_isActive ? Icons.check_circle_rounded : Icons.pause_circle_outline_rounded,
               color: _isActive ? BK.live : BK.ink3, size: 21),
         ),
@@ -415,9 +413,9 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_isActive ? 'Promo aktif' : 'Nonaktif',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.ink)),
+                style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
             Text(_isActive ? 'Bisa langsung dipakai customer' : 'Disimpan tapi belum bisa dipakai',
-                style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                style: BKText.hintN),
           ]),
         ),
         Switch(value: _isActive, activeThumbColor: BK.accent, onChanged: (v) => setState(() => _isActive = v)),
@@ -489,12 +487,12 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   Widget _usageCard() {
     return BKCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Pemakaian promo',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: BK.ink)),
+        Text('Pemakaian promo',
+            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         if (_redemptions.isEmpty)
           const Text('Belum ada booking yang memakai promo ini.',
-              style: TextStyle(fontSize: 12.5, color: BK.ink3))
+              style: BKText.bodySmN)
         else
           ..._redemptions.map((r) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -502,13 +500,13 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(r.customerName,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: BK.ink)),
+                          style: BKText.bodyMd),
                       Text('${r.resourceName} · ${r.bookingStatus}',
-                          style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                          style: BKText.smallN),
                     ]),
                   ),
                   Text('-Rp ${rupiah(r.discountAmount)}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: BK.live)),
+                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.live)),
                 ]),
               )),
       ]),
@@ -530,7 +528,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
         const Align(
           alignment: Alignment.centerLeft,
           child: Text('Kosongkan salah satu untuk tanpa batas di sisi itu.',
-              style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+              style: BKText.hintN),
         ),
       ]),
       onSave: () => setState(() {
@@ -542,7 +540,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
 
   Widget _sheetDateRow(String label, DateTime? value, ValueChanged<DateTime?> onPick) {
     return Row(children: [
-      SizedBox(width: 72, child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink2))),
+      SizedBox(width: 72, child: Text(label, style: BKText.bodyMd.copyWith(color: BK.ink2))),
       Expanded(
         child: GestureDetector(
           onTap: () async {
@@ -558,13 +556,13 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-                color: BK.card2, borderRadius: BorderRadius.circular(11), border: Border.all(color: BK.line)),
+                color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
             child: Row(children: [
               const Icon(Icons.calendar_today_outlined, size: 15, color: BK.ink3),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(value == null ? 'Pilih tanggal' : _fmtDate(value),
-                    style: TextStyle(fontSize: 13, color: value == null ? BK.ink3 : BK.ink)),
+                    style: BKText.bodyMdN.copyWith(color: value == null ? BK.ink3 : BK.ink)),
               ),
               if (value != null)
                 GestureDetector(
@@ -584,7 +582,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
     await _sheet(
       title: 'Hari & jam berlaku',
       builder: (ctx, setSheet) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Hari', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text('Hari', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final d in _dayOptions)
@@ -592,9 +590,9 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
         ]),
         const SizedBox(height: 6),
         Text(days.isEmpty ? 'Kosong = berlaku setiap hari.' : '${days.length} hari dipilih',
-            style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+            style: BKText.hintN),
         const SizedBox(height: 16),
-        const Text('Jam', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text('Jam', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(child: _sheetTimeBtn('Mulai', start, (t) => setSheet(() => start = t))),
@@ -603,7 +601,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
         ]),
         const SizedBox(height: 6),
         const Text('Isi dua-duanya bila promo hanya di jam tertentu.',
-            style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+            style: BKText.hintN),
       ]),
       onSave: () => setState(() {
         _weekdays..clear()..addAll(days);
@@ -622,13 +620,13 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-            color: BK.card2, borderRadius: BorderRadius.circular(11), border: Border.all(color: BK.line)),
+            color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
         child: Row(children: [
           const Icon(Icons.schedule_rounded, size: 15, color: BK.ink3),
           const SizedBox(width: 8),
           Expanded(
             child: Text(value == null ? label : value.format(context),
-                style: TextStyle(fontSize: 13, color: value == null ? BK.ink3 : BK.ink)),
+                style: BKText.bodyMdN.copyWith(color: value == null ? BK.ink3 : BK.ink)),
           ),
           if (value != null)
             GestureDetector(onTap: () => onPick(null), child: const Icon(Icons.close_rounded, size: 15, color: BK.ink3)),
@@ -643,7 +641,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
       title: 'Resource berlaku',
       builder: (ctx, setSheet) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(sel.isEmpty ? 'Kosong = berlaku di semua resource.' : '${sel.length} dipilih',
-            style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+            style: BKText.hintN),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final r in _resources)
@@ -688,26 +686,26 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
 
   Widget _sheetNumField(String label, TextEditingController c, {String? hint}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(label, style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 6),
       TextField(
         controller: c,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(fontSize: 14, color: BK.ink),
+        style: BKText.bodyLgN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(color: BK.ink3, fontSize: 13),
+          hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
           isDense: true,
           filled: true,
           fillColor: BK.card2,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
         ),
       ),
     ]);
@@ -719,12 +717,11 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             color: sel ? BK.accent : BK.card2,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(BK.r10),
             border: Border.all(color: sel ? BK.accent : BK.line),
           ),
           child: Text(label,
-              style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : BK.ink2)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: sel ? Colors.white : BK.ink2)),
         ),
       );
 
@@ -739,7 +736,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
       isScrollControlled: true,
       backgroundColor: BK.card,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: StatefulBuilder(
@@ -750,11 +747,11 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                 Center(
                   child: Container(
                     width: 40, height: 4,
-                    decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+                    decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
                   ),
                 ),
                 const SizedBox(height: 14),
-                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text(title, style: BKText.title),
                 const SizedBox(height: 16),
                 builder(ctx, setSheet),
                 const SizedBox(height: 20),
@@ -782,7 +779,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
     bool disabled = false,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(BK.rSm),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -792,13 +789,12 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label,
-                  style: TextStyle(
-                      fontSize: 13.5, fontWeight: FontWeight.w700, color: disabled ? BK.ink3 : BK.ink)),
+                  style: BKText.bodyStrong.copyWith(color: disabled ? BK.ink3 : BK.ink)),
               const SizedBox(height: 1),
               Text(disabled ? 'Belum ada resource' : value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  style: BKText.hintN),
             ]),
           ),
           if (!disabled) const Icon(Icons.chevron_right_rounded, color: BK.ink3),
@@ -809,7 +805,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
 
   Widget _inlineRow({required IconData icon, required String label, required String value, VoidCallback? onTap}) {
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(BK.r10),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
@@ -817,9 +813,9 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
           Icon(icon, size: 18, color: BK.ink3),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+            child: Text(label, style: BKText.bodyStrong),
           ),
-          Text(value, style: const TextStyle(fontSize: 12.5, color: BK.ink2, fontWeight: FontWeight.w600)),
+          Text(value, style: BKText.bodySm),
           const SizedBox(width: 4),
           const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
         ]),
@@ -830,8 +826,8 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   Widget _sectionTitle(String title, String sub) => Padding(
         padding: const EdgeInsets.only(bottom: 10, left: 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
-          Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+          Text(title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+          Text(sub, style: BKText.hintN),
         ]),
       );
 
@@ -843,7 +839,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   Widget _segmented(String value, Map<String, String> options, ValueChanged<String> onChanged) {
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
       child: Row(
         children: options.entries.map((e) {
           final sel = e.key == value;
@@ -855,15 +851,14 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: BoxDecoration(
                   color: sel ? BK.card : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(BK.r8),
                   boxShadow: sel
                       ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 1))]
                       : null,
                 ),
                 child: Text(e.value,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700, color: sel ? BK.ink : BK.ink3)),
+                    style: BKText.bodyMd.copyWith(color: sel ? BK.ink : BK.ink3)),
               ),
             ),
           );
@@ -875,7 +870,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
   Widget _plainField(String label, TextEditingController controller,
       {String? hint, int maxLines = 1, bool caps = false, VoidCallback? onChanged}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 4),
       TextField(
         controller: controller,
@@ -884,10 +879,10 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
             ? [TextInputFormatter.withFunction((o, n) => n.copyWith(text: n.text.toUpperCase()))]
             : null,
         onChanged: onChanged == null ? null : (_) => onChanged(),
-        style: const TextStyle(fontSize: 14.5, color: BK.ink, fontWeight: FontWeight.w600),
+        style: BKText.t145.copyWith(fontWeight: FontWeight.w600),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(color: BK.ink3, fontSize: 14, fontWeight: FontWeight.w400),
+          hintStyle: BKText.bodyLg.copyWith(fontWeight: FontWeight.w400, color: BK.ink3),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 4),
           border: InputBorder.none,

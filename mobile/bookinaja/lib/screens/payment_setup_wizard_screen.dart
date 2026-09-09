@@ -34,7 +34,7 @@ class _View extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Setup Pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Setup Pembayaran', style: BKText.title),
       ),
       body: c.state.when(
         loading: () => const LoadingList(),
@@ -84,13 +84,13 @@ class _View extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(ready ? 'Siap terima pembayaran online' : 'Belum bisa terima pembayaran online',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ready ? BK.live : BK.ink)),
+                    style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: ready ? BK.live : BK.ink)),
                 const SizedBox(height: 3),
                 Text(
                   ready
                       ? 'Pelanggan bisa bayar transfer atau QRIS, lalu kamu verifikasi manual.'
                       : 'Aktifkan minimal satu metode pembayaran di bawah.',
-                  style: const TextStyle(fontSize: 12, color: BK.ink2, height: 1.4),
+                  style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
                 ),
               ]),
             ),
@@ -124,7 +124,7 @@ class _View extends StatelessWidget {
   }
 
   Widget _label(String t) => Text(t,
-      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3));
+      style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1));
 
   Widget _stepCard({
     required IconData icon,
@@ -136,14 +136,14 @@ class _View extends StatelessWidget {
   }) {
     final accent = optional ? BK.ink2 : BK.accent;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(BK.rSm),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: completed ? BK.liveSoft : BK.card,
           border: Border.all(color: completed ? BK.live : BK.line, width: 1.2),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
         ),
         child: Row(children: [
           Container(
@@ -159,14 +159,14 @@ class _View extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink))),
+                Flexible(child: Text(title, style: BKText.bodyStrong)),
                 if (optional && !completed) ...[
                   const SizedBox(width: 6),
                   Pill.mut('Opsional'),
                 ],
               ]),
               const SizedBox(height: 2),
-              Text(description, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+              Text(description, style: BKText.hintN.copyWith(height: 1.35)),
             ]),
           ),
           const SizedBox(width: 6),

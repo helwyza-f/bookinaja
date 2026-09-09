@@ -45,7 +45,7 @@ class _CashSheet extends StatelessWidget {
             child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill))),
           ),
           const SizedBox(height: 14),
-          const Text('Kas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: BK.ink)),
+          Text('Kas', style: BKText.t17.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 14),
 
           if (s != null && s.needsDailyClose) ...[
@@ -53,16 +53,16 @@ class _CashSheet extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: BK.crit.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 border: Border.all(color: BK.crit.withValues(alpha: 0.28)),
               ),
-              child: Row(children: const [
+              child: Row(children: [
                 Icon(Icons.warning_amber_rounded, size: 20, color: BK.crit),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Sesi kemarin belum ditutup. Tutup buku dulu agar tiap hari punya laporan.',
-                    style: TextStyle(fontSize: 12.5, height: 1.35, color: BK.ink2),
+                    style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.35),
                   ),
                 ),
               ]),
@@ -123,8 +123,8 @@ class _CashSheet extends StatelessWidget {
       Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.radius)),
-        child: const Text('Belum ada shift kas terbuka. Buka shift untuk mulai mencatat kas.',
-            style: TextStyle(fontSize: 12, color: BK.ink3, height: 1.35)),
+        child: Text('Belum ada shift kas terbuka. Buka shift untuk mulai mencatat kas.',
+            style: BKText.captionN.copyWith(height: 1.35)),
       ),
       const SizedBox(height: 12),
       FilledButton.icon(
@@ -158,9 +158,9 @@ class _CashSheet extends StatelessWidget {
         child: Column(children: [
           if (s.openedAt != null) ...[
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Shift dibuka', style: TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+              Text('Shift dibuka', style: BKText.bodySm.copyWith(color: BK.ink3)),
               Text(_fmtDateTime(s.openedAt!),
-                  style: const TextStyle(fontSize: 12.5, color: BK.ink, fontWeight: FontWeight.w700)),
+                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
             ]),
             const Divider(height: 18, color: BK.line),
           ],
@@ -174,10 +174,10 @@ class _CashSheet extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       if (gated) ...[
-        const Text(
+        Text(
           'Sesi ini dibuka hari sebelumnya. Tutup buku dulu untuk mengunci laporan '
           'harian, lalu buka sesi baru untuk hari ini.',
-          style: TextStyle(fontSize: 12.5, height: 1.4, color: BK.ink2),
+          style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
@@ -339,37 +339,37 @@ class _AmountDialogState extends State<_AmountDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: BK.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-      title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
+      title: Text(widget.title, style: BKText.t17.copyWith(fontWeight: FontWeight.w900)),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.label, style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w700)),
+        Text(widget.label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink3)),
         const SizedBox(height: 8),
         TextField(
           controller: _ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: const [ThousandsInputFormatter()],
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink),
+          style: BKText.h1.copyWith(fontWeight: FontWeight.w900),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
             fillColor: BK.card2,
             hintText: '0',
             hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w900),
-            prefixIcon: const Padding(
+            prefixIcon: Padding(
               padding: EdgeInsets.only(left: 14, right: 6),
-              child: Text('Rp', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink2)),
+              child: Text('Rp', style: BKText.h2.copyWith(color: BK.ink2)),
             ),
             prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.line),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.accent, width: 1.5),
             ),
           ),
@@ -425,10 +425,10 @@ class _TextDialogState extends State<_TextDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: BK.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-      title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink, fontSize: 17)),
+      title: Text(widget.title, style: BKText.t17.copyWith(fontWeight: FontWeight.w900)),
       content: TextField(
         controller: _ctrl,
         autofocus: true,
@@ -442,11 +442,11 @@ class _TextDialogState extends State<_TextDialog> {
           hintStyle: const TextStyle(color: BK.ink3),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             borderSide: const BorderSide(color: BK.line),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             borderSide: const BorderSide(color: BK.accent, width: 1.5),
           ),
         ),

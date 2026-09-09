@@ -216,7 +216,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                 height: 4,
                 decoration: BoxDecoration(
                   color: i <= _step ? BK.accent : BK.line,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(BK.r4),
                 ),
               ),
             ),
@@ -238,10 +238,10 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             height: 76,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                  colors: [BK.accent, Color(0xFF7AA2FF)],
+                  colors: [BK.accent, BK.accentGradTop],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(BK.r22),
               boxShadow: [
                 BoxShadow(
                     color: BK.accent.withValues(alpha: .3),
@@ -257,13 +257,12 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        const Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu — bisa diubah nanti.',
+        Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu — bisa diubah nanti.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: BK.ink3, fontSize: 13.5, height: 1.4)),
+            style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 26),
-        const Text('NAMA BISNIS',
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: BK.ink3)),
+        Text('NAMA BISNIS',
+            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
         const SizedBox(height: 8),
         TextField(
           controller: _name,
@@ -272,7 +271,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
           onSubmitted: (_) => _next(),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: BK.ink),
+          style: BKText.title.copyWith(fontWeight: FontWeight.w600),
           decoration: InputDecoration(
             hintText: 'Contoh: Kopi Senja',
             hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w500),
@@ -281,23 +280,22 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             fillColor: BK.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(BK.r14),
                 borderSide: const BorderSide(color: BK.line)),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(BK.r14),
                 borderSide: const BorderSide(color: BK.accent, width: 1.6)),
             errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(BK.r14),
                 borderSide: const BorderSide(color: BK.crit)),
             focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(BK.r14),
                 borderSide: const BorderSide(color: BK.crit, width: 1.6)),
           ),
         ),
         const SizedBox(height: 22),
-        const Text('ALAMAT HALAMAN',
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: BK.ink3)),
+        Text('ALAMAT HALAMAN',
+            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
         const SizedBox(height: 8),
         TextField(
           controller: _slugCtrl,
@@ -305,20 +303,20 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           onChanged: _onSlugChanged,
           textInputAction: TextInputAction.next,
           onSubmitted: (_) => _next(),
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: BK.ink),
+          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
           decoration: InputDecoration(
             hintText: 'sport-center',
             hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w500),
             prefixIcon: const Icon(Icons.link_rounded, size: 18, color: BK.ink3),
             suffixText: '.bookinaja.com',
-            suffixStyle: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600),
+            suffixStyle: BKText.bodySm.copyWith(color: BK.ink3),
             filled: true,
             fillColor: BK.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: BK.line)),
+                borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.line)),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(BK.r14),
                 borderSide: BorderSide(color: _slugOk ? BK.live : BK.accent, width: 1.6)),
           ),
         ),
@@ -332,13 +330,13 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   Widget _slugStatus() {
     if (_slugCtrl.text.trim().length < 3) {
       return const Text('Minimal 3 karakter (huruf, angka, tanda -).',
-          style: TextStyle(fontSize: 12, color: BK.ink3));
+          style: BKText.captionN);
     }
     if (_slugChecking) {
       return const Row(children: [
         SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2)),
         SizedBox(width: 8),
-        Text('Memeriksa ketersediaan…', style: TextStyle(fontSize: 12, color: BK.ink3)),
+        Text('Memeriksa ketersediaan…', style: BKText.captionN),
       ]);
     }
     if (_slugUnknown) {
@@ -348,7 +346,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         Expanded(
           child: Text('${_slugify(_slugCtrl.text.trim())}.bookinaja.com',
               maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
         ),
       ]);
     }
@@ -361,7 +359,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         Expanded(
           child: Text('${r.slug}.bookinaja.com tersedia',
               maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.live)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.live)),
         ),
       ]);
     }
@@ -372,7 +370,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         const SizedBox(width: 6),
         Expanded(
           child: Text(r.reason.isNotEmpty ? r.reason : 'Alamat tidak tersedia.',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.crit)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.crit)),
         ),
       ]),
       if (r.suggestion.isNotEmpty)
@@ -381,10 +379,10 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           child: GestureDetector(
             onTap: () => _useSuggestion(r.suggestion),
             child: Text.rich(TextSpan(children: [
-              const TextSpan(text: 'Coba: ', style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+              const TextSpan(text: 'Coba: ', style: BKText.bodySmN),
               TextSpan(
                   text: r.suggestion,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent)),
+                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
             ])),
           ),
         ),
@@ -401,9 +399,9 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        const Text('Setup & langkah persiapan menyesuaikan pilihan ini — bisa diubah nanti di Pengaturan.',
+        Text('Setup & langkah persiapan menyesuaikan pilihan ini — bisa diubah nanti di Pengaturan.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: BK.ink3, fontSize: 13.5, height: 1.4)),
+            style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 24),
         for (final m in _modes) ...[
           _modeCard(m),
@@ -413,14 +411,14 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         // Info: langkah lanjutan.
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r14)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Icon(Icons.auto_awesome_rounded, size: 18, color: BK.accent),
             const SizedBox(width: 10),
             Expanded(
               child: RichText(
-                text: const TextSpan(
-                  style: TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.45),
+                text: TextSpan(
+                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.45),
                   children: [
                     TextSpan(text: 'Setelah dibuat, kamu masuk ke '),
                     TextSpan(
@@ -446,7 +444,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: on ? BK.accentSoft : BK.card,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(BK.r14),
           border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
         ),
         child: Row(children: [
@@ -454,7 +452,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-                color: on ? BK.accent : BK.card2, borderRadius: BorderRadius.circular(10)),
+                color: on ? BK.accent : BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
             child: Icon(m.icon, size: 19, color: on ? Colors.white : BK.ink3),
           ),
           const SizedBox(width: 12),
@@ -464,21 +462,20 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                 Flexible(
                   child: Text(m.label,
                       maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
                 ),
                 if (m.value == 'booking_pos') ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: BK.live, borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(color: BK.live, borderRadius: BorderRadius.circular(BK.r6)),
                     child: const Text('Direkomendasikan',
                         style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: .2)),
                   ),
                 ],
               ]),
               const SizedBox(height: 2),
-              Text(m.desc, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+              Text(m.desc, style: BKText.hintN.copyWith(height: 1.3)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -506,7 +503,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           onPressed: _busy ? null : _back,
         ),
         title: Text('Workspace baru · ${_step + 1}/$_totalSteps',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            style: BKText.t17),
       ),
       body: SafeArea(
         child: Column(
@@ -530,7 +527,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             backgroundColor: canNext ? BK.accent : BK.ink3,
             disabledBackgroundColor: BK.line,
             padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
           ),
           onPressed: (_busy || !canNext) ? null : _next,
           child: _busy
@@ -539,7 +536,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                   width: 20,
                   child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_step == 0 ? 'Lanjut' : 'Buat & lanjut setup',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                  style: BKText.h3),
         ),
       ),
     ),

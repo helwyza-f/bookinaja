@@ -32,7 +32,7 @@ class SettingsHubScreen extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Pengaturan lanjutan',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -104,8 +104,7 @@ class SettingsHubScreen extends StatelessWidget {
   Widget _section(String label) => Padding(
         padding: const EdgeInsets.only(bottom: 9),
         child: Text(label,
-            style: const TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 
   Widget _tile(BuildContext context, IconData icon, String title, String sub, VoidCallback onTap,
@@ -122,22 +121,22 @@ class SettingsHubScreen extends StatelessWidget {
               Container(
                 width: 40, height: 40,
                 decoration: BoxDecoration(
-                    color: soon ? BK.card2 : BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+                    color: soon ? BK.card2 : BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
                 child: Icon(icon, color: soon ? BK.ink3 : BK.accent, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-                  Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                  Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                  Text(sub, style: BKText.hintN),
                 ]),
               ),
               if (soon)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('Segera',
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.ink3)),
+                  decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
+                  child: Text('Segera',
+                      style: BKText.micro.copyWith(fontWeight: FontWeight.w700)),
                 )
               else
                 const Icon(Icons.chevron_right, color: BK.ink3),
@@ -189,16 +188,16 @@ class _WizardTileState extends State<_WizardTile> {
           child: Row(children: [
             Container(
               width: 40, height: 40,
-              decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.rSm)),
               child: const Icon(Icons.checklist_rtl, color: Colors.white, size: 20),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Selesaikan setup pembayaran',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: BK.ink)),
+                    style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
                 Text('Aktifkan agar bisa terima pembayaran',
-                    style: TextStyle(fontSize: 11.5, color: BK.ink2)),
+                    style: BKText.hintN.copyWith(color: BK.ink2)),
               ]),
             ),
             const Icon(Icons.chevron_right, color: BK.accent),

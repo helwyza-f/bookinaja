@@ -42,7 +42,7 @@ class _View extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Resource',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       floatingActionButton: (c.state.hasData && canCreate)
           ? FloatingActionButton.extended(
@@ -154,11 +154,11 @@ class _View extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: on ? BK.ink : BK.card,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(BK.r20),
             border: Border.all(color: on ? BK.ink : BK.line),
           ),
           child: Text(label,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
         ),
       ),
     );
@@ -216,10 +216,10 @@ class _ResourceCard extends StatelessWidget {
                       Text(item.name.isEmpty ? 'Tanpa nama' : item.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
+                          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 3),
                       Text(item.category.isEmpty ? 'Tanpa kategori' : item.category,
-                          style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                          style: BKText.captionN),
                     ],
                   ),
                 ),
@@ -244,13 +244,13 @@ class _ResourceCard extends StatelessWidget {
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(9)),
-                child: Row(children: const [
+                decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r8)),
+                child: Row(children: [
                   Icon(Icons.info_outline, size: 15, color: BK.pend),
                   SizedBox(width: 7),
                   Expanded(
                     child: Text('Belum bisa dibooking — tambahkan minimal 1 opsi harga.',
-                        style: TextStyle(fontSize: 11.5, color: BK.pend, fontWeight: FontWeight.w600)),
+                        style: BKText.hint.copyWith(color: BK.pend)),
                   ),
                 ]),
               ),
@@ -266,7 +266,7 @@ class _ResourceCard extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(icon, size: 14, color: color),
       const SizedBox(width: 4),
-      Text(label, style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.w600)),
+      Text(label, style: BKText.hint.copyWith(color: color)),
     ]);
   }
 
@@ -275,12 +275,12 @@ class _ResourceCard extends StatelessWidget {
       return Container(
         width: 46,
         height: 46,
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
         child: const Icon(Icons.storefront_outlined, color: BK.ink3, size: 22),
       );
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(BK.rSm),
       child: Image.network(cdnImage(item.imageUrl, width: 46), width: 46, height: 46, fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
                 width: 46,
@@ -341,7 +341,7 @@ class _CreateSheetState extends State<_CreateSheet> {
       child: Container(
         decoration: const BoxDecoration(
           color: BK.bg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22)),
         ),
         child: SafeArea(
           top: false,
@@ -355,15 +355,15 @@ class _CreateSheetState extends State<_CreateSheet> {
                   child: Container(
                     width: 40,
                     height: 4,
-                    decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+                    decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
                   ),
                 ),
                 const SizedBox(height: 14),
                 const Text('Buat resource',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+                    style: BKText.h2),
                 const SizedBox(height: 4),
-                const Text('Unit/tempat yang dibooking. Cukup nama dulu — opsi harga ditambah di langkah berikutnya.',
-                    style: TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.35)),
+                Text('Unit/tempat yang dibooking. Cukup nama dulu — opsi harga ditambah di langkah berikutnya.',
+                    style: BKText.bodySmN.copyWith(height: 1.35)),
                 const SizedBox(height: 16),
                 _field('Nama resource', _name, hint: 'mis. Ruang Meeting A / Lapangan 1 / PS5 #2'),
                 const SizedBox(height: 12),
@@ -375,7 +375,7 @@ class _CreateSheetState extends State<_CreateSheet> {
                     style: FilledButton.styleFrom(
                       backgroundColor: BK.accent,
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                     ),
                     onPressed: _saving ? null : _submit,
                     child: _saving
@@ -395,21 +395,21 @@ class _CreateSheetState extends State<_CreateSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
         const SizedBox(height: 5),
         TextField(
           controller: controller,
-          style: const TextStyle(fontSize: 13.5, color: BK.ink),
+          style: BKText.bodyN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13),
+            hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
             isDense: true,
             filled: true,
             fillColor: BK.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
           ),
         ),
       ],

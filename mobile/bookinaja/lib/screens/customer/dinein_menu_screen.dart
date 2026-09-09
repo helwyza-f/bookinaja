@@ -167,7 +167,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       backgroundColor: BK.card,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
       builder: (_) => _CartReviewSheet(
         menu: _menu,
@@ -266,15 +266,11 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           children: [
             Text(
               _tenantName.isNotEmpty ? _tenantName : 'Pesan',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              style: BKText.title,
             ),
             Text(
               subtitle,
-              style: const TextStyle(
-                fontSize: 12,
-                color: BK.ink3,
-                fontWeight: FontWeight.w600,
-              ),
+              style: BKText.caption.copyWith(fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -301,16 +297,12 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: sel ? BK.makan : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(BK.r20),
             border: Border.all(color: sel ? BK.makan : BK.line),
           ),
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: sel ? Colors.white : BK.ink2,
-            ),
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: sel ? Colors.white : BK.ink2),
           ),
         ),
       ),
@@ -379,12 +371,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
               padding: const EdgeInsets.only(top: 6, bottom: 8),
               child: Text(
                 entry.key.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: BK.ink3,
-                  letterSpacing: 0.4,
-                ),
+                style: BKText.hint.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4),
               ),
             ),
           for (int i = 0; i < entry.value.length; i++) ...[
@@ -402,14 +389,14 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     return Container(
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         border: Border.all(color: BK.line),
       ),
       padding: const EdgeInsets.all(10),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(BK.r10),
             child: BkImage(
               item.imageUrl,
               width: 60,
@@ -425,11 +412,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
               children: [
                 Text(
                   item.name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: BK.ink,
-                  ),
+                  style: BKText.t145.copyWith(fontWeight: FontWeight.w700),
                 ),
                 if (item.description.isNotEmpty)
                   Padding(
@@ -438,17 +421,13 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                       item.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: BK.ink3),
+                      style: BKText.captionN,
                     ),
                   ),
                 const SizedBox(height: 4),
                 Text(
                   _rupiah(item.price),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: BK.makan,
-                    fontSize: 13.5,
-                  ),
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.makan),
                 ),
               ],
             ),
@@ -464,7 +443,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     height: 60,
     decoration: BoxDecoration(
       color: BK.card2,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(BK.r10),
     ),
     child: const Icon(Icons.restaurant, color: BK.ink3, size: 22),
   );
@@ -477,7 +456,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           foregroundColor: BK.makan,
           side: const BorderSide(color: BK.makan),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(BK.r10),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         ),
@@ -494,7 +473,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
             '$qty',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         _roundBtn(Icons.add, () => _setQty(item, qty + 1)),
@@ -504,13 +483,13 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
 
   Widget _roundBtn(IconData icon, VoidCallback onTap) => InkWell(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(BK.r8),
     child: Container(
       width: 30,
       height: 30,
       decoration: BoxDecoration(
         color: BK.makanSoft,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(BK.r8),
       ),
       child: Icon(icon, size: 18, color: BK.makan),
     ),
@@ -522,14 +501,14 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Material(
         color: BK.makan,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           onTap: _submitting ? null : _reviewAndSubmit,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: _submitting
-                ? const Row(
+                ? Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       SizedBox(
@@ -543,11 +522,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                       SizedBox(width: 12),
                       Text(
                         'Mengirim pesanan…',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          fontSize: 15,
-                        ),
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white),
                       ),
                     ],
                   )
@@ -560,35 +535,23 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.22),
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(BK.r8),
                         ),
                         child: Text(
                           '$_itemCount',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            fontSize: 14,
-                          ),
+                          style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900, color: Colors.white),
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Lihat keranjang',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            fontSize: 15,
-                          ),
+                          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                       ),
                       Text(
                         _rupiah(_total),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          fontSize: 15,
-                        ),
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: Colors.white),
                       ),
                       const SizedBox(width: 6),
                       const Icon(
@@ -717,7 +680,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
               height: 4,
               decoration: BoxDecoration(
                 color: BK.line,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(BK.r2),
               ),
             ),
           ),
@@ -726,20 +689,12 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
             children: [
               const Text(
                 'Ringkasan pesanan',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: BK.ink,
-                ),
+                style: BKText.t17,
               ),
               const Spacer(),
               Text(
                 '${lines.fold<int>(0, (a, m) => a + (_cart[m.id] ?? 0))} item',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: BK.ink3,
-                ),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink3),
               ),
             ],
           ),
@@ -754,7 +709,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                       child: Row(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(BK.r10),
                             child: BkImage(
                               m.imageUrl,
                               width: 44,
@@ -781,19 +736,12 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                                   m.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: BK.ink,
-                                  ),
+                                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${_rupiah(m.price)} × ${_cart[m.id] ?? 0}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: BK.ink3,
-                                  ),
+                                  style: BKText.captionN,
                                 ),
                               ],
                             ),
@@ -807,11 +755,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                               const SizedBox(height: 5),
                               Text(
                                 _rupiah(m.price * (_cart[m.id] ?? 0)),
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: BK.makan,
-                                ),
+                                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.makan),
                               ),
                             ],
                           ),
@@ -828,22 +772,14 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Text(
+              Text(
                 'Subtotal',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: BK.ink2,
-                ),
+                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2),
               ),
               const Spacer(),
               Text(
                 _rupiah(_total),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: BK.ink,
-                ),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
               ),
             ],
           ),
@@ -852,13 +788,13 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
             controller: _notesCtrl,
             minLines: 1,
             maxLines: 3,
-            style: const TextStyle(fontSize: 14, color: BK.ink),
+            style: BKText.bodyLgN.copyWith(color: BK.ink),
             decoration: InputDecoration(
               labelText: 'Catatan (opsional)',
               hintText: 'Mis. pedas, tanpa bawang, es sedikit',
               isDense: true,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BK.rSm),
               ),
             ),
           ),
@@ -889,14 +825,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'CARA AMBIL',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.5,
-            color: BK.ink3,
-          ),
+          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.5),
         ),
         const SizedBox(height: 8),
         Row(
@@ -924,11 +855,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           const SizedBox(height: 10),
           Text(
             _tableId.isEmpty ? 'Pilih meja kamu' : 'Meja terpilih',
-            style: const TextStyle(
-              fontSize: 12,
-              color: BK.ink3,
-              fontWeight: FontWeight.w600,
-            ),
+            style: BKText.caption.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -948,7 +875,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         height: 40,
         decoration: BoxDecoration(
           color: BK.makanSoft,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
         ),
         child: Icon(icon, color: BK.makan, size: 20),
       ),
@@ -959,14 +886,10 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           children: [
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: BK.ink,
-              ),
+              style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 1),
-            Text(sub, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+            Text(sub, style: BKText.captionN),
           ],
         ),
       ),
@@ -985,7 +908,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: on ? BK.makanSoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BK.rSm),
         border: Border.all(color: on ? BK.makan : BK.line, width: on ? 1.5 : 1),
       ),
       child: Row(
@@ -995,11 +918,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           const SizedBox(width: 6),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: on ? BK.makan : BK.ink2,
-            ),
+            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: on ? BK.makan : BK.ink2),
           ),
         ],
       ),
@@ -1022,11 +941,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         ),
         child: Text(
           t.label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: on ? Colors.white : BK.ink2,
-          ),
+          style: BKText.bodyMd.copyWith(color: on ? Colors.white : BK.ink2),
         ),
       ),
     );
@@ -1039,9 +954,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         : 'Kirim pesanan';
     return Material(
       color: enabled ? BK.makan : BK.line,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(BK.r16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         onTap: enabled ? _submit : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
@@ -1055,20 +970,12 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
               const SizedBox(width: 10),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: enabled ? Colors.white : BK.ink3,
-                ),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: enabled ? Colors.white : BK.ink3),
               ),
               const Spacer(),
               Text(
                 _rupiah(_total),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: enabled ? Colors.white : BK.ink3,
-                ),
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: enabled ? Colors.white : BK.ink3),
               ),
             ],
           ),
@@ -1081,13 +988,13 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     final qty = _cart[m.id] ?? 0;
     Widget btn(IconData icon, VoidCallback onTap) => InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(BK.r8),
       child: Container(
         width: 28,
         height: 28,
         decoration: BoxDecoration(
           color: BK.makanSoft,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(BK.r8),
         ),
         child: Icon(icon, size: 16, color: BK.makan),
       ),
@@ -1099,7 +1006,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
             '$qty',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+            style: BKText.t145,
           ),
         ),
         btn(Icons.add, () => _setQty(m, qty + 1)),

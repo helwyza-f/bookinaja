@@ -72,7 +72,7 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
           onPressed: () => Navigator.of(context).pop(false),
         ),
         title: const Text('Pembayaran',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),

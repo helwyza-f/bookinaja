@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/mascot.dart';
 import '../ui/status.dart';
@@ -99,7 +100,7 @@ class _SignupScreenState extends State<SignupScreen> {
             onPressed: _resend,
             child: const Text(
               'Belum menerima? Kirim ulang',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: BKText.bodyMd,
             ),
           ),
         ],

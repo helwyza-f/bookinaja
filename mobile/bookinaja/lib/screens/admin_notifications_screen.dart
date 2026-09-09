@@ -102,7 +102,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         centerTitle: false,
-        title: const Text('Notifikasi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Notifikasi', style: BKText.title),
         actions: [
           if (hasUnread)
             TextButton(
@@ -159,7 +159,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
               Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(BK.rSm)),
                 child: Icon(icon, size: 19, color: color),
               ),
               const SizedBox(width: 12),
@@ -182,10 +182,10 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
                     ),
                     if (n.body.isNotEmpty) ...[
                       const SizedBox(height: 3),
-                      Text(n.body, style: const TextStyle(fontSize: 12.5, height: 1.4, color: BK.ink2)),
+                      Text(n.body, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
                     ],
                     const SizedBox(height: 6),
-                    Text(_ago(n.createdAt), style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                    Text(_ago(n.createdAt), style: BKText.smallN),
                   ],
                 ),
               ),
@@ -207,7 +207,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
       case 'booking.expired':
         return (Icons.cancel_outlined, BK.crit);
       case 'review.created':
-        return (Icons.star_outline_rounded, const Color(0xFFEAB308));
+        return (Icons.star_outline_rounded, const Color(0xFFEAB308)); // design-ok: aksen varian one-off
       case 'session.overtime':
         return (Icons.timelapse_rounded, BK.crit);
       case 'daily_close_reminder':

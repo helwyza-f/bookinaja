@@ -149,11 +149,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         constraints: BoxConstraints(maxHeight: maxH),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
           const Padding(
             padding: EdgeInsets.fromLTRB(18, 14, 18, 10),
             child: Row(children: [
-              Text('Pembayaran', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text('Pembayaran', style: BKText.t17),
             ]),
           ),
           Flexible(
@@ -163,15 +163,15 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Total tagihan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: BK.ink2)),
+                    Text('Total tagihan', style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
                     const SizedBox(height: 2),
                     Text('Rp${rupiah(widget.total)}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BK.ink)),
                   ]),
                 ),
                 const SizedBox(height: 18),
-                const Text('METODE PEMBAYARAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3, letterSpacing: 0.4)),
+                Text('METODE PEMBAYARAN', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 0.4)),
                 const SizedBox(height: 10),
                 _methodSelector(m),
                 // Field tunai (uang diterima + kembalian) hanya relevan saat
@@ -229,7 +229,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           SizedBox(width: 6),
           Expanded(
             child: Text('Metode non-tunai: bukti opsional · langsung lunas',
-                style: TextStyle(fontSize: 11, color: BK.ink3)),
+                style: BKText.smallN),
           ),
         ]),
       ],
@@ -263,7 +263,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: on ? BK.accentSoft : BK.bg,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
         ),
         child: Row(children: [
@@ -273,7 +273,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             child: Text(method.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
+                style: BKText.bodyMd.copyWith(color: on ? BK.accent : BK.ink)),
           ),
           if (on) const Icon(Icons.check_circle_rounded, size: 16, color: BK.accent),
         ]),
@@ -283,19 +283,19 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
 
   Widget _keepOpenSwitch() {
     return Container(
-      decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+      decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
       child: SwitchListTile(
         value: _keepOpen,
         activeThumbColor: BK.accent,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         onChanged: (v) => setState(() => _keepOpen = v),
-        title: const Text('Bon tetap terbuka setelah bayar',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: Text('Bon tetap terbuka setelah bayar',
+            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         subtitle: Text(
           _keepOpen
               ? 'Prabayar — item masih bisa ditambah, tutup menyusul di Pesanan terbuka.'
               : 'Bayar & tutup transaksi sekarang.',
-          style: const TextStyle(fontSize: 11.5, color: BK.ink3),
+          style: BKText.hintN,
         ),
       ),
     );
@@ -310,7 +310,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             color: on ? BK.accentSoft : BK.bg,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
           ),
           child: Row(children: [
@@ -318,9 +318,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(method.label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
+                Text(method.label, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
                 if (!method.isCash)
-                  const Text('Bukti opsional · langsung lunas', style: TextStyle(fontSize: 11, color: BK.ink3)),
+                  const Text('Bukti opsional · langsung lunas', style: BKText.smallN),
               ]),
             ),
             Icon(on ? Icons.check_circle_rounded : Icons.circle_outlined, size: 20, color: on ? BK.accent : BK.ink3),
@@ -342,12 +342,12 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
             const SizedBox(height: 16),
             Row(children: [
               Expanded(
@@ -372,19 +372,19 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   }
 
   Widget _proofSourceOption(IconData icon, String label, VoidCallback onTap) => InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 20),
           decoration: BoxDecoration(
             color: BK.accentSoft,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(BK.r14),
             border: Border.all(color: BK.line),
           ),
           child: Column(children: [
             Icon(icon, size: 28, color: BK.accent),
             const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+            Text(label, style: BKText.bodyStrong),
           ]),
         ),
       );
@@ -393,8 +393,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final change = _change;
     final selected = _cashReceived;
     return [
-      const Text('Uang diterima (opsional)',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink3)),
+      Text('Uang diterima (opsional)',
+          style: BKText.caption.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       // Input nominal bebas — untuk uang yang tak pas dengan chip cepat (mis.
       // Rp53.000). Chip di bawah hanya jalan pintas yang mengisi field ini.
@@ -403,22 +403,22 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         keyboardType: TextInputType.number,
         inputFormatters: const [ThousandsInputFormatter()],
         onChanged: (_) => setState(() {}),
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink),
+        style: BKText.h2,
         decoration: InputDecoration(
           isDense: true,
           hintText: 'Ketik jumlah uang',
-          hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w600, fontSize: 14),
+          hintStyle: BKText.bodyLg.copyWith(color: BK.ink3),
           filled: true,
           fillColor: BK.bg,
-          prefixIcon: const Padding(
+          prefixIcon: Padding(
             padding: EdgeInsets.only(left: 14, right: 6),
-            child: Text('Rp', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink2)),
+            child: Text('Rp', style: BKText.title.copyWith(color: BK.ink2)),
           ),
           prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent, width: 1.5)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.5)),
         ),
       ),
       const SizedBox(height: 8),
@@ -440,15 +440,15 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: change >= 0 ? BK.bg : const Color(0x14D14D4D),
-            borderRadius: BorderRadius.circular(12),
+            color: change >= 0 ? BK.bg : const Color(0x14D14D4D), // design-ok: aksen varian one-off
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: change >= 0 ? BK.line : BK.crit),
           ),
           child: Row(children: [
-            Text(change >= 0 ? 'Kembalian' : 'Uang kurang', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+            Text(change >= 0 ? 'Kembalian' : 'Uang kurang', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
             const Spacer(),
             Text('Rp${rupiah(change.abs())}',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: change >= 0 ? BK.ink : BK.crit)),
+                style: BKText.h2.copyWith(color: change >= 0 ? BK.ink : BK.crit)),
           ]),
         ),
       ],
@@ -465,11 +465,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: on ? BK.accentSoft : BK.bg,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
         ),
         child: Text('Rp${rupiah(value)}',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink)),
+            style: BKText.bodyMd.copyWith(color: on ? BK.accent : BK.ink)),
       ),
     );
   }
@@ -502,7 +502,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         TextField(
           controller: _noteCtrl,
           autofocus: _showNote && _noteCtrl.text.isEmpty,
-          style: const TextStyle(fontSize: 14, color: BK.ink),
+          style: BKText.bodyLgN.copyWith(color: BK.ink),
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             isDense: true,
@@ -516,9 +516,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 _showNote = false;
               }),
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.accent)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
           ),
         ),
       ],
@@ -534,8 +534,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         ),
         onPressed: _pickProof,
         icon: const Icon(Icons.add_a_photo_outlined, size: 17),
-        label: const Text('Lampirkan bukti (opsional)',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        label: Text('Lampirkan bukti (opsional)',
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
       );
 
   Widget _addNoteButton() => OutlinedButton.icon(
@@ -546,19 +546,19 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         ),
         onPressed: () => setState(() => _showNote = true),
         icon: const Icon(Icons.notes_rounded, size: 16),
-        label: const Text('Catatan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        label: Text('Catatan', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
       );
 
   /// Ringkasan bukti terlampir: thumbnail kecil + ganti + hapus (bukan preview 170px).
   Widget _proofAttached() {
     return Container(
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
+      decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
       child: Row(children: [
         GestureDetector(
           onTap: _pickProof,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(BK.r8),
             child: Image.file(File(_proofPath!), width: 40, height: 40, fit: BoxFit.cover),
           ),
         ),
@@ -566,7 +566,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         const Expanded(
           child: Text('Bukti terlampir · ketuk untuk ganti',
               maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2)),
+              style: BKText.bodySm),
         ),
         IconButton(
           visualDensity: VisualDensity.compact,

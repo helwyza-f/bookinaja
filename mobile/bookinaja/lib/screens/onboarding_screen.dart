@@ -128,7 +128,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     height: 8,
                     decoration: BoxDecoration(
                       color: i == _page ? BK.accent : BK.line,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(BK.r4),
                     ),
                   ),
               ],
@@ -145,12 +145,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: BK.accent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
                       ),
                       onPressed: _next,
                       child: Text(
                         _isLast ? 'Mulai' : 'Lanjut',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        style: BKText.title,
                       ),
                     ),
                   ),

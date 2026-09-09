@@ -217,11 +217,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                           p.name.isEmpty ? widget.fallbackName : p.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: BKText.t17.copyWith(color: Colors.white),
                         ),
                       ),
                       leading: Container(
@@ -269,9 +265,9 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    Color(0x12000000),
-                                    Color(0x22000000),
-                                    Color(0xCC000000),
+                                    Color(0x12000000), // design-ok: scrim/overlay ber-alpha
+                                    Color(0x22000000), // design-ok: scrim/overlay ber-alpha
+                                    Color(0xCC000000), // design-ok: scrim/overlay ber-alpha
                                   ],
                                 ),
                               ),
@@ -292,12 +288,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                       p.slogan.toUpperCase(),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.4,
-                                      ),
+                                      style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: Colors.white70, letterSpacing: 1.4),
                                     ),
                                     const SizedBox(height: 10),
                                   ],
@@ -335,11 +326,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                         : _defaultTagline(p),
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13.5,
-                                      height: 1.45,
-                                    ),
+                                    style: BKText.bodyN.copyWith(color: Colors.white70, height: 1.45),
                                   ),
                                   const SizedBox(height: 14),
                                   Wrap(
@@ -392,11 +379,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                     p.aboutUs,
                                     maxLines: 4,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      height: 1.7,
-                                      color: BK.ink2,
-                                    ),
+                                    style: BKText.bodyN.copyWith(height: 1.7),
                                   ),
                                 ),
                               ),
@@ -431,13 +414,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               key: _catalogKey,
                               title: 'Resource',
                               child: featured.isEmpty
-                                  ? const BKCard(
+                                  ? BKCard(
                                       child: Text(
                                         'Belum ada unit.',
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          color: BK.ink3,
-                                        ),
+                                        style: BKText.bodyN.copyWith(color: BK.ink3),
                                       ),
                                     )
                                   : Column(
@@ -626,7 +606,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF10192F), Color(0xFF1C2450), Color(0xFF0D1526)],
+            colors: [Color(0xFF10192F), Color(0xFF1C2450), Color(0xFF0D1526)], // design-ok: aksen varian one-off
           ),
         ),
       );
@@ -643,7 +623,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF10192F), Color(0xFF1C2450), Color(0xFF0D1526)],
+                colors: [Color(0xFF10192F), Color(0xFF1C2450), Color(0xFF0D1526)], // design-ok: aksen varian one-off
               ),
             ),
           ),
@@ -692,12 +672,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
               Expanded(
                 child: Text(
                   title.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: BK.ink3,
-                  ),
+                  style: BKText.micro.copyWith(letterSpacing: 0.8),
                 ),
               ),
               ?trailing,
@@ -715,16 +690,16 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: BK.pendSoft,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(BK.r14),
           border: Border.all(color: BK.pend.withValues(alpha: 0.30)),
         ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(Icons.info_outline_rounded, size: 16, color: BK.pend),
           SizedBox(width: 9),
           Expanded(
             child: Text(
               'Belum menerima pesanan online. Kamu bisa lihat menu di sini; untuk pesan, datang langsung ke tempat.',
-              style: TextStyle(fontSize: 11.5, height: 1.45, color: BK.ink2),
+              style: BKText.hintN.copyWith(color: BK.ink2, height: 1.45),
             ),
           ),
         ]),
@@ -747,10 +722,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
             ? GestureDetector(
                 onTap: () => _openMenu(p),
                 child: Text('Lihat semua ($total)',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.makan)),
+                    style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.makan)),
               )
             : Text('$total item',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
+                style: BKText.small.copyWith(color: BK.ink3)),
         child: Column(children: [
           for (var i = 0; i < preview.length; i++) ...[
             if (i > 0) const SizedBox(height: 9),
@@ -772,12 +747,12 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         border: Border.all(color: BK.line),
       ),
       child: Row(children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(BK.rSm),
           child: (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               ? BkImage(item.imageUrl!, cdnWidth: 140, width: 52, height: 52, fit: BoxFit.cover,
                   error: _menuThumbFallback(item))
@@ -787,7 +762,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                style: BKText.bodyMd),
             if (item.description.isNotEmpty) ...[
               const SizedBox(height: 1),
               Text(item.description, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -799,10 +774,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         // Tombol "+ Tambah" dihapus: mengetuk baris/menu langsung membuka layar
         // menu lengkap (self-order), jadi Tambah di sini mubazir. Cukup harga.
         Text('Rp${rupiah(item.price)}',
-            style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: orderable ? BK.makan : BK.ink3)),
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: orderable ? BK.makan : BK.ink3)),
       ]),
     );
     // Orderable → seluruh baris membuka self-order; read-only → tak tappable.
@@ -818,7 +790,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         alignment: Alignment.center,
         child: Text(
           (item.name.isNotEmpty ? item.name[0] : '?').toUpperCase(),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.makan),
+          style: BKText.h2.copyWith(color: BK.makan),
         ),
       );
 
@@ -826,16 +798,12 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
     decoration: BoxDecoration(
       color: highlight ? Colors.white.withValues(alpha: 0.92) : Colors.white.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(BK.rPill),
       border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
     ),
     child: Text(
       text,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        color: highlight ? BK.ink : Colors.white,
-      ),
+      style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: highlight ? BK.ink : Colors.white),
     ),
   );
 
@@ -876,7 +844,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   }
 
   Widget _galleryTile(String url) => ClipRRect(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(BK.r16),
     child: Material(
       color: Colors.transparent,
       child: InkWell(
@@ -894,7 +862,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x00000000), Color(0x55000000)],
+                      colors: [Color(0x00000000), Color(0x55000000)], // design-ok: scrim/overlay ber-alpha
                     ),
                   ),
                 ),
@@ -947,7 +915,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                 height: 40,
                 decoration: BoxDecoration(
                   color: BK.accentSoft,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                 ),
                 child: const Icon(
                   Icons.place_outlined,
@@ -964,19 +932,15 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                       p.address.isNotEmpty
                           ? p.address
                           : 'Alamat tenant belum diisi.',
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        height: 1.5,
-                        color: BK.ink2,
-                      ),
+                      style: BKText.bodyN.copyWith(height: 1.5),
                     ),
                     if (_distanceLabel(p) != null) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(999)),
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
                         child: Text('📍 ${_distanceLabel(p)} dari kamu',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.accent)),
+                            style: BKText.hint.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                       ),
                     ],
                   ],
@@ -1018,7 +982,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
             Expanded(
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF1DBF73),
+                  backgroundColor: const Color(0xFF1DBF73), // design-ok: aksen varian one-off
                   padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
                 onPressed: whatsappUri == null
@@ -1075,7 +1039,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0x00000000), Color(0xAA000000)],
+                            colors: [Color(0x00000000), BK.scrimStrong], // design-ok: scrim/overlay ber-alpha
                           ),
                         ),
                       ),
@@ -1105,12 +1069,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                       r.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: BK.ink,
-                        height: 1.1,
-                      ),
+                      style: BKText.h3.copyWith(fontWeight: FontWeight.w900, height: 1.1),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -1121,11 +1080,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                 : 'Lihat detail'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        height: 1.2,
-                        color: BK.ink3,
-                      ),
+                      style: BKText.hintN.copyWith(height: 1.2),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -1135,11 +1090,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             start != null
                                 ? 'Rp${rupiah(start)}'
                                 : 'Lihat detail',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: BK.accent,
-                            ),
+                            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -1187,7 +1138,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
               height: 76,
               decoration: BoxDecoration(
                 color: BK.accentSoft,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(BK.radius),
               ),
               clipBehavior: Clip.antiAlias,
               child: BkImage(r.imageUrl, cdnWidth: 96, error: _resourceFallback(r)),
@@ -1204,11 +1155,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                           r.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                            color: BK.ink,
-                          ),
+                          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1223,15 +1170,11 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               : statusColor == BK.pend
                               ? BK.pendSoft
                               : BK.card2,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(BK.rPill),
                         ),
                         child: Text(
                           statusText,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: statusColor,
-                          ),
+                          style: BKText.micro.copyWith(color: statusColor),
                         ),
                       ),
                     ],
@@ -1245,11 +1188,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               : 'Lihat detail'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      height: 1.2,
-                      color: BK.ink3,
-                    ),
+                    style: BKText.hintN.copyWith(height: 1.2),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -1286,7 +1225,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFE7EFFF), Color(0xFFF3F5F9)],
+        colors: [BK.accentSoft, BK.card2],
       ),
     ),
     alignment: Alignment.center,
@@ -1505,11 +1444,11 @@ class _MapPreviewCard extends StatelessWidget {
                 bottom: 10,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(999)),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(BK.rPill)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.open_in_new_rounded, size: 15, color: BK.ink),
                     SizedBox(width: 5),
-                    Text('Buka di Maps', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                    Text('Buka di Maps', style: BKText.hint.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
                   ]),
                 ),
               ),
@@ -1548,7 +1487,7 @@ class _MapFallbackCard extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: BK.accentSoft,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(BK.r14),
             ),
             child: const Icon(
               Icons.map_outlined,
@@ -1561,24 +1500,16 @@ class _MapFallbackCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Peta belum tersedia',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: BK.ink,
-                  ),
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   address.isNotEmpty
                       ? address
                       : 'Alamat belum diisi.',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
-                    color: BK.ink2,
-                  ),
+                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.45),
                 ),
                 const SizedBox(height: 10),
                 TextButton.icon(

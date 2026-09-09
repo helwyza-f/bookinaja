@@ -53,10 +53,10 @@ class CustomerAccountScreen extends StatelessWidget {
             onTap: () => _changePhoneSheet(context),
           ),
           const SizedBox(height: 26),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 4, bottom: 8),
             child: Text('ZONA BAHAYA',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.ink3)),
+                style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.6)),
           ),
           Material(
             color: BK.critSoft,
@@ -74,18 +74,18 @@ class CustomerAccountScreen extends StatelessWidget {
                   Container(
                     width: 38,
                     height: 38,
-                    decoration: BoxDecoration(color: BK.crit.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
+                    decoration: BoxDecoration(color: BK.crit.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.rSm)),
                     child: const Icon(Icons.delete_forever_outlined, size: 19, color: BK.crit),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Hapus akun', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.crit)),
+                        Text('Hapus akun', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
                         SizedBox(height: 1),
                         Text('Permanen. Nomor & email bebas dipakai daftar akun baru.',
-                            style: TextStyle(fontSize: 12, color: BK.ink3)),
+                            style: BKText.captionN),
                       ],
                     ),
                   ),
@@ -106,7 +106,7 @@ class CustomerAccountScreen extends StatelessWidget {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) {
         bool busy = false;
         String? err;
@@ -119,32 +119,32 @@ class CustomerAccountScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Hapus akun?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.crit)),
+                Text('Hapus akun?', style: BKText.t17.copyWith(color: BK.crit)),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Tindakan ini permanen dan tidak bisa dibatalkan. Profilmu dihapus dan '
                   'kamu keluar dari aplikasi. Nomor & email jadi bebas untuk mendaftar akun baru. '
                   'Riwayat transaksi tetap tercatat di tenant terkait.',
-                  style: TextStyle(fontSize: 13, height: 1.5, color: BK.ink2),
+                  style: BKText.bodyMdN.copyWith(height: 1.5),
                 ),
                 const SizedBox(height: 14),
-                const Text('Ketik HAPUS untuk konfirmasi:',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                Text('Ketik HAPUS untuk konfirmasi:',
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
                 const SizedBox(height: 8),
                 TextField(
                   controller: confirmCtrl,
                   textCapitalization: TextCapitalization.characters,
                   onChanged: (_) => setLocal(() => err = null),
-                  style: const TextStyle(fontSize: 14, color: BK.ink),
+                  style: BKText.bodyLgN.copyWith(color: BK.ink),
                   decoration: InputDecoration(
                     hintText: 'HAPUS',
                     isDense: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                   ),
                 ),
                 if (err != null) ...[
                   const SizedBox(height: 10),
-                  Text(err!, style: const TextStyle(color: BK.crit, fontSize: 12.5)),
+                  Text(err!, style: BKText.bodySmN.copyWith(color: BK.crit)),
                 ],
                 const SizedBox(height: 16),
                 FilledButton(
@@ -207,7 +207,7 @@ class CustomerAccountScreen extends StatelessWidget {
                   Container(
                     width: 38,
                     height: 38,
-                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
                     child: Icon(icon, size: 19, color: BK.accent),
                   ),
                   const SizedBox(width: 12),
@@ -215,12 +215,12 @@ class CustomerAccountScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
+                        Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 1),
                         Text(subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+                            style: BKText.bodySmN),
                       ],
                     ),
                   ),
@@ -283,7 +283,7 @@ class CustomerAccountScreen extends StatelessWidget {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) {
         bool busy = false;
         String? err;
@@ -300,13 +300,13 @@ class CustomerAccountScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text('Ganti nomor WhatsApp',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                    style: BKText.t17),
                 const SizedBox(height: 4),
                 Text(
                   otpSent
                       ? 'Masukkan kode OTP yang dikirim ke nomor baru.'
                       : 'Kami akan mengirim OTP ke nomor WhatsApp baru untuk verifikasi.',
-                  style: const TextStyle(fontSize: 12.5, color: BK.ink3),
+                  style: BKText.bodySmN,
                 ),
                 const SizedBox(height: 14),
                 _field(phoneCtrl, 'Nomor WhatsApp baru', keyboard: TextInputType.phone, enabled: !otpSent),
@@ -316,7 +316,7 @@ class CustomerAccountScreen extends StatelessWidget {
                 ],
                 if (err != null) ...[
                   const SizedBox(height: 10),
-                  Text(err!, style: const TextStyle(color: BK.crit, fontSize: 12.5)),
+                  Text(err!, style: BKText.bodySmN.copyWith(color: BK.crit)),
                 ],
                 const SizedBox(height: 16),
                 FilledButton(
@@ -386,7 +386,7 @@ class CustomerAccountScreen extends StatelessWidget {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) {
         bool busy = false;
         String? err;
@@ -402,11 +402,11 @@ class CustomerAccountScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text(title, style: BKText.t17),
                 const SizedBox(height: 14),
                 for (final f in fields) ...[f, const SizedBox(height: 10)],
                 if (err != null) ...[
-                  Text(err!, style: const TextStyle(color: BK.crit, fontSize: 12.5)),
+                  Text(err!, style: BKText.bodySmN.copyWith(color: BK.crit)),
                   const SizedBox(height: 10),
                 ],
                 const SizedBox(height: 4),
@@ -460,11 +460,11 @@ class CustomerAccountScreen extends StatelessWidget {
         obscureText: obscure,
         enabled: enabled,
         keyboardType: keyboard,
-        style: const TextStyle(fontSize: 14, color: BK.ink),
+        style: BKText.bodyLgN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
         ),
       );
 }

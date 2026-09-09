@@ -56,7 +56,7 @@ class _ViewState extends State<_View> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Detail resource',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
         actions: [
           if (c.resource != null)
             IconButton(
@@ -124,10 +124,10 @@ class _ViewState extends State<_View> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(r.name.isEmpty ? 'Tanpa nama' : r.name,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: BK.ink)),
+                    style: BKText.t17),
                 const SizedBox(height: 3),
                 Text(r.category.isEmpty ? 'Tanpa kategori' : r.category,
-                    style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+                    style: BKText.bodySmN),
                 const SizedBox(height: 8),
                 Row(children: [
                   r.isActive ? Pill.live('Aktif') : Pill.mut('Nonaktif'),
@@ -155,7 +155,7 @@ class _ViewState extends State<_View> {
       inner = const Icon(Icons.add_a_photo_outlined, color: BK.ink3);
     } else {
       inner = ClipRRect(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(BK.rSm),
         child: Image.network(cdnImage(r.imageUrl, width: 72), width: 72, height: 72, fit: BoxFit.cover,
             errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: BK.ink3)),
       );
@@ -165,7 +165,7 @@ class _ViewState extends State<_View> {
       child: Container(
         width: 72,
         height: 72,
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(13), border: Border.all(color: BK.line)),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
         child: inner,
       ),
     );
@@ -176,25 +176,25 @@ class _ViewState extends State<_View> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: [
-          const Text('GALERI',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+          Text('GALERI',
+              style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
-            child: Text('${r.gallery.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
+            child: Text('${r.gallery.length}', style: BKText.small.copyWith(color: BK.ink3)),
           ),
           const Spacer(),
           TextButton.icon(
             onPressed: c.saving ? null : () => _addGallery(context, c),
             style: TextButton.styleFrom(foregroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-            label: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            label: const Text('Tambah', style: BKText.bodyMd),
           ),
         ]),
         const SizedBox(height: 2),
         const Text('Foto tambahan yang tampil di halaman resource untuk customer.',
-            style: TextStyle(fontSize: 12, color: BK.ink3)),
+            style: BKText.captionN),
         const SizedBox(height: 10),
         if (r.gallery.isEmpty)
           GestureDetector(
@@ -211,7 +211,7 @@ class _ViewState extends State<_View> {
                 Icon(Icons.photo_library_outlined, color: BK.ink3, size: 26),
                 SizedBox(height: 8),
                 Text('Belum ada foto galeri. Ketuk untuk menambah.',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3)),
+                    textAlign: TextAlign.center, style: BKText.bodySmN),
               ]),
             ),
           )
@@ -232,7 +232,7 @@ class _ViewState extends State<_View> {
       child: Stack(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             child: Image.network(cdnImage(url, width: 88), width: 88, height: 88, fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
                       width: 88, height: 88,
@@ -248,7 +248,7 @@ class _ViewState extends State<_View> {
               child: Container(
                 width: 24,
                 height: 24,
-                decoration: const BoxDecoration(color: Color(0xCC0D1526), shape: BoxShape.circle),
+                decoration: const BoxDecoration(color: Color(0xCC0D1526), shape: BoxShape.circle), // design-ok: shadow ink custom
                 child: const Icon(Icons.close, size: 15, color: Colors.white),
               ),
             ),
@@ -271,23 +271,23 @@ class _ViewState extends State<_View> {
       children: [
         Row(children: [
           Text(title,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+              style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
-            child: Text('${items.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
+            child: Text('${items.length}', style: BKText.small.copyWith(color: BK.ink3)),
           ),
           const Spacer(),
           TextButton.icon(
             onPressed: () => _openItemForm(context, c, isMain: isMain),
             style: TextButton.styleFrom(foregroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 8)),
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            label: const Text('Tambah', style: BKText.bodyMd),
           ),
         ]),
         const SizedBox(height: 2),
-        Text(hint, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+        Text(hint, style: BKText.captionN),
         const SizedBox(height: 10),
         if (items.isEmpty)
           _emptyItem(isMain)
@@ -349,10 +349,10 @@ class _ViewState extends State<_View> {
           tilePadding: const EdgeInsets.symmetric(horizontal: 16),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
           leading: const Icon(Icons.tune_rounded, color: BK.ink2, size: 20),
-          title: const Text('Pengaturan lanjutan',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+          title: Text('Pengaturan lanjutan',
+              style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
           subtitle: const Text('Deskripsi, mode operasi, hapus',
-              style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+              style: BKText.hintN),
           children: [
             _advancedRow('Fasilitas', r.description.isEmpty ? '—' : r.description),
             if (r.about.isNotEmpty) _advancedRow('Tentang', r.about),
@@ -407,10 +407,10 @@ class _ViewState extends State<_View> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Granularitas slot mulai',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink)),
+        Text('Granularitas slot mulai',
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
         const Text('Auto = fleksibel (mulai tiap 15 mnt, bisa 09:15/09:30 kapan pun kosong). Set manual 30/60 untuk slot lebih sedikit.',
-            style: TextStyle(fontSize: 11, color: BK.ink3)),
+            style: BKText.smallN),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -423,14 +423,11 @@ class _ViewState extends State<_View> {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
                       color: r.slotIntervalMinutes == v ? BK.ink : BK.card,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(BK.r10),
                       border: Border.all(color: r.slotIntervalMinutes == v ? BK.ink : BK.line),
                     ),
                     child: Text(v == 0 ? 'Auto' : '$v mnt',
-                        style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: r.slotIntervalMinutes == v ? Colors.white : BK.ink2)),
+                        style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: r.slotIntervalMinutes == v ? Colors.white : BK.ink2)),
                   ),
                 ),
               ),
@@ -449,12 +446,12 @@ class _ViewState extends State<_View> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Override DP', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink)),
-                  Text('Gunakan % custom untuk resource ini', style: TextStyle(fontSize: 11, color: BK.ink3)),
+                  Text('Override DP', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
+                  Text('Gunakan % custom untuk resource ini', style: BKText.smallN),
                 ],
               ),
             ),
@@ -480,7 +477,7 @@ class _ViewState extends State<_View> {
                     hintText: '0-100',
                     hintStyle: const TextStyle(color: BK.ink3),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r8)),
                   ),
                   onChanged: (v) {
                     final pct = double.tryParse(v) ?? 0;
@@ -489,7 +486,7 @@ class _ViewState extends State<_View> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Text('%', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+              Text('%', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
             ],
           ),
         ],
@@ -501,8 +498,8 @@ class _ViewState extends State<_View> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 110, child: Text(label, style: const TextStyle(fontSize: 12.5, color: BK.ink3))),
-        Expanded(child: Text(value, style: const TextStyle(fontSize: 12.5, color: BK.ink, fontWeight: FontWeight.w600))),
+        SizedBox(width: 110, child: Text(label, style: BKText.bodySmN)),
+        Expanded(child: Text(value, style: BKText.bodySm.copyWith(color: BK.ink))),
       ]),
     );
   }
@@ -575,9 +572,9 @@ class _ViewState extends State<_View> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Hapus foto?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Hapus foto?', style: BKText.title),
         content: const Text('Foto ini akan dihapus dari galeri resource.',
-            style: TextStyle(fontSize: 13.5, color: BK.ink2)),
+            style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
           FilledButton(
@@ -643,9 +640,9 @@ class _ViewState extends State<_View> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Hapus resource?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Hapus resource?', style: BKText.title),
         content: Text('“${r.name}” beserta semua opsi harga & addon akan dihapus.',
-            style: const TextStyle(fontSize: 13.5, color: BK.ink2)),
+            style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
           FilledButton(
@@ -708,14 +705,14 @@ class _ItemRow extends StatelessWidget {
               Text(item.name.isEmpty ? 'Tanpa nama' : item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Row(children: [
                 Flexible(
                   child: Text(_itemSubtitle(item),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                      style: BKText.hintN),
                 ),
                 if (item.isDefault) ...[
                   const SizedBox(width: 7),
@@ -726,7 +723,7 @@ class _ItemRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text('Rp ${rupiah(item.price)}',
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(width: 4),
           const Icon(Icons.chevron_right, color: BK.ink3, size: 20),
         ]),
@@ -797,7 +794,7 @@ class _BasicsSheetState extends State<_BasicsSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
-        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -806,21 +803,21 @@ class _BasicsSheetState extends State<_BasicsSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
+                Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)))),
                 const SizedBox(height: 14),
-                const Text('Edit info', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+                const Text('Edit info', style: BKText.h2),
                 const SizedBox(height: 16),
                 _field('Nama resource', _name),
                 const SizedBox(height: 12),
                 _field('Kategori', _category, hint: 'mis. RUANGAN / LAPANGAN'),
                 const SizedBox(height: 5),
-                const Text('Jadi chip filter di katalog. Otomatis dikapitalkan; samakan penulisan unit sejenis.',
-                    style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+                Text('Jadi chip filter di katalog. Otomatis dikapitalkan; samakan penulisan unit sejenis.',
+                    style: BKText.smallN.copyWith(height: 1.3)),
                 const SizedBox(height: 12),
                 _field('Fasilitas', _desc, hint: 'mis. AC, Shower, Parkir luas', maxLines: 3),
                 const SizedBox(height: 5),
-                const Text('Pisahkan tiap fasilitas dengan koma. Tampil sebagai daftar & tagline singkat di halaman unit.',
-                    style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+                Text('Pisahkan tiap fasilitas dengan koma. Tampil sebagai daftar & tagline singkat di halaman unit.',
+                    style: BKText.smallN.copyWith(height: 1.3)),
                 const SizedBox(height: 12),
                 _field('Tentang unit ini (opsional)', _about, hint: 'Deskripsi naratif, bukan daftar', maxLines: 4),
                 const SizedBox(height: 18),
@@ -829,12 +826,12 @@ class _BasicsSheetState extends State<_BasicsSheet> {
                 // DP Override section
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Override DP', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink)),
-                          Text('Gunakan % custom untuk unit ini', style: TextStyle(fontSize: 11, color: BK.ink3)),
+                          Text('Override DP', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
+                          Text('Gunakan % custom untuk unit ini', style: BKText.smallN),
                         ],
                       ),
                     ),
@@ -860,13 +857,13 @@ class _BasicsSheetState extends State<_BasicsSheet> {
                             hintText: '0-100',
                             hintStyle: const TextStyle(color: BK.ink3),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r8)),
                           ),
                           onChanged: (v) => setState(() {}),
                         ),
                       ),
                       const SizedBox(width: 10),
-                      const Text('%', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                      Text('%', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ],
@@ -877,7 +874,7 @@ class _BasicsSheetState extends State<_BasicsSheet> {
                     style: FilledButton.styleFrom(
                       backgroundColor: BK.accent,
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                     ),
                     onPressed: _submit,
                     child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -1061,9 +1058,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Hapus item?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Hapus item?', style: BKText.title),
         content: Text('“${widget.existing!.name}” akan dihapus.',
-            style: const TextStyle(fontSize: 13.5, color: BK.ink2)),
+            style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
           FilledButton(
@@ -1086,7 +1083,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
-        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -1095,9 +1092,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
+                Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)))),
                 const SizedBox(height: 14),
-                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text(title, style: BKText.h2),
                 const SizedBox(height: 16),
                 if (!widget.isMain && !_isEdit) _addonSuggestions(),
                 _LabeledField(
@@ -1108,12 +1105,12 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                 _LabeledField(label: 'Harga (Rp)', controller: _price, hint: '50000', keyboard: TextInputType.number),
                 if (!widget.isMain) ...[
                   const SizedBox(height: 8),
-                  const Text('Addon dihitung per pcs (per item). Customer memilih jumlahnya saat booking.',
-                      style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+                  Text('Addon dihitung per pcs (per item). Customer memilih jumlahnya saat booking.',
+                      style: BKText.smallN.copyWith(height: 1.3)),
                 ],
                 if (widget.isMain) ...[
                   const SizedBox(height: 14),
-                  const Text('Pola jual', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+                  Text('Pola jual', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
                   const SizedBox(height: 7),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final u in kPriceUnits) _unitChip(u),
@@ -1177,11 +1174,11 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
           color: on ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(BK.r10),
           border: Border.all(color: on ? BK.accent : BK.line),
         ),
         child: Text(priceUnitLabel(u),
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
       ),
     );
   }
@@ -1193,15 +1190,15 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11), border: Border.all(color: BK.line)),
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
         child: Text.rich(TextSpan(children: [
           TextSpan(
             text: '1 ${_unitWord(_unit)} per unit. ',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink),
+            style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.ink),
           ),
           const TextSpan(
             text: 'Customer memilih jumlahnya saat booking.',
-            style: TextStyle(fontSize: 12, color: BK.ink3),
+            style: BKText.captionN,
           ),
         ])),
       );
@@ -1209,7 +1206,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Durasi per sesi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text('Durasi per sesi', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
         const SizedBox(height: 7),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final m in _sessionPresets) _durChip(_durLabel(m), !_customDuration && _durationMinutes == m, () {
@@ -1229,21 +1226,21 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                 controller: _customDur,
                 keyboardType: TextInputType.number,
                 onChanged: (v) => setState(() => _durationMinutes = int.tryParse(v.trim()) ?? 0),
-                style: const TextStyle(fontSize: 13.5, color: BK.ink),
+                style: BKText.bodyN.copyWith(color: BK.ink),
                 decoration: InputDecoration(
                   hintText: '90',
                   isDense: true,
                   filled: true, fillColor: BK.card,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
                 ),
               ),
             ),
             const SizedBox(width: 10),
             Text('menit${_durationMinutes > 0 ? ' · ${_durLabel(_durationMinutes)}' : ''}',
-                style: const TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w600)),
+                style: BKText.caption.copyWith(fontWeight: FontWeight.w600)),
           ]),
         ],
       ],
@@ -1257,10 +1254,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
           color: on ? BK.accentSoft : BK.card,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(BK.r10),
           border: Border.all(color: on ? BK.accent : BK.line),
         ),
-        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2)),
+        child: Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? BK.accent : BK.ink2)),
       ),
     );
   }
@@ -1276,7 +1273,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         border: Border.all(color: BK.line),
       ),
       child: Column(
@@ -1285,9 +1282,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 3),
-                Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+                Text(subtitle, style: BKText.smallN.copyWith(height: 1.3)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -1311,17 +1308,17 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: BK.ink3)),
+        Text(label, style: BKText.micro.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
         GestureDetector(
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(11), border: Border.all(color: BK.line)),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
             child: Row(children: [
               const Icon(Icons.schedule_rounded, size: 16, color: BK.ink3),
               const SizedBox(width: 8),
-              Text(value, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+              Text(value, style: BKText.bodyStrong),
             ]),
           ),
         ),
@@ -1343,11 +1340,11 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: _lockDays.contains(d) ? BK.accent : BK.card2,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(BK.r10),
               border: Border.all(color: _lockDays.contains(d) ? BK.accent : BK.line),
             ),
             child: Text(labels[d - 1],
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _lockDays.contains(d) ? Colors.white : BK.ink2)),
+                style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: _lockDays.contains(d) ? Colors.white : BK.ink2)),
           ),
         ),
     ]);
@@ -1385,23 +1382,23 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       padding: const EdgeInsets.only(bottom: 14),
       child: InkWell(
         onTap: _openCopyPicker,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(BK.rSm),
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: BK.accentSoft,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(BK.rSm),
           ),
           child: Row(children: [
             const Icon(Icons.content_copy_rounded, size: 18, color: BK.accent),
             const SizedBox(width: 11),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Salin dari addon lain',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.accent)),
+                Text('Salin dari addon lain',
+                    style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                 const SizedBox(height: 2),
                 Text('${_suggestions.length} addon dari resource lain',
-                    style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                    style: BKText.hintN),
               ]),
             ),
             const Icon(Icons.chevron_right, size: 20, color: BK.accent),
@@ -1424,13 +1421,13 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   Widget _defaultToggle() {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
-      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(13), border: Border.all(color: BK.line)),
+      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
       child: Row(children: [
         const Icon(Icons.star_outline_rounded, size: 19, color: BK.accent),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Text('Jadikan opsi default (dipilih otomatis saat booking)',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink)),
+              style: BKText.bodySm.copyWith(color: BK.ink)),
         ),
         Switch(value: _isDefault, activeThumbColor: BK.accent, onChanged: (v) => setState(() => _isDefault = v)),
       ]),
@@ -1462,20 +1459,20 @@ class _AddonCopySheetState extends State<_AddonCopySheet> {
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
-        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
         child: SafeArea(
           top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 12),
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)))),
               const SizedBox(height: 14),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 18),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('Salin addon', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.ink)),
+                  child: Text('Salin addon', style: BKText.h2),
                 ),
               ),
               const SizedBox(height: 12),
@@ -1488,8 +1485,8 @@ class _AddonCopySheetState extends State<_AddonCopySheet> {
                     prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
                     isDense: true,
                     filled: true, fillColor: BK.card,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: BK.line)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
                   ),
                 ),
               ),
@@ -1513,23 +1510,23 @@ class _AddonCopySheetState extends State<_AddonCopySheet> {
                               child: Row(children: [
                                 Container(
                                   width: 38, height: 38,
-                                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(10)),
+                                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
                                   child: const Icon(Icons.add_circle_outline, size: 19, color: BK.accent),
                                 ),
                                 const SizedBox(width: 11),
                                 Expanded(
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
+                                        style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
                                     const SizedBox(height: 2),
                                     Text(s.resourceName.isEmpty ? 'pcs' : 'dari ${s.resourceName}',
                                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                                        style: BKText.hintN),
                                   ]),
                                 ),
                                 const SizedBox(width: 8),
                                 Text('Rp ${rupiah(s.price)}',
-                                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                               ]),
                             ),
                           );
@@ -1549,7 +1546,7 @@ class _GallerySourceSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -1558,9 +1555,9 @@ class _GallerySourceSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)))),
               const SizedBox(height: 14),
-              const Text('Tambah foto galeri', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+              const Text('Tambah foto galeri', style: BKText.t17),
               const SizedBox(height: 12),
               _option(context, Icons.photo_camera_outlined, 'Ambil dari kamera', 'Potret satu foto langsung', 'camera'),
               _option(context, Icons.image_outlined, 'Satu dari galeri', 'Pilih satu foto', 'single'),
@@ -1583,14 +1580,14 @@ class _GallerySourceSheet extends StatelessWidget {
           child: Row(children: [
             Container(
               width: 40, height: 40,
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
               child: Icon(icon, color: BK.accent, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-                Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                Text(sub, style: BKText.hintN),
               ]),
             ),
             const Icon(Icons.chevron_right, color: BK.ink3),
@@ -1621,23 +1618,23 @@ class _LabeledField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
         const SizedBox(height: 5),
         TextField(
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboard,
-          style: const TextStyle(fontSize: 13.5, color: BK.ink),
+          style: BKText.bodyN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13),
+            hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
             isDense: true,
             filled: true,
             fillColor: BK.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
           ),
         ),
       ],

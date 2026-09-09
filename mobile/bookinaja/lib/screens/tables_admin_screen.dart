@@ -230,7 +230,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.rSm)),
                 child: QrImageView(
                   data: url,
                   version: QrVersions.auto,
@@ -239,18 +239,18 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Cetak & tempel QR ini di meja. Customer scan → buka menu (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: BK.ink3, height: 1.4)),
+              Text('Cetak & tempel QR ini di meja. Customer scan → buka menu (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
+                  textAlign: TextAlign.center, style: BKText.captionN.copyWith(height: 1.4)),
               const SizedBox(height: 12),
               // Tautan untuk uji/bagikan (mis. tanpa printer / lewat chat).
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
                 child: Row(children: [
                   Expanded(
                     child: Text(url,
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, color: BK.ink2)),
+                        style: BKText.hintN.copyWith(color: BK.ink2)),
                   ),
                   const SizedBox(width: 8),
                   InkWell(
@@ -258,7 +258,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                       await Clipboard.setData(ClipboardData(text: url));
                       if (ctx.mounted) BkToast.success(ctx, 'Tautan meja disalin');
                     },
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(BK.r8),
                     child: const Padding(
                       padding: EdgeInsets.all(4),
                       child: Icon(Icons.copy_rounded, size: 18, color: BK.accent),
@@ -293,7 +293,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         backgroundColor: BK.card,
         foregroundColor: BK.ink,
         elevation: 0,
-        title: const Text('Meja & QR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Meja & QR', style: BKText.title),
         actions: [
           if (_tables.isNotEmpty)
             _exportingAll
@@ -333,13 +333,13 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     final on = _fnbPublished;
     return InkWell(
       onTap: _openPublishControl,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(BK.r14),
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: on ? BK.liveSoft : BK.card,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(BK.r14),
           border: Border.all(color: on ? BK.live.withValues(alpha: 0.4) : BK.line),
         ),
         child: Row(children: [
@@ -348,18 +348,18 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(on ? 'Menerima pesanan customer' : 'Belum menerima pesanan customer',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 1),
               Text(
                 on
                     ? 'Customer bisa scan QR meja atau pesan dari app.'
                     : 'QR meja aktif setelah kamu nyalakan di "Terima pesanan customer".',
-                style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35),
+                style: BKText.hintN.copyWith(height: 1.35),
               ),
             ]),
           ),
           Text(on ? 'Atur' : 'Aktifkan',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.accent)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
           const Icon(Icons.chevron_right, size: 18, color: BK.accent),
         ]),
       ),
@@ -394,10 +394,10 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             children: [
               const Icon(Icons.table_restaurant_outlined, size: 48, color: BK.ink3),
               const SizedBox(height: 12),
-              const Text('Belum ada meja', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
+              Text('Belum ada meja', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              const Text('Tiap meja punya QR sendiri. Customer scan QR di meja untuk pesan tanpa antre di kasir.',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: BK.ink3, height: 1.4)),
+              Text('Tiap meja punya QR sendiri. Customer scan QR di meja untuk pesan tanpa antre di kasir.',
+                  textAlign: TextAlign.center, style: BKText.bodySmN.copyWith(height: 1.4)),
               const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: _addDialog,
@@ -422,7 +422,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 2, left: 2),
               child: Text('${_tables.length} meja · $active aktif',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink3)),
+                  style: BKText.caption.copyWith(fontWeight: FontWeight.w700)),
             );
           }
           return _tableTile(_tables[i - 1]);
@@ -435,7 +435,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     return Container(
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BK.r14),
         border: Border.all(color: BK.line),
       ),
       padding: const EdgeInsets.all(12),
@@ -444,7 +444,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
             child: const Icon(Icons.qr_code_2, color: BK.accent),
           ),
           const SizedBox(width: 12),
@@ -452,15 +452,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: BK.ink)),
+                Text(t.label, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(
                   t.isActive ? 'Aktif' : 'Nonaktif',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: t.isActive ? BK.live : BK.ink3,
-                  ),
+                  style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: t.isActive ? BK.live : BK.ink3),
                 ),
               ],
             ),

@@ -9,7 +9,7 @@ import '../../ui/toast.dart';
 
 /// Bintang rating. [onRate] non-null → interaktif (form ulasan).
 class RatingStars extends StatelessWidget {
-  const RatingStars({super.key, required this.value, this.size = 16, this.onRate, this.color = const Color(0xFFF5A524)});
+  const RatingStars({super.key, required this.value, this.size = 16, this.onRate, this.color = BK.pend});
   final int value;
   final double size;
   final Color color;
@@ -152,15 +152,15 @@ class _TenantReviewsSectionState extends State<TenantReviewsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('ULASAN',
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: BK.ink3)),
+        Text('ULASAN',
+            style: BKText.micro.copyWith(letterSpacing: 0.8)),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: BK.line)),
           child: data.count == 0
-              ? const Text('Belum ada ulasan. Jadilah yang pertama setelah booking selesai.',
-                  style: TextStyle(fontSize: 13, color: BK.ink3))
+              ? Text('Belum ada ulasan. Jadilah yang pertama setelah booking selesai.',
+                  style: BKText.bodyMdN.copyWith(color: BK.ink3))
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -174,7 +174,7 @@ class _TenantReviewsSectionState extends State<TenantReviewsSection> {
                           children: [
                             RatingStars(value: data.average.round(), size: 15),
                             const SizedBox(height: 2),
-                            Text('${data.count} ulasan', style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                            Text('${data.count} ulasan', style: BKText.captionN),
                           ],
                         ),
                       ],
@@ -210,14 +210,14 @@ Widget _reviewRow(Review r) => Column(
             Expanded(
               child: Text(r.customerName.isEmpty ? 'Pelanggan' : r.customerName,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
             ),
             RatingStars(value: r.rating, size: 13),
           ],
         ),
         if (r.comment.isNotEmpty) ...[
           const SizedBox(height: 3),
-          Text(r.comment, style: const TextStyle(fontSize: 12.5, height: 1.45, color: BK.ink2)),
+          Text(r.comment, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.45)),
         ],
       ],
     );
@@ -288,7 +288,7 @@ class _TenantReviewsScreenState extends State<TenantReviewsScreen> {
                             children: [
                               RatingStars(value: data.average.round(), size: 18),
                               const SizedBox(height: 2),
-                              Text('${data.count} ulasan', style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+                              Text('${data.count} ulasan', style: BKText.bodySmN),
                             ],
                           ),
                         ],

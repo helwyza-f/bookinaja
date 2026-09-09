@@ -46,7 +46,7 @@ class _View extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Setup Bisnis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Setup Bisnis', style: BKText.title),
       ),
       body: c.state.when(
         loading: () => const LoadingList(),
@@ -142,21 +142,21 @@ class _View extends StatelessWidget {
               height: 20,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: BK.accentSoft, shape: BoxShape.circle),
-              child: Text(no, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.accent)),
+              child: Text(no, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4))),
+            Expanded(child: Text(text, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4))),
           ]),
         );
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         border: Border.all(color: BK.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Alur singkat', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+        Text('Alur singkat', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         step('1', 'Isi menu + atur metode bayar → kasir siap dipakai (transaksi walk-in).'),
         step('2', 'Aktifkan "Makan di tempat" → bisnismu bisa terima order dari customer.'),
@@ -169,10 +169,10 @@ class _View extends StatelessWidget {
     return Row(
       children: [
         Text(title,
-            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: BK.ink3)),
+            style: BKText.hint.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1.1)),
         const Spacer(),
         if (trailing != null)
-          Text(trailing, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink3)),
+          Text(trailing, style: BKText.hint.copyWith(fontWeight: FontWeight.w700)),
       ],
     );
   }
@@ -254,7 +254,7 @@ class _PublishCard extends StatelessWidget {
     final url = _publicUrl(context);
     return _Surface(
       gradient: const LinearGradient(
-        colors: [Color(0xFF12B76A), Color(0xFF15C077)],
+        colors: [BK.live, Color(0xFF15C077)], // design-ok: aksen varian one-off
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -262,13 +262,13 @@ class _PublishCard extends StatelessWidget {
         Row(children: [
           const _GlassBadge(icon: Icons.check_rounded),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Bisnismu tayang',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+                  style: BKText.t17.copyWith(color: Colors.white)),
               SizedBox(height: 3),
               Text('Pelanggan bisa menemukan & memesan. Bagikan linknya biar makin ramai.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
+                  style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),
           ),
           _MoreMenu(enabled: !controller.busy, onUnpublish: () => _confirmUnpublish(context)),
@@ -285,7 +285,7 @@ class _PublishCard extends StatelessWidget {
                 backgroundColor: Colors.white,
                 foregroundColor: BK.live,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: url == null ? null : () => _copyLink(context, url),
               icon: const Icon(Icons.link_rounded, size: 18),
@@ -297,9 +297,9 @@ class _PublishCard extends StatelessWidget {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
-                side: const BorderSide(color: Color(0x55FFFFFF)),
+                side: const BorderSide(color: Color(0x55FFFFFF)), // design-ok: scrim/overlay ber-alpha
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: url == null ? null : () => _openLink(context, url),
               icon: const Icon(Icons.open_in_new_rounded, size: 17),
@@ -316,7 +316,7 @@ class _PublishCard extends StatelessWidget {
   Widget _readyCard(BuildContext context) {
     return _Surface(
       gradient: const LinearGradient(
-        colors: [BK.accent, Color(0xFF6E93FF)],
+        colors: [BK.accent, Color(0xFF6E93FF)], // design-ok: aksen varian one-off
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -324,13 +324,13 @@ class _PublishCard extends StatelessWidget {
         Row(children: [
           const _GlassBadge(icon: Icons.rocket_launch_rounded),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Siap terbit! 🎉',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+                  style: BKText.t17.copyWith(color: Colors.white)),
               SizedBox(height: 3),
               Text('Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
+                  style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),
           ),
         ]),
@@ -342,12 +342,12 @@ class _PublishCard extends StatelessWidget {
               backgroundColor: Colors.white,
               foregroundColor: BK.accent,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
             onPressed: controller.busy ? null : () => _publish(context),
             child: controller.busy
                 ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent))
-                : const Text('Terbitkan bisnis', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                : Text('Terbitkan bisnis', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
           ),
         ),
         _makanInline(context),
@@ -365,10 +365,10 @@ class _PublishCard extends StatelessWidget {
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Belum tayang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            const Text('Belum tayang', style: BKText.title),
             const SizedBox(height: 3),
             Text('Lengkapi ${total - done} langkah wajib lagi agar bisnismu bisa diterbitkan & dipesan pelanggan.',
-                style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
+                style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
           ]),
         ),
       ]),
@@ -388,10 +388,10 @@ class _PublishCard extends StatelessWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Siapkan kasir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+              const Text('Siapkan kasir', style: BKText.title),
               const SizedBox(height: 3),
               Text('Lengkapi ${total - done} langkah: menu dan metode pembayaran.',
-                  style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.4)),
+                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
             ]),
           ),
         ]),
@@ -400,20 +400,20 @@ class _PublishCard extends StatelessWidget {
     // Setup beres → kasir siap. Aksi Makan di tempat menyatu sebagai opsional.
     return _Surface(
       gradient: const LinearGradient(
-        colors: [Color(0xFF12B76A), Color(0xFF15C077)],
+        colors: [BK.live, Color(0xFF15C077)], // design-ok: aksen varian one-off
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: const [
+        Row(children: [
           _GlassBadge(icon: Icons.check_rounded),
           SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Kasir siap dipakai', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+              Text('Kasir siap dipakai', style: BKText.title.copyWith(color: Colors.white)),
               SizedBox(height: 3),
               Text('Siap terima transaksi di kasir. Detail lain bisa dilengkapi kapan saja.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xEAFFFFFF), height: 1.4)),
+                  style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),
           ),
         ]),
@@ -431,7 +431,7 @@ class _PublishCard extends StatelessWidget {
     final c = controller;
     const divider = Padding(
       padding: EdgeInsets.symmetric(vertical: 12),
-      child: Divider(height: 1, thickness: 1, color: Color(0x33FFFFFF)),
+      child: Divider(height: 1, thickness: 1, color: BK.onImageSoft),
     );
 
     Widget headline(String title, String subtitle, {Widget? trailing}) => Row(children: [
@@ -439,9 +439,9 @@ class _PublishCard extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
+              Text(title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 1),
-              Text(subtitle, style: const TextStyle(fontSize: 11.5, color: Color(0xEAFFFFFF), height: 1.35)),
+              Text(subtitle, style: BKText.hintN.copyWith(color: BK.onImage, height: 1.35)),
             ]),
           ),
           ?trailing,
@@ -462,7 +462,7 @@ class _PublishCard extends StatelessWidget {
             trailing: TextButton(
               onPressed: c.busy ? null : () => _toggleFnb(context, false),
               style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8)),
-              child: const Text('Sembunyikan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+              child: Text('Sembunyikan', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
             )),
       ]);
     }
@@ -477,14 +477,14 @@ class _PublishCard extends StatelessWidget {
           child: FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF15C077),
+              foregroundColor: const Color(0xFF15C077), // design-ok: aksen varian one-off
               padding: const EdgeInsets.symmetric(vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
             ),
             onPressed: c.busy ? null : () => _toggleFnb(context, true),
             child: c.busy
-                ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF15C077)))
-                : const Text('Tayangkan ke Makan di tempat', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF15C077))) // design-ok: aksen varian one-off
+                : Text('Tayangkan ke Makan di tempat', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
           ),
         ),
       ]);
@@ -547,10 +547,10 @@ class _PublishCard extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: BK.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Sembunyikan bisnis?', style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink, fontSize: 16)),
-        content: const Text('Bisnismu tak akan muncul di direktori & tak bisa dipesan pelanggan sampai diterbitkan lagi. Bisa diterbitkan lagi kapan saja.',
-            style: TextStyle(fontSize: 13, color: BK.ink2, height: 1.4)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+        title: const Text('Sembunyikan bisnis?', style: BKText.title),
+        content: Text('Bisnismu tak akan muncul di direktori & tak bisa dipesan pelanggan sampai diterbitkan lagi. Bisa diterbitkan lagi kapan saja.',
+            style: BKText.bodyMdN.copyWith(height: 1.4)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal', style: TextStyle(color: BK.ink2))),
           // Reversible → warna netral, bukan kritis (bukan aksi hapus).
@@ -610,7 +610,7 @@ class _GlassBadge extends StatelessWidget {
     return Container(
       width: 44,
       height: 44,
-      decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(13)),
+      decoration: BoxDecoration(color: BK.onImageSoft, borderRadius: BorderRadius.circular(BK.rSm)),
       child: Icon(icon, color: Colors.white, size: 24),
     );
   }
@@ -639,7 +639,7 @@ class _ProgressRing extends StatelessWidget {
             valueColor: const AlwaysStoppedAnimation<Color>(BK.accent),
           ),
         ),
-        Text('$done/$total', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: BK.ink)),
+        Text('$done/$total', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
       ]),
     );
   }
@@ -656,14 +656,14 @@ class _LinkChip extends StatelessWidget {
     // Tampilkan tanpa skema biar ringkas (mis. bookinaja.com/warkop-budi).
     final display = url.replaceFirst(RegExp(r'^https?://'), '');
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(BK.r10),
       onTap: onCopy,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: const Color(0x26FFFFFF),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0x40FFFFFF)),
+          color: const Color(0x26FFFFFF), // design-ok: scrim/overlay ber-alpha
+          borderRadius: BorderRadius.circular(BK.r10),
+          border: Border.all(color: const Color(0x40FFFFFF)), // design-ok: scrim/overlay ber-alpha
         ),
         child: Row(children: [
           const Icon(Icons.link_rounded, size: 16, color: Colors.white),
@@ -672,7 +672,7 @@ class _LinkChip extends StatelessWidget {
             child: Text(display,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: Colors.white)),
           ),
           const SizedBox(width: 8),
           const Icon(Icons.copy_rounded, size: 15, color: Colors.white),
@@ -694,17 +694,17 @@ class _MoreMenu extends StatelessWidget {
       enabled: enabled,
       icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
       color: BK.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
       onSelected: (v) {
         if (v == 'unpublish') onUnpublish();
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'unpublish',
           child: Row(children: [
             Icon(Icons.visibility_off_outlined, size: 18, color: BK.ink2),
             SizedBox(width: 10),
-            Text('Sembunyikan dari customer', style: TextStyle(fontSize: 13, color: BK.ink)),
+            Text('Sembunyikan dari customer', style: BKText.bodyMdN.copyWith(color: BK.ink)),
           ]),
         ),
       ],
@@ -727,12 +727,12 @@ class _NextStepCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BK.r16),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(BK.r16),
             border: Border.all(color: BK.line),
           ),
           child: Row(children: [
@@ -740,9 +740,9 @@ class _NextStepCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text(title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+                Text(subtitle, style: BKText.hintN.copyWith(height: 1.35)),
               ]),
             ),
             const Icon(Icons.arrow_forward_ios, size: 15, color: BK.ink3),
@@ -784,7 +784,7 @@ class _TaskCard extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: done ? BK.live : BK.accentSoft,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                 ),
                 child: Icon(done ? Icons.check_rounded : _stepIcon(task.id),
                     color: done ? Colors.white : BK.accent, size: 22),
@@ -793,14 +793,10 @@ class _TaskCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(task.name,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: done ? BK.ink2 : BK.ink,
-                      )),
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: done ? BK.ink2 : BK.ink)),
                   const SizedBox(height: 2),
                   Text(task.description,
-                      style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+                      style: BKText.hintN.copyWith(height: 1.35)),
                 ]),
               ),
               const SizedBox(width: 8),

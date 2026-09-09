@@ -47,7 +47,7 @@ class _View extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Biaya Operasional',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: BK.accent,
@@ -188,12 +188,12 @@ class _Header extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(_rangeLabel(c.from, c.to),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                    style: BKText.bodyMd),
               ),
               if (c.isFilterActive)
                 GestureDetector(
                   onTap: c.resetFilters,
-                  child: const Text('Reset', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.crit)),
+                  child: Text('Reset', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.crit)),
                 )
               else
                 const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
@@ -205,10 +205,10 @@ class _Header extends StatelessWidget {
           // Pencarian
           TextField(
             onChanged: c.search,
-            style: const TextStyle(fontSize: 14, color: BK.ink),
+            style: BKText.bodyLgN.copyWith(color: BK.ink),
             decoration: InputDecoration(
               hintText: 'Cari judul, vendor, catatan…',
-              hintStyle: const TextStyle(color: BK.ink3, fontSize: 14),
+              hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
               prefixIcon: const Icon(Icons.search, color: BK.ink3, size: 20),
               isDense: true,
               filled: true,
@@ -243,8 +243,7 @@ class _Header extends StatelessWidget {
                         border: Border.all(color: on ? BK.ink : BK.line),
                       ),
                       child: Text(cat == 'all' ? 'Semua' : cat,
-                          style: TextStyle(
-                              fontSize: 12.5, fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2)),
+                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2)),
                     ),
                   );
                 },
@@ -277,13 +276,13 @@ class _SummaryTile extends StatelessWidget {
           Expanded(
             child: Text(label,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: BK.ink3)),
+                style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: BK.ink3)),
           ),
         ]),
         const SizedBox(height: 5),
         Text(value,
             maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BK.ink)),
+            style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
       ]),
     );
   }
@@ -311,7 +310,7 @@ class _ExpenseCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(expense.title.isEmpty ? '(Tanpa judul)' : expense.title,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink)),
+                  style: BKText.t145),
               const SizedBox(height: 4),
               Row(children: [
                 Pill.acc(expense.category),
@@ -319,14 +318,14 @@ class _ExpenseCard extends StatelessWidget {
                 Flexible(
                   child: Text(_tgl(expense.expenseDate),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                      style: BKText.hintN),
                 ),
               ]),
             ]),
           ),
           const SizedBox(width: 8),
           Text('Rp ${rupiah(expense.amount)}',
-              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: BK.crit)),
+              style: BKText.t145.copyWith(fontWeight: FontWeight.w900, color: BK.crit)),
         ]),
       ),
     );
@@ -450,7 +449,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
           child: Column(children: [
             Icon(icon, size: 28, color: BK.accent),
             const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+            Text(label, style: BKText.bodyStrong),
           ]),
         ),
       );
@@ -484,9 +483,9 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Hapus pengeluaran?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Hapus pengeluaran?', style: BKText.title),
         content: Text('“${widget.existing!.title}” akan dihapus permanen.',
-            style: const TextStyle(fontSize: 13.5, color: BK.ink2)),
+            style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
           FilledButton(
@@ -528,9 +527,9 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(_isEdit ? 'Ubah pengeluaran' : 'Catat pengeluaran',
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink)),
+                          style: BKText.t17),
                       const SizedBox(height: 1),
-                      const Text('Biaya operasional', style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                      const Text('Biaya operasional', style: BKText.hintN),
                     ]),
                   ),
                   IconButton(
@@ -601,11 +600,11 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('NOMINAL PENGELUARAN',
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: BK.crit)),
+        Text('NOMINAL PENGELUARAN',
+            style: BKText.micro.copyWith(color: BK.crit, letterSpacing: 0.6)),
         const SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          const Text('Rp', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.crit)),
+          Text('Rp', style: BKText.t20.copyWith(color: BK.crit)),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
@@ -637,7 +636,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
   }
 
   Widget _label(String t) =>
-      Text(t, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2));
+      Text(t, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2));
 
   Widget _categoryRow() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -655,7 +654,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
             Expanded(
               child: Text(_category,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                  style: BKText.bodyStrong),
             ),
             const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
           ]),
@@ -681,11 +680,11 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
           Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 14, 20, 6),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('Kategori', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+              child: Text('Kategori', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
             ),
           ),
           Flexible(
@@ -695,17 +694,14 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                 for (final cat in options)
                   ListTile(
                     title: Text(cat,
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: _category == cat ? BK.accent : BK.ink)),
+                        style: BKText.bodyLg.copyWith(color: _category == cat ? BK.accent : BK.ink)),
                     trailing: _category == cat ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
                     onTap: () => Navigator.pop(ctx, cat),
                   ),
                 ListTile(
                   leading: const Icon(Icons.add_rounded, color: BK.accent, size: 20),
-                  title: const Text('Kategori baru…',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BK.accent)),
+                  title: Text('Kategori baru…',
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
                   onTap: () => Navigator.pop(ctx, _kNewCategorySentinel),
                 ),
               ],
@@ -734,15 +730,15 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Kategori baru', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Kategori baru', style: BKText.title),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          style: const TextStyle(fontSize: 14, color: BK.ink),
+          style: BKText.bodyLgN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: 'mis. Sewa tempat, Listrik…',
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13.5),
+            hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
             isDense: true,
             filled: true,
             fillColor: BK.bg,
@@ -783,7 +779,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
             Expanded(
               child: Text(_tgl(_date),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                  style: BKText.bodyStrong),
             ),
             const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
           ]),
@@ -808,12 +804,12 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
             height: 112,
             width: double.infinity,
             decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
-            child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(Icons.add_a_photo_outlined, color: BK.ink3, size: 26),
               SizedBox(height: 8),
-              Text('Unggah foto struk', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: BK.ink2)),
+              Text('Unggah foto struk', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
               SizedBox(height: 2),
-              Text('Kamera atau galeri', style: TextStyle(fontSize: 11, color: BK.ink3)),
+              Text('Kamera atau galeri', style: BKText.smallN),
             ]),
           ),
         ),
@@ -834,11 +830,11 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
           Positioned.fill(
             child: Container(
               color: Colors.black.withValues(alpha: .38),
-              child: const Center(
+              child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                   SizedBox(height: 8),
-                  Text('Mengunggah…', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text('Mengunggah…', style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: Colors.white)),
                 ]),
               ),
             ),
@@ -863,16 +859,16 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
 
   Widget _field(String label, TextEditingController controller, {String? hint, int maxLines = 1, TextInputType? keyboard}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 5),
       TextField(
         controller: controller,
         maxLines: maxLines,
         keyboardType: keyboard,
-        style: const TextStyle(fontSize: 13.5, color: BK.ink),
+        style: BKText.bodyN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(color: BK.ink3, fontSize: 13),
+          hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
           isDense: true,
           filled: true,
           fillColor: BK.card,

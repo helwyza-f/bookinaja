@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Pre-commit: jalankan pagar design system bila ada .dart mobile yang di-stage.
+# Pasang: cp mobile/bookinaja/tool/hooks/pre-commit .git/hooks/ && chmod +x .git/hooks/pre-commit
+# (atau: git config core.hooksPath mobile/bookinaja/tool/hooks)
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+staged=$(git diff --cached --name-only --diff-filter=ACM | grep '^mobile/bookinaja/lib/.*\.dart$' || true)
+[ -z "$staged" ] && exit 0
+"$root/mobile/bookinaja/tool/check_design.sh"

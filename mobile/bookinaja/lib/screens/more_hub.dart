@@ -82,9 +82,9 @@ class MoreHubScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, kFloatingNavReserve),
         children: [
-          const Text('Lainnya', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BK.ink)),
+          const Text('Lainnya', style: BKText.h1),
           const SizedBox(height: 4),
-          Text('${auth.account?.name ?? ''} · ${ws?.name ?? ''} (${ws?.role ?? ''})', style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+          Text('${auth.account?.name ?? ''} · ${ws?.name ?? ''} (${ws?.role ?? ''})', style: BKText.bodySmN),
           const SizedBox(height: 16),
 
           // Hero Langganan (billing) hanya untuk owner — staff tak punya akses.
@@ -167,11 +167,11 @@ class MoreHubScreen extends StatelessWidget {
         onTap: onTap,
         child: BKCard(
           child: Row(children: [
-            Container(width: 40, height: 40, decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: BK.accent, size: 20)),
+            Container(width: 40, height: 40, decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)), child: Icon(icon, color: BK.accent, size: 20)),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.ink)),
-              Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+              Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+              Text(sub, style: BKText.hintN),
             ])),
             const Icon(Icons.chevron_right, color: BK.ink3),
           ]),
@@ -188,6 +188,6 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 9),
         child: Text(text,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 }

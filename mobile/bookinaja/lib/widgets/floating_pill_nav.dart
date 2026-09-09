@@ -132,7 +132,7 @@ class _CenterButton extends StatelessWidget {
           height: 50,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [BK.accent, Color(0xFF7AA2FF)],
+              colors: [BK.accent, BK.accentGradTop],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),

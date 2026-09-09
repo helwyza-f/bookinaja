@@ -72,21 +72,21 @@ class BkStatus {
       backgroundColor: BK.card,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 460),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
             const SizedBox(height: 16),
             _badge(kind, useMascot),
             const SizedBox(height: 14),
             Text(title, textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: BK.ink)),
+                style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
             if (message != null) ...[
               const SizedBox(height: 6),
               Text(message, textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: BK.ink3, height: 1.4)),
+                  style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4)),
             ],
             if (content != null) ...[const SizedBox(height: 16), content],
             const SizedBox(height: 18),
@@ -99,10 +99,10 @@ class BkStatus {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: BK.ink,
                         side: const BorderSide(color: BK.line),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                       ),
                       onPressed: () => Navigator.of(sheetCtx).pop(secondaryResult),
-                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(secondaryLabel, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(secondaryLabel, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800))),
                     ),
                   ),
                 ),
@@ -114,10 +114,10 @@ class BkStatus {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: BK.accent,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                     ),
                     onPressed: () => Navigator.of(sheetCtx).pop(primaryResult),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(primaryLabel, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(primaryLabel, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800))),
                   ),
                 ),
               ),

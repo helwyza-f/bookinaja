@@ -18,6 +18,36 @@ class BK {
   static const makan = Color(0xFFF5730A);
   static const makanSoft = Color(0xFFFDEEDD);
 
+  // Gradient aksen — hero/kartu aksi. Pakai `accentGradient` langsung agar
+  // arah & warna seragam (dulu tersebar sbg literal [accent, 0xFF7AA2FF]).
+  static const accentGradTop = Color(0xFF7AA2FF); // ujung terang
+  static const accentDeep = Color(0xFF1C47C9); // ujung gelap / pressed
+  static const List<Color> accentGradient = [accent, accentGradTop];
+  // Shadow biru di bawah elemen aksen (tombol utama, hero).
+  static const shadowAccent = Color(0x332F6BFF);
+
+  // Loyalty / poin reward — emas. Terpisah dari status; khusus tier & poin.
+  static const gold = Color(0xFFB8860B);
+  static const goldSoft = Color(0xFFFBE2B0);
+
+  // Friction — oranye-merah "perlu perhatian tapi bukan error" (mis. langkah
+  // onboarding tertunda). Beda dari `crit` (gagal) & `pend` (menunggu).
+  static const friction = Color(0xFFEA6D24);
+
+  // Hero omzet (dashboard) — tinta gelap, bukan biru aksen, agar angka omzet
+  // paling menonjol & terasa premium. Aksen biru tetap dipakai di aksi cepat.
+  static const heroTop = Color(0xFF1B2338);
+  static const List<Color> heroGradient = [heroTop, ink];
+  static const shadowHero = Color(0x520D1526); // bayangan tinta ~32%
+
+  // Overlay di atas foto/warna.
+  //   scrim*     = gradasi hitam (teks putih di atas gambar, backdrop sheet).
+  //   onImage*   = putih (teks/glass di atas gambar atau warna pekat).
+  static const scrim = Color(0x33000000);
+  static const scrimStrong = Color(0xAA000000);
+  static const onImage = Color(0xEAFFFFFF);
+  static const onImageSoft = Color(0x33FFFFFF);
+
   static const bg = Color(0xFFEEF1F6);
   static const card = Color(0xFFFFFFFF);
   static const card2 = Color(0xFFF3F5F9);
@@ -36,9 +66,21 @@ class BK {
   static const double s5 = 24;
   static const double s6 = 32;
 
-  // --- Radius tambahan (radius=18 tetap default kartu). ---
-  static const double rSm = 12;
-  static const double rLg = 24;
+  // --- Skala radius kanonik (radius=18 tetap default kartu). Nilai off-scale
+  //     (9/11/13/15/17) sebaiknya dibulatkan ke rung terdekat saat disentuh. ---
+  // Micro-radius — garis/progress/indikator mungil (serap 1..7).
+  static const double r2 = 2;
+  static const double r4 = 4;
+  static const double r6 = 6;
+  static const double r8 = 8; // chip mungil, badge
+  static const double r10 = 10;
+  static const double rSm = 12; // chip, thumbnail (serap 11/13)
+  static const double r14 = 14;
+  static const double r16 = 16;
+  // radius = 18 → kartu default (didefinisikan di atas)
+  static const double r20 = 20;
+  static const double r22 = 22;
+  static const double rLg = 24; // sheet, kartu besar
   static const double rPill = 999;
 
   // --- Elevasi berjenjang (shadow halus, senada nav lama). ---
@@ -88,6 +130,35 @@ class BKText {
   static const bodyStrong = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink, height: 1.4);
   static const caption = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: BK.ink3, height: 1.35);
   static const label = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3);
+
+  // --- Skala diperluas (wave2) — menutup ukuran nyata di app. Ukuran
+  //     DIPERTAHANKAN persis (tanpa pembulatan) agar migrasi tak mengubah
+  //     tampilan. Berat & warna di bawah = default paling umum untuk ukuran itu;
+  //     bila situs beda, override via `.copyWith(fontWeight:/color:/...)`.
+  static const title = TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink, height: 1.2);
+  static const titleSm = TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BK.ink, height: 1.25);
+  static const bodyLg = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: BK.ink, height: 1.35);
+  static const bodyMd = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink, height: 1.3);
+  static const bodySm = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: BK.ink2, height: 1.3);
+  static const hint = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: BK.ink3, height: 1.35);
+  static const small = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink, height: 1.3);
+  static const micro = TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: BK.ink3, height: 1.2);
+
+  // --- Varian berat-normal (w400) — teks isi non-tebal (paragraf, meta, hint).
+  //     Ukuran dipertahankan persis; warna default netral (override bila beda).
+  static const bodyLgN = TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: BK.ink2, height: 1.4);
+  static const bodyN = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w400, color: BK.ink2, height: 1.4);
+  static const bodyMdN = TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: BK.ink2, height: 1.4);
+  static const bodySmN = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, color: BK.ink3, height: 1.35);
+  static const captionN = TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: BK.ink3, height: 1.35);
+  static const hintN = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w400, color: BK.ink3, height: 1.35);
+  static const smallN = TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: BK.ink3, height: 1.3);
+
+  // --- Off-scale legacy (ukuran non-kanonik yg terlanjur dipakai). Semua
+  //     heading tebal. Dipertahankan persis; pertimbangkan bulatkan saat revamp.
+  static const t20 = TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink, height: 1.15);
+  static const t17 = TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BK.ink, height: 1.2);
+  static const t145 = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink, height: 1.25);
 }
 
 /// Format angka jadi "1.234.000".
@@ -147,25 +218,243 @@ class Pill extends StatelessWidget {
   }
 }
 
-/// Kartu standar.
+/// Peran warna komponen (button & card). Satu sumbu makna lintas komponen.
+enum BKTone { primary, neutral, danger, success, makan }
+
+/// Kartu standar + varian. Semua radius/warna/elevasi dari token BK.
+/// Konstruktor default `BKCard(color:, border:)` tetap kompatibel mundur.
 class BKCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  final Color? color;
-  final Color? border;
-  const BKCard({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.color, this.border});
+  final Color _bg;
+  final Color? _borderCol; // null → tanpa border
+  final double _borderWidth;
+  final List<BoxShadow>? _shadow;
+  final double _radius;
+
+  const BKCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    Color? color,
+    Color? border,
+  })  : _bg = color ?? BK.card,
+        _borderCol = border ?? BK.line,
+        _borderWidth = 1,
+        _shadow = null,
+        _radius = BK.radius;
+
+  /// Bg `card2`, tanpa border — untuk blok bersarang di dalam kartu lain.
+  const BKCard.inset({super.key, required this.child, this.padding = const EdgeInsets.all(14)})
+      : _bg = BK.card2,
+        _borderCol = null,
+        _borderWidth = 1,
+        _shadow = null,
+        _radius = BK.radius;
+
+  /// Putih + shadow `elev2`, tanpa border — untuk sheet / item mengambang.
+  const BKCard.elevated({super.key, required this.child, this.padding = const EdgeInsets.all(14)})
+      : _bg = BK.card,
+        _borderCol = null,
+        _borderWidth = 1,
+        _shadow = BK.elev2,
+        _radius = BK.radius;
+
+  /// Border ber-warna untuk highlight (pilihan aktif / peringatan).
+  /// `primary` → border accent; `danger` → border+bg crit lembut.
+  const BKCard.outline({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    BKTone tone = BKTone.primary,
+  })  : _bg = tone == BKTone.danger ? BK.critSoft : BK.card,
+        _borderCol = tone == BKTone.danger ? BK.crit : BK.accent,
+        _borderWidth = 1.5,
+        _shadow = null,
+        _radius = BK.radius;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? BK.card,
-        borderRadius: BorderRadius.circular(BK.radius),
-        border: Border.all(color: border ?? BK.line),
+        color: _bg,
+        borderRadius: BorderRadius.circular(_radius),
+        border: _borderCol == null ? null : Border.all(color: _borderCol, width: _borderWidth),
+        boxShadow: _shadow,
       ),
       child: child,
     );
+  }
+}
+
+/// Varian bentuk button.
+///   solid   = terisi penuh (aksi utama)
+///   soft    = bg lembut + fg warna (aksi sekunder ber-emphasis)
+///   outline = garis (aksi sekunder netral)
+///   ghost   = transparan (aksi tersier)
+enum BKVariant { solid, soft, outline, ghost }
+
+/// Ukuran button — padding & radius berjenjang.
+enum BKSize { sm, md, lg }
+
+/// Button bertoken — ganti 235 `styleFrom` ad-hoc. Ubah tinggi/bentuk/warna
+/// tombol seluruh app cukup dari sini. Otomatis handle pressed/disabled/loading.
+///
+///   BKButton.primary('Simpan', onPressed: _save)
+///   BKButton('Bayar', size: BKSize.lg, expand: true, onPressed: _pay)
+///   BKButton.danger('Batalkan', variant: BKVariant.soft, onPressed: _cancel)
+class BKButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final BKTone tone;
+  final BKVariant variant;
+  final BKSize size;
+  final bool expand; // lebar penuh (CTA)
+  final bool loading; // spinner + auto-disable
+
+  const BKButton(
+    this.label, {
+    super.key,
+    this.onPressed,
+    this.icon,
+    this.tone = BKTone.primary,
+    this.variant = BKVariant.solid,
+    this.size = BKSize.md,
+    this.expand = false,
+    this.loading = false,
+  });
+
+  const BKButton.primary(
+    this.label, {
+    super.key,
+    this.onPressed,
+    this.icon,
+    this.variant = BKVariant.solid,
+    this.size = BKSize.md,
+    this.expand = false,
+    this.loading = false,
+  }) : tone = BKTone.primary;
+
+  /// Aksi sekunder netral — garis abu.
+  const BKButton.secondary(
+    this.label, {
+    super.key,
+    this.onPressed,
+    this.icon,
+    this.size = BKSize.md,
+    this.expand = false,
+    this.loading = false,
+  })  : tone = BKTone.neutral,
+        variant = BKVariant.outline;
+
+  const BKButton.ghost(
+    this.label, {
+    super.key,
+    this.onPressed,
+    this.icon,
+    this.tone = BKTone.primary,
+    this.size = BKSize.md,
+    this.expand = false,
+    this.loading = false,
+  }) : variant = BKVariant.ghost;
+
+  const BKButton.danger(
+    this.label, {
+    super.key,
+    this.onPressed,
+    this.icon,
+    this.variant = BKVariant.solid,
+    this.size = BKSize.md,
+    this.expand = false,
+    this.loading = false,
+  }) : tone = BKTone.danger;
+
+  Color get _main => switch (tone) {
+        BKTone.primary => BK.accent,
+        BKTone.neutral => BK.ink,
+        BKTone.danger => BK.crit,
+        BKTone.success => BK.live,
+        BKTone.makan => BK.makan,
+      };
+  Color get _soft => switch (tone) {
+        BKTone.primary => BK.accentSoft,
+        BKTone.neutral => BK.card2,
+        BKTone.danger => BK.critSoft,
+        BKTone.success => BK.liveSoft,
+        BKTone.makan => BK.makanSoft,
+      };
+  double get _padV => switch (size) { BKSize.sm => 10.0, BKSize.md => 14.0, BKSize.lg => 16.0 };
+  double get _padH => switch (size) { BKSize.sm => 14.0, BKSize.md => 20.0, BKSize.lg => 24.0 };
+  double get _rad => switch (size) { BKSize.sm => BK.rSm, BKSize.md => BK.r14, BKSize.lg => BK.r16 };
+  double get _fs => switch (size) { BKSize.sm => 12.5, BKSize.md => 13.5, BKSize.lg => 15 };
+
+  @override
+  Widget build(BuildContext context) {
+    // Warna dasar per (variant, tone).
+    final Color baseBg = switch (variant) {
+      BKVariant.solid => tone == BKTone.neutral ? BK.card2 : _main,
+      BKVariant.soft => _soft,
+      BKVariant.outline => BK.card,
+      BKVariant.ghost => Colors.transparent,
+    };
+    final Color baseFg = switch (variant) {
+      BKVariant.solid => tone == BKTone.neutral ? BK.ink : Colors.white,
+      BKVariant.ghost => tone == BKTone.neutral ? BK.ink2 : _main,
+      _ => tone == BKTone.neutral ? BK.ink : _main,
+    };
+    // Bg saat ditekan.
+    final Color pressedBg = switch (variant) {
+      BKVariant.solid => tone == BKTone.primary
+          ? BK.accentDeep
+          : Color.alphaBlend(Colors.black.withValues(alpha: .10), baseBg),
+      _ => _soft,
+    };
+    final Color? sideColor = variant == BKVariant.outline ? (tone == BKTone.neutral ? BK.line : _main) : null;
+
+    final style = ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith((s) {
+        if (s.contains(WidgetState.disabled)) {
+          return variant == BKVariant.solid ? BK.line : Colors.transparent;
+        }
+        if (s.contains(WidgetState.pressed)) return pressedBg;
+        return baseBg;
+      }),
+      foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? BK.ink3 : baseFg),
+      overlayColor: WidgetStateProperty.all(Colors.transparent),
+      side: sideColor == null
+          ? null
+          : WidgetStateProperty.resolveWith((s) => BorderSide(
+              color: s.contains(WidgetState.disabled) ? BK.line : sideColor, width: 1.5)),
+      shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rad))),
+      padding: WidgetStateProperty.all(EdgeInsets.symmetric(vertical: _padV, horizontal: _padH)),
+      textStyle: WidgetStateProperty.all(TextStyle(fontSize: _fs, fontWeight: FontWeight.w800)),
+      minimumSize: WidgetStateProperty.all(Size.zero),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      elevation: WidgetStateProperty.all(0),
+    );
+
+    final Widget? lead = loading
+        ? SizedBox(
+            width: _fs + 1,
+            height: _fs + 1,
+            child: CircularProgressIndicator(strokeWidth: 2.4, color: baseFg),
+          )
+        : (icon != null ? Icon(icon, size: _fs + 3) : null);
+
+    final content = Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (lead != null) ...[lead, const SizedBox(width: 8)],
+        Text(label),
+      ],
+    );
+
+    final btn = TextButton(style: style, onPressed: loading ? null : onPressed, child: content);
+    return expand ? SizedBox(width: double.infinity, child: btn) : btn;
   }
 }
 

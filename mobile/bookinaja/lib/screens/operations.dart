@@ -77,9 +77,9 @@ class _OperationsScreenState extends State<OperationsScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(_posOnly ? 'Kasir' : (auth.hasPosActivity ? 'POS' : 'Operasi'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.t20),
             const SizedBox(height: 2),
-            const Text('Perlu ditindak sekarang', style: TextStyle(fontSize: 12, color: BK.ink3, fontWeight: FontWeight.w500)),
+            const Text('Perlu ditindak sekarang', style: BKText.caption),
           ],
         ),
         actions: [
@@ -144,15 +144,15 @@ class _OperationsScreenState extends State<OperationsScreen>
         fillColor: BK.card,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           borderSide: const BorderSide(color: BK.line),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           borderSide: const BorderSide(color: BK.line),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(BK.r16),
           borderSide: const BorderSide(color: BK.accent),
         ),
       ),
@@ -201,8 +201,8 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
     if (it.requiresVerification) return const _StatusMeta('Verifikasi bukti', BK.pend);
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return const _StatusMeta('Belum bayar', BK.pend);
-    if (s == 'paid') return const _StatusMeta('Lunas', Color(0xFF1D4ED8));
-    if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58));
+    if (s == 'paid') return const _StatusMeta('Lunas', Color(0xFF1D4ED8)); // design-ok: aksen varian one-off
+    if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58)); // design-ok: aksen varian one-off
     if (s == 'cancelled') return const _StatusMeta('Dibatalkan', BK.crit);
     return const _StatusMeta('Transaksi', BK.accent);
   }
@@ -361,10 +361,10 @@ class _LaneTabs extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: BK.ink,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFF0A1020)),
+            borderRadius: BorderRadius.circular(BK.rLg),
+            border: Border.all(color: const Color(0xFF0A1020)), // design-ok: aksen varian one-off
             boxShadow: const [
-              BoxShadow(color: Color(0x180D1526), blurRadius: 16, offset: Offset(0, 6)),
+              BoxShadow(color: Color(0x180D1526), blurRadius: 16, offset: Offset(0, 6)), // design-ok: shadow ink custom
             ],
           ),
           child: TabBar(
@@ -379,13 +379,13 @@ class _LaneTabs extends StatelessWidget {
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             indicator: BoxDecoration(
               color: BK.accent,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(BK.radius),
               boxShadow: const [
-                BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3)),
+                BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3)), // design-ok: scrim/overlay ber-alpha
               ],
             ),
             labelColor: Colors.white,
-            unselectedLabelColor: const Color(0xFFB8C2DA),
+            unselectedLabelColor: const Color(0xFFB8C2DA), // design-ok: aksen varian one-off
             labelStyle: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800),
             unselectedLabelStyle: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w800),
             tabs: [
@@ -448,11 +448,11 @@ class _TabLabel extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: activeColor.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(BK.rPill),
                 ),
                 child: Text(
                   count > 99 ? '99+' : '$count',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: activeColor),
+                  style: BKText.micro.copyWith(color: activeColor),
                 ),
               ),
             ],
@@ -536,20 +536,20 @@ class _PosActionCard extends StatelessWidget {
     final unit = item.resourceName.isNotEmpty ? item.resourceName : 'Unit';
     // Warna & label tipe agar kartu Booking vs Order kasir langsung terbaca beda:
     // strip tepi kiri + overline + avatar berwarna sesuai tipe.
-    final typeColor = isSales ? const Color(0xFF6366F1) : BK.accent;
+    final typeColor = isSales ? const Color(0xFF6366F1) : BK.accent; // design-ok: aksen varian one-off
     final typeLabel = isSales ? 'ORDER KASIR' : 'BOOKING';
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(BK.radius),
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: isSales ? const Color(0xFFFAFAFF) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          color: isSales ? const Color(0xFFFAFAFF) : Colors.white, // design-ok: aksen varian one-off
+          borderRadius: BorderRadius.circular(BK.radius),
           border: Border.all(color: BK.line),
           boxShadow: const [
-            BoxShadow(color: Color(0x0A0D1526), blurRadius: 14, offset: Offset(0, 5)),
+            BoxShadow(color: Color(0x0A0D1526), blurRadius: 14, offset: Offset(0, 5)), // design-ok: shadow ink custom
           ],
         ),
         child: IntrinsicHeight(
@@ -560,7 +560,7 @@ class _PosActionCard extends StatelessWidget {
               Container(width: 5, color: typeColor),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -591,11 +591,7 @@ class _PosActionCard extends StatelessWidget {
                             : (isSales ? 'Walk-in' : 'Customer'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: BK.ink,
-                        ),
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 4),
                       // Wrap (bukan Row): saat sempit, badge fulfillment turun ke
@@ -609,10 +605,10 @@ class _PosActionCard extends StatelessWidget {
                             isSales
                                 ? (item.isDineIn
                                     ? (item.tableLabel.isNotEmpty
-                                        ? 'Pesan di Meja · Meja ${item.tableLabel}'
+                                        ? 'Meja ${item.tableLabel}'
                                         : 'Pesan di Meja')
                                     : item.isTakeaway
-                                        ? 'Pesan dari app · Bawa pulang'
+                                        ? 'App · Bawa pulang'
                                         : 'Kasir')
                                 : unit,
                             style: TextStyle(
@@ -638,7 +634,7 @@ class _PosActionCard extends StatelessWidget {
                 _pill(meta),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             if (!isSales) ...[
               // Baris 2 — jadwal & countdown untuk booking saja.
               Row(
@@ -651,7 +647,7 @@ class _PosActionCard extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             Divider(height: 1, color: BK.line),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             // Baris 3 — nominal & aksi.
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -662,25 +658,19 @@ class _PosActionCard extends StatelessWidget {
                   children: [
                     Text(
                       amountLabel,
-                      style: const TextStyle(
-                        fontSize: 10.5, color: BK.ink3, fontWeight: FontWeight.w600),
+                      style: BKText.micro.copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Rp${rupiah(amount.round())}',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: showOwed ? BK.crit : BK.ink,
-                      ),
+                      style: BKText.title.copyWith(color: showOwed ? BK.crit : BK.ink),
                     ),
                   ],
                 ),
                 const Spacer(),
                 Text(
                   _shortAction(item, now),
-                  style: const TextStyle(
-                    fontSize: 12.5, color: BK.accent, fontWeight: FontWeight.w800),
+                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: BK.accent, size: 18),
               ],
@@ -698,20 +688,20 @@ class _PosActionCard extends StatelessWidget {
 
   Widget _avatar(bool isSales, Color typeColor) {
     return Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: isSales ? typeColor.withValues(alpha: .12) : BK.accentSoft,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(BK.rSm),
       ),
       child: isSales
-          ? Icon(Icons.shopping_bag_outlined, size: 21, color: typeColor)
+          ? Icon(Icons.shopping_bag_outlined, size: 20, color: typeColor)
           : Text(
               item.customerName.trim().isNotEmpty
                   ? item.customerName.trim()[0].toUpperCase()
                   : '?',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BK.accent),
+              style: BKText.h2.copyWith(color: BK.accent),
             ),
     );
   }
@@ -722,7 +712,7 @@ class _PosActionCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
           color: BK.card2,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
         ),
         child: Row(
           children: [
@@ -733,8 +723,7 @@ class _PosActionCard extends StatelessWidget {
                 text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w700, color: BK.ink2),
+                style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.ink2),
               ),
             ),
           ],

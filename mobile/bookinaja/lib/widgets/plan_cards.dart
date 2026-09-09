@@ -14,7 +14,7 @@ class IntervalToggle extends StatelessWidget {
     final saving = annualSavingsPercent();
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r10)),
       child: Row(children: [
         _seg('Bulanan', BillingInterval.monthly),
         _seg(saving > 0 ? 'Tahunan · hemat $saving%' : 'Tahunan', BillingInterval.annual),
@@ -32,7 +32,7 @@ class IntervalToggle extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: active ? BK.card : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(BK.r8),
           ),
           alignment: Alignment.center,
           child: Text(
@@ -87,7 +87,7 @@ class PlanCards extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(BK.r14),
             border: Border.all(color: rec ? BK.accent : BK.line, width: rec ? 2 : 1),
           ),
           child: Column(
@@ -98,11 +98,11 @@ class PlanCards extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(p.name,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                   ),
                   Text('Rp${rupiah(p.monthlyDisplay(interval))}',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
-                  const Text('/bln', style: TextStyle(fontSize: 11, color: BK.ink3)),
+                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                  const Text('/bln', style: BKText.smallN),
                 ],
               ),
               if (interval.isAnnual) ...[
@@ -110,7 +110,7 @@ class PlanCards extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerRight,
                   child: Text('Ditagih Rp${rupiah(p.annual)}/tahun',
-                      style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                      style: BKText.smallN),
                 ),
               ],
               const SizedBox(height: 8),
@@ -122,7 +122,7 @@ class PlanCards extends StatelessWidget {
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.check, size: 13, color: BK.live),
                       const SizedBox(width: 3),
-                      Text(h, style: const TextStyle(fontSize: 11.5, color: BK.ink2)),
+                      Text(h, style: BKText.hintN.copyWith(color: BK.ink2)),
                     ]),
                 ],
               ),
@@ -134,7 +134,7 @@ class PlanCards extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           backgroundColor: BK.accent,
                           padding: const EdgeInsets.symmetric(vertical: 11),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
                         ),
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
@@ -148,7 +148,7 @@ class PlanCards extends StatelessWidget {
                           backgroundColor: BK.card2,
                           side: const BorderSide(color: BK.line),
                           padding: const EdgeInsets.symmetric(vertical: 11),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
                         ),
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
@@ -166,7 +166,7 @@ class PlanCards extends StatelessWidget {
             left: 13,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(6)),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r6)),
               child: const Text('Paling masuk akal',
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: BK.accent)),
             ),
@@ -183,17 +183,17 @@ class ScaleConsultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(BK.r14),
       onTap: onTap,
       child: BKCard(
         child: Row(children: [
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-              Text('Scale', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: BK.ink)),
-              Text('Membership & loyalty', style: TextStyle(fontSize: 11, color: BK.ink3)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Scale', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+              Text('Membership & loyalty', style: BKText.smallN),
             ]),
           ),
-          const Text('Konsultasi', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BK.accent)),
+          Text('Konsultasi', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
           const SizedBox(width: 4),
           const Icon(Icons.open_in_new, size: 15, color: BK.accent),
         ]),

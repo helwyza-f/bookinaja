@@ -319,7 +319,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 color: BK.accent,
                 shape: BoxShape.circle,
                 border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
-                boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1))],
+                boxShadow: [BoxShadow(color: BK.scrim, blurRadius: 3, offset: Offset(0, 1))],
               ),
               child: SizedBox(width: 12, height: 12),
             ),
@@ -331,7 +331,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             child: Transform.translate(
               offset: const Offset(0, -29),
               child: const Icon(Icons.location_on, size: 46, color: BK.accent, shadows: [
-                Shadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 2)),
+                Shadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 2)), // design-ok: scrim/overlay ber-alpha
               ]),
             ),
           ),
@@ -389,7 +389,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       color: BK.card,
       shape: const CircleBorder(),
       elevation: 3,
-      shadowColor: const Color(0x33000000),
+      shadowColor: BK.scrim,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
@@ -407,17 +407,17 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       Container(
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 10, offset: const Offset(0, 3))],
         ),
         child: TextField(
           controller: _searchCtrl,
           onChanged: _onSearchChanged,
           textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 14, color: BK.ink),
+          style: BKText.bodyLgN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: 'Cari alamat / tempat…',
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 14),
+            hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
             prefixIcon: const Icon(Icons.search_rounded, size: 20, color: BK.ink3),
             suffixIcon: _searching
                 ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
@@ -433,7 +433,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           constraints: const BoxConstraints(maxHeight: 260),
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 10, offset: const Offset(0, 3))],
           ),
           child: ListView.separated(
@@ -446,10 +446,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               return ListTile(
                 dense: true,
                 leading: const Icon(Icons.place_outlined, size: 18, color: BK.ink3),
-                title: Text(s.primary, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                title: Text(s.primary, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd),
                 subtitle: s.secondary.isEmpty
                     ? null
-                    : Text(s.secondary, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                    : Text(s.secondary, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
                 onTap: () => _pickSuggestion(s),
               );
             },
@@ -463,31 +463,31 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.r20)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 16, offset: const Offset(0, -4))],
       ),
       child: SafeArea(
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('TITIK LOKASI', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: BK.ink3)),
+          Text('TITIK LOKASI', style: BKText.micro.copyWith(letterSpacing: 1)),
           const SizedBox(height: 6),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Icon(Icons.location_on_rounded, size: 18, color: BK.accent),
             const SizedBox(width: 8),
             Expanded(
               child: _resolving
-                  ? const Text('Mencari alamat…', style: TextStyle(fontSize: 13, color: BK.ink3))
+                  ? Text('Mencari alamat…', style: BKText.bodyMdN.copyWith(color: BK.ink3))
                   : Text(
                       _address.isEmpty ? 'Geser peta untuk memilih titik' : _address,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, height: 1.35, color: _address.isEmpty ? BK.ink3 : BK.ink),
+                      style: BKText.bodyMdN.copyWith(color: _address.isEmpty ? BK.ink3 : BK.ink, height: 1.35),
                     ),
             ),
           ]),
           const SizedBox(height: 6),
           Text('${_center.latitude.toStringAsFixed(6)}, ${_center.longitude.toStringAsFixed(6)}',
-              style: const TextStyle(fontSize: 11, color: BK.ink3)),
+              style: BKText.smallN),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -495,10 +495,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: BK.accent,
                 padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: _resolving ? null : _confirm,
-              child: const Text('Pakai lokasi ini', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              child: Text('Pakai lokasi ini', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
             ),
           ),
         ]),

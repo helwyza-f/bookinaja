@@ -32,7 +32,7 @@ class _View extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Kebijakan DP', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Kebijakan DP', style: BKText.title),
       ),
       body: c.state.when(
         loading: () => const LoadingList(),
@@ -91,10 +91,10 @@ class _View extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Aktifkan DP', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+                        Text('Aktifkan DP', style: BKText.bodyStrong),
                         SizedBox(height: 2),
                         Text('Customer bayar % dari harga saat booking',
-                            style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+                            style: BKText.hintN),
                       ],
                     ),
                   ),
@@ -119,7 +119,7 @@ class _View extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('PERSENTASE DP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+                Text('PERSENTASE DP', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -130,7 +130,7 @@ class _View extends StatelessWidget {
                         decoration: InputDecoration(
                           hintText: '0-100',
                           hintStyle: const TextStyle(color: BK.ink3),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                         ),
                         onChanged: (v) {
@@ -140,13 +140,13 @@ class _View extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text('%', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: BK.ink)),
+                    Text('%', style: BKText.title.copyWith(fontWeight: FontWeight.w700)),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Customer wajib bayar ${p.dpPercentage.toStringAsFixed(0)}% dari harga booking sebagai DP.',
-                  style: const TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.4),
+                  style: BKText.hintN.copyWith(height: 1.4),
                 ),
               ],
             ),
@@ -157,8 +157,8 @@ class _View extends StatelessWidget {
         // Info card
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(12), border: Border.all(color: BK.line)),
-          child: const Column(
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
@@ -167,7 +167,7 @@ class _View extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'DP global berlaku untuk semua resource. Override per-resource tersedia di advanced settings resource detail.',
-                    style: TextStyle(fontSize: 12, color: BK.ink2, height: 1.4),
+                    style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
                   ),
                 ),
               ]),

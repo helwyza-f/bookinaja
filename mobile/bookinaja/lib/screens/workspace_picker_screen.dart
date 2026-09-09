@@ -41,9 +41,9 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: BK.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Keluar akun?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: BK.ink)),
-        content: const Text('Kamu akan kembali ke halaman login.', style: TextStyle(color: BK.ink2, fontSize: 13.5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
+        title: const Text('Keluar akun?', style: BKText.t17),
+        content: const Text('Kamu akan kembali ke halaman login.', style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal', style: TextStyle(color: BK.ink2))),
           FilledButton(
@@ -100,7 +100,7 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                       padding: const EdgeInsets.only(left: 4, bottom: 12),
                       child: Text(
                         '${list.length} WORKSPACE',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: BK.ink3),
+                        style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.2),
                       ),
                     ),
                     for (final w in list) ...[
@@ -137,28 +137,28 @@ class _Header extends StatelessWidget {
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [BK.accent, Color(0xFF7AA2FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(16),
+            gradient: const LinearGradient(colors: [BK.accent, BK.accentGradTop], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(BK.r16),
             boxShadow: [BoxShadow(color: BK.accent.withValues(alpha: .28), blurRadius: 16, offset: const Offset(0, 6))],
           ),
-          child: Center(child: Text(initial, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 22))),
+          child: Center(child: Text(initial, style: BKText.h1.copyWith(color: Colors.white))),
         ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Halo, $name 👋', maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.t20),
             const SizedBox(height: 2),
             Text(email.isNotEmpty ? email : 'Pilih workspace untuk mulai',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: BK.ink3)),
+                style: BKText.bodySmN),
           ]),
         ),
         const SizedBox(width: 6),
         IconButton(
           onPressed: onLogout,
           tooltip: 'Keluar',
-          style: IconButton.styleFrom(backgroundColor: BK.card, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: BK.line))),
+          style: IconButton.styleFrom(backgroundColor: BK.card, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm), side: const BorderSide(color: BK.line))),
           icon: const Icon(Icons.logout_rounded, size: 20, color: BK.ink2),
         ),
       ]),
@@ -184,13 +184,13 @@ class _AddWorkspaceTile extends StatelessWidget {
           child: Row(children: [
             Container(
               width: 40, height: 40,
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
               child: const Icon(Icons.add_rounded, color: BK.accent, size: 22),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Text('Tambah workspace baru',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: BK.accent)),
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
             ),
           ]),
         ),
@@ -214,7 +214,7 @@ class _EmptyState extends StatelessWidget {
             width: 84, height: 84,
             decoration: BoxDecoration(
               gradient: LinearGradient(colors: [BK.accentSoft, BK.accentSoft.withValues(alpha: .4)]),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(BK.rLg),
             ),
             child: const Icon(Icons.storefront_rounded, color: BK.accent, size: 40),
           ),
@@ -222,8 +222,8 @@ class _EmptyState extends StatelessWidget {
           const Text('Mulai bisnis pertamamu', textAlign: TextAlign.center,
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: BK.ink)),
           const SizedBox(height: 8),
-          const Text('Buat workspace untuk mengelola booking, jadwal, dan pembayaran dari satu tempat.',
-              textAlign: TextAlign.center, style: TextStyle(color: BK.ink3, fontSize: 13.5, height: 1.4)),
+          Text('Buat workspace untuk mengelola booking, jadwal, dan pembayaran dari satu tempat.',
+              textAlign: TextAlign.center, style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
@@ -231,11 +231,11 @@ class _EmptyState extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: BK.accent,
                 padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
               ),
               onPressed: onCreate,
               icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('Buat workspace', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              label: Text('Buat workspace', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
             ),
           ),
         ]),
@@ -267,17 +267,17 @@ class _WorkspaceCard extends StatelessWidget {
             Container(
               width: 52, height: 52,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [BK.accent, Color(0xFF7AA2FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                borderRadius: BorderRadius.circular(15),
+                gradient: const LinearGradient(colors: [BK.accent, BK.accentGradTop], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.circular(BK.r16),
               ),
               child: Center(child: Text(w.name.isNotEmpty ? w.name[0].toUpperCase() : 'W',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20))),
+                  style: BKText.t20.copyWith(color: Colors.white))),
             ),
             const SizedBox(width: 13),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: BK.ink)),
+                    style: BKText.h3),
                 const SizedBox(height: 7),
                 Wrap(spacing: 8, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   _rolePill,
@@ -288,7 +288,7 @@ class _WorkspaceCard extends StatelessWidget {
             const SizedBox(width: 6),
             Container(
               width: 30, height: 30,
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
               child: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: BK.ink3),
             ),
           ]),
@@ -305,11 +305,11 @@ class _WorkspaceCard extends StatelessWidget {
     final owner = r.toLowerCase() == 'owner';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r20)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(owner ? Icons.verified_user_outlined : Icons.badge_outlined, size: 12, color: BK.ink3),
         const SizedBox(width: 5),
-        Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       ]),
     );
   }
@@ -322,14 +322,14 @@ class _WorkspaceCard extends StatelessWidget {
       SubTone.active => BK.live,
       SubTone.trial => BK.accent,
       SubTone.soft => BK.pend,
-      SubTone.friction => const Color(0xFFEA6D24),
+      SubTone.friction => BK.friction,
       SubTone.locked => BK.crit,
       SubTone.unknown => BK.ink3,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(20)),
-      child: Text(v.pill, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(BK.r20)),
+      child: Text(v.pill, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: color)),
     );
   }
 }

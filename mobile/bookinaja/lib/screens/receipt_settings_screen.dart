@@ -210,21 +210,21 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       context: context,
       backgroundColor: BK.card,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('Pilih printer',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+                  style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
             ),
           ),
           ...printers.map((p) => ListTile(
                 leading: const Icon(Icons.print_rounded, color: BK.accent),
-                title: Text(p.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                subtitle: Text(p.mac, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                title: Text(p.name, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                subtitle: Text(p.mac, style: BKText.smallN),
                 onTap: () => Navigator.pop(ctx, p),
               )),
           const SizedBox(height: 8),
@@ -280,7 +280,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Nota / Struk',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const LoadingList()
@@ -326,8 +326,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     Row(children: [
                       _label('YANG DITAMPILKAN'),
                       const Icon(Icons.bolt_rounded, size: 13, color: BK.ink3),
-                      const Text('otomatis tersimpan',
-                          style: TextStyle(fontSize: 10.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+                      Text('otomatis tersimpan',
+                          style: BKText.micro.copyWith(fontWeight: FontWeight.w600)),
                     ]),
                     _togglesCard(),
                     const SizedBox(height: 18),
@@ -364,10 +364,10 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         child: Row(children: [
           const Icon(Icons.lock_outline_rounded, size: 18, color: BK.pend),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Text(
                 'Branding nota termasuk fitur plan lanjutan. Kamu tetap bisa atur & pakai printer; perubahan branding belum bisa disimpan sampai upgrade.',
-                style: TextStyle(fontSize: 11.5, color: BK.pend, fontWeight: FontWeight.w600, height: 1.35)),
+                style: BKText.hint.copyWith(color: BK.pend, height: 1.35)),
           ),
         ]),
       );
@@ -380,20 +380,20 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           Container(
             width: 44, height: 44,
             decoration: BoxDecoration(
-                color: connected ? BK.liveSoft : BK.card2, borderRadius: BorderRadius.circular(12)),
+                color: connected ? BK.liveSoft : BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
             child: Icon(Icons.print_rounded, color: connected ? BK.live : BK.ink3),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(connected ? 'Printer terhubung' : 'Printer thermal',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: BK.ink)),
+                  style: BKText.t145),
               const SizedBox(height: 2),
               Text(
                 connected
                     ? (_s.printerName.isEmpty ? 'Siap mencetak' : _s.printerName)
                     : 'Hubungkan printer Bluetooth untuk cetak struk.',
-                style: const TextStyle(fontSize: 11.5, color: BK.ink3),
+                style: BKText.hintN,
               ),
             ]),
           ),
@@ -444,9 +444,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                   if (!_locked) _save();
                 },
                 title: const Text('Auto-print saat lunas',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BK.ink)),
+                    style: BKText.bodyMd),
                 subtitle: const Text('Cetak struk otomatis setelah pembayaran lunas.',
-                    style: TextStyle(fontSize: 11, color: BK.ink3)),
+                    style: BKText.smallN),
               ),
             ),
           ]),
@@ -531,8 +531,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       onChanged: onChanged,
       secondary: Icon(icon, size: 20, color: value ? BK.accent : BK.ink3),
       title: Text(title,
-          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+          style: BKText.bodyStrong),
+      subtitle: Text(subtitle, style: BKText.smallN),
     );
   }
 
@@ -585,7 +585,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           height: 60,
           decoration: BoxDecoration(
             color: BK.card2,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(BK.r10),
             border: Border.all(color: BK.line),
             image: (!_uploadingLogo && hasLogo)
                 ? DecorationImage(image: NetworkImage(_s.logoUrl), fit: BoxFit.contain)
@@ -598,11 +598,11 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Logo di struk',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+            Text('Logo di struk',
+                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
-            const Text('Otomatis dicetak hitam-putih agar tajam di printer thermal.',
-                style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+            Text('Otomatis dicetak hitam-putih agar tajam di printer thermal.',
+                style: BKText.hintN.copyWith(height: 1.3)),
             const SizedBox(height: 8),
             Row(children: [
               OutlinedButton.icon(
@@ -612,7 +612,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
                 onPressed: _uploadingLogo ? null : _pickLogo,
                 icon: const Icon(Icons.upload_rounded, size: 16),
-                label: Text(hasLogo ? 'Ganti' : 'Unggah', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                label: Text(hasLogo ? 'Ganti' : 'Unggah', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
               ),
               if (hasLogo) ...[
                 const SizedBox(width: 8),
@@ -620,7 +620,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                   style: TextButton.styleFrom(foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
                   onPressed: _uploadingLogo ? null : () => setState(() => _s = _s.copyWith(logoUrl: '')),
                   icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                  label: const Text('Hapus', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  label: Text('Hapus', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
                 ),
               ],
             ]),
@@ -634,7 +634,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   Widget _layoutCard() {
     return BKCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Ukuran kertas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text('Ukuran kertas', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         _segment<String>(
           value: _s.paperSize,
@@ -642,9 +642,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           onChanged: (v) => setState(() => _s = _s.copyWith(paperSize: v)),
         ),
         const SizedBox(height: 16),
-        const Text('Perataan header', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text('Perataan header', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 2),
-        const Text('Logo, judul, subjudul & alamat.', style: TextStyle(fontSize: 11, color: BK.ink3)),
+        const Text('Logo, judul, subjudul & alamat.', style: BKText.smallN),
         const SizedBox(height: 8),
         _segment<String>(
           value: _s.headerAlign,
@@ -652,7 +652,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           onChanged: (v) => setState(() => _s = _s.copyWith(headerAlign: v)),
         ),
         const SizedBox(height: 16),
-        const Text('Perataan footer', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text('Perataan footer', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         _segment<String>(
           value: _s.footerAlign,
@@ -660,8 +660,8 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           onChanged: (v) => setState(() => _s = _s.copyWith(footerAlign: v)),
         ),
         const SizedBox(height: 6),
-        const Text('Rincian transaksi selalu rata kiri agar kolom angka rapi.',
-            style: TextStyle(fontSize: 11, color: BK.ink3, height: 1.3)),
+        Text('Rincian transaksi selalu rata kiri agar kolom angka rapi.',
+            style: BKText.smallN.copyWith(height: 1.3)),
       ]),
     );
   }
@@ -674,7 +674,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   }) {
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
       child: Row(children: [
         for (final o in options)
           Expanded(
@@ -685,15 +685,11 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
                   color: value == o.$1 ? BK.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(BK.r8),
                 ),
                 child: Text(o.$2,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: value == o.$1 ? Colors.white : BK.ink2,
-                    )),
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: value == o.$1 ? Colors.white : BK.ink2)),
               ),
             ),
           ),
@@ -729,7 +725,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   Widget _preview() {
     final s = _collect();
     final width = s.paperSize == '80' ? 300.0 : 220.0;
-    const ink = Color(0xFF1A1A1A);
+    const ink = Color(0xFF1A1A1A); // design-ok: aksen varian one-off
     final headerCross = _crossFor(s.headerAlign);
     final headerText = _textAlignFor(s.headerAlign);
 
@@ -738,7 +734,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           child: Text('--------------------------------',
               maxLines: 1,
               overflow: TextOverflow.clip,
-              style: TextStyle(fontSize: 9, fontFamily: 'monospace', color: Color(0xFF9AA0A6))),
+              style: TextStyle(fontSize: 9, fontFamily: 'monospace', color: Color(0xFF9AA0A6))), // design-ok: aksen varian one-off
         );
 
     return Center(
@@ -747,7 +743,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(BK.r6),
           border: Border.all(color: BK.line),
           boxShadow: [
             BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
@@ -772,7 +768,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
             ],
             if (s.title.isNotEmpty)
               Text(s.title, textAlign: headerText,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: ink)),
+                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: ink)),
             if (s.subtitle.isNotEmpty)
               Text(s.subtitle, textAlign: headerText,
                   style: const TextStyle(fontSize: 10, color: ink)),
@@ -798,33 +794,32 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8, left: 2),
         child: Text(t,
-            style: const TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 
   Widget _field(String label, TextEditingController controller,
       {String? hint, int maxLines = 1, VoidCallback? onChanged}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+      Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 5),
       TextField(
         controller: controller,
         maxLines: maxLines,
         onChanged: onChanged == null ? null : (_) => onChanged(),
-        style: const TextStyle(fontSize: 13.5, color: BK.ink),
+        style: BKText.bodyN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(color: BK.ink3, fontSize: 12.5),
+          hintStyle: BKText.bodySmN,
           isDense: true,
           filled: true,
           fillColor: BK.card2,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+              borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
         ),
       ),
     ]);

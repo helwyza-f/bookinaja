@@ -159,7 +159,7 @@ class _CustomerNotificationsScreenState extends State<CustomerNotificationsScree
               Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(BK.rSm)),
                 child: Icon(icon, size: 19, color: color),
               ),
               const SizedBox(width: 12),
@@ -182,10 +182,10 @@ class _CustomerNotificationsScreenState extends State<CustomerNotificationsScree
                     ),
                     if (n.body.isNotEmpty) ...[
                       const SizedBox(height: 3),
-                      Text(n.body, style: const TextStyle(fontSize: 12.5, height: 1.4, color: BK.ink2)),
+                      Text(n.body, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
                     ],
                     const SizedBox(height: 6),
-                    Text(_ago(n.createdAt), style: const TextStyle(fontSize: 11, color: BK.ink3)),
+                    Text(_ago(n.createdAt), style: BKText.smallN),
                   ],
                 ),
               ),

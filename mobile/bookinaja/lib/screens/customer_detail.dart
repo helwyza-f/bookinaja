@@ -79,7 +79,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Profil', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BK.ink)),
+        title: const Text('Profil', style: BKText.titleSm),
       ),
       backgroundColor: BK.bg,
       body: ListView(
@@ -131,24 +131,24 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         child: Column(children: [
           Container(
             width: 60, height: 60,
-            decoration: BoxDecoration(gradient: const LinearGradient(colors: [BK.accent, Color(0xFF7AA2FF)]), borderRadius: BorderRadius.circular(18)),
-            child: Center(child: Text(c.name.isNotEmpty ? c.name[0].toUpperCase() : '?', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 22))),
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [BK.accent, BK.accentGradTop]), borderRadius: BorderRadius.circular(BK.radius)),
+            child: Center(child: Text(c.name.isNotEmpty ? c.name[0].toUpperCase() : '?', style: BKText.h1.copyWith(color: Colors.white))),
           ),
           const SizedBox(height: 10),
-          Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text(c.name, style: BKText.t20),
           const SizedBox(height: 2),
-          Text(c.phone, style: const TextStyle(color: BK.ink3, fontSize: 13)),
+          Text(c.phone, style: BKText.bodyMdN.copyWith(color: BK.ink3)),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
             tierPill(c.tier),
             if (c.loyaltyPoints > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.star_rounded, size: 13, color: BK.accent),
                   const SizedBox(width: 4),
-                  Text('${c.loyaltyPoints} poin', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: BK.accent)),
+                  Text('${c.loyaltyPoints} poin', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                 ]),
               ),
           ]),
@@ -183,17 +183,17 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         child: Row(children: [
           Icon(icon, size: 17, color: BK.ink3),
           const SizedBox(width: 10),
-          Text(k, style: const TextStyle(fontSize: 12.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+          Text(k, style: BKText.bodySm.copyWith(color: BK.ink3)),
           const Spacer(),
           Flexible(
             child: Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 13, color: BK.ink, fontWeight: FontWeight.w700)),
+                style: BKText.bodyMd),
           ),
         ]),
       );
 
   Widget _sectionHeader(String label) => Row(children: [
-        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: BK.ink3)),
+        Text(label, style: BKText.small.copyWith(color: BK.ink3)),
         const SizedBox(width: 9),
         const Expanded(child: Divider(color: BK.line)),
       ]);
@@ -229,7 +229,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         final items = snap.data ?? const [];
         if (items.isEmpty) {
           return BKCard(child: Text(booking ? 'Belum ada booking.' : 'Belum ada transaksi.',
-              style: const TextStyle(fontSize: 12.5, color: BK.ink3)));
+              style: BKText.bodySmN));
         }
         return BKCard(
           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -255,9 +255,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Widget _stat(String k, String v) => BKCard(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(k, style: const TextStyle(fontSize: 11.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+          Text(k, style: BKText.hint),
           const SizedBox(height: 4),
-          Text(v, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text(v, style: BKText.t20),
         ]),
       );
 
@@ -346,20 +346,20 @@ class _HistoryRow extends StatelessWidget {
         Container(
           width: 40, height: 40,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
           child: Icon(icon, size: 19, color: BK.accent),
         ),
         const SizedBox(width: 11),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: BK.ink)),
+              style: BKText.bodyMd),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(sub, style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+            Text(sub, style: BKText.hintN),
           ],
         ])),
         const SizedBox(width: 8),
-        Text(amount, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: BK.ink)),
+        Text(amount, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
       ]),
     );
   }

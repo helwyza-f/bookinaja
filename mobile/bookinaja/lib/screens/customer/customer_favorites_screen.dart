@@ -133,7 +133,7 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   child: BkImage(
                     t.logoUrl,
                     width: 56,
@@ -154,17 +154,17 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
                       Text(t.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                          style: BKText.t145),
                       if (t.category.isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        Text(t.category, style: const TextStyle(fontSize: 12, color: BK.ink3)),
+                        Text(t.category, style: BKText.captionN),
                       ],
                       if (t.address.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(t.address,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                            style: BKText.hintN),
                       ],
                     ],
                   ),

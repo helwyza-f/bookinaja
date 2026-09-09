@@ -147,7 +147,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Tema', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+        title: const Text('Tema', style: BKText.title),
       ),
       body: _loading
           ? const BKSettingsSkeleton()
@@ -215,29 +215,29 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
   /// Tombol pratinjau ringan — buka pratinjau penuh (fullscreen) on-demand,
   /// bukan WebView inline (yang berat saat layar dibuka).
   Widget _previewButton() => InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BK.rSm),
         onTap: _openFull,
         child: Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: BK.line),
           ),
           child: Row(children: [
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
               child: const Icon(Icons.visibility_rounded, color: BK.accent, size: 20),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Lihat pratinjau', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+                Text('Lihat pratinjau', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 SizedBox(height: 1),
                 Text('Cek tampilan halaman setelah menyimpan tema.',
-                    style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.3)),
+                    style: BKText.hintN.copyWith(height: 1.3)),
               ]),
             ),
             const Icon(Icons.fullscreen_rounded, size: 22, color: BK.ink3),
@@ -248,7 +248,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
   Widget _group(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(t,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 
   Widget _presetGrid() {
@@ -265,7 +265,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               decoration: BoxDecoration(
                 color: current == p.value ? BK.accentSoft : BK.card,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 border: Border.all(color: current == p.value ? BK.accent : BK.line, width: current == p.value ? 1.5 : 1),
               ),
               child: Column(children: [
@@ -278,8 +278,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
                 Text(p.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w700, color: current == p.value ? BK.accent : BK.ink)),
+                    style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: current == p.value ? BK.accent : BK.ink)),
               ]),
             ),
           ),
@@ -328,7 +327,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
               decoration: BoxDecoration(
                 color: current == o.value ? BK.accent : BK.card,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 border: Border.all(color: current == o.value ? BK.accent : BK.line),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -337,11 +336,7 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
                   const SizedBox(width: 5),
                 ],
                 Text(o.label,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: current == o.value ? Colors.white : BK.ink2,
-                    )),
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: current == o.value ? Colors.white : BK.ink2)),
               ]),
             ),
           ),

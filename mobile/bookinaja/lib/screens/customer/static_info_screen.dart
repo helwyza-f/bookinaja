@@ -33,16 +33,16 @@ class StaticInfoScreen extends StatelessWidget {
         children: [
           for (final s in sections) ...[
             if (s.heading != null) ...[
-              Text(s.heading!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BK.ink)),
+              Text(s.heading!, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
             ],
-            Text(s.body, style: const TextStyle(fontSize: 13.5, height: 1.6, color: BK.ink2)),
+            Text(s.body, style: BKText.bodyN.copyWith(height: 1.6)),
             const SizedBox(height: 20),
           ],
           if (footer != null) ...[
             const Divider(color: BK.line),
             const SizedBox(height: 10),
-            Text(footer!, style: const TextStyle(fontSize: 12, height: 1.5, color: BK.ink3)),
+            Text(footer!, style: BKText.captionN.copyWith(height: 1.5)),
           ],
         ],
       ),

@@ -53,8 +53,8 @@ Future<Uint8List> buildTableQrPoster({
   const double h = 1500;
   const double margin = 72;
 
-  const Color brandDark = Color(0xFF1A181D); // sama dgn splash/ikon
-  const Color qrInk = Color(0xFF141414);
+  const Color brandDark = Color(0xFF1A181D); // sama dgn splash/ikon // design-ok: aksen varian one-off
+  const Color qrInk = Color(0xFF141414); // design-ok: aksen varian one-off
 
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
@@ -100,7 +100,7 @@ Future<Uint8List> buildTableQrPoster({
     Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-      ..color = const Color(0xFFE2E6EE),
+      ..color = BK.line,
   );
 
   final qrPainter = QrPainter(

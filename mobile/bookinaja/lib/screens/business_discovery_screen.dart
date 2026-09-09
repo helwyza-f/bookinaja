@@ -134,7 +134,7 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Biar ditemukan',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const BKSettingsSkeleton()
@@ -157,15 +157,15 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: BK.accentSoft,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(BK.rSm),
                         border: Border.all(color: BK.accent.withValues(alpha: 0.25)),
                       ),
-                      child: const Row(children: [
+                      child: Row(children: [
                         Icon(Icons.travel_explore_rounded, size: 18, color: BK.accent),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text('Ini tampil di feed Explore Bookinaja — bikin calon pelanggan yang belum kenal tertarik & mudah menemukanmu.',
-                              style: TextStyle(fontSize: 12, color: BK.ink2, height: 1.35)),
+                              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
                         ),
                       ]),
                     ),
@@ -208,29 +208,29 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
   Widget _group(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8, top: 4),
         child: Text(t,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 
   Widget _field(String label, TextEditingController c, {String? hint, int maxLines = 1}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         TextField(
           controller: c,
           maxLines: maxLines,
           onChanged: (_) => _markDirty(),
-          style: const TextStyle(fontSize: 14, color: BK.ink),
+          style: BKText.bodyLgN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
             isDense: true,
             filled: true,
             fillColor: BK.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
           ),
         ),
       ]),
@@ -259,9 +259,9 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
             for (final it in items)
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 7, 6, 7),
-                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(999), border: Border.all(color: BK.accent.withValues(alpha: 0.3))),
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill), border: Border.all(color: BK.accent.withValues(alpha: 0.3))),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(it, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BK.accent)),
+                  Text(it, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
                   const SizedBox(width: 4),
                   GestureDetector(
                     onTap: () => onChanged(items.where((e) => e != it).toList()),
@@ -278,16 +278,16 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
               controller: ctrl,
               onSubmitted: (_) => add(),
               textInputAction: TextInputAction.done,
-              style: const TextStyle(fontSize: 14, color: BK.ink),
+              style: BKText.bodyLgN.copyWith(color: BK.ink),
               decoration: InputDecoration(
                 hintText: hint,
                 isDense: true,
                 filled: true,
                 fillColor: BK.card,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.line)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: BK.accent)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
               ),
             ),
           ),
@@ -308,24 +308,24 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
   Widget _statusCard() {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
+      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [
+        Row(children: [
           Icon(Icons.insights_rounded, size: 16, color: BK.ink3),
           SizedBox(width: 8),
-          Text('Status penonjolan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BK.ink)),
+          Text('Status penonjolan', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
         ]),
         const SizedBox(height: 4),
         const Text('Dikontrol paket & tim Bookinaja — tak bisa diubah di sini.',
-            style: TextStyle(fontSize: 11.5, color: BK.ink3)),
+            style: BKText.hintN),
         const SizedBox(height: 12),
         _statusRow('Ditonjolkan (featured)', _featured),
         _statusRow('Dipromosikan (promoted)', _promoted),
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Row(children: [
-            const Expanded(child: Text('Muncul di feed (30 hari)', style: TextStyle(fontSize: 13, color: BK.ink2))),
-            Text('${_impressions}x', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: BK.ink)),
+            const Expanded(child: Text('Muncul di feed (30 hari)', style: BKText.bodyMdN)),
+            Text('${_impressions}x', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
           ]),
         ),
       ]),
@@ -335,12 +335,12 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
   Widget _statusRow(String label, bool on) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: BK.ink2))),
+          Expanded(child: Text(label, style: BKText.bodyMdN)),
           Icon(on ? Icons.check_circle_rounded : Icons.remove_circle_outline_rounded,
               size: 18, color: on ? BK.live : BK.ink3),
           const SizedBox(width: 5),
           Text(on ? 'Aktif' : 'Nonaktif',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? BK.live : BK.ink3)),
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? BK.live : BK.ink3)),
         ]),
       );
 
@@ -349,8 +349,8 @@ class _BusinessDiscoveryScreenState extends State<BusinessDiscoveryScreen> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Buang perubahan?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        content: const Text('Perubahan discovery belum disimpan.', style: TextStyle(fontSize: 13.5, color: BK.ink2)),
+        title: const Text('Buang perubahan?', style: BKText.title),
+        content: const Text('Perubahan discovery belum disimpan.', style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Lanjut edit')),
           FilledButton(

@@ -98,7 +98,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
     return showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 8),
@@ -161,7 +161,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Branding',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: _loading
           ? const BKSettingsSkeleton()
@@ -207,7 +207,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
   Widget _group(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(t,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 
   Widget _logoPicker() {
@@ -219,7 +219,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
           height: 84,
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(BK.r16),
             border: Border.all(color: BK.line),
             image: (!_uploadingLogo && _logoUrl.isNotEmpty)
                 ? DecorationImage(image: NetworkImage(_logoUrl), fit: BoxFit.cover)
@@ -235,23 +235,23 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
       const SizedBox(width: 14),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Logo bisnis', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: BK.ink)),
+          const Text('Logo bisnis', style: BKText.bodyStrong),
           const SizedBox(height: 3),
-          const Text('Rasio persegi. Tampil di header & profil — juga jadi latar hero bila banner kosong.',
-              style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+          Text('Rasio persegi. Tampil di header & profil — juga jadi latar hero bila banner kosong.',
+              style: BKText.hintN.copyWith(height: 1.35)),
           const SizedBox(height: 6),
           Row(children: [
             TextButton(
               onPressed: _uploadingLogo ? null : () => _pickImage(true),
               style: TextButton.styleFrom(foregroundColor: BK.accent, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
-              child: Text(_logoUrl.isEmpty ? 'Unggah logo' : 'Ganti logo', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              child: Text(_logoUrl.isEmpty ? 'Unggah logo' : 'Ganti logo', style: BKText.bodyMd),
             ),
             if (_logoUrl.isNotEmpty && !_uploadingLogo) ...[
               const SizedBox(width: 16),
               TextButton(
                 onPressed: () => _removeImage(true),
                 style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
-                child: const Text('Hapus', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                child: const Text('Hapus', style: BKText.bodyMd),
               ),
             ],
           ]),
@@ -273,7 +273,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         GestureDetector(
           onTap: _uploadingBanner ? null : () => _pickImage(false),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(BK.r16),
             child: Container(
               height: 176,
               decoration: BoxDecoration(
@@ -289,11 +289,11 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
                       fit: StackFit.expand,
                       children: [
                         if (!has)
-                          const Center(
+                          Center(
                             child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Icon(Icons.add_photo_alternate_outlined, color: Colors.white70, size: 30),
                               SizedBox(height: 6),
-                              Text('Unggah banner', style: TextStyle(fontSize: 12.5, color: Colors.white70, fontWeight: FontWeight.w600)),
+                              Text('Unggah banner', style: BKText.bodySm.copyWith(color: Colors.white70)),
                             ]),
                           ),
                         // Gradasi + teks contoh (hanya bila ada gambar).
@@ -303,7 +303,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [Color(0x11000000), Color(0xCC000000)],
+                                colors: [Color(0x11000000), Color(0xCC000000)], // design-ok: scrim/overlay ber-alpha
                               ),
                             ),
                           ),
@@ -318,15 +318,15 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
                                     style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
                               Text(name.isEmpty ? 'Nama bisnismu' : name,
                                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+                                  style: BKText.h1.copyWith(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.5)),
                             ]),
                           ),
                           Positioned(
                             top: 8, right: 8,
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(20)),
-                              child: const Text('Ganti', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(BK.r20)),
+                              child: Text('Ganti', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: Colors.white)),
                             ),
                           ),
                         ],
@@ -337,15 +337,15 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         ),
         const SizedBox(height: 8),
         Row(children: [
-          const Expanded(
+          Expanded(
             child: Text('Gambar lebar (rasio ~16:9). Nama & slogan menimpa bagian bawah — pilih gambar yang tetap jelas.',
-                style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+                style: BKText.hintN.copyWith(height: 1.35)),
           ),
           if (has && !_uploadingBanner)
             TextButton(
               onPressed: () => _removeImage(false),
               style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
-              child: const Text('Hapus', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              child: const Text('Hapus', style: BKText.bodyMd),
             ),
         ]),
       ],
@@ -402,15 +402,15 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         height: tile,
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(BK.r14),
           border: Border.all(color: BK.line, style: BorderStyle.solid),
         ),
         child: _uploadingGallery
             ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)))
-            : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(Icons.add_photo_alternate_outlined, color: BK.ink3, size: 24),
                 SizedBox(height: 3),
-                Text('Tambah', style: TextStyle(fontSize: 10.5, color: BK.ink3, fontWeight: FontWeight.w600)),
+                Text('Tambah', style: BKText.micro.copyWith(fontWeight: FontWeight.w600)),
               ]),
       ),
     );
@@ -429,7 +429,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
                   clipBehavior: Clip.none,
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(BK.r14),
                       child: Image.network(
                         _gallery[i],
                         width: tile,
@@ -460,8 +460,8 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        const Text('Foto suasana tempat/produk. Tampil di section "Galeri" di landing. Opsional.',
-            style: TextStyle(fontSize: 11.5, color: BK.ink3, height: 1.35)),
+        Text('Foto suasana tempat/produk. Tampil di section "Galeri" di landing. Opsional.',
+            style: BKText.hintN.copyWith(height: 1.35)),
       ],
     );
   }
@@ -471,8 +471,8 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Buang perubahan?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        content: const Text('Perubahan branding belum disimpan.', style: TextStyle(fontSize: 13.5, color: BK.ink2)),
+        title: const Text('Buang perubahan?', style: BKText.title),
+        content: const Text('Perubahan branding belum disimpan.', style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Lanjut edit')),
           FilledButton(

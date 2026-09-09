@@ -77,7 +77,7 @@ class _View extends StatelessWidget {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Metode Pembayaran',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+            style: BKText.title),
       ),
       body: c.state.when(
         loading: () => const LoadingList(),
@@ -132,7 +132,7 @@ class _View extends StatelessWidget {
                   incomplete.length == 1
                       ? '$firstName belum lengkap — ${_incompleteReason(first!)!}.'
                       : '${incomplete.length} metode aktif belum lengkap.',
-                  style: const TextStyle(fontSize: 12, color: BK.crit, fontWeight: FontWeight.w600, height: 1.3),
+                  style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.crit, height: 1.3),
                 ),
               ),
             ]),
@@ -238,14 +238,14 @@ class _View extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 8),
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text('Tambah metode manual',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BK.ink)),
+                style: BKText.title),
           ),
           ListTile(
             leading: const Icon(Icons.account_balance_outlined, color: BK.accent),
@@ -289,9 +289,9 @@ class _View extends StatelessWidget {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Hapus metode?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text('Hapus metode?', style: BKText.title),
         content: Text('"$name" akan dihapus. Perubahan berlaku setelah Simpan.',
-            style: const TextStyle(fontSize: 13.5, color: BK.ink2)),
+            style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
           FilledButton(
@@ -316,7 +316,7 @@ class _View extends StatelessWidget {
               activeCount == 0
                   ? 'Belum ada metode aktif. Aktifkan minimal satu agar customer bisa membayar.'
                   : '$activeCount metode aktif. Aktifkan/nonaktifkan lewat toggle; isi detail untuk metode transfer.',
-              style: const TextStyle(fontSize: 12.5, color: BK.ink2, height: 1.35),
+              style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.35),
             ),
           ),
         ]),
@@ -346,13 +346,13 @@ class _View extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(ready ? 'Gateway aktif' : 'Setup payment gateway',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: BK.ink)),
+                    style: BKText.bodyStrong),
                 const SizedBox(height: 1),
                 Text(
                     ready
                         ? 'Metode online di bawah bisa diaktifkan.'
                         : 'Midtrans / Xendit — perlu untuk metode online.',
-                    style: const TextStyle(fontSize: 11.5, color: BK.ink3)),
+                    style: BKText.hintN),
               ]),
             ),
             const Icon(Icons.chevron_right, color: BK.ink3),
@@ -366,10 +366,9 @@ class _View extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 10, top: 4, left: 2),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
+              style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           const SizedBox(height: 2),
-          Text(sub, style: const TextStyle(fontSize: 11, color: BK.ink3)),
+          Text(sub, style: BKText.smallN),
         ]),
       );
 }
@@ -493,7 +492,7 @@ class _MethodCardState extends State<_MethodCard> {
                 width: 40, height: 40,
                 decoration: BoxDecoration(
                   color: active ? BK.accentSoft : BK.card2,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                 ),
                 child: Icon(_iconFor(m), size: 20, color: active ? BK.accent : BK.ink3),
               ),
@@ -504,7 +503,7 @@ class _MethodCardState extends State<_MethodCard> {
                   children: [
                     Text(
                       m.displayName.isNotEmpty ? m.displayName : m.code,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: BK.ink),
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 3),
                     _statusPill(m),
@@ -641,13 +640,13 @@ class _MethodCardState extends State<_MethodCard> {
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(11)),
+        decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.rSm)),
         child: Row(children: [
           const Icon(Icons.lock_outline_rounded, size: 16, color: BK.pend),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text('Setup payment gateway dulu untuk memakai metode ini.',
-                style: TextStyle(fontSize: 11.5, color: BK.pend, fontWeight: FontWeight.w600, height: 1.3)),
+                style: BKText.hint.copyWith(color: BK.pend, height: 1.3)),
           ),
           const Icon(Icons.chevron_right, size: 16, color: BK.pend),
         ]),
@@ -660,10 +659,10 @@ class _MethodCardState extends State<_MethodCard> {
     if (_uploadingQr) {
       inner = const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
     } else if (_qrLocalPreview != null) {
-      inner = ClipRRect(borderRadius: BorderRadius.circular(11), child: Image.file(File(_qrLocalPreview!), fit: BoxFit.cover));
+      inner = ClipRRect(borderRadius: BorderRadius.circular(BK.rSm), child: Image.file(File(_qrLocalPreview!), fit: BoxFit.cover));
     } else if (_qrUrl.isNotEmpty) {
       inner = ClipRRect(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(BK.rSm),
           child: Image.network(_qrUrl, fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _qrPlaceholder()));
     } else {
@@ -675,7 +674,7 @@ class _MethodCardState extends State<_MethodCard> {
     final showMissing = !hasQr && !optional;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(optional ? 'Gambar QR (opsional)' : 'Gambar QR (QRIS)',
-          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+          style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 6),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         GestureDetector(
@@ -684,7 +683,7 @@ class _MethodCardState extends State<_MethodCard> {
             width: 96, height: 96,
             decoration: BoxDecoration(
               color: BK.card2,
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               border: Border.all(color: showMissing ? BK.crit.withValues(alpha: 0.4) : BK.line),
             ),
             child: inner,
@@ -699,7 +698,7 @@ class _MethodCardState extends State<_MethodCard> {
                     : (optional
                         ? 'Opsional — hanya bila pakai QRIS statis. Metode non-QR (mis. EDC) boleh kosong.'
                         : 'Wajib: unggah QR statis dari galeri.'),
-                style: TextStyle(fontSize: 12, color: showMissing ? BK.crit : BK.ink3, height: 1.35)),
+                style: BKText.captionN.copyWith(color: showMissing ? BK.crit : BK.ink3, height: 1.35)),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
@@ -724,31 +723,31 @@ class _MethodCardState extends State<_MethodCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BK.ink2)),
+        Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
         const SizedBox(height: 5),
         TextField(
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboard,
           onChanged: (_) => (onChanged ?? _pushMeta)(),
-          style: const TextStyle(fontSize: 13.5, color: BK.ink),
+          style: BKText.bodyN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: BK.ink3, fontSize: 13),
+            hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
             isDense: true,
             filled: true,
             fillColor: BK.card2,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.line),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.line),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(BK.rSm),
               borderSide: const BorderSide(color: BK.accent),
             ),
           ),

@@ -167,11 +167,11 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
             position: bodySlide,
             child: Column(children: [
               Text(widget.title, textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: BK.ink)),
+                  style: BKText.h1.copyWith(fontWeight: FontWeight.w900)),
               if (widget.message != null) ...[
                 const SizedBox(height: 8),
                 Text(widget.message!, textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, color: BK.ink3, height: 1.4)),
+                    style: BKText.bodyLgN.copyWith(color: BK.ink3, height: 1.4)),
               ],
               if (widget.heroValue != null) ...[
                 const SizedBox(height: 22),
@@ -185,7 +185,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
                   child: Column(children: [
                     if (widget.heroLabel != null)
                       Text(widget.heroLabel!,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: widget.accent)),
+                          style: BKText.bodyMd.copyWith(color: widget.accent)),
                     const SizedBox(height: 4),
                     Text(widget.heroValue!,
                         style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
@@ -272,21 +272,21 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
               ? FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: widget.accent,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                   ),
                   onPressed: () => _handle(actions[i]),
                   icon: actions[i].icon != null ? Icon(actions[i].icon, size: 20) : const SizedBox.shrink(),
-                  label: Text(actions[i].label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                  label: Text(actions[i].label, style: BKText.h3),
                 )
               : OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: BK.ink,
                     side: const BorderSide(color: BK.line),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                   ),
                   onPressed: () => _handle(actions[i]),
                   icon: actions[i].icon != null ? Icon(actions[i].icon, size: 20) : const SizedBox.shrink(),
-                  label: Text(actions[i].label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                  label: Text(actions[i].label, style: BKText.h3),
                 ),
         ),
       ],
