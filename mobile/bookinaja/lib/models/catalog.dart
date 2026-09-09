@@ -47,6 +47,7 @@ class ResourcePackage {
 class ResourceEntry {
   final String resourceId;
   final String resourceName;
+  final String imageUrl;
   final String category;
   final String status;
   final List<ResourcePackage> packages;
@@ -54,10 +55,13 @@ class ResourceEntry {
   const ResourceEntry({
     required this.resourceId,
     required this.resourceName,
+    this.imageUrl = '',
     required this.category,
     required this.status,
     required this.packages,
   });
+
+  bool get hasImage => imageUrl.isNotEmpty;
 }
 
 /// Add-on yang bisa ditambahkan ke booking.

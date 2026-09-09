@@ -37,6 +37,7 @@ class CatalogRepository {
       out.add(ResourceEntry(
         resourceId: rid,
         resourceName: rname,
+        imageUrl: '${r['resource_image_url'] ?? ''}',
         category: '${r['category'] ?? ''}',
         status: '${r['status'] ?? ''}',
         packages: packages,

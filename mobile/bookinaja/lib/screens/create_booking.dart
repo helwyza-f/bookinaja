@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
+import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
@@ -42,6 +45,7 @@ class _FlowState extends State<_Flow> {
   final _promo = TextEditingController();
   final _scroll = ScrollController();
   String _resQuery = '';
+  String _resCat = 'Semua';
   Timer? _crmDebounce;
 
   // Auto-scroll ke step yang baru terungkap — hanya reveal pertama (mengikuti
@@ -194,11 +198,7 @@ class _FlowState extends State<_Flow> {
             onResourceStep
                 ? 'Pilih resource'
                 : (c.resource?.resourceName ?? 'Booking'),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: BK.ink,
-            ),
+            style: BKText.title,
           ),
         ),
         body: onResourceStep ? _resourceStep(c) : _builderStep(c),
@@ -233,16 +233,25 @@ class _FlowState extends State<_Flow> {
             hint: 'Buat resource & paket dulu lewat web.',
           );
         }
+        // Kategori unik dari resource (urut abjad) + "Semua" di depan.
+        final cats = <String>{
+          for (final r in list)
+            if (r.category.trim().isNotEmpty) r.category.trim(),
+        }.toList()
+          ..sort();
+        final categories = ['Semua', ...cats];
+        // Kategori aktif bisa hilang bila data berubah — jatuhkan ke "Semua".
+        final activeCat = categories.contains(_resCat) ? _resCat : 'Semua';
+
         final q = _resQuery.trim().toLowerCase();
-        final filtered = q.isEmpty
-            ? list
-            : list
-                  .where(
-                    (r) =>
-                        r.resourceName.toLowerCase().contains(q) ||
-                        r.category.toLowerCase().contains(q),
-                  )
-                  .toList();
+        final filtered = list.where((r) {
+          final matchCat = activeCat == 'Semua' || r.category.trim() == activeCat;
+          final matchQ = q.isEmpty ||
+              r.resourceName.toLowerCase().contains(q) ||
+              r.category.toLowerCase().contains(q);
+          return matchCat && matchQ;
+        }).toList();
+
         return Column(
           children: [
             Padding(
@@ -251,25 +260,61 @@ class _FlowState extends State<_Flow> {
                 onChanged: (v) => setState(() => _resQuery = v),
                 decoration: InputDecoration(
                   hintText: 'Cari resource / kategori…',
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    size: 20,
-                    color: BK.ink3,
-                  ),
+                  prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
                   isDense: true,
                   filled: true,
                   fillColor: BK.card,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                     borderSide: const BorderSide(color: BK.line),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                     borderSide: const BorderSide(color: BK.line),
                   ),
                 ),
               ),
             ),
+            // Chip kategori — hanya bila ada lebih dari satu kategori.
+            if (categories.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: SizedBox(
+                  height: 42,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final cat = categories[i];
+                      final on = cat == activeCat;
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => setState(() => _resCat = cat),
+                          borderRadius: BorderRadius.circular(BK.rPill),
+                          child: Container(
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            decoration: BoxDecoration(
+                              color: on ? BK.ink : BK.card,
+                              borderRadius: BorderRadius.circular(BK.rPill),
+                              border: Border.all(color: on ? BK.ink : BK.line),
+                            ),
+                            child: Text(
+                              cat,
+                              style: BKText.bodySm.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: on ? Colors.white : BK.ink2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
             Expanded(
               child: filtered.isEmpty
                   ? const StateView(
@@ -277,13 +322,27 @@ class _FlowState extends State<_Flow> {
                       icon: Icons.search_off,
                       color: BK.ink3,
                       title: 'Tidak ketemu',
-                      hint: 'Coba kata kunci lain.',
+                      hint: 'Coba kata kunci atau kategori lain.',
                     )
-                  : ListView.separated(
+                  : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                      // HP: 2 kolom. Tablet: kolom menyesuaikan lebar (~200)
+                      // supaya katalog padat & rapi, seragam dengan katalog kasir.
+                      gridDelegate: context.isTablet
+                          ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 200,
+                              childAspectRatio: 0.74,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                            )
+                          : const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 0.74,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                            ),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, i) => const SizedBox(height: 10),
-                      itemBuilder: (_, i) => _resourceCard(
+                      itemBuilder: (_, i) => _ResourceCard(
                         filtered[i],
                         () => c.selectResource(filtered[i]),
                       ),
@@ -292,64 +351,6 @@ class _FlowState extends State<_Flow> {
           ],
         );
       },
-    );
-  }
-
-  Widget _resourceCard(ResourceEntry r, VoidCallback onTap) {
-    final prices = r.packages.map((p) => p.price).toList()..sort();
-    final priceLabel = prices.length == 1
-        ? 'Rp${rupiah(prices.first)}'
-        : 'mulai Rp${rupiah(prices.first)}';
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.radius),
-      onTap: onTap,
-      child: BKCard(
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: BK.accentSoft,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                r.resourceName.trim().isNotEmpty
-                    ? r.resourceName.trim()[0].toUpperCase()
-                    : '?',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: BK.accent,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    r.resourceName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14.5,
-                      color: BK.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${r.packages.length} paket · $priceLabel${r.category.isNotEmpty ? ' · ${r.category}' : ''}',
-                    style: const TextStyle(fontSize: 11.5, color: BK.ink3),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios, size: 15, color: BK.ink3),
-          ],
-        ),
-      ),
     );
   }
 
@@ -373,11 +374,7 @@ class _FlowState extends State<_Flow> {
                     child: TextField(
                       controller: _phone,
                       keyboardType: TextInputType.phone,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: BK.ink,
-                      ),
+                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
                       decoration: const InputDecoration(
                         hintText: 'Nomor WhatsApp',
                         border: InputBorder.none,
@@ -399,11 +396,7 @@ class _FlowState extends State<_Flow> {
                     child: TextField(
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: BK.ink,
-                      ),
+                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
                       decoration: const InputDecoration(
                         hintText: 'Nama customer',
                         border: InputBorder.none,
@@ -433,7 +426,7 @@ class _FlowState extends State<_Flow> {
               backgroundColor: BK.accentSoft,
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BK.rSm),
               ),
             ),
             onPressed: () => _pickFromList(c),
@@ -467,11 +460,7 @@ class _FlowState extends State<_Flow> {
             padding: const EdgeInsets.only(top: 8, left: 2),
             child: Text(
               _fullDate(c.date),
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: BK.ink2,
-              ),
+              style: BKText.bodySm,
             ),
           ),
 
@@ -484,7 +473,7 @@ class _FlowState extends State<_Flow> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: BK.accentSoft,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                 ),
                 child: Row(
                   children: [
@@ -493,11 +482,7 @@ class _FlowState extends State<_Flow> {
                     Expanded(
                       child: Text(
                         'Paket ${c.unitLabel} mulai otomatis di jam buka tenant — tanpa pilih slot jam.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: BK.accent,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.accent),
                       ),
                     ),
                   ],
@@ -562,19 +547,12 @@ class _FlowState extends State<_Flow> {
                           children: [
                             Text(
                               c.pkg!.name,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: BK.ink,
-                              ),
+                              style: BKText.bodyStrong,
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${c.duration} ${c.unitLabel} × Rp${rupiah(c.pkg!.price)}',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: BK.ink3,
-                              ),
+                              style: BKText.hintN,
                             ),
                           ],
                         ),
@@ -582,11 +560,7 @@ class _FlowState extends State<_Flow> {
                       const SizedBox(width: 10),
                       Text(
                         'Rp${rupiah(c.pkg!.price * c.duration)}',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: BK.ink,
-                        ),
+                        style: BKText.bodyStrong,
                       ),
                     ],
                   ),
@@ -609,22 +583,14 @@ class _FlowState extends State<_Flow> {
                   const Divider(height: 22, color: BK.line),
                   Row(
                     children: [
-                      const Text(
+                      Text(
                         'Total',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: BK.ink,
-                        ),
+                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const Spacer(),
                       Text(
                         'Rp${rupiah(c.grandTotal)}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: BK.accent,
-                        ),
+                        style: BKText.h2.copyWith(color: BK.accent),
                       ),
                     ],
                   ),
@@ -698,11 +664,7 @@ class _FlowState extends State<_Flow> {
           Expanded(
             child: Text(
               text,
-              style: TextStyle(
-                fontSize: 11.5,
-                color: color,
-                fontWeight: FontWeight.w500,
-              ),
+              style: BKText.hint.copyWith(fontWeight: FontWeight.w500, color: color),
             ),
           ),
         ],
@@ -714,7 +676,7 @@ class _FlowState extends State<_Flow> {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
       color: BK.pendSoft,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(BK.r20),
     ),
     child: Text(
       tier.toUpperCase(),
@@ -722,7 +684,7 @@ class _FlowState extends State<_Flow> {
         fontSize: 10,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.4,
-        color: Color(0xFFB8860B),
+        color: BK.gold,
       ),
     ),
   );
@@ -744,13 +706,13 @@ class _FlowState extends State<_Flow> {
                   c.date.month == d.month &&
                   c.date.day == d.day;
               return InkWell(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(BK.rSm),
                 onTap: () => c.setDate(d),
                 child: Container(
                   width: 54,
                   decoration: BoxDecoration(
                     color: on ? BK.accent : BK.card,
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(color: on ? BK.accent : BK.line),
                   ),
                   child: Column(
@@ -758,20 +720,12 @@ class _FlowState extends State<_Flow> {
                     children: [
                       Text(
                         _dow(d.weekday),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: on ? Colors.white70 : BK.ink3,
-                        ),
+                        style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: on ? Colors.white70 : BK.ink3),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${d.day}',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: on ? Colors.white : BK.ink,
-                        ),
+                        style: BKText.t17.copyWith(color: on ? Colors.white : BK.ink),
                       ),
                     ],
                   ),
@@ -783,14 +737,14 @@ class _FlowState extends State<_Flow> {
       ),
       const SizedBox(width: 8),
       InkWell(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(BK.rSm),
         onTap: () => _pickDate(c),
         child: Container(
           width: 48,
           height: 64,
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: BK.line),
           ),
           child: const Icon(
@@ -836,11 +790,11 @@ class _FlowState extends State<_Flow> {
                   vertical: 12,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   borderSide: const BorderSide(color: BK.line),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
                   borderSide: const BorderSide(color: BK.line),
                 ),
               ),
@@ -896,7 +850,7 @@ class _FlowState extends State<_Flow> {
           padding: const EdgeInsets.only(top: 6, left: 2),
           child: Text(
             c.promo!.message,
-            style: const TextStyle(fontSize: 12, color: BK.crit),
+            style: BKText.captionN.copyWith(color: BK.crit),
           ),
         ),
       if (c.promo?.valid ?? false)
@@ -904,11 +858,7 @@ class _FlowState extends State<_Flow> {
           padding: const EdgeInsets.only(top: 6, left: 2),
           child: Text(
             'Promo ${c.promo!.label} aktif · potongan Rp${rupiah(c.promo!.discount)}',
-            style: const TextStyle(
-              fontSize: 12,
-              color: BK.live,
-              fontWeight: FontWeight.w600,
-            ),
+            style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.live),
           ),
         ),
     ],
@@ -949,12 +899,7 @@ class _FlowState extends State<_Flow> {
     padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
     child: Text(
       t,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1,
-        color: BK.ink3,
-      ),
+      style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1),
     ),
   );
 
@@ -969,26 +914,17 @@ class _FlowState extends State<_Flow> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: BK.accent,
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(BK.r6),
           ),
           child: Text(
             num,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
+            style: BKText.micro.copyWith(color: Colors.white),
           ),
         ),
         const SizedBox(width: 8),
         Text(
           title.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
-            color: BK.ink,
-          ),
+          style: BKText.caption.copyWith(fontWeight: FontWeight.w800, color: BK.ink, letterSpacing: 0.8),
         ),
       ],
     ),
@@ -1040,15 +976,11 @@ class _FlowState extends State<_Flow> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
                 color: BK.accentSoft,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(BK.r20),
               ),
               child: Text(
                 'maks $maxDur ${c.unitLabel}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: BK.accent,
-                ),
+                style: BKText.small.copyWith(color: BK.accent),
               ),
             ),
           ],
@@ -1068,7 +1000,7 @@ class _FlowState extends State<_Flow> {
                   width: 62,
                   decoration: BoxDecoration(
                     color: on ? BK.accent : BK.card,
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(
                       color: on ? BK.accent : BK.line,
                       width: on ? 1.5 : 1,
@@ -1088,12 +1020,7 @@ class _FlowState extends State<_Flow> {
                     children: [
                       Text(
                         '$val',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          height: 1,
-                          color: on ? Colors.white : BK.ink,
-                        ),
+                        style: BKText.h2.copyWith(color: on ? Colors.white : BK.ink, height: 1),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -1116,7 +1043,7 @@ class _FlowState extends State<_Flow> {
             padding: const EdgeInsets.only(top: 8, left: 2),
             child: Text(
               '1 ${c.unitLabel} = $perUnit · total $total',
-              style: const TextStyle(fontSize: 12, color: BK.ink3),
+              style: BKText.captionN,
             ),
           ),
       ],
@@ -1125,23 +1052,19 @@ class _FlowState extends State<_Flow> {
 
   Widget _choice(String t, bool on, VoidCallback onTap) => Material(
     color: on ? BK.accentSoft : BK.card,
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(BK.rSm),
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(BK.rSm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BK.rSm),
           border: Border.all(color: on ? BK.accent : BK.line),
         ),
         child: Text(
           t,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: on ? BK.accent : BK.ink2,
-          ),
+          style: BKText.bodySm.copyWith(color: on ? BK.accent : BK.ink2),
         ),
       ),
     ),
@@ -1164,17 +1087,12 @@ class _FlowState extends State<_Flow> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              children: const [
+              children: [
                 Icon(Icons.schedule, size: 15, color: BK.accent),
                 SizedBox(width: 7),
                 Text(
                   'RANGKUMAN JADWAL',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: BK.accent,
-                  ),
+                  style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent, letterSpacing: 0.8),
                 ),
               ],
             ),
@@ -1198,17 +1116,12 @@ class _FlowState extends State<_Flow> {
                       const SizedBox(height: 2),
                       Text(
                         hm(s),
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: BK.ink,
-                          height: 1,
-                        ),
+                        style: BKText.h1.copyWith(height: 1),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         _fullDate(s),
-                        style: const TextStyle(fontSize: 11, color: BK.ink2),
+                        style: BKText.smallN.copyWith(color: BK.ink2),
                       ),
                     ],
                   ),
@@ -1237,17 +1150,12 @@ class _FlowState extends State<_Flow> {
                       const SizedBox(height: 2),
                       Text(
                         hm(e),
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: BK.accent,
-                          height: 1,
-                        ),
+                        style: BKText.h1.copyWith(color: BK.accent, height: 1),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         _fullDate(e),
-                        style: const TextStyle(fontSize: 11, color: BK.ink2),
+                        style: BKText.smallN.copyWith(color: BK.ink2),
                         textAlign: TextAlign.end,
                       ),
                     ],
@@ -1280,7 +1188,7 @@ class _FlowState extends State<_Flow> {
             ),
             child: const Text(
               'Belum ada slot untuk tanggal ini. Coba tanggal lain.',
-              style: TextStyle(fontSize: 12.5, color: BK.ink3),
+              style: BKText.bodySmN,
             ),
           ),
         ],
@@ -1299,15 +1207,11 @@ class _FlowState extends State<_Flow> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: avail > 0 ? BK.liveSoft : BK.critSoft,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(BK.r20),
               ),
               child: Text(
                 avail > 0 ? '$avail slot tersedia' : 'penuh',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: avail > 0 ? BK.live : BK.crit,
-                ),
+                style: BKText.small.copyWith(color: avail > 0 ? BK.live : BK.crit),
               ),
             ),
           ],
@@ -1377,18 +1281,18 @@ class _FlowState extends State<_Flow> {
     } else {
       bg = BK.accentSoft;
       fg = BK.accent;
-      border = const Color(0x332F6BFF);
+      border = BK.shadowAccent;
     }
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(BK.rSm),
       child: InkWell(
         onTap: available ? onTap : null,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(BK.rSm),
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: border, width: (selected || inSpan) ? 1.5 : 1),
             boxShadow: selected
                 ? [
@@ -1402,14 +1306,9 @@ class _FlowState extends State<_Flow> {
           ),
           child: Text(
             s,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              decoration: (!available && !past)
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: fg, decoration: (!available && !past)
                   ? TextDecoration.lineThrough
-                  : null,
-              color: fg,
-            ),
+                  : null),
           ),
         ),
       ),
@@ -1421,15 +1320,11 @@ class _FlowState extends State<_Flow> {
     child: Row(
       children: [
         Expanded(
-          child: Text(k, style: const TextStyle(fontSize: 13, color: BK.ink2)),
+          child: Text(k, style: BKText.bodyMdN),
         ),
         Text(
           v,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: valueColor,
-          ),
+          style: BKText.bodyMd.copyWith(color: valueColor),
         ),
       ],
     ),
@@ -1489,7 +1384,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
       builder: (context, scroll) => Container(
         decoration: const BoxDecoration(
           color: BK.bg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
         ),
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -1502,7 +1397,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
               height: 4,
               decoration: BoxDecoration(
                 color: BK.line,
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(BK.r4),
               ),
             ),
             Padding(
@@ -1514,7 +1409,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                   isDense: true,
                   prefixIcon: const Icon(Icons.search, size: 20),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(BK.rSm),
                   ),
                 ),
               ),
@@ -1572,6 +1467,120 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Kartu resource di grid pemilihan (step 1 buat booking). Layout & gaya
+/// seragam dengan katalog kasir (`_MenuCard`): thumbnail persegi + nama +
+/// harga. Beda: tanpa stepper qty — ketuk = pilih resource. Kategori tampil
+/// sebagai chip mungil di atas gambar.
+class _ResourceCard extends StatelessWidget {
+  final ResourceEntry r;
+  final VoidCallback onTap;
+  const _ResourceCard(this.r, this.onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    final prices = r.packages.map((p) => p.price).toList()..sort();
+    final priceLabel = prices.isEmpty
+        ? '-'
+        : prices.length == 1
+            ? 'Rp${rupiah(prices.first)}'
+            : 'mulai Rp${rupiah(prices.first)}';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(BK.radius),
+      child: BKCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: r.hasImage
+                        ? CachedNetworkImage(
+                            imageUrl: cdnImage(r.imageUrl, width: 320),
+                            fit: BoxFit.cover,
+                            fadeInDuration: const Duration(milliseconds: 150),
+                            placeholder: (ctx, _) => _ResThumb(label: r.resourceName, loading: true),
+                            errorWidget: (ctx, _, _) => _ResThumb(label: r.resourceName),
+                          )
+                        : _ResThumb(label: r.resourceName),
+                  ),
+                ),
+                if (r.category.trim().isNotEmpty)
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: BK.scrimStrong,
+                        borderRadius: BorderRadius.circular(BK.rPill),
+                      ),
+                      child: Text(
+                        r.category.trim(),
+                        style: BKText.label.copyWith(color: Colors.white, letterSpacing: .2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      r.resourceName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$priceLabel · ${r.packages.length} paket',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder thumbnail resource tanpa gambar (atau saat memuat): inisial nama
+/// di atas latar aksen lembut. Selaras dengan placeholder katalog kasir.
+class _ResThumb extends StatelessWidget {
+  final String label;
+  final bool loading;
+  const _ResThumb({required this.label, this.loading = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = label.trim().isNotEmpty ? label.trim()[0].toUpperCase() : '?';
+    return Container(
+      color: BK.accentSoft,
+      alignment: Alignment.center,
+      child: loading
+          ? const SizedBox(
+              width: 22, height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent),
+            )
+          : Text(initial, style: BKText.h1.copyWith(fontSize: 34, color: BK.accent)),
     );
   }
 }
