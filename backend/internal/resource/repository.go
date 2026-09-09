@@ -304,17 +304,18 @@ func (r *Repository) ListAdminByTenant(ctx context.Context, tenantID uuid.UUID) 
 
 func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uuid.UUID) ([]ResourcePricingCatalogItem, error) {
 	type row struct {
-		ResourceID    uuid.UUID `db:"resource_id"`
-		ResourceName  string    `db:"resource_name"`
-		Category      string    `db:"category"`
-		Status        string    `db:"status"`
-		OperatingMode string    `db:"operating_mode"`
-		ItemID        uuid.UUID `db:"item_id"`
-		ItemName      string    `db:"item_name"`
-		Price         float64   `db:"price"`
-		PriceUnit     string    `db:"price_unit"`
-		UnitDuration  int       `db:"unit_duration"`
-		IsDefault     bool      `db:"is_default"`
+		ResourceID       uuid.UUID `db:"resource_id"`
+		ResourceName     string    `db:"resource_name"`
+		ResourceImageURL string    `db:"resource_image_url"`
+		Category         string    `db:"category"`
+		Status           string    `db:"status"`
+		OperatingMode    string    `db:"operating_mode"`
+		ItemID           uuid.UUID `db:"item_id"`
+		ItemName         string    `db:"item_name"`
+		Price            float64   `db:"price"`
+		PriceUnit        string    `db:"price_unit"`
+		UnitDuration     int       `db:"unit_duration"`
+		IsDefault        bool      `db:"is_default"`
 	}
 
 	var rows []row
@@ -322,6 +323,7 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 		SELECT
 			r.id AS resource_id,
 			r.name AS resource_name,
+			COALESCE(r.image_url, '') AS resource_image_url,
 			r.category,
 			r.status,
 			r.operating_mode,
@@ -348,12 +350,13 @@ func (r *Repository) ListPricingCatalogByTenant(ctx context.Context, tenantID uu
 		idx, exists := indexByResource[row.ResourceID]
 		if !exists {
 			items = append(items, ResourcePricingCatalogItem{
-				ResourceID:    row.ResourceID,
-				ResourceName:  row.ResourceName,
-				Category:      row.Category,
-				Status:        row.Status,
-				OperatingMode: row.OperatingMode,
-				MainItems:     []ResourcePricingItem{},
+				ResourceID:       row.ResourceID,
+				ResourceName:     row.ResourceName,
+				ResourceImageURL: row.ResourceImageURL,
+				Category:         row.Category,
+				Status:           row.Status,
+				OperatingMode:    row.OperatingMode,
+				MainItems:        []ResourcePricingItem{},
 			})
 			idx = len(items) - 1
 			indexByResource[row.ResourceID] = idx

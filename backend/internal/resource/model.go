@@ -79,12 +79,13 @@ type ResourcePricingItem struct {
 }
 
 type ResourcePricingCatalogItem struct {
-	ResourceID    uuid.UUID             `json:"resource_id"`
-	ResourceName  string                `json:"resource_name"`
-	Category      string                `json:"category"`
-	Status        string                `json:"status"`
-	OperatingMode string                `json:"operating_mode"`
-	MainItems     []ResourcePricingItem `json:"main_items"`
+	ResourceID       uuid.UUID             `json:"resource_id"`
+	ResourceName     string                `json:"resource_name"`
+	ResourceImageURL string                `json:"resource_image_url"`
+	Category         string                `json:"category"`
+	Status           string                `json:"status"`
+	OperatingMode    string                `json:"operating_mode"`
+	MainItems        []ResourcePricingItem `json:"main_items"`
 }
 
 type ResourceAddonCatalogItem struct {
