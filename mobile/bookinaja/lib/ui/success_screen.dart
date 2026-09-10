@@ -208,19 +208,34 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     );
 
     if (isTab) {
-      bodyContent = Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(32, 40, 32, 32),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(color: BK.ink.withValues(alpha: 0.08), blurRadius: 40, offset: const Offset(0, 10)),
-              ],
+      final card = ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(32, 40, 32, 32),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(color: BK.ink.withValues(alpha: 0.08), blurRadius: 40, offset: const Offset(0, 10)),
+            ],
+          ),
+          child: bodyContent,
+        ),
+      );
+      // Landscape tablet (tinggi layar pendek): card bisa lebih tinggi dari
+      // viewport → bungkus scroll + center. Center saat muat, scroll saat tak.
+      bodyContent = SafeArea(
+        child: LayoutBuilder(
+          builder: (_, c) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: c.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+                  child: card,
+                ),
+              ),
             ),
-            child: bodyContent,
           ),
         ),
       );

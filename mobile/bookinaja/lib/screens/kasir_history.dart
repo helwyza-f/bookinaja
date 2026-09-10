@@ -47,7 +47,12 @@ class KasirHistoryScreen extends StatelessWidget {
 /// Daftar riwayat transaksi kasir (tanpa Scaffold) — bisa disematkan sebagai tab
 /// atau di dalam layar lain.
 class KasirHistoryList extends StatefulWidget {
-  const KasirHistoryList({super.key});
+  const KasirHistoryList({super.key, this.reloadToken = 0});
+
+  /// Naikkan nilainya dari induk (mis. saat tab Riwayat dibuka / ada event
+  /// realtime) untuk memaksa muat ulang. Perlu karena widget ini sering hidup
+  /// di IndexedStack yang tak me-rebuild-nya saat berpindah tab.
+  final int reloadToken;
 
   @override
   State<KasirHistoryList> createState() => _KasirHistoryListState();
@@ -60,6 +65,13 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   void initState() {
     super.initState();
     _future = context.read<PosController>().fetchHistory();
+  }
+
+  @override
+  void didUpdateWidget(covariant KasirHistoryList old) {
+    super.didUpdateWidget(old);
+    // Induk menaikkan reloadToken (tab dibuka / event realtime) → muat ulang.
+    if (widget.reloadToken != old.reloadToken) _reload();
   }
 
   void _reload() {

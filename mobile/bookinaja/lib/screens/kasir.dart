@@ -25,7 +25,7 @@ import '../widgets/adaptive_page.dart';
 /// Perkiraan tinggi header (search + chip) — dipakai sebagai padding atas grid
 /// agar item pertama tak tertutup header yang mengambang. Dilebihkan sedikit
 /// supaya border & shadow kartu baris pertama tak ke-clip di balik chip filter.
-const double _kHeaderHeight = 124;
+const double _kHeaderHeight = 102;
 
 class KasirScreen extends StatefulWidget with FullWidthPage {
   const KasirScreen({super.key});
@@ -137,7 +137,7 @@ class _KasirScreenState extends State<KasirScreen> {
       ),
       backgroundColor: BK.bg,
       body: ctrl.menu.when(
-        loading: () => const LoadingList(),
+        loading: () => const _MenuGridSkeleton(),
         error: (e) => StateView(
           mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
@@ -165,20 +165,20 @@ class _KasirScreenState extends State<KasirScreen> {
                       hint: ctrl.query.isEmpty ? 'Tambahkan item F&B lewat pengaturan.' : 'Coba kata kunci lain.',
                     )
                   : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, _kHeaderHeight + 8, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(16, _kHeaderHeight + 4, 16, 16),
                       // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
                       // (maxCrossAxisExtent ~200) supaya katalog padat & rapi di
                       // layar lebar. Rasio 0.74 = gambar persegi + nama & harga.
                       gridDelegate: context.isTablet
                           ? const SliverGridDelegateWithMaxCrossAxisExtent(
                               maxCrossAxisExtent: 200,
-                              childAspectRatio: 0.74,
+                              childAspectRatio: 0.80,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             )
                           : const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              childAspectRatio: 0.74,
+                              childAspectRatio: 0.80,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             ),
@@ -205,9 +205,9 @@ class _KasirScreenState extends State<KasirScreen> {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                   _SearchBar(value: ctrl.query, onChanged: ctrl.setQuery),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                     child: SizedBox(
-                      height: 42,
+                      height: 38,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: ctrl.categories.length,
@@ -331,7 +331,7 @@ class _SearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
       child: TextField(
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
@@ -343,11 +343,106 @@ class _SearchBar extends StatelessWidget {
           prefixIcon: const Icon(Icons.search_rounded, color: BK.ink3, size: 20),
           filled: true,
           fillColor: BK.bg,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
         ),
+      ),
+    );
+  }
+}
+
+/// Skeleton loading yang MENIRU katalog kasir (search + chip + grid kartu),
+/// bukan skeleton list generik — supaya transisi loading→data tak "meloncat".
+/// Padding & grid delegate disamakan dgn layout asli ([_kHeaderHeight], rasio).
+class _MenuGridSkeleton extends StatelessWidget {
+  const _MenuGridSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final delegate = context.isTablet
+        ? const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 200,
+            childAspectRatio: 0.80,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+          )
+        : const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: 0.80,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Search bar (samakan dgn _SearchBar).
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 2),
+          child: BKSkeleton(width: double.infinity, height: 44, radius: BK.rSm),
+        ),
+        // Chip filter.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: SizedBox(
+            height: 38,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: 4,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) =>
+                  BKSkeleton(width: i == 0 ? 68 : 84, height: 34, radius: BK.rPill),
+            ),
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            gridDelegate: delegate,
+            itemCount: 8,
+            itemBuilder: (_, _) => const _MenuCardSkeleton(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Satu kartu skeleton dengan bentuk sama seperti [_MenuCard]: gambar persegi
+/// di atas, lalu baris nama & harga.
+class _MenuCardSkeleton extends StatelessWidget {
+  const _MenuCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return BKCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const ClipRRect(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(BK.radius)),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: BKSkeleton(width: double.infinity, height: double.infinity, radius: 0),
+            ),
+          ),
+          const Expanded(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(11, 9, 11, 9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  BKSkeleton(width: 96, height: 12, radius: 6),
+                  SizedBox(height: 7),
+                  BKSkeleton(width: 60, height: 11, radius: 6),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

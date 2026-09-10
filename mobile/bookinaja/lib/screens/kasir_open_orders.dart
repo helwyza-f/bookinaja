@@ -28,6 +28,10 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
   Timer? _refreshDebounce;
   bool _wasVisible = false;
   int _tab = 0; // 0 = Terbuka, 1 = Riwayat
+  // Naik tiap kali Riwayat perlu dimuat ulang (buka tab Riwayat / event realtime).
+  // KasirHistoryList hidup di IndexedStack (tak ter-rebuild saat ganti tab), jadi
+  // butuh sinyal eksplisit; tanpa ini riwayat stuck di hasil fetch pertama.
+  int _historyToken = 0;
 
   @override
   void initState() {
@@ -43,6 +47,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
     final f = context.read<PosController>().fetchOpenOrders();
     setState(() {
       _future = f;
+      _historyToken++; // event yg me-refresh bon berjalan juga me-refresh riwayat
     });
   }
 
@@ -104,7 +109,10 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
             child: _SegTabs(
               index: _tab,
               openCount: _openCount,
-              onSelect: (i) => setState(() => _tab = i),
+              onSelect: (i) => setState(() {
+                _tab = i;
+                if (i == 1) _historyToken++; // muat ulang riwayat tiap dibuka
+              }),
             ),
           ),
           Expanded(
@@ -112,7 +120,7 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
               index: _tab,
               children: [
                 _openBody(),
-                const KasirHistoryList(),
+                KasirHistoryList(reloadToken: _historyToken),
               ],
             ),
           ),
