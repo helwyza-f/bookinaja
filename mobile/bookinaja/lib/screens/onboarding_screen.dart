@@ -150,7 +150,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       onPressed: _next,
                       child: Text(
                         _isLast ? 'Mulai' : 'Lanjut',
-                        style: BKText.title,
+                        style: BKText.title.copyWith(color: Colors.white),
                       ),
                     ),
                   ),

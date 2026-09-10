@@ -121,7 +121,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
           onPressed: _busy ? null : _save,
           child: _busy
               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-              : const Text('Simpan password', style: BKText.h3),
+              : Text('Simpan password', style: BKText.h3.copyWith(color: Colors.white)),
         ),
       ),
     );

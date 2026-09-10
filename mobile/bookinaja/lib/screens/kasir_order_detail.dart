@@ -458,7 +458,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       onPressed: _acting ? null : () => _closeBon(order),
                       icon: const Icon(Icons.check_circle_rounded, size: 20),
                       label: Text('Tutup bon',
-                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                     )
                   : FilledButton.icon(
                       style: FilledButton.styleFrom(
@@ -468,7 +468,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       onPressed: _acting ? null : () => _payAndClose(order),
                       icon: const Icon(Icons.point_of_sale_rounded, size: 20),
                       label: Text('Bayar & tutup',
-                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                     ),
             ),
           ),

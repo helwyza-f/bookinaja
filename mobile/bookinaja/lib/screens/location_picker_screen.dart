@@ -498,7 +498,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
               onPressed: _resolving ? null : _confirm,
-              child: Text('Pakai lokasi ini', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              child: Text('Pakai lokasi ini', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
             ),
           ),
         ]),

@@ -100,8 +100,10 @@ class BK {
       scaffoldBackgroundColor: bg,
       colorScheme: base.colorScheme.copyWith(
         primary: accent,
+        onPrimary: Colors.white, // eksplisit: teks/ikon di tombol aksi biru → putih
         surface: card,
         error: crit,
+        onError: Colors.white, // teks di tombol destruktif merah → putih
       ),
       textTheme: base.textTheme.apply(
         bodyColor: ink,

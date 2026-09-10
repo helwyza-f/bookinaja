@@ -117,7 +117,7 @@ class BkStatus {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                     ),
                     onPressed: () => Navigator.of(sheetCtx).pop(primaryResult),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(primaryLabel, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800))),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(primaryLabel, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white))),
                   ),
                 ),
               ),

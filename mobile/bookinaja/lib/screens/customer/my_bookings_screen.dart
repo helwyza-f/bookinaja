@@ -232,7 +232,7 @@ class _BookingCard extends StatelessWidget {
                   ),
                   onPressed: () => _openPayment(context, b.id),
                   icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: Text('Lanjutkan pembayaran', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                  label: Text('Lanjutkan pembayaran', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                 ),
               ),
             ],

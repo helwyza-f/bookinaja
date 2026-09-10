@@ -436,7 +436,7 @@ class _StaffFormScreenState extends State<_StaffFormScreen> {
           child: c.busy
               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_isEdit ? 'Simpan perubahan' : 'Tambah staff',
-                  style: BKText.h3),
+                  style: BKText.h3.copyWith(color: Colors.white)),
         ),
       ),
     );
@@ -668,7 +668,7 @@ class _RoleEditorScreenState extends State<_RoleEditorScreen> {
           child: c.busy
               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_isEdit ? 'Simpan peran' : 'Buat peran',
-                  style: BKText.h3),
+                  style: BKText.h3.copyWith(color: Colors.white)),
         ),
       ),
     );

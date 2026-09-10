@@ -235,7 +235,7 @@ class _EmptyState extends StatelessWidget {
               ),
               onPressed: onCreate,
               icon: const Icon(Icons.add_rounded, size: 20),
-              label: Text('Buat workspace', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              label: Text('Buat workspace', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
             ),
           ),
         ]),

@@ -671,7 +671,7 @@ class _CartBody extends StatelessWidget {
                       onPressed: empty ? null : onPay,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Ke pembayaran', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                        child: Text('Ke pembayaran', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                       ),
                     ),
                   ),
