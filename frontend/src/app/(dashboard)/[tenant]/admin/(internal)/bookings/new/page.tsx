@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { ManualBookingSkeleton } from "@/components/dashboard/booking-manual-skeleton";
+import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 import {
   Popover,
   PopoverContent,
@@ -375,6 +376,33 @@ export default function NewManualBookingPage() {
     return resolveRecommendedWalkInSlot(availableSlots, date, tenantNow);
   }, [availableSlots, bookingMode, date, tenantNow]);
 
+  // Slot untuk <SlotPicker> — startMin mentah (overnight ≥24j direkonstruksi dari
+  // urutan string) + status available/past mengikuti aturan grid lama.
+  const pickerSlots = useMemo<PickerSlot[]>(() => {
+    let prevNaive = -1;
+    let wrap = 0;
+    return availableSlots.map((t) => {
+      const [h, m] = t.split(":").map(Number);
+      const naive = h * 60 + m;
+      if (naive < prevNaive) wrap += 1440;
+      prevNaive = naive;
+      const isBusy = busySlots.some(
+        (s) => naive >= s.start_min && naive < s.end_min,
+      );
+      const isPast =
+        bookingMode !== "walkin" &&
+        !!date &&
+        isSameDay(date, tenantToday) &&
+        isBefore(parse(t, "HH:mm", date), tenantNow);
+      return {
+        time: t,
+        startMin: naive + wrap,
+        available: !isBusy && !isPast,
+        past: isPast,
+      };
+    });
+  }, [availableSlots, busySlots, bookingMode, date, tenantToday, tenantNow]);
+
   const maxAvailableSessions = useMemo(() => {
     if (!selectedTime || !selectedItem || isInterday) return 12;
     const [h, m] = selectedTime.split(":").map(Number);
@@ -406,16 +434,6 @@ export default function NewManualBookingPage() {
   useEffect(() => {
     if (durationValue > maxAvailableSessions) setDurationValue(1);
   }, [durationValue, maxAvailableSessions]);
-
-  // Rentang jam yang akan terpakai oleh pilihan (jam mulai + durasi) → menandai
-  // slot yang "akan occupied" oleh booking ini di grid.
-  const selectedRange = useMemo(() => {
-    if (!selectedTime || !selectedItem || isInterday) return null;
-    const [h, m] = selectedTime.split(":").map(Number);
-    const startMin = h * 60 + m;
-    const durationMin = (selectedItem.unit_duration || 60) * durationValue;
-    return { startMin, endMin: startMin + durationMin };
-  }, [selectedTime, selectedItem, durationValue, isInterday]);
 
   useEffect(() => {
     if (bookingMode !== "walkin") return;
@@ -759,60 +777,16 @@ export default function NewManualBookingPage() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 <div className="order-1 lg:col-span-8">
                   {!isInterday ? (
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">
-                      {availableSlots.map((t) => {
-                        const isBusy = busySlots.some((s) => {
-                          const [h, m] = t.split(":").map(Number);
-                          const tm = h * 60 + m;
-                          return tm >= s.start_min && tm < s.end_min;
-                        });
-                        const isPast =
-                          bookingMode !== "walkin" &&
-                          isSameDay(date!, tenantToday) &&
-                          isBefore(parse(t, "HH:mm", date!), tenantNow);
-                        const isSel = selectedTime === t;
-                        const tm =
-                          Number(t.split(":")[0]) * 60 +
-                          Number(t.split(":")[1]);
-                        const inRange =
-                          !isSel &&
-                          !isBusy &&
-                          !isPast &&
-                          selectedRange !== null &&
-                          tm > selectedRange.startMin &&
-                          tm < selectedRange.endMin;
-
-                        return (
-                          <button
-                            key={t}
-                            disabled={isBusy || isPast}
-                            onClick={() => handleTimeSelection(t)}
-                            className={cn(
-                              "relative flex h-10 items-center justify-center rounded-lg border text-xs font-medium transition-colors",
-                              isSel
-                                ? "z-10 border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white shadow-sm"
-                                : isBusy || isPast
-                                  ? "cursor-not-allowed border-slate-100 bg-slate-100 text-slate-300 dark:border-white/5 dark:bg-[#111]"
-                                  : inRange
-                                    ? "text-slate-900 dark:text-white"
-                                    : "border-slate-200 bg-white text-slate-600 shadow-sm hover:border-[var(--bookinaja-600)] dark:border-white/5 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white",
-                            )}
-                            style={
-                              inRange
-                                ? {
-                                    borderColor:
-                                      "color-mix(in srgb, var(--bookinaja-600) 45%, transparent)",
-                                    backgroundColor:
-                                      "color-mix(in srgb, var(--bookinaja-600) 14%, transparent)",
-                                  }
-                                : undefined
-                            }
-                          >
-                            {t}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <SlotPicker
+                      slots={pickerSlots}
+                      selected={selectedTime || null}
+                      spanMinutes={
+                        selectedItem
+                          ? (selectedItem.unit_duration || 60) * durationValue
+                          : 0
+                      }
+                      onSelect={handleTimeSelection}
+                    />
                   ) : (
                       <div className="flex h-full items-center gap-4 rounded-lg border border-blue-500/10 bg-blue-500/5 p-4 md:gap-5 md:p-6">
                       <ShieldCheck className="h-9 w-9 shrink-0 text-blue-500" />

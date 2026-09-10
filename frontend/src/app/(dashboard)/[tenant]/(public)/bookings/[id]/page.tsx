@@ -48,6 +48,7 @@ import {
   getThemeVisuals,
 } from "@/components/tenant/public/landing/builder-renderer";
 import { useCustomerSessionPreview } from "@/lib/customer-session-preview";
+import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 
 function priceUnitLabel(value?: string) {
   switch (String(value || "").toLowerCase()) {
@@ -486,6 +487,30 @@ export default function ResourceBookingDetail() {
     if (durationValue > maxAvailableSessions) setDurationValue(1);
   }, [durationValue, maxAvailableSessions]);
 
+  // Slot untuk <SlotPicker> — startMin mentah (overnight ≥24j direkonstruksi dari
+  // urutan string) + status available/past mengikuti aturan grid lama.
+  const pickerSlots = useMemo<PickerSlot[]>(() => {
+    let prevNaive = -1;
+    let wrap = 0;
+    const nowMin = tenantNow.getHours() * 60 + tenantNow.getMinutes();
+    return availableSlots.map((t) => {
+      const [h, m] = t.split(":").map(Number);
+      const naive = h * 60 + m;
+      if (naive < prevNaive) wrap += 1440;
+      prevNaive = naive;
+      const isPast = !!date && isSameDay(date, tenantToday) && naive <= nowMin;
+      const isBusy = busySlots.some(
+        (s) => naive >= s.start_min && naive < s.end_min,
+      );
+      return {
+        time: t,
+        startMin: naive + wrap,
+        available: !isBusy && !isPast,
+        past: isPast,
+      };
+    });
+  }, [availableSlots, busySlots, date, tenantToday, tenantNow]);
+
   const smartTimeline = useMemo(() => {
     if (!selectedTime || !selectedItem || !date) return { start: "", end: "" };
     const startObj = parse(selectedTime, "HH:mm", date);
@@ -522,15 +547,6 @@ export default function ResourceBookingDetail() {
     );
     return { isPast, isBusy };
   }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday]);
-
-  // Rentang jam yang akan terpakai oleh pilihan saat ini (jam mulai + durasi).
-  // Dipakai menandai slot yang "akan occupied" oleh booking ini di grid.
-  const selectedRange = useMemo(() => {
-    if (!selectedTime || !selectedItem || isInterday) return null;
-    const startMin = clockToMinutes(selectedTime);
-    const durationMin = (selectedItem.unit_duration || 60) * durationValue;
-    return { startMin, endMin: startMin + durationMin };
-  }, [selectedTime, selectedItem, durationValue, isInterday]);
 
   const calculateTotal = () => {
     if (!selectedItem) return 0;
@@ -901,73 +917,17 @@ export default function ResourceBookingDetail() {
                       : "Slot tidak tersedia untuk tanggal ini."}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-slate-100 bg-slate-50/40 p-2.5 animate-in fade-in duration-500 dark:border-white/5 dark:bg-white/[0.02]">
-                    {availableSlots.map((time) => {
-                      const { isPast, isBusy } = ((timeStr: string) => {
-                        const [h, m] = timeStr.split(":").map(Number);
-                        const totalMin = h * 60 + m;
-                        let past = false;
-                        if (date && isSameDay(date, tenantToday)) {
-                          if (
-                            totalMin <=
-                            tenantNow.getHours() * 60 + tenantNow.getMinutes()
-                          )
-                            past = true;
-                        }
-                        const busy = busySlots.some(
-                          (s) =>
-                            totalMin >= s.start_min && totalMin < s.end_min,
-                        );
-                        return { isPast: past, isBusy: busy };
-                      })(time);
-
-                      const isSel = selectedTime === time;
-                      // Slot yang akan terpakai oleh durasi pilihan (bukan jam
-                      // mulainya) → ditandai sebagai bagian dari rentang booking.
-                      const totalMin = clockToMinutes(time);
-                      const inRange =
-                        !isSel &&
-                        !isBusy &&
-                        !isPast &&
-                        selectedRange !== null &&
-                        totalMin > selectedRange.startMin &&
-                        totalMin < selectedRange.endMin;
-                      return (
-                        <button
-                          key={time}
-                          disabled={isPast || isBusy}
-                          onClick={() => setSelectedTime(time)}
-                          className={cn(
-                            "relative h-10 overflow-hidden rounded-lg border text-[11px] font-semibold transition-all",
-                            isSel
-                              ? "text-white shadow-lg"
-                            : isPast
-                                ? "opacity-35 cursor-not-allowed grayscale"
-                                : isBusy
-                                  ? "border-red-500/25 bg-red-50/40 text-red-500/70 dark:bg-red-500/10 dark:text-red-300/80 cursor-not-allowed"
-                                  : inRange
-                                    ? "text-slate-900 dark:text-white"
-                                    : "bg-white dark:bg-[#111] border-slate-100 dark:border-white/5 text-slate-900 dark:text-white",
-                          )}
-                          style={
-                            isSel
-                              ? {
-                                  borderColor: activeTheme.primary_color,
-                                  backgroundColor: activeTheme.primary_color,
-                                }
-                              : inRange
-                                ? {
-                                    borderColor: `color-mix(in srgb, ${activeTheme.primary_color} 45%, transparent)`,
-                                    backgroundColor: `color-mix(in srgb, ${activeTheme.primary_color} 14%, transparent)`,
-                                  }
-                                : undefined
-                          }
-                        >
-                          {time}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SlotPicker
+                    slots={pickerSlots}
+                    selected={selectedTime || null}
+                    spanMinutes={
+                      selectedItem
+                        ? (selectedItem.unit_duration || 60) * durationValue
+                        : 0
+                    }
+                    onSelect={setSelectedTime}
+                    accentColor={activeTheme.primary_color}
+                  />
                 )}
               </div>
             )}
