@@ -35,6 +35,7 @@ class BkAuthScaffold extends StatelessWidget {
     this.showBack = false,
     this.footer,
     this.mascotSize = 96,
+    this.compactHeader = false,
   });
 
   final String title;
@@ -46,6 +47,11 @@ class BkAuthScaffold extends StatelessWidget {
   /// Ditempel di bawah (mis. link "Daftar"). Ikut scroll.
   final Widget? footer;
   final double mascotSize;
+
+  /// Header ringkas: maskot kecil DI SAMPING judul (rata kiri) alih-alih
+  /// lingkaran besar di tengah. Dipakai di layar padat-form (daftar) supaya
+  /// aksi utama tak terdorong ke bawah lipatan di HP kecil.
+  final bool compactHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -65,29 +71,59 @@ class BkAuthScaffold extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: compactHeader
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.stretch,
                 children: [
-                  _AnimatedMascotHeader(pose: pose, size: mascotSize),
-                  const SizedBox(height: 18),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w900,
-                      color: BK.ink,
+                  if (compactHeader) ...[
+                    Row(
+                      children: [
+                        _AnimatedMascotHeader(pose: pose, size: 44, ring: false),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                              color: BK.ink,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 6),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        subtitle!,
+                        style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                  ] else ...[
+                    _AnimatedMascotHeader(pose: pose, size: mascotSize),
+                    const SizedBox(height: 18),
                     Text(
-                      subtitle!,
+                      title,
                       textAlign: TextAlign.center,
-                      style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4),
+                      style: const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                        color: BK.ink,
+                      ),
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        subtitle!,
+                        textAlign: TextAlign.center,
+                        style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
                   ],
-                  const SizedBox(height: 24),
-                  ...fields,
+                  // Field selalu meregang penuh walau header rata-kiri.
+                  ...fields.map((f) => SizedBox(width: double.infinity, child: f)),
                   if (footer != null) ...[const SizedBox(height: 18), footer!],
                 ],
               ),
@@ -100,9 +136,13 @@ class BkAuthScaffold extends StatelessWidget {
 }
 
 class _AnimatedMascotHeader extends StatefulWidget {
-  const _AnimatedMascotHeader({required this.pose, required this.size});
+  const _AnimatedMascotHeader({required this.pose, required this.size, this.ring = true});
   final MascotPose pose;
   final double size;
+
+  /// Lingkaran aksen di belakang maskot. Dimatikan untuk header ringkas (inline)
+  /// agar maskot menempel rapat ke judul.
+  final bool ring;
 
   @override
   State<_AnimatedMascotHeader> createState() => _AnimatedMascotHeaderState();
@@ -130,21 +170,23 @@ class _AnimatedMascotHeaderState extends State<_AnimatedMascotHeader>
   @override
   Widget build(BuildContext context) {
     final scale = CurvedAnimation(parent: _c, curve: Curves.elasticOut);
+    final pad = widget.ring ? 28.0 : 0.0;
     return Center(
       child: SizedBox(
-        width: widget.size + 28,
-        height: widget.size + 28,
+        width: widget.size + pad,
+        height: widget.size + pad,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Container(
-              width: widget.size + 28,
-              height: widget.size + 28,
-              decoration: BoxDecoration(
-                color: BK.accent.withValues(alpha: .08),
-                shape: BoxShape.circle,
+            if (widget.ring)
+              Container(
+                width: widget.size + pad,
+                height: widget.size + pad,
+                decoration: BoxDecoration(
+                  color: BK.accent.withValues(alpha: .08),
+                  shape: BoxShape.circle,
+                ),
               ),
-            ),
             ScaleTransition(
               scale: scale,
               child: Mascot(

@@ -174,7 +174,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
         switchOutCurve: Curves.easeIn,
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.topCenter,
-          children: [...previous, if (current != null) current],
+          children: [...previous, ?current],
         ),
         transitionBuilder: (child, anim) {
           final incoming = child.key == ValueKey(_emailMode);
@@ -406,10 +406,27 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
       title: _sent ? 'Verifikasi nomor' : 'Buat akun',
       subtitle: _sent
           ? 'Kode OTP dikirim ke ${_phone.text.trim()}.'
-          : 'Pakai WhatsApp. Email & password opsional.',
+          : 'Cukup nama & WhatsApp — 30 detik selesai.',
       showBack: true,
+      compactHeader: true,
+      footer: _sent
+          ? null
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Sudah punya akun?',
+                    style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Masuk',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+                ),
+              ],
+            ),
       fields: [
         if (!_sent) ...[
+          const _GroupLabel('Wajib'),
+          const SizedBox(height: 9),
           BkAuthField(
             controller: _name,
             label: 'Nama lengkap',
@@ -427,22 +444,56 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.telephoneNumber],
           ),
-          const SizedBox(height: 12),
-          BkAuthField(
-            controller: _email,
-            label: 'Email (opsional)',
-            icon: Icons.mail_outline,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.email],
-          ),
-          const SizedBox(height: 12),
-          BkAuthField(
-            controller: _password,
-            label: 'Password (opsional)',
-            icon: Icons.lock_outline,
-            isPassword: true,
-            autofillHints: const [AutofillHints.newPassword],
+          const SizedBox(height: 16),
+          // Opsional dibungkus kartu redup supaya jelas terpisah dari yang wajib.
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: BK.card2,
+              borderRadius: BorderRadius.circular(BK.r16),
+              border: Border.all(color: BK.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Text('Opsional',
+                      style: BKText.small.copyWith(
+                          color: BK.ink2, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: BK.card,
+                      borderRadius: BorderRadius.circular(BK.rPill),
+                      border: Border.all(color: BK.line),
+                    ),
+                    child: Text('bisa dilewati',
+                        style: BKText.small.copyWith(color: BK.ink3)),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                BkAuthField(
+                  controller: _email,
+                  label: 'Email',
+                  icon: Icons.mail_outline,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username, AutofillHints.email],
+                ),
+                const SizedBox(height: 10),
+                BkAuthField(
+                  controller: _password,
+                  label: 'Password',
+                  icon: Icons.lock_outline,
+                  isPassword: true,
+                  autofillHints: const [AutofillHints.newPassword],
+                ),
+                const SizedBox(height: 8),
+                Text('Tambahkan bila mau bisa login tanpa OTP.',
+                    style: BKText.small.copyWith(color: BK.ink3, height: 1.35)),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           BkAuthButton(
@@ -509,6 +560,23 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
         ],
       ],
     );
+  }
+}
+
+/// Label seksi form (mis. "Wajib") dengan garis halus mengisi sisa lebar —
+/// penanda kelompok field yang ringan, bukan kartu.
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Text(text.toUpperCase(),
+          style: BKText.small.copyWith(
+              color: BK.ink3, fontWeight: FontWeight.w800, letterSpacing: 1)),
+      const SizedBox(width: 10),
+      const Expanded(child: Divider(height: 1, color: BK.line)),
+    ]);
   }
 }
 

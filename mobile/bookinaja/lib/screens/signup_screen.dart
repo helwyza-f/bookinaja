@@ -35,17 +35,9 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _submit() async {
+    // Mismatch password kini divalidasi inline di field (validator) — cukup
+    // panggil validate(); tak ada lagi sheet modal untuk error sepele.
     if (!_formKey.currentState!.validate()) return;
-    if (_password.text != _confirmPassword.text) {
-      BkStatus.sheet<void>(
-        context,
-        kind: BkStatusKind.error,
-        title: 'Password belum cocok',
-        message: 'Cek ulang password dan konfirmasi password kamu.',
-        primaryLabel: 'Tutup',
-      );
-      return;
-    }
     setState(() => _busy = true);
     try {
       final msg = await context.read<AuthController>().signupStaff(
@@ -112,6 +104,18 @@ class _SignupScreenState extends State<SignupScreen> {
         title: 'Buat akun bisnis',
         subtitle: 'Untuk owner atau staff.',
         showBack: true,
+        compactHeader: true,
+        footer: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('Sudah punya akun?', style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Masuk',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+            ),
+          ],
+        ),
         fields: [
           BkAuthField(
             controller: _name,
@@ -136,12 +140,12 @@ class _SignupScreenState extends State<SignupScreen> {
           const SizedBox(height: 12),
           BkAuthField(
             controller: _password,
-            label: 'Password (min. 6 karakter)',
+            label: 'Password',
             icon: Icons.lock_outline,
             isPassword: true,
-            textInputAction: TextInputAction.done,
+            textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.newPassword],
-            onSubmitted: _busy ? null : _submit,
+            helperText: 'Minimal 6 karakter, campur huruf & angka.',
             validator: (v) =>
                 (v == null || v.length < 6) ? 'Minimal 6 karakter' : null,
           ),
@@ -153,6 +157,9 @@ class _SignupScreenState extends State<SignupScreen> {
             isPassword: true,
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.newPassword],
+            onSubmitted: _busy ? null : _submit,
+            validator: (v) =>
+                (v != _password.text) ? 'Password belum cocok — cek lagi.' : null,
           ),
           const SizedBox(height: 20),
           BkAuthButton(
