@@ -304,6 +304,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     _label('TAMPILAN STRUK'),
                     _preview(),
                     const SizedBox(height: 18),
+                    _label('CETAK OTOMATIS'),
+                    _autoPrintCard(),
+                    const SizedBox(height: 18),
                     _label('LOGO NOTA'),
                     _logoCard(),
                     const SizedBox(height: 18),
@@ -372,6 +375,47 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         ]),
       );
 
+  /// Toggle auto-print — preferensi tersimpan, tampil di atas (mudah ditemukan)
+  /// & tak lagi bergantung printer sudah terhubung. Berlaku begitu ada printer.
+  Widget _autoPrintCard() {
+    final connected = _s.printerEnabled && _s.printerStatus == 'connected';
+    return BKCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          activeThumbColor: BK.accent,
+          value: _s.printerAutoPrint,
+          onChanged: (v) {
+            setState(() => _s = _s.copyWith(printerAutoPrint: v));
+            if (!_locked) _save();
+          },
+          secondary: Container(
+            width: 44, height: 44,
+            decoration: BoxDecoration(
+                color: _s.printerAutoPrint ? BK.accentSoft : BK.card2,
+                borderRadius: BorderRadius.circular(BK.rSm)),
+            child: Icon(Icons.print_rounded,
+                color: _s.printerAutoPrint ? BK.accent : BK.ink3),
+          ),
+          title: const Text('Auto-print saat lunas', style: BKText.t145),
+          subtitle: const Text('Cetak struk otomatis setelah pembayaran lunas.',
+              style: BKText.smallN),
+        ),
+        if (_s.printerAutoPrint && !connected) ...[
+          const SizedBox(height: 4),
+          Row(children: [
+            const Icon(Icons.info_outline_rounded, size: 15, color: BK.pend),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Aktif setelah printer terhubung (atur di bawah).',
+                  style: BKText.smallN.copyWith(color: BK.pend)),
+            ),
+          ]),
+        ],
+      ]),
+    );
+  }
+
   Widget _printerCard() {
     final connected = _s.printerEnabled && _s.printerStatus == 'connected';
     return BKCard(
@@ -432,24 +476,6 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
         ]),
         if (connected) ...[
           const SizedBox(height: 6),
-          Row(children: [
-            Expanded(
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                activeThumbColor: BK.accent,
-                value: _s.printerAutoPrint,
-                onChanged: (v) {
-                  setState(() => _s = _s.copyWith(printerAutoPrint: v));
-                  if (!_locked) _save();
-                },
-                title: const Text('Auto-print saat lunas',
-                    style: BKText.bodyMd),
-                subtitle: const Text('Cetak struk otomatis setelah pembayaran lunas.',
-                    style: BKText.smallN),
-              ),
-            ),
-          ]),
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero),
             onPressed: _disconnectPrinter,

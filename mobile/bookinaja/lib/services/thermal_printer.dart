@@ -89,11 +89,19 @@ class ThermalPrinter {
     final fAlign = _align(footerAlign);
     List<int> bytes = [];
 
-    // Logo (opsional) — header paling atas, sudah hitam-putih.
+    // Logo (opsional) — header paling atas, sudah hitam-putih. Raster dibungkus
+    // try/catch: logo yang bermasalah (mis. lebar bukan kelipatan 8) tak boleh
+    // menggagalkan SELURUH struk — lebih baik cetak tanpa logo daripada gagal.
+    bool logoOk = false;
     final logo = await _loadMonochromeLogo(logoUrl, paperSize);
     if (logo != null) {
-      bytes += gen.imageRaster(logo, align: hAlign);
-      bytes += gen.feed(1);
+      try {
+        bytes += gen.imageRaster(logo, align: hAlign);
+        bytes += gen.feed(1);
+        logoOk = true;
+      } catch (_) {
+        logoOk = false;
+      }
     }
 
     if (title.trim().isNotEmpty) {
@@ -109,7 +117,7 @@ class ThermalPrinter {
         bytes += gen.text(line, styles: PosStyles(align: hAlign));
       }
     }
-    if (logo != null || title.trim().isNotEmpty || subtitle.trim().isNotEmpty || address.trim().isNotEmpty) {
+    if (logoOk || title.trim().isNotEmpty || subtitle.trim().isNotEmpty || address.trim().isNotEmpty) {
       bytes += gen.hr();
     }
 
@@ -126,7 +134,26 @@ class ThermalPrinter {
 
     bytes += gen.feed(2);
     bytes += gen.cut();
-    return PrintBluetoothThermal.writeBytes(bytes);
+    return _writeChunked(bytes);
+  }
+
+  /// Kirim byte ESC/POS ber-potong dengan jeda kecil. Printer BT 58mm murah
+  /// sering "nyendat" (paper feed tersentak) bila seluruh buffer di-dump sekali —
+  /// aliran ber-chunk menjaga throughput lebih halus. Batas chunk mid-command
+  /// aman karena printer memproses sebagai stream byte.
+  Future<bool> _writeChunked(List<int> bytes,
+      {int chunkSize = 240, Duration gap = const Duration(milliseconds: 18)}) async {
+    if (bytes.length <= chunkSize) {
+      return PrintBluetoothThermal.writeBytes(bytes);
+    }
+    var ok = true;
+    for (var i = 0; i < bytes.length; i += chunkSize) {
+      final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
+      ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end));
+      if (!ok) return false;
+      if (end < bytes.length) await Future<void>.delayed(gap);
+    }
+    return ok;
   }
 
   PosAlign _align(String v) {
