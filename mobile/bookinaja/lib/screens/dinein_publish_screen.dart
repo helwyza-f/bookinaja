@@ -356,7 +356,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           const SizedBox(height: 12),
           _timingOption(
             value: 'pay_first',
-            title: 'Bayar dulu',
+            title: 'Bayar penuh di depan',
             desc: 'Customer diarahkan membayar saat memesan. Cocok untuk takeaway / antrean ramai.',
           ),
           const SizedBox(height: 8),

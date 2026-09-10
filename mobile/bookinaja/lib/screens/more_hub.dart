@@ -7,19 +7,21 @@ import '../ui/responsive.dart';
 import '../widgets/master_detail.dart';
 import '../widgets/langganan_hero.dart';
 import 'customers.dart';
-import 'settings_hub.dart';
 import 'business_profile_hub.dart';
+import 'payment_settings_hub.dart';
 import 'fnb_menu_screen.dart';
 import 'tables_admin_screen.dart';
 import 'dinein_publish_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
 import 'resources_screen.dart';
-import 'payment_methods_settings.dart';
-import 'receipt_settings_screen.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
 import 'promo_settings_screen.dart';
+import 'app_mode_settings.dart';
+import 'owner_account_settings.dart';
+import 'feedback_settings_screen.dart';
+import 'activity_log_screen.dart';
 
 class MoreHubScreen extends StatelessWidget {
   const MoreHubScreen({super.key});
@@ -27,13 +29,12 @@ class MoreHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
-    final ws = auth.workspace;
     final owner = auth.isOwner;
 
     // Buka layar: fullscreen (HP) / di area konten (tablet) lewat DetailScope.
     void go(Widget page) => DetailScope.open(context, page);
 
-    // KELOLA — data harian, gated per mode + izin peran.
+    // KELOLA — data harian yang paling sering dibuka, gated per mode + izin.
     final kelola = <Widget>[
       // Customer relevan di semua mode: kasir pun mengumpulkan pelanggan
       // (opsional saat order + sync CRM). Gating cukup lewat izin, bukan mode.
@@ -49,44 +50,45 @@ class MoreHubScreen extends StatelessWidget {
       if ((auth.kasirEnabled || auth.sessionFnbEnabled) && auth.can(Perm.fnbRead))
         _tile(context, Icons.ramen_dining_outlined, 'Menu F&B', 'Kelola item & stok',
             () => go(const FnbMenuScreen())),
+    ];
+
+    // JUALAN & LAYANAN — cara terima order (operasional) + tuas pertumbuhan.
+    final jualan = <Widget>[
       if (auth.kasirEnabled && auth.can(Perm.fnbRead))
         _tile(context, Icons.qr_code_2_outlined, 'Meja / Pesan di Meja', 'QR self-order dine-in',
             () => go(const TablesAdminScreen())),
       if (owner && auth.kasirEnabled)
         _tile(context, Icons.room_service_outlined, 'Terima pesanan customer',
             'Tayang & self-order vs pure kasir', () => go(const DineInPublishScreen())),
+      // Promo di sini karena di-edit rutin & berdampak langsung ke pendapatan.
+      if (owner && auth.bookingEnabled)
+        _tile(context, Icons.local_offer_outlined, 'Promo & voucher', 'Diskon & kode promo',
+            () => go(const PromoSettingsScreen())),
       // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini — sudah jadi
       // tombol tengah shell di semua mode kasir, jadi tak perlu diulang.
     ];
 
-    // KEUANGAN — laporan & biaya, gated per izin.
+    // KEUANGAN — laporan, biaya, dan hub pembayaran terkonsolidasi.
     final keuangan = <Widget>[
       if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
         _tile(context, Icons.bar_chart, 'Laporan', 'Pendapatan & transaksi',
             () => go(const ReportsScreen())),
       if (auth.can(Perm.expensesRead))
-        _tile(context, Icons.payments_outlined, 'Biaya operasional', 'Catat pengeluaran',
+        _tile(context, Icons.receipt_outlined, 'Biaya operasional', 'Catat pengeluaran',
             () => go(const ExpensesScreen())),
-    ];
-
-    // PEMASARAN — tuas pertumbuhan (owner). Promo dinaikkan ke sini karena
-    // di-edit rutin & berdampak ke pendapatan (dulu terkubur di Pengaturan
-    // lanjutan > BOOKING).
-    final pemasaran = <Widget>[
-      if (owner && auth.bookingEnabled)
-        _tile(context, Icons.local_offer_outlined, 'Promo & voucher', 'Diskon & kode promo',
-            () => go(const PromoSettingsScreen())),
+      // Semua hal pembayaran (metode, gateway, laci, nota, DP, self-order,
+      // pembatalan) disatukan di satu hub — owner only.
+      if (owner)
+        _tile(context, Icons.credit_card_outlined, 'Pembayaran & kebijakan',
+            'Metode, gateway, DP, self-order, nota',
+            () => go(const PaymentSettingsHubScreen())),
     ];
 
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, kFloatingNavReserve),
         children: [
-          const Text('Lainnya', style: BKText.h1),
-          const SizedBox(height: 4),
-          Text('${auth.account?.name ?? ''} · ${ws?.name ?? ''} (${ws?.role ?? ''})', style: BKText.bodySmN),
-          const SizedBox(height: 16),
-
+          // Tanpa judul "Lainnya" — kartu Langganan langsung di paling atas.
           // Hero Langganan (billing) hanya untuk owner — staff tak punya akses.
           if (owner) ...[
             const LanggananHero(),
@@ -99,15 +101,15 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          if (keuangan.isNotEmpty) ...[
-            const _SectionLabel('KEUANGAN'),
-            ...keuangan,
+          if (jualan.isNotEmpty) ...[
+            const _SectionLabel('JUALAN & LAYANAN'),
+            ...jualan,
             const SizedBox(height: 18),
           ],
 
-          if (pemasaran.isNotEmpty) ...[
-            const _SectionLabel('PEMASARAN'),
-            ...pemasaran,
+          if (keuangan.isNotEmpty) ...[
+            const _SectionLabel('KEUANGAN'),
+            ...keuangan,
             const SizedBox(height: 18),
           ],
 
@@ -119,24 +121,28 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          // BISNIS + AKUN & PENGATURAN — area owner-only (backend OwnerOnly).
+          // TAMPILAN & HALAMAN + SISTEM & AKUN — area owner-only (backend OwnerOnly).
           // Staff tak melihat sama sekali (kalau ditekan pun pasti 403).
-          // Item operasional/etalase (profil, metode bayar, nota) ditaruh di
-          // level atas; config sekali-atur & akun turun ke Pengaturan lanjutan.
           if (owner) ...[
-            const _SectionLabel('BISNIS'),
-            _tile(context, Icons.storefront_outlined, 'Profil bisnis', 'Nama, kontak, tampilan',
+            const _SectionLabel('TAMPILAN & HALAMAN'),
+            _tile(context, Icons.storefront_outlined, 'Profil bisnis',
+                'Identitas, jam, branding, tema, landing',
                 () => go(const BusinessProfileHubScreen())),
-            _tile(context, Icons.account_balance_wallet_outlined, 'Metode pembayaran',
-                'Transfer, e-wallet, QRIS, tunai', () => go(const PaymentMethodsSettingsScreen())),
-            _tile(context, Icons.receipt_long_outlined, 'Nota / struk', 'Branding, template & printer',
-                () => go(const ReceiptSettingsScreen())),
             const SizedBox(height: 18),
-            const _SectionLabel('AKUN & PENGATURAN'),
+
+            // SISTEM & AKUN — gantikan hub "Pengaturan lanjutan" (diratakan).
+            // Item set-once & jarang disentuh, jadi diletakkan paling bawah.
+            const _SectionLabel('SISTEM & AKUN'),
             _tile(context, Icons.group_outlined, 'Staff & akses', 'Anggota tim & peran',
                 () => go(const StaffAccessScreen())),
-            _tile(context, Icons.tune, 'Pengaturan lanjutan', 'Mode, akun, gateway, cash drawer, kebijakan',
-                () => go(const SettingsHubScreen())),
+            _tile(context, Icons.dashboard_customize_outlined, 'Mode Aplikasi',
+                'Booking, kasir, atau keduanya', () => go(const AppModeSettingsScreen())),
+            _tile(context, Icons.person_outline, 'Akun owner',
+                'Password, email, linked accounts', () => go(const OwnerAccountSettingsScreen())),
+            _tile(context, Icons.notifications_active_outlined, 'Umpan balik & suara',
+                'Getar (haptic) & suara efek', () => go(const FeedbackSettingsScreen())),
+            _tile(context, Icons.history, 'Log aktivitas',
+                'Siapa mengubah apa & kapan', () => go(const ActivityLogScreen())),
             const SizedBox(height: 18),
           ],
           OutlinedButton.icon(

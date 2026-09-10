@@ -67,68 +67,74 @@ class _OperationsScreenState extends State<OperationsScreen>
 
     return Scaffold(
       backgroundColor: BK.bg,
-      appBar: AppBar(
-        backgroundColor: BK.bg,
-        elevation: 0,
-        centerTitle: false,
-        titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_posOnly ? 'Kasir' : (auth.hasPosActivity ? 'POS' : 'Operasi'),
-                style: BKText.t20),
-            const SizedBox(height: 2),
-            const Text('Perlu ditindak sekarang', style: BKText.caption),
-          ],
-        ),
-        actions: [
-          // Scan QR "tunjukkan ke kasir" milik customer → buka detail order.
-          if (_posOnly || auth.hasPosActivity)
-            IconButton(
-              tooltip: 'Scan pesanan',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const KasirScanScreen()),
-              ),
-              icon: const Icon(Icons.qr_code_scanner_rounded, color: BK.ink),
+      body: SafeArea(
+        child: ctrl.state.when(
+          loading: () => const LoadingList(),
+          error: (e) => StateView(
+            mascot: MascotPose.error,
+            icon: Icons.wifi_off_rounded,
+            color: BK.crit,
+            title: 'Gagal memuat POS',
+            hint: '$e',
+            action: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: ctrl.load,
+              child: const Text('Coba lagi'),
             ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: ctrl.state.when(
-        loading: () => const LoadingList(),
-        error: (e) => StateView(
-          mascot: MascotPose.error,
-          icon: Icons.wifi_off_rounded,
-          color: BK.crit,
-          title: 'Gagal memuat POS',
-          hint: '$e',
-          action: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: BK.accent),
-            onPressed: ctrl.load,
-            child: const Text('Coba lagi'),
           ),
-        ),
-        data: (_) => Padding(
-          padding: EdgeInsets.fromLTRB(16, _posOnly ? 12 : 10, 16, 0),
-          child: Column(
-            children: [
-              if (!_posOnly) ...[
-                _searchBar(),
-                const SizedBox(height: 12),
-              ],
-              Expanded(
-                child: _LaneTabs(
-                  controller: _tabController,
-                  lanes: lanes,
-                  posOnly: _posOnly,
-                  onOpen: (it) => _openItem(context, it),
-                  refresh: () => ctrl.load(posOnly: _posOnly),
+          data: (_) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Column(
+              children: [
+                // Baris atas: pencarian + scan pesanan dalam satu row (tanpa
+                // judul appbar — langsung aksi).
+                Row(
+                  children: [
+                    if (!_posOnly)
+                      Expanded(child: _searchBar())
+                    else
+                      const Spacer(),
+                    if (_posOnly || auth.hasPosActivity) ...[
+                      const SizedBox(width: 10),
+                      _scanButton(context),
+                    ],
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Expanded(
+                  child: _LaneTabs(
+                    controller: _tabController,
+                    lanes: lanes,
+                    posOnly: _posOnly,
+                    onOpen: (it) => _openItem(context, it),
+                    refresh: () => ctrl.load(posOnly: _posOnly),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  // Tombol scan pesanan — disamakan tinggi & gaya dengan search bar agar rapi
+  // dalam satu row di paling atas.
+  Widget _scanButton(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.r16),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const KasirScanScreen()),
+      ),
+      child: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.r16),
+          border: Border.all(color: BK.line),
+        ),
+        child: const Icon(Icons.qr_code_scanner_rounded, color: BK.ink, size: 22),
       ),
     );
   }
@@ -622,7 +628,9 @@ class _PosActionCard extends StatelessWidget {
                                   ? BK.live
                                   : item.fulfillmentStatus == 'preparing'
                                       ? BK.pend
-                                      : BK.accent;
+                                      : item.fulfillmentStatus == 'awaiting_payment'
+                                          ? BK.crit
+                                          : BK.accent;
                               return Pill(item.fulfillmentBadge, fg: c, bg: _soft(c));
                             }),
                         ],

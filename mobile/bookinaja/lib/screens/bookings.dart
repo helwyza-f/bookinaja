@@ -51,19 +51,13 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Tanpa judul appbar — toggle List/Kalender langsung di paling atas,
+          // tombol Baru menempel di row yang sama.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Booking', style: BKText.h1),
-                  SizedBox(height: 2),
-                  Text('Semua booking · cari & kelola', style: BKText.caption),
-                ],
-              ),
-              const Spacer(),
+              Expanded(child: _viewToggle()),
+              const SizedBox(width: 10),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
                 onPressed: () => Navigator.of(context).push(adaptiveRoute(const CreateBookingScreen())),
@@ -71,10 +65,6 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                 label: const Text('Baru'),
               ),
             ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: _viewToggle(),
           ),
           const SizedBox(height: 8),
           Expanded(

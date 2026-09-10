@@ -32,7 +32,7 @@ class _View extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Kebijakan DP', style: BKText.title),
+        title: const Text('Kebijakan pembayaran', style: BKText.title),
       ),
       body: c.state.when(
         loading: () => const LoadingList(),
@@ -78,43 +78,49 @@ class _View extends StatelessWidget {
   }
 
   Widget _form(BuildContext context, BookingDpSettingsController c, BookingDpPolicy p) {
+    // Kebijakan diturunkan dari knob dp_enabled + dp_percentage jadi 3 mode:
+    //   full    = dpEnabled & 100%   → bayar penuh di depan
+    //   partial = dpEnabled & <100%  → DP dulu (X%)
+    //   none    = !dpEnabled         → bayar nanti / di tempat
+    final mode = !p.dpEnabled
+        ? 'none'
+        : (p.dpPercentage >= 100 ? 'full' : 'partial');
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
       children: [
-        BKCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Aktifkan DP', style: BKText.bodyStrong),
-                        SizedBox(height: 2),
-                        Text('Customer bayar % dari harga saat booking',
-                            style: BKText.hintN),
-                      ],
-                    ),
-                  ),
-                  Transform.scale(
-                    scale: 0.85,
-                    child: Switch(
-                      value: p.dpEnabled,
-                      activeThumbColor: BK.live,
-                      onChanged: (v) => c.edit(p.copyWith(dpEnabled: v)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+        Text('Kapan & berapa customer bayar saat booking.',
+            style: BKText.captionN.copyWith(height: 1.4)),
+        const SizedBox(height: 14),
 
-        // Percentage input (hanya tampil kalau enabled)
-        if (p.dpEnabled) ...[
+        _modeCard(
+          on: mode == 'full',
+          title: 'Bayar penuh di depan',
+          desc: 'Customer wajib bayar 100% sebelum booking aktif.',
+          onTap: () => c.edit(p.copyWith(dpEnabled: true, dpPercentage: 100)),
+        ),
+        const SizedBox(height: 10),
+        _modeCard(
+          on: mode == 'partial',
+          title: 'DP dulu',
+          desc: 'Customer bayar sebagian di depan, sisanya dilunasi kemudian.',
+          onTap: () => c.edit(p.copyWith(
+            dpEnabled: true,
+            dpPercentage:
+                (p.dpPercentage > 0 && p.dpPercentage < 100) ? p.dpPercentage : 40,
+          )),
+        ),
+        const SizedBox(height: 10),
+        _modeCard(
+          on: mode == 'none',
+          title: 'Bayar nanti',
+          desc: 'Tanpa uang muka. Booking langsung terkonfirmasi, bayar saat datang.',
+          onTap: () => c.edit(p.copyWith(dpEnabled: false)),
+        ),
+
+        // Persentase DP — hanya saat mode "DP dulu".
+        if (mode == 'partial') ...[
+          const SizedBox(height: 16),
           BKCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,36 +151,66 @@ class _View extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Customer wajib bayar ${p.dpPercentage.toStringAsFixed(0)}% dari harga booking sebagai DP.',
+                  'Customer bayar ${p.dpPercentage.toStringAsFixed(0)}% dari harga booking sebagai DP, sisanya dilunasi kemudian.',
                   style: BKText.hintN.copyWith(height: 1.4),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
         ],
+        const SizedBox(height: 16),
 
         // Info card
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Icon(Icons.info_outline, size: 16, color: BK.accent),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'DP global berlaku untuk semua resource. Override per-resource tersedia di advanced settings resource detail.',
-                    style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
-                  ),
-                ),
-              ]),
-            ],
-          ),
+          child: Row(children: [
+            Icon(Icons.info_outline, size: 16, color: BK.accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Kebijakan global berlaku untuk semua resource. Override per-resource tersedia di advanced settings resource detail.',
+                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
+              ),
+            ),
+          ]),
         ),
       ],
+    );
+  }
+
+  Widget _modeCard({
+    required bool on,
+    required String title,
+    required String desc,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.rSm),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: on ? BK.accent.withValues(alpha: 0.06) : BK.card,
+          borderRadius: BorderRadius.circular(BK.r16),
+          border: Border.all(
+            color: on ? BK.accent.withValues(alpha: 0.6) : BK.line,
+          ),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(on ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 20, color: on ? BK.accent : BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(desc, style: BKText.captionN.copyWith(height: 1.4)),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
