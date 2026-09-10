@@ -191,6 +191,8 @@ class BookingDetail {
   final String customerName;
   final String customerPhone;
   final String resourceName;
+  final String tenantSlug; // untuk "Booking lagi" balik ke tenant landing
+  final String tenantName;
   final String startTime;
   final String endTime;
   final int grandTotal;
@@ -233,6 +235,8 @@ class BookingDetail {
     required this.customerName,
     required this.customerPhone,
     required this.resourceName,
+    this.tenantSlug = '',
+    this.tenantName = '',
     required this.startTime,
     required this.endTime,
     required this.grandTotal,
@@ -362,6 +366,8 @@ class BookingDetail {
       customerName: '${j['customer_name'] ?? 'Tanpa nama'}',
       customerPhone: '${j['customer_phone'] ?? ''}',
       resourceName: '${j['resource_name'] ?? '-'}',
+      tenantSlug: '${j['tenant_slug'] ?? ''}',
+      tenantName: '${j['tenant_name'] ?? ''}',
       startTime: '${j['start_time'] ?? ''}',
       endTime: '${j['end_time'] ?? ''}',
       grandTotal: total,

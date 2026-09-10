@@ -11,6 +11,8 @@ class CustomerOrderDetail {
   final String channel; // 'kasir' | 'dinein'
   final String tableLabel; // nomor meja untuk order dine-in
   final String resourceName;
+  final String tenantSlug; // untuk "Pesan lagi" balik ke tenant landing
+  final String tenantName;
   final String status;
   final String paymentStatus;
   final int subtotal;
@@ -32,6 +34,8 @@ class CustomerOrderDetail {
     this.channel = 'kasir',
     this.tableLabel = '',
     this.resourceName = '',
+    this.tenantSlug = '',
+    this.tenantName = '',
     this.status = '',
     this.paymentStatus = '',
     this.subtotal = 0,
@@ -126,6 +130,8 @@ class CustomerOrderDetail {
       tableLabel: '${j['table_label'] ?? ''}',
       orderKind: '${j['order_kind'] ?? ''}'.toLowerCase(),
       resourceName: '${j['resource_name'] ?? ''}',
+      tenantSlug: '${j['tenant_slug'] ?? ''}',
+      tenantName: '${j['tenant_name'] ?? ''}',
       status: '${j['status'] ?? ''}'.toLowerCase(),
       paymentStatus: '${j['payment_status'] ?? ''}'.toLowerCase(),
       subtotal: money(j['subtotal']),

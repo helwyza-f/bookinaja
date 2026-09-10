@@ -20,6 +20,7 @@ import '../../ui/session_widgets.dart';
 import '../../ui/toast.dart';
 import 'customer_payment_screen.dart';
 import 'review_form.dart';
+import 'tenant_profile_screen.dart';
 import 'review_widgets.dart';
 
 /// Detail satu booking milik customer: jadwal, rincian pesanan, status & riwayat
@@ -193,6 +194,20 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 if (d.statusRaw == 'completed') ...[
                   const SizedBox(height: 12),
                   _reviewCta(d),
+                ],
+                // Loop retensi: booking selesai/batal → "Booking lagi" balik ke tenant.
+                if (d.tenantSlug.isNotEmpty && (d.statusRaw == 'completed' || d.statusRaw == 'cancelled')) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: BK.accent,
+                        side: const BorderSide(color: BK.accent),
+                        minimumSize: const Size.fromHeight(46)),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => TenantProfileScreen(slug: d.tenantSlug, fallbackName: d.tenantName))),
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: const Text('Booking lagi', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
                 ],
               ],
             ),

@@ -24,6 +24,7 @@ import '../../repositories/customer_booking_repository.dart';
 import '../../state/auth_controller.dart';
 import '../../widgets/fulfillment_stepper.dart';
 import 'customer_auth_screen.dart';
+import 'tenant_profile_screen.dart';
 
 /// Detail order (F&B / direct sale) milik customer — paralel dengan booking
 /// detail: rincian item, total, status & riwayat pembayaran, plus ajukan
@@ -162,6 +163,24 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                 _paymentCard(o),
                 if (o.attempts.isNotEmpty) ...[const SizedBox(height: 16), _attemptsCard(o)],
                 if (o.notes.isNotEmpty) ...[const SizedBox(height: 16), _notesCard(o)],
+                // Loop retensi: order selesai/batal → "Pesan lagi" balik ke tenant.
+                if (o.tenantSlug.isNotEmpty && (o.status == 'completed' || o.isCancelled || o.isSettled)) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: BK.accent,
+                        side: const BorderSide(color: BK.accent),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => TenantProfileScreen(slug: o.tenantSlug, fallbackName: o.tenantName))),
+                      icon: const Icon(Icons.replay_rounded, size: 18),
+                      label: const Text('Pesan lagi', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
               ],
             ),
           );

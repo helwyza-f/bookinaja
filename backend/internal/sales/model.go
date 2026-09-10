@@ -54,6 +54,9 @@ type Order struct {
 	// ('pay_first' | 'pay_later'). Diisi hanya pada detail customer agar app
 	// tahu kapan mengarahkan pembayaran. Bukan kolom sales_orders.
 	SelfOrderPaymentTiming string `db:"-" json:"self_order_payment_timing,omitempty"`
+	// TenantSlug = slug tenant, diisi pada detail (customer/staff) agar app bisa
+	// "Pesan lagi" balik ke tenant landing. Bukan kolom sales_orders.
+	TenantSlug string `db:"-" json:"tenant_slug,omitempty"`
 }
 
 // OrderEvent adalah satu entri timeline riwayat sebuah sales order.

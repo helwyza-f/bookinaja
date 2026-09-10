@@ -494,6 +494,10 @@ func (s *Service) GetByIDForCustomer(ctx context.Context, tenantID *uuid.UUID, o
 			order.SelfOrderPaymentTiming = timing
 		}
 	}
+	// Slug tenant → app bisa "Pesan lagi" balik ke tenant landing dari detail.
+	if slug, sErr := s.repo.GetTenantSlug(ctx, order.TenantID); sErr == nil {
+		order.TenantSlug = slug
+	}
 	return order, nil
 }
 
