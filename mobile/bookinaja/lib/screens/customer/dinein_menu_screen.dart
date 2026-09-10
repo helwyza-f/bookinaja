@@ -59,6 +59,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       const []; // meja aktif tenant (discovery, non-scan)
   List<FnbItem> _menu = const [];
   String _category = ''; // '' = semua kategori
+  String _query = ''; // pencarian nama/deskripsi menu
   final Map<String, int> _cart = {}; // fnbItemId → qty
   bool _submitting = false;
 
@@ -74,15 +75,19 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   }
 
   /// Menu setelah filter kategori aktif.
-  List<FnbItem> get _visibleMenu => _category.isEmpty
-      ? _menu
-      : _menu
-            .where(
-              (m) =>
-                  (m.categoryLabel.isEmpty ? 'Lainnya' : m.categoryLabel) ==
-                  _category,
-            )
-            .toList();
+  List<FnbItem> get _visibleMenu {
+    final q = _query.trim().toLowerCase();
+    return _menu.where((m) {
+      final cat = m.categoryLabel.isEmpty ? 'Lainnya' : m.categoryLabel;
+      if (_category.isNotEmpty && cat != _category) return false;
+      if (q.isNotEmpty &&
+          !m.name.toLowerCase().contains(q) &&
+          !m.description.toLowerCase().contains(q)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
 
   bool get _fromScan => widget.qrToken != null;
 
@@ -277,13 +282,41 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       ),
       body: Column(
         children: [
-          // Chip filter KATEGORI menu (Semua / Makanan / Minuman / …).
-          if (!_loading && _error == null && _categories.length > 1)
+          // Search + chip kategori (paritas kasir admin).
+          if (!_loading && _error == null && _menu.isNotEmpty) _searchBar(),
+          if (!_loading && _error == null && _categories.isNotEmpty)
             _categoryBar(),
           Expanded(child: _buildBody()),
         ],
       ),
       bottomNavigationBar: _buildBottomBar(),
+    );
+  }
+
+  Widget _searchBar() {
+    return Container(
+      color: BK.card,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: SizedBox(
+        height: 42,
+        child: TextField(
+          onChanged: (v) => setState(() => _query = v),
+          textInputAction: TextInputAction.search,
+          style: BKText.bodyN,
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Cari menu…',
+            hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+            prefixIcon: const Icon(Icons.search_rounded, color: BK.ink3, size: 20),
+            filled: true,
+            fillColor: BK.bg,
+            contentPadding: EdgeInsets.zero,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.makan)),
+          ),
+        ),
+      ),
     );
   }
 
@@ -352,6 +385,16 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         color: BK.makan,
         title: 'Menu belum tersedia',
         hint: 'Tenant ini belum menambahkan menu. Coba lagi nanti.',
+      );
+    }
+    // Tidak ada hasil untuk pencarian/kategori aktif.
+    if (_visibleMenu.isEmpty) {
+      return const StateView(
+        mascot: MascotPose.noResult,
+        icon: Icons.search_off_rounded,
+        color: BK.ink3,
+        title: 'Tidak ada hasil',
+        hint: 'Coba kata kunci atau kategori lain.',
       );
     }
     // Kelompokkan menu (terfilter) per kategori — header hanya saat "Semua"
