@@ -14,6 +14,7 @@ import '../../state/customer_shell_tab.dart';
 import 'customer_booking_detail_screen.dart';
 import 'customer_order_detail_screen.dart';
 import 'customer_payment_screen.dart';
+import 'tenant_profile_screen.dart';
 import '../../ui/mascot.dart';
 
 /// "Aktivitas" — tab Aktif & Riwayat: booking + self-order customer, live via
@@ -233,6 +234,29 @@ class _BookingCard extends StatelessWidget {
                   onPressed: () => _openPayment(context, b.id),
                   icon: const Icon(Icons.payments_outlined, size: 18),
                   label: Text('Lanjutkan pembayaran', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
+                ),
+              ),
+            ],
+            // Loop retensi: transaksi selesai → "Pesan lagi" 1-tap balik ke
+            // tenant (butuh slug dari list). Booking → katalog, order → menu.
+            if (b.isTerminal && b.tenantSlug.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.accent,
+                    side: const BorderSide(color: BK.accent),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => TenantProfileScreen(
+                            slug: b.tenantSlug,
+                            fallbackName: b.tenantName,
+                          ))),
+                  icon: const Icon(Icons.replay_rounded, size: 18),
+                  label: Text(b.isOrder ? 'Pesan lagi' : 'Booking lagi',
+                      style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 ),
               ),
             ],
