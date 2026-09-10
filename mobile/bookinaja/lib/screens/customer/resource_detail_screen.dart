@@ -542,7 +542,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   Widget _availabilityPanel(_ResourceDetailData detail) {
     final best = detail.bestBookablePackage!;
     // Slot-engine bersama dengan booking flow — satu sumber kebenaran.
-    final window = operatingWindow(widget.tenant.openTime, widget.tenant.closeTime);
+    final window = operatingWindow(widget.tenant.openTime, widget.tenant.closeTime, is24h: widget.tenant.is24h);
     final slots = buildDaySlots(
       openMin: window.open,
       closeMin: window.close,

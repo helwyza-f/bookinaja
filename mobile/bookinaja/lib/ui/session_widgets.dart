@@ -187,7 +187,7 @@ class _ExtendSheetState extends State<ExtendSheet> {
 /// null = urung.
 class RescheduleSheet extends StatefulWidget {
   final BookingDetail detail;
-  final Future<({List<BusySlot> busy, int intervalMin, String openTime, String closeTime})>
+  final Future<({List<BusySlot> busy, int intervalMin, String openTime, String closeTime, bool is24h})>
       Function(DateTime date) loadAvailability;
   const RescheduleSheet({super.key, required this.detail, required this.loadAvailability});
   @override
@@ -224,7 +224,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
     setState(() => _loading = true);
     try {
       final a = await widget.loadAvailability(_date);
-      final w = operatingWindow(a.openTime, a.closeTime);
+      final w = operatingWindow(a.openTime, a.closeTime, is24h: a.is24h);
       _busy = a.busy;
       _intervalMin = a.intervalMin;
       _openMin = w.open;

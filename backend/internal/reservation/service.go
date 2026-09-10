@@ -1511,18 +1511,39 @@ func effectiveSlotStep(intervalMin, durationMin int) int {
 // efektif (relatif jam buka). Ini jaring pengaman tingkat server agar interval
 // jadi aturan nyata, bukan sekadar filter UI — klien lama/bug/panggilan API
 // langsung tak bisa menembus. Dilewati untuk unit inter-hari & walk-in manual.
-func (s *Service) validateStartAlignment(ctx context.Context, tenantID uuid.UUID, intervalMin, unitMinutes int, localStart time.Time) error {
-	openTime := "09:00"
-	if s != nil && s.repo != nil {
-		if dbOpen, _, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
-			openTime = dbOpen
-		}
+// effectiveWindow = jendela operasional efektif dlm menit [openMin, closeMin).
+//   - is24h            → 00:00–24:00 (buka penuh).
+//   - close <= open    → lewat tengah malam: close dinaikkan +24j (mis. 18:00–
+//                        02:00 = 18:00–26:00), BUKAN di-clamp ke 24:00.
+// Harus konsisten dgn operatingWindow() di slot_engine.dart (mobile) & web.
+func effectiveWindow(openTime, closeTime string, is24h bool) (int, int) {
+	if is24h {
+		return 0, 24 * 60
 	}
 	openMin := clockMinutes(openTime, 9*60)
+	closeMin := clockMinutes(closeTime, 22*60)
+	if closeMin <= openMin {
+		closeMin += 24 * 60
+	}
+	return openMin, closeMin
+}
+
+func (s *Service) validateStartAlignment(ctx context.Context, tenantID uuid.UUID, intervalMin, unitMinutes int, localStart time.Time) error {
+	openTime, closeTime, is24h := "09:00", "22:00", false
+	if s != nil && s.repo != nil {
+		if dbOpen, dbClose, db24, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
+			openTime, closeTime, is24h = dbOpen, dbClose, db24
+		}
+	}
+	openMin, closeMin := effectiveWindow(openTime, closeTime, is24h)
 	step := effectiveSlotStep(intervalMin, unitMinutes)
 	startMin := localStart.Hour()*60 + localStart.Minute()
+	// Overnight: jam dini hari (< open) termasuk bagian setelah tengah malam.
+	if startMin < openMin {
+		startMin += 24 * 60
+	}
 	diff := startMin - openMin
-	if diff < 0 || diff%step != 0 {
+	if diff < 0 || startMin >= closeMin || diff%step != 0 {
 		return errors.New("WAKTU MULAI TIDAK SESUAI INTERVAL SLOT")
 	}
 	return nil
@@ -1579,24 +1600,29 @@ func (s *Service) validateBookingSchedule(ctx context.Context, tenantID uuid.UUI
 		return errors.New("WAKTU BOOKING SUDAH LEWAT")
 	}
 
-	openTime, closeTime := "09:00", "22:00"
-	if s != nil && s.repo != nil {
-		if dbOpen, dbClose, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
-			openTime = dbOpen
-			closeTime = dbClose
-		}
+	if !localEnd.After(localStart) {
+		return errors.New("JADWAL DI LUAR JAM OPERASIONAL")
 	}
 
-	openMinutes := clockMinutes(openTime, 9*60)
-	closeMinutes := clockMinutes(closeTime, 22*60)
-	if closeMinutes <= openMinutes {
-		closeMinutes = 24 * 60
+	openTime, closeTime, is24h := "09:00", "22:00", false
+	if s != nil && s.repo != nil {
+		if dbOpen, dbClose, db24, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
+			openTime, closeTime, is24h = dbOpen, dbClose, db24
+		}
 	}
+	// Buka 24 jam → tak ada batas jam (termasuk booking melintasi tengah malam).
+	if is24h {
+		return nil
+	}
+
+	openMinutes, closeMinutes := effectiveWindow(openTime, closeTime, false)
 	startMinutes := localStart.Hour()*60 + localStart.Minute()
-	endMinutes := localEnd.Hour()*60 + localEnd.Minute()
-	if localEnd.Year() != localStart.Year() || localEnd.YearDay() != localStart.YearDay() {
-		endMinutes = 24 * 60
+	// Overnight: start dini hari (< open) = bagian setelah tengah malam.
+	if startMinutes < openMinutes {
+		startMinutes += 24 * 60
 	}
+	// End relatif thd start → benar walau melintasi tengah malam.
+	endMinutes := startMinutes + int(localEnd.Sub(localStart).Minutes())
 
 	if isInterdayPriceUnit(priceUnit) {
 		if startMinutes < openMinutes || startMinutes >= closeMinutes {
@@ -1605,7 +1631,7 @@ func (s *Service) validateBookingSchedule(ctx context.Context, tenantID uuid.UUI
 		return nil
 	}
 
-	if startMinutes < openMinutes || endMinutes > closeMinutes || !localEnd.After(localStart) {
+	if startMinutes < openMinutes || endMinutes > closeMinutes {
 		return errors.New("JADWAL DI LUAR JAM OPERASIONAL")
 	}
 	return nil
@@ -1772,6 +1798,7 @@ type BookingAvailability struct {
 	IntervalMin int                 `json:"slot_interval_minutes"`
 	OpenTime    string              `json:"open_time"`
 	CloseTime   string              `json:"close_time"`
+	Is24h       bool                `json:"is_24h"`
 }
 
 func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingID, tenantID, customerID string, date time.Time) (*BookingAvailability, error) {
@@ -1791,10 +1818,10 @@ func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingI
 			filtered = append(filtered, b)
 		}
 	}
-	openTime, closeTime := "09:00", "22:00"
+	openTime, closeTime, is24h := "09:00", "22:00", false
 	if s.repo != nil {
-		if o, c, e := s.repo.GetTenantOperatingHours(ctx, detail.TenantID); e == nil {
-			openTime, closeTime = o, c
+		if o, c, h, e := s.repo.GetTenantOperatingHours(ctx, detail.TenantID); e == nil {
+			openTime, closeTime, is24h = o, c, h
 		}
 	}
 	return &BookingAvailability{
@@ -1802,6 +1829,7 @@ func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingI
 		IntervalMin: s.GetResourceSlotInterval(ctx, detail.ResourceID.String()),
 		OpenTime:    openTime,
 		CloseTime:   closeTime,
+		Is24h:       is24h,
 	}, nil
 }
 

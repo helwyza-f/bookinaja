@@ -152,7 +152,7 @@ class CustomerBookingRepository {
   /// GET /user/me/bookings/:id/availability — versi lengkap untuk picker
   /// reschedule: slot sibuk (tanpa booking ini sendiri), interval jam-mulai, &
   /// jam operasional tenant untuk batas grid.
-  Future<({List<BusySlot> busy, int intervalMin, String openTime, String closeTime})>
+  Future<({List<BusySlot> busy, int intervalMin, String openTime, String closeTime, bool is24h})>
       rescheduleAvailability(String id, DateTime date) async {
     final d = '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
@@ -172,6 +172,7 @@ class CustomerBookingRepository {
       intervalMin: (iv is num && iv >= 0) ? iv.toInt() : 0,
       openTime: '${map['open_time'] ?? '09:00'}',
       closeTime: '${map['close_time'] ?? '22:00'}',
+      is24h: map['is_24h'] == true,
     );
   }
 

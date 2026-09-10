@@ -205,19 +205,21 @@ func (r *Repository) GetTenantTimezone(ctx context.Context, tenantID uuid.UUID) 
 	return timezone, err
 }
 
-func (r *Repository) GetTenantOperatingHours(ctx context.Context, tenantID uuid.UUID) (string, string, error) {
+func (r *Repository) GetTenantOperatingHours(ctx context.Context, tenantID uuid.UUID) (string, string, bool, error) {
 	var row struct {
 		OpenTime  string `db:"open_time"`
 		CloseTime string `db:"close_time"`
+		Is24h     bool   `db:"is_24h"`
 	}
 	err := r.db.GetContext(ctx, &row, `
 		SELECT
 			COALESCE(NULLIF(BTRIM(open_time), ''), '09:00') AS open_time,
-			COALESCE(NULLIF(BTRIM(close_time), ''), '22:00') AS close_time
+			COALESCE(NULLIF(BTRIM(close_time), ''), '22:00') AS close_time,
+			COALESCE(is_24h, FALSE) AS is_24h
 		FROM tenants
 		WHERE id = $1
 		LIMIT 1`, tenantID)
-	return row.OpenTime, row.CloseTime, err
+	return row.OpenTime, row.CloseTime, row.Is24h, err
 }
 
 func (r *Repository) GetTenantIDByBookingID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {

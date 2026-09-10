@@ -9,6 +9,7 @@ import 'business_branding_screen.dart';
 import 'business_identity_screen.dart';
 import 'business_landing_screen.dart';
 import 'business_theme_screen.dart';
+import 'operating_hours_screen.dart';
 import 'landing_preview_screen.dart';
 import '../widgets/adaptive_page.dart';
 
@@ -71,9 +72,17 @@ class BusinessProfileHubScreen extends StatelessWidget {
             context,
             icon: Icons.badge_outlined,
             title: 'Identitas & kontak',
-            sub: 'Nama, slogan, kategori, lokasi, jam, kontak',
+            sub: 'Nama, slogan, kategori, lokasi, kontak',
             onTap: () => Navigator.of(context).push(
                 adaptiveRoute(const BusinessIdentityScreen())),
+          ),
+          _tile(
+            context,
+            icon: Icons.schedule_outlined,
+            title: 'Jam operasional',
+            sub: 'Jam buka/tutup atau buka 24 jam',
+            onTap: () => Navigator.of(context).push(
+                adaptiveRoute(const OperatingHoursScreen())),
           ),
           _tile(
             context,

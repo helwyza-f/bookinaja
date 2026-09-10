@@ -522,6 +522,7 @@ type TenantIdentity struct {
 	TiktokURL        string    `db:"tiktok_url" json:"tiktok_url"`
 	OpenTime         string    `db:"open_time" json:"open_time"`
 	CloseTime        string    `db:"close_time" json:"close_time"`
+	Is24h            bool      `db:"is_24h" json:"is_24h"`
 	Timezone         string    `db:"timezone" json:"timezone"`
 }
 
@@ -639,6 +640,7 @@ type Tenant struct {
 	// --- OPERATIONAL ---
 	OpenTime  string `db:"open_time" json:"open_time"`
 	CloseTime string `db:"close_time" json:"close_time"`
+	Is24h     bool   `db:"is_24h" json:"is_24h"`
 	Timezone  string `db:"timezone" json:"timezone"`
 
 	// --- RECEIPT & PRINTER SETTINGS ---
@@ -753,6 +755,7 @@ type PublicTenantProfile struct {
 	BookingFormConfig  JSONB          `db:"booking_form_config" json:"booking_form_config"`
 	OpenTime           string         `db:"open_time" json:"open_time"`
 	CloseTime          string         `db:"close_time" json:"close_time"`
+	Is24h              bool           `db:"is_24h" json:"is_24h"`
 	Timezone           string         `db:"timezone" json:"timezone"`
 }
 
@@ -1091,6 +1094,7 @@ type TenantDirectoryItem struct {
 	BannerURL               string         `db:"banner_url" json:"banner_url"`
 	OpenTime                string         `db:"open_time" json:"open_time"`
 	CloseTime               string         `db:"close_time" json:"close_time"`
+	Is24h                   bool           `db:"is_24h" json:"is_24h"`
 	ResourceCount           int            `db:"resource_count" json:"resource_count"`
 	// Segmen Discover (feed gabungan): app_mode + flag jenis penawaran agar
 	// kartu bisa ditandai (Booking / Makan / keduanya) & dirutекан ke mode benar.

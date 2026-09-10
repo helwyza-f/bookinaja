@@ -378,6 +378,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.booking_form_config, '{}'::jsonb) AS booking_form_config,
 			COALESCE(t.open_time, '09:00') AS open_time,
 			COALESCE(t.close_time, '22:00') AS close_time,
+			COALESCE(t.is_24h, FALSE) AS is_24h,
 			COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta') AS timezone
 		FROM tenants t
 		LEFT JOIN LATERAL (
@@ -695,6 +696,7 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			COALESCE(tenants.banner_url, '') AS banner_url,
 			COALESCE(tenants.open_time, '09:00') AS open_time,
 			COALESCE(tenants.close_time, '22:00') AS close_time,
+			COALESCE(tenants.is_24h, FALSE) AS is_24h,
 			COALESCE(tenants.discovery_headline, '') AS discovery_headline,
 			COALESCE(tenants.discovery_subheadline, '') AS discovery_subheadline,
 			COALESCE(tenants.discovery_tags, ARRAY[]::text[]) AS discovery_tags,
@@ -825,6 +827,7 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			COALESCE(tenants.banner_url, '') AS banner_url,
 			COALESCE(tenants.open_time, '09:00') AS open_time,
 			COALESCE(tenants.close_time, '22:00') AS close_time,
+			COALESCE(tenants.is_24h, FALSE) AS is_24h,
 			'' AS discovery_headline,
 			'' AS discovery_subheadline,
 			ARRAY[]::text[] AS discovery_tags,
@@ -1096,7 +1099,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
         UPDATE tenants SET 
             name=:name, slogan=:slogan, tagline=:tagline, about_us=:about_us, 
             features=:features, address=:address, open_time=:open_time, 
-            close_time=:close_time, timezone=:timezone, logo_url=:logo_url, banner_url=:banner_url, 
+            close_time=:close_time, is_24h=:is_24h, timezone=:timezone, logo_url=:logo_url, banner_url=:banner_url,
             gallery=:gallery, business_category=:business_category, primary_color=:primary_color, 
             landing_page_config=:landing_page_config, landing_theme_config=:landing_theme_config, booking_form_config=:booking_form_config,
             whatsapp_number=:whatsapp_number, instagram_url=:instagram_url,
@@ -1812,7 +1815,7 @@ func (r *Repository) GetTenantIdentity(ctx context.Context, tenantID uuid.UUID) 
 			id, name, slug, business_category, business_type,
 			tagline, slogan, about_us, logo_url, banner_url,
 			whatsapp_number, address, instagram_url, tiktok_url,
-			open_time, close_time, timezone
+			open_time, close_time, is_24h, timezone
 		FROM tenants
 		WHERE id = $1
 		LIMIT 1

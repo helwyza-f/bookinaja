@@ -24,12 +24,18 @@ class DaySlot {
 ({int open, int close}) operatingWindow(
   String openTime,
   String closeTime, {
+  bool is24h = false,
   int openFallback = 8 * 60,
   int closeFallback = 22 * 60,
 }) {
+  // Buka 24 jam → jendela penuh 00:00–24:00.
+  if (is24h) return (open: 0, close: 24 * 60);
   final open = parseHm(openTime, openFallback);
   var close = parseHm(closeTime, closeFallback);
-  if (close <= open) close = 24 * 60;
+  // Lewat tengah malam (close <= open, mis. 18:00–02:00): naikkan close +24j
+  // menjadi 18:00–26:00 — BUKAN di-clamp ke 24:00. Harus konsisten dgn
+  // effectiveWindow() di backend (service.go) & web.
+  if (close <= open) close += 24 * 60;
   return (open: open, close: close);
 }
 
@@ -135,5 +141,9 @@ int hmToMin(String hm) {
   return int.parse(parts[0]) * 60 + int.parse(parts[1]);
 }
 
-String _fmt(int min) =>
-    '${(min ~/ 60).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}';
+String _fmt(int min) {
+  // Bungkus ke 0..24j agar slot lewat tengah malam tampil 00:00–02:00,
+  // bukan 24:00–26:00.
+  final m = min % (24 * 60);
+  return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+}

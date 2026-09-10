@@ -15,7 +15,7 @@ class CustomerBookingController extends ChangeNotifier {
     required this.resource,
     DateTime? initialDate,
   }) {
-    final window = operatingWindow(tenant.openTime, tenant.closeTime);
+    final window = operatingWindow(tenant.openTime, tenant.closeTime, is24h: tenant.is24h);
     _openMin = window.open;
     _closeMin = window.close;
     if (initialDate != null) date = _dateOnly(initialDate);

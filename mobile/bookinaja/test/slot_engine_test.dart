@@ -10,9 +10,15 @@ void main() {
       expect(w.close, 22 * 60);
     });
 
-    test('raises close to 24:00 when close <= open (overnight/24h)', () {
-      final w = operatingWindow('10:00', '02:00');
-      expect(w.open, 10 * 60);
+    test('overnight (close <= open) raises close by +24h', () {
+      final w = operatingWindow('18:00', '02:00');
+      expect(w.open, 18 * 60);
+      expect(w.close, 26 * 60); // 02:00 keesokan hari
+    });
+
+    test('is24h forces full 00:00-24:00 window', () {
+      final w = operatingWindow('10:00', '02:00', is24h: true);
+      expect(w.open, 0);
       expect(w.close, 24 * 60);
     });
 

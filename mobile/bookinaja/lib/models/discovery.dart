@@ -110,6 +110,7 @@ class TenantProfile {
   final String whatsappNumber;
   final String openTime;
   final String closeTime;
+  final bool is24h;
   final List<String> gallery;
   final List<TenantResource> resources;
   // Mode bisnis (dari /landing top-level) → CTA profil universal.
@@ -139,6 +140,7 @@ class TenantProfile {
     this.whatsappNumber = '',
     this.openTime = '',
     this.closeTime = '',
+    this.is24h = false,
     this.gallery = const [],
     this.resources = const [],
     this.appMode = 'booking_pos',
@@ -183,6 +185,7 @@ class TenantProfile {
       whatsappNumber: '${p['whatsapp_number'] ?? ''}',
       openTime: '${p['open_time'] ?? ''}',
       closeTime: '${p['close_time'] ?? ''}',
+      is24h: p['is_24h'] == true,
       gallery: TenantDirectoryItem._strList(p['gallery']),
       resources: resources,
       // app_mode & fnb_published dipaparkan di top-level respons /landing.

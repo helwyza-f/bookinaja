@@ -95,9 +95,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   final _instagram = TextEditingController();
   final _tiktok = TextEditingController();
   String _category = '';
-  String _openTime = '';
-  String _closeTime = '';
-  String _timezone = '';
   // Koordinat lokasi (map picker). Null = belum ditandai di peta.
   double? _lat;
   double? _lng;
@@ -178,9 +175,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           _customCategory = true;
           _customCat.text = _category;
         }
-        _openTime = s('open_time');
-        _closeTime = s('close_time');
-        _timezone = s('timezone');
         _lat = (p['latitude'] as num?)?.toDouble();
         _lng = (p['longitude'] as num?)?.toDouble();
         _features
@@ -309,8 +303,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     profile['longitude'] = _lng;
     profile['instagram_url'] = _instagram.text.trim();
     profile['tiktok_url'] = _tiktok.text.trim();
-    profile['open_time'] = _openTime;
-    profile['close_time'] = _closeTime;
     profile['features'] = List<String>.from(_features);
     try {
       final repo = context.read<SettingsRepository>();
@@ -344,36 +336,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       setState(() => _saving = false);
       BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
     }
-  }
-
-  Future<void> _pickTime(bool open) async {
-    final current = _parseHm(open ? _openTime : _closeTime);
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: current ?? const TimeOfDay(hour: 8, minute: 0),
-      builder: (ctx, child) => MediaQuery(
-        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
-    if (picked == null) return;
-    final hm = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-    setState(() {
-      if (open) {
-        _openTime = hm;
-      } else {
-        _closeTime = hm;
-      }
-      _dirty = true;
-    });
-  }
-
-  TimeOfDay? _parseHm(String v) {
-    final parts = v.split(':');
-    if (parts.length < 2) return null;
-    final h = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    return (h == null || m == null) ? null : TimeOfDay(hour: h, minute: m);
   }
 
   @override
@@ -508,21 +470,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         location: 'Ikon sosial di bagian bawah',
                         badge: _Badge.opsional,
                         field: 'tiktok'),
-                    const SizedBox(height: 8),
-                    _group('JAM OPERASIONAL', field: 'hours'),
-                    Row(children: [
-                      Expanded(child: _timeField('Buka', _openTime, () => _pickTime(true))),
-                      const SizedBox(width: 10),
-                      Expanded(child: _timeField('Tutup', _closeTime, () => _pickTime(false))),
-                    ]),
-                    if (_timezone.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Row(children: [
-                        const Icon(Icons.public, size: 15, color: BK.ink3),
-                        const SizedBox(width: 6),
-                        Text('Zona waktu: $_timezone', style: BKText.captionN),
-                      ]),
-                    ],
                     // Section bawah landing (Keunggulan + lainnya). Hero desc,
                     // fitur & CTA sudah dipindah ke bagian hero di atas.
                     if (_pb != null) ...[
@@ -1086,8 +1033,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       _category = '';
       _customCategory = false;
       _customCat.clear();
-      _openTime = '';
-      _closeTime = '';
       for (final c in _sec.values) {
         c.clear();
       }
@@ -1180,29 +1125,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
   }
 
-  Widget _timeField(String label, String value, VoidCallback onTap) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 6),
-      InkWell(
-        borderRadius: BorderRadius.circular(BK.rSm),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
-          child: Row(children: [
-            const Icon(Icons.schedule, size: 16, color: BK.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(value.isEmpty ? '—' : value,
-                  style: BKText.bodyStrong.copyWith(color: value.isEmpty ? BK.ink3 : BK.ink)),
-            ),
-            const Icon(Icons.expand_more_rounded, size: 18, color: BK.ink3),
-          ]),
-        ),
-      ),
-    ]);
-  }
 }
 
 /// Baris penjelas ikon di dialog legend/tur.

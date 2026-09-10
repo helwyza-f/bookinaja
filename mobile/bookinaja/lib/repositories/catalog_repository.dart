@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../config.dart';
 import '../models/catalog.dart';
+import '../utils/slot_engine.dart';
 
 /// Katalog resource + ketersediaan slot, untuk flow buat booking.
 class CatalogRepository {
@@ -91,24 +92,16 @@ class CatalogRepository {
       final res = await _api.get('/public/profile${slug.isEmpty ? '' : '?slug=$slug'}');
       if (res is! Map) return fallback;
       final tenantId = '${res['id'] ?? res['tenant_id'] ?? ''}';
-      final open = _hhmmToMin('${res['open_time'] ?? ''}');
-      var close = _hhmmToMin('${res['close_time'] ?? ''}');
-      if (open == null || close == null) return (openMin: fallback.openMin, closeMin: fallback.closeMin, tenantId: tenantId);
-      if (close == 0) close = 24 * 60; // "00:00" = tengah malam
-      if (close <= open) close = 24 * 60; // lintas hari → batasi ke tengah malam
-      return (openMin: open, closeMin: close, tenantId: tenantId);
+      // Satu sumber logika window (24 jam & lewat tengah malam) via slot_engine.
+      final w = operatingWindow(
+        '${res['open_time'] ?? ''}',
+        '${res['close_time'] ?? ''}',
+        is24h: res['is_24h'] == true,
+      );
+      return (openMin: w.open, closeMin: w.close, tenantId: tenantId);
     } catch (_) {
       return fallback;
     }
-  }
-
-  int? _hhmmToMin(String s) {
-    final parts = s.split(':');
-    if (parts.length < 2) return null;
-    final h = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    if (h == null || m == null) return null;
-    return h * 60 + m;
   }
 
   List _asList(dynamic v) {
