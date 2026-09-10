@@ -20,6 +20,7 @@ import {
   UsersRound,
   Banknote,
   Utensils,
+  Wallet,
   Wand2,
   UserCog,
   Gift,
@@ -29,6 +30,7 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react";
+import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
 
 export type AdminNavItem = {
   label: string;
@@ -36,6 +38,8 @@ export type AdminNavItem = {
   icon: LucideIcon;
   hint?: string;
   group?: "core" | "growth" | "ops" | "system";
+  // Batasi item ke app_mode tertentu. Kosong/undefined = tampil di semua mode.
+  modes?: AppMode[];
 };
 
 export type WorkspaceUtilityNavItem = {
@@ -154,12 +158,20 @@ export const settingsNavItems: AdminNavItem[] = [
     icon: Utensils,
     hint: "Nyatu / terpisah / off",
     group: "ops",
+    modes: ["pos_only", "booking_pos"],
   },
   {
     label: "Smart Point",
     href: "/admin/settings/smart-point",
     icon: Radio,
     hint: "Alat & pairing",
+    group: "system",
+  },
+  {
+    label: "Kebijakan Pembayaran",
+    href: "/admin/settings/payment-policy",
+    icon: Wallet,
+    hint: "Kapan & berapa bayar",
     group: "system",
   },
   {
@@ -182,6 +194,7 @@ export const settingsNavItems: AdminNavItem[] = [
     icon: CalendarX2,
     hint: "Kebijakan cancel booking",
     group: "ops",
+    modes: ["booking_only", "booking_pos"],
   },
   {
     label: "Promo",

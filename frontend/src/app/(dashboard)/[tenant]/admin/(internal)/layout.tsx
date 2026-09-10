@@ -61,6 +61,7 @@ export default function DashboardInternalLayout({
     tenantSlug,
     growthVisible,
     fnbMode,
+    appMode,
     currentWorkspace,
     workspaces,
     trialInfo,
@@ -110,13 +111,14 @@ export default function DashboardInternalLayout({
       tenantCategory,
       growthVisible,
       fnbMode,
+      appMode,
       planFeatures: user?.plan_features || [],
       planFeatureMatrix: user?.plan_feature_matrix || {},
       currentWorkspace,
       workspaces,
       trialInfo,
     }),
-    [currentWorkspace, fnbMode, growthVisible, tenantCategory, tenantName, tenantSlug, trialInfo, user, workspaces],
+    [appMode, currentWorkspace, fnbMode, growthVisible, tenantCategory, tenantName, tenantSlug, trialInfo, user, workspaces],
   );
 
   if (status === "loading") {

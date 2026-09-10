@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { AdminSessionUser } from "@/lib/admin-access";
+import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
 
 export type WorkspaceSummary = {
   id?: string;
@@ -39,6 +40,7 @@ type AdminSessionContextValue = {
   tenantCategory?: string;
   growthVisible: boolean;
   fnbMode?: "integrated" | "standalone" | "off";
+  appMode: AppMode;
   planFeatures: string[];
   planFeatureMatrix: Record<string, string[]>;
   currentWorkspace?: WorkspaceSummary | null;

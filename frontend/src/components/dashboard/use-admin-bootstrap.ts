@@ -49,8 +49,21 @@ type AdminBootstrapResponse = {
     plan_features?: string[];
     plan_feature_matrix?: Record<string, string[]>;
     fnb_mode?: "integrated" | "standalone" | "off";
+    app_mode?: string;
   };
 };
+
+// Mode aplikasi kanonik (selaras backend tenant.AppMode*). Menentukan konteks
+// mana yang aktif untuk gating nav & section settings yang mode-aware.
+export type AppMode = "booking_pos" | "booking_only" | "pos_only";
+
+function normalizeAppMode(value?: string): AppMode {
+  const raw = String(value || "").trim();
+  if (raw === "booking_only" || raw === "pos_only" || raw === "booking_pos") {
+    return raw;
+  }
+  return "booking_pos";
+}
 
 type AdminBootstrapState = {
   status: "loading" | "ready" | "error";
@@ -61,6 +74,7 @@ type AdminBootstrapState = {
   tenantSlug: string;
   growthVisible: boolean;
   fnbMode: "integrated" | "standalone" | "off";
+  appMode: AppMode;
   currentWorkspace: WorkspaceSummary | null;
   workspaces: WorkspaceSummary[];
   trialInfo: TrialInfo | null;
@@ -75,6 +89,7 @@ const initialState: AdminBootstrapState = {
   tenantSlug: "",
   growthVisible: false,
   fnbMode: "integrated",
+  appMode: "booking_pos",
   currentWorkspace: null,
   workspaces: [],
   trialInfo: null,
@@ -134,6 +149,7 @@ export function useAdminBootstrap() {
           bootstrap.features?.fnb_mode === "off"
             ? bootstrap.features.fnb_mode
             : "integrated",
+        appMode: normalizeAppMode(bootstrap.features?.app_mode),
         currentWorkspace: {
           id: bootstrap.tenant?.id || "",
           name: bootstrap.tenant?.name || tenantParam || "HUB",

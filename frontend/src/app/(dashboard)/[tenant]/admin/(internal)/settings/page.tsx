@@ -21,9 +21,10 @@ type SettingsBucket = {
 };
 
 export default function SettingsIndexPage() {
-  const { user } = useAdminSession();
+  const { user, appMode } = useAdminSession();
 
   const visibleItems = settingsNavItems
+    .filter((item) => !item.modes || item.modes.includes(appMode))
     .map((item) => {
       const gate = getAdminRouteGate(item.href, user);
       if (!gate.visible) return null;
