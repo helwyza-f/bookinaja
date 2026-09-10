@@ -62,12 +62,30 @@ func (r *Repository) TokensForOwner(ctx context.Context, ownerType, ownerID stri
 // "pesanan masuk"). [excludeOwnerID] menyaring pelaku aksi sendiri.
 func (r *Repository) TokensForTenant(ctx context.Context, tenantID, excludeOwnerID string) ([]DeviceToken, error) {
 	var out []DeviceToken
+	// Exclude pelaku LINTAS-IDENTITAS: account & user yang sama (owner.demo, dst)
+	// tersambung lewat email — bukan FK. Token bisa terdaftar atas accountID
+	// sementara aksi datang sebagai userID (account-first split), jadi exclude
+	// by satu id saja bocor. Resolusi: dari $2 (accountID ATAU userID) ambil
+	// email-nya, lalu buang semua token milik account/user ber-email sama.
 	err := r.db.SelectContext(ctx, &out, `
-		SELECT id, owner_type, owner_id, tenant_id, fcm_token, platform, app_version, last_seen_at, created_at, updated_at
-		FROM device_tokens
-		WHERE tenant_id = $1
-		  AND owner_type IN ('account','user')
-		  AND ($2 = '' OR owner_id::text <> $2)
+		WITH actor AS (
+			SELECT email FROM accounts WHERE id::text = $2
+			UNION
+			SELECT email FROM users    WHERE id::text = $2
+		)
+		SELECT dt.id, dt.owner_type, dt.owner_id, dt.tenant_id, dt.fcm_token,
+		       dt.platform, dt.app_version, dt.last_seen_at, dt.created_at, dt.updated_at
+		FROM device_tokens dt
+		WHERE dt.tenant_id = $1
+		  AND dt.owner_type IN ('account','user')
+		  AND (
+		    $2 = ''
+		    OR NOT (
+		      dt.owner_id::text = $2
+		      OR EXISTS (SELECT 1 FROM accounts a WHERE a.id = dt.owner_id AND a.email IN (SELECT email FROM actor))
+		      OR EXISTS (SELECT 1 FROM users    u WHERE u.id = dt.owner_id AND u.email IN (SELECT email FROM actor))
+		    )
+		  )
 	`, tenantID, excludeOwnerID)
 	return out, err
 }
