@@ -417,11 +417,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Sapaan + kartu "Lanjutkan" (aktivitas berjalan / perlu tindakan). Kosong
-  /// bila belum ada nama & tak ada aktivitas → tak makan ruang.
+  /// Kartu "Lanjutkan" (aktivitas berjalan / perlu tindakan). Tanpa sapaan
+  /// nama. Kosong bila tak ada aktivitas → tak makan ruang.
   Widget _personalStrip(BuildContext context) {
-    final name = context.watch<AuthController>().customer?.name.trim() ?? '';
-    final first = name.isEmpty ? '' : name.split(' ').first;
     final items = context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[];
     CustomerBookingItem? cont;
     for (final e in items) {
@@ -431,17 +429,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       }
     }
     cont ??= items.isNotEmpty ? items.first : null;
-    if (first.isEmpty && cont == null) return const SizedBox.shrink();
+    if (cont == null) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, cont == null ? 4 : 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (first.isNotEmpty)
-          Text('Halo, $first 👋', style: BKText.bodyN.copyWith(color: BK.ink2)),
-        if (cont != null) ...[
-          const SizedBox(height: 8),
-          _continueCard(context, cont),
-        ],
-      ]),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: _continueCard(context, cont),
     );
   }
 
