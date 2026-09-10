@@ -388,6 +388,21 @@ export default function NewManualBookingPage() {
     return Math.floor(availableMin / (selectedItem.unit_duration || 60)) || 1;
   }, [selectedTime, busySlots, selectedItem, isInterday, operatingWindow]);
 
+  // Apa yang membatasi maxAvailableSessions: 'busy' (slot terisi berikutnya) atau
+  // 'close' (jam tutup). Untuk hint di bawah badge "Slot Maks" — selaras mobile.
+  const durationCapReason = useMemo<"busy" | "close" | "none">(() => {
+    if (!selectedTime || !selectedItem || isInterday) return "none";
+    const [h, m] = selectedTime.split(":").map(Number);
+    const startMin = h * 60 + m;
+    const closeRoom = operatingWindow.closeMinutes - startMin;
+    const nextBusy = busySlots
+      .filter((s) => s.start_min > startMin)
+      .sort((a, b) => a.start_min - b.start_min)[0];
+    const busyRoom = nextBusy ? nextBusy.start_min - startMin : null;
+    if (busyRoom !== null && busyRoom <= closeRoom) return "busy";
+    return "close";
+  }, [selectedTime, selectedItem, isInterday, busySlots, operatingWindow]);
+
   useEffect(() => {
     if (durationValue > maxAvailableSessions) setDurationValue(1);
   }, [durationValue, maxAvailableSessions]);
@@ -848,6 +863,16 @@ export default function NewManualBookingPage() {
                   >
                     Slot Maks: {maxAvailableSessions}
                   </Badge>
+                  {selectedTime &&
+                    (durationCapReason === "busy" ||
+                      (durationCapReason === "close" &&
+                        maxAvailableSessions <= 3)) && (
+                      <p className="mt-2 max-w-[12rem] text-center text-[10px] leading-snug text-slate-400 dark:text-slate-500">
+                        {durationCapReason === "busy"
+                          ? "Dibatasi jadwal yang sudah terisi setelahnya."
+                          : "Sampai jam tutup."}
+                      </p>
+                    )}
                 </div>
               </div>
             </Card>

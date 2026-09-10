@@ -459,6 +459,29 @@ export default function ResourceBookingDetail() {
     return max > 0 ? max : 1;
   }, [selectedTime, busySlots, selectedItem, profile, isInterday, packageTimeWindow]);
 
+  // Apa yang membatasi maxAvailableSessions: 'busy' (slot terisi berikutnya) atau
+  // 'close' (jam tutup / akhir rentang paket). Untuk hint di bawah pilihan durasi
+  // — selaras admin & mobile.
+  const durationCapReason = useMemo<"busy" | "close" | "none">(() => {
+    if (!selectedTime || !selectedItem || !profile || isInterday) return "none";
+    const [h, m] = selectedTime.split(":").map(Number);
+    const startMin = h * 60 + m;
+    const operatingWindow = getOperatingWindow(
+      profile.open_time || "08:00",
+      profile.close_time || "22:00",
+    );
+    const closeCap = packageTimeWindow
+      ? Math.min(operatingWindow.closeMinutes, packageTimeWindow.to)
+      : operatingWindow.closeMinutes;
+    const closeRoom = closeCap - startMin;
+    const nextBusy = busySlots
+      .filter((s) => s.start_min > startMin)
+      .sort((a, b) => a.start_min - b.start_min)[0];
+    const busyRoom = nextBusy ? nextBusy.start_min - startMin : null;
+    if (busyRoom !== null && busyRoom <= closeRoom) return "busy";
+    return "close";
+  }, [selectedTime, selectedItem, profile, isInterday, busySlots, packageTimeWindow]);
+
   useEffect(() => {
     if (durationValue > maxAvailableSessions) setDurationValue(1);
   }, [durationValue, maxAvailableSessions]);
@@ -1043,6 +1066,16 @@ export default function ResourceBookingDetail() {
                     </button>
                   ))}
                 </div>
+                {selectedTime &&
+                  (durationCapReason === "busy" ||
+                    (durationCapReason === "close" &&
+                      maxAvailableSessions <= 3)) && (
+                    <p className="px-1 text-[11px] leading-snug text-slate-400 dark:text-slate-500">
+                      {durationCapReason === "busy"
+                        ? "Maks dibatasi jadwal yang sudah terisi setelahnya."
+                        : "Maks sampai jam tutup."}
+                    </p>
+                  )}
 
                 {/* DETAILED TIMELINE BOX */}
                 <div className={cn(themeVisuals.innerPanelClass, "relative space-y-4 overflow-hidden rounded-2xl border border-slate-100 p-4 shadow-sm dark:border-white/5")}>
