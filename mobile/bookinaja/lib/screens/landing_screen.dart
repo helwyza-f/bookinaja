@@ -6,53 +6,106 @@ import 'login_screen.dart';
 import 'customer/customer_auth_screen.dart';
 import 'customer/discover_screen.dart';
 
-/// Pintu masuk aplikasi sebelum login. Default ke jalur pelanggan (volume jauh
-/// lebih besar): Google paling menonjol (login = daftar sekaligus), lalu
-/// WhatsApp/Email. Jalur bisnis/tenant sebagai link di bawah.
+/// Pintu masuk sebelum login. Prinsip: cold-open langsung ke NILAI (browse),
+/// bukan tembok pilihan. Satu aksi utama "Jelajah"; auth dikumpulkan di satu
+/// tombol → bottom sheet (bukan banyak tombol setara); jalur bisnis kecil di
+/// bawah. Mayoritas customer nyatanya masuk lewat QR/link tenant (deep-link),
+/// jadi layar ini cukup tenang & tak memaksa daftar.
 class LandingScreen extends StatelessWidget {
   const LandingScreen({super.key});
+
+  void _openBrowse(BuildContext context) => Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DiscoverScreen(isGuest: true)));
+
+  /// Semua opsi masuk/daftar dikumpulkan di satu sheet — Landing tetap tenang.
+  void _openAuthSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BK.bg,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('Masuk atau daftar', style: BKText.title),
+              const SizedBox(height: 4),
+              Text('Simpan pesanan, riwayat, & tempat favoritmu.',
+                  style: BKText.captionN.copyWith(color: BK.ink2)),
+              const SizedBox(height: 18),
+              const CustomerGoogleButton(),
+              if (AppConfig.googleEnabled) ...[
+                const SizedBox(height: 12),
+                const BkAuthDivider(),
+                const SizedBox(height: 12),
+              ],
+              BkAuthButton(
+                label: 'Masuk / Daftar pakai WhatsApp',
+                filled: !AppConfig.googleEnabled,
+                onPressed: () {
+                  Navigator.of(sheetCtx).pop();
+                  Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const CustomerAuthScreen()));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return BkAuthScaffold(
-      title: 'Booking tempat & layanan\nfavoritmu, sekali ketuk',
-      subtitle: 'Temukan tenant, pesan slot, bayar — semua dari sini.',
+      title: 'Pesan tempat & makanan,\ntanpa antre',
+      subtitle: 'Lihat tempat, pesan slot atau menu, bayar — semua dari sini.',
       mascotSize: 112,
       fields: [
-        // Google paling atas: tercepat, dan otomatis daftar bila akun baru.
-        const CustomerGoogleButton(),
-        if (AppConfig.googleEnabled) ...[
-          const SizedBox(height: 14),
-          const BkAuthDivider(),
-          const SizedBox(height: 14),
-        ],
-        BkAuthButton(
-          label: 'Masuk / Daftar pakai WhatsApp',
-          filled: !AppConfig.googleEnabled,
-          onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CustomerAuthScreen())),
+        // Aksi utama tunggal: langsung ke nilai (browse) tanpa daftar.
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: BK.accent,
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+          ),
+          onPressed: () => _openBrowse(context),
+          icon: const Icon(Icons.explore_outlined, size: 20),
+          label: Text('Jelajah tempat sekarang', style: BKText.title.copyWith(color: Colors.white)),
         ),
       ],
       footer: Column(
         children: [
-          // Browse pra-login: lihat tenant & susun booking/order tanpa daftar;
-          // auth muncul saat commit (Book / kirim). Mengurangi kesan "app mati".
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: BK.accent),
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DiscoverScreen(isGuest: true))),
-            icon: const Icon(Icons.explore_outlined, size: 18),
-            label: const Text('Lihat-lihat dulu tanpa daftar',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+          // Auth = satu aksi sekunder (buka sheet), bukan deretan tombol.
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BK.ink2),
+            onPressed: () => _openAuthSheet(context),
+            child: const Text.rich(TextSpan(children: [
+              TextSpan(text: 'Sudah punya akun? '),
+              TextSpan(text: 'Masuk / Daftar', style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+            ])),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           const Divider(color: BK.line, height: 1),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: BK.ink3),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
-            icon: const Icon(Icons.store_mall_directory_outlined, size: 18),
-            label: const Text('Punya bisnis? Masuk sebagai tenant', style: BKText.bodyMd),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LoginScreen())),
+            icon: const Icon(Icons.store_mall_directory_outlined, size: 16),
+            label: const Text('Punya bisnis? Masuk sebagai tenant', style: BKText.bodySm),
           ),
         ],
       ),
