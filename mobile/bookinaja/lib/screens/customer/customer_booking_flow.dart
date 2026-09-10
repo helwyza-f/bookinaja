@@ -46,9 +46,15 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   final _scheduleKey = GlobalKey();
   final _durationKey = GlobalKey();
   bool _scrolledSchedule = false;
+  bool _initDone = false; // build pertama → jangan auto-scroll walau paket pre-selected
 
   // Dipanggil tiap build (post-frame): scroll ke section yang baru muncul.
   void _autoScroll(CustomerBookingController c) {
+    if (!_initDone) {
+      _initDone = true;
+      if (c.pkg != null) _scrolledSchedule = true;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (c.pkg != null && !_scrolledSchedule) {
@@ -207,7 +213,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 _label('JADWAL'),
                 _dateRow(c),
                 Padding(
-                  padding: const EdgeInsets.only(top: 8, left: 2),
+                  padding: const EdgeInsets.only(top: 8, left: 2, bottom: 14),
                   child: Text(
                     _fullDate(c.date),
                     style: BKText.bodySm,
