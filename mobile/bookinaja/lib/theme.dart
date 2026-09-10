@@ -34,10 +34,12 @@ class BK {
   // onboarding tertunda). Beda dari `crit` (gagal) & `pend` (menunggu).
   static const friction = Color(0xFFEA6D24);
 
-  // Hero omzet (dashboard) — tinta gelap, bukan biru aksen, agar angka omzet
-  // paling menonjol & terasa premium. Aksen biru tetap dipakai di aksi cepat.
-  static const heroTop = Color(0xFF1B2338);
-  static const List<Color> heroGradient = [heroTop, ink];
+  // Hero omzet (dashboard) & detail_kit — biru brand DALAM (premium), bukan hitam:
+  // ujung atas accentDeep (#1C47C9) → bawah navy pekat (#12224A). Teks putih tetap
+  // kontras, angka omzet menonjol, dan surface jelas terbaca sbg brand biru.
+  static const heroTop = Color(0xFF1C47C9);
+  static const heroBottom = Color(0xFF12224A);
+  static const List<Color> heroGradient = [heroTop, heroBottom];
   static const shadowHero = Color(0x520D1526); // bayangan tinta ~32%
 
   // Overlay di atas foto/warna.
@@ -95,7 +97,15 @@ class BK {
   ];
 
   static ThemeData theme() {
-    final base = ThemeData(useMaterial3: true, brightness: Brightness.light);
+    // Inter (di-bundle di assets/fonts, deklarasi di pubspec) sebagai font
+    // tunggal app. Dipasang app-wide (ThemeData.fontFamily) supaya SEMUA teks —
+    // termasuk gaya BKText yang const tanpa fontFamily — mewarisi Inter.
+    const fam = 'Inter';
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      fontFamily: fam,
+    );
     return base.copyWith(
       scaffoldBackgroundColor: bg,
       colorScheme: base.colorScheme.copyWith(
@@ -108,7 +118,7 @@ class BK {
       textTheme: base.textTheme.apply(
         bodyColor: ink,
         displayColor: ink,
-        fontFamily: 'Roboto',
+        fontFamily: fam,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,

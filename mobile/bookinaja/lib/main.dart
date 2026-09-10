@@ -46,6 +46,7 @@ import 'state/customers_controller.dart';
 import 'state/pos_feed_controller.dart';
 import 'state/discovery_controller.dart';
 import 'state/my_bookings_controller.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'theme.dart';
 import 'screens/splash_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -55,7 +56,13 @@ import 'ui/app_shell.dart';
 import 'ui/push_service.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  // Tahan native splash tetap di layar sampai app siap (booting selesai) — jadi
+  // TAK ada splash-ganda / kedip: native langsung menyerahkan ke frame app.
+  // Dilepas di [_AuthGate] saat booting selesai; ada safety-timeout di bawah
+  // supaya tak pernah nyangkut bila bootstrap gagal/lama.
+  FlutterNativeSplash.preserve(widgetsBinding: binding);
+  Future<void>.delayed(const Duration(seconds: 8), FlutterNativeSplash.remove);
   // Android 15 (targetSdk 35) memaksa edge-to-edge: konten digambar di belakang
   // system bar. Buat kedua bar transparan dengan ikon gelap (tema terang) —
   // inset bawah ditangani global di MaterialApp.builder agar tak ada konten
@@ -277,6 +284,10 @@ class _AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
     if (auth.booting) return const SplashScreen();
+    // Booting selesai → lepas native splash SETELAH frame layar tujuan tergambar
+    // (post-frame) supaya native menyerahkan langsung ke app tanpa kedip. Aman
+    // dipanggil berulang: remove() kedua kali no-op.
+    WidgetsBinding.instance.addPostFrameCallback((_) => FlutterNativeSplash.remove());
     // Pemasangan pertama (belum pernah lihat intro & belum login) → onboarding.
     if (!auth.isLoggedIn && !auth.introSeen) {
       return OnboardingScreen(onDone: auth.markIntroSeen);

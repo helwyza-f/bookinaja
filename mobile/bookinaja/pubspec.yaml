@@ -16,7 +16,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.1+3
+version: 1.0.1+6
 
 environment:
   sdk: ^3.12.1
@@ -91,6 +91,9 @@ dependencies:
   flutter_local_notifications: ^22.3.0
   app_links: ^6.3.2
   cached_network_image: ^3.4.1
+  # Dipakai sbg generator (CLI) DAN runtime: preserve()/remove() menahan native
+  # splash sampai app siap → handoff native→Flutter nol-seam.
+  flutter_native_splash: ^2.4.6
 
 dev_dependencies:
   flutter_test:
@@ -105,14 +108,13 @@ dev_dependencies:
 
   # Generate app icons (Android adaptive + iOS + web) from lib/branding assets.
   flutter_launcher_icons: ^0.14.4
-  # Generate native launch/splash screen (incl. Android 12+ splash API).
-  flutter_native_splash: ^2.4.6
+  # (flutter_native_splash dipindah ke dependencies — dipakai runtime juga)
 
 # --- App icon: blue "B" mark on brand-dark, adaptive on Android ---
 flutter_launcher_icons:
   image_path: "assets/branding/ic_full.png"
   android: true
-  adaptive_icon_background: "#1A181D"
+  adaptive_icon_background: "#0D1526"
   adaptive_icon_foreground: "assets/branding/ic_foreground.png"
   adaptive_icon_monochrome: "assets/branding/ic_foreground.png"
   min_sdk_android: 21
@@ -120,17 +122,17 @@ flutter_launcher_icons:
   ios: true
   web:
     generate: true
-    background_color: "#1A181D"
+    background_color: "#0D1526"
     theme_color: "#2F6BFF"
 
 # --- Splash: Bookinaja wordmark on brand-dark, seamless with the logo bg ---
 flutter_native_splash:
-  color: "#1A181D"
+  color: "#0D1526"
   image: "assets/branding/splash_wordmark.png"
   android_12:
-    color: "#1A181D"
+    color: "#0D1526"
     image: "assets/branding/splash_mark.png"
-    icon_background_color: "#1A181D"
+    icon_background_color: "#0D1526"
   ios: true
   android: true
   web: false
@@ -150,6 +152,23 @@ flutter:
     - assets/branding/google-icon-logo-svgrepo-com.svg
     - assets/mascot/
     - assets/sound/
+
+  # Inter (SIL OFL) di-bundle — font tunggal app, offline, tanpa fetch runtime.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-700.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-800.ttf
+          weight: 800
+        - asset: assets/fonts/Inter-900.ttf
+          weight: 900
 
   # To add assets to your application, add an assets section, like this:
   # assets:
