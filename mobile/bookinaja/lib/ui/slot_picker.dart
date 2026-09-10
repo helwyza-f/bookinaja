@@ -209,32 +209,36 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   }
 
   // Segmented tab dengan indikator yang menggeser mengikuti offset PageView.
+  // ClipRRect membungkus agar pill mustahil menonjol keluar bar (overflow-proof);
+  // padding [pad] memberi inset, jadi tak ada dobel-offset vertikal.
   Widget _segmented(List<({String name, List<PickSlot> slots})> groups, int? startMin, int? spanEnd) {
-    const h = 52.0, pad = 4.0;
+    const innerH = 44.0, pad = 4.0;
     final n = groups.length;
     final pg = (_page.hasClients ? (_page.page ?? _active.toDouble()) : _active.toDouble()).clamp(0.0, (n - 1).toDouble());
-    return Container(
-      height: h,
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
-      clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(builder: (_, c) {
-        final tabW = c.maxWidth / n;
-        return Stack(children: [
-          // Indikator pill: satu sel penuh dikurangi inset [pad] di semua sisi,
-          // digeser mengikuti offset PageView (pg).
-          Positioned(
-            left: pg * tabW + pad,
-            top: pad,
-            bottom: pad,
-            width: tabW - pad * 2,
-            child: Container(
-              decoration: BoxDecoration(
-                color: BK.card,
-                borderRadius: BorderRadius.circular(BK.r10),
-                boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 6, offset: Offset(0, 2))],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(BK.r14),
+      child: Container(
+        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
+        padding: const EdgeInsets.all(pad),
+        child: LayoutBuilder(builder: (_, c) {
+          final tabW = c.maxWidth / n; // lebar dalam (setelah padding) / jumlah tab
+          return SizedBox(
+            height: innerH,
+            child: Stack(children: [
+              // Indikator pill: menutup PENUH satu sel, digeser mengikuti pg.
+              Positioned(
+                left: pg * tabW,
+                top: 0,
+                bottom: 0,
+                width: tabW,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.circular(BK.r10),
+                    border: Border.all(color: BK.line),
+                  ),
+                ),
               ),
-            ),
-          ),
           Row(children: [
             for (var i = 0; i < n; i++)
               Expanded(
@@ -245,8 +249,10 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
                 ),
               ),
           ]),
-        ]);
-      }),
+            ]),
+          );
+        }),
+      ),
     );
   }
 
