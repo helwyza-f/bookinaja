@@ -13,8 +13,8 @@ import '../../models/discovery.dart';
 import '../../models/fnb_item.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
-import '../../utils/cdn_image.dart';
 import '../../ui/bk_image.dart';
+import '../../ui/gallery_viewer.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
@@ -45,7 +45,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   final GlobalKey _catalogKey = GlobalKey();
   final GlobalKey _locationKey = GlobalKey();
   final GlobalKey _menuKey = GlobalKey();
-  String? _lightboxImage;
 
   // Lokasi device → jarak "dari kamu" (Haversine), best-effort.
   Position? _pos;
@@ -399,7 +398,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                     separatorBuilder: (_, _) =>
                                         const SizedBox(width: 10),
                                     itemBuilder: (_, i) =>
-                                        _galleryTile(galleryImages[i]),
+                                        _galleryTile(galleryImages, i),
                                   ),
                                 ),
                               ),
@@ -466,51 +465,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                     ),
                   ],
                 ),
-                if (_lightboxImage != null)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _lightboxImage = null),
-                      child: Container(
-                        color: Colors.black.withValues(alpha: 0.92),
-                        child: SafeArea(
-                          child: Stack(
-                            children: [
-                              Center(
-                                child: InteractiveViewer(
-                                  minScale: 1,
-                                  maxScale: 4,
-                                  child: Image.network(
-                                    cdnImage(_lightboxImage, width: 720),
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, _, _) => const Icon(
-                                      Icons.broken_image_outlined,
-                                      size: 48,
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                right: 16,
-                                top: 10,
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: IconButton(
-                                    onPressed: () =>
-                                        setState(() => _lightboxImage = null),
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 // CTA sticky — auto-hide saat scroll turun, muncul saat scroll
                 // naik / dekat atas.
                 Positioned(
@@ -843,12 +797,14 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     return 'unit';
   }
 
-  Widget _galleryTile(String url) => ClipRRect(
+  Widget _galleryTile(List<String> all, int index) {
+    final url = all[index];
+    return ClipRRect(
     borderRadius: BorderRadius.circular(BK.r16),
     child: Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => setState(() => _lightboxImage = url),
+        onTap: () => GalleryViewer.open(context, all, index: index),
         child: SizedBox(
           width: 160,
           child: AspectRatio(
@@ -882,6 +838,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       ),
     ),
   );
+  }
 
   List<String> _galleryImages(TenantProfile p) {
     final images = <String>[

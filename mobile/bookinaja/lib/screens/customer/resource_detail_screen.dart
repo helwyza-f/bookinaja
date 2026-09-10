@@ -9,8 +9,8 @@ import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/slot_picker.dart';
-import '../../utils/cdn_image.dart';
 import '../../ui/bk_image.dart';
+import '../../ui/gallery_viewer.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../utils/slot_engine.dart';
@@ -40,7 +40,6 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   int _slotIntervalMin = 0; // 0 = Auto (step ikut durasi)
   bool _peekLoading = false;
   bool _peekLoaded = false;
-  String? _lightboxImage;
   // Judul app bar muncul saat hero menciut — konsisten dgn halaman tenant.
   final ScrollController _scroll = ScrollController();
   bool _collapsed = false;
@@ -282,7 +281,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                             separatorBuilder: (_, _) =>
                                 const SizedBox(width: 10),
                             itemBuilder: (_, i) =>
-                                _galleryTile(detail.galleryImages[i]),
+                                _galleryTile(detail.galleryImages, i),
                           ),
                         ),
                       ],
@@ -391,52 +390,6 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
               ),
                 ],
               ),
-              if (_lightboxImage != null)
-                Positioned.fill(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _lightboxImage = null),
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.92),
-                      alignment: Alignment.center,
-                      child: SafeArea(
-                        child: Stack(
-                          children: [
-                            Center(
-                              child: InteractiveViewer(
-                                minScale: 1,
-                                maxScale: 4,
-                                child: Image.network(
-                                  cdnImage(_lightboxImage, width: 720),
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, _, _) => const Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 48,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              right: 16,
-                              top: 10,
-                              child: Material(
-                                color: Colors.transparent,
-                                child: IconButton(
-                                  onPressed: () =>
-                                      setState(() => _lightboxImage = null),
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
           bottomNavigationBar: _bottomBar(detail),
@@ -445,14 +398,16 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     );
   }
 
-  Widget _galleryTile(String url) => ClipRRect(
+  Widget _galleryTile(List<String> all, int index) {
+    final url = all[index];
+    return ClipRRect(
     borderRadius: BorderRadius.circular(BK.r14),
     child: AspectRatio(
       aspectRatio: 4 / 3,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: url.isEmpty ? null : () => setState(() => _lightboxImage = url),
+          onTap: url.isEmpty ? null : () => GalleryViewer.open(context, all, index: index),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -481,6 +436,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
       ),
     ),
   );
+  }
 
   Widget _priceCard(_ResourceItemData item) {
     final unitLabel = item.priceUnitLabel;
