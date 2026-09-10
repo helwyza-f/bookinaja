@@ -623,7 +623,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BkSlotPicker(
-                  slots: [for (final s in slots) (label: s.label, available: s.available, past: s.past)],
+                  slots: [for (final s in slots) (label: s.label, startMin: s.startMin, available: s.available, past: s.past)],
                   selected: null,
                   spanMinutes: 0,
                   onSelect: null,

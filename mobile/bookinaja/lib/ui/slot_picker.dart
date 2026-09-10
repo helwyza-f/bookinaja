@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
-/// Slot mulai (label + status). Bentuk record agar cocok dengan output slot
-/// dari tiap controller tanpa adaptor.
-typedef PickSlot = ({String label, bool available, bool past});
+/// Slot mulai (label + menit-mentah + status). [startMin] = menit dari 00:00
+/// hari pemesanan; slot lewat tengah malam (overnight) memakai nilai ≥ 24*60
+/// (mis. 01:00 dini hari = 1500) agar bisa dibedakan dari 01:00 hari yg sama.
+typedef PickSlot = ({String label, int startMin, bool available, bool past});
 
 /// Pemilih jam-mulai seragam untuk SEMUA surface booking (create booking admin,
 /// booking flow & detail resource customer, sheet reschedule).
@@ -39,21 +40,25 @@ class BkSlotPicker extends StatefulWidget {
   State<BkSlotPicker> createState() => _BkSlotPickerState();
 }
 
-// Batas periode (menit dari 00:00). Slot dikelompokkan berdasarkan jam-mulai.
-const _periods = <({String name, int from, int to})>[
-  (name: 'Pagi', from: 0, to: 11 * 60),
-  (name: 'Siang', from: 11 * 60, to: 15 * 60),
-  (name: 'Sore', from: 15 * 60, to: 18 * 60),
-  (name: 'Malam', from: 18 * 60, to: 24 * 60),
-];
+// Urutan periode. "Dini hari" = tail overnight (startMin ≥ 24 jam), selalu
+// paling akhir agar mengalir setelah Malam, bukan balik ke Pagi.
+const _periodOrder = ['Pagi', 'Siang', 'Sore', 'Malam', 'Dini hari'];
 
-int _min(String hm) {
-  final p = hm.split(':');
-  if (p.length < 2) return 0;
-  return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
+// Klasifikasi periode dari menit-mentah jam-mulai.
+String _periodOf(int startMin) {
+  if (startMin >= 24 * 60) return 'Dini hari'; // slot setelah tengah malam
+  final m = startMin % (24 * 60);
+  if (m < 11 * 60) return 'Pagi';
+  if (m < 15 * 60) return 'Siang';
+  if (m < 18 * 60) return 'Sore';
+  return 'Malam';
 }
 
-String _lab(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+// Label jam dari menit-mentah, dibungkus ke 0..24j (00:00, bukan 24:00).
+String _lab(int m) {
+  final w = m % (24 * 60);
+  return '${(w ~/ 60).toString().padLeft(2, '0')}:${(w % 60).toString().padLeft(2, '0')}';
+}
 
 class _BkSlotPickerState extends State<BkSlotPicker> {
   final _page = PageController();
@@ -104,17 +109,17 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     else setState(() {}); // gerakkan indikator mengikuti offset
   }
 
-  // Kelompokkan slot ke periode yang ADA isinya saja.
+  // Kelompokkan slot ke periode (by menit-mentah) yang ADA isinya saja, urut
+  // Pagi→Siang→Sore→Malam→Dini hari.
   List<({String name, List<PickSlot> slots})> get _groups {
-    final out = <({String name, List<PickSlot> slots})>[];
-    for (final p in _periods) {
-      final s = widget.slots.where((x) {
-        final m = _min(x.label);
-        return m >= p.from && m < p.to;
-      }).toList();
-      if (s.isNotEmpty) out.add((name: p.name, slots: s));
+    final byName = <String, List<PickSlot>>{};
+    for (final s in widget.slots) {
+      byName.putIfAbsent(_periodOf(s.startMin), () => <PickSlot>[]).add(s);
     }
-    return out;
+    return [
+      for (final name in _periodOrder)
+        if (byName[name] != null) (name: name, slots: byName[name]!),
+    ];
   }
 
   int? _pageOfSelected() {
@@ -140,7 +145,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   }
 
   int get _step {
-    final all = widget.slots.map((s) => _min(s.label)).toList()..sort();
+    final all = widget.slots.map((s) => s.startMin).toList()..sort();
     var step = 60;
     for (var i = 1; i < all.length; i++) {
       final d = all[i] - all[i - 1];
@@ -154,7 +159,14 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     final groups = _groups;
     if (groups.isEmpty) return const SizedBox.shrink();
 
-    final startMin = widget.selected != null ? _min(widget.selected!) : null;
+    // Menit-mentah slot terpilih (bisa ≥24j utk overnight) → span & timeline benar.
+    int? startMin;
+    for (final s in widget.slots) {
+      if (s.label == widget.selected) {
+        startMin = s.startMin;
+        break;
+      }
+    }
     final spanEnd = startMin != null && widget.spanMinutes > 0 ? startMin + widget.spanMinutes : null;
 
     // Tinggi PageView = baris terbanyak antar-periode (grid tak boleh terpotong).
@@ -260,7 +272,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     final avail = g.slots.where((s) => s.available).length;
     final on = i == _active;
     // Titik penanda: periode ini kena span booking tapi bukan yang aktif.
-    final gMin = g.slots.map((s) => _min(s.label)).toList()..sort();
+    final gMin = g.slots.map((s) => s.startMin).toList()..sort();
     final touched = startMin != null && spanEnd != null && gMin.isNotEmpty && gMin.last + _step > startMin && gMin.first < spanEnd;
     return Stack(alignment: Alignment.center, children: [
       Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
@@ -289,9 +301,8 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
       ),
       itemBuilder: (_, i) {
         final s = slots[i];
-        final m = _min(s.label);
         final selected = s.label == widget.selected;
-        final inSpan = startMin != null && spanEnd != null && m > startMin && m < spanEnd && s.available;
+        final inSpan = startMin != null && spanEnd != null && s.startMin > startMin && s.startMin < spanEnd && s.available;
         return _SlotChip(label: s.label, available: s.available, past: s.past, selected: selected, inSpan: inSpan, onTap: widget.onSelect == null ? null : () => widget.onSelect!(s.label));
       },
     );
@@ -355,15 +366,15 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mins = slots.map((s) => _min(s.label)).toList()..sort();
+    final mins = slots.map((s) => s.startMin).toList()..sort();
     if (mins.isEmpty) return const SizedBox.shrink();
     final open = mins.first;
     final close = mins.last + step;
-    final span = (close - open).clamp(1, 24 * 60);
+    final span = (close - open).clamp(1, 30 * 60);
     double pct(int m) => ((m - open) / span).clamp(0.0, 1.0);
 
     // Bentrok: ada slot penuh di dalam rentang, atau lewat jam tutup.
-    final busyMins = slots.where((s) => !s.available && !s.past).map((s) => _min(s.label)).toSet();
+    final busyMins = slots.where((s) => !s.available && !s.past).map((s) => s.startMin).toSet();
     var bad = endMin > close;
     for (var m = startMin; m < endMin; m += step) {
       if (busyMins.contains(m)) bad = true;
@@ -384,7 +395,7 @@ class _Timeline extends StatelessWidget {
           double x(int m) => pct(m) * w;
           final segs = <Widget>[];
           // lewat (past)
-          final pastMins = slots.where((s) => s.past).map((s) => _min(s.label)).toList()..sort();
+          final pastMins = slots.where((s) => s.past).map((s) => s.startMin).toList()..sort();
           if (pastMins.isNotEmpty) {
             segs.add(_seg(0, x(pastMins.last + step), BK.ink3.withValues(alpha: .22)));
           }

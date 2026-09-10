@@ -321,7 +321,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
               const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
             else ...[
               BkSlotPicker(
-                slots: [for (final s in slots) (label: s.label, available: s.available, past: s.past)],
+                slots: [for (final s in slots) (label: s.label, startMin: s.startMin, available: s.available, past: s.past)],
                 selected: () {
                   for (final s in slots) { if (s.startMin == _selectedStart) return s.label; }
                   return null;

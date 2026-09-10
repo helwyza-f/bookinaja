@@ -106,11 +106,19 @@ class CustomerBookingController extends ChangeNotifier {
   int get maxDuration {
     if (pkg == null || slot == null) return 1;
     return maxUnitsFrom(
-      startMin: hmToMin(slot!),
+      startMin: _selStartMin(), // menit-mentah (overnight → ≥24j)
       closeMin: _closeMin,
       stepMin: unitMinutes,
       busy: _busy,
     );
+  }
+
+  // Menit-mentah slot terpilih (cari di daftar slot; overnight → ≥24j).
+  int _selStartMin() {
+    for (final s in slots) {
+      if (s.label == slot) return s.startMin;
+    }
+    return hmToMin(slot ?? '');
   }
 
   /// Slot mulai (per 1 unit) + status. Dihitung lewat slot-engine bersama.
@@ -127,14 +135,9 @@ class CustomerBookingController extends ChangeNotifier {
   }
 
   DateTime _startLocal() {
-    final parts = slot!.split(':');
-    return DateTime(
-      date.year,
-      date.month,
-      date.day,
-      int.parse(parts[0]),
-      int.parse(parts[1]),
-    );
+    // Menit-mentah + Duration → slot dini hari (≥24j) jatuh ke tanggal berikutnya.
+    return DateTime(date.year, date.month, date.day)
+        .add(Duration(minutes: _selStartMin()));
   }
 
   DateTime? get startAt => (pkg == null || slot == null) ? null : _startLocal();

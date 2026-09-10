@@ -410,7 +410,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       );
     }
     return BkSlotPicker(
-      slots: [for (final s in slots) (label: s.label, available: s.available, past: s.past)],
+      slots: [for (final s in slots) (label: s.label, startMin: s.startMin, available: s.available, past: s.past)],
       selected: c.slot,
       spanMinutes: c.unitMinutes * c.duration,
       onSelect: c.selectSlot,

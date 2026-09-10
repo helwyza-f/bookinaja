@@ -77,8 +77,7 @@ class CreateBookingController extends ChangeNotifier {
     if (pkg == null) return 1;
     if (isInterday) return 12;
     if (slot == null) return 30;
-    final parts = slot!.split(':');
-    final startMin = int.parse(parts[0]) * 60 + int.parse(parts[1]);
+    final startMin = _selStartMin(); // menit-mentah (bisa ≥24j utk overnight)
     final step = unitMinutes;
     int availableMin = _closeMin - startMin;
     final nextBusy = _busy.where((b) => b.startMin > startMin).fold<int?>(null, (m, b) => m == null || b.startMin < m ? b.startMin : m);
@@ -87,10 +86,21 @@ class CreateBookingController extends ChangeNotifier {
     return max > 0 ? max : 1;
   }
 
+  // Menit-mentah slot terpilih (cari di daftar slot; overnight → ≥24j). Fallback
+  // parse label bila tak ketemu.
+  int _selStartMin() {
+    for (final s in slots) {
+      if (s.label == slot) return s.startMin;
+    }
+    final p = slot!.split(':');
+    return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
+  }
+
   DateTime _startLocal() {
     if (isInterday) return DateTime(date.year, date.month, date.day, _openMin ~/ 60, _openMin % 60);
-    final parts = slot!.split(':');
-    return DateTime(date.year, date.month, date.day, int.parse(parts[0]), int.parse(parts[1]));
+    // Pakai menit-mentah + Duration → slot dini hari (mis. 1470 = 00:30) otomatis
+    // jatuh ke tanggal berikutnya, bukan tanggal yang sama.
+    return DateTime(date.year, date.month, date.day).add(Duration(minutes: _selStartMin()));
   }
 
   /// Waktu mulai/selesai booking (untuk kartu Rangkuman Jadwal).
@@ -111,19 +121,21 @@ class CreateBookingController extends ChangeNotifier {
   /// Ketersediaan dihitung per 1 unit (bukan durasi penuh) supaya slot tidak
   /// berubah warna saat durasi diubah; durasi dibatasi terpisah (maxDuration).
   /// `past` = slot sudah lewat (dibedakan visual dari `busy`).
-  List<({String label, bool available, bool past})> get slots {
+  List<({String label, int startMin, bool available, bool past})> get slots {
     if (pkg == null || isInterday) return const [];
     final window = unitMinutes; // durasi 1 unit = window overlap
     // Granularitas jam-mulai per resource, tapi tak pernah lebih kasar dari
     // durasi sesi (effectiveStartStep) — sesi pendek tetap rapat.
     final startStep = effectiveStartStep(_slotIntervalMin, window);
-    final out = <({String label, bool available, bool past})>[];
+    final out = <({String label, int startMin, bool available, bool past})>[];
     final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
+    // _closeMin bisa > 24j (overnight) → s ikut > 24j; label di-wrap oleh _fmt,
+    // startMin tetap mentah agar picker bisa kelompokkan ke "Dini hari".
     for (int s = _openMin; s + window <= _closeMin; s += startStep) {
       final end = s + window;
       final overlaps = _busy.any((b) => s < b.endMin && end > b.startMin);
       final past = isToday && s < nowMin;
-      out.add((label: _fmt(s), available: !overlaps && !past, past: past));
+      out.add((label: _fmt(s), startMin: s, available: !overlaps && !past, past: past));
     }
     return out;
   }
@@ -365,6 +377,10 @@ class CreateBookingController extends ChangeNotifier {
     }
   }
 
-  String _fmt(int min) => '${(min ~/ 60).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}';
+  // Wrap ke 0..24j → slot overnight (min ≥ 24j) tampil 00:00–02:00, bukan 25:00.
+  String _fmt(int min) {
+    final m = min % (24 * 60);
+    return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+  }
   String _dmy(DateTime d) => '${d.day}/${d.month}';
 }
