@@ -170,8 +170,9 @@ class _FlowState extends State<_Flow> {
   }
 
   Future<void> _submit(CreateBookingController c) async {
-    if (_name.text.trim().isEmpty)
+    if (_name.text.trim().isEmpty) {
       return _snack('Nama customer wajib diisi', BK.crit);
+    }
     final booking = await c.submit(name: _name.text, phone: _phone.text);
     if (!mounted) return;
     if (booking != null) {

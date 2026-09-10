@@ -91,8 +91,11 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   void _onScroll() {
     final pg = _page.page ?? _active.toDouble();
     final idx = pg.round();
-    if (idx != _active) setState(() => _active = idx);
-    else setState(() {}); // gerakkan indikator mengikuti offset
+    if (idx != _active) {
+      setState(() => _active = idx);
+    } else {
+      setState(() {}); // gerakkan indikator mengikuti offset
+    }
   }
 
   // Kelompokkan slot ke periode (by menit-mentah) yang ADA isinya saja, diurut

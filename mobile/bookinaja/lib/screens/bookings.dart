@@ -29,10 +29,12 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   int _index = 0;
   DateTime _focused = DateTime.now();
   DateTime _selected = DateUtils.dateOnly(DateTime.now());
-  CalendarFormat _format = CalendarFormat.month;
+  // Default 1 minggu — booking sehari-hari jarang butuh sekop sebulan; owner bisa
+  // ganti ke 2 Minggu / Bulan lewat header kalender.
+  CalendarFormat _format = CalendarFormat.week;
 
-  void _goTab(bool cal) {
-    _index = cal ? 1 : 0;
+  void _goTab(int i) {
+    _index = i;
     // Pill & panel keduanya digerakkan oleh _slide — cukup animasikan, tak perlu
     // setState (AnimatedBuilder yang mendengarkan _slide ikut ter-rebuild).
     _slide.animateTo(_index.toDouble(), curve: Curves.easeOutCubic);
@@ -77,10 +79,10 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                   return AnimatedBuilder(
                     animation: _slide,
                     builder: (context, _) {
-                      final t = _slide.value; // 0 = List, 1 = Kalender
+                      final t = _slide.value; // 0 = Kalender, 1 = List
                       return Stack(children: [
-                        Positioned(top: 0, bottom: 0, left: -t * w, width: w, child: list),
-                        Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: cal),
+                        Positioned(top: 0, bottom: 0, left: -t * w, width: w, child: cal),
+                        Positioned(top: 0, bottom: 0, left: (1 - t) * w, width: w, child: list),
                       ]);
                     },
                   );
@@ -98,8 +100,8 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // digerakkan oleh `_slide` yang sama dengan panel — pill & konten bergerak
   // seirama, bukan crossfade instan.
   static const _segs = [
-    (label: 'List', icon: Icons.view_list_rounded),
     (label: 'Kalender', icon: Icons.calendar_month_rounded),
+    (label: 'List', icon: Icons.view_list_rounded),
   ];
 
   Widget _viewToggle() {
@@ -114,7 +116,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
             child: AnimatedBuilder(
               animation: _slide,
               builder: (context, _) {
-                final t = _slide.value; // 0 = List, 1 = Kalender
+                final t = _slide.value; // 0 = Kalender, 1 = List
                 return Stack(children: [
                   // Indikator meluncur.
                   Positioned(
@@ -140,7 +142,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                           Expanded(
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onTap: () => _goTab(i == 1),
+                              onTap: () => _goTab(i),
                               child: Center(
                                 child: _segLabel(_segs[i].label, _segs[i].icon, (1 - (t - i).abs()).clamp(0.0, 1.0)),
                               ),
@@ -312,16 +314,13 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
               const SizedBox(height: 10),
               if (agenda.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: Center(
-                    child: Column(children: [
-                      const Icon(Icons.event_available_outlined, size: 34, color: BK.ink3),
-                      const SizedBox(height: 8),
-                      const Text('Tidak ada booking', style: BKText.bodyStrong),
-                      const SizedBox(height: 2),
-                      Text('Tak ada jadwal di ${_agendaLabel(_selected).toLowerCase()}.',
-                          style: BKText.captionN),
-                    ]),
+                  padding: const EdgeInsets.only(top: 12),
+                  child: StateView(
+                    mascot: MascotPose.empty,
+                    icon: Icons.event_available_outlined,
+                    color: BK.ink3,
+                    title: 'Tidak ada booking',
+                    hint: 'Tak ada jadwal di ${_agendaLabel(_selected).toLowerCase()}.',
                   ),
                 )
               else
