@@ -14,6 +14,7 @@ import '../../repositories/customer_reservation_repository.dart';
 import '../../state/customer_shell_tab.dart';
 import 'customer_payment_screen.dart';
 import 'customer_booking_detail_screen.dart';
+import 'customer_auth_screen.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
@@ -116,10 +117,19 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   }
 
   Future<void> _submit() async {
-    final cust = context.read<AuthController>().customer;
+    var cust = context.read<AuthController>().customer;
     if (cust == null) {
-      BkToast.error(context, 'Sesi tidak valid, masuk ulang');
-      return;
+      // Guest boleh menyusun booking sampai sini; login digate di titik commit
+      // (bukan di depan) — memberi akun untuk retensi & mengisi nama/telepon.
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CustomerAuthScreen()),
+      );
+      if (!mounted) return;
+      cust = context.read<AuthController>().customer;
+      if (cust == null) {
+        BkToast.info(context, 'Masuk dulu untuk menyelesaikan booking');
+        return;
+      }
     }
     final created = await _c.submit(
       customerName: cust.name,

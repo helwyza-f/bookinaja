@@ -8,6 +8,7 @@ import '../screens/kasir_order_detail.dart';
 import '../screens/booking_detail.dart';
 import '../screens/customer/customer_booking_detail_screen.dart';
 import '../screens/customer/customer_order_detail_screen.dart';
+import '../screens/customer/tenant_profile_screen.dart';
 import '../screens/customer/dinein_menu_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/reset_password_screen.dart';
@@ -99,6 +100,15 @@ class DeepLinkService {
     final ti = segs.indexOf('table');
     if (ti >= 0 && ti + 1 < segs.length) {
       nav.push(MaterialPageRoute(builder: (_) => DineInMenuScreen(qrToken: segs[ti + 1])));
+      return;
+    }
+
+    // Tenant landing (pintu utama B2B2C): `bookinaja://tenant/<slug>` atau
+    // `.../t/<slug>`. Guest boleh browse & menyusun booking/order — auth digate
+    // saat commit (Book / kirim), bukan di sini.
+    final tni = segs.contains('tenant') ? segs.indexOf('tenant') : segs.indexOf('t');
+    if (tni >= 0 && tni + 1 < segs.length) {
+      nav.push(MaterialPageRoute(builder: (_) => TenantProfileScreen(slug: segs[tni + 1])));
       return;
     }
 
