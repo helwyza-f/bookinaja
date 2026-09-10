@@ -5,7 +5,9 @@ import '../../theme.dart';
 import '../../models/review.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
+import '../../state/auth_controller.dart';
 import '../../ui/toast.dart';
+import 'customer_auth_screen.dart';
 
 /// Bintang rating. [onRate] non-null → interaktif (form ulasan).
 class RatingStars extends StatelessWidget {
@@ -54,6 +56,9 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
 
   Future<void> _loadStatus() async {
     if (widget.tenantId.isEmpty) return;
+    // Guest: favorit butuh akun → jangan panggil endpoint authed (hindari 401
+    // & heart tetap kosong). Status dimuat setelah login.
+    if (!context.read<AuthController>().isCustomer) return;
     try {
       final fav = await _repo.isFavorite(widget.tenantId);
       if (!mounted) return;
@@ -63,6 +68,15 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
 
   Future<void> _toggle() async {
     if (_busy || widget.tenantId.isEmpty) return;
+    // Guest tap favorit = titik commit → arahkan login, lalu muat status.
+    if (!context.read<AuthController>().isCustomer) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CustomerAuthScreen()),
+      );
+      if (!mounted) return;
+      if (context.read<AuthController>().isCustomer) _loadStatus();
+      return;
+    }
     final next = !_fav;
     setState(() {
       _fav = next;
