@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "39127355505-jf6imkdsp31atdjtjg5ulcg58v7dq2t0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.bookinaja.app",
+            "certificate_hash": "dd1c0894413cf0c76fbd9f2fc383fd03e4cbd34e"
+          }
+        },
+        {
           "client_id": "39127355505-mac0ketoh0a8t72d1v7lg9fkov4iined.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
