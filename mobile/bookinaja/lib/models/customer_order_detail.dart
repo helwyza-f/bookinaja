@@ -67,6 +67,17 @@ class CustomerOrderDetail {
   bool get canPay =>
       !isSettled && !isCancelled && balanceDue > 0 && !hasPendingVerification && paymentStatus != 'awaiting_verification';
 
+  /// Self-order "bayar di depan" yang belum menerima pembayaran: dapur ditahan
+  /// sampai lunas/DP masuk. State turunan (tak bergantung backend) — dipakai
+  /// tampilan agar tak keliru menampilkan "Pesanan diterima" sebelum dibayar.
+  bool get isAwaitingPayment =>
+      isSelfOrder &&
+      isPayFirst &&
+      !isSettled &&
+      paidAmount <= 0 &&
+      !hasPendingVerification &&
+      fulfillmentStatus == 'placed';
+
   /// Customer boleh membatalkan self-order-nya sendiri hanya selama dapur belum
   /// mulai (fulfillment masih "placed") & belum ada pembayaran. Guard final di
   /// backend (POST /me/orders/:id/cancel).

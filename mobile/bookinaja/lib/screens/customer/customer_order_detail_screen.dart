@@ -234,6 +234,26 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
 
   // Stepper penyiapan (read-only) — customer memantau progres dapur secara live.
   Widget _fulfillmentCard(CustomerOrderDetail o) {
+    // "Bayar di depan" & belum dibayar: dapur ditahan. Tampilkan state khusus
+    // (bukan "Pesanan diterima") + arahkan bayar, sejalan dgn guard backend.
+    if (o.isAwaitingPayment) {
+      return BKCard(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.schedule_rounded, size: 18, color: BK.makan),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Menunggu pembayaran', style: BKText.t145),
+              const SizedBox(height: 4),
+              Text(
+                'Pesanan mulai disiapkan setelah pembayaran diterima. Selesaikan pembayaran lewat tombol di bawah, atau di kasir.',
+                style: BKText.captionN.copyWith(height: 1.4),
+              ),
+            ]),
+          ),
+        ]),
+      );
+    }
     final idx = FulfillmentStepperRow.indexOf(o.fulfillmentStatus);
     final headline = idx == 0
         ? 'Pesanan diterima'

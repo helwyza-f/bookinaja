@@ -56,6 +56,8 @@ class CustomerBookingItem {
   String get fulfillmentLabel {
     if (!isSelfOrder || isTerminal) return '';
     switch (fulfillmentStatus) {
+      case 'awaiting_payment':
+        return 'Menunggu bayar';
       case 'preparing':
         return 'Disiapkan';
       case 'ready':

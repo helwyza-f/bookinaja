@@ -64,6 +64,8 @@ class PosActionItem {
   String get fulfillmentBadge {
     if (!isSelfOrder || !isOpenSalesOrder) return '';
     switch (fulfillmentStatus) {
+      case 'awaiting_payment':
+        return 'Menunggu bayar';
       case 'preparing':
         return 'Disiapkan';
       case 'ready':

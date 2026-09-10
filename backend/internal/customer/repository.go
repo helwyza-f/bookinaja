@@ -1054,7 +1054,15 @@ func (r *Repository) GetTransactionHistory(ctx context.Context, customerID, tena
 				COALESCE(so.grand_total, 0)::bigint AS total_spent,
 				COALESCE(so.channel, '') AS channel,
 				COALESCE(so.table_label, '') AS table_label,
-				COALESCE(so.fulfillment_status, '') AS fulfillment_status
+				CASE
+					WHEN COALESCE(so.channel, '') IN ('dinein', 'takeaway')
+						AND COALESCE(NULLIF(BTRIM(t.self_order_payment_timing), ''), 'pay_first') = 'pay_first'
+						AND COALESCE(so.fulfillment_status, 'placed') = 'placed'
+						AND COALESCE(so.paid_amount, 0) <= 0
+						AND COALESCE(so.payment_status, '') NOT IN ('settled', 'paid', 'partial_paid')
+						THEN 'awaiting_payment'
+					ELSE COALESCE(so.fulfillment_status, '')
+				END AS fulfillment_status
 			FROM sales_orders so
 			LEFT JOIN resources res ON so.resource_id = res.id
 			JOIN tenants t ON t.id = so.tenant_id
@@ -1081,7 +1089,15 @@ func (r *Repository) GetActiveOrders(ctx context.Context, customerID uuid.UUID, 
 			so.status, so.payment_status, so.payment_method,
 			COALESCE(so.channel, '') as channel,
 			COALESCE(so.table_label, '') as table_label,
-			COALESCE(so.fulfillment_status, '') as fulfillment_status
+			CASE
+				WHEN COALESCE(so.channel, '') IN ('dinein', 'takeaway')
+					AND COALESCE(NULLIF(BTRIM(t.self_order_payment_timing), ''), 'pay_first') = 'pay_first'
+					AND COALESCE(so.fulfillment_status, 'placed') = 'placed'
+					AND COALESCE(so.paid_amount, 0) <= 0
+					AND COALESCE(so.payment_status, '') NOT IN ('settled', 'paid', 'partial_paid')
+					THEN 'awaiting_payment'
+				ELSE COALESCE(so.fulfillment_status, '')
+			END as fulfillment_status
 		FROM sales_orders so
 		LEFT JOIN resources res ON so.resource_id = res.id
 		JOIN tenants t ON t.id = so.tenant_id
@@ -1120,7 +1136,15 @@ func (r *Repository) GetPastOrders(ctx context.Context, customerID uuid.UUID, li
 			so.status, so.payment_status, so.payment_method,
 			COALESCE(so.channel, '') as channel,
 			COALESCE(so.table_label, '') as table_label,
-			COALESCE(so.fulfillment_status, '') as fulfillment_status
+			CASE
+				WHEN COALESCE(so.channel, '') IN ('dinein', 'takeaway')
+					AND COALESCE(NULLIF(BTRIM(t.self_order_payment_timing), ''), 'pay_first') = 'pay_first'
+					AND COALESCE(so.fulfillment_status, 'placed') = 'placed'
+					AND COALESCE(so.paid_amount, 0) <= 0
+					AND COALESCE(so.payment_status, '') NOT IN ('settled', 'paid', 'partial_paid')
+					THEN 'awaiting_payment'
+				ELSE COALESCE(so.fulfillment_status, '')
+			END as fulfillment_status
 		FROM sales_orders so
 		LEFT JOIN resources res ON so.resource_id = res.id
 		JOIN tenants t ON t.id = so.tenant_id

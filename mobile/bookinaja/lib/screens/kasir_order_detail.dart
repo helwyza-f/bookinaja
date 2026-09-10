@@ -964,6 +964,31 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Widget _fulfillmentControl(PosOrder order) {
     final current = order.fulfillmentStatus;
+    // "Bayar di depan" belum lunas: dapur ditahan (proyeksi backend
+    // 'awaiting_payment'). Tampilkan terkunci — guard final tetap di server.
+    if (current == 'awaiting_payment') {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.line),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.lock_clock_rounded, size: 18, color: BK.crit),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Menunggu pembayaran',
+                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text('Kebijakan bayar di depan — selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
+                  style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
+            ]),
+          ),
+        ]),
+      );
+    }
     final idx = _fulfillSteps.indexWhere((s) => s.$1 == current).clamp(0, 2);
     final next = idx < 2 ? _fulfillSteps[idx + 1] : null;
     return Container(

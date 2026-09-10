@@ -241,7 +241,7 @@ func (h *Handler) GetByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.GetByID(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.GetByIDForStaff(c.Request.Context(), tenantID, orderID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "sales order not found"})
 		return

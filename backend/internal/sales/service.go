@@ -1127,9 +1127,72 @@ var fulfillmentLabels = map[string]string{
 	FulfillmentReady:     "Siap",
 }
 
+// FulfillmentAwaitingPayment adalah state TURUNAN (tidak disimpan) untuk
+// self-order tenant "bayar di depan" (pay_first) yang belum menerima
+// pembayaran: order ditahan dari antrean dapur sampai pembayaran tercatat.
+// Dihitung dari timing tenant + status bayar, lalu diproyeksikan ke tampilan
+// staff (POS lane & detail). Sengaja TIDAK masuk fulfillmentLabels agar tak
+// bisa disetel manual lewat SetFulfillmentStatus.
+const FulfillmentAwaitingPayment = "awaiting_payment"
+
 func validFulfillmentStatus(s string) bool {
 	_, ok := fulfillmentLabels[s]
 	return ok
+}
+
+// paymentStarted true bila order sudah menerima pembayaran (penuh/sebagian) —
+// lewat jalur mana pun (kasir tunai, settle manual, gateway). Dipakai sebagai
+// gerbang tunggal agar tak bergantung pada state tersimpan yang bisa nyangkut.
+func paymentStarted(o *Order) bool {
+	ps := strings.ToLower(strings.TrimSpace(o.PaymentStatus))
+	return o.PaidAmount > 0 || ps == "settled" || ps == "paid" || ps == "partial_paid"
+}
+
+// isHeldForPayment true bila self-order harus ditahan dari dapur: channel
+// dine-in/takeaway, tenant pay_first, dapur belum mulai (masih 'placed'), dan
+// pembayaran belum masuk.
+func isHeldForPayment(o *Order, timing string) bool {
+	if o == nil {
+		return false
+	}
+	if o.Channel != "dinein" && o.Channel != "takeaway" {
+		return false
+	}
+	if strings.ToLower(strings.TrimSpace(timing)) != "pay_first" {
+		return false
+	}
+	if o.FulfillmentStatus != FulfillmentPlaced {
+		return false
+	}
+	return !paymentStarted(o)
+}
+
+// projectAwaitingForStaff memproyeksikan state turunan 'awaiting_payment' ke
+// FulfillmentStatus order UNTUK TAMPILAN staff (POS detail). Tidak dipakai oleh
+// mesin transisi (SetFulfillmentStatus memakai GetByID mentah). Juga mengisi
+// SelfOrderPaymentTiming agar klien tahu konteksnya.
+func (s *Service) projectAwaitingForStaff(ctx context.Context, o *Order) {
+	if o == nil || (o.Channel != "dinein" && o.Channel != "takeaway") {
+		return
+	}
+	timing, err := s.repo.GetSelfOrderPaymentTiming(ctx, o.TenantID)
+	if err != nil {
+		return
+	}
+	o.SelfOrderPaymentTiming = timing
+	if isHeldForPayment(o, timing) {
+		o.FulfillmentStatus = FulfillmentAwaitingPayment
+	}
+}
+
+// GetByIDForStaff = GetByID + proyeksi 'awaiting_payment' untuk tampilan staff.
+func (s *Service) GetByIDForStaff(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	order, err := s.repo.GetByID(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	s.projectAwaitingForStaff(ctx, order)
+	return order, nil
 }
 
 // SetFulfillmentStatus mengubah progres penyiapan order self-order (dine-in/
@@ -1148,6 +1211,15 @@ func (s *Service) SetFulfillmentStatus(ctx context.Context, tenantID, orderID uu
 	}
 	if order.Status == "cancelled" || order.Status == "completed" {
 		return nil, errors.New("pesanan sudah selesai/dibatalkan")
+	}
+	// Guard "bayar di depan": tenant pay_first menahan penyiapan sampai
+	// pembayaran tercatat. Dikunci ke status bayar (bukan flag tersimpan) agar
+	// begitu pembayaran masuk lewat jalur mana pun, penyiapan langsung boleh.
+	if next == FulfillmentPreparing || next == FulfillmentReady {
+		timing, _ := s.repo.GetSelfOrderPaymentTiming(ctx, tenantID)
+		if isHeldForPayment(order, timing) {
+			return nil, errors.New("selesaikan pembayaran dulu sebelum menyiapkan pesanan (kebijakan bayar di depan)")
+		}
 	}
 	if order.FulfillmentStatus == next {
 		return order, nil // idempoten

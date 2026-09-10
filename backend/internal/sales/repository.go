@@ -966,14 +966,26 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 				COALESCE(so.balance_due, 0) AS balance_due,
 				COALESCE(r.operating_mode, 'direct_sale') AS operating_mode,
 				CASE
-					WHEN COALESCE(so.channel, 'kasir') IN ('dinein', 'takeaway')
-						THEN COALESCE(so.fulfillment_status, 'placed')
+					WHEN COALESCE(so.channel, 'kasir') IN ('dinein', 'takeaway') THEN
+						CASE
+							-- Tenant "bayar di depan" + belum ada pembayaran → tahan
+							-- dari dapur: proyeksikan 'awaiting_payment' (state turunan,
+							-- kolom tetap 'placed'). Begitu pembayaran masuk lewat jalur
+							-- mana pun, proyeksi otomatis kembali ke fulfillment asli.
+							WHEN COALESCE(NULLIF(BTRIM(t.self_order_payment_timing), ''), 'pay_first') = 'pay_first'
+								AND COALESCE(so.fulfillment_status, 'placed') = 'placed'
+								AND COALESCE(so.paid_amount, 0) <= 0
+								AND COALESCE(so.payment_status, '') NOT IN ('settled', 'paid', 'partial_paid')
+								THEN 'awaiting_payment'
+							ELSE COALESCE(so.fulfillment_status, 'placed')
+						END
 					ELSE ''
 				END AS fulfillment_status,
 				COALESCE(so.updated_at, so.created_at) AS sort_at
 			FROM sales_orders so
 			LEFT JOIN resources r ON r.id = so.resource_id
 			LEFT JOIN customers c ON c.id = so.customer_id
+			LEFT JOIN tenants t ON t.id = so.tenant_id
 			WHERE so.tenant_id = $1
 			  ` + orderStatusFilter + `
 		),
