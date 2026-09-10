@@ -16,14 +16,20 @@ import '../../repositories/reviews_repository.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_notifications_screen.dart';
+import 'customer_auth_screen.dart';
 import 'tenant_profile_screen.dart';
+import '../../state/auth_controller.dart';
 import '../../ui/mascot.dart';
 
 /// Tab **Jelajah** — satu feed gabungan tenant Booking & Makan. Filter jenis
 /// (Semua/Booking/Makan) + kategori. Diurut terdekat bila posisi device
 /// tersedia. Lihat docs/kategori-bisnis-taxonomy.md.
 class DiscoverScreen extends StatefulWidget {
-  const DiscoverScreen({super.key});
+  /// [isGuest] = dibuka dari Landing tanpa login (browse pra-login). Fitur yg
+  /// butuh akun (favorit, lonceng, banner aktivitas) digate; feed & buka tenant
+  /// tetap jalan. Auth muncul saat aksi (favorit / booking / order).
+  const DiscoverScreen({super.key, this.isGuest = false});
+  final bool isGuest;
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
 }
@@ -73,14 +79,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = context.read<DiscoveryController>();
       if (c.state.data == null) c.load();
-      // Muat aktivitas berjalan untuk banner "lanjutkan" di home (silent).
-      final mb = context.read<MyBookingsController>();
-      if (mb.active.data == null) mb.loadActive();
+      // Aktivitas (authed) hanya untuk sesi login — guest tak punya akun.
+      if (!widget.isGuest) {
+        final mb = context.read<MyBookingsController>();
+        if (mb.active.data == null) mb.loadActive();
+      }
       _ensurePosition();
     });
     // Segarkan banner aktivitas saat status berubah live (Discover tetap mounted
     // di IndexedStack, jadi ini menjaga banner akurat lintas-tab).
     _rtSub = RealtimeBus.instance.events.listen((e) {
+      if (widget.isGuest) return;
       final t = e.type.toLowerCase();
       if (!(t.startsWith('order.') || t.startsWith('booking.') || t.startsWith('payment.'))) return;
       _rtDebounce?.cancel();
@@ -143,7 +152,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final favRepo = context.read<FavoritesRepository>();
     final reviewRepo = context.read<ReviewsRepository>();
     try {
-      final favs = await favRepo.ids();
+      // Favorit butuh akun → guest lewati (rating publik, tetap dimuat).
+      final favs = widget.isGuest ? <String>{} : await favRepo.ids();
       final ratings = await reviewRepo.aggregates(ids);
       if (!mounted) return;
       setState(() {
@@ -153,7 +163,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     } catch (_) {}
   }
 
+  /// Pra-login → buka auth; jika sukses, tutup Discover-guest agar mendarat di
+  /// shell customer asli (yang sudah dirender ulang oleh AuthGate di bawah).
+  Future<void> _promptGuestLogin() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CustomerAuthScreen()),
+    );
+    if (!mounted) return;
+    if (context.read<AuthController>().isCustomer) {
+      Navigator.of(context).maybePop();
+    }
+  }
+
   Future<void> _toggleFav(String tenantId) async {
+    // Guest: favorit butuh akun → arahkan login (aksi = titik commit).
+    if (widget.isGuest) {
+      _promptGuestLogin();
+      return;
+    }
     final repo = context.read<FavoritesRepository>();
     final wasFav = _favIds.contains(tenantId);
     setState(() {
@@ -192,15 +219,36 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
               child: Row(
                 children: [
+                  if (widget.isGuest && Navigator.of(context).canPop())
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.arrow_back_rounded, color: BK.ink),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                    ),
                   Expanded(
                     child: Text('Jelajah', style: BKText.t20.copyWith(fontWeight: FontWeight.w900)),
                   ),
-                  _NotificationBell(
-                    unread: context.watch<NotificationsController>().unread,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const CustomerNotificationsScreen()),
+                  if (widget.isGuest)
+                    // Pra-login: lonceng diganti ajakan masuk (ringan, non-blok).
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: BK.accent,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        minimumSize: const Size(0, 0),
+                      ),
+                      onPressed: _promptGuestLogin,
+                      child: const Text('Masuk', style: TextStyle(fontWeight: FontWeight.w800)),
+                    )
+                  else
+                    _NotificationBell(
+                      unread: context.watch<NotificationsController>().unread,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const CustomerNotificationsScreen()),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
