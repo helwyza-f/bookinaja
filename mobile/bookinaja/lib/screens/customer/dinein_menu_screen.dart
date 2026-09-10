@@ -374,126 +374,136 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                 style: BKText.hint.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4),
               ),
             ),
-          for (int i = 0; i < entry.value.length; i++) ...[
-            _menuTile(entry.value[i]),
-            if (i < entry.value.length - 1) const SizedBox(height: 10),
-          ],
+          // Katalog grid ala kasir (2 kolom): gambar persegi + kontrol qty
+          // mengambang. Non-scroll (ikut ListView induk).
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            childAspectRatio: 0.74,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            children: [for (final m in entry.value) _menuCard(m)],
+          ),
           const SizedBox(height: 16),
         ],
       ],
     );
   }
 
-  Widget _menuTile(FnbItem item) {
+  /// Kartu katalog (paritas dgn kasir admin): seluruh kartu = tombol tambah,
+  /// qty ringkas mengambang di sudut gambar. Aksen F&B (oranye).
+  Widget _menuCard(FnbItem item) {
     final qty = _cart[item.id] ?? 0;
-    return Container(
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(BK.r14),
-        border: Border.all(color: BK.line),
-      ),
-      padding: const EdgeInsets.all(10),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(BK.r10),
-            child: BkImage(
-              item.imageUrl,
-              width: 60,
-              height: 60,
-              cdnWidth: 120,
-              error: _imgFallback(),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return InkWell(
+      onTap: () => _setQty(item, qty + 1),
+      borderRadius: BorderRadius.circular(BK.radius),
+      child: Container(
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: qty > 0 ? BK.makan : BK.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
               children: [
-                Text(
-                  item.name,
-                  style: BKText.t145.copyWith(fontWeight: FontWeight.w700),
-                ),
-                if (item.description.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      item.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.captionN,
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: BkImage(
+                      item.imageUrl,
+                      cdnWidth: 320,
+                      error: Container(
+                        color: BK.card2,
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.restaurant, color: BK.ink3, size: 26),
+                      ),
                     ),
                   ),
-                const SizedBox(height: 4),
-                Text(
-                  _rupiah(item.price),
-                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.makan),
+                ),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: qty == 0 ? _addFab(item) : _qtyPill(item, qty),
                 ),
               ],
             ),
-          ),
-          _stepper(item, qty),
-        ],
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _rupiah(item.price),
+                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.makan),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _imgFallback() => Container(
-    width: 60,
-    height: 60,
-    decoration: BoxDecoration(
-      color: BK.card2,
-      borderRadius: BorderRadius.circular(BK.r10),
-    ),
-    child: const Icon(Icons.restaurant, color: BK.ink3, size: 22),
-  );
-
-  Widget _stepper(FnbItem item, int qty) {
-    if (qty == 0) {
-      return OutlinedButton(
-        onPressed: () => _setQty(item, 1),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: BK.makan,
-          side: const BorderSide(color: BK.makan),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(BK.r10),
+  /// "+" bulat mengambang saat qty 0.
+  Widget _addFab(FnbItem item) => GestureDetector(
+        onTap: () => _setQty(item, 1),
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: BK.makan,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        ),
-        child: const Text(
-          'Tambah',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
         ),
       );
-    }
-    return Row(
-      children: [
-        _roundBtn(Icons.remove, () => _setQty(item, qty - 1)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text(
-            '$qty',
-            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-        _roundBtn(Icons.add, () => _setQty(item, qty + 1)),
-      ],
-    );
-  }
 
-  Widget _roundBtn(IconData icon, VoidCallback onTap) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(BK.r8),
-    child: Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        color: BK.makanSoft,
+  /// Stepper pil [− n +] mengambang saat item sudah dipilih.
+  Widget _qtyPill(FnbItem item, int qty) => Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, () => _setQty(item, qty - 1)),
+          Container(
+            constraints: const BoxConstraints(minWidth: 22),
+            alignment: Alignment.center,
+            child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+          ),
+          _stepBtn(Icons.add, () => _setQty(item, qty + 1)),
+        ]),
+      );
+
+  Widget _stepBtn(IconData icon, VoidCallback onTap) => InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(BK.r8),
-      ),
-      child: Icon(icon, size: 18, color: BK.makan),
-    ),
-  );
+        child: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          child: Icon(icon, size: 18, color: BK.makan),
+        ),
+      );
 
   Widget? _buildBottomBar() {
     if (_loading || _error != null || _cart.isEmpty) return null;
