@@ -54,12 +54,18 @@ class _FlowState extends State<_Flow> {
   final _scheduleKey = GlobalKey();
   final _durationKey = GlobalKey();
   bool _scrolledSchedule = false;
-  bool _scrolledDuration = false;
 
   @override
   void initState() {
     super.initState();
     _phone.addListener(_onPhoneChanged);
+    // Rebuild submit bar saat nama berubah (nama disimpan di widget, bukan
+    // controller) → tombol jujur soal "isi nama dulu".
+    _name.addListener(_onNameChanged);
+  }
+
+  void _onNameChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onPhoneChanged() {
@@ -83,9 +89,6 @@ class _FlowState extends State<_Flow> {
       if (c.pkg != null && !_scrolledSchedule) {
         _scrolledSchedule = true;
         _scrollTo(_scheduleKey);
-      } else if (c.slot != null && !_scrolledDuration) {
-        _scrolledDuration = true;
-        _scrollTo(_durationKey);
       }
     });
   }
@@ -105,6 +108,7 @@ class _FlowState extends State<_Flow> {
   void dispose() {
     _crmDebounce?.cancel();
     _phone.removeListener(_onPhoneChanged);
+    _name.removeListener(_onNameChanged);
     _name.dispose();
     _phone.dispose();
     _promo.dispose();
@@ -119,7 +123,6 @@ class _FlowState extends State<_Flow> {
     }
     if (c.resource != null) {
       _scrolledSchedule = false;
-      _scrolledDuration = false;
       c.clearResource();
     } else {
       Navigator.of(context).pop();
@@ -182,7 +185,6 @@ class _FlowState extends State<_Flow> {
         if (!didPop) {
           if (c.initialResourceId.isNotEmpty) return;
           _scrolledSchedule = false;
-          _scrolledDuration = false;
           c.clearResource();
         }
       },
@@ -363,6 +365,26 @@ class _FlowState extends State<_Flow> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       children: [
         _stepLabel('01', 'Customer'),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: BK.accent,
+              backgroundColor: BK.accentSoft,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+            ),
+            onPressed: () => _pickFromList(c),
+            icon: const Icon(Icons.people_alt_outlined, size: 18),
+            label: const Text(
+              'Pilih dari daftar pelanggan',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         BKCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Column(
@@ -418,26 +440,6 @@ class _FlowState extends State<_Flow> {
         ),
         const SizedBox(height: 8),
         _phoneHint(c),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: BK.accent,
-              backgroundColor: BK.accentSoft,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(BK.rSm),
-              ),
-            ),
-            onPressed: () => _pickFromList(c),
-            icon: const Icon(Icons.people_alt_outlined, size: 18),
-            label: const Text(
-              'Pilih dari daftar pelanggan',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
 
         _stepLabel('02', 'Paket'),
         Wrap(
@@ -494,25 +496,34 @@ class _FlowState extends State<_Flow> {
             _durationBlock(c),
           ] else ...[
             if (c.busyLoading)
-              const Padding(
-                padding: EdgeInsets.all(18),
-                child: Center(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              )
+              _slotSkeleton()
             else
               _slotSection(c),
-            if (c.slot != null) ...[
-              Container(key: _durationKey),
-              _durationBlock(c),
-            ],
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: c.slot != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(key: _durationKey),
+                        _durationBlock(c),
+                      ],
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
           ],
 
-          if (c.startAt != null) _scheduleSummary(c),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: (c.isInterday || c.slot != null)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (c.startAt != null) _scheduleSummary(c),
 
           if (c.addons.isNotEmpty && (c.isInterday || c.slot != null)) ...[
             _label('ADD-ON'),
@@ -599,6 +610,10 @@ class _FlowState extends State<_Flow> {
               ),
             ),
           ],
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ],
     );
@@ -719,9 +734,12 @@ class _FlowState extends State<_Flow> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        _dow(d.weekday),
-                        style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: on ? Colors.white70 : BK.ink3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          i == 0 ? 'Hari ini' : i == 1 ? 'Besok' : _dow(d.weekday),
+                          style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: on ? Colors.white70 : BK.ink3),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -874,7 +892,9 @@ class _FlowState extends State<_Flow> {
           padding: const EdgeInsets.symmetric(vertical: 15),
           disabledBackgroundColor: BK.line,
         ),
-        onPressed: c.canSubmit ? () => _submit(c) : null,
+        onPressed: (c.canSubmit && _name.text.trim().isNotEmpty)
+            ? () => _submit(c)
+            : null,
         child: c.submitting
             ? const SizedBox(
                 width: 18,
@@ -889,6 +909,8 @@ class _FlowState extends State<_Flow> {
                     ? 'Pilih paket dulu'
                     : (!c.isInterday && c.slot == null)
                     ? 'Pilih slot dulu'
+                    : _name.text.trim().isEmpty
+                    ? 'Isi nama customer dulu'
                     : 'Buat booking · Rp${rupiah(c.grandTotal)}',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
@@ -966,6 +988,14 @@ class _FlowState extends State<_Flow> {
         !c.isInterday && c.unitLabel != 'jam' && perUnit.isNotEmpty;
     final total = _humanMinutes(c.unitMinutes * c.duration);
     final maxDur = c.maxDuration;
+    // #2 — kenapa durasi tak bisa lebih panjang (pengganti ringan timeline).
+    // maxDuration sudah menahan konflik; hint ini menjelaskan batasnya.
+    final reason = c.maxDurationCapReason;
+    final capHint = reason == 'busy'
+        ? 'Maks $maxDur ${c.unitLabel} — dibatasi jadwal yang sudah terisi setelahnya.'
+        : (reason == 'close' && maxDur <= 3)
+            ? 'Maks $maxDur ${c.unitLabel} — sampai jam tutup.'
+            : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -995,15 +1025,18 @@ class _FlowState extends State<_Flow> {
             itemBuilder: (_, i) {
               final val = i + 1;
               final on = c.duration == val;
+              // Deretan panjang (maks besar) → tonjolkan durasi umum biar mata
+              // punya jangkar, tak perlu geser jauh.
+              final common = maxDur >= 12 && (val == 1 || val == 2 || val == 4);
               return GestureDetector(
                 onTap: () => c.setDuration(val),
                 child: Container(
                   width: 62,
                   decoration: BoxDecoration(
-                    color: on ? BK.accent : BK.card,
+                    color: on ? BK.accent : (common ? BK.accentSoft : BK.card),
                     borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(
-                      color: on ? BK.accent : BK.line,
+                      color: on ? BK.accent : (common ? BK.accent.withValues(alpha: .45) : BK.line),
                       width: on ? 1.5 : 1,
                     ),
                     boxShadow: on
@@ -1045,6 +1078,20 @@ class _FlowState extends State<_Flow> {
             child: Text(
               '1 ${c.unitLabel} = $perUnit · total $total',
               style: BKText.captionN,
+            ),
+          ),
+        if (capHint != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 2),
+            child: Row(
+              children: [
+                Icon(reason == 'busy' ? Icons.block_flipped : Icons.nightlight_round,
+                    size: 13, color: BK.ink3),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(capHint, style: BKText.captionN.copyWith(color: BK.ink3)),
+                ),
+              ],
             ),
           ),
       ],
@@ -1164,14 +1211,60 @@ class _FlowState extends State<_Flow> {
                 ),
               ],
             ),
+            const Divider(height: 22, color: BK.line),
+            Row(
+              children: [
+                const Icon(Icons.check_circle_outline, size: 15, color: BK.live),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
+                    style: BKText.captionN.copyWith(fontWeight: FontWeight.w700, color: BK.ink2),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  // Grid slot rata 4 kolom + hitung ketersediaan (tanpa pengelompokan waktu —
-  // lebih bersih & konsisten dgn web). Warna lewat state chip.
+  // Skeleton saat memuat ketersediaan — tinggi mirip picker (tab + label + grid)
+  // supaya ganti tanggal tak menyentak layout (dulu spinner tengah bikin melompat).
+  Widget _slotSkeleton() {
+    Widget box(double h, {double w = double.infinity, double r = BK.rSm}) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(r)),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        box(48, r: BK.r14), // faux segmented tab
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [box(12, w: 120, r: BK.r6), box(20, w: 70, r: BK.r20)],
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 8,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisExtent: 42,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+          ),
+          itemBuilder: (_, i) => box(42),
+        ),
+      ],
+    );
+  }
+
   Widget _slotSection(CreateBookingController c) {
     final slots = c.slots;
     if (slots.isEmpty) {

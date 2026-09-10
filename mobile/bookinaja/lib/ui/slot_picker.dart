@@ -9,14 +9,13 @@ typedef PickSlot = ({String label, int startMin, bool available, bool past});
 /// Pemilih jam-mulai seragam untuk SEMUA surface booking (create booking admin,
 /// booking flow & detail resource customer, sheet reschedule).
 ///
-/// Pola: segmented tab **periode waktu** (Pagi/Siang/Sore/Malam) yang pill-nya
-/// menggeser mengikuti swipe grid (PageView) — konteks tak putus, chip per layar
-/// sedikit (~12-16) bukan puluhan. Di bawahnya **timeline strip** menampilkan
-/// blok terisi secara utuh walau rentang menyebrang periode (menjawab "slot apa
-/// yang akan keoccupy" saat durasi dinaikkan).
+/// Pola: segmented tab **periode waktu** (Dini hari/Pagi/Siang/Sore/Malam) yang
+/// pill-nya menggeser mengikuti swipe grid (PageView) — konteks tak putus, chip
+/// per layar sedikit bukan puluhan. Slot lewat diringkas jadi pil, tab kosong
+/// menawarkan lompat ke periode tersedia terdekat.
 ///
 /// State-agnostic: cukup beri daftar slot, slot terpilih, dan rentang (menit)
-/// booking untuk highlight span + timeline. Logika slot tetap di pemanggil.
+/// booking untuk highlight span di chip. Logika slot tetap di pemanggil.
 class BkSlotPicker extends StatefulWidget {
   final List<PickSlot> slots;
   final String? selected;
@@ -40,24 +39,21 @@ class BkSlotPicker extends StatefulWidget {
   State<BkSlotPicker> createState() => _BkSlotPickerState();
 }
 
-// Urutan periode. "Dini hari" = tail overnight (startMin ≥ 24 jam), selalu
-// paling akhir agar mengalir setelah Malam, bukan balik ke Pagi.
-const _periodOrder = ['Pagi', 'Siang', 'Sore', 'Malam', 'Dini hari'];
-
-// Klasifikasi periode dari menit-mentah jam-mulai.
+// Klasifikasi periode dari menit-mentah jam-mulai. Batas dibuat merata biar tak
+// ada satu tab raksasa (dulu "Pagi" = 00:00–10:59 → puluhan slot):
+//   Dini hari 00:00–05:59 · Pagi 06:00–10:59 · Siang 11:00–14:59 ·
+//   Sore 15:00–17:59 · Malam 18:00–23:59.
+// Slot overnight (startMin ≥ 24 jam, lewat tengah malam) juga "Dini hari"; karena
+// grup diurutkan by menit-mentah, tail overnight otomatis jatuh paling akhir dan
+// dini hari hari-yang-sama otomatis paling awal — tak perlu urutan statis.
 String _periodOf(int startMin) {
-  if (startMin >= 24 * 60) return 'Dini hari'; // slot setelah tengah malam
-  final m = startMin % (24 * 60);
+  if (startMin >= 24 * 60) return 'Dini hari'; // slot setelah tengah malam (overnight)
+  final m = startMin;
+  if (m < 6 * 60) return 'Dini hari';
   if (m < 11 * 60) return 'Pagi';
   if (m < 15 * 60) return 'Siang';
   if (m < 18 * 60) return 'Sore';
   return 'Malam';
-}
-
-// Label jam dari menit-mentah, dibungkus ke 0..24j (00:00, bukan 24:00).
-String _lab(int m) {
-  final w = m % (24 * 60);
-  return '${(w ~/ 60).toString().padLeft(2, '0')}:${(w % 60).toString().padLeft(2, '0')}';
 }
 
 class _BkSlotPickerState extends State<BkSlotPicker> {
@@ -77,21 +73,11 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   @override
   void didUpdateWidget(covariant BkSlotPicker old) {
     super.didUpdateWidget(old);
-    // Bila slot terpilih pindah periode (mis. reset tanggal), ikut geser.
+    // Hanya ikut geser bila slot TERPILIH pindah periode (mis. reset tanggal) —
+    // tak ada lagi auto-loncat saat ganti tanggal tanpa pilihan.
     final p = _pageOfSelected();
     if (p != null && p != _active && _page.hasClients) {
       _page.animateToPage(p, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
-      return;
-    }
-    // Ganti tanggal tanpa pilihan (mis. pindah ke hari ini yg sudah sore) →
-    // home ulang ke periode tersedia pertama, jangan tinggal di tab kosong.
-    final slotsChanged = old.slots.length != widget.slots.length ||
-        (widget.slots.isNotEmpty && old.slots.isNotEmpty && old.slots.first.label != widget.slots.first.label);
-    if (widget.selected == null && slotsChanged && _page.hasClients) {
-      final target = _initialPage();
-      if (target != _active) {
-        _page.animateToPage(target, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
-      }
     }
   }
 
@@ -109,17 +95,22 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     else setState(() {}); // gerakkan indikator mengikuti offset
   }
 
-  // Kelompokkan slot ke periode (by menit-mentah) yang ADA isinya saja, urut
-  // Pagi→Siang→Sore→Malam→Dini hari.
+  // Kelompokkan slot ke periode (by menit-mentah) yang ADA isinya saja, diurut
+  // by menit-mulai paling awal tiap grup → Dini hari→Pagi→…→Malam dan tail
+  // overnight (≥24j) otomatis paling belakang.
   List<({String name, List<PickSlot> slots})> get _groups {
     final byName = <String, List<PickSlot>>{};
     for (final s in widget.slots) {
       byName.putIfAbsent(_periodOf(s.startMin), () => <PickSlot>[]).add(s);
     }
-    return [
-      for (final name in _periodOrder)
-        if (byName[name] != null) (name: name, slots: byName[name]!),
+    final groups = [
+      for (final e in byName.entries) (name: e.key, slots: e.value),
     ];
+    groups.sort((a, b) {
+      int minOf(List<PickSlot> l) => l.map((s) => s.startMin).reduce((x, y) => x < y ? x : y);
+      return minOf(a.slots).compareTo(minOf(b.slots));
+    });
+    return groups;
   }
 
   int? _pageOfSelected() {
@@ -131,18 +122,10 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     return null;
   }
 
-  // Halaman awal: ikuti slot terpilih; kalau belum ada, buka ke periode pertama
-  // yang MASIH punya slot tersedia (mis. hari ini sudah sore → langsung tab Sore,
-  // bukan Pagi yang semua lewat). Fallback ke 0 bila semua penuh.
-  int _initialPage() {
-    final sel = _pageOfSelected();
-    if (sel != null) return sel;
-    final g = _groups;
-    for (var i = 0; i < g.length; i++) {
-      if (g[i].slots.any((s) => s.available)) return i;
-    }
-    return 0;
-  }
+  // Halaman awal: ikuti slot terpilih; kalau belum ada, mulai dari periode awal (0).
+  // Tak lagi auto-loncat ke periode tersedia (bikin tab gerak sendiri) — kalau tab
+  // awal kosong, banner lompat manual yang menuntun user.
+  int _initialPage() => _pageOfSelected() ?? 0;
 
   int get _step {
     final all = widget.slots.map((s) => s.startMin).toList()..sort();
@@ -169,22 +152,32 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     }
     final spanEnd = startMin != null && widget.spanMinutes > 0 ? startMin + widget.spanMinutes : null;
 
-    // Tinggi PageView = baris terbanyak antar-periode (grid tak boleh terpotong).
-    final maxRows = groups.map((g) => (g.slots.length / 4).ceil()).fold<int>(1, (a, b) => a > b ? a : b);
-    const rowH = 42.0, gap = 8.0;
-    final pageH = maxRows * rowH + (maxRows - 1) * gap;
+    // Tinggi ADAPTIF ke tab aktif (bukan periode terpanjang) → tak ada ruang mati
+    // saat tab isinya sedikit (mis. "Pagi" 1 baris di sebelah "Malam" 6 baris).
+    // Slot LEWAT keluar dari grid (jadi pil ringkas), tetap hitung baris pil.
+    int futureOf(List<PickSlot> s) => s.where((x) => !x.past).length;
+    const rowH = 42.0, gap = 8.0, pastPillH = 34.0;
+    const bottomPad = 12.0; // ruang buat border/shadow chip baris terakhir (anti-clip)
+    double heightOf(List<PickSlot> s) {
+      final rows = (futureOf(s) / 4).ceil().clamp(1, 999);
+      final hasPast = s.any((x) => x.past);
+      return rows * rowH + (rows - 1) * gap + (hasPast ? pastPillH + gap : 0) + bottomPad;
+    }
 
     final single = groups.length <= 1;
+    final activeH = heightOf(groups[_active.clamp(0, groups.length - 1)].slots);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!single) _segmented(groups, startMin, spanEnd),
-        SizedBox(height: single ? 6 : 10),
+        SizedBox(height: single ? 8 : 14),
         _availLabel(groups),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: pageH,
+        const SizedBox(height: 10),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          height: activeH,
           child: single
               ? _grid(groups.first.slots, startMin, spanEnd)
               : PageView.builder(
@@ -193,11 +186,53 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
                   itemBuilder: (_, i) => _grid(groups[i].slots, startMin, spanEnd),
                 ),
         ),
-        if (startMin != null && widget.spanMinutes > 0) ...[
-          const SizedBox(height: 14),
-          _Timeline(slots: widget.slots, startMin: startMin, endMin: spanEnd!, step: _step),
-        ],
+        if (!single) _jumpBanner(groups),
       ],
+    );
+  }
+
+  // D — periode BERIKUTNYA (melingkar) yg masih punya slot tersedia, mulai dari
+  // sesudah tab aktif. null bila tak ada sama sekali (hari penuh).
+  int? _nextAvailablePage(List<({String name, List<PickSlot> slots})> groups) {
+    final n = groups.length;
+    for (var k = 1; k <= n; k++) {
+      final i = (_active + k) % n;
+      if (groups[i].slots.any((s) => s.available)) return i;
+    }
+    return null;
+  }
+
+  // Tombol lompat: muncul hanya saat tab aktif KOSONG tapi ada periode lain yg ada
+  // slotnya → user tak perlu menebak tab mana yg tersedia.
+  Widget _jumpBanner(List<({String name, List<PickSlot> slots})> groups) {
+    final active = groups[_active.clamp(0, groups.length - 1)];
+    if (active.slots.any((s) => s.available)) return const SizedBox.shrink();
+    final target = _nextAvailablePage(groups);
+    if (target == null) return const SizedBox.shrink();
+    final name = groups[target].name;
+    final cnt = groups[target].slots.where((s) => s.available).length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: BK.accentSoft,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          onTap: () => _page.animateToPage(target, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(children: [
+              const Icon(Icons.event_available_rounded, size: 18, color: BK.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Tak ada slot di ${active.name.toLowerCase()} — lompat ke $name ($cnt tersedia)',
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
+              ),
+              const Icon(Icons.arrow_forward_rounded, size: 16, color: BK.accent),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 
@@ -224,7 +259,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   // ClipRRect membungkus agar pill mustahil menonjol keluar bar (overflow-proof);
   // padding [pad] memberi inset, jadi tak ada dobel-offset vertikal.
   Widget _segmented(List<({String name, List<PickSlot> slots})> groups, int? startMin, int? spanEnd) {
-    const innerH = 44.0, pad = 4.0;
+    const innerH = 48.0, pad = 5.0;
     final n = groups.length;
     final pg = (_page.hasClients ? (_page.page ?? _active.toDouble()) : _active.toDouble()).clamp(0.0, (n - 1).toDouble());
     return ClipRRect(
@@ -236,7 +271,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
           final tabW = c.maxWidth / n; // lebar dalam (setelah padding) / jumlah tab
           return SizedBox(
             height: innerH,
-            child: Stack(children: [
+            child: Stack(alignment: Alignment.center, children: [
               // Indikator pill: menutup PENUH satu sel, digeser mengikuti pg.
               Positioned(
                 left: pg * tabW,
@@ -247,7 +282,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
                   decoration: BoxDecoration(
                     color: BK.card,
                     borderRadius: BorderRadius.circular(BK.r10),
-                    border: Border.all(color: BK.line),
+                    boxShadow: const [BoxShadow(color: Color(0x1A0D1526), blurRadius: 6, offset: Offset(0, 1))], // design-ok: bayangan pill segmented, tinta ~10% (tak ada token shadow selembut ini)
                   ),
                 ),
               ),
@@ -276,9 +311,9 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     final touched = startMin != null && spanEnd != null && gMin.isNotEmpty && gMin.last + _step > startMin && gMin.first < spanEnd;
     return Stack(alignment: Alignment.center, children: [
       Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-        Text(g.name, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink3)),
-        const SizedBox(height: 1),
-        Text('$avail slot', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: BK.ink3)),
+        Text(g.name, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, height: 1.0, color: on ? BK.accent : BK.ink3)),
+        const SizedBox(height: 4),
+        Text('$avail slot', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, height: 1.0, color: BK.ink3)),
       ]),
       if (touched && !on)
         Positioned(
@@ -289,10 +324,18 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   }
 
   Widget _grid(List<PickSlot> slots, int? startMin, int? spanEnd) {
-    return GridView.builder(
+    // A — slot LEWAT tak ikut grid: diringkas jadi satu pil di atas biar grid
+    // langsung fokus ke slot yang masih bisa dipilih (dulu tenggelam di wall coret).
+    // Pil hanya untuk tab yg PUNYA slot lewat; tinggi tab sudah adaptif per-halaman
+    // jadi tak perlu placeholder buat alignment.
+    final pastCount = slots.where((s) => s.past).length;
+    final future = slots.where((s) => !s.past).toList();
+    final pill = pastCount > 0 ? _pastPill(pastCount) : null;
+
+    final grid = GridView.builder(
       padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: slots.length,
+      itemCount: future.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,
         mainAxisExtent: 42,
@@ -300,13 +343,32 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
         mainAxisSpacing: 8,
       ),
       itemBuilder: (_, i) {
-        final s = slots[i];
+        final s = future[i];
         final selected = s.label == widget.selected;
         final inSpan = startMin != null && spanEnd != null && s.startMin > startMin && s.startMin < spanEnd && s.available;
-        return _SlotChip(label: s.label, available: s.available, past: s.past, selected: selected, inSpan: inSpan, onTap: widget.onSelect == null ? null : () => widget.onSelect!(s.label));
+        return _SlotChip(label: s.label, available: s.available, past: false, selected: selected, inSpan: inSpan, onTap: widget.onSelect == null ? null : () => widget.onSelect!(s.label));
       },
     );
+
+    if (pill == null) return grid;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [pill, const SizedBox(height: 8), Expanded(child: grid)],
+    );
   }
+
+  // Pil ringkas menggantikan puluhan chip lewat.
+  Widget _pastPill(int n) => Container(
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: BK.card2,
+          borderRadius: BorderRadius.circular(BK.r8),
+          border: Border.all(color: BK.line),
+        ),
+        child: Text('$n slot sebelumnya sudah lewat',
+            style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+      );
 }
 
 class _SlotChip extends StatelessWidget {
@@ -327,7 +389,9 @@ class _SlotChip extends StatelessWidget {
     } else if (!available) {
       bg = BK.critSoft; fg = BK.crit; border = BK.critSoft;
     } else {
-      bg = BK.accentSoft; fg = BK.accent; border = BK.shadowAccent;
+      // B — slot tersedia harus paling menonjol: isi accent lembut + garis accent
+      // tegas (bukan bayangan samar) agar terbaca sebagai yg bisa diketuk.
+      bg = BK.accentSoft; fg = BK.accent; border = BK.accent.withValues(alpha: .45);
     }
     return Material(
       color: bg,
@@ -355,99 +419,4 @@ class _SlotChip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Timeline jam operasional: blok booking (accent), segmen penuh (merah), lewat
-/// (abu), + status bebas/bentrok. Menampilkan rentang utuh walau lintas periode.
-class _Timeline extends StatelessWidget {
-  final List<PickSlot> slots;
-  final int startMin, endMin, step;
-  const _Timeline({required this.slots, required this.startMin, required this.endMin, required this.step});
-
-  @override
-  Widget build(BuildContext context) {
-    final mins = slots.map((s) => s.startMin).toList()..sort();
-    if (mins.isEmpty) return const SizedBox.shrink();
-    final open = mins.first;
-    final close = mins.last + step;
-    final span = (close - open).clamp(1, 30 * 60);
-    double pct(int m) => ((m - open) / span).clamp(0.0, 1.0);
-
-    // Bentrok: ada slot penuh di dalam rentang, atau lewat jam tutup.
-    final busyMins = slots.where((s) => !s.available && !s.past).map((s) => s.startMin).toSet();
-    var bad = endMin > close;
-    for (var m = startMin; m < endMin; m += step) {
-      if (busyMins.contains(m)) bad = true;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Text('TIMELINE HARI INI', style: BKText.label),
-          const Spacer(),
-          Text('${_lab(startMin)}–${_lab(endMin)}', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
-        ]),
-        const SizedBox(height: 9),
-        LayoutBuilder(builder: (_, c) {
-          final w = c.maxWidth;
-          double x(int m) => pct(m) * w;
-          final segs = <Widget>[];
-          // lewat (past)
-          final pastMins = slots.where((s) => s.past).map((s) => s.startMin).toList()..sort();
-          if (pastMins.isNotEmpty) {
-            segs.add(_seg(0, x(pastMins.last + step), BK.ink3.withValues(alpha: .22)));
-          }
-          // penuh (busy) — segmen kontigu
-          final busy = busyMins.toList()..sort();
-          var i = 0;
-          while (i < busy.length) {
-            var j = i;
-            while (j + 1 < busy.length && busy[j + 1] == busy[j] + step) {
-              j++;
-            }
-            final a = busy[i], b = busy[j] + step;
-            segs.add(_seg(x(a), x(b) - x(a), BK.crit.withValues(alpha: .26)));
-            i = j + 1;
-          }
-          // blok booking
-          final bx = x(startMin), bw = x(endMin.clamp(open, close)) - x(startMin);
-          return Stack(children: [
-            Container(height: 26, decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r8))),
-            ...segs,
-            Positioned(
-              left: bx.clamp(0, w),
-              width: bw.clamp(2, w),
-              top: 0, bottom: 0,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: bad ? BK.crit : BK.accent,
-                  borderRadius: BorderRadius.circular(BK.r6),
-                  boxShadow: [BoxShadow(color: (bad ? BK.crit : BK.accent).withValues(alpha: .4), blurRadius: 6, offset: const Offset(0, 2))],
-                ),
-              ),
-            ),
-          ]);
-        }),
-        const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final t in [open, (open + close) ~/ 2, close])
-            Text(_lab(t), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: BK.ink3)),
-        ]),
-        const SizedBox(height: 9),
-        Text(
-          bad
-              ? '⚠ Bentrok / lewat jam tutup — pilih mulai lain atau kurangi durasi.'
-              : '✓ Blok bebas — ${_lab(startMin)} sampai ${_lab(endMin)} aman.',
-          style: BKText.captionN.copyWith(fontWeight: FontWeight.w700, color: bad ? BK.crit : BK.live),
-        ),
-      ]),
-    );
-  }
-
-  Widget _seg(double left, double width, Color color) => Positioned(
-        left: left, width: width < 0 ? 0 : width, top: 0, bottom: 0,
-        child: Container(color: color),
-      );
 }

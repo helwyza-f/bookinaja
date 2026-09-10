@@ -113,6 +113,18 @@ class CustomerBookingController extends ChangeNotifier {
     );
   }
 
+  /// Apa yang membatasi [maxDuration]: 'busy' (slot terisi berikutnya) atau
+  /// 'close' (jam tutup). Untuk hint di bawah pilihan durasi (selaras admin).
+  String get maxDurationCapReason {
+    if (pkg == null || slot == null) return 'none';
+    final startMin = _selStartMin();
+    final closeRoom = _closeMin - startMin;
+    final nextBusy = _busy.where((b) => b.startMin > startMin).fold<int?>(null, (m, b) => m == null || b.startMin < m ? b.startMin : m);
+    final busyRoom = nextBusy == null ? null : nextBusy - startMin;
+    if (busyRoom != null && busyRoom <= closeRoom) return 'busy';
+    return 'close';
+  }
+
   // Menit-mentah slot terpilih (cari di daftar slot; overnight → ≥24j).
   int _selStartMin() {
     for (final s in slots) {

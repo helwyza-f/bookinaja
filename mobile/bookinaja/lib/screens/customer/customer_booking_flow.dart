@@ -46,7 +46,6 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   final _scheduleKey = GlobalKey();
   final _durationKey = GlobalKey();
   bool _scrolledSchedule = false;
-  bool _scrolledDuration = false;
 
   // Dipanggil tiap build (post-frame): scroll ke section yang baru muncul.
   void _autoScroll(CustomerBookingController c) {
@@ -55,9 +54,6 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       if (c.pkg != null && !_scrolledSchedule) {
         _scrolledSchedule = true;
         _scrollTo(_scheduleKey);
-      } else if (c.slot != null && !_scrolledDuration) {
-        _scrolledDuration = true;
-        _scrollTo(_durationKey);
       }
     });
   }
@@ -218,38 +214,34 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   ),
                 ),
                 if (c.busyLoading)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        BKSkeleton(width: 88, height: 40, radius: 12),
-                        BKSkeleton(width: 88, height: 40, radius: 12),
-                        BKSkeleton(width: 88, height: 40, radius: 12),
-                        BKSkeleton(width: 88, height: 40, radius: 12),
-                        BKSkeleton(width: 88, height: 40, radius: 12),
-                        BKSkeleton(width: 88, height: 40, radius: 12),
-                      ],
-                    ),
-                  )
+                  _slotSkeleton()
                 else
                   _slotSection(c),
-                if (c.slot != null) ...[
-                  Container(key: _durationKey),
-                  _durationBlock(c),
-                  if (c.startAt != null) _scheduleSummary(c),
-                  if (c.addons.isNotEmpty) ...[
-                    _label('ADD-ON'),
-                    _addonsRow(c),
-                  ],
-                  _label('PROMO (OPSIONAL)'),
-                  _promoRow(c),
-                  _label('RINGKASAN'),
-                  _summary(c),
-                  const SizedBox(height: 10),
-                  _slotLockNote(),
-                ],
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  alignment: Alignment.topCenter,
+                  child: c.slot != null
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(key: _durationKey),
+                            _durationBlock(c),
+                            if (c.startAt != null) _scheduleSummary(c),
+                            if (c.addons.isNotEmpty) ...[
+                              _label('ADD-ON'),
+                              _addonsRow(c),
+                            ],
+                            _label('PROMO (OPSIONAL)'),
+                            _promoRow(c),
+                            _label('RINGKASAN'),
+                            _summary(c),
+                            const SizedBox(height: 10),
+                            _slotLockNote(),
+                          ],
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
               ],
             ],
           ),
@@ -332,11 +324,18 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        newMonth ? _mon(d.month) : _dow(d.weekday),
-                        style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: on
-                              ? Colors.white70
-                              : (newMonth ? BK.accent : BK.ink3)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          i == 0
+                              ? 'Hari ini'
+                              : i == 1
+                                  ? 'Besok'
+                                  : (newMonth ? _mon(d.month) : _dow(d.weekday)),
+                          style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: on
+                                ? Colors.white70
+                                : (newMonth && i > 1 ? BK.accent : BK.ink3)),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -385,6 +384,44 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     if (picked != null) c.setDate(picked);
   }
 
+  // Skeleton saat memuat ketersediaan — tinggi mirip picker (tab + label + grid)
+  // supaya ganti tanggal tak menyentak (selaras admin).
+  Widget _slotSkeleton() {
+    Widget box(double h, {double w = double.infinity, double r = BK.rSm}) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(r)),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          box(48, r: BK.r14),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [box(12, w: 120, r: BK.r6), box(20, w: 70, r: BK.r20)],
+          ),
+          const SizedBox(height: 10),
+          GridView.builder(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 8,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              mainAxisExtent: 42,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            itemBuilder: (_, i) => box(42),
+          ),
+        ],
+      ),
+    );
+  }
+
   // Grid slot 4 kolom + badge ketersediaan (mengikuti admin).
   Widget _slotSection(CustomerBookingController c) {
     final slots = c.slots;
@@ -420,6 +457,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   // Pilihan durasi sebagai option chips horizontal (mengikuti admin).
   Widget _durationBlock(CustomerBookingController c) {
     final maxDur = c.maxDuration;
+    final reason = c.maxDurationCapReason;
+    final capHint = reason == 'busy'
+        ? 'Maks $maxDur ${c.unitLabel} — dibatasi jadwal yang sudah terisi setelahnya.'
+        : (reason == 'close' && maxDur <= 3)
+            ? 'Maks $maxDur ${c.unitLabel} — sampai jam tutup.'
+            : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -450,15 +493,16 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             itemBuilder: (_, i) {
               final val = i + 1;
               final on = c.duration == val;
+              final common = maxDur >= 12 && (val == 1 || val == 2 || val == 4);
               return GestureDetector(
                 onTap: () => c.setDuration(val),
                 child: Container(
                   width: 62,
                   decoration: BoxDecoration(
-                    color: on ? BK.accent : BK.card,
+                    color: on ? BK.accent : (common ? BK.accentSoft : BK.card),
                     borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(
-                      color: on ? BK.accent : BK.line,
+                      color: on ? BK.accent : (common ? BK.accent.withValues(alpha: .45) : BK.line),
                       width: on ? 1.5 : 1,
                     ),
                     boxShadow: on
@@ -494,8 +538,31 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             },
           ),
         ),
+        if (capHint != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 2),
+            child: Row(
+              children: [
+                Icon(reason == 'busy' ? Icons.block_flipped : Icons.nightlight_round,
+                    size: 13, color: BK.ink3),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(capHint, style: BKText.captionN.copyWith(color: BK.ink3)),
+                ),
+              ],
+            ),
+          ),
       ],
     );
+  }
+
+  // Menit → label manusiawi. 75 → "1j 15m", 60 → "1 jam", 45 → "45 menit".
+  String _humanMinutes(int m) {
+    if (m <= 0) return '';
+    if (m < 60) return '$m menit';
+    final h = m ~/ 60, rem = m % 60;
+    if (rem == 0) return h == 1 ? '1 jam' : '$h jam';
+    return '${h}j ${rem}m';
   }
 
   // Kartu rangkuman jadwal: waktu mulai → selesai (mengikuti admin).
@@ -587,6 +654,19 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                         textAlign: TextAlign.end,
                       ),
                     ],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 22, color: BK.line),
+            Row(
+              children: [
+                const Icon(Icons.check_circle_outline, size: 15, color: BK.live),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
+                    style: BKText.captionN.copyWith(fontWeight: FontWeight.w700, color: BK.ink2),
                   ),
                 ),
               ],

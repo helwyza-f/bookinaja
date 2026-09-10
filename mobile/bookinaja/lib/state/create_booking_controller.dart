@@ -86,6 +86,20 @@ class CreateBookingController extends ChangeNotifier {
     return max > 0 ? max : 1;
   }
 
+  /// Apa yang membatasi [maxDuration]: 'busy' (slot terisi berikutnya) atau
+  /// 'close' (jam tutup). Dipakai untuk hint di bawah pilihan durasi — pengganti
+  /// ringan dari timeline (kenapa durasi tak bisa lebih panjang). 'none' = tak
+  /// relevan (interday / slot belum dipilih).
+  String get maxDurationCapReason {
+    if (pkg == null || isInterday || slot == null) return 'none';
+    final startMin = _selStartMin();
+    final closeRoom = _closeMin - startMin;
+    final nextBusy = _busy.where((b) => b.startMin > startMin).fold<int?>(null, (m, b) => m == null || b.startMin < m ? b.startMin : m);
+    final busyRoom = nextBusy == null ? null : nextBusy - startMin;
+    if (busyRoom != null && busyRoom <= closeRoom) return 'busy';
+    return 'close';
+  }
+
   // Menit-mentah slot terpilih (cari di daftar slot; overnight → ≥24j). Fallback
   // parse label bila tak ketemu.
   int _selStartMin() {
