@@ -8,7 +8,9 @@
           "/verify-email*",
           "/admin/verify-email*",
           "/reset-password*",
-          "/table/*"
+          "/table/*",
+          "/t/*",
+          "/tenant/*"
         ]
       }
     ]

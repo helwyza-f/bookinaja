@@ -84,6 +84,15 @@
                 <!-- QR "Pesan di Meja": bookinaja.com/table/<token> → self-order. -->
                 <data android:scheme="https" android:host="bookinaja.com"
                       android:pathPrefix="/table"/>
+                <!-- Tenant landing (pintu utama): bookinaja.com/t/<slug> atau
+                     /tenant/<slug> → TenantProfileScreen (guest boleh browse).
+                     Pakai host apex (bukan subdomain) karena App Links autoVerify
+                     tak mendukung wildcard *.bookinaja.com; link share untuk
+                     buka app sebaiknya bentuk apex /t/<slug>. -->
+                <data android:scheme="https" android:host="bookinaja.com"
+                      android:pathPrefix="/t/"/>
+                <data android:scheme="https" android:host="bookinaja.com"
+                      android:pathPrefix="/tenant/"/>
             </intent-filter>
         </activity>
         <!-- Channel default untuk notifikasi FCM saat app di background/mati.
