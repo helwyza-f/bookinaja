@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTenant } from "@/context/tenant-context";
 import { TenantFooter } from "@/components/tenant/public/landing/footer";
+import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 import {
   getPreviewFontStyle,
   getPreviewSurfaceClass,
@@ -276,6 +277,51 @@ export default function ResourceDetailPage() {
     () => peekSlots.filter((s) => s.available).length,
     [peekSlots],
   );
+
+  // Slot untuk <SlotPicker> (peek) — startMin mentah (start dari loop sudah raw,
+  // overnight ≥24j) + flag past agar slot lewat diringkas jadi pil.
+  const peekPickerSlots = useMemo<PickerSlot[]>(() => {
+    if (isDirectSale) return [];
+    const window =
+      bestPrice?.unit_duration && bestPrice.unit_duration > 0
+        ? bestPrice.unit_duration
+        : 60;
+    const startStep = effectiveStartStep(peekIntervalMin, window);
+    const { openMinutes, closeMinutes } = getOperatingWindow(
+      profile?.open_time,
+      profile?.close_time,
+    );
+    const now = new Date();
+    const isToday = isSameDay(peekDate, now);
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const out: PickerSlot[] = [];
+    for (
+      let start = openMinutes;
+      start + window <= closeMinutes;
+      start += startStep
+    ) {
+      const end = start + window;
+      const overlapsBusy = peekBusy.some(
+        (b) => start < b.endMin && end > b.startMin,
+      );
+      const inPast = isToday && start < nowMinutes;
+      out.push({
+        time: minutesToClock(start),
+        startMin: start,
+        available: !overlapsBusy && !inPast,
+        past: inPast,
+      });
+    }
+    return out;
+  }, [
+    isDirectSale,
+    bestPrice,
+    profile?.open_time,
+    profile?.close_time,
+    peekBusy,
+    peekDate,
+    peekIntervalMin,
+  ]);
 
   const galleryImages = useMemo(() => {
     const images = [resource?.image_url, ...(resource?.gallery || [])]
@@ -572,35 +618,12 @@ export default function ResourceDetailPage() {
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-                    {peekSlots.map((slot) =>
-                      slot.available ? (
-                        <Link
-                          key={slot.time}
-                          href={slotHref(slot.time)}
-                          className="flex items-center justify-center rounded-xl border py-2.5 text-sm font-semibold transition hover:opacity-90"
-                          style={{
-                            borderColor: `${activeTheme.primary_color}55`,
-                            backgroundColor: `${activeTheme.primary_color}14`,
-                            color: activeTheme.primary_color,
-                          }}
-                        >
-                          {slot.time}
-                        </Link>
-                      ) : (
-                        <span
-                          key={slot.time}
-                          className={cn(
-                            "flex items-center justify-center rounded-xl border py-2.5 text-sm font-medium line-through opacity-40",
-                            themeVisuals.infoRowClass,
-                            themeVisuals.mutedClass,
-                          )}
-                        >
-                          {slot.time}
-                        </span>
-                      ),
-                    )}
-                  </div>
+                  <SlotPicker
+                    slots={peekPickerSlots}
+                    selected={null}
+                    onSelect={(t) => router.push(slotHref(t))}
+                    accentColor={activeTheme.primary_color}
+                  />
                   <p className={cn("text-xs leading-5", themeVisuals.mutedClass)}>
                     Slot indikatif. Durasi, DP, dan total final dihitung di langkah booking.
                   </p>
