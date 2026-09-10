@@ -25,21 +25,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _controller = PageController();
   int _page = 0;
 
+  // Dua slide, fokus OUTCOME (bukan daftar fitur). Pitch bisnis TIDAK di sini —
+  // ada link "Punya bisnis?" di Landing. Onboarding consumer harus 1 fokus.
   static const _slides = <_OnboardingSlide>[
     _OnboardingSlide(
-      pose: MascotPose.happy,
-      title: 'Temukan tempat favoritmu',
-      body: 'Jelajahi tenant untuk booking lapangan, salon, studio, sampai tempat makan — semua di satu app.',
-    ),
-    _OnboardingSlide(
       pose: MascotPose.working,
-      title: 'Pesan & bayar sekali ketuk',
-      body: 'Pilih slot atau menu, bayar langsung, dan simpan bukti pesananmu tanpa antre.',
+      title: 'Pesan tanpa antre',
+      body: 'Scan QR di meja atau buka link tempatnya — pilih menu / slot, bayar, beres. Tanpa antre, tanpa ribet.',
     ),
     _OnboardingSlide(
-      pose: MascotPose.success,
-      title: 'Punya bisnis?',
-      body: 'Kelola booking, kasir, meja, dan laporan dari HP yang sama. Masuk sebagai bisnis kapan saja.',
+      pose: MascotPose.happy,
+      title: 'Semua langgananmu, satu tempat',
+      body: 'Bukti pesanan, riwayat, dan tempat favoritmu tersimpan rapi — tinggal pesan lagi sekali ketuk.',
     ),
   ];
 

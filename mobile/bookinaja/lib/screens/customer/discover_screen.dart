@@ -271,7 +271,26 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             final type = _typeForIndex(i);
                             final list = _pageList(filtered, type);
                             if (list.isEmpty) {
-                              return const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci / kategori lain.');
+                              final searching = _query.isNotEmpty || _category.isNotEmpty;
+                              // Benar-benar belum ada tenant (tahap awal / luar
+                              // jangkauan) → first-run jujur + ajakan, BUKAN
+                              // "coba kata kunci lain" yg menyalahkan user.
+                              if (all.isEmpty) {
+                                return _firstRunEmpty(context);
+                              }
+                              if (searching) {
+                                return const StateView(mascot: MascotPose.noResult, icon: Icons.search_off, color: BK.ink3, title: 'Tidak ketemu', hint: 'Coba kata kunci / kategori lain.');
+                              }
+                              // Ada tenant, tapi belum ada untuk jenis ini.
+                              return StateView(
+                                mascot: MascotPose.happy,
+                                icon: type == 'makan' ? Icons.ramen_dining_outlined : Icons.event_available_outlined,
+                                color: BK.ink3,
+                                title: 'Belum ada di sini',
+                                hint: type == 'makan'
+                                    ? 'Belum ada tempat makan di sekitarmu. Coba tab lain atau perluas area.'
+                                    : 'Belum ada tempat booking di sekitarmu. Coba tab lain atau perluas area.',
+                              );
                             }
                             return RefreshIndicator(
                               color: BK.accent,
@@ -318,6 +337,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         });
     }
     return list;
+  }
+
+  /// First-run jujur saat direktori benar-benar kosong: bukan menyalahkan user
+  /// ("coba kata kunci lain"), tapi menjelaskan & mengarahkan ke jalur utama
+  /// B2B2C — buka lewat QR/link dari tempatnya.
+  Widget _firstRunEmpty(BuildContext context) {
+    return StateView(
+      mascot: MascotPose.happy,
+      icon: Icons.qr_code_scanner_rounded,
+      color: BK.accent,
+      title: 'Belum ada tempat di sekitarmu',
+      hint: 'Kamu bisa langsung pesan/booking dengan membuka QR atau link '
+          'yang dibagikan tempatnya. Daftar tempat di sini akan bertambah '
+          'seiring makin banyak yang bergabung.',
+      action: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: BK.accent,
+          side: const BorderSide(color: BK.accent),
+        ),
+        onPressed: () => context.read<DiscoveryController>().load(),
+        icon: const Icon(Icons.refresh_rounded, size: 18),
+        label: const Text('Muat ulang'),
+      ),
+    );
   }
 
   Widget _composedList(List<TenantDirectoryItem> list, String type) {
