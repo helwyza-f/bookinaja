@@ -41,11 +41,28 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   bool _peekLoading = false;
   bool _peekLoaded = false;
   String? _lightboxImage;
+  // Judul app bar muncul saat hero menciut — konsisten dgn halaman tenant.
+  final ScrollController _scroll = ScrollController();
+  bool _collapsed = false;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    // 320 = expandedHeight hero; muncul judul saat mendekati tinggi toolbar.
+    final collapsed = _scroll.hasClients && _scroll.offset > (320 - kToolbarHeight - 8);
+    if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
   }
 
   Future<_ResourceDetailData> _load() async {
@@ -152,12 +169,24 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
           body: Stack(
             children: [
               CustomScrollView(
+                controller: _scroll,
                 slivers: [
               SliverAppBar(
                 expandedHeight: 320,
                 pinned: true,
                 backgroundColor: BK.ink,
                 foregroundColor: Colors.white,
+                // Nama resource muncul saat hero menciut (paritas tenant profile).
+                title: AnimatedOpacity(
+                  opacity: _collapsed ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(
+                    detail.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17),
+                  ),
+                ),
                 leading: Container(
                   margin: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
