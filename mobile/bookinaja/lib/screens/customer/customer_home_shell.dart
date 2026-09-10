@@ -13,11 +13,18 @@ import '../../widgets/customer_floating_nav.dart';
 import 'customer_profile_screen.dart';
 import 'discover_screen.dart';
 import 'my_bookings_screen.dart';
+import 'customer_auth_screen.dart';
+import '../login_screen.dart';
+import '../../ui/mascot.dart';
 
 /// Shell utama sisi pelanggan: Jelajah · Aktivitas · Profil.
 /// Notifikasi diakses lewat lonceng di header Jelajah (bukan badge tab Profil).
 class CustomerHomeShell extends StatefulWidget {
-  const CustomerHomeShell({super.key});
+  /// [guest] = belum login (cold-open langsung ke browse). Tab Jelajah tetap
+  /// jalan; Aktivitas & Profil menampilkan ajakan masuk (+ pintu login tenant
+  /// di Profil). Tak ada fetch/realtime/push authed saat guest.
+  const CustomerHomeShell({super.key, this.guest = false});
+  final bool guest;
   @override
   State<CustomerHomeShell> createState() => _CustomerHomeShellState();
 }
@@ -31,6 +38,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
     CustomerShellTab.index.addListener(_onTabChanged);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.guest) return; // guest: tak ada token/badge authed
       PushService.instance.syncToken(); // daftarkan token FCM customer
       context.read<NotificationsController>().refresh(); // badge awal
     });
@@ -42,7 +50,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
+    if (state == AppLifecycleState.resumed && mounted && !widget.guest) {
       context.read<NotificationsController>().refresh();
     }
   }
@@ -67,18 +75,29 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
       RealtimeClient.instance.clearChannels(source: _rtSource);
     }
 
-    const pages = [
-      DiscoverScreen(),
-      MyBookingsScreen(),
-      CustomerProfileScreen(),
-    ];
+    final pages = widget.guest
+        ? const [
+            DiscoverScreen(isGuest: true),
+            _GuestGate(
+              icon: Icons.receipt_long_outlined,
+              title: 'Masuk untuk lihat aktivitas',
+              hint: 'Booking & pesananmu tersimpan di akun. Masuk untuk melihat status & bayar.',
+            ),
+            _GuestProfile(),
+          ]
+        : const [
+            DiscoverScreen(),
+            MyBookingsScreen(),
+            CustomerProfileScreen(),
+          ];
     final i = CustomerShellTab.index.value;
     final tablet = context.isTablet;
 
     // Badge tab Aktivitas = jumlah aktivitas yang perlu tindakan (perlu bayar /
-    // bukti direview / pesanan siap). Menggantikan banner di Jelajah.
-    final needAction =
-        (context.watch<MyBookingsController>().active.data ?? const []).where((e) => e.needsAction).length;
+    // bukti direview / pesanan siap). Guest tak punya aktivitas.
+    final needAction = widget.guest
+        ? 0
+        : (context.watch<MyBookingsController>().active.data ?? const []).where((e) => e.needsAction).length;
 
     Widget nav = CustomerFloatingNav(
       currentIndex: i,
@@ -101,6 +120,108 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
         children: [
           Positioned.fill(child: IndexedStack(index: i, children: pages)),
           Align(alignment: Alignment.bottomCenter, child: nav),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tab guest (Aktivitas): ajakan masuk + jalan pintas kembali ke Jelajah.
+class _GuestGate extends StatelessWidget {
+  const _GuestGate({required this.icon, required this.title, required this.hint});
+  final IconData icon;
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: StateView(
+            mascot: MascotPose.happy,
+            icon: icon,
+            color: BK.accent,
+            title: title,
+            hint: hint,
+            action: Column(mainAxisSize: MainAxisSize.min, children: [
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CustomerAuthScreen())),
+                child: const Text('Masuk / Daftar'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => CustomerShellTab.go(CustomerShellTab.discover),
+                child: const Text('Jelajah tempat'),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tab guest (Profil): ajakan masuk customer + PINTU LOGIN TENANT/BISNIS.
+class _GuestProfile extends StatelessWidget {
+  const _GuestProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, kFloatingNavReserve),
+        children: [
+          const Text('Profil', style: BKText.h1),
+          const SizedBox(height: 16),
+          BKCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Masuk untuk pengalaman penuh',
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('Simpan pesanan & riwayat, favoritkan tempat, dan bayar lebih cepat.',
+                  style: BKText.hintN.copyWith(height: 1.4)),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 12)),
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const CustomerAuthScreen())),
+                  child: const Text('Masuk / Daftar', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          // Pintu tenant/bisnis — di sinilah owner/staff masuk (bukan lagi di
+          // tembok Landing). Tempat yang wajar dicari: area Profil/akun.
+          InkWell(
+            borderRadius: BorderRadius.circular(BK.radius),
+            onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LoginScreen())),
+            child: BKCard(
+              child: Row(children: [
+                Container(
+                  width: 40, height: 40,
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+                  child: const Icon(Icons.store_mall_directory_outlined, color: BK.accent, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Punya bisnis?', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                    Text('Masuk sebagai tenant / staff', style: BKText.hintN),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right, color: BK.ink3),
+              ]),
+            ),
+          ),
         ],
       ),
     );

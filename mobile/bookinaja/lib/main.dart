@@ -49,7 +49,6 @@ import 'state/my_bookings_controller.dart';
 import 'theme.dart';
 import 'screens/splash_screen.dart';
 import 'screens/onboarding_screen.dart';
-import 'screens/landing_screen.dart';
 import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
 import 'ui/app_shell.dart';
@@ -282,7 +281,10 @@ class _AuthGate extends StatelessWidget {
     if (!auth.isLoggedIn && !auth.introSeen) {
       return OnboardingScreen(onDone: auth.markIntroSeen);
     }
-    if (!auth.isLoggedIn) return const LandingScreen();
+    // Cold-open langsung ke browse (shell customer mode guest) — tanpa tembok
+    // Landing. Login customer via tab Profil/aksi; login tenant/staff juga di
+    // tab Profil ("Punya bisnis?"). Onboarding tetap tampil sekali di atas.
+    if (!auth.isLoggedIn) return const CustomerHomeShell(guest: true);
     if (auth.isCustomer) return const CustomerHomeShell();
     // Staff tenant (account-first): pilih workspace dulu, lalu operasional.
     if (!auth.hasWorkspace) return const WorkspacePickerScreen();
