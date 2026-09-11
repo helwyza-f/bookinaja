@@ -121,12 +121,22 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 		return nil, err
 	}
 	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut
+	// Rincian item terjual selama shift: rentang [opened_at, closed_at/now).
+	end := time.Now()
+	if sess.ClosedAt != nil {
+		end = *sess.ClosedAt
+	}
+	sales, err := s.repo.SessionSales(ctx, sess.TenantID, sess.OpenedAt, end)
+	if err != nil {
+		return nil, err
+	}
 	return &SessionView{
 		Session:         *sess,
 		Totals:          totals,
 		Expected:        expected,
 		NeedsDailyClose: s.computeNeedsDailyClose(ctx, sess),
 		Stale:           s.computeStale(ctx, sess),
+		Sales:           sales,
 	}, nil
 }
 

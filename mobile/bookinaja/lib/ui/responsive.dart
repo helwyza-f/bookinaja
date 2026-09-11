@@ -38,3 +38,27 @@ extension FormFactorContext on BuildContext {
   FormFactor get ff => formFactorOf(this);
   bool get isTablet => MediaQuery.sizeOf(this).width >= kTabletBreakpoint;
 }
+
+/// Membungkus SELURUH halaman (Scaffold + AppBar) agar dibatasi lebar & di-center
+/// di tablet — meniru cap yang diberikan app-shell ke konten tab. Dipakai layar
+/// yang di-PUSH berdiri sendiri (mis. detail Laporan) supaya konsisten dgn tab.
+/// Di HP: passthrough. Gutter diisi [background] agar tak menembus route bawah.
+class TabletCentered extends StatelessWidget {
+  final Widget child;
+  final Color background;
+  const TabletCentered({super.key, required this.child, required this.background});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.isTablet) return child;
+    return ColoredBox(
+      color: background,
+      child: LayoutBuilder(
+        builder: (ctx, c) {
+          final w = c.maxWidth > kContentMaxWidth ? kContentMaxWidth : c.maxWidth;
+          return Center(child: SizedBox(width: w, height: c.maxHeight, child: child));
+        },
+      ),
+    );
+  }
+}

@@ -105,7 +105,9 @@ class _Home extends StatelessWidget {
       ReportKind.pelanggan,
     ];
     final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
-    return Scaffold(
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         centerTitle: false,
@@ -140,6 +142,7 @@ class _Home extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -253,7 +256,9 @@ class _DetailState extends State<_Detail> {
       });
     }
     final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
-    return Scaffold(
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg,
@@ -300,6 +305,7 @@ class _DetailState extends State<_Detail> {
           ),
         ),
       ),
+    ),
     );
   }
 

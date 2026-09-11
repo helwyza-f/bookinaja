@@ -5,6 +5,7 @@ import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
+import '../ui/responsive.dart';
 import 'z_report_screen.dart';
 
 const _kMon = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -143,7 +144,9 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
                     ],
                   )));
 
-    return Scaffold(
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg,
@@ -163,6 +166,7 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
         onRefresh: _load,
         child: body,
       ),
+    ),
     );
   }
 

@@ -5,6 +5,7 @@ import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/z_report_print.dart';
 
@@ -84,7 +85,9 @@ class _ZReportScreenState extends State<ZReportScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _session;
-    return Scaffold(
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg,
@@ -109,6 +112,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
           : (s == null
               ? Center(child: Text(_error ?? 'Sesi tidak ditemukan', style: BKText.bodyMdN))
               : _body(context, s)),
+    ),
     );
   }
 
@@ -191,6 +195,51 @@ class _ZReportScreenState extends State<ZReportScreen> {
         else
           _statusBar(BK.critSoft, BK.crit, Icons.warning_amber_rounded,
               'Ada selisih ${variance < 0 ? '−' : ''}Rp ${rupiah(variance.abs())} — perlu ditinjau'),
+
+        // Rincian item terjual selama shift (qty + amount) — melengkapi
+        // rekonsiliasi kas dengan "apa yang terjual".
+        if (s.sales.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: Text('TERJUAL DI SHIFT INI',
+                  style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+            ),
+            Text(
+              '${s.sales.fold<int>(0, (a, e) => a + e.qty)} item · Rp ${rupiah(s.sales.fold<int>(0, (a, e) => a + e.amount))}',
+              style: BKText.small.copyWith(color: BK.ink3),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(
+              children: [
+                for (final ln in s.sales)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(
+                        width: 34,
+                        child: Text('${ln.qty}×',
+                            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+                      ),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(ln.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                          if (ln.type.isNotEmpty)
+                            Text(ln.type, style: BKText.hintN),
+                        ]),
+                      ),
+                      const SizedBox(width: 10),
+                      Text('Rp ${rupiah(ln.amount)}',
+                          style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+              ],
+            ),
+          ),
+        ],
 
         if (t.drawerOpen > 0) ...[
           const SizedBox(height: 16),

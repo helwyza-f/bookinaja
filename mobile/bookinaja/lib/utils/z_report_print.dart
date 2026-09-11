@@ -121,6 +121,25 @@ String buildSessionZReportBody({
     b.writeln(_ln('Hitung fisik', rupiah(s.counted ?? 0)));
     b.writeln(_ln('Selisih', rupiah(s.variance ?? 0)));
   }
+  // Rincian item terjual selama shift (qty + amount).
+  if (s.sales.isNotEmpty) {
+    b.writeln('');
+    b.writeln('TERJUAL DI SHIFT INI');
+    var totQty = 0;
+    var totAmt = 0;
+    for (final ln in s.sales) {
+      totQty += ln.qty;
+      totAmt += ln.amount;
+      final amt = rupiah(ln.amount);
+      var left = '${ln.qty}x ${ln.name}';
+      final maxLeft = 32 - amt.length - 1;
+      if (maxLeft > 3 && left.length > maxLeft) {
+        left = '${left.substring(0, maxLeft - 2)}..';
+      }
+      b.writeln(_ln(left, amt));
+    }
+    b.writeln(_ln('Total ($totQty item)', rupiah(totAmt)));
+  }
   if (t.drawerOpen > 0) {
     b.writeln('');
     b.writeln(_ln('Laci dibuka manual', '${t.drawerOpen}x'));

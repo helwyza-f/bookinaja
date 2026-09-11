@@ -71,6 +71,21 @@ class CashTotals {
 }
 
 /// Satu shift kas terbuka (atau ringkasan shift yang sudah ditutup).
+/// Satu baris item terjual selama shift (Z-report): nama, tipe, qty, amount.
+class SessionSaleLine {
+  final String name;
+  final String type;
+  final int qty;
+  final int amount;
+  const SessionSaleLine({this.name = '', this.type = '', this.qty = 0, this.amount = 0});
+  factory SessionSaleLine.fromJson(Map<String, dynamic> j) => SessionSaleLine(
+        name: '${j['name'] ?? ''}',
+        type: '${j['type'] ?? ''}',
+        qty: _int(j['qty']),
+        amount: _int(j['amount']),
+      );
+}
+
 class CashSession {
   final String id;
   final int openingFloat;
@@ -81,6 +96,9 @@ class CashSession {
   final DateTime? openedAt;
   final DateTime? closedAt;
   final CashTotals totals;
+
+  /// Item terjual selama shift ini (qty + amount) — melengkapi rekonsiliasi kas.
+  final List<SessionSaleLine> sales;
 
   /// Sesi terbuka sudah melewati batas hari & owner mewajibkan tutup harian →
   /// tampilkan pengingat/gerbang "tutup buku kemarin dulu".
@@ -102,6 +120,7 @@ class CashSession {
     this.totals = const CashTotals(),
     this.needsDailyClose = false,
     this.stale = false,
+    this.sales = const [],
   });
 
   bool get isOpen => status == 'open';
@@ -118,6 +137,12 @@ class CashSession {
         totals: j['totals'] is Map ? CashTotals.fromJson(Map<String, dynamic>.from(j['totals'])) : const CashTotals(),
         needsDailyClose: j['needs_daily_close'] == true,
         stale: j['stale'] == true,
+        sales: (j['sales'] is List)
+            ? (j['sales'] as List)
+                .whereType<Map>()
+                .map((e) => SessionSaleLine.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
+            : const [],
       );
 
   /// Waktu buka diformat "HH:MM" (lokal) untuk pill header; kosong bila tak ada.

@@ -148,6 +148,28 @@ func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (To
 	return t, err
 }
 
+// SessionSales mengagregasi item terjual (sales_order_items) pada rentang waktu
+// shift [start, end). Order dibatalkan dikecualikan. qty = SUM(quantity),
+// amount = SUM(subtotal). Dipakai Z-report untuk "apa yang terjual di shift".
+func (r *Repository) SessionSales(ctx context.Context, tenantID uuid.UUID, start, end time.Time) ([]SessionSaleLine, error) {
+	lines := []SessionSaleLine{}
+	if err := r.db.SelectContext(ctx, &lines, `
+		SELECT i.item_name AS name,
+		       MIN(i.item_type) AS type,
+		       COALESCE(SUM(i.quantity), 0) AS qty,
+		       COALESCE(SUM(i.subtotal), 0)::bigint AS amount
+		FROM sales_order_items i
+		JOIN sales_orders o ON o.id = i.sales_order_id
+		WHERE o.tenant_id = $1
+		  AND o.created_at >= $2 AND o.created_at < $3
+		  AND o.status <> 'cancelled'
+		GROUP BY i.item_name
+		ORDER BY amount DESC, name ASC`, tenantID, start, end); err != nil {
+		return nil, err
+	}
+	return lines, nil
+}
+
 func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Movement, error) {
 	var out []Movement
 	err := r.db.SelectContext(ctx, &out, `

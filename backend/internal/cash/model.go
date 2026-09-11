@@ -125,4 +125,16 @@ type SessionView struct {
 	// tenant), TERLEPAS dari setelan wajib-tutup-harian. Dipakai client untuk
 	// awareness (badge + prompt) agar kasir sadar sesi kemarin belum ditutup.
 	Stale bool `json:"stale"`
+	// Sales = rincian item terjual SELAMA shift ini (dari sales_order_items pada
+	// rentang [opened_at, closed_at/now)). Melengkapi rekonsiliasi kas dengan
+	// "apa yang terjual" — qty & amount per item, seperti Z-report kasir.
+	Sales []SessionSaleLine `json:"sales"`
+}
+
+// SessionSaleLine: satu baris agregasi item terjual pada shift (per nama item).
+type SessionSaleLine struct {
+	Name   string `db:"name" json:"name"`
+	Type   string `db:"type" json:"type"`
+	Qty    int64  `db:"qty" json:"qty"`
+	Amount int64  `db:"amount" json:"amount"`
 }
