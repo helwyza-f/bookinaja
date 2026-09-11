@@ -303,7 +303,9 @@ class BookingDetail {
   // No-show: hanya booking yang sudah confirmed/aktif dan jadwal mulainya
   // sudah lewat (mencerminkan aturan backend).
   bool get canMarkNoShow {
-    if (statusRaw != 'confirmed' && statusRaw != 'active') return false;
+    // Hanya booking CONFIRMED yang sudah lewat waktu mulai tapi belum dimulai.
+    // Sesi 'active' berarti customer sudah datang/mulai → no-show tak berlaku.
+    if (statusRaw != 'confirmed') return false;
     final start = startLocal;
     return start != null && start.isBefore(DateTime.now());
   }
