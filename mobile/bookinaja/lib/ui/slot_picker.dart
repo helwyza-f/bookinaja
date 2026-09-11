@@ -218,20 +218,41 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
       padding: const EdgeInsets.only(top: 10),
       child: Material(
         color: BK.accentSoft,
-        borderRadius: BorderRadius.circular(BK.rSm),
+        borderRadius: BorderRadius.circular(BK.r14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(BK.rSm),
+          borderRadius: BorderRadius.circular(BK.r14),
           onTap: () => _page.animateToPage(target, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            padding: const EdgeInsets.all(12),
             child: Row(children: [
-              const Icon(Icons.event_available_rounded, size: 18, color: BK.accent),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('Tak ada slot di ${active.name.toLowerCase()} — lompat ke $name ($cnt tersedia)',
-                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(color: BK.card, shape: BoxShape.circle),
+                child: const Icon(Icons.event_busy_rounded, size: 18, color: BK.accent),
               ),
-              const Icon(Icons.arrow_forward_rounded, size: 16, color: BK.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Belum ada slot di ${active.name}',
+                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+                  const SizedBox(height: 2),
+                  Text('$cnt slot tersedia di $name',
+                      style: BKText.captionN.copyWith(color: BK.ink2)),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              // Tombol aksi jelas (bukan sekadar teks) → "Ke Siang →".
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.rPill)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('Ke $name',
+                      style: BKText.captionN.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
+                ]),
+              ),
             ]),
           ),
         ),
