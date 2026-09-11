@@ -157,6 +157,44 @@ func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID u
 	return out, err
 }
 
+// ListSessions mengembalikan sesi kas pada rentang [start, end) (UTC), terbaru
+// dulu, lengkap dengan agregat mutasi & nama staff. Untuk riwayat Rekap Kas.
+func (r *Repository) ListSessions(ctx context.Context, tenantID uuid.UUID, start, end time.Time) ([]SessionHistoryRow, error) {
+	var out []SessionHistoryRow
+	err := r.db.SelectContext(ctx, &out, `
+		SELECT
+			s.id,
+			s.opening_float,
+			s.expected_amount,
+			s.counted_amount,
+			s.variance,
+			s.status,
+			s.opened_at,
+			s.closed_at,
+			COALESCE(s.note, '')                            AS note,
+			COALESCE(ou.name, '')                           AS opened_by_name,
+			COALESCE(cu.name, '')                           AS closed_by_name,
+			COALESCE(m.sales, 0)                            AS sales,
+			COALESCE(m.cash_in, 0)                          AS cash_in,
+			COALESCE(m.cash_out, 0)                         AS cash_out,
+			COALESCE(m.txn_count, 0)                        AS txn_count,
+			(s.opening_float + COALESCE(m.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0)) AS expected_live
+		FROM cash_sessions s
+		LEFT JOIN users ou ON ou.id = s.opened_by
+		LEFT JOIN users cu ON cu.id = s.closed_by
+		LEFT JOIN (
+			SELECT session_id,
+				COALESCE(SUM(amount) FILTER (WHERE kind = 'sale'), 0)    AS sales,
+				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_in'), 0) AS cash_in,
+				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_out'), 0) AS cash_out,
+				COALESCE(COUNT(*) FILTER (WHERE kind = 'sale'), 0)       AS txn_count
+			FROM cash_movements GROUP BY session_id
+		) m ON m.session_id = s.id
+		WHERE s.tenant_id = $1 AND s.opened_at >= $2 AND s.opened_at < $3
+		ORDER BY s.opened_at DESC`, tenantID, start, end)
+	return out, err
+}
+
 // --- Daily report (standalone, tak bergantung sesi kas) ---
 
 // DailyReport merakit ringkasan penjualan pada rentang [start, end) (UTC, sudah

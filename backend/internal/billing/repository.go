@@ -914,6 +914,43 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 	return TenantSeriesRes{Items: items}, nil
 }
 
+// ResourceMix — layanan/resource terlaris (booking): jumlah booking + omzet per
+// resource dalam rentang. Padanan [ProductMix] untuk sisi reservasi.
+func (r *Repository) ResourceMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	where := []string{"b.tenant_id = $1", "LOWER(COALESCE(b.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
+	args := []any{tenantID}
+	if q.From != "" {
+		args = append(args, q.From, reportTZ(q))
+		where = append(where, fmt.Sprintf("COALESCE(b.start_time, b.created_at) >= ($%d::timestamp AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	if q.To != "" {
+		args = append(args, q.To, reportTZ(q))
+		where = append(where, fmt.Sprintf("COALESCE(b.start_time, b.created_at) < (($%d::timestamp + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT
+			COALESCE(NULLIF(res.name, ''), 'Tanpa nama') AS name,
+			COALESCE(NULLIF(res.category, ''), 'layanan') AS category,
+			COALESCE(COUNT(*), 0) AS qty,
+			COALESCE(SUM(b.grand_total), 0) AS revenue
+		FROM bookings b
+		LEFT JOIN resources res ON res.id = b.resource_id
+		WHERE `+strings.Join(where, " AND ")+`
+		GROUP BY name, category
+		ORDER BY qty DESC, name ASC
+		LIMIT 100`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
 func (r *Repository) ListTenantExpenseReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	q, offset := reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)

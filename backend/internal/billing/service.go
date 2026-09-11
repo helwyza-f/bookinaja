@@ -488,6 +488,10 @@ func (s *Service) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQu
 	return s.repo.ProductMix(ctx, tenantID, q)
 }
 
+func (s *Service) ResourceMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	return s.repo.ResourceMix(ctx, tenantID, q)
+}
+
 // SalesInsight menjalankan ketiga agregat section Penjualan secara paralel &
 // menggabungkannya ke satu respons — memangkas 3 round-trip klien jadi 1.
 func (s *Service) SalesInsight(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (SalesInsightRes, error) {

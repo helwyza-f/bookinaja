@@ -80,6 +80,30 @@ func (s *Service) DailyReport(ctx context.Context, tenantID uuid.UUID, dateStr s
 	return rep, nil
 }
 
+// ListSessions mengembalikan riwayat sesi kas untuk sebuah bulan (monthStr =
+// "YYYY-MM"; kosong = bulan berjalan) dalam timezone tenant. Untuk halaman
+// riwayat "Rekap Kas & Shift".
+func (s *Service) ListSessions(ctx context.Context, tenantID uuid.UUID, monthStr string) ([]SessionHistoryRow, error) {
+	tz, _ := s.repo.GetTenantTimezone(ctx, tenantID)
+	loc, err := time.LoadLocation(strings.TrimSpace(tz))
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+	now := time.Now().In(loc)
+	var start time.Time
+	if strings.TrimSpace(monthStr) == "" {
+		start = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
+	} else {
+		parsed, perr := time.ParseInLocation("2006-01", strings.TrimSpace(monthStr), loc)
+		if perr != nil {
+			return nil, errors.New("format bulan harus YYYY-MM")
+		}
+		start = time.Date(parsed.Year(), parsed.Month(), 1, 0, 0, 0, 0, loc)
+	}
+	end := start.AddDate(0, 1, 0)
+	return s.repo.ListSessions(ctx, tenantID, start.UTC(), end.UTC())
+}
+
 // --- Sessions ---
 
 // CurrentSessionView mengembalikan shift terbuka (dengan ringkasan) atau nil.

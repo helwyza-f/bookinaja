@@ -405,6 +405,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				cashGroup.POST("/session/open", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.OpenSession)
 				cashGroup.POST("/session/close", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.CloseSession)
 				cashGroup.GET("/session/:id/report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.SessionReport)
+				cashGroup.GET("/sessions", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.ListSessions)
 				// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
 				cashGroup.GET("/daily-report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.DailyReport)
 				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
@@ -422,6 +423,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/timeseries", cfg.BillingHandler.GetTenantRevenueTimeseries)
 				reports.GET("/payment-breakdown", cfg.BillingHandler.GetTenantPaymentBreakdown)
 				reports.GET("/product-mix", cfg.BillingHandler.GetTenantProductMix)
+				// Layanan/resource terlaris (sisi booking) — padanan product-mix.
+				reports.GET("/resource-mix", cfg.BillingHandler.GetTenantResourceMix)
 				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
 				reports.GET("/sales-insight", cfg.BillingHandler.GetTenantSalesInsight)
 			}

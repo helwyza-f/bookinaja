@@ -216,6 +216,22 @@ func (h *Handler) SessionReport(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"session": view, "movements": moves})
 }
 
+// GET /admin/cash/sessions?month=YYYY-MM (month opsional → bulan berjalan).
+// Riwayat sesi kas untuk halaman "Rekap Kas & Shift".
+func (h *Handler) ListSessions(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	rows, err := h.service.ListSessions(c.Request.Context(), tenantID, c.Query("month"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": rows})
+}
+
 // GET /admin/cash/daily-report?date=YYYY-MM-DD (date opsional → hari ini)
 func (h *Handler) DailyReport(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

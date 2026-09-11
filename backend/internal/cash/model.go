@@ -89,6 +89,29 @@ type Totals struct {
 	DrawerOpen int64 `db:"drawer_open" json:"drawer_open"` // jumlah kali laci dibuka manual
 }
 
+// SessionHistoryRow = satu sesi untuk daftar riwayat "Rekap Kas & Shift":
+// kolom sesi inti + agregat mutasi + nama staff (opened_by/closed_by) + expected
+// live. Sengaja flat (bukan embed Session) supaya SELECT eksplisit aman di
+// sqlx safe-mode. Label Pagi/Siang/Malam diturunkan klien dari opened_at.
+type SessionHistoryRow struct {
+	ID             uuid.UUID  `db:"id" json:"id"`
+	OpeningFloat   int64      `db:"opening_float" json:"opening_float"`
+	ExpectedAmount int64      `db:"expected_amount" json:"expected_amount"`
+	CountedAmount  *int64     `db:"counted_amount" json:"counted_amount,omitempty"`
+	Variance       *int64     `db:"variance" json:"variance,omitempty"`
+	Status         string     `db:"status" json:"status"`
+	OpenedAt       time.Time  `db:"opened_at" json:"opened_at"`
+	ClosedAt       *time.Time `db:"closed_at" json:"closed_at,omitempty"`
+	Note           string     `db:"note" json:"note"`
+	OpenedByName   string     `db:"opened_by_name" json:"opened_by_name"`
+	ClosedByName   string     `db:"closed_by_name" json:"closed_by_name"`
+	Sales          int64      `db:"sales" json:"sales"`
+	CashIn         int64      `db:"cash_in" json:"cash_in"`
+	CashOut        int64      `db:"cash_out" json:"cash_out"`
+	TxnCount       int64      `db:"txn_count" json:"txn_count"`
+	ExpectedLive   int64      `db:"expected_live" json:"expected_live"` // float + sales + cash_in − cash_out
+}
+
 // SessionView = shift + ringkasan, dikembalikan ke client.
 type SessionView struct {
 	Session
