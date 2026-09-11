@@ -154,45 +154,54 @@ func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (To
 // di-settle TUNAI di sesi ini (entitas yang punya cash_movement kind='sale').
 // Tiap himpunan gabungan Produk (sales_order_items) + Resource (bookings) →
 // mode-aware otomatis (yang tak ada tak muncul). Order/booking dibatalkan dibuang.
-func (r *Repository) SessionSalesBreakdown(ctx context.Context, tenantID, sessionID uuid.UUID, start, end time.Time) (all, cash []SessionSaleLine, err error) {
-	// SEMUA metode — rentang waktu shift. Param: $1 tenant, $2 start, $3 end.
-	allProducts := `
+// SessionSales = detail item terjual pada rentang shift [start,end), SEMUA
+// metode. Gabungan Produk (sales_order_items) + Resource (bookings→resources),
+// mode-aware (yang tak ada tak muncul). Order/booking dibatalkan dibuang.
+func (r *Repository) SessionSales(ctx context.Context, tenantID uuid.UUID, start, end time.Time) ([]SessionSaleLine, error) {
+	products := `
 		SELECT i.item_name AS name, MIN(i.item_type) AS type,
 		       COALESCE(SUM(i.quantity),0) AS qty, COALESCE(SUM(i.subtotal),0)::bigint AS amount
 		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
 		WHERE o.tenant_id = $1 AND o.created_at >= $2 AND o.created_at < $3 AND o.status <> 'cancelled'
 		GROUP BY i.item_name`
-	allResources := `
+	resources := `
 		SELECT COALESCE(NULLIF(BTRIM(r.name), ''), 'Resource') AS name, 'resource' AS type,
 		       COUNT(*) AS qty, COALESCE(SUM(b.grand_total),0)::bigint AS amount
 		FROM bookings b LEFT JOIN resources r ON r.id = b.resource_id
 		WHERE b.tenant_id = $1 AND b.created_at >= $2 AND b.created_at < $3 AND b.status <> 'cancelled'
 		GROUP BY r.name`
-	if all, err = r.unionSaleLines(ctx, allProducts, allResources, tenantID, start, end); err != nil {
-		return nil, nil, err
-	}
+	return r.unionSaleLines(ctx, products, resources, tenantID, start, end)
+}
 
-	// TUNAI — entitas (order/booking) yang punya cash_movement 'sale' di sesi ini.
-	// booking_id generik → cocokkan ke sales_orders ATAU bookings.
-	// Param: $1 tenant, $2 session (kontigu, tanpa lubang).
-	cashProducts := `
-		SELECT i.item_name AS name, MIN(i.item_type) AS type,
-		       COALESCE(SUM(i.quantity),0) AS qty, COALESCE(SUM(i.subtotal),0)::bigint AS amount
-		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
-		WHERE o.tenant_id = $1 AND o.status <> 'cancelled'
-		  AND o.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $2 AND kind = 'sale' AND booking_id IS NOT NULL)
-		GROUP BY i.item_name`
-	cashResources := `
-		SELECT COALESCE(NULLIF(BTRIM(r.name), ''), 'Resource') AS name, 'resource' AS type,
-		       COUNT(*) AS qty, COALESCE(SUM(b.grand_total),0)::bigint AS amount
-		FROM bookings b LEFT JOIN resources r ON r.id = b.resource_id
-		WHERE b.tenant_id = $1 AND b.status <> 'cancelled'
-		  AND b.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $2 AND kind = 'sale' AND booking_id IS NOT NULL)
-		GROUP BY r.name`
-	if cash, err = r.unionSaleLines(ctx, cashProducts, cashResources, tenantID, sessionID); err != nil {
-		return nil, nil, err
+// SessionPayments = penerimaan shift PER METODE pada rentang [start,end).
+// Menyatukan pembayaran POS (sales_order_events) & booking (booking_payment_
+// attempts terverifikasi) — sama sumber dgn Laporan, tapi di-scope ke shift.
+func (r *Repository) SessionPayments(ctx context.Context, tenantID uuid.UUID, start, end time.Time) ([]PaymentLine, error) {
+	lines := []PaymentLine{}
+	if err := r.db.SelectContext(ctx, &lines, `
+		WITH paid AS (
+			SELECT e.method_code AS method_code, e.amount AS amount
+			FROM sales_order_events e
+			WHERE e.tenant_id = $1 AND e.event_type = 'payment'
+			  AND e.created_at >= $2 AND e.created_at < $3
+			UNION ALL
+			SELECT a.method_code AS method_code, a.amount AS amount
+			FROM booking_payment_attempts a
+			WHERE a.tenant_id = $1 AND a.status = 'verified'
+			  AND COALESCE(a.verified_at, a.created_at) >= $2
+			  AND COALESCE(a.verified_at, a.created_at) < $3
+		)
+		SELECT paid.method_code AS method_code,
+		       COALESCE(NULLIF(BTRIM(pm.display_name), ''), paid.method_code) AS label,
+		       COALESCE(SUM(paid.amount), 0) AS amount
+		FROM paid
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = $1 AND pm.code = paid.method_code
+		GROUP BY paid.method_code, label
+		HAVING COALESCE(SUM(paid.amount), 0) <> 0
+		ORDER BY amount DESC`, tenantID, start, end); err != nil {
+		return nil, err
 	}
-	return all, cash, nil
+	return lines, nil
 }
 
 // unionSaleLines menjalankan query produk + resource dgn [args] yang sama, lalu

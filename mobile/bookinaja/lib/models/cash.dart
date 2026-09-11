@@ -1,3 +1,5 @@
+import 'report.dart' show MethodLine;
+
 /// Setelan cash drawer & sesi kas (opt-in; default MATI). Cermin kolom tenant
 /// di backend, diekspos lewat /admin/cash/settings.
 class CashSettings {
@@ -97,10 +99,10 @@ class CashSession {
   final DateTime? closedAt;
   final CashTotals totals;
 
-  /// Item terjual selama shift — [sales] SEMUA metode, [salesCash] subset yang
-  /// di-settle tunai di sesi ini. Melengkapi rekonsiliasi kas.
+  /// [payments] = penerimaan shift per metode (Tunai/QRIS/dll) → inti
+  /// rekonsiliasi. [sales] = detail item terjual (produk + resource), mode-aware.
+  final List<MethodLine> payments;
   final List<SessionSaleLine> sales;
-  final List<SessionSaleLine> salesCash;
 
   /// Sesi terbuka sudah melewati batas hari & owner mewajibkan tutup harian →
   /// tampilkan pengingat/gerbang "tutup buku kemarin dulu".
@@ -122,8 +124,8 @@ class CashSession {
     this.totals = const CashTotals(),
     this.needsDailyClose = false,
     this.stale = false,
+    this.payments = const [],
     this.sales = const [],
-    this.salesCash = const [],
   });
 
   bool get isOpen => status == 'open';
@@ -140,8 +142,18 @@ class CashSession {
         totals: j['totals'] is Map ? CashTotals.fromJson(Map<String, dynamic>.from(j['totals'])) : const CashTotals(),
         needsDailyClose: j['needs_daily_close'] == true,
         stale: j['stale'] == true,
+        payments: (j['payments'] is List)
+            ? (j['payments'] as List).whereType<Map>().map((e) {
+                final code = '${e['method_code'] ?? ''}';
+                final label = '${e['label'] ?? ''}'.trim();
+                return MethodLine(
+                  code: code,
+                  label: label.isEmpty ? code : label,
+                  amount: _int(e['amount']),
+                );
+              }).toList()
+            : const [],
         sales: _saleLines(j['sales']),
-        salesCash: _saleLines(j['sales_cash']),
       );
 
   /// Waktu buka diformat "HH:MM" (lokal) untuk pill header; kosong bila tak ada.

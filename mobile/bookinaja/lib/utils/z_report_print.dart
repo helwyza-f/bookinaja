@@ -94,7 +94,6 @@ Future<bool> printZReport({
 String buildSessionZReportBody({
   required CashSession s,
   String kasir = '',
-  bool cashOnly = false,
 }) {
   final now = DateTime.now();
   String clock(DateTime? d) =>
@@ -122,15 +121,24 @@ String buildSessionZReportBody({
     b.writeln(_ln('Hitung fisik', rupiah(s.counted ?? 0)));
     b.writeln(_ln('Selisih', rupiah(s.variance ?? 0)));
   }
-  // Rincian item terjual selama shift (qty + amount). Ikuti toggle: semua
-  // metode atau tunai saja.
-  final saleLines = cashOnly ? s.salesCash : s.sales;
-  if (saleLines.isNotEmpty) {
+  // Penjualan shift per metode (Tunai/QRIS/dll) — inti rekonsiliasi.
+  if (s.payments.isNotEmpty) {
     b.writeln('');
-    b.writeln(cashOnly ? 'TERJUAL (TUNAI)' : 'TERJUAL DI SHIFT INI');
+    b.writeln('PENJUALAN PER METODE');
+    var totPay = 0;
+    for (final m in s.payments) {
+      totPay += m.amount;
+      b.writeln(_ln(m.label, rupiah(m.amount)));
+    }
+    b.writeln(_ln('Total penjualan', rupiah(totPay)));
+  }
+  // Detail item terjual (produk kasir + resource booking, mode-aware).
+  if (s.sales.isNotEmpty) {
+    b.writeln('');
+    b.writeln('DETAIL ITEM TERJUAL');
     var totQty = 0;
     var totAmt = 0;
-    for (final ln in saleLines) {
+    for (final ln in s.sales) {
       totQty += ln.qty;
       totAmt += ln.amount;
       final amt = rupiah(ln.amount);
@@ -155,11 +163,10 @@ Future<bool> printSessionZReport({
   required String businessName,
   required CashSession session,
   String kasir = '',
-  bool cashOnly = false,
 }) async {
   return ThermalPrinter.instance.printReceipt(
     title: businessName.trim().isEmpty ? 'Z-REPORT' : businessName.trim(),
-    body: buildSessionZReportBody(s: session, kasir: kasir, cashOnly: cashOnly),
+    body: buildSessionZReportBody(s: session, kasir: kasir),
   );
 }
 

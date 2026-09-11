@@ -32,7 +32,6 @@ class _ZReportScreenState extends State<ZReportScreen> {
   bool _loading = true;
   bool _printing = false;
   String? _error;
-  bool _cashOnly = false; // toggle rincian: false=semua metode, true=tunai saja
 
   @override
   void initState() {
@@ -70,7 +69,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
     setState(() => _printing = true);
     try {
       final biz = context.read<AuthController>().workspace?.name ?? '';
-      final ok = await printSessionZReport(businessName: biz, session: s, kasir: widget.kasir, cashOnly: _cashOnly);
+      final ok = await printSessionZReport(businessName: biz, session: s, kasir: widget.kasir);
       if (!mounted) return;
       ok
           ? BkToast.success(context, 'Z-Report tercetak')
@@ -197,67 +196,67 @@ class _ZReportScreenState extends State<ZReportScreen> {
           _statusBar(BK.critSoft, BK.crit, Icons.warning_amber_rounded,
               'Ada selisih ${variance < 0 ? '−' : ''}Rp ${rupiah(variance.abs())} — perlu ditinjau'),
 
-        // Rincian item terjual selama shift (qty + amount) — melengkapi
-        // rekonsiliasi kas. Toggle: SEMUA metode vs TUNAI saja.
-        if (s.sales.isNotEmpty || s.salesCash.isNotEmpty) ...[
+        // Penjualan shift PER METODE — inti rekonsiliasi (Tunai = masuk laci).
+        if (s.payments.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('PENJUALAN SHIFT · PER METODE',
+              style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+          const SizedBox(height: 8),
+          BKCard(
+            child: Column(children: [
+              for (final m in s.payments)
+                _row(
+                  m.label,
+                  'Rp ${rupiah(m.amount)}',
+                  color: m.code.toLowerCase() == 'cash' ? BK.live : null,
+                ),
+              const Divider(height: 18, color: BK.line),
+              _row('Total penjualan',
+                  'Rp ${rupiah(s.payments.fold<int>(0, (a, e) => a + e.amount))}',
+                  bold: true),
+            ]),
+          ),
+        ],
+
+        // Detail item terjual (mode-aware: produk kasir + resource booking).
+        if (s.sales.isNotEmpty) ...[
           const SizedBox(height: 16),
           Row(children: [
             Expanded(
-              child: Text('TERJUAL DI SHIFT INI',
+              child: Text('DETAIL ITEM TERJUAL',
                   style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
             ),
-            _scopeToggle(),
+            Text(
+              '${s.sales.fold<int>(0, (a, e) => a + e.qty)} item · Rp ${rupiah(s.sales.fold<int>(0, (a, e) => a + e.amount))}',
+              style: BKText.small.copyWith(color: BK.ink3),
+            ),
           ]),
           const SizedBox(height: 8),
-          Builder(builder: (_) {
-            final lines = _cashOnly ? s.salesCash : s.sales;
-            if (lines.isEmpty) {
-              return _statusBar(BK.card2, BK.ink2, Icons.payments_outlined,
-                  'Tak ada penjualan tunai di shift ini.');
-            }
-            return BKCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-              child: Column(children: [
+          BKCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(children: [
+              for (final ln in s.sales)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(children: [
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(
+                      width: 34,
+                      child: Text('${ln.qty}×',
+                          style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+                    ),
                     Expanded(
-                      child: Text(
-                        _cashOnly ? 'Dibayar tunai' : 'Semua metode',
-                        style: BKText.captionN.copyWith(color: BK.ink3),
-                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(ln.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                        if (ln.type.isNotEmpty) Text(ln.type, style: BKText.hintN),
+                      ]),
                     ),
-                    Text(
-                      '${lines.fold<int>(0, (a, e) => a + e.qty)} item · Rp ${rupiah(lines.fold<int>(0, (a, e) => a + e.amount))}',
-                      style: BKText.captionN.copyWith(fontWeight: FontWeight.w800, color: BK.ink2),
-                    ),
+                    const SizedBox(width: 10),
+                    Text('Rp ${rupiah(ln.amount)}',
+                        style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                   ]),
                 ),
-                const Divider(height: 1, color: BK.line),
-                for (final ln in lines)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(
-                        width: 34,
-                        child: Text('${ln.qty}×',
-                            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
-                      ),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(ln.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
-                          if (ln.type.isNotEmpty)
-                            Text(ln.type, style: BKText.hintN),
-                        ]),
-                      ),
-                      const SizedBox(width: 10),
-                      Text('Rp ${rupiah(ln.amount)}',
-                          style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-                    ]),
-                  ),
-              ]),
-            );
-          }),
+            ]),
+          ),
         ],
 
         if (t.drawerOpen > 0) ...[
@@ -292,35 +291,6 @@ class _ZReportScreenState extends State<ZReportScreen> {
           ),
         ],
       ],
-    );
-  }
-
-  // Toggle lingkup rincian: Semua metode vs Tunai saja.
-  Widget _scopeToggle() {
-    Widget seg(String label, bool active, VoidCallback onTap) => GestureDetector(
-          onTap: active ? null : onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: active ? BK.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(BK.rPill),
-            ),
-            child: Text(label,
-                style: BKText.captionN.copyWith(
-                    fontWeight: FontWeight.w800, color: active ? Colors.white : BK.ink3)),
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: BK.card2,
-        borderRadius: BorderRadius.circular(BK.rPill),
-        border: Border.all(color: BK.line),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        seg('Semua', !_cashOnly, () => setState(() => _cashOnly = false)),
-        seg('Tunai', _cashOnly, () => setState(() => _cashOnly = true)),
-      ]),
     );
   }
 
