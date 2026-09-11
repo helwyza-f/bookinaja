@@ -110,14 +110,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
+        // Selaras dgn detail booking: judul = kode transaksi, gaya titleSm.
         backgroundColor: BK.bg,
         elevation: 0,
-        title: Text(
-          'Detail Transaksi',
-          style: BKText.h2.copyWith(fontWeight: FontWeight.w900),
-        ),
+        title: Text(order?.orderNumber ?? 'Detail transaksi', style: BKText.titleSm),
       ),
-      body: _loading
+      body: _tabletCenter(context, _loading
           ? const LoadingList(count: 3)
           : _error != null
               ? StateView(
@@ -139,8 +137,22 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       color: BK.ink3,
                       title: 'Data tidak ditemukan',
                     )
-                  : _content(order),
-      bottomNavigationBar: (order != null && _isOpen) ? _actionsBar(order) : null,
+                  : _content(order)),
+      bottomNavigationBar:
+          (order != null && _isOpen) ? _tabletCenter(context, _actionsBar(order)) : null,
+    );
+  }
+
+  // Pusatkan & batasi lebar konten di tablet (720) — konsisten dgn detail booking.
+  Widget _tabletCenter(BuildContext context, Widget child) {
+    if (!context.isTablet) return child;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Spacer(),
+        SizedBox(width: 720, child: child),
+        const Spacer(),
+      ],
     );
   }
 
