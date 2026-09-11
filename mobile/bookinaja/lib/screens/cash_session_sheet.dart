@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cash.dart';
+import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/app_shell.dart';
 import '../ui/toast.dart';
 import '../utils/money_input.dart';
+import '../utils/z_report_print.dart';
 import 'reports_screen.dart';
+import 'z_report_screen.dart';
 
 /// Sheet operasi kas untuk Kasir: buka laci, buka/tutup shift, kas masuk/keluar.
 /// Hanya dipanggil bila fitur cash drawer/sesi kas aktif.
@@ -92,27 +97,40 @@ class _CashSheet extends StatelessWidget {
           ],
 
           const SizedBox(height: 8),
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
-            onPressed: () {
-              // Bila Laporan tersedia sebagai tab (mode pos_only), pindah ke tab
-              // itu agar tampilan konsisten dgn nav — bukan push route duplikat.
-              // Mode lain (Laporan bukan tab): push seperti biasa.
-              final rootNav = Navigator.of(context, rootNavigator: true);
-              final asTab = ShellNav.instance.hasTab('Laporan');
-              if (asTab) {
-                // Tutup sheet + semua route di atas shell (mis. Kasir), lalu
-                // pindah ke tab Laporan → satu tampilan konsisten.
-                rootNav.popUntil((route) => route.isFirst);
-                ShellNav.instance.requestTab('Laporan');
-              } else {
+          // Ada sesi berjalan → "Lihat laporan" langsung ke Z-Report sesi itu
+          // (mode berjalan). Tanpa sesi → buka Laporan (tab/route) seperti biasa.
+          if (s != null)
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
+              onPressed: () {
+                final rootNav = Navigator.of(context, rootNavigator: true);
                 Navigator.of(context).pop();
-                rootNav.push(MaterialPageRoute(builder: (_) => const ReportsScreen()));
-              }
-            },
-            icon: const Icon(Icons.insights_outlined, size: 18),
-            label: const Text('Lihat laporan'),
-          ),
+                rootNav.push(MaterialPageRoute(
+                  builder: (_) => ZReportScreen(sessionId: s.id, initial: s),
+                ));
+              },
+              icon: const Icon(Icons.insights_outlined, size: 18),
+              label: const Text('Lihat laporan'),
+            )
+          else
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: BK.accent, minimumSize: const Size.fromHeight(44)),
+              onPressed: () {
+                // Bila Laporan tersedia sebagai tab (mode pos_only), pindah ke tab
+                // itu agar tampilan konsisten dgn nav — bukan push route duplikat.
+                final rootNav = Navigator.of(context, rootNavigator: true);
+                final asTab = ShellNav.instance.hasTab('Laporan');
+                if (asTab) {
+                  rootNav.popUntil((route) => route.isFirst);
+                  ShellNav.instance.requestTab('Laporan');
+                } else {
+                  Navigator.of(context).pop();
+                  rootNav.push(MaterialPageRoute(builder: (_) => const ReportsScreen()));
+                }
+              },
+              icon: const Icon(Icons.insights_outlined, size: 18),
+              label: const Text('Lihat laporan'),
+            ),
         ]),
       ),
     );
@@ -243,48 +261,23 @@ class _CashSheet extends StatelessWidget {
   Future<void> _closeShift(BuildContext context, CashController ctrl, CashSession s) async {
     final counted = await _askAmount(context, title: 'Tutup shift', label: 'Kas fisik terhitung', allowZero: true);
     if (counted == null || !context.mounted) return;
+    final bizName = context.read<AuthController>().workspace?.name ?? '';
     try {
       final closed = await ctrl.closeSession(countedAmount: counted);
+      // Auto-cetak Z-Report final (best-effort — no-op bila printer tak terhubung).
+      unawaited(printSessionZReport(businessName: bizName, session: closed));
       if (!context.mounted) return;
-      // Tangkap navigator SEBELUM pop; context sheet jadi defunct setelah pop,
-      // jadi dialog varian pakai context navigator yang tetap hidup.
-      final nav = Navigator.of(context);
-      final navCtx = nav.context;
-      nav.pop();
-      _showVariance(navCtx, closed);
+      // Tangkap navigator root SEBELUM pop; context sheet defunct setelah pop.
+      final rootNav = Navigator.of(context, rootNavigator: true);
+      Navigator.of(context).pop();
+      // Tutup buku → langsung tampilkan Z-Report final (nyambung: tutup + lihat
+      // hasil). Punya tombol cetak ulang + rekonsiliasi lengkap.
+      rootNav.push(MaterialPageRoute(
+        builder: (_) => ZReportScreen(sessionId: closed.id, initial: closed),
+      ));
     } catch (e) {
       if (context.mounted) BkToast.error(context, 'Gagal menutup shift', subtitle: '$e');
     }
-  }
-
-  void _showVariance(BuildContext context, CashSession closed) {
-    final v = closed.variance ?? 0;
-    final pas = v == 0;
-    showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: BK.card,
-        title: Text(pas ? 'Kas pas ✓' : 'Ada selisih',
-            style: const TextStyle(fontWeight: FontWeight.w900, color: BK.ink)),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _row('Kas seharusnya', closed.expected),
-          _row('Kas terhitung', closed.counted ?? 0),
-          const Divider(height: 16, color: BK.line),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('Selisih', style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
-            Text('${v > 0 ? '+' : ''}Rp ${rupiah(v)}',
-                style: TextStyle(fontWeight: FontWeight.w900, color: pas ? BK.live : BK.crit)),
-          ]),
-        ]),
-        actions: [
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: BK.accent),
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Selesai'),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _row(String label, int amount, {bool bold = false}) => Padding(

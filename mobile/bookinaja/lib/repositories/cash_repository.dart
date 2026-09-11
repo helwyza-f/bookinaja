@@ -25,6 +25,30 @@ class CashRepository {
     return DailyReport.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
 
+  /// Riwayat sesi kas untuk sebuah bulan (YYYY-MM; kosong = bulan berjalan).
+  Future<List<CashSessionRow>> sessions({String month = ''}) async {
+    final path = month.isEmpty ? '/admin/cash/sessions' : '/admin/cash/sessions?month=$month';
+    final res = await _api.get(path);
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items
+        .whereType<Map>()
+        .map((e) => CashSessionRow.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// Z-report satu sesi: shift (dengan totals) + mutasi kasnya.
+  Future<(CashSession, List<CashMovement>)> sessionReport(String id) async {
+    final res = await _api.get('/admin/cash/session/$id/report');
+    final sess = (res is Map && res['session'] is Map)
+        ? CashSession.fromJson(Map<String, dynamic>.from(res['session']))
+        : const CashSession(id: '');
+    final moves = (res is Map && res['movements'] is List ? res['movements'] as List : const [])
+        .whereType<Map>()
+        .map((e) => CashMovement.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    return (sess, moves);
+  }
+
   /// Shift terbuka saat ini, atau null bila tak ada.
   Future<CashSession?> currentSession() async {
     final res = await _api.get('/admin/cash/session/current');

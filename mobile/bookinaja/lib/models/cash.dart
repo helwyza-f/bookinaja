@@ -129,6 +129,95 @@ class CashSession {
   }
 }
 
+/// Satu baris riwayat sesi kas (GET /admin/cash/sessions). Label Pagi/Siang/
+/// Malam & tanggal diturunkan dari [openedAt] di sisi klien.
+class CashSessionRow {
+  final String id;
+  final int openingFloat;
+  final int expectedAmount; // final (sesi tertutup)
+  final int expectedLive; // float + sales + cash_in − cash_out (berjalan)
+  final int? counted;
+  final int? variance;
+  final String status; // open | closed
+  final DateTime? openedAt;
+  final DateTime? closedAt;
+  final String openedByName;
+  final String closedByName;
+  final int sales;
+  final int cashIn;
+  final int cashOut;
+  final int txnCount;
+
+  const CashSessionRow({
+    required this.id,
+    this.openingFloat = 0,
+    this.expectedAmount = 0,
+    this.expectedLive = 0,
+    this.counted,
+    this.variance,
+    this.status = 'closed',
+    this.openedAt,
+    this.closedAt,
+    this.openedByName = '',
+    this.closedByName = '',
+    this.sales = 0,
+    this.cashIn = 0,
+    this.cashOut = 0,
+    this.txnCount = 0,
+  });
+
+  bool get isOpen => status == 'open';
+
+  /// Setoran/kas seharusnya yang ditampilkan: final bila tertutup, live bila berjalan.
+  int get amount => isOpen ? expectedLive : (expectedAmount != 0 ? expectedAmount : expectedLive);
+
+  /// Kasir penanggung jawab (yang buka; fallback yang tutup).
+  String get kasir => openedByName.isNotEmpty ? openedByName : closedByName;
+
+  /// Label sesi diturunkan dari jam buka (lokal): Pagi/Siang/Sore/Malam.
+  String get sessionLabel {
+    final t = openedAt?.toLocal();
+    if (t == null) return 'Sesi';
+    final h = t.hour;
+    if (h < 11) return 'Pagi';
+    if (h < 15) return 'Siang';
+    if (h < 18) return 'Sore';
+    return 'Malam';
+  }
+
+  /// Emoji sesi (dipakai ikon baris riwayat).
+  String get sessionEmoji {
+    switch (sessionLabel) {
+      case 'Pagi':
+        return '🌅';
+      case 'Siang':
+        return '☀️';
+      case 'Sore':
+        return '🌤️';
+      default:
+        return '🌙';
+    }
+  }
+
+  factory CashSessionRow.fromJson(Map<String, dynamic> j) => CashSessionRow(
+        id: '${j['id'] ?? ''}',
+        openingFloat: _int(j['opening_float']),
+        expectedAmount: _int(j['expected_amount']),
+        expectedLive: _int(j['expected_live']),
+        counted: j['counted_amount'] == null ? null : _int(j['counted_amount']),
+        variance: j['variance'] == null ? null : _int(j['variance']),
+        status: '${j['status'] ?? 'closed'}',
+        openedAt: _date(j['opened_at']),
+        closedAt: _date(j['closed_at']),
+        openedByName: '${j['opened_by_name'] ?? ''}',
+        closedByName: '${j['closed_by_name'] ?? ''}',
+        sales: _int(j['sales']),
+        cashIn: _int(j['cash_in']),
+        cashOut: _int(j['cash_out']),
+        txnCount: _int(j['txn_count']),
+      );
+}
+
 /// Ringkasan penjualan satu hari (laporan tutup buku mandiri) dari
 /// GET /admin/cash/daily-report.
 class DailyReport {

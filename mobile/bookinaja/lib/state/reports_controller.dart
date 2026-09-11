@@ -49,6 +49,7 @@ class _RangeState {
 
   AsyncValue<List<CustomerRow>>? customers;
   AsyncValue<SalesData>? sales;
+  AsyncValue<List<ProductLine>>? resourceMix; // layanan terlaris (booking)
 }
 
 /// Hub Laporan v2 — mengelola rentang aktif + cache per-rentang. Section dimuat
@@ -85,6 +86,7 @@ class ReportsController extends ChangeNotifier {
   TxnFilter get txnFilter => _cur.txnFilter;
   AsyncValue<List<CustomerRow>> get customers => _cur.customers ?? const AsyncValue.loading();
   AsyncValue<SalesData> get sales => _cur.sales ?? const AsyncValue.loading();
+  AsyncValue<List<ProductLine>> get resourceMix => _cur.resourceMix ?? const AsyncValue.loading();
 
   // --- Navigasi periode ---
   void setPreset(ReportPeriod p) => _setRange(ReportRange.of(p));
@@ -221,6 +223,21 @@ class ReportsController extends ChangeNotifier {
     if (r.key == range.key) notifyListeners();
   }
 
+  Future<void> ensureResourceMix() async {
+    final st = _cur;
+    if (st.resourceMix?.hasData == true) return;
+    final r = range;
+    st.resourceMix = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      final list = await _repo.resourceMix(from: r.from, to: r.to);
+      _state(r).resourceMix = AsyncValue.data(list);
+    } catch (e) {
+      _state(r).resourceMix = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
   // --- Realtime ---
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
@@ -245,11 +262,14 @@ class ReportsController extends ChangeNotifier {
       final st = _cur;
       final hadSales = st.sales?.hasData == true;
       final hadCustomers = st.customers?.hasData == true;
+      final hadResource = st.resourceMix?.hasData == true;
       st.sales = null;
       st.customers = null;
+      st.resourceMix = null;
       refresh();
       if (hadSales) ensureSales();
       if (hadCustomers) ensureCustomers();
+      if (hadResource) ensureResourceMix();
     });
   }
 

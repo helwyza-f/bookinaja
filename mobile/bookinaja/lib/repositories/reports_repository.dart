@@ -102,6 +102,13 @@ class ReportsRepository {
     );
   }
 
+  /// Layanan/resource terlaris (sisi booking) — padanan product-mix. Memakai
+  /// ProductLine yang sama (name=resource, qty=jumlah booking, revenue=omzet).
+  Future<List<ProductLine>> resourceMix({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/resource-mix?${_range(from, to)}');
+    return SalesData.parseProducts(res);
+  }
+
   /// Tarik SEMUA halaman transaksi (untuk export CSV lengkap).
   Future<List<TxnRow>> allTransactions({
     required DateTime from,

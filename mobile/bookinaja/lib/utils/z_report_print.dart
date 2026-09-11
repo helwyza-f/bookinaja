@@ -90,6 +90,56 @@ Future<bool> printZReport({
   );
 }
 
+/// Susun body Z-report SATU SESI (rekonsiliasi laci) monospace.
+String buildSessionZReportBody({
+  required CashSession s,
+  String kasir = '',
+}) {
+  final now = DateTime.now();
+  String clock(DateTime? d) =>
+      d == null ? '-' : '${d.toLocal().hour.toString().padLeft(2, '0')}:${d.toLocal().minute.toString().padLeft(2, '0')}';
+  String day(DateTime? d) =>
+      d == null ? '-' : '${d.toLocal().day} ${_months[d.toLocal().month]} ${d.toLocal().year}';
+  final t = s.totals;
+  final expected = s.isOpen ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut);
+  final b = StringBuffer();
+  b.writeln(s.isOpen ? 'Z-REPORT (BERJALAN)' : 'Z-REPORT');
+  b.writeln('');
+  b.writeln(_ln('Tanggal', day(s.openedAt)));
+  if (kasir.isNotEmpty) b.writeln(_ln('Kasir', kasir));
+  b.writeln(_ln('Buka', clock(s.openedAt)));
+  b.writeln(_ln('Tutup', s.isOpen ? '- berjalan' : clock(s.closedAt)));
+  b.writeln(_ln('Dicetak', '${now.day} ${_months[now.month]} ${now.year}, ${clock(now)}'));
+  b.writeln('');
+  b.writeln('REKONSILIASI LACI');
+  b.writeln(_ln('Modal awal', rupiah(s.openingFloat)));
+  b.writeln(_ln('Penjualan tunai', rupiah(t.sales)));
+  b.writeln(_ln('Kas masuk', rupiah(t.cashIn)));
+  b.writeln(_ln('Kas keluar', '- ${rupiah(t.cashOut)}'));
+  b.writeln(_ln('Kas seharusnya', rupiah(expected)));
+  if (!s.isOpen) {
+    b.writeln(_ln('Hitung fisik', rupiah(s.counted ?? 0)));
+    b.writeln(_ln('Selisih', rupiah(s.variance ?? 0)));
+  }
+  if (t.drawerOpen > 0) {
+    b.writeln('');
+    b.writeln(_ln('Laci dibuka manual', '${t.drawerOpen}x'));
+  }
+  return b.toString();
+}
+
+/// Cetak Z-report satu sesi. True bila tercetak.
+Future<bool> printSessionZReport({
+  required String businessName,
+  required CashSession session,
+  String kasir = '',
+}) async {
+  return ThermalPrinter.instance.printReceipt(
+    title: businessName.trim().isEmpty ? 'Z-REPORT' : businessName.trim(),
+    body: buildSessionZReportBody(s: session, kasir: kasir),
+  );
+}
+
 /// Adapter dari model cash [DailyReport] ke Z-report (dipakai layar kas).
 Future<bool> printZReportFromDaily({
   required String businessName,
