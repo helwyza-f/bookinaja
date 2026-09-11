@@ -133,10 +133,12 @@ type SessionView struct {
 	Sales    []SessionSaleLine `json:"sales"`
 }
 
-// SessionSaleLine: satu baris agregasi item terjual pada shift (per nama item).
+// SessionSaleLine: satu baris agregasi item terjual pada shift (per nama item +
+// metode bayar entitasnya, biar jelas mana produk/resource dibayar dgn apa).
 type SessionSaleLine struct {
 	Name   string `db:"name" json:"name"`
 	Type   string `db:"type" json:"type"`
+	Method string `db:"method" json:"method"`
 	Qty    int64  `db:"qty" json:"qty"`
 	Amount int64  `db:"amount" json:"amount"`
 }

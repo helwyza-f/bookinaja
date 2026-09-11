@@ -158,18 +158,37 @@ func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (To
 // metode. Gabungan Produk (sales_order_items) + Resource (bookings→resources),
 // mode-aware (yang tak ada tak muncul). Order/booking dibatalkan dibuang.
 func (r *Repository) SessionSales(ctx context.Context, tenantID uuid.UUID, start, end time.Time) ([]SessionSaleLine, error) {
+	// Metode per item = metode pembayaran terbesar entitasnya (order/booking).
 	products := `
+		WITH order_method AS (
+			SELECT sales_order_id, method_code,
+			       ROW_NUMBER() OVER (PARTITION BY sales_order_id ORDER BY amount DESC) rn
+			FROM sales_order_events
+			WHERE tenant_id = $1 AND event_type = 'payment'
+		)
 		SELECT i.item_name AS name, MIN(i.item_type) AS type,
+		       COALESCE(NULLIF(BTRIM(pm.display_name), ''), om.method_code, '') AS method,
 		       COALESCE(SUM(i.quantity),0) AS qty, COALESCE(SUM(i.subtotal),0)::bigint AS amount
 		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
+		LEFT JOIN order_method om ON om.sales_order_id = o.id AND om.rn = 1
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = $1 AND pm.code = om.method_code
 		WHERE o.tenant_id = $1 AND o.created_at >= $2 AND o.created_at < $3 AND o.status <> 'cancelled'
-		GROUP BY i.item_name`
+		GROUP BY i.item_name, method`
 	resources := `
+		WITH booking_method AS (
+			SELECT booking_id, method_code,
+			       ROW_NUMBER() OVER (PARTITION BY booking_id ORDER BY amount DESC) rn
+			FROM booking_payment_attempts
+			WHERE tenant_id = $1 AND status = 'verified'
+		)
 		SELECT COALESCE(NULLIF(BTRIM(r.name), ''), 'Resource') AS name, 'resource' AS type,
+		       COALESCE(NULLIF(BTRIM(pm.display_name), ''), bm.method_code, '') AS method,
 		       COUNT(*) AS qty, COALESCE(SUM(b.grand_total),0)::bigint AS amount
 		FROM bookings b LEFT JOIN resources r ON r.id = b.resource_id
+		LEFT JOIN booking_method bm ON bm.booking_id = b.id AND bm.rn = 1
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = $1 AND pm.code = bm.method_code
 		WHERE b.tenant_id = $1 AND b.created_at >= $2 AND b.created_at < $3 AND b.status <> 'cancelled'
-		GROUP BY r.name`
+		GROUP BY r.name, method`
 	return r.unionSaleLines(ctx, products, resources, tenantID, start, end)
 }
 

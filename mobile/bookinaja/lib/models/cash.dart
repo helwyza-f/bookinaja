@@ -77,12 +77,14 @@ class CashTotals {
 class SessionSaleLine {
   final String name;
   final String type;
+  final String method; // metode bayar entitasnya (mis. "Cash / Bayar di Tempat")
   final int qty;
   final int amount;
-  const SessionSaleLine({this.name = '', this.type = '', this.qty = 0, this.amount = 0});
+  const SessionSaleLine({this.name = '', this.type = '', this.method = '', this.qty = 0, this.amount = 0});
   factory SessionSaleLine.fromJson(Map<String, dynamic> j) => SessionSaleLine(
         name: '${j['name'] ?? ''}',
         type: '${j['type'] ?? ''}',
+        method: '${j['method'] ?? ''}',
         qty: _int(j['qty']),
         amount: _int(j['amount']),
       );

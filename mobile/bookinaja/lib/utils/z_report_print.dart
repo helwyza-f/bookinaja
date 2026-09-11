@@ -148,6 +148,7 @@ String buildSessionZReportBody({
         left = '${left.substring(0, maxLeft - 2)}..';
       }
       b.writeln(_ln(left, amt));
+      if (ln.method.isNotEmpty) b.writeln('   ${ln.method}');
     }
     b.writeln(_ln('Total ($totQty item)', rupiah(totAmt)));
   }

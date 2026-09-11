@@ -247,7 +247,30 @@ class _ZReportScreenState extends State<ZReportScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(ln.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
-                        if (ln.type.isNotEmpty) Text(ln.type, style: BKText.hintN),
+                        const SizedBox(height: 2),
+                        Row(children: [
+                          if (ln.type.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Text(ln.type, style: BKText.hintN),
+                            ),
+                          if (ln.method.isNotEmpty)
+                            Builder(builder: (_) {
+                              final cash = ln.method.toLowerCase().contains('cash') ||
+                                  ln.method.toLowerCase().contains('tunai');
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: cash ? BK.liveSoft : BK.accentSoft,
+                                  borderRadius: BorderRadius.circular(BK.r6),
+                                ),
+                                child: Text(ln.method,
+                                    style: BKText.micro.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: cash ? BK.live : BK.accent)),
+                              );
+                            }),
+                        ]),
                       ]),
                     ),
                     const SizedBox(width: 10),
