@@ -6,6 +6,8 @@ import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../widgets/adaptive_page.dart';
+import 'business_profile_hub.dart';
 
 /// Kontrol persisten "Terima pesanan dari customer" (master switch fnb_published).
 ///
@@ -35,6 +37,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   // "Terima pesanan customer" (fnb_published) yang mengaktifkan self-order.
   bool _etalasePublished = false;
   bool _etalaseBusy = false;
+  // Katalog bisa ditayangkan? (semua setup wajib lengkap). Menyalakan "Terima
+  // pesanan" ikut menayangkan katalog, jadi ini juga syarat untuk terima order.
+  bool _canPublishEtalase = false;
   List<String> _etalaseBlocking = const [];
   // Alur bayar self-order: 'pay_first' (bayar dulu) | 'pay_later' (bayar nanti).
   String _timing = 'pay_first';
@@ -50,11 +55,22 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
     final repo = context.read<SettingsRepository>();
     try {
       final r = await repo.dineInReadiness();
-      // Status etalase (is_published) diambil dari ringkasan onboarding.
+      // Status etalase + kelengkapan setup wajib dari ringkasan onboarding.
+      // Syarat wajib yang belum lengkap ditampilkan PROAKTIF (tak menunggu
+      // gagal publish) → user tahu duluan sebelum menekan toggle.
       bool etalase = false;
+      bool canPublish = false;
+      List<String> etalaseBlock = const [];
       try {
         final o = await repo.getOnboardingProgress();
         etalase = o['is_published'] == true;
+        canPublish = o['can_publish'] == true;
+        final steps = (o['steps'] is List) ? (o['steps'] as List) : const [];
+        etalaseBlock = [
+          for (final s in steps)
+            if (s is Map && s['required'] == true && s['complete'] != true)
+              '${s['id']}',
+        ];
       } catch (_) {}
       String timing = 'pay_first';
       try {
@@ -67,6 +83,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
         _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
         _etalasePublished = etalase;
+        _canPublishEtalase = canPublish;
+        _etalaseBlocking = etalaseBlock;
         _timing = timing == 'pay_later' ? 'pay_later' : 'pay_first';
         _loading = false;
       });
@@ -188,6 +206,13 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
     }
   }
 
+  /// Buka hub Profil Bisnis (tempat melengkapi identitas, kategori, lokasi,
+  /// branding) lalu muat ulang status saat kembali.
+  Future<void> _openProfilBisnis() async {
+    await Navigator.of(context).push(adaptiveRoute(const BusinessProfileHubScreen()));
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -214,6 +239,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     color: BK.crit,
                     title: 'Lengkapi dulu untuk tayangkan katalog',
                     items: _etalaseBlocking.map(_etalaseBlockLabel).toList(),
+                    ctaLabel: 'Buka Profil Bisnis',
+                    onCta: _openProfilBisnis,
                   ),
                 ],
                 const SizedBox(height: 14),
@@ -278,7 +305,11 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       child: SwitchListTile(
         value: effectiveOn,
         // Bila order aktif, halaman sudah pasti tayang → kunci switch ini.
-        onChanged: (_etalaseBusy || _published) ? null : (v) => _toggleEtalase(v),
+        // Kunci saat: sedang simpan, sudah dikunci karena terima-order aktif,
+        // atau belum bisa tayang (setup wajib belum lengkap) & belum tayang.
+        onChanged: (_etalaseBusy || _published || (!_etalasePublished && !_canPublishEtalase))
+            ? null
+            : (v) => _toggleEtalase(v),
         activeThumbColor: BK.accent,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         title: const Text(
@@ -303,7 +334,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   }
 
   Widget _switchCard() {
-    final canEnable = _published || _ready;
+    // Menyalakan "Terima pesanan" ikut menayangkan katalog → butuh setup wajib
+    // lengkap (_canPublishEtalase), bukan cuma menu+mode (_ready). Tanpa ini,
+    // toggle bisa nyala walau katalog "belum bisa ditayangkan" (bypass).
+    final canEnable = _published || (_ready && _canPublishEtalase);
     return Container(
       decoration: BoxDecoration(
         color: BK.card,
@@ -401,6 +435,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
     required Color color,
     required String title,
     required List<String> items,
+    String? ctaLabel,
+    VoidCallback? onCta,
   }) =>
       Container(
         padding: const EdgeInsets.all(14),
@@ -413,7 +449,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           Row(children: [
             Icon(icon, size: 18, color: color),
             const SizedBox(width: 8),
-            Text(title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: color)),
+            Expanded(
+              child: Text(title,
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: color)),
+            ),
           ]),
           const SizedBox(height: 8),
           for (final it in items)
@@ -424,6 +463,28 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 Expanded(child: Text(it, style: const TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.4))),
               ]),
             ),
+          if (ctaLabel != null && onCta != null) ...[
+            const SizedBox(height: 12),
+            // Tombol jelas (bukan link samar) — accent solid biar menonjol di
+            // atas kartu peringatan & terbaca sebagai aksi utama.
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onCta,
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                  ),
+                ),
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: Text(ctaLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ],
         ]),
       );
 }

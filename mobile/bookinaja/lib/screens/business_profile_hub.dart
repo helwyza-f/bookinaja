@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../state/auth_controller.dart';
+import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_branding_screen.dart';
@@ -16,14 +17,59 @@ import '../widgets/adaptive_page.dart';
 /// Hub Profil Bisnis — pintu ke pengaturan presence tenant, disusun per *intent*
 /// (bukan meniru section web). Pratinjau landing dibuka on-demand fullscreen
 /// (bukan WebView inline) supaya layar hub ringan & instan saat dibuka.
-class BusinessProfileHubScreen extends StatelessWidget {
+///
+/// Pratinjau hanya bisa dibuka setelah profil wajib (Identitas & Branding)
+/// terisi — `can_publish` dari onboarding-summary. Sebelum itu kartunya grey &
+/// tak bisa ditekan, mengarahkan owner mengisi Identitas + Branding dulu.
+class BusinessProfileHubScreen extends StatefulWidget {
   const BusinessProfileHubScreen({super.key});
+
+  @override
+  State<BusinessProfileHubScreen> createState() => _BusinessProfileHubScreenState();
+}
+
+class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
+  bool _canPreview = false;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final o = await context.read<SettingsRepository>().getOnboardingProgress();
+      // Pratinjau butuh Identitas & kontak + Branding benar-benar terisi —
+      // pakai flag top-level summary (selalu ada, tak tergantung mode/steps).
+      // Default false bila key tak ada (mis. gagal muat) → aman: jangan buka
+      // pratinjau halaman dengan placeholder awal ke customer.
+      final ok = o['has_business_identity'] == true &&
+          o['has_business_contact'] == true &&
+          o['has_visual_identity'] == true;
+      if (!mounted) return;
+      setState(() {
+        _canPreview = ok;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Buka layar anak lalu muat ulang status — supaya kartu pratinjau ter-un-grey
+  /// begitu Identitas/Branding wajib selesai diisi.
+  Future<void> _go(Widget screen) async {
+    await Navigator.of(context).push(adaptiveRoute(screen));
+    if (mounted) await _load();
+  }
 
   /// URL pratinjau publik (mode owner) = pola kanonik SUBDOMAIN
   /// `slug.host?preview=1` (mis. slug.bookinaja.com), bukan path
   /// `host/slug` — sesuai resolusi tenant lewat subdomain (backend PreviewURL).
   /// Dihitung dari slug workspace aktif tanpa panggilan API.
-  String? _previewUrl(BuildContext context) {
+  String? _previewUrl() {
     final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
     if (slug.isEmpty) return null;
     final uri = Uri.tryParse(AppConfig.apiBaseUrl);
@@ -32,8 +78,8 @@ class BusinessProfileHubScreen extends StatelessWidget {
     return '$scheme://$slug.$host?preview=1';
   }
 
-  void _openPreview(BuildContext context) {
-    final url = _previewUrl(context);
+  void _openPreview() {
+    final url = _previewUrl();
     if (url == null) {
       BkToast.info(context, 'Pratinjau belum tersedia', subtitle: 'Alamat halaman belum siap.');
       return;
@@ -46,7 +92,7 @@ class BusinessProfileHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPreview = _previewUrl(context) != null;
+    final hasPreview = _previewUrl() != null;
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -60,12 +106,12 @@ class BusinessProfileHubScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         children: [
           Padding(
-            padding: EdgeInsets.only(left: 2, bottom: 12),
+            padding: const EdgeInsets.only(left: 2, bottom: 12),
             child: Text('Atur bagaimana bisnismu tampil & ditemukan pelanggan.',
                 style: BKText.bodyMdN.copyWith(height: 1.4)),
           ),
           if (hasPreview) ...[
-            _previewCard(context),
+            _previewCard(),
             const SizedBox(height: 16),
           ],
           _tile(
@@ -73,40 +119,37 @@ class BusinessProfileHubScreen extends StatelessWidget {
             icon: Icons.badge_outlined,
             title: 'Identitas & kontak',
             sub: 'Nama, slogan, kategori, lokasi, kontak',
-            onTap: () => Navigator.of(context).push(
-                adaptiveRoute(const BusinessIdentityScreen())),
+            onTap: () => _go(const BusinessIdentityScreen()),
+          ),
+          // Branding dinaikkan ke atas Jam operasional: bersama Identitas, ia
+          // syarat wajib yang membuka pratinjau — jadi didahulukan.
+          _tile(
+            context,
+            icon: Icons.palette_outlined,
+            title: 'Branding',
+            sub: 'Logo, banner & galeri',
+            onTap: () => _go(const BusinessBrandingScreen()),
           ),
           _tile(
             context,
             icon: Icons.schedule_outlined,
             title: 'Jam operasional',
             sub: 'Jam buka/tutup atau buka 24 jam',
-            onTap: () => Navigator.of(context).push(
-                adaptiveRoute(const OperatingHoursScreen())),
-          ),
-          _tile(
-            context,
-            icon: Icons.palette_outlined,
-            title: 'Branding',
-            sub: 'Logo, banner & galeri',
-            onTap: () => Navigator.of(context).push(
-                adaptiveRoute(const BusinessBrandingScreen())),
+            onTap: () => _go(const OperatingHoursScreen()),
           ),
           _tile(
             context,
             icon: Icons.brush_outlined,
             title: 'Tema',
             sub: 'Preset, warna aksen, sudut tampilan',
-            onTap: () => Navigator.of(context).push(
-                adaptiveRoute(const BusinessThemeScreen())),
+            onTap: () => _go(const BusinessThemeScreen()),
           ),
           _tile(
             context,
             icon: Icons.dashboard_outlined,
             title: 'Halaman landing',
             sub: 'Susun & atur section booking site',
-            onTap: () => Navigator.of(context).push(
-                adaptiveRoute(const BusinessLandingScreen())),
+            onTap: () => _go(const BusinessLandingScreen()),
           ),
           // TODO: aktifkan (buang soon + wire ke BusinessDiscoveryScreen) begitu
           // feed Explore Bookinaja sudah berjalan. Layar sudah siap.
@@ -123,12 +166,46 @@ class BusinessProfileHubScreen extends StatelessWidget {
     );
   }
 
-  /// Kartu pratinjau ringan — bukan WebView; ketuk untuk membuka pratinjau
-  /// penuh (fullscreen) yang memuat halaman publik.
-  Widget _previewCard(BuildContext context) {
+  /// Kartu pratinjau. Aktif (gradient, bisa ditekan) hanya bila profil wajib
+  /// sudah lengkap; sebelum itu grey & tak bisa ditekan dengan arahan mengisi
+  /// Identitas + Branding — jadi pratinjau dibuka "dari dalam" setelah diisi.
+  Widget _previewCard() {
+    if (!_canPreview) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: BK.card2,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.line),
+        ),
+        child: Row(children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.rSm)),
+            child: Icon(_loading ? Icons.visibility_outlined : Icons.lock_outline_rounded,
+                color: BK.ink3, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Pratinjau halaman',
+                  style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: BK.ink2)),
+              const SizedBox(height: 2),
+              Text(
+                _loading
+                    ? 'Memeriksa kelengkapan…'
+                    : 'Lengkapi Identitas & Branding dulu untuk bisa melihat pratinjau.',
+                style: BKText.captionN.copyWith(color: BK.ink3, height: 1.35),
+              ),
+            ]),
+          ),
+        ]),
+      );
+    }
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
-      onTap: () => _openPreview(context),
+      onTap: _openPreview,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -152,7 +229,7 @@ class BusinessProfileHubScreen extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Pratinjau halaman',
                   style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
-              SizedBox(height: 2),
+              const SizedBox(height: 2),
               Text('Lihat tampilan halaman publik seperti yang dilihat pelanggan.',
                   style: BKText.captionN.copyWith(color: BK.onImage, height: 1.35)),
             ]),

@@ -79,7 +79,6 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
         ? const [
             DiscoverScreen(isGuest: true),
             _GuestGate(
-              icon: Icons.receipt_long_outlined,
               title: 'Masuk untuk lihat aktivitas',
               hint: 'Booking & pesananmu tersimpan di akun. Masuk untuk melihat status & bayar.',
             ),
@@ -126,40 +125,91 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
   }
 }
 
-/// Tab guest (Aktivitas): ajakan masuk + jalan pintas kembali ke Jelajah.
-class _GuestGate extends StatelessWidget {
-  const _GuestGate({required this.icon, required this.title, required this.hint});
-  final IconData icon;
+/// Pola empty-state guest yang dipakai bersama tab Aktivitas & Profil supaya
+/// KONSISTEN: mascot dalam lingkaran lembut + judul + subtitle + CTA "Masuk /
+/// Daftar", lalu satu aksi sekunder ([secondary]) khusus per tab. Konten
+/// dipusatkan & dibatasi lebarnya (maxWidth) agar tak melar di tablet.
+class _GuestPrompt extends StatelessWidget {
+  const _GuestPrompt({required this.title, required this.hint, required this.secondary});
   final String title;
   final String hint;
+  final Widget secondary;
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: StateView(
-            mascot: MascotPose.happy,
-            icon: icon,
-            color: BK.accent,
-            title: title,
-            hint: hint,
-            action: Column(mainAxisSize: MainAxisSize.min, children: [
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CustomerAuthScreen())),
-                child: const Text('Masuk / Daftar'),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => CustomerShellTab.go(CustomerShellTab.discover),
-                child: const Text('Jelajah tempat'),
-              ),
-            ]),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, kFloatingNavReserve),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 108,
+                    height: 108,
+                    decoration: BoxDecoration(
+                      color: BK.accent.withValues(alpha: .08),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: Mascot(pose: MascotPose.happy, size: 72, tint: BK.accent),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(title,
+                    textAlign: TextAlign.center,
+                    style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                Text(hint,
+                    textAlign: TextAlign.center,
+                    style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.45)),
+                const SizedBox(height: 22),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(BK.r14),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const CustomerAuthScreen())),
+                    child: const Text('Masuk / Daftar',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                secondary,
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Tab guest (Aktivitas): pola sama + jalan pintas kembali ke Jelajah.
+class _GuestGate extends StatelessWidget {
+  const _GuestGate({required this.title, required this.hint});
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return _GuestPrompt(
+      title: title,
+      hint: hint,
+      secondary: TextButton(
+        onPressed: () => CustomerShellTab.go(CustomerShellTab.discover),
+        child: Text('Jelajah tempat',
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
       ),
     );
   }
@@ -171,58 +221,32 @@ class _GuestProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, kFloatingNavReserve),
-        children: [
-          const Text('Profil', style: BKText.h1),
-          const SizedBox(height: 16),
-          BKCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Masuk untuk pengalaman penuh',
-                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('Simpan pesanan & riwayat, favoritkan tempat, dan bayar lebih cepat.',
-                  style: BKText.hintN.copyWith(height: 1.4)),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                      backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const CustomerAuthScreen())),
-                  child: const Text('Masuk / Daftar', style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ),
-            ]),
-          ),
-          const SizedBox(height: 18),
-          // Pintu tenant/bisnis — di sinilah owner/staff masuk (bukan lagi di
-          // tembok Landing). Tempat yang wajar dicari: area Profil/akun.
-          InkWell(
-            borderRadius: BorderRadius.circular(BK.radius),
-            onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const LoginScreen())),
-            child: BKCard(
-              child: Row(children: [
-                Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-                  child: const Icon(Icons.store_mall_directory_outlined, color: BK.accent, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Punya bisnis?', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
-                    Text('Masuk sebagai tenant / staff', style: BKText.hintN),
-                  ]),
-                ),
-                const Icon(Icons.chevron_right, color: BK.ink3),
+    // Pola sama dengan tab Aktivitas (_GuestPrompt), aksi sekunder = PINTU LOGIN
+    // TENANT/BISNIS. Di sinilah owner/staff masuk (bukan lagi di tembok Landing).
+    return _GuestPrompt(
+      title: 'Masuk untuk pengalaman penuh',
+      hint: 'Simpan pesanan & riwayat, favoritkan tempat, dan bayar lebih cepat.',
+      secondary: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const LoginScreen())),
+        child: BKCard(
+          child: Row(children: [
+            Container(
+              width: 40, height: 40,
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: const Icon(Icons.store_mall_directory_outlined, color: BK.accent, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Punya bisnis?', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                Text('Masuk sebagai tenant / staff', style: BKText.hintN),
               ]),
             ),
-          ),
-        ],
+            const Icon(Icons.chevron_right, color: BK.ink3),
+          ]),
+        ),
       ),
     );
   }

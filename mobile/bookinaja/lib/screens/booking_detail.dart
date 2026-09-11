@@ -19,8 +19,10 @@ import '../ui/detail_kit.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
+import '../ui/responsive.dart';
+import '../widgets/adaptive_page.dart';
 
-class BookingDetailScreen extends StatelessWidget {
+class BookingDetailScreen extends StatelessWidget with FullWidthPage {
   final Booking booking;
   const BookingDetailScreen({super.key, required this.booking});
 
@@ -185,10 +187,9 @@ class _DetailView extends StatelessWidget {
     final disabled = c.acting;
     // Tarik-untuk-refresh: ambil status terbaru (mis. bukti bayar baru dari
     // customer) selama app belum punya push realtime.
-    return RefreshIndicator(onRefresh: c.load, child: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
+    // Dibelah per orientasi: landscape (tablet) → dua panel (aksi kiri, info
+    // kanan) full-screen seperti Kasir; portrait → satu kolom di-center.
+    final head = <Widget>[
         // Hero seragam (kit) — chip status berkode-warna (sesi vs pembayaran
         // kini terbedakan), tile jadwal, footer timer sesi.
         DetailHero(
@@ -330,7 +331,9 @@ class _DetailView extends StatelessWidget {
           if (acts.isEmpty) return const SizedBox.shrink();
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 4), _groupLabel('Aksi lain'), ...acts]);
         }),
+    ];
 
+    final info = <Widget>[
         // C1: "Sisa" = yang benar-benar belum dibayar (grandTotal − paid), bukan
         // balanceDue (yang di mode full = 0 by construction → tampil "Lunas" palsu).
         // "Lunas" hanya saat pembayaran benar-benar settled.
@@ -394,6 +397,9 @@ class _DetailView extends StatelessWidget {
           DetailTimeline(entries: [for (final e in d.events) _bookingEntry(e)]),
         ],
 
+    ];
+
+    final cancel = <Widget>[
         if (d.canCancel && auth.can(Perm.bookingsCancel)) ...[
           const SizedBox(height: 18),
           FilledButton(
@@ -403,8 +409,30 @@ class _DetailView extends StatelessWidget {
           ),
           const Padding(padding: EdgeInsets.only(top: 4), child: Text('Hanya untuk booking yang belum dimulai.', textAlign: TextAlign.center, style: BKText.smallN)),
         ],
-      ],
-    ));
+    ];
+
+    // Layar review/aksi → satu panel lebih rapi hierarkinya (dua panel memecah
+    // fokus). Di tablet cukup di-center & dibatasi lebar agar tak melar.
+    const pad = EdgeInsets.fromLTRB(16, 4, 16, 24);
+    final single = RefreshIndicator(
+      onRefresh: c.load,
+      child: ListView(
+        padding: pad,
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [...head, ...info, ...cancel],
+      ),
+    );
+    if (context.isTablet) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Spacer(),
+          SizedBox(width: 720, child: single),
+          const Spacer(),
+        ],
+      );
+    }
+    return single;
   }
 
   Future<void> _confirmCancel(BuildContext context) async {

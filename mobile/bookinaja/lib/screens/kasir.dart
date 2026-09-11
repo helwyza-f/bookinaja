@@ -22,10 +22,10 @@ import 'pos_payment_sheet.dart';
 import 'cash_session_sheet.dart';
 import '../widgets/adaptive_page.dart';
 
-/// Perkiraan tinggi header (search + chip) — dipakai sebagai padding atas grid
-/// agar item pertama tak tertutup header yang mengambang. Dilebihkan sedikit
-/// supaya border & shadow kartu baris pertama tak ke-clip di balik chip filter.
-const double _kHeaderHeight = 102;
+/// Padding atas grid = tinggi header mengambang (search + chip) + sedikit buffer
+/// supaya border & shadow kartu baris pertama tak ke-clip di balik header.
+/// Tablet: header satu baris (lebih pendek). Mobile: dua baris.
+double _kGridTop(BuildContext context) => context.isTablet ? 64 : 108;
 
 class KasirScreen extends StatefulWidget with FullWidthPage {
   const KasirScreen({super.key});
@@ -165,7 +165,7 @@ class _KasirScreenState extends State<KasirScreen> {
                       hint: ctrl.query.isEmpty ? 'Tambahkan item F&B lewat pengaturan.' : 'Coba kata kunci lain.',
                     )
                   : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, _kHeaderHeight + 4, 16, 16),
+                      padding: EdgeInsets.fromLTRB(16, _kGridTop(context), 16, 16),
                       // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
                       // (maxCrossAxisExtent ~200) supaya katalog padat & rapi di
                       // layar lebar. Rasio 0.74 = gambar persegi + nama & harga.
@@ -202,44 +202,7 @@ class _KasirScreenState extends State<KasirScreen> {
                   opacity: _headerVisible ? 1 : 0,
                   child: Container(
                     color: BK.bg,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  _SearchBar(value: ctrl.query, onChanged: ctrl.setQuery),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                    child: SizedBox(
-                      height: 38,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: ctrl.categories.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (_, i) {
-                          final cat = ctrl.categories[i];
-                          final on = ctrl.category == cat;
-                          return Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () => ctrl.setCategory(cat),
-                              borderRadius: BorderRadius.circular(BK.rPill),
-                              child: Container(
-                                alignment: Alignment.center,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                decoration: BoxDecoration(
-                                  color: on ? BK.ink : BK.card,
-                                  borderRadius: BorderRadius.circular(BK.rPill),
-                                  border: Border.all(color: on ? BK.ink : BK.line),
-                                ),
-                                child: Text(
-                                  cat,
-                                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                    ]),
+                    child: _headerContent(context, ctrl),
                   ),
                 ),
               ),
@@ -271,6 +234,69 @@ class _KasirScreenState extends State<KasirScreen> {
             ),
     );
   }
+
+  /// Header pencarian + chip kategori. Tablet: satu baris (search + chip
+  /// bersanding) supaya hemat tinggi. Mobile: dua baris (satu baris terlalu
+  /// sempit untuk search + chip yang bisa banyak).
+  Widget _headerContent(BuildContext context, PosController ctrl) {
+    if (context.isTablet) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Row(children: [
+          Expanded(
+            flex: 5,
+            child: _SearchBar(
+              value: ctrl.query,
+              onChanged: ctrl.setQuery,
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(flex: 6, child: _chips(ctrl)),
+        ]),
+      );
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      _SearchBar(value: ctrl.query, onChanged: ctrl.setQuery),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        child: _chips(ctrl),
+      ),
+    ]);
+  }
+
+  Widget _chips(PosController ctrl) => SizedBox(
+        height: 38,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: ctrl.categories.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final cat = ctrl.categories[i];
+            final on = ctrl.category == cat;
+            return Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => ctrl.setCategory(cat),
+                borderRadius: BorderRadius.circular(BK.rPill),
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: on ? BK.ink : BK.card,
+                    borderRadius: BorderRadius.circular(BK.rPill),
+                    border: Border.all(color: on ? BK.ink : BK.line),
+                  ),
+                  child: Text(
+                    cat,
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
 
   /// Katalog di HP; di tablet katalog + panel cart menetap di kanan (bukan
   /// bottom sheet) — layout POS tablet yang lebih efisien.
@@ -326,12 +352,17 @@ class _KasirScreenState extends State<KasirScreen> {
 class _SearchBar extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
-  const _SearchBar({required this.value, required this.onChanged});
+  final EdgeInsets padding;
+  const _SearchBar({
+    required this.value,
+    required this.onChanged,
+    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 2),
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      padding: padding,
       child: TextField(
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
@@ -418,28 +449,26 @@ class _MenuCardSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return BKCard(
       padding: EdgeInsets.zero,
-      child: Column(
+      child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ClipRRect(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(BK.radius)),
-            child: AspectRatio(
-              aspectRatio: 1,
+          // Selaras _MenuCard: gambar fleksibel (Expanded) + teks tinggi natural.
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(BK.radius)),
               child: BKSkeleton(width: double.infinity, height: double.infinity, radius: 0),
             ),
           ),
-          const Expanded(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(11, 9, 11, 9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  BKSkeleton(width: 96, height: 12, radius: 6),
-                  SizedBox(height: 7),
-                  BKSkeleton(width: 60, height: 11, radius: 6),
-                ],
-              ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(11, 8, 11, 9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BKSkeleton(width: 96, height: 12, radius: 6),
+                SizedBox(height: 6),
+                BKSkeleton(width: 60, height: 11, radius: 6),
+              ],
             ),
           ),
         ],
@@ -469,15 +498,18 @@ class _MenuCard extends StatelessWidget {
           child: BKCard(
             padding: EdgeInsets.zero,
             border: qty > 0 ? BK.accent : BK.line,
+            // Gambar FLEKSIBEL (Expanded) mengisi sisa tinggi sel, teks tinggi
+            // natural di bawah → kartu boleh dipendekkan tanpa overflow: gambar
+            // yang menyusut, bukan teks yang ke-clip.
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
-                      child: AspectRatio(
-                        aspectRatio: 1,
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
                         child: m.hasImage
                             ? CachedNetworkImage(
                                 // cache disk → tak re-download tiap scroll/rebuild.
@@ -489,36 +521,34 @@ class _MenuCard extends StatelessWidget {
                               )
                             : _MenuThumbPlaceholder(label: m.name),
                       ),
-                    ),
-                    // Kontrol qty di sudut kanan-bawah gambar: "+" bulat saat 0,
-                    // stepper pil [− n +] saat sudah dipilih.
-                    Positioned(
-                      right: 8,
-                      bottom: 8,
-                      child: qty == 0 ? _addFab(() => ctrl.add(m)) : _qtyPill(qty, () => ctrl.remove(m), () => ctrl.add(m)),
-                    ),
-                  ],
+                      // Kontrol qty di sudut kanan-bawah gambar (di luar ClipRRect
+                      // → shadow tak ke-clip): "+" bulat saat 0, stepper pil saat dipilih.
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: qty == 0 ? _addFab(() => ctrl.add(m)) : _qtyPill(qty, () => ctrl.remove(m), () => ctrl.add(m)),
+                      ),
+                    ],
+                  ),
                 ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          m.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Rp${rupiah(m.price)}',
-                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
-                        ),
-                      ],
-                    ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 8, 11, 9),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        m.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Rp${rupiah(m.price)}',
+                        style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -531,47 +561,55 @@ class _MenuCard extends StatelessWidget {
 
   /// "+" bulat mengambang — penanda kartu bisa diketuk untuk menambah.
   Widget _addFab(VoidCallback onTap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          width: 34,
-          height: 34,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
             color: BK.accent,
             borderRadius: BorderRadius.circular(BK.rSm),
             boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
           ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+          child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
         ),
       );
 
-  /// Stepper pil [− n +] mengambang saat item sudah di keranjang.
-  Widget _qtyPill(int qty, VoidCallback onRemove, VoidCallback onAdd) => Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(BK.rSm),
-          boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, onRemove),
-          Container(
-            constraints: const BoxConstraints(minWidth: 22),
-            alignment: Alignment.center,
-            child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+  /// Stepper pil [− n +] mengambang saat item sudah di keranjang. Dibungkus
+  /// GestureDetector opaque agar ketukan di sela tombol TIDAK tembus ke tap
+  /// "tambah" kartu di belakangnya (dulu bikin pencet kurang malah nambah).
+  Widget _qtyPill(int qty, VoidCallback onRemove, VoidCallback onAdd) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
           ),
-          _stepBtn(Icons.add, onAdd),
-        ]),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, onRemove),
+            Container(
+              constraints: const BoxConstraints(minWidth: 30),
+              alignment: Alignment.center,
+              child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+            ),
+            _stepBtn(Icons.add, onAdd),
+          ]),
+        ),
       );
 
   Widget _stepBtn(IconData i, VoidCallback onTap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          width: 28,
-          height: 28,
+          width: 40,
+          height: 40,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.r8)),
-          child: Icon(i, color: Colors.white, size: 16),
+          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.r10)),
+          child: Icon(i, color: Colors.white, size: 20),
         ),
       );
 }

@@ -14,9 +14,12 @@ import '../state/create_booking_controller.dart';
 import '../state/bookings_controller.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
+import '../widgets/adaptive_page.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
-class CreateBookingScreen extends StatelessWidget {
+/// FullWidthPage: minta lebar penuh di tablet (seperti Kasir) — tak di-cap
+/// AdaptivePage; pembagian lebar diatur sendiri (dua-panel landscape / center portrait).
+class CreateBookingScreen extends StatelessWidget with FullWidthPage {
   final String initialResourceId;
   const CreateBookingScreen({super.key, this.initialResourceId = ''});
 
@@ -53,6 +56,8 @@ class _FlowState extends State<_Flow> {
   // web), supaya mengubah pilihan lama tidak menyentak halaman.
   final _scheduleKey = GlobalKey();
   final _durationKey = GlobalKey();
+  final _customerKey = GlobalKey();
+  final _paketKey = GlobalKey();
   bool _scrolledSchedule = false;
   bool _initDone = false; // build pertama di builder → jangan auto-scroll
 
@@ -214,8 +219,13 @@ class _FlowState extends State<_Flow> {
             style: BKText.title,
           ),
         ),
-        body: onResourceStep ? _resourceStep(c) : _builderStep(c),
-        bottomNavigationBar: onResourceStep ? null : _submitBar(c),
+        body: onResourceStep
+            ? _resourceStep(c)
+            : _wrap(context, c, _builderStep(c)),
+        // Submit di bottom bar untuk HP & tablet portrait; di landscape (dua-
+        // panel) submit pindah ke panel kanan.
+        bottomNavigationBar:
+            (onResourceStep || _twoPanel(context)) ? null : _submitBar(c),
       ),
     );
   }
@@ -265,7 +275,7 @@ class _FlowState extends State<_Flow> {
           return matchCat && matchQ;
         }).toList();
 
-        return Column(
+        final body = Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -363,6 +373,9 @@ class _FlowState extends State<_Flow> {
             ),
           ],
         );
+        // Full-width (termasuk landscape) — seragam dengan katalog Kasir & step
+        // form; grid maxCrossAxisExtent menjaga ukuran kartu tetap ~200.
+        return body;
       },
     );
   }
@@ -374,6 +387,7 @@ class _FlowState extends State<_Flow> {
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       children: [
+        Container(key: _customerKey),
         _stepLabel('01', 'Customer'),
         SizedBox(
           width: double.infinity,
@@ -451,6 +465,7 @@ class _FlowState extends State<_Flow> {
         const SizedBox(height: 8),
         _phoneHint(c),
 
+        Container(key: _paketKey),
         _stepLabel('02', 'Paket'),
         Wrap(
           spacing: 8,
@@ -551,69 +566,57 @@ class _FlowState extends State<_Flow> {
             ),
           ],
 
-          if (c.isInterday || c.slot != null) ...[
+          // Promo + rincian ada di panel kanan saat landscape (dua-panel) →
+          // jangan duplikat di kiri. Portrait/HP tetap tampil di sini.
+          if ((c.isInterday || c.slot != null) && !_twoPanel(context)) ...[
             _label('PROMO (OPSIONAL)'),
             _promoRow(c),
 
             _label('RINGKASAN'),
             BKCard(
+              // Ringkasan lengkap (sejajar panel landscape): identitas + jadwal
+              // dulu, baru rincian harga & total.
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c.pkg!.name,
-                              style: BKText.bodyStrong,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${c.duration} ${c.unitLabel} × Rp${rupiah(c.pkg!.price)}',
-                              style: BKText.hintN,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Rp${rupiah(c.pkg!.price * c.duration)}',
-                        style: BKText.bodyStrong,
-                      ),
-                    ],
+                  _sumRow(
+                    'Customer',
+                    _name.text.trim().isEmpty ? 'Belum diisi' : _name.text.trim(),
+                    sub: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+                    muted: _name.text.trim().isEmpty,
+                  ),
+                  if (c.resource != null)
+                    _sumRow('Resource', c.resource!.resourceName,
+                        sub: c.resource!.category.trim().isEmpty
+                            ? null
+                            : c.resource!.category),
+                  _sumRow('Paket', c.pkg!.name,
+                      trailing: 'Rp${rupiah(c.pkg!.price)}/${c.pkg!.unitLabel}'),
+                  if (c.startAt != null && c.endAt != null) ...[
+                    _sumRow('Tanggal', _fullDate(c.startAt!)),
+                    _sumRow('Waktu', '${_hm(c.startAt!)} – ${_hm(c.endAt!)}'),
+                  ],
+                  const Divider(height: 20, color: BK.line),
+                  _lineItem(
+                    c.pkg!.name,
+                    'Rp${rupiah(c.pkg!.price * c.duration)}',
+                    sub: '${c.duration} ${c.unitLabel} × Rp${rupiah(c.pkg!.price)}',
                   ),
                   for (final a in c.addons.where(
                     (a) => c.selectedAddonIds.contains(a.itemId),
                   ))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 9),
-                      child: _row(a.name, 'Rp${rupiah(a.price)}'),
-                    ),
+                    _lineItem(a.name, 'Rp${rupiah(a.price)}'),
                   if (c.promo?.valid ?? false)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 9),
-                      child: _row(
-                        'Promo ${c.promo!.label}',
-                        '− Rp${rupiah(c.promo!.discount)}',
-                        valueColor: BK.live,
-                      ),
-                    ),
-                  const Divider(height: 22, color: BK.line),
+                    _lineItem('Promo ${c.promo!.label}',
+                        '− Rp${rupiah(c.promo!.discount)}', valueColor: BK.live),
+                  const Divider(height: 20, color: BK.line),
                   Row(
                     children: [
-                      Text(
-                        'Total',
-                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
-                      ),
+                      Text('Total',
+                          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                       const Spacer(),
-                      Text(
-                        'Rp${rupiah(c.grandTotal)}',
-                        style: BKText.h2.copyWith(color: BK.accent),
-                      ),
+                      Text('Rp${rupiah(c.grandTotal)}',
+                          style: BKText.h2.copyWith(color: BK.accent)),
                     ],
                   ),
                 ],
@@ -896,37 +899,210 @@ class _FlowState extends State<_Flow> {
   Widget _submitBar(CreateBookingController c) => SafeArea(
     child: Padding(
       padding: const EdgeInsets.all(16),
-      child: FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: BK.accent,
-          padding: const EdgeInsets.symmetric(vertical: 15),
-          disabledBackgroundColor: BK.line,
-        ),
-        onPressed: (c.canSubmit && _name.text.trim().isNotEmpty)
-            ? () => _submit(c)
-            : null,
-        child: c.submitting
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Text(
-                c.pkg == null
-                    ? 'Pilih paket dulu'
-                    : (!c.isInterday && c.slot == null)
-                    ? 'Pilih slot dulu'
-                    : _name.text.trim().isEmpty
-                    ? 'Isi nama customer dulu'
-                    : 'Buat booking · Rp${rupiah(c.grandTotal)}',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-      ),
+      child: _submitButton(c),
     ),
   );
+
+  // Tombol submit dipakai bersama: bottom bar (HP) & panel ringkasan (tablet).
+  // Saat belum lengkap TIDAK di-disable mati — tetap bisa diketuk untuk
+  // AUTO-SCROLL ke bagian yang kurang (anti-buntu), dgn gaya muted.
+  Widget _submitButton(CreateBookingController c) {
+    final ready = c.canSubmit && _name.text.trim().isNotEmpty;
+    return FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: ready ? BK.accent : BK.accentSoft,
+        foregroundColor: ready ? Colors.white : BK.accent,
+        padding: const EdgeInsets.symmetric(vertical: 15),
+      ),
+      onPressed: c.submitting
+          ? null
+          : (ready ? () => _submit(c) : () => _scrollToMissing(c)),
+      child: c.submitting
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(
+              c.pkg == null
+                  ? 'Pilih paket dulu'
+                  : (!c.isInterday && c.slot == null)
+                  ? 'Pilih slot dulu'
+                  : _name.text.trim().isEmpty
+                  ? 'Isi nama customer dulu'
+                  : 'Buat booking · Rp${rupiah(c.grandTotal)}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+    );
+  }
+
+  // Gulir form kiri ke bagian yang masih kurang — urutan sama dgn label CTA.
+  void _scrollToMissing(CreateBookingController c) {
+    if (c.pkg == null) {
+      _scrollTo(_paketKey);
+    } else if (!c.isInterday && c.slot == null) {
+      _scrollTo(_scheduleKey);
+    } else if (_name.text.trim().isEmpty) {
+      _scrollTo(_customerKey);
+    }
+  }
+
+  /// Dua-panel HANYA di tablet landscape (dikunci per orientasi). Landscape:
+  /// form (Expanded) + panel ringkasan menetap di kanan, selebar layar seperti
+  /// Kasir. Portrait tablet: form satu kolom di-center & dibatasi lebar biar tak
+  /// melar. HP: form apa adanya.
+  bool _twoPanel(BuildContext context) =>
+      context.isTablet &&
+      MediaQuery.orientationOf(context) == Orientation.landscape;
+
+  Widget _wrap(BuildContext context, CreateBookingController c, Widget form) {
+    if (_twoPanel(context)) {
+      return Row(children: [
+        Expanded(child: form),
+        _summaryPanel(c),
+      ]);
+    }
+    if (context.isTablet) {
+      // Portrait tablet: center + batasi lebar (Row+Spacer jaga tinggi tetap
+      // tight → ListView tak error unbounded height).
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Spacer(),
+          SizedBox(width: 620, child: form),
+          const Spacer(),
+        ],
+      );
+    }
+    return form;
+  }
+
+  /// Panel ringkasan menetap (tablet): resource, paket, jadwal ringkas, total,
+  /// dan tombol buat-booking. Isi form tetap di kiri.
+  Widget _summaryPanel(CreateBookingController c) {
+    final r = c.resource;
+    final hasSchedule = c.startAt != null && c.endAt != null;
+    final canMoney = c.isInterday || c.slot != null;
+    String hm(DateTime t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return Container(
+      width: 360,
+      decoration: const BoxDecoration(
+        color: BK.card,
+        border: Border(left: BorderSide(color: BK.line)),
+      ),
+      child: SafeArea(
+        left: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+              child: Text('Ringkasan booking', style: BKText.h2),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                children: [
+                  _sumRow(
+                    'Customer',
+                    _name.text.trim().isEmpty ? 'Belum diisi' : _name.text.trim(),
+                    sub: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+                    muted: _name.text.trim().isEmpty,
+                  ),
+                  if (r != null)
+                    _sumRow('Resource', r.resourceName,
+                        sub: r.category.trim().isEmpty ? null : r.category),
+                  if (c.pkg != null)
+                    _sumRow('Paket', c.pkg!.name,
+                        trailing: 'Rp${rupiah(c.pkg!.price)}/${c.pkg!.unitLabel}'),
+                  const Divider(height: 22, color: BK.line),
+                  if (hasSchedule) ...[
+                    _sumRow('Tanggal', _fullDate(c.startAt!)),
+                    _sumRow('Waktu', '${hm(c.startAt!)} – ${hm(c.endAt!)}'),
+                  ] else
+                    Text(
+                      'Pilih paket & jadwal dulu untuk melihat ringkasan waktu.',
+                      style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4),
+                    ),
+                  // Promo + status customer hanya relevan setelah jadwal jelas.
+                  if (canMoney) ...[
+                    const SizedBox(height: 18),
+                    Text('PROMO (OPSIONAL)',
+                        style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+                    const SizedBox(height: 8),
+                    _promoRow(c),
+                  ],
+                ],
+              ),
+            ),
+            // Footer menetap: rincian harga + total + CTA (satu tempat aksi).
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: BK.line)),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (canMoney && c.pkg != null) ...[
+                    _row(
+                      '${c.pkg!.name} · ${c.duration} ${c.unitLabel}',
+                      'Rp${rupiah(c.pkg!.price * c.duration)}',
+                    ),
+                    for (final a in c.addons.where(
+                      (a) => c.selectedAddonIds.contains(a.itemId),
+                    ))
+                      _row(a.name, 'Rp${rupiah(a.price)}'),
+                    if (c.promo?.valid ?? false)
+                      _row('Promo ${c.promo!.label}',
+                          '− Rp${rupiah(c.promo!.discount)}', valueColor: BK.live),
+                    const Divider(height: 18, color: BK.line),
+                  ],
+                  Row(children: [
+                    Text('Total', style: BKText.bodyN.copyWith(color: BK.ink2)),
+                    const Spacer(),
+                    Text('Rp${rupiah(c.grandTotal)}',
+                        style: BKText.h2.copyWith(color: BK.accent)),
+                  ]),
+                  const SizedBox(height: 12),
+                  _submitButton(c),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sumRow(String label, String value, {String? sub, String? trailing, bool muted = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: BKText.captionN.copyWith(color: BK.ink3)),
+              const SizedBox(height: 2),
+              Text(value,
+                  style: muted
+                      ? BKText.bodyStrong.copyWith(color: BK.ink3, fontWeight: FontWeight.w600)
+                      : BKText.bodyStrong),
+              if (sub != null && sub.isNotEmpty) ...[
+                const SizedBox(height: 1),
+                Text(sub, style: BKText.captionN.copyWith(color: BK.ink3)),
+              ],
+            ]),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 10),
+            Text(trailing,
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+          ],
+        ]),
+      );
 
   Widget _label(String t) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
@@ -1035,18 +1211,15 @@ class _FlowState extends State<_Flow> {
             itemBuilder: (_, i) {
               final val = i + 1;
               final on = c.duration == val;
-              // Deretan panjang (maks besar) → tonjolkan durasi umum biar mata
-              // punya jangkar, tak perlu geser jauh.
-              final common = maxDur >= 12 && (val == 1 || val == 2 || val == 4);
               return GestureDetector(
                 onTap: () => c.setDuration(val),
                 child: Container(
                   width: 62,
                   decoration: BoxDecoration(
-                    color: on ? BK.accent : (common ? BK.accentSoft : BK.card),
+                    color: on ? BK.accent : BK.card,
                     borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(
-                      color: on ? BK.accent : (common ? BK.accent.withValues(alpha: .45) : BK.line),
+                      color: on ? BK.accent : BK.line,
                       width: on ? 1.5 : 1,
                     ),
                     boxShadow: on
@@ -1317,6 +1490,36 @@ class _FlowState extends State<_Flow> {
           v,
           style: BKText.bodyMd.copyWith(color: valueColor),
         ),
+      ],
+    ),
+  );
+
+  String _hm(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  // Baris item ringkasan: nama (+ sub kecil opsional) kiri, nominal tebal kanan.
+  // Ritme vertikal konsisten antar item → kartu RINGKASAN terbaca rapi.
+  Widget _lineItem(String name, String amount, {String? sub, Color? valueColor}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+              if (sub != null && sub.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(sub, style: BKText.captionN.copyWith(color: BK.ink3)),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(amount,
+            style: BKText.bodyMd.copyWith(
+                fontWeight: FontWeight.w800, color: valueColor ?? BK.ink)),
       ],
     ),
   );

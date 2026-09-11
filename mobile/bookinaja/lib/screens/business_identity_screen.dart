@@ -429,7 +429,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                       _group('FITUR (CHIPS DI ATAS)', field: 'features', badge: _Badge.wajib),
                       _featuresEditor(),
                       const SizedBox(height: 8),
-                      _group('TOMBOL BOOKING', field: 'cta'),
+                      _group('TOMBOL BOOKING'),
                       _field('Label tombol', _cta,
                           hint: 'mis. Cek ketersediaan',
                           location: 'Tombol besar di hero (CTA)',
@@ -477,18 +477,26 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                       ..._landingGroups(tier: 'A', onlyTypes: const {'highlights'}),
                       // Tier B (bisa nanti): katalog, galeri, tentang, testimoni, faq.
                       if (_hasTierB()) ...[
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(children: [
-                            const Expanded(child: Divider(color: BK.line)),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 10),
-                              child: Text('LAINNYA · BISA DIISI NANTI',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: BK.ink3)),
-                            ),
-                            const Expanded(child: Divider(color: BK.line)),
-                          ]),
+                        const SizedBox(height: 14),
+                        const Divider(color: BK.line, height: 1),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14, bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                const Icon(Icons.more_horiz_rounded, size: 18, color: BK.ink2),
+                                const SizedBox(width: 7),
+                                Text('Bagian tambahan',
+                                    style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+                              ]),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Opsional — bisa kamu lengkapi nanti. Tidak memengaruhi syarat wajib di atas untuk menayangkan halaman.',
+                                style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4),
+                              ),
+                            ],
+                          ),
                         ),
                         ..._landingGroups(tier: 'B'),
                       ],
@@ -842,7 +850,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         lastGroup = f.group;
         // hero.description menyorot elemen spesifik; lainnya menyorot section.
         final focus = (f.type == 'hero' && f.key == 'description') ? 'hero_desc' : f.type;
-        widgets.add(_group(f.group, field: focus));
+        // hero.description punya link di field-nya sendiri → header jangan dobel.
+        final fieldOwnsLink = f.type == 'hero' && f.key == 'description';
+        widgets.add(_group(f.group, field: fieldOwnsLink ? null : focus));
       }
       final ctl = _sec['${f.type}.${f.key}'];
       if (ctl == null) continue;
@@ -1076,17 +1086,19 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           Text(label, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
           if (badge != null) ...[const SizedBox(width: 8), _badgeChip(badge)],
           const Spacer(),
+          // Link per-field diringkas jadi ikon mata (+ tooltip) supaya form
+          // panjang tak penuh teks "Lihat di halaman" berulang; pola diajarkan
+          // sekali lewat header FITUR yang masih pakai teks penuh.
           if (canPreview)
-            InkWell(
-              borderRadius: BorderRadius.circular(BK.r6),
-              onTap: () => _openPreviewFocus(field),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.visibility_outlined, size: 13, color: BK.accent),
-                  SizedBox(width: 3),
-                  Text('Lihat di halaman', style: BKText.small.copyWith(color: BK.accent)),
-                ]),
+            Tooltip(
+              message: 'Lihat di halaman',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(BK.r6),
+                onTap: () => _openPreviewFocus(field),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.visibility_outlined, size: 17, color: BK.accent),
+                ),
               ),
             ),
         ]),

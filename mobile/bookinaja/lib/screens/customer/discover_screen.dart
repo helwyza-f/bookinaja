@@ -482,18 +482,52 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     // Satu daftar datar (tanpa rail Promo/Favorit terpisah) — jumlah tenant
     // masih sedikit, jadi section rail malah menduplikasi kartu yang sama. Info
     // promo & status favorit tetap tampil sebagai badge di tiap kartu.
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, kFloatingNavReserve),
-      physics: const AlwaysScrollableScrollPhysics(),
-      itemCount: list.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (_, i) => _TenantCard(
-        list[i],
-        isFavorite: _favIds.contains(list[i].id),
-        rating: _ratings[list[i].id],
-        distanceKm: _distanceKm(list[i].latitude, list[i].longitude),
-        onToggleFav: () => _toggleFav(list[i].id),
-      ),
+    Widget cardFor(TenantDirectoryItem t) => _TenantCard(
+          t,
+          isFavorite: _favIds.contains(t.id),
+          rating: _ratings[t.id],
+          distanceKm: _distanceKm(t.latitude, t.longitude),
+          onToggleFav: () => _toggleFav(t.id),
+        );
+
+    // HP: satu kolom penuh (ListView). Tablet/landscape: kartu di-cap lebarnya
+    // (~360) lalu di-Wrap rata-kiri — penting karena landing customer kini
+    // langsung buka Jelajah, termasuk di tablet landscape milik tenant. Dengan
+    // lebar tetap, 1 kartu pun tak melar jadi banner raksasa; makin banyak kartu
+    // makin banyak kolom otomatis.
+    const pad = 16.0;
+    if (!context.isTablet) {
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(pad, 10, pad, kFloatingNavReserve),
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: list.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, i) => cardFor(list[i]),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, cons) {
+        const gap = 14.0;
+        const target = 360.0;
+        final avail = cons.maxWidth - pad * 2;
+        // Jumlah kolom dari lebar tersedia; batasi 2 (portrait) / 3 (desktop).
+        final maxCols = context.ff == FormFactor.desktop ? 3 : 2;
+        final cols = (avail / target).floor().clamp(1, maxCols);
+        final cardW = (avail - gap * (cols - 1)) / cols;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(pad, 10, pad, kFloatingNavReserve),
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final t in list)
+                SizedBox(width: cardW, child: cardFor(t)),
+            ],
+          ),
+        );
+      },
     );
   }
 

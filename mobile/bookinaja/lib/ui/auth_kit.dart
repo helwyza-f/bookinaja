@@ -484,7 +484,12 @@ class BkAuthButton extends StatelessWidget {
           )
         : Text(
             label,
-            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
+            // BKText.titleSm mem-bake warna gelap (BK.ink) → di atas bg accent
+            // harus di-override putih, kalau tidak teks CTA jadi hitam.
+            style: BKText.titleSm.copyWith(
+              fontWeight: FontWeight.w800,
+              color: filled ? Colors.white : null,
+            ),
           );
 
     if (filled) {
@@ -494,6 +499,7 @@ class BkAuthButton extends StatelessWidget {
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: BK.accent,
+            foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(BK.r14),
             ),
