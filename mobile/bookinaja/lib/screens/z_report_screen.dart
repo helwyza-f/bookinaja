@@ -119,7 +119,10 @@ class _ZReportScreenState extends State<ZReportScreen> {
     final label = _label(s.openedAt);
     final bottomPad = MediaQuery.of(context).padding.bottom + 24;
 
-    return ListView(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ListView(
       padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
       children: [
         // Hero
@@ -130,11 +133,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: open
-                  ? [BK.accent, Color.lerp(BK.accent, Colors.black, 0.18)!] // design-ok: gradasi hero
-                  : (variance == 0
-                      ? [BK.live, Color.lerp(BK.live, Colors.black, 0.18)!] // design-ok
-                      : [BK.crit, Color.lerp(BK.crit, Colors.black, 0.18)!]), // design-ok
+              colors: [BK.accent, Color.lerp(BK.accent, Colors.black, 0.18)!], // design-ok: gradasi hero brand
             ),
             borderRadius: BorderRadius.circular(BK.radius),
           ),
@@ -226,6 +225,8 @@ class _ZReportScreenState extends State<ZReportScreen> {
           ),
         ],
       ],
+        ),
+      ),
     );
   }
 

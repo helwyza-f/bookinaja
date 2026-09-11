@@ -113,38 +113,31 @@ class _Home extends StatelessWidget {
         elevation: 0,
         titleSpacing: 16,
         title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
+        bottom: _PeriodHeader(controller: c),
       ),
-      body: Column(children: [
-        _PeriodHeader(controller: c),
-        Expanded(
-          child: RefreshIndicator(
-            color: BK.accent,
-            onRefresh: c.refresh,
-            child: c.overview.when(
-              loading: () => const _ReportsSkeleton(),
-              error: (e) => _errorView(context, '$e', c.refresh),
-              data: (b) {
-                final list = ListView(
-                  padding: EdgeInsets.fromLTRB(16, 6, 16, bottomPad),
-                  children: [
-                    _RingkasanHeader(bundle: b, prev: c.prevSummary),
-                    const SizedBox(height: 18),
-                    _sectionLabel('LAPORAN'),
-                    const SizedBox(height: 10),
-                    for (final k in kinds) ...[
-                      _ReportMenuTile(kind: k, onTap: () => _open(context, c, k)),
-                      const SizedBox(height: 8),
-                    ],
-                  ],
-                );
-                return context.isTablet
-                    ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kContentMaxWidth), child: list))
-                    : list;
-              },
+      body: RefreshIndicator(
+        color: BK.accent,
+        onRefresh: c.refresh,
+        child: c.overview.when(
+          loading: () => const _ReportsSkeleton(),
+          error: (e) => _errorView(context, '$e', c.refresh),
+          data: (b) => _MaxW(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
+              children: [
+                _RingkasanHeader(bundle: b, prev: c.prevSummary),
+                const SizedBox(height: 18),
+                _sectionLabel('LAPORAN'),
+                const SizedBox(height: 10),
+                for (final k in kinds) ...[
+                  _ReportMenuTile(kind: k, onTap: () => _open(context, c, k)),
+                  const SizedBox(height: 8),
+                ],
+              ],
             ),
           ),
         ),
-      ]),
+      ),
     );
   }
 }
@@ -283,36 +276,26 @@ class _DetailState extends State<_Detail> {
             onPressed: _exporting ? null : _export,
           ),
         ],
+        bottom: kind.periodMode == _PeriodMode.range ? _PeriodHeader(controller: c) : const _NowHeader(),
       ),
-      body: Column(children: [
-        if (kind.periodMode == _PeriodMode.range)
-          _PeriodHeader(controller: c)
-        else
-          const _NowHeader(),
-        Expanded(
-          child: RefreshIndicator(
-            color: BK.accent,
-            onRefresh: c.refresh,
-            child: c.overview.when(
-              loading: () => const _ReportsSkeleton(),
-              error: (e) => _errorView(context, '$e', c.refresh),
-              data: (b) {
-                final list = ListView(
-                  padding: EdgeInsets.fromLTRB(16, 6, 16, bottomPad),
-                  children: [
-                    _DetailHero(kind: kind, bundle: b, prev: c.prevSummary, sales: c.sales),
-                    const SizedBox(height: 16),
-                    ..._sectionFor(context, c, auth, b),
-                  ],
-                );
-                return context.isTablet
-                    ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kContentMaxWidth), child: list))
-                    : list;
-              },
+      body: RefreshIndicator(
+        color: BK.accent,
+        onRefresh: c.refresh,
+        child: c.overview.when(
+          loading: () => const _ReportsSkeleton(),
+          error: (e) => _errorView(context, '$e', c.refresh),
+          data: (b) => _MaxW(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
+              children: [
+                _DetailHero(kind: kind, bundle: b, prev: c.prevSummary, sales: c.sales),
+                const SizedBox(height: 16),
+                ..._sectionFor(context, c, auth, b),
+              ],
             ),
           ),
         ),
-      ]),
+      ),
     );
   }
 
@@ -625,9 +608,9 @@ class _DetailHero extends StatelessWidget {
             aov == null ? 'Total Rp ${rupiah(b.omzet)}' : 'Rp ${rupiah(b.omzet)} · rata Rp ${rupiah(aov)}',
             BK.accent, ReportBundle.deltaPct(b.transaksi, prev?.transaksi ?? 0));
       case ReportKind.piutang:
-        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}', 'Nota belum lunas', BK.pend, null);
+        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}', 'Nota belum lunas', BK.accent, null);
       case ReportKind.biaya:
-        return _hero('Total biaya', 'Rp ${rupiah(b.biaya)}', '${b.expenses.length} pengeluaran', BK.crit,
+        return _hero('Total biaya', 'Rp ${rupiah(b.biaya)}', '${b.expenses.length} pengeluaran', BK.accent,
             ReportBundle.deltaPct(b.biaya, prev?.biaya ?? 0));
       case ReportKind.pelanggan:
         return _hero('Pelanggan', '${b.customersCount}', 'Pembeli tercatat periode ini', BK.accent, null);
@@ -670,20 +653,24 @@ class _DetailHero extends StatelessWidget {
 }
 
 /// Header waktu untuk laporan tanpa periode (Piutang) — posisi saat ini.
-class _NowHeader extends StatelessWidget {
+class _NowHeader extends StatelessWidget implements PreferredSizeWidget {
   const _NowHeader();
+  @override
+  Size get preferredSize => const Size.fromHeight(40);
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-      child: Row(children: [
-        const Icon(Icons.schedule_rounded, size: 15, color: BK.ink3),
-        const SizedBox(width: 6),
-        Text('Posisi per ${now.day} ${_monShort(now.month)} · ${two(now.hour)}:${two(now.minute)}',
-            style: BKText.bodySm.copyWith(color: BK.ink3, fontWeight: FontWeight.w600)),
-      ]),
+    return _MaxW(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
+        child: Row(children: [
+          const Icon(Icons.schedule_rounded, size: 15, color: BK.ink3),
+          const SizedBox(width: 6),
+          Text('Posisi per ${now.day} ${_monShort(now.month)} · ${two(now.hour)}:${two(now.minute)}',
+              style: BKText.bodySm.copyWith(color: BK.ink3, fontWeight: FontWeight.w600)),
+        ]),
+      ),
     );
   }
 }
@@ -710,11 +697,28 @@ Widget _errorView(BuildContext context, String msg, Future<void> Function() retr
 
 // ============================ PERIOD HEADER ============================
 
-/// Kontrol periode di header: pil label (buka pemilih preset/rentang) + panah
-/// maju/mundur. Menggantikan deret chip melayang yang lama.
-class _PeriodHeader extends StatelessWidget {
+/// Lebar maksimum konten laporan (tablet) — dipakai header & body agar sejajar.
+const double _kReportMaxW = 560;
+
+/// Pembungkus center + batas lebar; dipakai di SEMUA layar laporan supaya
+/// max-width konsisten (header periode & body sejajar).
+class _MaxW extends StatelessWidget {
+  final Widget child;
+  const _MaxW({required this.child});
+  @override
+  Widget build(BuildContext context) =>
+      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _kReportMaxW), child: child));
+}
+
+/// Kontrol periode sebagai BAR HEADER (AppBar bottom): pil label (buka pemilih
+/// preset/rentang) + panah maju/mundur. Bukan lagi kartu melayang di atas hero;
+/// jadi bagian chrome header, ter-center ke lebar maks konten.
+class _PeriodHeader extends StatelessWidget implements PreferredSizeWidget {
   final ReportsController controller;
   const _PeriodHeader({required this.controller});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(52);
 
   static const _presets = [
     ReportPeriod.today,
@@ -782,8 +786,9 @@ class _PeriodHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final range = controller.range;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+    return _MaxW(
+      child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
       child: Row(children: [
         Expanded(
           child: InkWell(
@@ -815,6 +820,7 @@ class _PeriodHeader extends StatelessWidget {
         _navBtn(Icons.chevron_left_rounded, controller.goPrev),
         _navBtn(Icons.chevron_right_rounded, controller.canGoNext ? controller.goNext : null),
       ]),
+    ),
     );
   }
 
@@ -1071,9 +1077,7 @@ class _RingkasanHeader extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: positive
-              ? [BK.live, const Color(0xFF0E9F5C)] // design-ok: aksen varian one-off
-              : [BK.crit, const Color(0xFFD92D20)], // design-ok: aksen varian one-off
+          colors: [BK.accent, Color.lerp(BK.accent, Colors.black, 0.18)!], // design-ok: gradasi hero brand
         ),
         borderRadius: BorderRadius.circular(BK.radius),
       ),

@@ -5,11 +5,65 @@ import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
-import '../ui/responsive.dart';
 import 'z_report_screen.dart';
 
 const _kMon = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const _kMonShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const double _kRekapMaxW = 560;
+
+/// Bar bulan sebagai AppBar bottom (pil + panah), ter-center ke lebar maks —
+/// konsisten dgn header periode di layar Laporan lain.
+class _MonthBar extends StatelessWidget implements PreferredSizeWidget {
+  final String label;
+  final VoidCallback onPrev;
+  final VoidCallback? onNext;
+  const _MonthBar({required this.label, required this.onPrev, this.onNext});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(52);
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kRekapMaxW),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+          child: Row(children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.calendar_month_rounded, size: 15, color: BK.ink3),
+                  const SizedBox(width: 8),
+                  Text(label, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _navBtn(Icons.chevron_left_rounded, onPrev),
+            _navBtn(Icons.chevron_right_rounded, onNext),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _navBtn(IconData icon, VoidCallback? onTap) => Container(
+        margin: const EdgeInsets.only(left: 4),
+        decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r10), border: Border.all(color: BK.line)),
+        child: IconButton(
+          onPressed: onTap,
+          icon: Icon(icon, color: onTap == null ? BK.ink3 : BK.ink, size: 20),
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+}
 
 /// Rekap Kas & Shift — riwayat sesi kas dikelompokkan per tanggal, tiap baris =
 /// satu sesi (shift). Label Pagi/Malam & kasir diturunkan dari data sesi. Ketuk
@@ -103,58 +157,19 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
         elevation: 0,
         centerTitle: false,
         title: const Text('Rekap Kas & Shift', style: BKText.title),
+        bottom: _MonthBar(
+          label: '${_kMon[_month.month]} ${_month.year}',
+          onPrev: () => _shiftMonth(-1),
+          onNext: _canGoNext ? () => _shiftMonth(1) : null,
+        ),
       ),
-      body: Column(children: [
-        _monthBar(),
-        Expanded(
-          child: RefreshIndicator(
-            color: BK.accent,
-            onRefresh: _load,
-            child: context.isTablet
-                ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kContentMaxWidth), child: body))
-                : body,
-          ),
-        ),
-      ]),
+      body: RefreshIndicator(
+        color: BK.accent,
+        onRefresh: _load,
+        child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _kRekapMaxW), child: body)),
+      ),
     );
   }
-
-  Widget _monthBar() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-      child: Row(children: [
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(BK.rPill),
-              border: Border.all(color: BK.line),
-            ),
-            child: Row(children: [
-              const Icon(Icons.calendar_month_rounded, size: 15, color: BK.ink3),
-              const SizedBox(width: 8),
-              Text('${_kMon[_month.month]} ${_month.year}',
-                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-            ]),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _navBtn(Icons.chevron_left_rounded, () => _shiftMonth(-1)),
-        _navBtn(Icons.chevron_right_rounded, _canGoNext ? () => _shiftMonth(1) : null),
-      ]),
-    );
-  }
-
-  Widget _navBtn(IconData icon, VoidCallback? onTap) => Container(
-        margin: const EdgeInsets.only(left: 4),
-        decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r10), border: Border.all(color: BK.line)),
-        child: IconButton(
-          onPressed: onTap,
-          icon: Icon(icon, color: onTap == null ? BK.ink3 : BK.ink, size: 20),
-          visualDensity: VisualDensity.compact,
-        ),
-      );
 
   /// Kelompokkan baris (sudah DESC) menurut tanggal lokal → header + kartu berisi sesi.
   List<Widget> _groupedByDate() {
