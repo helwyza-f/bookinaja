@@ -126,7 +126,7 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 	if sess.ClosedAt != nil {
 		end = *sess.ClosedAt
 	}
-	sales, err := s.repo.SessionSales(ctx, sess.TenantID, sess.OpenedAt, end)
+	sales, salesCash, err := s.repo.SessionSalesBreakdown(ctx, sess.TenantID, sess.ID, sess.OpenedAt, end)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +137,7 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 		NeedsDailyClose: s.computeNeedsDailyClose(ctx, sess),
 		Stale:           s.computeStale(ctx, sess),
 		Sales:           sales,
+		SalesCash:       salesCash,
 	}, nil
 }
 

@@ -97,8 +97,10 @@ class CashSession {
   final DateTime? closedAt;
   final CashTotals totals;
 
-  /// Item terjual selama shift ini (qty + amount) — melengkapi rekonsiliasi kas.
+  /// Item terjual selama shift — [sales] SEMUA metode, [salesCash] subset yang
+  /// di-settle tunai di sesi ini. Melengkapi rekonsiliasi kas.
   final List<SessionSaleLine> sales;
+  final List<SessionSaleLine> salesCash;
 
   /// Sesi terbuka sudah melewati batas hari & owner mewajibkan tutup harian →
   /// tampilkan pengingat/gerbang "tutup buku kemarin dulu".
@@ -121,6 +123,7 @@ class CashSession {
     this.needsDailyClose = false,
     this.stale = false,
     this.sales = const [],
+    this.salesCash = const [],
   });
 
   bool get isOpen => status == 'open';
@@ -137,12 +140,8 @@ class CashSession {
         totals: j['totals'] is Map ? CashTotals.fromJson(Map<String, dynamic>.from(j['totals'])) : const CashTotals(),
         needsDailyClose: j['needs_daily_close'] == true,
         stale: j['stale'] == true,
-        sales: (j['sales'] is List)
-            ? (j['sales'] as List)
-                .whereType<Map>()
-                .map((e) => SessionSaleLine.fromJson(Map<String, dynamic>.from(e)))
-                .toList()
-            : const [],
+        sales: _saleLines(j['sales']),
+        salesCash: _saleLines(j['sales_cash']),
       );
 
   /// Waktu buka diformat "HH:MM" (lokal) untuk pill header; kosong bila tak ada.
@@ -321,4 +320,7 @@ class CashMovement {
 }
 
 int _int(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+List<SessionSaleLine> _saleLines(dynamic v) => (v is List)
+    ? v.whereType<Map>().map((e) => SessionSaleLine.fromJson(Map<String, dynamic>.from(e))).toList()
+    : const [];
 DateTime? _date(dynamic v) => (v == null || '$v'.isEmpty) ? null : DateTime.tryParse('$v');

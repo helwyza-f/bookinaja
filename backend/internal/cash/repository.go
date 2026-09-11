@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -148,25 +149,77 @@ func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (To
 	return t, err
 }
 
-// SessionSales mengagregasi item terjual (sales_order_items) pada rentang waktu
-// shift [start, end). Order dibatalkan dikecualikan. qty = SUM(quantity),
-// amount = SUM(subtotal). Dipakai Z-report untuk "apa yang terjual di shift".
-func (r *Repository) SessionSales(ctx context.Context, tenantID uuid.UUID, start, end time.Time) ([]SessionSaleLine, error) {
+// SessionSalesBreakdown mengagregasi item terjual pada shift, mengembalikan dua
+// himpunan: (all) SEMUA metode pada rentang [start,end), dan (cash) subset yang
+// di-settle TUNAI di sesi ini (entitas yang punya cash_movement kind='sale').
+// Tiap himpunan gabungan Produk (sales_order_items) + Resource (bookings) →
+// mode-aware otomatis (yang tak ada tak muncul). Order/booking dibatalkan dibuang.
+func (r *Repository) SessionSalesBreakdown(ctx context.Context, tenantID, sessionID uuid.UUID, start, end time.Time) (all, cash []SessionSaleLine, err error) {
+	// Produk semua-metode (rentang waktu shift).
+	allProducts := `
+		SELECT i.item_name AS name, MIN(i.item_type) AS type,
+		       COALESCE(SUM(i.quantity),0) AS qty, COALESCE(SUM(i.subtotal),0)::bigint AS amount
+		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
+		WHERE o.tenant_id = $1 AND o.created_at >= $2 AND o.created_at < $3 AND o.status <> 'cancelled'
+		GROUP BY i.item_name`
+	// Resource semua-metode (booking pada rentang waktu shift).
+	allResources := `
+		SELECT COALESCE(NULLIF(BTRIM(r.name), ''), 'Resource') AS name, 'resource' AS type,
+		       COUNT(*) AS qty, COALESCE(SUM(b.grand_total),0)::bigint AS amount
+		FROM bookings b LEFT JOIN resources r ON r.id = b.resource_id
+		WHERE b.tenant_id = $1 AND b.created_at >= $2 AND b.created_at < $3 AND b.status <> 'cancelled'
+		GROUP BY r.name`
+	if all, err = r.unionSaleLines(ctx, allProducts, allResources, tenantID, start, end); err != nil {
+		return nil, nil, err
+	}
+
+	// Subset TUNAI: entitas (order/booking) yang punya cash_movement 'sale' di
+	// sesi ini. booking_id generik → dipakai untuk cocokkan ke sales_orders ATAU
+	// bookings.
+	cashProducts := `
+		SELECT i.item_name AS name, MIN(i.item_type) AS type,
+		       COALESCE(SUM(i.quantity),0) AS qty, COALESCE(SUM(i.subtotal),0)::bigint AS amount
+		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
+		WHERE o.tenant_id = $1 AND o.status <> 'cancelled'
+		  AND o.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $4 AND kind = 'sale' AND booking_id IS NOT NULL)
+		GROUP BY i.item_name`
+	cashResources := `
+		SELECT COALESCE(NULLIF(BTRIM(r.name), ''), 'Resource') AS name, 'resource' AS type,
+		       COUNT(*) AS qty, COALESCE(SUM(b.grand_total),0)::bigint AS amount
+		FROM bookings b LEFT JOIN resources r ON r.id = b.resource_id
+		WHERE b.tenant_id = $1 AND b.status <> 'cancelled'
+		  AND b.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $4 AND kind = 'sale' AND booking_id IS NOT NULL)
+		GROUP BY r.name`
+	if cash, err = r.unionSaleLines(ctx, cashProducts, cashResources, tenantID, start, end, sessionID); err != nil {
+		return nil, nil, err
+	}
+	return all, cash, nil
+}
+
+// unionSaleLines menjalankan query produk + resource lalu menggabung & mengurut
+// (amount desc, nama asc). args: [tenantID, start, end] dan opsional sessionID.
+func (r *Repository) unionSaleLines(ctx context.Context, productSQL, resourceSQL string, tenantID uuid.UUID, start, end time.Time, sessionID ...uuid.UUID) ([]SessionSaleLine, error) {
+	args := []any{tenantID, start, end}
+	if len(sessionID) > 0 {
+		args = append(args, sessionID[0])
+	}
 	lines := []SessionSaleLine{}
-	if err := r.db.SelectContext(ctx, &lines, `
-		SELECT i.item_name AS name,
-		       MIN(i.item_type) AS type,
-		       COALESCE(SUM(i.quantity), 0) AS qty,
-		       COALESCE(SUM(i.subtotal), 0)::bigint AS amount
-		FROM sales_order_items i
-		JOIN sales_orders o ON o.id = i.sales_order_id
-		WHERE o.tenant_id = $1
-		  AND o.created_at >= $2 AND o.created_at < $3
-		  AND o.status <> 'cancelled'
-		GROUP BY i.item_name
-		ORDER BY amount DESC, name ASC`, tenantID, start, end); err != nil {
+	var prod []SessionSaleLine
+	if err := r.db.SelectContext(ctx, &prod, productSQL, args...); err != nil {
 		return nil, err
 	}
+	var res []SessionSaleLine
+	if err := r.db.SelectContext(ctx, &res, resourceSQL, args...); err != nil {
+		return nil, err
+	}
+	lines = append(lines, prod...)
+	lines = append(lines, res...)
+	sort.SliceStable(lines, func(i, j int) bool {
+		if lines[i].Amount != lines[j].Amount {
+			return lines[i].Amount > lines[j].Amount
+		}
+		return lines[i].Name < lines[j].Name
+	})
 	return lines, nil
 }
 
