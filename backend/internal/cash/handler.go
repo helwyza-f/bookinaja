@@ -1,6 +1,8 @@
 package cash
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -210,7 +212,13 @@ func (h *Handler) SessionReport(c *gin.Context) {
 	}
 	view, moves, err := h.service.SessionReport(c.Request.Context(), tenantID, id)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "shift tidak ditemukan"})
+		// 404 hanya untuk sesi yang memang tak ada; error lain (mis. query) jangan
+		// tersamar jadi "tidak ditemukan" — surfacekan agar bisa didiagnosis.
+		if errors.Is(err, sql.ErrNoRows) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "shift tidak ditemukan"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"session": view, "movements": moves})

@@ -155,14 +155,13 @@ func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (To
 // Tiap himpunan gabungan Produk (sales_order_items) + Resource (bookings) →
 // mode-aware otomatis (yang tak ada tak muncul). Order/booking dibatalkan dibuang.
 func (r *Repository) SessionSalesBreakdown(ctx context.Context, tenantID, sessionID uuid.UUID, start, end time.Time) (all, cash []SessionSaleLine, err error) {
-	// Produk semua-metode (rentang waktu shift).
+	// SEMUA metode — rentang waktu shift. Param: $1 tenant, $2 start, $3 end.
 	allProducts := `
 		SELECT i.item_name AS name, MIN(i.item_type) AS type,
 		       COALESCE(SUM(i.quantity),0) AS qty, COALESCE(SUM(i.subtotal),0)::bigint AS amount
 		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
 		WHERE o.tenant_id = $1 AND o.created_at >= $2 AND o.created_at < $3 AND o.status <> 'cancelled'
 		GROUP BY i.item_name`
-	// Resource semua-metode (booking pada rentang waktu shift).
 	allResources := `
 		SELECT COALESCE(NULLIF(BTRIM(r.name), ''), 'Resource') AS name, 'resource' AS type,
 		       COUNT(*) AS qty, COALESCE(SUM(b.grand_total),0)::bigint AS amount
@@ -173,37 +172,32 @@ func (r *Repository) SessionSalesBreakdown(ctx context.Context, tenantID, sessio
 		return nil, nil, err
 	}
 
-	// Subset TUNAI: entitas (order/booking) yang punya cash_movement 'sale' di
-	// sesi ini. booking_id generik → dipakai untuk cocokkan ke sales_orders ATAU
-	// bookings.
+	// TUNAI — entitas (order/booking) yang punya cash_movement 'sale' di sesi ini.
+	// booking_id generik → cocokkan ke sales_orders ATAU bookings.
+	// Param: $1 tenant, $2 session (kontigu, tanpa lubang).
 	cashProducts := `
 		SELECT i.item_name AS name, MIN(i.item_type) AS type,
 		       COALESCE(SUM(i.quantity),0) AS qty, COALESCE(SUM(i.subtotal),0)::bigint AS amount
 		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
 		WHERE o.tenant_id = $1 AND o.status <> 'cancelled'
-		  AND o.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $4 AND kind = 'sale' AND booking_id IS NOT NULL)
+		  AND o.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $2 AND kind = 'sale' AND booking_id IS NOT NULL)
 		GROUP BY i.item_name`
 	cashResources := `
 		SELECT COALESCE(NULLIF(BTRIM(r.name), ''), 'Resource') AS name, 'resource' AS type,
 		       COUNT(*) AS qty, COALESCE(SUM(b.grand_total),0)::bigint AS amount
 		FROM bookings b LEFT JOIN resources r ON r.id = b.resource_id
 		WHERE b.tenant_id = $1 AND b.status <> 'cancelled'
-		  AND b.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $4 AND kind = 'sale' AND booking_id IS NOT NULL)
+		  AND b.id IN (SELECT booking_id FROM cash_movements WHERE session_id = $2 AND kind = 'sale' AND booking_id IS NOT NULL)
 		GROUP BY r.name`
-	if cash, err = r.unionSaleLines(ctx, cashProducts, cashResources, tenantID, start, end, sessionID); err != nil {
+	if cash, err = r.unionSaleLines(ctx, cashProducts, cashResources, tenantID, sessionID); err != nil {
 		return nil, nil, err
 	}
 	return all, cash, nil
 }
 
-// unionSaleLines menjalankan query produk + resource lalu menggabung & mengurut
-// (amount desc, nama asc). args: [tenantID, start, end] dan opsional sessionID.
-func (r *Repository) unionSaleLines(ctx context.Context, productSQL, resourceSQL string, tenantID uuid.UUID, start, end time.Time, sessionID ...uuid.UUID) ([]SessionSaleLine, error) {
-	args := []any{tenantID, start, end}
-	if len(sessionID) > 0 {
-		args = append(args, sessionID[0])
-	}
-	lines := []SessionSaleLine{}
+// unionSaleLines menjalankan query produk + resource dgn [args] yang sama, lalu
+// menggabung & mengurut (amount desc, nama asc).
+func (r *Repository) unionSaleLines(ctx context.Context, productSQL, resourceSQL string, args ...any) ([]SessionSaleLine, error) {
 	var prod []SessionSaleLine
 	if err := r.db.SelectContext(ctx, &prod, productSQL, args...); err != nil {
 		return nil, err
@@ -212,6 +206,7 @@ func (r *Repository) unionSaleLines(ctx context.Context, productSQL, resourceSQL
 	if err := r.db.SelectContext(ctx, &res, resourceSQL, args...); err != nil {
 		return nil, err
 	}
+	lines := make([]SessionSaleLine, 0, len(prod)+len(res))
 	lines = append(lines, prod...)
 	lines = append(lines, res...)
 	sort.SliceStable(lines, func(i, j int) bool {
