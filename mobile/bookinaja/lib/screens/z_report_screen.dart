@@ -88,6 +88,8 @@ class _ZReportScreenState extends State<ZReportScreen> {
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         title: const Text('Z-Report', style: BKText.title),
@@ -119,10 +121,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
     final label = _label(s.openedAt);
     final bottomPad = MediaQuery.of(context).padding.bottom + 24;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
+    return ListView(
       padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
       children: [
         // Hero
@@ -225,8 +224,6 @@ class _ZReportScreenState extends State<ZReportScreen> {
           ),
         ],
       ],
-        ),
-      ),
     );
   }
 

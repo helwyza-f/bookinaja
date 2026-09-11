@@ -110,6 +110,8 @@ class _Home extends StatelessWidget {
       appBar: AppBar(
         centerTitle: false,
         backgroundColor: BK.bg,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         titleSpacing: 16,
         title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
@@ -255,6 +257,8 @@ class _DetailState extends State<_Detail> {
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         titleSpacing: 8,
@@ -596,38 +600,38 @@ class _DetailHero extends StatelessWidget {
     switch (kind) {
       case ReportKind.sales:
         return _hero('Omzet', 'Rp ${rupiah(b.omzet)}',
-            'Diterima Rp ${rupiah(b.diterima)} · ${b.transaksi} transaksi', BK.accent,
+            'Diterima Rp ${rupiah(b.diterima)} · ${b.transaksi} transaksi',
             ReportBundle.deltaPct(b.omzet, prev?.omzet ?? 0));
       case ReportKind.terlaris:
         final items = sales.data?.totalItems;
         return _hero('Item terjual', items == null ? '—' : '$items item',
-            'Produk & layanan terlaris periode ini', BK.accent, null);
+            'Produk & layanan terlaris periode ini', null);
       case ReportKind.transaksi:
         final aov = b.aov;
         return _hero('Transaksi', '${b.transaksi} nota',
             aov == null ? 'Total Rp ${rupiah(b.omzet)}' : 'Rp ${rupiah(b.omzet)} · rata Rp ${rupiah(aov)}',
-            BK.accent, ReportBundle.deltaPct(b.transaksi, prev?.transaksi ?? 0));
+            ReportBundle.deltaPct(b.transaksi, prev?.transaksi ?? 0));
       case ReportKind.piutang:
-        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}', 'Nota belum lunas', BK.accent, null);
+        return _hero('Total piutang', 'Rp ${rupiah(b.piutang)}', 'Nota belum lunas', null);
       case ReportKind.biaya:
-        return _hero('Total biaya', 'Rp ${rupiah(b.biaya)}', '${b.expenses.length} pengeluaran', BK.accent,
+        return _hero('Total biaya', 'Rp ${rupiah(b.biaya)}', '${b.expenses.length} pengeluaran',
             ReportBundle.deltaPct(b.biaya, prev?.biaya ?? 0));
       case ReportKind.pelanggan:
-        return _hero('Pelanggan', '${b.customersCount}', 'Pembeli tercatat periode ini', BK.accent, null);
+        return _hero('Pelanggan', '${b.customersCount}', 'Pembeli tercatat periode ini', null);
       case ReportKind.kas:
         return const SizedBox.shrink();
     }
   }
 
-  Widget _hero(String cap, String big, String sub, Color color, double? delta) {
+  Widget _hero(String cap, String big, String sub, double? delta) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [color, Color.lerp(color, Colors.black, 0.18)!], // design-ok: gradasi hero
+          colors: BK.heroGradient,
         ),
         borderRadius: BorderRadius.circular(BK.radius),
       ),
@@ -697,17 +701,13 @@ Widget _errorView(BuildContext context, String msg, Future<void> Function() retr
 
 // ============================ PERIOD HEADER ============================
 
-/// Lebar maksimum konten laporan (tablet) — dipakai header & body agar sejajar.
-const double _kReportMaxW = 560;
-
-/// Pembungkus center + batas lebar; dipakai di SEMUA layar laporan supaya
-/// max-width konsisten (header periode & body sejajar).
+/// Pembungkus konten laporan. Lebar-penuh (padding standar) — selaras dengan
+/// Dashboard & Kasir yang juga lebar-penuh; header & body pakai ini agar sejajar.
 class _MaxW extends StatelessWidget {
   final Widget child;
   const _MaxW({required this.child});
   @override
-  Widget build(BuildContext context) =>
-      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _kReportMaxW), child: child));
+  Widget build(BuildContext context) => child;
 }
 
 /// Kontrol periode sebagai BAR HEADER (AppBar bottom): pil label (buka pemilih
@@ -1074,10 +1074,10 @@ class _RingkasanHeader extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [BK.accent, Color.lerp(BK.accent, Colors.black, 0.18)!], // design-ok: gradasi hero brand
+          colors: BK.heroGradient,
         ),
         borderRadius: BorderRadius.circular(BK.radius),
       ),

@@ -9,10 +9,8 @@ import 'z_report_screen.dart';
 
 const _kMon = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const _kMonShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const double _kRekapMaxW = 560;
-
-/// Bar bulan sebagai AppBar bottom (pil + panah), ter-center ke lebar maks —
-/// konsisten dgn header periode di layar Laporan lain.
+/// Bar bulan sebagai AppBar bottom (pil + panah) — lebar-penuh, selaras dgn
+/// header periode di layar Laporan lain.
 class _MonthBar extends StatelessWidget implements PreferredSizeWidget {
   final String label;
   final VoidCallback onPrev;
@@ -24,10 +22,7 @@ class _MonthBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _kRekapMaxW),
-        child: Padding(
+    return Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
           child: Row(children: [
             Expanded(
@@ -49,8 +44,6 @@ class _MonthBar extends StatelessWidget implements PreferredSizeWidget {
             _navBtn(Icons.chevron_left_rounded, onPrev),
             _navBtn(Icons.chevron_right_rounded, onNext),
           ]),
-        ),
-      ),
     );
   }
 
@@ -154,6 +147,8 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         title: const Text('Rekap Kas & Shift', style: BKText.title),
@@ -166,7 +161,7 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
       body: RefreshIndicator(
         color: BK.accent,
         onRefresh: _load,
-        child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _kRekapMaxW), child: body)),
+        child: body,
       ),
     );
   }
