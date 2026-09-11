@@ -96,8 +96,8 @@ class _Home extends StatelessWidget {
     final c = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
     final kinds = <ReportKind>[
+      // Terlaris disatukan ke dalam Ringkasan Penjualan (section Produk/Layanan).
       ReportKind.sales,
-      ReportKind.terlaris,
       if (auth.hasPosActivity) ReportKind.kas,
       ReportKind.transaksi,
       ReportKind.piutang,
@@ -231,6 +231,9 @@ class _DetailState extends State<_Detail> {
     switch (kind) {
       case ReportKind.sales:
         c.ensureSales();
+        // Ringkasan kini juga tampilkan Layanan terlaris (resource booking) →
+        // muat resource-mix bila mode punya booking.
+        if (context.read<AuthController>().bookingEnabled) c.ensureResourceMix();
         break;
       case ReportKind.terlaris:
         final auth = context.read<AuthController>();
@@ -1236,7 +1239,6 @@ class _SalesSection extends StatefulWidget {
 }
 
 class _SalesSectionState extends State<_SalesSection> {
-  bool _byRevenue = false; // toggle produk: qty vs omzet
 
   @override
   Widget build(BuildContext context) {
@@ -1245,9 +1247,6 @@ class _SalesSectionState extends State<_SalesSection> {
       error: (e) => _sectionError('$e'),
       data: (d) {
         final showChannels = widget.auth.bookingEnabled && widget.auth.hasPosActivity;
-        final products = List<ProductLine>.from(d.products);
-        if (_byRevenue) products.sort((a, b) => b.revenue.compareTo(a.revenue));
-        final top = products.take(20).toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1288,75 +1287,18 @@ class _SalesSectionState extends State<_SalesSection> {
                 ]),
               ),
             const SizedBox(height: 20),
-            Row(children: [
-              Expanded(child: _sectionLabel('PRODUK TERLARIS', count: d.products.length)),
-              _miniToggle(),
-            ]),
-            const SizedBox(height: 8),
-            if (top.isEmpty)
-              _empty('Belum ada produk terjual pada periode ini.')
-            else
-              BKCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                child: Column(children: [
-                  for (int i = 0; i < top.length; i++) ...[
-                    _productRow(i + 1, top[i]),
-                    if (i < top.length - 1) const Divider(height: 1, color: BK.line),
-                  ],
-                ]),
-              ),
+            // Terlaris mode-aware (Produk kasir + Layanan/resource booking) —
+            // sama komponen dgn menu Terlaris, biar Ringkasan lengkap.
+            _TerlarisSection(
+              controller: context.watch<ReportsController>(),
+              auth: widget.auth,
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _miniToggle() {
-    Widget seg(String label, bool active, VoidCallback onTap) => GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: active ? BK.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(BK.r6),
-            ),
-            child: Text(label,
-                style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: active ? Colors.white : BK.ink3)),
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r8)),
-      child: Row(children: [
-        seg('Qty', !_byRevenue, () => setState(() => _byRevenue = false)),
-        seg('Omzet', _byRevenue, () => setState(() => _byRevenue = true)),
-      ]),
-    );
-  }
-
-  Widget _productRow(int rank, ProductLine p) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Row(children: [
-          SizedBox(
-            width: 22,
-            child: Text('$rank',
-                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.ink3)),
-          ),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600)),
-              if (p.category.isNotEmpty && p.category != 'lainnya')
-                Text(p.category, style: BKText.smallN),
-            ]),
-          ),
-          Text(_byRevenue ? 'Rp ${rupiah(p.revenue)}' : '${p.qty}',
-              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-          if (!_byRevenue) const Text(' pcs', style: BKText.smallN),
-        ]),
-      );
 }
 
 /// Bar chart tren harian sederhana (inline, tanpa lib berat).
