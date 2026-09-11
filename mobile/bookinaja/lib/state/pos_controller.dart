@@ -48,21 +48,98 @@ class PosController extends ChangeNotifier {
   AsyncValue<List<MenuItem>> _menu = const AsyncValue.loading();
   AsyncValue<List<MenuItem>> get menu => _menu;
 
+  // Cache pesanan Terbuka & Riwayat. Dimuat SEKALI lalu di-serve dari cache;
+  // TIDAK fetch ulang tiap layar dibuka. Reload hanya saat (a) diminta paksa
+  // (pull-to-refresh) atau (b) ada event realtime order → listen & rebuild.
+  AsyncValue<List<PosOrder>> _openOrders = const AsyncValue.loading();
+  AsyncValue<List<PosOrder>> get openOrders => _openOrders;
+  AsyncValue<List<PosOrder>> _history = const AsyncValue.loading();
+  AsyncValue<List<PosOrder>> get history => _history;
+  Timer? _ordersRefreshDebounce;
+
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
-    if (type != 'fnb.changed' && (event.entityType ?? '').toLowerCase() != 'fnb') return;
-    // Debounce: beberapa perubahan beruntun → satu reload.
-    _menuRefreshDebounce?.cancel();
-    _menuRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
-      if (_menu.hasData) load(silent: true);
-    });
+    final entity = (event.entityType ?? '').toLowerCase();
+    // Menu F&B berubah → reload katalog.
+    if (type == 'fnb.changed' || entity == 'fnb') {
+      _menuRefreshDebounce?.cancel();
+      _menuRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
+        if (_menu.hasData) load(silent: true);
+      });
+      return;
+    }
+    // Event yang bisa mengubah daftar pesanan (dibuat/diubah/ditutup/dibayar,
+    // termasuk pembayaran booking & tutup sesi) → invalidasi cache & rebuild.
+    // Debounce agar rentetan perubahan jadi satu reload.
+    if (type.startsWith('order') ||
+        type.startsWith('payment') ||
+        type.startsWith('booking') ||
+        type.startsWith('session') ||
+        entity == 'order' ||
+        entity == 'sales_order') {
+      _ordersRefreshDebounce?.cancel();
+      _ordersRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
+        if (_openOrders.hasData) loadOpenOrders(silent: true);
+        if (_history.hasData) loadHistory(silent: true);
+      });
+    }
   }
 
   @override
   void dispose() {
     _realtimeSub?.cancel();
     _menuRefreshDebounce?.cancel();
+    _ordersRefreshDebounce?.cancel();
     super.dispose();
+  }
+
+  /// Muat pesanan terbuka ke cache. [silent]=refresh latar (tak kosongkan cache
+  /// → tak kedip). Aman dipanggil dari build via ensureOpenOrders().
+  Future<void> loadOpenOrders({bool silent = false}) async {
+    if (!silent || !_openOrders.hasData) {
+      _openOrders = const AsyncValue.loading();
+      notifyListeners();
+    }
+    try {
+      _openOrders = AsyncValue.data(await _repo.listOpenOrders());
+    } catch (e) {
+      _openOrders = AsyncValue.error(e);
+    }
+    notifyListeners();
+  }
+
+  /// Muat riwayat ke cache. Sama polanya dengan [loadOpenOrders].
+  Future<void> loadHistory({bool silent = false}) async {
+    if (!silent || !_history.hasData) {
+      _history = const AsyncValue.loading();
+      notifyListeners();
+    }
+    try {
+      _history = AsyncValue.data(await _repo.listRecentOrders());
+    } catch (e) {
+      _history = AsyncValue.error(e);
+    }
+    notifyListeners();
+  }
+
+  // Guard "muat sekali": ensure*() hanya memicu fetch pertama kali. Buka layar
+  // berikutnya di-serve dari cache; reload nyata lewat event realtime / paksa.
+  bool _openEnsured = false;
+  bool _historyEnsured = false;
+
+  /// Dipanggil layar Pesanan saat build. Fetch hanya sekali (pertama); setelah
+  /// itu cache dipakai apa adanya sampai ada event realtime order.
+  void ensureOpenOrders() {
+    if (_openEnsured) return;
+    _openEnsured = true;
+    loadOpenOrders();
+  }
+
+  /// Lazy: riwayat baru dimuat saat tab Riwayat pertama kali dibuka.
+  void ensureHistory() {
+    if (_historyEnsured) return;
+    _historyEnsured = true;
+    loadHistory();
   }
 
   final Map<String, CartLine> _cart = {};

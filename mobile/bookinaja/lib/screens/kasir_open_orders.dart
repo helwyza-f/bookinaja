@@ -1,13 +1,9 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/pos_order.dart';
-import '../realtime/realtime_bus.dart';
-import '../realtime/realtime_event.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
-import 'kasir_history.dart';
 import 'kasir_order_detail.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
@@ -23,46 +19,17 @@ class KasirOpenOrdersScreen extends StatefulWidget {
 }
 
 class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
-  late Future<List<PosOrder>> _future;
-  StreamSubscription<RealtimeEvent>? _realtimeSub;
-  Timer? _refreshDebounce;
-  bool _wasVisible = false;
   int _tab = 0; // 0 = Terbuka, 1 = Riwayat
-  // Naik tiap kali Riwayat perlu dimuat ulang (buka tab Riwayat / event realtime).
-  // KasirHistoryList hidup di IndexedStack (tak ter-rebuild saat ganti tab), jadi
-  // butuh sinyal eksplisit; tanpa ini riwayat stuck di hasil fetch pertama.
-  int _historyToken = 0;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<PosController>().fetchOpenOrders();
-    _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
-  }
-
-  void _reload() {
-    if (!mounted) return;
-    // Block body — arrow `() => _future = ...` MENGEMBALIKAN Future (nilai
-    // assignment), yang dilarang setState dan memicu exception di tengah frame.
-    final f = context.read<PosController>().fetchOpenOrders();
-    setState(() {
-      _future = f;
-      _historyToken++; // event yg me-refresh bon berjalan juga me-refresh riwayat
-    });
-  }
-
-  void _onRealtimeEvent(RealtimeEvent event) {
-    final type = event.type.toLowerCase();
-    if (type.isEmpty) return;
-    if (!(type.startsWith('booking.') ||
-        type.startsWith('payment.') ||
-        type.startsWith('session.') ||
-        type.startsWith('order.'))) {
-      return;
-    }
-    _refreshDebounce?.cancel();
-    _refreshDebounce = Timer(const Duration(milliseconds: 400), () {
-      if (mounted) _reload();
+    // Muat SEKALI; buka layar berikutnya di-serve dari cache PosController.
+    // Reload nyata terjadi via event realtime order (controller listen bus →
+    // notifyListeners) → screen ini watch controller & rebuild. Tak lagi fetch
+    // tiap layar dibuka/terlihat.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<PosController>().ensureOpenOrders();
     });
   }
 
@@ -73,24 +40,9 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
   }
 
   @override
-  void dispose() {
-    _refreshDebounce?.cancel();
-    _realtimeSub?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final visible = TickerMode.valuesOf(context).enabled;
-    if (visible && !_wasVisible) {
-      _wasVisible = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _reload();
-      });
-    } else if (!visible && _wasVisible) {
-      _wasVisible = false;
-    }
-
+    final c = context.watch<PosController>();
+    final openCount = c.openOrders.data?.length;
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -108,10 +60,12 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
             child: _SegTabs(
               index: _tab,
-              openCount: _openCount,
+              openCount: openCount,
               onSelect: (i) => setState(() {
                 _tab = i;
-                if (i == 1) _historyToken++; // muat ulang riwayat tiap dibuka
+                // Riwayat dimuat lazy sekali saat pertama dibuka; setelah itu
+                // dari cache (reload via event realtime).
+                if (i == 1) c.ensureHistory();
               }),
             ),
           ),
@@ -119,8 +73,8 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
             child: IndexedStack(
               index: _tab,
               children: [
-                _openBody(),
-                KasirHistoryList(reloadToken: _historyToken),
+                _openBody(c),
+                _historyBody(c),
               ],
             ),
           ),
@@ -129,75 +83,111 @@ class _KasirOpenOrdersScreenState extends State<KasirOpenOrdersScreen> {
     );
   }
 
-  // Jumlah bon terbuka untuk badge segmen; null selama belum termuat.
-  int? _openCount;
+  Widget _openBody(PosController c) {
+    final v = c.openOrders;
+    if (v.isLoading && !v.hasData) return const LoadingList(count: 4);
+    if (v.hasError && !v.hasData) {
+      return StateView(
+        mascot: MascotPose.error,
+        icon: Icons.wifi_off_rounded,
+        color: BK.crit,
+        title: 'Gagal memuat',
+        hint: '${v.error}',
+        action: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: BK.accent),
+          onPressed: () => c.loadOpenOrders(),
+          child: const Text('Coba lagi'),
+        ),
+      );
+    }
+    final orders = v.data ?? const [];
+    if (orders.isEmpty) {
+      return RefreshIndicator(
+        color: BK.accent,
+        onRefresh: () => c.loadOpenOrders(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 72),
+            StateView(
+              mascot: MascotPose.empty,
+              icon: Icons.table_restaurant_outlined,
+              color: BK.ink3,
+              title: 'Tidak ada pesanan terbuka',
+              hint: 'Buka pesanan dari keranjang kasir untuk memulai bon berjalan.',
+            ),
+          ],
+        ),
+      );
+    }
+    final outstanding = orders.fold<int>(0, (a, o) => a + (o.balanceDue > 0 ? o.balanceDue : 0));
+    return RefreshIndicator(
+      color: BK.accent,
+      onRefresh: () => c.loadOpenOrders(),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+        itemCount: orders.length + 1,
+        separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 14 : 12),
+        itemBuilder: (_, i) {
+          if (i == 0) return _SummaryStrip(count: orders.length, outstanding: outstanding);
+          final o = orders[i - 1];
+          // Perubahan (bayar/tutup) mem-publish event → controller reload sendiri.
+          return _OpenOrderCard(order: o, time: _time, onChanged: () => c.loadOpenOrders(silent: true));
+        },
+      ),
+    );
+  }
 
-  Widget _openBody() {
-    return FutureBuilder<List<PosOrder>>(
-      future: _future,
-      builder: (context, snap) {
-        if (snap.hasData) {
-          // Sinkronkan badge segmen setelah frame (hindari setState saat build).
-          final n = snap.data!.length;
-          if (_openCount != n) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() => _openCount = n);
-            });
-          }
-        }
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const LoadingList(count: 4);
-        }
-        if (snap.hasError) {
-          return StateView(
-            mascot: MascotPose.error,
-            icon: Icons.wifi_off_rounded,
-            color: BK.crit,
-            title: 'Gagal memuat',
-            hint: '${snap.error}',
-            action: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: BK.accent),
-              onPressed: _reload,
-              child: const Text('Coba lagi'),
+  Widget _historyBody(PosController c) {
+    final v = c.history;
+    if (v.isLoading && !v.hasData) return const LoadingList(count: 4);
+    if (v.hasError && !v.hasData) {
+      return StateView(
+        mascot: MascotPose.error,
+        icon: Icons.wifi_off_rounded,
+        color: BK.crit,
+        title: 'Gagal memuat',
+        hint: '${v.error}',
+        action: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: BK.accent),
+          onPressed: () => c.loadHistory(),
+          child: const Text('Coba lagi'),
+        ),
+      );
+    }
+    final orders = v.data ?? const [];
+    if (orders.isEmpty) {
+      return RefreshIndicator(
+        color: BK.accent,
+        onRefresh: () => c.loadHistory(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 72),
+            StateView(
+              mascot: MascotPose.empty,
+              icon: Icons.receipt_long_outlined,
+              color: BK.ink3,
+              title: 'Belum ada riwayat',
+              hint: 'Transaksi yang sudah selesai akan muncul di sini.',
             ),
-          );
-        }
-        final orders = snap.data ?? const [];
-        if (orders.isEmpty) {
-          return RefreshIndicator(
-            color: BK.accent,
-            onRefresh: () async => _reload(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 72),
-                StateView(
-                  mascot: MascotPose.empty,
-                  icon: Icons.table_restaurant_outlined,
-                  color: BK.ink3,
-                  title: 'Tidak ada pesanan terbuka',
-                  hint: 'Buka pesanan dari keranjang kasir untuk memulai bon berjalan.',
-                ),
-              ],
-            ),
-          );
-        }
-        final outstanding = orders.fold<int>(0, (a, o) => a + (o.balanceDue > 0 ? o.balanceDue : 0));
-        return RefreshIndicator(
-          color: BK.accent,
-          onRefresh: () async => _reload(),
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
-            itemCount: orders.length + 1,
-            separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 14 : 12),
-            itemBuilder: (_, i) {
-              if (i == 0) return _SummaryStrip(count: orders.length, outstanding: outstanding);
-              final o = orders[i - 1];
-              return _OpenOrderCard(order: o, time: _time, onChanged: _reload);
-            },
-          ),
-        );
-      },
+          ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      color: BK.accent,
+      onRefresh: () => c.loadHistory(),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+        itemCount: orders.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, i) => _OpenOrderCard(
+          order: orders[i],
+          time: _time,
+          onChanged: () => c.loadHistory(silent: true),
+        ),
+      ),
     );
   }
 }
