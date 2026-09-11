@@ -3261,11 +3261,35 @@ func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, publi
 		if err != nil {
 			return nil, err
 		}
-		if !ready {
-			return blocking, errPublishNotReady
+		// Menyalakan "Terima pesanan" ikut menayangkan tenant ke publik (discovery,
+		// landing, halaman katalog) — paparan yang sama dengan publish katalog. Jadi
+		// wajib lolos gerbang profil yang sama (identitas/kategori/lokasi/visual),
+		// bukan cuma menu+mode. Tanpa ini, terima-pesanan mem-bypass syarat katalog.
+		pubReady, pubBlocking, err := s.TenantPublishReadiness(ctx, tenantID)
+		if err != nil {
+			return nil, err
+		}
+		if !ready || !pubReady {
+			return mergeBlocking(blocking, pubBlocking), errPublishNotReady
 		}
 	}
 	return nil, s.repo.SetFnbPublished(ctx, tenantID, published)
+}
+
+// mergeBlocking menggabungkan daftar alasan blocking tanpa duplikat, menjaga urutan.
+func mergeBlocking(lists ...[]string) []string {
+	seen := make(map[string]struct{})
+	out := make([]string, 0)
+	for _, list := range lists {
+		for _, code := range list {
+			if _, ok := seen[code]; ok {
+				continue
+			}
+			seen[code] = struct{}{}
+			out = append(out, code)
+		}
+	}
+	return out
 }
 
 // GetDineInDiscoverFeed mengembalikan tenant yang opt-in dine-in, diurut jarak
