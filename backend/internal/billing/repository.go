@@ -1007,11 +1007,15 @@ func (r *Repository) ListTenantCustomerReport(ctx context.Context, tenantID uuid
 			FROM customers c
 			WHERE c.tenant_id = $1
 		)`
+	// Laporan "Pelanggan" = pembeli teratas & frekuensi. Filter berdasarkan
+	// AKTIVITAS (last_visit) di periode, BUKAN created_at — kalau pakai created_at,
+	// periode "bulan ini" hanya menampilkan pelanggan yang BARU dibuat & menyembunyikan
+	// pelanggan lama yang bertransaksi (tampak kosong/ngebug).
 	whereSQL, args := buildReportWhere(q, reportFilterOptions{
-		DateColumn:    "tanggal",
+		DateColumn:    "terakhir",
 		SearchColumns: []string{"ref", "nama", "phone", "email", "tier"},
 	}, tenantID)
-	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY belanja DESC, tanggal DESC", q.PageSize, offset)
+	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY belanja DESC, terakhir DESC", q.PageSize, offset)
 	if err != nil {
 		return TenantReportRowsRes{}, err
 	}
