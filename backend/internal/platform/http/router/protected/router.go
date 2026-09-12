@@ -500,6 +500,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				customers.GET("/:id/history", cfg.CustomerHandler.GetHistory)
 				customers.GET("/:id/points", cfg.CustomerHandler.GetPoints)
 				customers.GET("/:id", cfg.CustomerHandler.GetByID)
+				// Tambah/edit customer manual (CRM owner). Belum ada permission
+				// write khusus → pakai guard CustomersRead grup (owner/staff).
+				customers.POST("", cfg.CustomerHandler.CreateByTenant)
+				customers.PUT("/:id", cfg.CustomerHandler.UpdateByTenant)
 			}
 		}
 	}

@@ -754,6 +754,39 @@ func (h *Handler) GetByID(c *gin.Context) {
 	c.JSON(http.StatusOK, cust)
 }
 
+// CreateByTenant — tambah customer manual (owner/CRM). POST /customers
+func (h *Handler) CreateByTenant(c *gin.Context) {
+	tenantID := c.MustGet("tenantID").(string)
+	var req AdminUpsertCustomerReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data tidak valid"})
+		return
+	}
+	cust, err := h.service.AdminCreateCustomer(c.Request.Context(), tenantID, req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, cust)
+}
+
+// UpdateByTenant — edit customer (owner/CRM). PUT /customers/:id
+func (h *Handler) UpdateByTenant(c *gin.Context) {
+	id := c.Param("id")
+	tenantID := c.MustGet("tenantID").(string)
+	var req AdminUpsertCustomerReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Data tidak valid"})
+		return
+	}
+	cust, err := h.service.AdminUpdateCustomer(c.Request.Context(), id, tenantID, req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, cust)
+}
+
 func (h *Handler) GetHistory(c *gin.Context) {
 	id := c.Param("id")
 	tenantID := c.MustGet("tenantID").(string)

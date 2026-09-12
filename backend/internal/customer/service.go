@@ -1578,6 +1578,41 @@ func (s *Service) GetTransactionHistory(ctx context.Context, id, tenantID string
 	return s.repo.GetTransactionHistory(ctx, cID, tID, limit)
 }
 
+// AdminCreateCustomer — tambah customer manual (owner/CRM).
+func (s *Service) AdminCreateCustomer(ctx context.Context, tenantID string, req AdminUpsertCustomerReq) (*Customer, error) {
+	tID, err := uuid.Parse(strings.TrimSpace(tenantID))
+	if err != nil {
+		return nil, fmt.Errorf("id tenant tidak valid")
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, fmt.Errorf("nama wajib diisi")
+	}
+	if strings.TrimSpace(req.Phone) == "" {
+		return nil, fmt.Errorf("nomor telepon wajib diisi")
+	}
+	return s.repo.AdminCreateCustomer(ctx, tID, req)
+}
+
+// AdminUpdateCustomer — edit customer (owner/CRM).
+func (s *Service) AdminUpdateCustomer(ctx context.Context, id, tenantID string, req AdminUpsertCustomerReq) (*Customer, error) {
+	cID, err := uuid.Parse(strings.TrimSpace(id))
+	if err != nil {
+		return nil, fmt.Errorf("id customer tidak valid")
+	}
+	tID, err := uuid.Parse(strings.TrimSpace(tenantID))
+	if err != nil {
+		return nil, fmt.Errorf("id tenant tidak valid")
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, fmt.Errorf("nama wajib diisi")
+	}
+	// Pastikan customer terjangkau tenant ini.
+	if cur, err := s.repo.FindByIDForTenant(ctx, cID, tID); err != nil || cur == nil {
+		return nil, fmt.Errorf("customer tidak ditemukan")
+	}
+	return s.repo.AdminUpdateCustomer(ctx, cID, tID, req)
+}
+
 // GetMyPointActivity mengembalikan riwayat poin lintas-tenant untuk customer
 // yang sedang login (dipakai layar loyalty mobile).
 func (s *Service) GetMyPointActivity(ctx context.Context, customerID string, limit int) ([]CustomerPointEvent, error) {

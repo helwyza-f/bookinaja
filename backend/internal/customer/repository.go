@@ -606,6 +606,103 @@ func (r *Repository) UpdateProfile(ctx context.Context, id uuid.UUID, req Update
 	return &c, nil
 }
 
+// AdminUpdateCustomer — edit customer dari sisi owner (CRM). name & phone wajib;
+// field lain di-update bila dikirim. Mengembalikan customer + stats per-tenant.
+func (r *Repository) AdminUpdateCustomer(ctx context.Context, id, tenantID uuid.UUID, req AdminUpsertCustomerReq) (*Customer, error) {
+	set := []string{"updated_at = NOW()", "name = $1", "phone = $2"}
+	args := []any{strings.TrimSpace(req.Name), strings.TrimSpace(req.Phone)}
+	idx := 3
+	add := func(col string, val any) {
+		set = append(set, fmt.Sprintf("%s = $%d", col, idx))
+		args = append(args, val)
+		idx++
+	}
+	if req.Email != nil {
+		add("email", strings.TrimSpace(*req.Email))
+	}
+	if req.Tier != nil {
+		add("tier", strings.ToUpper(strings.TrimSpace(*req.Tier)))
+	}
+	if req.City != nil {
+		add("city", strings.TrimSpace(*req.City))
+	}
+	if req.Province != nil {
+		add("province", strings.TrimSpace(*req.Province))
+	}
+	if req.Gender != nil {
+		add("gender", strings.TrimSpace(*req.Gender))
+	}
+	if req.BirthDate != nil {
+		if bd := strings.TrimSpace(*req.BirthDate); bd == "" {
+			set = append(set, "birth_date = NULL")
+		} else {
+			add("birth_date", bd)
+		}
+	}
+	if req.MarketingOptIn != nil {
+		add("marketing_opt_in", *req.MarketingOptIn)
+	}
+	if req.Notes != nil {
+		add("notes", strings.TrimSpace(*req.Notes))
+	}
+	query := fmt.Sprintf(`UPDATE customers SET %s WHERE id = $%d`, strings.Join(set, ", "), idx)
+	args = append(args, id)
+	if _, err := r.db.ExecContext(ctx, query, args...); err != nil {
+		return nil, wrapCustomerRepoErr("repo: gagal update customer (admin)", err)
+	}
+	r.InvalidateCustomerMembershipCache(ctx, id)
+	return r.FindByIDForTenant(ctx, id, tenantID)
+}
+
+// AdminCreateCustomer — tambah customer manual dari owner. Upsert by phone
+// (global unik); bila sudah ada, kaitkan ke tenant & perbarui field. Return
+// customer + stats per-tenant.
+func (r *Repository) AdminCreateCustomer(ctx context.Context, tenantID uuid.UUID, req AdminUpsertCustomerReq) (*Customer, error) {
+	tier := "NEW"
+	if req.Tier != nil && strings.TrimSpace(*req.Tier) != "" {
+		tier = strings.ToUpper(strings.TrimSpace(*req.Tier))
+	}
+	var email any
+	if req.Email != nil && strings.TrimSpace(*req.Email) != "" {
+		email = strings.TrimSpace(*req.Email)
+	}
+	notes := ""
+	if req.Notes != nil {
+		notes = strings.TrimSpace(*req.Notes)
+	}
+	var id uuid.UUID
+	query := `
+		INSERT INTO customers (
+			id, tenant_id, name, phone, email, tier, notes,
+			total_visits, total_spent, loyalty_points,
+			account_status, registration_source, created_at, updated_at
+		) VALUES (
+			gen_random_uuid(), $1, $2, $3, $4, $5, $6,
+			0, 0, 0, 'verified', 'manual', NOW(), NOW()
+		)
+		ON CONFLICT (phone) DO UPDATE SET
+			tenant_id = COALESCE(customers.tenant_id, EXCLUDED.tenant_id),
+			name = EXCLUDED.name,
+			email = COALESCE(EXCLUDED.email, customers.email),
+			tier = EXCLUDED.tier,
+			notes = EXCLUDED.notes,
+			updated_at = NOW()
+		RETURNING id`
+	if err := r.db.QueryRowxContext(ctx, query, tenantID, strings.TrimSpace(req.Name), strings.TrimSpace(req.Phone), email, tier, notes).Scan(&id); err != nil {
+		return nil, wrapCustomerRepoErr("repo: gagal tambah customer (admin)", err)
+	}
+	// Field opsional lain (city/province/gender/birth_date/marketing) via update.
+	if req.City != nil || req.Province != nil || req.Gender != nil || req.BirthDate != nil || req.MarketingOptIn != nil {
+		up := req
+		up.Tier = nil // sudah diset di insert
+		up.Notes = nil
+		if _, err := r.AdminUpdateCustomer(ctx, id, tenantID, up); err != nil {
+			return nil, err
+		}
+	}
+	return r.FindByIDForTenant(ctx, id, tenantID)
+}
+
 func (r *Repository) MarkEmailVerified(ctx context.Context, id uuid.UUID) (*Customer, error) {
 	var c Customer
 	if err := r.db.GetContext(ctx, &c, `

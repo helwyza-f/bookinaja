@@ -39,6 +39,7 @@ type Customer struct {
 	CountryCode        string     `db:"country_code" json:"country_code"`
 
 	LoyaltyPoints int       `db:"loyalty_points" json:"loyalty_points"`
+	Notes         string    `db:"notes" json:"notes"`
 	CreatedAt     time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt     time.Time `db:"updated_at" json:"updated_at"`
 }
@@ -82,6 +83,21 @@ type UpdateProfileReq struct {
 	Province       *string `json:"province"`
 	CountryCode    *string `json:"country_code"`
 	MarketingOptIn *bool   `json:"marketing_opt_in"`
+}
+
+// AdminUpsertCustomerReq — payload create/update customer dari sisi admin/owner
+// (CRM). Termasuk tier & notes yang TIDAK boleh diubah customer sendiri.
+type AdminUpsertCustomerReq struct {
+	Name           string  `json:"name"`
+	Phone          string  `json:"phone"`
+	Email          *string `json:"email"`
+	Tier           *string `json:"tier"`
+	City           *string `json:"city"`
+	Province       *string `json:"province"`
+	Gender         *string `json:"gender"`
+	BirthDate      *string `json:"birth_date"`
+	MarketingOptIn *bool   `json:"marketing_opt_in"`
+	Notes          *string `json:"notes"`
 }
 
 type UpdatePasswordReq struct {
