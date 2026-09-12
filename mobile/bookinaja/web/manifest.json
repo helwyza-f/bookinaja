@@ -3,7 +3,7 @@
     "short_name": "Bookinaja",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0D1526",
+    "background_color": "#F3F6FB",
     "theme_color": "#2F6BFF",
     "description": "A new Flutter project.",
     "orientation": "portrait-primary",

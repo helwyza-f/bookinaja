@@ -110,19 +110,20 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   # (flutter_native_splash dipindah ke dependencies — dipakai runtime juga)
 
-# --- App icon: blue "B" mark on brand-dark, adaptive on Android ---
+# --- App icon: 3D blue "B" mark on light off-white, adaptive on Android.
+#     Launcher icon TERANG (splash tetap gelap, di bawah). ---
 flutter_launcher_icons:
-  image_path: "assets/branding/ic_full.png"
+  image_path: "assets/branding/ic_light_full_1024.png"
   android: true
-  adaptive_icon_background: "#0D1526"
-  adaptive_icon_foreground: "assets/branding/ic_foreground.png"
-  adaptive_icon_monochrome: "assets/branding/ic_foreground.png"
+  adaptive_icon_background: "#F3F6FB"
+  adaptive_icon_foreground: "assets/branding/ic_light_foreground.png"
+  adaptive_icon_monochrome: "assets/branding/ic_light_foreground.png"
   min_sdk_android: 21
   remove_alpha_ios: true
   ios: true
   web:
     generate: true
-    background_color: "#0D1526"
+    background_color: "#F3F6FB"
     theme_color: "#2F6BFF"
 
 # --- Splash: Bookinaja wordmark on brand-dark, seamless with the logo bg ---
