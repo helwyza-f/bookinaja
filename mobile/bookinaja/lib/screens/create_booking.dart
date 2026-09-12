@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
+import '../ui/skeletons.dart';
 import '../ui/slot_picker.dart';
 import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
@@ -233,7 +234,7 @@ class _FlowState extends State<_Flow> {
   // ---------- STEP 1: RESOURCE ----------
   Widget _resourceStep(CreateBookingController c) {
     return c.resources.when(
-      loading: () => const LoadingList(),
+      loading: () => const BKResourceGridSkeleton(),
       error: (e) => StateView(
         mascot: MascotPose.error,
         icon: Icons.wifi_off_rounded,
