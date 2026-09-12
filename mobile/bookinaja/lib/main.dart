@@ -283,6 +283,14 @@ class _AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
+    // Pasang hook resolve-per-tenant sekali: saat workspace aktif (login/boot),
+    // AuthController memuat setelan kas SEBELUM transisi → HomeShell mendarat
+    // tanpa gate splash (selaras dgn ganti-workspace). Idempoten.
+    auth.onWorkspaceReady ??= (slug) async {
+      final cash = context.read<CashController>();
+      cash.bindTenant(slug);
+      await cash.ensureLoaded(force: true);
+    };
     if (auth.booting) return const SplashScreen();
     // Booting selesai → lepas native splash SETELAH frame layar tujuan tergambar
     // (post-frame) supaya native menyerahkan langsung ke app tanpa kedip. Aman

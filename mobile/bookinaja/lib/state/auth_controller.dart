@@ -224,6 +224,9 @@ class AuthController extends ChangeNotifier {
       } catch (_) {
         // Biarkan _appMode = fallback; boot tetap lanjut.
       }
+      // Muat setelan kas dulu (bila hook sudah terpasang) — HomeShell mendarat
+      // dengan gating kas benar tanpa gate splash tambahan.
+      await _runWorkspaceReady(_workspace!.slug);
     }
     _booting = false;
     notifyListeners();
@@ -292,6 +295,20 @@ class AuthController extends ChangeNotifier {
   Future<void> verifyEmailToken(String token, {required bool owner}) =>
       owner ? _repo.verifyOwnerEmail(token) : _repo.verifyAccountEmail(token);
 
+  /// Hook: resolve side-effect per-tenant (mis. muat setelan kas) saat sebuah
+  /// workspace menjadi aktif. Di-set app-level ([_AuthGate]) karena butuh
+  /// CashController. Ditunggu SEBELUM notify transisi supaya HomeShell mendarat
+  /// dengan state benar TANPA splash (login/boot), selaras dgn ganti-workspace.
+  Future<void> Function(String slug)? onWorkspaceReady;
+
+  Future<void> _runWorkspaceReady(String slug) async {
+    final cb = onWorkspaceReady;
+    if (cb == null || slug.isEmpty) return;
+    try {
+      await cb(slug).timeout(const Duration(seconds: 6));
+    } catch (_) {/* jangan tahan transisi bila gagal */}
+  }
+
   /// Setelah login: kalau ada last workspace & masih ada di daftar, pilih otomatis
   /// (skip layar pemilihan). Kalau tidak, biarkan picker yang tampil.
   Future<void> _autoSelectLastWorkspace() async {
@@ -305,6 +322,8 @@ class AuthController extends ChangeNotifier {
         await _repo.selectWorkspace(match.first);
         _workspace = match.first;
         await _refreshAppMode();
+        // Muat setelan kas dulu (biar gate _AuthGate tak berkedip splash).
+        await _runWorkspaceReady(match.first.slug);
       }
     } catch (_) {
       // Gagal ambil workspace di sini bukan fatal — picker akan coba lagi.
