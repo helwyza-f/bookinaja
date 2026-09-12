@@ -5,7 +5,10 @@ import 'package:provider/provider.dart';
 import '../models/admin_resource.dart';
 import '../repositories/resource_admin_repository.dart';
 import '../state/resource_admin_controller.dart';
+import 'package:flutter/services.dart';
+
 import '../theme.dart';
+import '../utils/money_input.dart';
 import '../utils/cdn_image.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
@@ -941,7 +944,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     super.initState();
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
-    _price = TextEditingController(text: e != null && e.price > 0 ? '${e.price}' : '');
+    _price = TextEditingController(text: e != null && e.price > 0 ? rupiah(e.price) : '');
     // Addon selalu per-pcs (mengikuti web); hanya paket utama yang punya pola jual.
     _unit = e?.priceUnit ?? (widget.isMain ? 'hour' : 'pcs');
     _isDefault = e?.isDefault ?? false;
@@ -981,7 +984,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   void _applySuggestion(AddonSuggestion s) {
     setState(() {
       _name.text = s.name;
-      _price.text = s.price > 0 ? '${s.price}' : '';
+      _price.text = s.price > 0 ? rupiah(s.price) : '';
       _unit = 'pcs';
     });
   }
@@ -1009,7 +1012,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       BkToast.warning(context, 'Nama wajib diisi');
       return;
     }
-    final price = int.tryParse(_price.text.trim().replaceAll('.', '')) ?? 0;
+    final price = parseThousands(_price.text);
     if (price <= 0) {
       BkToast.warning(context, 'Harga harus lebih dari 0');
       return;
@@ -1102,7 +1105,14 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     controller: _name,
                     hint: widget.isMain ? 'mis. 1 Jam / Paket 3 Jam' : 'mis. Tambahan bola / Sewa stik'),
                 const SizedBox(height: 12),
-                _LabeledField(label: 'Harga (Rp)', controller: _price, hint: '50000', keyboard: TextInputType.number),
+                _LabeledField(
+                  label: 'Harga',
+                  controller: _price,
+                  hint: '50.000',
+                  keyboard: TextInputType.number,
+                  prefixText: 'Rp ',
+                  inputFormatters: const [ThousandsInputFormatter()],
+                ),
                 if (!widget.isMain) ...[
                   const SizedBox(height: 8),
                   Text('Addon dihitung per pcs (per item). Customer memilih jumlahnya saat booking.',
@@ -1605,12 +1615,16 @@ class _LabeledField extends StatelessWidget {
   final String? hint;
   final int maxLines;
   final TextInputType? keyboard;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? prefixText;
   const _LabeledField({
     required this.label,
     required this.controller,
     this.hint,
     this.maxLines = 1,
     this.keyboard,
+    this.inputFormatters,
+    this.prefixText,
   });
 
   @override
@@ -1624,10 +1638,13 @@ class _LabeledField extends StatelessWidget {
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboard,
+          inputFormatters: inputFormatters,
           style: BKText.bodyN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
+            prefixText: prefixText,
+            prefixStyle: BKText.bodyN.copyWith(color: BK.ink2, fontWeight: FontWeight.w700),
             isDense: true,
             filled: true,
             fillColor: BK.card,
