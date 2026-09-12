@@ -54,7 +54,10 @@ class BkSuccess {
           heroValue: heroValue,
           content: content,
           pose: pose,
-          accent: accent ?? BK.live,
+          // Default biru brand (bukan hijau) — jaga branding. Maskot ber-badge
+          // centang sudah menandakan "sukses"; warna dominan tetap biru. Sukses
+          // hijau hanya dipakai bila pemanggil eksplisit mengoper BK.live.
+          accent: accent ?? BK.accent,
           actions: actions,
           celebrate: celebrate,
         ),
@@ -287,11 +290,13 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
               ? FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: widget.accent,
+                    foregroundColor: Colors.white, // ikon + splash putih di atas accent
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                   ),
                   onPressed: () => _handle(actions[i]),
                   icon: actions[i].icon != null ? Icon(actions[i].icon, size: 20) : const SizedBox.shrink(),
-                  label: Text(actions[i].label, style: BKText.h3),
+                  // BKText.h3 default berwarna ink (gelap) → paksa putih di tombol terisi.
+                  label: Text(actions[i].label, style: BKText.h3.copyWith(color: Colors.white)),
                 )
               : OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
