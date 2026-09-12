@@ -10,8 +10,10 @@ import 'package:flutter/services.dart';
 ///   1. warna latar  → `_brandLight` == `color:` native (#F5FAFE)
 ///   2. wordmark      → aset & posisi (center layar) sama; spinner tak boleh
 ///                      menggeser logo, jadi ia di-overlay di bawah (Stack).
-///   3. ukuran        → native menampilkan wordmark pada ~288dp; di sini pakai
-///                      width 288 (logical px = dp) → dekat dengan native.
+///   3. ukuran        → native menampilkan aset pada 313dp (drawable-mdpi/splash.png
+///                      = 313px ÷ density 1 = 313dp, konstan lintas densitas), jadi
+///                      di sini WAJIB width 313 (logical px = dp) supaya PERSIS sama
+///                      dgn native → tak ada lompatan ukuran saat handoff.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -35,7 +37,7 @@ class SplashScreen extends StatelessWidget {
             // Spinner sengaja TIDAK di sini agar posisi logo tak bergeser.
             Center(
               child: SizedBox(
-                width: 288, // == ~288dp native
+                width: 313, // == 313dp native (drawable splash.png px ÷ density)
                 child: Image(
                   image: AssetImage('assets/branding/ic_light_wordmark_full.png'),
                   fit: BoxFit.contain,
