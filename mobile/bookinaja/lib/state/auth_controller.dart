@@ -213,9 +213,20 @@ class AuthController extends ChangeNotifier {
       _workspace = restored.workspace;
       _role = AuthRole.tenantStaff;
     }
+    // Resolve Mode Aplikasi (booking/pos) + izin SEBELUM melepas splash — supaya
+    // appshell langsung render dengan nav/menu yang benar, bukan mode fallback
+    // yang lalu "berkedip" ke mode asli. Dijaga timeout: jaringan lambat/gagal
+    // tak boleh menahan splash selamanya — fallback appMode dipakai lalu boot
+    // tetap lanjut (mode ter-update saat berikutnya fetch berhasil).
+    if (_workspace != null) {
+      try {
+        await _refreshAppMode().timeout(const Duration(seconds: 6));
+      } catch (_) {
+        // Biarkan _appMode = fallback; boot tetap lanjut.
+      }
+    }
     _booting = false;
     notifyListeners();
-    if (_workspace != null) unawaited(_refreshAppMode());
   }
 
   // ---------------- Staff (account-first) ----------------
