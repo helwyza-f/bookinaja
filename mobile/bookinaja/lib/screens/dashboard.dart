@@ -1088,6 +1088,9 @@ List<Widget> _bookingQuick(BuildContext context, AuthController auth) => [
         _QuickAction(Icons.shopping_cart_outlined, 'Kasir', BK.live, onTap: () {
           if (guardCanTransact(context, action: 'order kasir')) _go(context, const KasirScreen());
         }),
+      if (auth.kasirEnabled && context.watch<CashController>().sessionEnabled)
+        _QuickAction(Icons.account_balance_wallet_outlined, 'Kas', BK.pend,
+            onTap: () => _go(context, const CashScreen())),
       if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
         _QuickAction(Icons.bar_chart, 'Laporan', const Color(0xFF6366F1), // design-ok: aksen varian one-off
             onTap: () => _go(context, const ReportsScreen())),
@@ -1199,6 +1202,9 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
       if (auth.can(Perm.fnbRead))
         _QuickAction(Icons.ramen_dining_outlined, 'Menu F&B', BK.accent,
             onTap: () => _go(context, const FnbMenuScreen())),
+      if (cash.sessionEnabled)
+        _QuickAction(Icons.account_balance_wallet_outlined, 'Kas', BK.pend,
+            onTap: () => _go(context, const CashScreen())),
       if (auth.can(Perm.expensesRead))
         _QuickAction(Icons.payments_outlined, 'Biaya', BK.crit,
             onTap: () => _go(context, const ExpensesScreen())),

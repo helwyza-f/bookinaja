@@ -15,6 +15,7 @@ class CashController extends ChangeNotifier {
   bool settingsLoaded = false;
   CashSession? session; // shift terbuka; null = tak ada
   bool busy = false;
+  bool _loadingSettings = false; // dedupe ensureLoaded yang tumpang tindih
   String? error;
   String? _boundSlug; // workspace yang setelan/sesinya sedang dimuat
 
@@ -31,22 +32,30 @@ class CashController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get drawerEnabled => settings.drawerEnabled;
-  bool get sessionEnabled => settings.sessionEnabled;
-  bool get anyFeatureOn => settings.drawerEnabled || settings.sessionEnabled;
+  bool get drawerEnabled => settingsLoaded && settings.drawerEnabled;
+  bool get sessionEnabled => settingsLoaded && settings.sessionEnabled;
+  // Hanya true bila setelan SUDAH termuat dari server — supaya UI (menu Kas,
+  // tombol kasir) tak pernah dirender dari default pra-load lalu berkedip.
+  bool get anyFeatureOn => settingsLoaded && (settings.drawerEnabled || settings.sessionEnabled);
 
   /// Muat setelan + shift terbuka. Dipanggil saat membuka Kasir/POS.
   Future<void> ensureLoaded({bool force = false}) async {
     if (settingsLoaded && !force) return;
+    if (_loadingSettings) return; // sudah ada yang memuat → jangan tembak ganda
+    _loadingSettings = true;
     try {
       settings = await _repo.getSettings();
-      settingsLoaded = true;
       if (settings.sessionEnabled) {
         session = await _repo.currentSession();
       }
       error = null;
     } catch (e) {
       error = '$e';
+      // Jangan menahan boot selamanya: tandai "termuat" walau gagal (pakai default
+      // = fitur mati) — dashboard nanti coba lagi via ensureLoaded(force:true).
+    } finally {
+      settingsLoaded = true;
+      _loadingSettings = false;
     }
     notifyListeners();
   }

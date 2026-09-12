@@ -7,6 +7,8 @@ import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../widgets/adaptive_page.dart';
+import 'cash_session_sheet.dart' show CashScreen;
 
 /// Setelan Cash Drawer & Sesi Kas. Sepenuhnya opt-in — default MATI. Ditemukan
 /// lewat Setelan, bukan dipaksakan; tak muncul di mana-mana kalau tak diaktifkan.
@@ -41,6 +43,51 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
   }
 
   Future<void> _save() async {
+    // Matikan Sesi Kas saat masih ada shift terbuka → konfirmasi dulu. User bisa
+    // "Tutup kas dulu" (buka layar Kas untuk tutup buku) atau "Matikan saja".
+    final turningOffSession = !_draft.sessionEnabled && _ctrl.settings.sessionEnabled;
+    if (turningOffSession && _ctrl.session != null) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (dctx) => AlertDialog(
+          backgroundColor: BK.card,
+          title: const Text('Masih ada sesi kas berjalan', style: BKText.title),
+          content: Text(
+            'Sebuah shift kas masih terbuka. Kalau Sesi Kas dimatikan sekarang, '
+            'shift itu tak akan tampil lagi & tak menghasilkan laporan tutup buku. '
+            'Sebaiknya tutup kas dulu.',
+            style: BKText.bodyN.copyWith(height: 1.4),
+          ),
+          actionsOverflowButtonSpacing: 8,
+          actionsOverflowAlignment: OverflowBarAlignment.end,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dctx),
+              style: TextButton.styleFrom(foregroundColor: BK.ink3),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: () => Navigator.pop(dctx, 'close'),
+              child: const Text('Tutup kas dulu'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dctx, 'disable'),
+              style: TextButton.styleFrom(foregroundColor: BK.crit),
+              child: const Text('Matikan saja'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !mounted) return; // batal → jangan simpan
+      if (choice == 'close') {
+        // Buka layar Kas untuk tutup shift. Toggle "off" di draft dipertahankan;
+        // sepulang dari sana (session sudah null) tekan Simpan lagi → tanpa warn.
+        await Navigator.of(context).push(adaptiveRoute(const CashScreen()));
+        return;
+      }
+      // choice == 'disable' → lanjut simpan (shift terbuka dibiarkan di server).
+    }
     setState(() => _saving = true);
     try {
       await _ctrl.saveSettings(_draft);

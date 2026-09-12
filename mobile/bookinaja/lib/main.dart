@@ -299,6 +299,20 @@ class _AuthGate extends StatelessWidget {
     if (auth.isCustomer) return const CustomerHomeShell();
     // Staff tenant (account-first): pilih workspace dulu, lalu operasional.
     if (!auth.hasWorkspace) return const WorkspacePickerScreen();
+    // Resolve setelan kas SEBELUM HomeShell tampil — supaya gating menu Kas &
+    // tombol kasir sudah benar di frame pertama (tak "berkedip" muncul/hilang).
+    // Splash Flutter identik native, jadi handoff tetap mulus. ensureLoaded aman
+    // dari gagal/menggantung (menandai termuat walau error → pakai default).
+    final cash = context.watch<CashController>();
+    final slug = auth.workspace?.slug ?? '';
+    if (slug.isNotEmpty && !cash.settingsLoaded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        cash
+          ..bindTenant(slug)
+          ..ensureLoaded();
+      });
+      return const SplashScreen();
+    }
     return const HomeShell();
   }
 }

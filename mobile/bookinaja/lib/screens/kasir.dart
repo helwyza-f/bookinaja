@@ -117,7 +117,7 @@ class _KasirScreenState extends State<KasirScreen> {
               )
             : null,
         actions: [
-          if (cash.anyFeatureOn)
+          if (cash.sessionEnabled)
             _CashAction(session: session, onTap: () => showCashSheet(context)),
           Padding(
             padding: const EdgeInsets.only(right: 12),

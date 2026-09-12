@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cash.dart';
+import '../repositories/cash_repository.dart';
 import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/app_shell.dart';
+import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../ui/receipt_actions.dart' show loadReceiptSettings;
 import '../utils/money_input.dart';
 import '../utils/z_report_print.dart';
 import 'reports_screen.dart';
@@ -35,24 +38,19 @@ Future<void> showCashSheet(BuildContext context) async {
   );
 }
 
-class _CashSheet extends StatelessWidget {
-  const _CashSheet();
+/// Isi panel kas — dipakai bersama oleh [_CashSheet] (peek cepat di Kasir) &
+/// [CashScreen] (layar penuh dari dashboard). [fromSheet] menentukan perilaku
+/// tutup-shift: sheet menutup dirinya dulu sebelum membuka Z-Report; layar tetap
+/// terbuka lalu memuat ulang.
+class _CashBody extends StatelessWidget {
+  const _CashBody({this.fromSheet = false});
+  final bool fromSheet;
 
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<CashController>();
     final s = ctrl.session;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(
-            child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill))),
-          ),
-          const SizedBox(height: 14),
-          Text('Kas', style: BKText.t17.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 14),
-
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (s != null && s.needsDailyClose) ...[
             Container(
               padding: const EdgeInsets.all(12),
@@ -131,9 +129,7 @@ class _CashSheet extends StatelessWidget {
               icon: const Icon(Icons.insights_outlined, size: 18),
               label: const Text('Lihat laporan'),
             ),
-        ]),
-      ),
-    );
+        ]);
   }
 
   Widget _noShift(BuildContext context, CashController ctrl) {
@@ -264,12 +260,16 @@ class _CashSheet extends StatelessWidget {
     final bizName = context.read<AuthController>().workspace?.name ?? '';
     try {
       final closed = await ctrl.closeSession(countedAmount: counted);
+      // Setelan nota tenant (logo/alamat/footer) agar Z-Report ber-header identik struk.
+      final rs = context.mounted ? await loadReceiptSettings(context) : null;
       // Auto-cetak Z-Report final (best-effort — no-op bila printer tak terhubung).
-      unawaited(printSessionZReport(businessName: bizName, session: closed));
+      unawaited(printSessionZReport(businessName: bizName, session: closed, receipt: rs));
       if (!context.mounted) return;
       // Tangkap navigator root SEBELUM pop; context sheet defunct setelah pop.
       final rootNav = Navigator.of(context, rootNavigator: true);
-      Navigator.of(context).pop();
+      // Dari sheet: tutup sheet dulu. Dari layar Kas: biarkan layar terbuka
+      // (sesi jadi null → panel otomatis kembali ke "buka shift").
+      if (fromSheet) Navigator.of(context).pop();
       // Tutup buku → langsung tampilkan Z-Report final (nyambung: tutup + lihat
       // hasil). Punya tombol cetak ulang + rekonsiliasi lengkap.
       rootNav.push(MaterialPageRoute(
@@ -288,6 +288,186 @@ class _CashSheet extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: BK.ink, fontWeight: bold ? FontWeight.w900 : FontWeight.w700)),
         ]),
       );
+}
+
+/// Peek cepat kas (bottom sheet) — dipanggil dari header Kasir saat alur POS.
+class _CashSheet extends StatelessWidget {
+  const _CashSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(
+            child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill))),
+          ),
+          const SizedBox(height: 14),
+          Text('Kas', style: BKText.t17.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 14),
+          const _CashBody(fromSheet: true),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Layar Kas penuh — dibuka dari aksi cepat dashboard. Beda dari [_CashSheet]:
+/// punya app bar, riwayat mutasi hari ini, dan ruang lebih. Isi operasi kas
+/// berbagi [_CashBody].
+class CashScreen extends StatefulWidget {
+  const CashScreen({super.key});
+
+  @override
+  State<CashScreen> createState() => _CashScreenState();
+}
+
+class _CashScreenState extends State<CashScreen> {
+  bool _loadingMoves = false;
+  List<CashMovement> _moves = const [];
+  String _movesSig = ''; // tanda-tangan sesi+total → muat ulang saat berubah
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  Future<void> _refresh() async {
+    await context.read<CashController>().ensureLoaded(force: true);
+    if (mounted) await _loadMoves();
+  }
+
+  Future<void> _loadMoves() async {
+    final s = context.read<CashController>().session;
+    if (s == null) {
+      setState(() {
+        _moves = const [];
+        _movesSig = '';
+      });
+      return;
+    }
+    setState(() {
+      _loadingMoves = true;
+      _movesSig = _sigFor(s); // optimistis → hindari loop reload bila gagal
+    });
+    try {
+      final (_, moves) = await context.read<CashRepository>().sessionReport(s.id);
+      if (!mounted) return;
+      setState(() {
+        _moves = moves;
+        _loadingMoves = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingMoves = false);
+    }
+  }
+
+  String _sigFor(CashSession s) => '${s.id}:${s.totals.sales}:${s.totals.cashIn}:${s.totals.cashOut}';
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = context.watch<CashController>();
+    final s = ctrl.session;
+    // Sesi berganti / mutasi baru → muat ulang riwayat (di luar fase build).
+    if (s != null && _sigFor(s) != _movesSig && !_loadingMoves) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadMoves();
+      });
+    }
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: Text('Kas', style: BKText.title),
+        ),
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              const _CashBody(fromSheet: false),
+              if (s != null) ...[
+                const SizedBox(height: 20),
+                _history(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _history() {
+    if (_loadingMoves && _moves.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('RIWAYAT MUTASI', style: BKText.label),
+      const SizedBox(height: 8),
+      if (_moves.isEmpty)
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.radius)),
+          child: Text('Belum ada mutasi kas di shift ini.',
+              style: BKText.captionN.copyWith(height: 1.35)),
+        )
+      else
+        Container(
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.radius),
+            border: Border.all(color: BK.line),
+          ),
+          child: Column(children: [
+            for (var i = 0; i < _moves.length; i++) ...[
+              if (i > 0) const Divider(height: 1, color: BK.line),
+              _moveRow(_moves[i]),
+            ],
+          ]),
+        ),
+    ]);
+  }
+
+  Widget _moveRow(CashMovement m) {
+    final (label, color, sign) = switch (m.kind) {
+      'sale' => ('Penjualan', BK.live, '+'),
+      'cash_in' => ('Kas masuk', BK.live, '+'),
+      'cash_out' => ('Kas keluar', BK.crit, '−'),
+      'drawer_open' => ('Laci dibuka', BK.ink3, ''),
+      _ => (m.kind, BK.ink3, ''),
+    };
+    final time = m.createdAt == null ? '' : _fmtDateTime(m.createdAt!);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: BKText.bodyMd),
+            if (m.reason.isNotEmpty || time.isNotEmpty) ...[
+              const SizedBox(height: 1),
+              Text([if (time.isNotEmpty) time, if (m.reason.isNotEmpty) m.reason].join(' · '),
+                  style: BKText.hintN, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 8),
+        if (m.kind != 'drawer_open')
+          Text('$sign Rp${rupiah(m.amount)}',
+              style: BKText.bodyMd.copyWith(color: color, fontWeight: FontWeight.w800)),
+      ]),
+    );
+  }
 }
 
 const _months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
