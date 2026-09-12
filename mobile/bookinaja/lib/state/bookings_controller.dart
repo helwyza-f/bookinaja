@@ -6,6 +6,9 @@ import '../realtime/realtime_event.dart';
 import '../repositories/booking_repository.dart';
 import 'async_value.dart';
 
+/// Sumbu waktu untuk tab List booking (ortogonal thd filter resource).
+enum BookingListTime { all, today, upcoming }
+
 /// Memuat & menyaring daftar booking.
 class BookingsController extends ChangeNotifier {
   BookingsController(this._repo) {
@@ -17,41 +20,60 @@ class BookingsController extends ChangeNotifier {
   AsyncValue<List<Booking>> get state => _state;
 
   String query = ''; // cari nama / kode
-  // Filter cepat status (single-select). Penelusuran per-tanggal ada di kalender.
-  int filter = 0; // 0 Semua · 1 Aktif · 2 DP · 3 Lunas · 4 Batal
-  bool todayOnly = false; // anchor waktu, ortogonal terhadap filter status
+  // Tab List berorientasi RESOURCE (bukan status): filter per resource + waktu.
+  // Status pembayaran tetap tampil sbg pill info per baris; aksinya di detail/POS.
+  String resourceFilter = ''; // '' = semua resource
+  BookingListTime timeMode = BookingListTime.all;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
 
+  /// Daftar resource unik dari data (untuk chip filter). Urut alfabet.
+  List<String> get resources {
+    final set = (_state.data ?? const [])
+        .map((b) => b.resource.trim())
+        .where((r) => r.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return set;
+  }
+
   List<Booking> get filtered {
     Iterable<Booking> list = _state.data ?? const [];
-    list = switch (filter) {
-      1 => list.where((b) => b.status == BookingStatus.live),
-      2 => list.where((b) => b.status == BookingStatus.dp),
-      3 => list.where((b) => b.status == BookingStatus.paid),
-      4 => list.where((b) => b.status == BookingStatus.cancelled),
-      _ => list,
-    };
-    if (todayOnly) {
-      final today = DateTime.now();
-      bool sameDay(DateTime? d) =>
-          d != null && d.year == today.year && d.month == today.month && d.day == today.day;
-      list = list.where((b) => sameDay(b.startAt));
+    if (resourceFilter.isNotEmpty) {
+      list = list.where((b) => b.resource.trim() == resourceFilter);
+    }
+    if (timeMode != BookingListTime.all) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      list = list.where((b) {
+        final d = b.startAt;
+        if (d == null) return false;
+        final day = DateTime(d.year, d.month, d.day);
+        return switch (timeMode) {
+          BookingListTime.today => day == today,
+          BookingListTime.upcoming => !day.isBefore(today),
+          BookingListTime.all => true,
+        };
+      });
     }
     final q = query.trim().toLowerCase();
     if (q.isNotEmpty) {
       list = list.where((b) => b.customer.toLowerCase().contains(q) || b.code.toLowerCase().contains(q));
     }
-    return list.toList();
+    // Urut jadwal (paling awal dulu) — konteks operasional per resource.
+    final out = list.toList()
+      ..sort((a, b) => (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
+    return out;
   }
 
-  void setFilter(int f) {
-    filter = f;
+  void setResource(String r) {
+    resourceFilter = resourceFilter == r ? '' : r;
     notifyListeners();
   }
 
-  void toggleToday() {
-    todayOnly = !todayOnly;
+  void setTimeMode(BookingListTime m) {
+    timeMode = timeMode == m ? BookingListTime.all : m;
     notifyListeners();
   }
 
