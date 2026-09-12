@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../utils/cdn_image.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
+import '../ui/skeletons.dart';
 import 'resource_detail_screen.dart';
 import '../ui/mascot.dart';
 
@@ -54,7 +55,7 @@ class _View extends StatelessWidget {
             )
           : null,
       body: c.state.when(
-        loading: () => const LoadingList(),
+        loading: () => const BKResourceListSkeleton(),
         error: (e) => StateView(
           mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,

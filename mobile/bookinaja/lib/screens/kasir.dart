@@ -621,16 +621,18 @@ class _MenuThumbPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Saat memuat gambar → shimmer (bukan spinner) — lebih halus & konsisten.
+    if (loading) {
+      return const BKSkeleton(width: double.infinity, height: double.infinity, radius: 0);
+    }
     final initials = _placeholderInitials(label);
     return Container(
       decoration: const BoxDecoration(gradient: LinearGradient(colors: [BK.goldSoft, Color(0xFFF0C268)])), // design-ok: aksen varian one-off
       child: Center(
-        child: loading
-            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70))
-            : Text(
-                initials,
-                style: BKText.h1.copyWith(fontWeight: FontWeight.w900, color: Colors.white70, letterSpacing: 1),
-              ),
+        child: Text(
+          initials,
+          style: BKText.h1.copyWith(fontWeight: FontWeight.w900, color: Colors.white70, letterSpacing: 1),
+        ),
       ),
     );
   }

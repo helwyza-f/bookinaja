@@ -1765,16 +1765,16 @@ class _ResThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Saat memuat gambar → shimmer (bukan spinner) agar selaras bahasa skeleton
+    // app & terasa lebih halus.
+    if (loading) {
+      return const BKSkeleton(width: double.infinity, height: double.infinity, radius: 0);
+    }
     final initial = label.trim().isNotEmpty ? label.trim()[0].toUpperCase() : '?';
     return Container(
       color: BK.accentSoft,
       alignment: Alignment.center,
-      child: loading
-          ? const SizedBox(
-              width: 22, height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent),
-            )
-          : Text(initial, style: BKText.h1.copyWith(fontSize: 34, color: BK.accent)),
+      child: Text(initial, style: BKText.h1.copyWith(fontSize: 34, color: BK.accent)),
     );
   }
 }

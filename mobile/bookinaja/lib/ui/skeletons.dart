@@ -27,6 +27,22 @@ class _SkelRow extends StatelessWidget {
   }
 }
 
+/// Skeleton layar Resource — daftar kartu (thumb + nama + status switch),
+/// menyerupai `_ResourceCard` supaya transisi loading→data tak "meloncat".
+class BKResourceListSkeleton extends StatelessWidget {
+  final int rows;
+  const BKResourceListSkeleton({super.key, this.rows = 6});
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+      itemCount: rows,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, _) => const _SkelCard(child: _SkelRow(avatar: 46)),
+    );
+  }
+}
+
 /// Kartu putih pembungkus (senada [BKCard]) untuk skeleton.
 class _SkelCard extends StatelessWidget {
   final Widget child;
