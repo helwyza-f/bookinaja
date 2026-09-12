@@ -7,6 +7,7 @@ import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../ui/receipt_actions.dart' show loadReceiptSettings;
 import '../utils/z_report_print.dart';
 
 /// Z-Report satu sesi kas. Dua state:
@@ -69,7 +70,9 @@ class _ZReportScreenState extends State<ZReportScreen> {
     setState(() => _printing = true);
     try {
       final biz = context.read<AuthController>().workspace?.name ?? '';
-      final ok = await printSessionZReport(businessName: biz, session: s, kasir: widget.kasir);
+      final rs = await loadReceiptSettings(context);
+      final ok = await printSessionZReport(
+          businessName: biz, session: s, kasir: widget.kasir, receipt: rs);
       if (!mounted) return;
       ok
           ? BkToast.success(context, 'Z-Report tercetak')

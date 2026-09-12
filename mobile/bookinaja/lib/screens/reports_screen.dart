@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../ui/receipt_actions.dart' show loadReceiptSettings;
 import '../utils/report_section_export.dart';
 import '../utils/z_report_print.dart';
 import 'booking_detail.dart';
@@ -569,6 +570,7 @@ class _DetailState extends State<_Detail> {
         if (mounted) BkToast.error(context, 'Data belum siap');
         return;
       }
+      final rs = mounted ? await loadReceiptSettings(context) : null;
       final ok = await printZReport(
         businessName: bizName,
         dateLabel: c.range.label,
@@ -576,6 +578,7 @@ class _DetailState extends State<_Detail> {
         totalReceived: data.totalReceived,
         products: data.products,
         totalItems: data.totalItems,
+        receipt: rs,
       );
       if (!mounted) return;
       ok

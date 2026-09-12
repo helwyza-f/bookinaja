@@ -1,4 +1,5 @@
 import '../models/cash.dart';
+import '../models/receipt_settings.dart';
 import '../models/report.dart';
 import '../services/thermal_printer.dart';
 import '../theme.dart';
@@ -7,14 +8,43 @@ const _months = [
   '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
 ];
 
-// Baris monospace 32 kolom (kertas 58mm): label kiri, nilai kanan.
-String _ln(String left, String right) {
-  const w = 32;
+// Baris monospace label kiri, nilai kanan. Lebar default 32 kolom (58mm);
+// 48 untuk 80mm.
+String _ln(String left, String right, [int w = 32]) {
   if (right.isEmpty) return left;
   final pad = w - left.length - right.length;
   if (pad < 1) return '$left $right';
   return left + ' ' * pad + right;
 }
+
+/// Cetak Z-report dengan header IDENTITAS tenant (logo/nama/subjudul/alamat/
+/// footer) mengikuti [ReceiptSettings] — sama seperti struk penjualan, agar
+/// Z-report tak "telanjang". Bila [receipt] null (belum termuat), jatuh ke
+/// nama bisnis + [fallbackTitle] saja. Lihat [printPosReceipt] untuk pola sama.
+Future<bool> _printZReportDoc({
+  required String businessName,
+  required String fallbackTitle,
+  required String body,
+  ReceiptSettings? receipt,
+}) {
+  final s = receipt;
+  final title = (s != null && s.title.trim().isNotEmpty)
+      ? s.title.trim()
+      : (businessName.trim().isEmpty ? fallbackTitle : businessName.trim());
+  return ThermalPrinter.instance.printReceipt(
+    title: title,
+    subtitle: s?.subtitle ?? '',
+    address: s?.address ?? '',
+    body: body,
+    footer: s?.footer ?? '',
+    logoUrl: s?.logoUrl ?? '',
+    paperSize: s?.paperSize ?? '58',
+    headerAlign: s?.headerAlign ?? 'center',
+    footerAlign: s?.footerAlign ?? 'center',
+  );
+}
+
+int _widthFor(ReceiptSettings? s) => (s?.paperSize == '80') ? 48 : 32;
 
 /// Susun body Z-report (laporan harian) monospace dari penerimaan+produk.
 String buildZReportBody({
@@ -25,40 +55,42 @@ String buildZReportBody({
   required int totalItems,
   int transactionsCompleted = 0,
   int transactionsUnpaid = 0,
+  int width = 32,
 }) {
+  String row(String l, String r) => _ln(l, r, width);
   final now = DateTime.now();
   final printedAt =
       '${now.day} ${_months[now.month]} ${now.year}, ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
   final b = StringBuffer();
   b.writeln('LAPORAN HARIAN');
   b.writeln('');
-  b.writeln(_ln('Periode', dateLabel));
-  b.writeln(_ln('Dicetak', printedAt));
+  b.writeln(row('Periode', dateLabel));
+  b.writeln(row('Dicetak', printedAt));
   b.writeln('');
   b.writeln('PENERIMAAN');
   if (methods.isEmpty) {
     b.writeln('(tidak ada)');
   } else {
     for (final m in methods) {
-      b.writeln(_ln(m.label, rupiah(m.amount)));
+      b.writeln(row(m.label, rupiah(m.amount)));
     }
   }
-  b.writeln(_ln('Total', rupiah(totalReceived)));
+  b.writeln(row('Total', rupiah(totalReceived)));
   if (transactionsCompleted > 0 || transactionsUnpaid > 0) {
     b.writeln('');
     b.writeln('TRANSAKSI');
-    b.writeln(_ln('Selesai', '$transactionsCompleted'));
+    b.writeln(row('Selesai', '$transactionsCompleted'));
     if (transactionsUnpaid > 0) {
-      b.writeln(_ln('Belum bayar', '$transactionsUnpaid'));
+      b.writeln(row('Belum bayar', '$transactionsUnpaid'));
     }
   }
   if (products.isNotEmpty) {
     b.writeln('');
     b.writeln('PRODUK TERJUAL');
     for (final p in products) {
-      b.writeln(_ln(p.name, '${p.qty}'));
+      b.writeln(row(p.name, '${p.qty}'));
     }
-    b.writeln(_ln('Total item', '$totalItems'));
+    b.writeln(row('Total item', '$totalItems'));
   }
   return b.toString();
 }
@@ -74,6 +106,7 @@ Future<bool> printZReport({
   required int totalItems,
   int transactionsCompleted = 0,
   int transactionsUnpaid = 0,
+  ReceiptSettings? receipt,
 }) async {
   final body = buildZReportBody(
     dateLabel: dateLabel,
@@ -83,10 +116,13 @@ Future<bool> printZReport({
     totalItems: totalItems,
     transactionsCompleted: transactionsCompleted,
     transactionsUnpaid: transactionsUnpaid,
+    width: _widthFor(receipt),
   );
-  return ThermalPrinter.instance.printReceipt(
-    title: businessName.trim().isEmpty ? 'LAPORAN HARIAN' : businessName.trim(),
+  return _printZReportDoc(
+    businessName: businessName,
+    fallbackTitle: 'LAPORAN HARIAN',
     body: body,
+    receipt: receipt,
   );
 }
 
@@ -94,7 +130,9 @@ Future<bool> printZReport({
 String buildSessionZReportBody({
   required CashSession s,
   String kasir = '',
+  int width = 32,
 }) {
+  String row(String l, String r) => _ln(l, r, width);
   final now = DateTime.now();
   String clock(DateTime? d) =>
       d == null ? '-' : '${d.toLocal().hour.toString().padLeft(2, '0')}:${d.toLocal().minute.toString().padLeft(2, '0')}';
@@ -105,21 +143,21 @@ String buildSessionZReportBody({
   final b = StringBuffer();
   b.writeln(s.isOpen ? 'Z-REPORT (BERJALAN)' : 'Z-REPORT');
   b.writeln('');
-  b.writeln(_ln('Tanggal', day(s.openedAt)));
-  if (kasir.isNotEmpty) b.writeln(_ln('Kasir', kasir));
-  b.writeln(_ln('Buka', clock(s.openedAt)));
-  b.writeln(_ln('Tutup', s.isOpen ? '- berjalan' : clock(s.closedAt)));
-  b.writeln(_ln('Dicetak', '${now.day} ${_months[now.month]} ${now.year}, ${clock(now)}'));
+  b.writeln(row('Tanggal', day(s.openedAt)));
+  if (kasir.isNotEmpty) b.writeln(row('Kasir', kasir));
+  b.writeln(row('Buka', clock(s.openedAt)));
+  b.writeln(row('Tutup', s.isOpen ? '- berjalan' : clock(s.closedAt)));
+  b.writeln(row('Dicetak', '${now.day} ${_months[now.month]} ${now.year}, ${clock(now)}'));
   b.writeln('');
   b.writeln('REKONSILIASI LACI');
-  b.writeln(_ln('Modal awal', rupiah(s.openingFloat)));
-  b.writeln(_ln('Penjualan tunai', rupiah(t.sales)));
-  b.writeln(_ln('Kas masuk', rupiah(t.cashIn)));
-  b.writeln(_ln('Kas keluar', '- ${rupiah(t.cashOut)}'));
-  b.writeln(_ln('Kas seharusnya', rupiah(expected)));
+  b.writeln(row('Modal awal', rupiah(s.openingFloat)));
+  b.writeln(row('Penjualan tunai', rupiah(t.sales)));
+  b.writeln(row('Kas masuk', rupiah(t.cashIn)));
+  b.writeln(row('Kas keluar', '- ${rupiah(t.cashOut)}'));
+  b.writeln(row('Kas seharusnya', rupiah(expected)));
   if (!s.isOpen) {
-    b.writeln(_ln('Hitung fisik', rupiah(s.counted ?? 0)));
-    b.writeln(_ln('Selisih', rupiah(s.variance ?? 0)));
+    b.writeln(row('Hitung fisik', rupiah(s.counted ?? 0)));
+    b.writeln(row('Selisih', rupiah(s.variance ?? 0)));
   }
   // Penjualan shift per metode (Tunai/QRIS/dll) — inti rekonsiliasi.
   if (s.payments.isNotEmpty) {
@@ -128,9 +166,9 @@ String buildSessionZReportBody({
     var totPay = 0;
     for (final m in s.payments) {
       totPay += m.amount;
-      b.writeln(_ln(m.label, rupiah(m.amount)));
+      b.writeln(row(m.label, rupiah(m.amount)));
     }
-    b.writeln(_ln('Total penjualan', rupiah(totPay)));
+    b.writeln(row('Total penjualan', rupiah(totPay)));
   }
   // Detail item terjual (produk kasir + resource booking, mode-aware).
   if (s.sales.isNotEmpty) {
@@ -138,36 +176,40 @@ String buildSessionZReportBody({
     b.writeln('DETAIL ITEM TERJUAL');
     var totQty = 0;
     var totAmt = 0;
-    for (final ln in s.sales) {
-      totQty += ln.qty;
-      totAmt += ln.amount;
-      final amt = rupiah(ln.amount);
-      var left = '${ln.qty}x ${ln.name}';
-      final maxLeft = 32 - amt.length - 1;
+    for (final line in s.sales) {
+      totQty += line.qty;
+      totAmt += line.amount;
+      final amt = rupiah(line.amount);
+      var left = '${line.qty}x ${line.name}';
+      final maxLeft = width - amt.length - 1;
       if (maxLeft > 3 && left.length > maxLeft) {
         left = '${left.substring(0, maxLeft - 2)}..';
       }
-      b.writeln(_ln(left, amt));
-      if (ln.method.isNotEmpty) b.writeln('   ${ln.method}');
+      b.writeln(row(left, amt));
+      if (line.method.isNotEmpty) b.writeln('   ${line.method}');
     }
-    b.writeln(_ln('Total ($totQty item)', rupiah(totAmt)));
+    b.writeln(row('Total ($totQty item)', rupiah(totAmt)));
   }
   if (t.drawerOpen > 0) {
     b.writeln('');
-    b.writeln(_ln('Laci dibuka manual', '${t.drawerOpen}x'));
+    b.writeln(row('Laci dibuka manual', '${t.drawerOpen}x'));
   }
   return b.toString();
 }
 
-/// Cetak Z-report satu sesi. True bila tercetak.
+/// Cetak Z-report satu sesi. True bila tercetak. [receipt] = setelan nota tenant
+/// (logo/nama/alamat/footer) — bila ada, header identik struk penjualan.
 Future<bool> printSessionZReport({
   required String businessName,
   required CashSession session,
   String kasir = '',
+  ReceiptSettings? receipt,
 }) async {
-  return ThermalPrinter.instance.printReceipt(
-    title: businessName.trim().isEmpty ? 'Z-REPORT' : businessName.trim(),
-    body: buildSessionZReportBody(s: session, kasir: kasir),
+  return _printZReportDoc(
+    businessName: businessName,
+    fallbackTitle: 'Z-REPORT',
+    body: buildSessionZReportBody(s: session, kasir: kasir, width: _widthFor(receipt)),
+    receipt: receipt,
   );
 }
 
@@ -176,10 +218,12 @@ Future<bool> printZReportFromDaily({
   required String businessName,
   required String dateLabel,
   required DailyReport rep,
+  ReceiptSettings? receipt,
 }) {
   return printZReport(
     businessName: businessName,
     dateLabel: dateLabel,
+    receipt: receipt,
     methods: rep.payments
         .map((p) => MethodLine(code: p.methodCode, label: p.label, amount: p.amount))
         .toList(),
