@@ -6,6 +6,8 @@ import '../models/customer.dart';
 import '../state/customers_controller.dart';
 import '../widgets/adaptive_page.dart';
 import 'customer_detail.dart';
+import 'customer_form.dart';
+import '../ui/toast.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -32,6 +34,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
     super.dispose();
   }
 
+  Future<void> _addCustomer(BuildContext context, CustomersController ctrl) async {
+    final saved = await showCustomerForm(context);
+    if (saved != null && context.mounted) {
+      BkToast.success(context, 'Customer ditambahkan');
+      ctrl.load(silent: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<CustomersController>();
@@ -41,6 +51,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Customer', style: BKText.h2),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: BK.accent,
+        onPressed: () => _addCustomer(context, ctrl),
+        icon: const Icon(Icons.person_add_alt_1, color: Colors.white),
+        label: const Text('Tambah', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
       body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 4),

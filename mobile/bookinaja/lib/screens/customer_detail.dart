@@ -7,6 +7,7 @@ import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
 import '../state/auth_controller.dart';
 import 'customers.dart' show tierPill;
+import 'customer_form.dart';
 
 /// Profil pelanggan (CRM). Memperkaya objek ringkas dari list dengan detail
 /// (`GET /customers/:id`: poin, member sejak, last visit, sumber) + riwayat.
@@ -38,6 +39,15 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       if (mounted) setState(() => _c = _c.mergeDetail(d));
     } catch (_) {/* biarkan objek ringkas */}
   }
+
+  /// Buka form edit customer (juga dipakai untuk edit catatan). Hasil disimpan
+  /// server → merge ke tampilan.
+  Future<void> _openEditForm() async {
+    final saved = await showCustomerForm(context, existing: _c);
+    if (saved != null && mounted) setState(() => _c = _c.mergeDetail(saved));
+  }
+
+  void _editNotes() => _openEditForm();
 
   void _snack(String m) => BkToast.info(context, m);
 
@@ -80,6 +90,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: const Text('Profil', style: BKText.titleSm),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, color: BK.ink2, size: 20),
+            onPressed: _openEditForm,
+          ),
+        ],
       ),
       backgroundColor: BK.bg,
       body: ListView(
@@ -118,6 +134,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           ],
           _infoCard(c, booking),
           const SizedBox(height: 16),
+          _notesCard(c),
           _sectionHeader(historyLabel),
           const SizedBox(height: 4),
           _historySection(booking),
@@ -159,12 +176,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   /// sumber, kota, email). Disembunyikan seluruhnya bila tak ada satupun.
   Widget _infoCard(Customer c, bool booking) {
     final rows = <Widget>[
-      if (c.createdAt != null) _infoRow(Icons.event_available_outlined, 'Member sejak', _monthYear(c.createdAt!)),
+      if (c.createdAt != null)
+        _infoRow(Icons.event_available_outlined, 'Member sejak',
+            '${_monthYear(c.createdAt!)} · ${_since(c.createdAt!)}'),
       if (c.lastVisit != null)
         _infoRow(Icons.history_rounded, booking ? 'Kunjungan terakhir' : 'Transaksi terakhir', _relative(c.lastVisit!)),
+      if (c.birthDate != null) _infoRow(Icons.cake_outlined, 'Ulang tahun', _birthday(c.birthDate!)),
+      if (c.gender.isNotEmpty) _infoRow(Icons.wc_outlined, 'Gender', _genderLabel(c.gender)),
       if (c.source.isNotEmpty) _infoRow(Icons.input_rounded, 'Sumber', _humanSource(c.source)),
-      if (c.city.isNotEmpty) _infoRow(Icons.place_outlined, 'Kota', c.city),
+      if (c.city.isNotEmpty || c.province.isNotEmpty)
+        _infoRow(Icons.place_outlined, 'Domisili', [c.city, c.province].where((e) => e.trim().isNotEmpty).join(', ')),
       if (c.email.isNotEmpty) _infoRow(Icons.mail_outline_rounded, 'Email', c.email),
+      _infoRow(c.marketingOptIn ? Icons.notifications_active_outlined : Icons.notifications_off_outlined,
+          'Terima promo', c.marketingOptIn ? 'Ya' : 'Tidak'),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     return BKCard(
@@ -175,6 +199,35 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
         ],
       ]),
+    );
+  }
+
+  /// Kartu catatan CRM (owner). Selalu tampil dengan afordans edit — walau
+  /// kosong (ajakan menambah). Edit lewat [_editNotes].
+  Widget _notesCard(Customer c) {
+    final has = c.notes.trim().isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: _editNotes,
+        child: BKCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.sticky_note_2_outlined, size: 17, color: BK.ink3),
+              const SizedBox(width: 8),
+              Text('Catatan', style: BKText.bodySm.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Icon(has ? Icons.edit_outlined : Icons.add, size: 16, color: BK.accent),
+            ]),
+            const SizedBox(height: 8),
+            Text(
+              has ? c.notes.trim() : 'Tambah catatan (preferensi, alergi, riwayat, dll.)',
+              style: has ? BKText.bodyN.copyWith(height: 1.4) : BKText.bodyN.copyWith(color: BK.ink3),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -272,6 +325,24 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   static String _monthYear(DateTime d) => '${_months[d.month]} ${d.year}';
+
+  /// Lama menjadi member sejak [d] (mis. "2 tahun", "5 bulan", "baru").
+  static String _since(DateTime d) {
+    final days = DateTime.now().difference(d).inDays;
+    if (days < 30) return 'baru';
+    if (days < 365) return '${(days / 30).floor()} bulan';
+    final y = days ~/ 365;
+    final m = ((days % 365) / 30).floor();
+    return m > 0 ? '$y thn $m bln' : '$y tahun';
+  }
+
+  static String _birthday(DateTime d) => '${d.day} ${_months[d.month]}${d.year > 1901 ? ' ${d.year}' : ''}';
+
+  static String _genderLabel(String g) => switch (g.toLowerCase()) {
+        'male' || 'l' || 'pria' => 'Laki-laki',
+        'female' || 'p' || 'wanita' => 'Perempuan',
+        _ => g,
+      };
 
   /// Waktu relatif ramah: hari ini / kemarin / N hari lalu / tanggal.
   static String _relative(DateTime d) {

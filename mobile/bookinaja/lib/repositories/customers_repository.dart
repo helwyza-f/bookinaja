@@ -26,6 +26,20 @@ class CustomersRepository {
     return Customer.fromJson(Map<String, dynamic>.from(m));
   }
 
+  /// Tambah customer manual (CRM owner). POST /customers → customer terbuat.
+  Future<Customer> create(Customer c) async {
+    final res = await _api.post('/customers', body: c.toInput());
+    final m = (res is Map && res['data'] is Map) ? res['data'] as Map : (res is Map ? res : const {});
+    return Customer.fromJson(Map<String, dynamic>.from(m));
+  }
+
+  /// Edit customer (CRM owner). PUT /customers/:id → customer terbaru.
+  Future<Customer> update(String id, Customer c) async {
+    final res = await _api.put('/customers/$id', body: c.toInput());
+    final m = (res is Map && res['data'] is Map) ? res['data'] as Map : (res is Map ? res : const {});
+    return Customer.fromJson(Map<String, dynamic>.from(m));
+  }
+
   /// Riwayat transaksi customer. GET /customers/:id/history → {items:[...]}.
   Future<List<CustomerHistoryItem>> history(String id) async {
     if (AppConfig.useDemoData) {

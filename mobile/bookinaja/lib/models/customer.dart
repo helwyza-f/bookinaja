@@ -11,7 +11,12 @@ class Customer {
   final DateTime? lastVisit; // kunjungan/transaksi terakhir
   final String source; // registration_source (mis. kasir, booking, app)
   final String city;
+  final String province;
   final String email;
+  final DateTime? birthDate;
+  final String gender; // '', 'male', 'female'
+  final bool marketingOptIn;
+  final String notes; // catatan owner (CRM)
 
   const Customer({
     required this.id,
@@ -25,7 +30,12 @@ class Customer {
     this.lastVisit,
     this.source = '',
     this.city = '',
+    this.province = '',
     this.email = '',
+    this.birthDate,
+    this.gender = '',
+    this.marketingOptIn = false,
+    this.notes = '',
   });
 
   /// Rata-rata belanja per kunjungan (null bila belum ada kunjungan).
@@ -47,9 +57,63 @@ class Customer {
       lastVisit: dt(j['last_visit']),
       source: s(j['registration_source']),
       city: s(j['city']),
+      province: s(j['province']),
       email: s(j['email']),
+      birthDate: dt(j['birth_date']),
+      gender: s(j['gender']),
+      marketingOptIn: j['marketing_opt_in'] == true,
+      notes: s(j['notes']),
     );
   }
+
+  /// Payload untuk create/update admin (POST/PUT /customers).
+  Map<String, dynamic> toInput() => {
+        'name': name.trim(),
+        'phone': phone.trim(),
+        'email': email.trim(),
+        'tier': tier,
+        'city': city.trim(),
+        'province': province.trim(),
+        'gender': gender,
+        'marketing_opt_in': marketingOptIn,
+        'notes': notes.trim(),
+        if (birthDate != null)
+          'birth_date':
+              '${birthDate!.year.toString().padLeft(4, '0')}-${birthDate!.month.toString().padLeft(2, '0')}-${birthDate!.day.toString().padLeft(2, '0')}',
+      };
+
+  Customer copyWith({
+    String? name,
+    String? phone,
+    String? tier,
+    String? source,
+    String? city,
+    String? province,
+    String? email,
+    DateTime? birthDate,
+    String? gender,
+    bool? marketingOptIn,
+    String? notes,
+  }) =>
+      Customer(
+        id: id,
+        name: name ?? this.name,
+        phone: phone ?? this.phone,
+        tier: tier ?? this.tier,
+        sessions: sessions,
+        spend: spend,
+        loyaltyPoints: loyaltyPoints,
+        createdAt: createdAt,
+        lastVisit: lastVisit,
+        source: source ?? this.source,
+        city: city ?? this.city,
+        province: province ?? this.province,
+        email: email ?? this.email,
+        birthDate: birthDate ?? this.birthDate,
+        gender: gender ?? this.gender,
+        marketingOptIn: marketingOptIn ?? this.marketingOptIn,
+        notes: notes ?? this.notes,
+      );
 
   /// Gabungkan field kaya dari detail ke objek list ringkas (fallback aman).
   Customer mergeDetail(Customer d) => Customer(
@@ -64,7 +128,12 @@ class Customer {
         lastVisit: d.lastVisit ?? lastVisit,
         source: d.source.isNotEmpty ? d.source : source,
         city: d.city.isNotEmpty ? d.city : city,
+        province: d.province.isNotEmpty ? d.province : province,
         email: d.email.isNotEmpty ? d.email : email,
+        birthDate: d.birthDate ?? birthDate,
+        gender: d.gender.isNotEmpty ? d.gender : gender,
+        marketingOptIn: d.marketingOptIn,
+        notes: d.notes,
       );
 }
 
