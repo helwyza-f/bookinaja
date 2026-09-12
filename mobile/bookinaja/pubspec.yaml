@@ -113,11 +113,11 @@ dev_dependencies:
 # --- App icon: 3D blue "B" mark on light off-white, adaptive on Android.
 #     Launcher icon TERANG (splash tetap gelap, di bawah). ---
 flutter_launcher_icons:
-  image_path: "assets/branding/ic_light_full_1024.png"
+  image_path: "assets/branding/ic_light2_full_1024.png"
   android: true
-  adaptive_icon_background: "#F3F6FB"
-  adaptive_icon_foreground: "assets/branding/ic_light_foreground.png"
-  adaptive_icon_monochrome: "assets/branding/ic_light_foreground.png"
+  adaptive_icon_background: "#F2F6FB"
+  adaptive_icon_foreground: "assets/branding/ic_light2_foreground.png"
+  adaptive_icon_monochrome: "assets/branding/ic_light2_foreground.png"
   min_sdk_android: 21
   remove_alpha_ios: true
   ios: true
