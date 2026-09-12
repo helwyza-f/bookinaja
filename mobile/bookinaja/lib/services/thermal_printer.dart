@@ -132,28 +132,14 @@ class ThermalPrinter {
       }
     }
 
-    bytes += gen.feed(2);
-    bytes += gen.cut();
-    return _writeChunked(bytes);
-  }
-
-  /// Kirim byte ESC/POS ber-potong dengan jeda kecil. Printer BT 58mm murah
-  /// sering "nyendat" (paper feed tersentak) bila seluruh buffer di-dump sekali —
-  /// aliran ber-chunk menjaga throughput lebih halus. Batas chunk mid-command
-  /// aman karena printer memproses sebagai stream byte.
-  Future<bool> _writeChunked(List<int> bytes,
-      {int chunkSize = 240, Duration gap = const Duration(milliseconds: 18)}) async {
-    if (bytes.length <= chunkSize) {
-      return PrintBluetoothThermal.writeBytes(bytes);
-    }
-    var ok = true;
-    for (var i = 0; i < bytes.length; i += chunkSize) {
-      final end = (i + chunkSize < bytes.length) ? i + chunkSize : bytes.length;
-      ok = await PrintBluetoothThermal.writeBytes(bytes.sublist(i, end));
-      if (!ok) return false;
-      if (end < bytes.length) await Future<void>.delayed(gap);
-    }
-    return ok;
+    // Feed pendek agar baris terakhir lewat garis sobek — TANPA gen.cut().
+    // Printer 58mm murah (LITE series) tak punya auto-cutter: perintah cut malah
+    // mendorong kertas sejauh jarak head→cutter (gap kosong besar & boros).
+    bytes += gen.feed(3);
+    // Kirim SEKALI utuh. Memotong buffer di tengah perintah raster (GS v 0) +
+    // jeda antar-potong bikin printer BT 58mm drop byte → logo pecah/bergeser.
+    // Biarkan buffer printer sendiri yang menghaluskan feed.
+    return PrintBluetoothThermal.writeBytes(bytes);
   }
 
   PosAlign _align(String v) {
