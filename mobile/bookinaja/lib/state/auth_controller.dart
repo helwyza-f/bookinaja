@@ -158,7 +158,7 @@ class AuthController extends ChangeNotifier {
         daysToLock: (graceLockDay - graceDays).clamp(0, 9999),
       );
 
-  Future<void> _refreshAppMode() async {
+  Future<void> _refreshAppMode({bool notify = true}) async {
     final res = await _repo.fetchBootstrap();
     _appMode = res.appMode;
     _grace = res.grace;
@@ -166,7 +166,7 @@ class AuthController extends ChangeNotifier {
     _planFeatures = res.planFeatures;
     if (res.role.isNotEmpty) _bootstrapRole = res.role;
     _permissions = res.permissionKeys.toSet();
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   /// Muat ulang Mode Aplikasi (mis. setelah owner mengubahnya di pengaturan)
@@ -329,6 +329,30 @@ class AuthController extends ChangeNotifier {
     _workspace = w;
     notifyListeners();
     await _refreshAppMode();
+  }
+
+  /// Masuk workspace secara MULUS (dipakai pemilih workspace): aktifkan di server
+  /// → muat app_mode → [onReady] (mis. muat setelan kas tenant baru) — SEMUA tanpa
+  /// mengubah `_workspace`/notify dulu, supaya UI tetap di picker (bukan lompat ke
+  /// splash). Baru setelah semua siap, `_workspace` di-set & satu notify memicu
+  /// transisi tunggal ke HomeShell yang sudah benar. Bandingkan [selectWorkspace]
+  /// yang flip lebih awal (untuk jalur boot/create yang memang lewat splash).
+  Future<void> enterWorkspace(Workspace w, {Future<void> Function()? onReady}) async {
+    await _repo.selectWorkspace(w);        // aktif di server (konteks app_mode & kas)
+    try {
+      await _refreshAppMode(notify: false).timeout(const Duration(seconds: 6));
+    } catch (_) {
+      // Gagal/timeout → pakai app_mode yang ada; jangan menahan masuk.
+    }
+    if (onReady != null) {
+      try {
+        await onReady();
+      } catch (_) {
+        // Muat kas gagal tak boleh membatalkan masuk workspace.
+      }
+    }
+    _workspace = w;
+    notifyListeners();
   }
 
   /// Buat workspace baru lalu langsung pilih → masuk operasional (dashboard

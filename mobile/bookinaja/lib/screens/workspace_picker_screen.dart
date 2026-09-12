@@ -4,6 +4,7 @@ import '../models/subscription_view.dart';
 import '../theme.dart';
 import '../models/workspace.dart';
 import '../state/auth_controller.dart';
+import '../state/cash_controller.dart';
 import 'create_workspace_screen.dart';
 import '../ui/mascot.dart';
 
@@ -17,6 +18,28 @@ class WorkspacePickerScreen extends StatefulWidget {
 class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
   // Cegah auto-buka form berulang saat daftar kosong (rebuild).
   bool _autoOpenedEmpty = false;
+
+  // Slug workspace yang sedang dimasuki — kartunya menampilkan spinner & kartu
+  // lain dinonaktifkan sampai transisi selesai.
+  String? _entering;
+
+  /// Masuk workspace MULUS (opsi C): resolve app_mode + setelan kas SEBELUM
+  /// transisi, jadi mendarat langsung di dashboard yang benar — tanpa splash.
+  Future<void> _enter(Workspace w) async {
+    if (_entering != null) return;
+    setState(() => _entering = w.slug);
+    final auth = context.read<AuthController>();
+    final cash = context.read<CashController>();
+    try {
+      await auth.enterWorkspace(w, onReady: () async {
+        cash.bindTenant(w.slug);
+        await cash.ensureLoaded(force: true);
+      });
+      // Sukses → _AuthGate berpindah ke HomeShell; layar ini dilepas.
+    } catch (_) {
+      if (mounted) setState(() => _entering = null);
+    }
+  }
 
   /// Buka form buat workspace. Saat berhasil, AuthController meng-set workspace
   /// aktif → root beralih ke dashboard sendiri, jadi cukup reload daftar di sini.
@@ -104,7 +127,12 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                       ),
                     ),
                     for (final w in list) ...[
-                      _WorkspaceCard(w),
+                      _WorkspaceCard(
+                        w,
+                        busy: _entering == w.slug,
+                        disabled: _entering != null && _entering != w.slug,
+                        onTap: () => _enter(w),
+                      ),
                       const SizedBox(height: 12),
                     ],
                     const SizedBox(height: 4),
@@ -246,21 +274,26 @@ class _EmptyState extends StatelessWidget {
 
 class _WorkspaceCard extends StatelessWidget {
   final Workspace w;
-  const _WorkspaceCard(this.w);
+  final VoidCallback onTap;
+  final bool busy;
+  final bool disabled;
+  const _WorkspaceCard(this.w, {required this.onTap, this.busy = false, this.disabled = false});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return Opacity(
+      opacity: disabled ? 0.5 : 1,
+      child: Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(BK.radius),
-        onTap: () => context.read<AuthController>().selectWorkspace(w),
+        onTap: (busy || disabled) ? null : onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: BK.card,
             borderRadius: BorderRadius.circular(BK.radius),
-            border: Border.all(color: BK.line),
+            border: Border.all(color: busy ? BK.accent : BK.line),
             boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: .04), blurRadius: 14, offset: const Offset(0, 6))],
           ),
           child: Row(children: [
@@ -288,11 +321,17 @@ class _WorkspaceCard extends StatelessWidget {
             const SizedBox(width: 6),
             Container(
               width: 30, height: 30,
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-              child: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: BK.ink3),
+              decoration: BoxDecoration(color: busy ? BK.accentSoft : BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
+              child: busy
+                  ? const Padding(
+                      padding: EdgeInsets.all(7),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent),
+                    )
+                  : const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: BK.ink3),
             ),
           ]),
         ),
+      ),
       ),
     );
   }
