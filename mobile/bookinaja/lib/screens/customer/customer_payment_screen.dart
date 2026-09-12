@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/bk_image.dart';
+import '../../ui/image_source_sheet.dart';
 import '../../ui/toast.dart';
 import '../../ui/error_text.dart';
 import '../../models/customer_payment.dart';
@@ -76,70 +77,9 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   }
 
   Future<void> _chooseProofSource() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
-      ),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _proofSourceOption(
-                      Icons.photo_camera_outlined,
-                      'Kamera',
-                      () => Navigator.of(context).pop(ImageSource.camera),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _proofSourceOption(
-                      Icons.photo_library_outlined,
-                      'Galeri',
-                      () => Navigator.of(context).pop(ImageSource.gallery),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final source = await pickImageSource(context, title: 'Unggah bukti bayar');
     if (source != null) await _pick(source);
   }
-
-  Widget _proofSourceOption(IconData icon, String label, VoidCallback onTap) =>
-      InkWell(
-        borderRadius: BorderRadius.circular(BK.r14),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          decoration: BoxDecoration(
-            color: BK.accentSoft,
-            borderRadius: BorderRadius.circular(BK.r14),
-            border: Border.all(color: BK.line),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, size: 28, color: BK.accent),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                style: BKText.bodyStrong,
-              ),
-            ],
-          ),
-        ),
-      );
 
   Future<void> _pick(ImageSource source) async {
     final repo = context.read<CustomerPaymentRepository>();

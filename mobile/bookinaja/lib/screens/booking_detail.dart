@@ -16,6 +16,7 @@ import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../ui/session_widgets.dart';
 import '../ui/detail_kit.dart';
+import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
@@ -923,40 +924,10 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     }
   }
 
-  void _pickSource() {
-    showModalBottomSheet<void>(
-      context: context, backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(child: _sourceOption(Icons.photo_camera_outlined, 'Kamera', () { Navigator.pop(ctx); _pick(ImageSource.camera); })),
-              const SizedBox(width: 12),
-              Expanded(child: _sourceOption(Icons.photo_library_outlined, 'Galeri', () { Navigator.pop(ctx); _pick(ImageSource.gallery); })),
-            ]),
-          ]),
-        ),
-      ),
-    );
+  Future<void> _pickSource() async {
+    final source = await pickImageSource(context, title: 'Unggah bukti bayar');
+    if (source != null) _pick(source);
   }
-
-  Widget _sourceOption(IconData icon, String label, VoidCallback onTap) => InkWell(
-        borderRadius: BorderRadius.circular(BK.r14),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14), border: Border.all(color: BK.line)),
-          child: Column(children: [
-            Icon(icon, size: 28, color: BK.accent),
-            const SizedBox(height: 8),
-            Text(label, style: BKText.bodyStrong),
-          ]),
-        ),
-      );
 
   static const _cashCode = '__cash__';
 

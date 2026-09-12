@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../ui/image_source_sheet.dart';
 import '../repositories/settings_repository.dart';
 
 /// Branding bisnis (owner): logo & banner. Disimpan lewat PUT /admin/profile;
@@ -94,29 +95,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
     }
   }
 
-  Future<ImageSource?> _sourceSheet() {
-    return showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 8),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined, color: BK.accent),
-            title: const Text('Pilih dari galeri'),
-            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-          ),
-          ListTile(
-            leading: const Icon(Icons.camera_alt_outlined, color: BK.accent),
-            title: const Text('Ambil foto'),
-            onTap: () => Navigator.pop(ctx, ImageSource.camera),
-          ),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    );
-  }
+  Future<ImageSource?> _sourceSheet() => pickImageSource(context, title: 'Tambah gambar');
 
   Future<void> _save() async {
     final profile = _profile;

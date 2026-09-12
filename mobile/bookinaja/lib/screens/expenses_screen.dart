@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 import '../ui/gallery_viewer.dart';
+import '../ui/image_source_sheet.dart';
 
 const _monthShort = [
   '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
@@ -629,25 +630,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
   }
 
   Future<void> _pickReceipt() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(child: _sourceOption(Icons.photo_camera_outlined, 'Kamera', () => Navigator.pop(sheetCtx, ImageSource.camera))),
-              const SizedBox(width: 12),
-              Expanded(child: _sourceOption(Icons.photo_library_outlined, 'Galeri', () => Navigator.pop(sheetCtx, ImageSource.gallery))),
-            ]),
-          ]),
-        ),
-      ),
-    );
+    final source = await pickImageSource(context, title: 'Foto struk');
     if (source == null) return;
     try {
       final x = await _picker.pickImage(source: source, imageQuality: 70, maxWidth: 1600);
@@ -668,20 +651,6 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
       BkToast.error(context, 'Gagal upload struk', subtitle: '$e');
     }
   }
-
-  Widget _sourceOption(IconData icon, String label, VoidCallback onTap) => InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: BK.line)),
-          child: Column(children: [
-            Icon(icon, size: 28, color: BK.accent),
-            const SizedBox(height: 8),
-            Text(label, style: BKText.bodyStrong),
-          ]),
-        ),
-      );
 
   void _submit() {
     final title = _title.text.trim();

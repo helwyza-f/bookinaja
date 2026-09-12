@@ -10,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../payment_webview_screen.dart';
 import '../../theme.dart';
 import '../../ui/bk_image.dart';
+import '../../ui/image_source_sheet.dart';
 import '../../ui/mascot.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
@@ -729,27 +730,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   }
 
   Future<void> _pickProof() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 12),
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined, color: BK.accent),
-            title: const Text('Kamera'),
-            onTap: () => Navigator.pop(ctx, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined, color: BK.accent),
-            title: const Text('Galeri'),
-            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-          ),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    );
+    final source = await pickImageSource(context, title: 'Unggah bukti bayar');
     if (source == null) return;
     try {
       final x = await _picker.pickImage(source: source, imageQuality: 70, maxWidth: 1600);

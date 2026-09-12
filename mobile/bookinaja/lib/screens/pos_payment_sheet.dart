@@ -8,6 +8,7 @@ import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/image_source_sheet.dart';
 import '../utils/money_input.dart';
 
 /// Hasil dari [PosPaymentSheet] saat pembayaran berhasil.
@@ -339,55 +340,13 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   }
 
   Future<void> _pickProof() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: _proofSourceOption(Icons.photo_camera_outlined, 'Kamera',
-                    () => Navigator.of(sheetCtx).pop(ImageSource.camera)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _proofSourceOption(Icons.photo_library_outlined, 'Galeri',
-                    () => Navigator.of(sheetCtx).pop(ImageSource.gallery)),
-              ),
-            ]),
-          ]),
-        ),
-      ),
-    );
+    final source = await pickImageSource(context, title: 'Unggah bukti bayar');
     if (source == null) return;
     final picker = ImagePicker();
     final file = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 1600);
     if (file == null) return;
     setState(() => _proofPath = file.path);
   }
-
-  Widget _proofSourceOption(IconData icon, String label, VoidCallback onTap) => InkWell(
-        borderRadius: BorderRadius.circular(BK.r14),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          decoration: BoxDecoration(
-            color: BK.accentSoft,
-            borderRadius: BorderRadius.circular(BK.r14),
-            border: Border.all(color: BK.line),
-          ),
-          child: Column(children: [
-            Icon(icon, size: 28, color: BK.accent),
-            const SizedBox(height: 8),
-            Text(label, style: BKText.bodyStrong),
-          ]),
-        ),
-      );
 
   List<Widget> _cashFields() {
     final change = _change;
