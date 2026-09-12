@@ -136,10 +136,10 @@ class _ZReportScreenState extends State<ZReportScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
+            gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [BK.accent, Color.lerp(BK.accent, Colors.black, 0.18)!], // design-ok: gradasi hero brand
+              colors: BK.heroGradient, // samakan dgn hero laporan lain (biru brand -> navy)
             ),
             borderRadius: BorderRadius.circular(BK.radius),
           ),
