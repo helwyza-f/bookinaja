@@ -9,9 +9,10 @@ import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import '../utils/money_input.dart';
-import '../utils/cdn_image.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
+import '../ui/bk_image.dart';
+import '../ui/skeletons.dart';
 
 /// Detail/edit satu resource. Fokus: opsi harga (yang bikin resource bisa
 /// dibooking) + addon. Pengaturan lain disembunyikan di panel lanjutan.
@@ -69,7 +70,7 @@ class _ViewState extends State<_View> {
         ],
       ),
       body: c.state.when(
-        loading: () => const LoadingList(),
+        loading: () => const BKDetailSkeleton(),
         error: (e) => StateView(
           mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
@@ -126,11 +127,28 @@ class _ViewState extends State<_View> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.name.isEmpty ? 'Tanpa nama' : r.name,
-                    style: BKText.t17),
-                const SizedBox(height: 3),
-                Text(r.category.isEmpty ? 'Tanpa kategori' : r.category,
-                    style: BKText.bodySmN),
+                // Ketuk nama/kategori → edit basics (lebih mudah ditemukan
+                // ketimbang hanya ikon pensil di app bar).
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _openBasics(context, c),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Flexible(
+                          child: Text(r.name.isEmpty ? 'Tanpa nama' : r.name,
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.t17),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.edit_outlined, size: 15, color: BK.ink3),
+                      ]),
+                      const SizedBox(height: 3),
+                      Text(r.category.isEmpty ? 'Tanpa kategori' : r.category,
+                          style: BKText.bodySmN),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(children: [
                   r.isActive ? Pill.live('Aktif') : Pill.mut('Nonaktif'),
@@ -153,23 +171,20 @@ class _ViewState extends State<_View> {
   }
 
   Widget _cover(BuildContext context, ResourceDetailController c, AdminResource r) {
-    Widget inner;
-    if (r.imageUrl.isEmpty) {
-      inner = const Icon(Icons.add_a_photo_outlined, color: BK.ink3);
-    } else {
-      inner = ClipRRect(
-        borderRadius: BorderRadius.circular(BK.rSm),
-        child: Image.network(cdnImage(r.imageUrl, width: 72), width: 72, height: 72, fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: BK.ink3)),
-      );
-    }
     return GestureDetector(
       onTap: () => _pickCover(context, c, r),
       child: Container(
         width: 72,
         height: 72,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
-        child: inner,
+        child: BkImage(
+          r.imageUrl,
+          width: 72,
+          height: 72,
+          cdnWidth: 72,
+          error: const Icon(Icons.add_a_photo_outlined, color: BK.ink3),
+        ),
       ),
     );
   }
@@ -234,14 +249,17 @@ class _ViewState extends State<_View> {
       height: 88,
       child: Stack(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(BK.rSm),
-            child: Image.network(cdnImage(url, width: 88), width: 88, height: 88, fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                      width: 88, height: 88,
-                      color: BK.card2,
-                      child: const Icon(Icons.broken_image_outlined, color: BK.ink3),
-                    )),
+          BkImage(
+            url,
+            width: 88,
+            height: 88,
+            cdnWidth: 88,
+            radius: BK.rSm,
+            error: Container(
+              width: 88, height: 88,
+              color: BK.card2,
+              child: const Icon(Icons.broken_image_outlined, color: BK.ink3),
+            ),
           ),
           Positioned(
             top: 4,
@@ -293,7 +311,7 @@ class _ViewState extends State<_View> {
         Text(hint, style: BKText.captionN),
         const SizedBox(height: 10),
         if (items.isEmpty)
-          _emptyItem(isMain)
+          _emptyItem(context, c, isMain)
         else
           BKCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -311,31 +329,38 @@ class _ViewState extends State<_View> {
     );
   }
 
-  Widget _emptyItem(bool isMain) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isMain ? BK.pendSoft : BK.card,
-        borderRadius: BorderRadius.circular(BK.radius),
-        border: Border.all(color: isMain ? BK.pend.withValues(alpha: .3) : BK.line),
-      ),
-      child: Row(children: [
-        Icon(isMain ? Icons.priority_high_rounded : Icons.add_circle_outline,
-            size: 18, color: isMain ? BK.pend : BK.ink3),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            isMain
-                ? 'Wajib. Tambahkan minimal 1 opsi harga agar resource bisa dibooking.'
-                : 'Belum ada addon. Opsional.',
-            style: TextStyle(
-                fontSize: 12.5,
-                color: isMain ? BK.pend : BK.ink3,
-                fontWeight: isMain ? FontWeight.w600 : FontWeight.w400),
-          ),
+  Widget _emptyItem(BuildContext context, ResourceDetailController c, bool isMain) {
+    // Empty-state langsung bisa diketuk → buka form tambah (tak perlu cari tombol
+    // "Tambah" di header seksi).
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => _openItemForm(context, c, isMain: isMain),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isMain ? BK.pendSoft : BK.card,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: isMain ? BK.pend.withValues(alpha: .3) : BK.line),
         ),
-      ]),
+        child: Row(children: [
+          Icon(isMain ? Icons.priority_high_rounded : Icons.add_circle_outline,
+              size: 18, color: isMain ? BK.pend : BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isMain
+                  ? 'Wajib. Ketuk untuk tambah opsi harga agar resource bisa dibooking.'
+                  : 'Belum ada addon. Ketuk untuk menambah (opsional).',
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: isMain ? BK.pend : BK.ink3,
+                  fontWeight: isMain ? FontWeight.w600 : FontWeight.w400),
+            ),
+          ),
+          Icon(Icons.add, size: 18, color: isMain ? BK.pend : BK.ink3),
+        ]),
+      ),
     );
   }
 

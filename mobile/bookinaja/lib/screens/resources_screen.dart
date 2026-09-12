@@ -7,10 +7,11 @@ import '../state/resource_admin_controller.dart';
 import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
-import '../utils/cdn_image.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../ui/skeletons.dart';
+import '../ui/bk_image.dart';
+import '../widgets/adaptive_page.dart';
 import 'resource_detail_screen.dart';
 import '../ui/mascot.dart';
 
@@ -123,7 +124,7 @@ class _View extends StatelessWidget {
 
   Future<void> _openDetail(BuildContext context, ResourcesController c, String id) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ResourceDetailScreen(resourceId: id)),
+      adaptiveRoute(ResourceDetailScreen(resourceId: id)),
     );
     if (context.mounted) c.load(); // segarkan count opsi/addon setelah kembali
   }
@@ -201,7 +202,10 @@ class _ResourceCard extends StatelessWidget {
     final active = item.isActive;
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
-      onTap: onTap,
+      onTap: () {
+        BkHaptic.selection();
+        onTap();
+      },
       child: BKCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,9 +229,16 @@ class _ResourceCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                busy
-                    ? const SizedBox(width: 40, height: 24, child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))))
-                    : Switch(value: active, activeThumbColor: BK.live, onChanged: (_) => onToggle()),
+                // Saat busy: switch dinonaktifkan + diredupkan (bukan diganti
+                // spinner) supaya tak "meloncat" & tetap terbaca posisinya.
+                Opacity(
+                  opacity: busy ? 0.5 : 1,
+                  child: Switch(
+                    value: active,
+                    activeThumbColor: BK.live,
+                    onChanged: busy ? null : (_) => onToggle(),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 4),
@@ -271,26 +282,19 @@ class _ResourceCard extends StatelessWidget {
     ]);
   }
 
-  Widget _thumb() {
-    if (item.imageUrl.isEmpty) {
-      return Container(
+  Widget _thumb() => BkImage(
+        item.imageUrl,
         width: 46,
         height: 46,
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
-        child: const Icon(Icons.storefront_outlined, color: BK.ink3, size: 22),
+        cdnWidth: 46,
+        radius: BK.rSm,
+        error: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+          child: const Icon(Icons.storefront_outlined, color: BK.ink3, size: 22),
+        ),
       );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(BK.rSm),
-      child: Image.network(cdnImage(item.imageUrl, width: 46), width: 46, height: 46, fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
-                width: 46,
-                height: 46,
-                color: BK.card2,
-                child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 20),
-              )),
-    );
-  }
 }
 
 /// Sheet buat resource — sengaja minimal: nama wajib, kategori opsional.
