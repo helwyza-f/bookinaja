@@ -126,14 +126,15 @@ flutter_launcher_icons:
     background_color: "#F3F6FB"
     theme_color: "#2F6BFF"
 
-# --- Splash: Bookinaja wordmark on brand-dark, seamless with the logo bg ---
+# --- Splash: Bookinaja wordmark LIGHT — latar off-white #F5FAFE (baked di aset),
+#     color disamakan agar handoff native→Flutter mulus. ---
 flutter_native_splash:
-  color: "#0D1526"
-  image: "assets/branding/splash_wordmark.png"
+  color: "#F5FAFE"
+  image: "assets/branding/ic_light_wordmark_full.png"
   android_12:
-    color: "#0D1526"
-    image: "assets/branding/splash_mark.png"
-    icon_background_color: "#0D1526"
+    color: "#F5FAFE"
+    image: "assets/branding/ic_light_foreground.png"
+    icon_background_color: "#F5FAFE"
   ios: true
   android: true
   web: false
