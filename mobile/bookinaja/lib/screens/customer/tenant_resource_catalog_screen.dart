@@ -116,7 +116,7 @@ class _TenantResourceCatalogScreenState extends State<TenantResourceCatalogScree
                       maxCrossAxisExtent: 210,
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      mainAxisExtent: 212,
+                      childAspectRatio: 0.66, // gambar persegi + nama/kategori/harga
                     ),
                     itemCount: list.length,
                     itemBuilder: (_, i) => _gridCard(list[i]),
@@ -164,9 +164,8 @@ class _TenantResourceCatalogScreenState extends State<TenantResourceCatalogScree
             // Gambar + status overlay (jadi harga/nama tak berdesakan di baris).
             ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
-              child: SizedBox(
-                height: 104,
-                width: double.infinity,
+              child: AspectRatio(
+                aspectRatio: 1, // gambar persegi — proporsi seperti katalog menu
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
