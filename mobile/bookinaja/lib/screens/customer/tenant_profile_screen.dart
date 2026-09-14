@@ -353,7 +353,11 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                       ),
                     ),
                     SliverToBoxAdapter(
-                      child: Padding(
+                      // Cap lebar konten & pusatkan di tablet (hero tetap full-bleed).
+                      child: Center(
+                        child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -479,6 +483,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             ),
                             const SizedBox(height: 120),
                           ],
+                        ),
+                        ),
                         ),
                       ),
                     ),
@@ -628,7 +634,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: row,
+          // Pusatkan aksi di 720 (bar tetap full-width) — selaras konten.
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720 - 32),
+              child: row,
+            ),
+          ),
         ),
       ),
     );
