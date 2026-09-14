@@ -139,7 +139,7 @@ String buildSessionZReportBody({
   String day(DateTime? d) =>
       d == null ? '-' : '${d.toLocal().day} ${_months[d.toLocal().month]} ${d.toLocal().year}';
   final t = s.totals;
-  final expected = s.isOpen ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut);
+  final expected = s.isOpen ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut + s.unrecordedCashSales);
   final b = StringBuffer();
   b.writeln(s.isOpen ? 'Z-REPORT (BERJALAN)' : 'Z-REPORT');
   b.writeln('');
@@ -152,6 +152,9 @@ String buildSessionZReportBody({
   b.writeln('REKONSILIASI LACI');
   b.writeln(row('Modal awal', rupiah(s.openingFloat)));
   b.writeln(row('Penjualan tunai', rupiah(t.sales)));
+  if (s.unrecordedCashSales > 0) {
+    b.writeln(row('Tunai di luar sesi', rupiah(s.unrecordedCashSales)));
+  }
   b.writeln(row('Kas masuk', rupiah(t.cashIn)));
   b.writeln(row('Kas keluar', '- ${rupiah(t.cashOut)}'));
   b.writeln(row('Kas seharusnya', rupiah(expected)));

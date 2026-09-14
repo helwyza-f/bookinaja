@@ -122,7 +122,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
   Widget _body(BuildContext context, CashSession s) {
     final open = s.isOpen;
     final t = s.totals;
-    final expected = open ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut);
+    final expected = open ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut + s.unrecordedCashSales);
     final variance = s.variance ?? 0;
     final emoji = _emoji(s.openedAt);
     final label = _label(s.openedAt);
@@ -176,6 +176,8 @@ class _ZReportScreenState extends State<ZReportScreen> {
           child: Column(children: [
             _row('Modal awal', 'Rp ${rupiah(s.openingFloat)}'),
             _row('Penjualan tunai', 'Rp ${rupiah(t.sales)}'),
+            if (s.unrecordedCashSales > 0)
+              _row('Tunai di luar sesi', 'Rp ${rupiah(s.unrecordedCashSales)}'),
             _row('Kas masuk', 'Rp ${rupiah(t.cashIn)}'),
             _row('Kas keluar', '− Rp ${rupiah(t.cashOut)}'),
             const Divider(height: 18, color: BK.line),

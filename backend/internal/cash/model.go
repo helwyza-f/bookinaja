@@ -131,6 +131,11 @@ type SessionView struct {
 	// mode-aware. Keduanya di-scope ke shift, BEDA dari Laporan Penjualan (periode).
 	Payments []PaymentLine     `json:"payments"`
 	Sales    []SessionSaleLine `json:"sales"`
+	// UnrecordedCashSales = penjualan TUNAI yang terjadi di celah SEBELUM shift
+	// ini dibuka (tak ada sesi terbuka → tak jadi cash_movement). Diatribusikan
+	// ke tutup buku shift ini & sudah termasuk dalam Expected, ditampilkan
+	// terpisah agar selisih laci terjelaskan (bukan surplus misterius).
+	UnrecordedCashSales int64 `json:"unrecorded_cash_sales"`
 }
 
 // SessionSaleLine: satu baris agregasi item terjual pada shift (per nama item +

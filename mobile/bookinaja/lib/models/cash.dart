@@ -114,6 +114,11 @@ class CashSession {
   /// dari setelan wajib-tutup-harian → dipakai untuk awareness (badge + prompt).
   final bool stale;
 
+  /// Penjualan TUNAI di luar sesi (celah sebelum shift dibuka, tanpa kas
+  /// terbuka). Sudah termasuk di [expected]; ditampilkan terpisah agar selisih
+  /// laci terjelaskan.
+  final int unrecordedCashSales;
+
   const CashSession({
     required this.id,
     this.openingFloat = 0,
@@ -128,6 +133,7 @@ class CashSession {
     this.stale = false,
     this.payments = const [],
     this.sales = const [],
+    this.unrecordedCashSales = 0,
   });
 
   bool get isOpen => status == 'open';
@@ -144,6 +150,7 @@ class CashSession {
         totals: j['totals'] is Map ? CashTotals.fromJson(Map<String, dynamic>.from(j['totals'])) : const CashTotals(),
         needsDailyClose: j['needs_daily_close'] == true,
         stale: j['stale'] == true,
+        unrecordedCashSales: _int(j['unrecorded_cash_sales']),
         payments: (j['payments'] is List)
             ? (j['payments'] as List).whereType<Map>().map((e) {
                 final code = '${e['method_code'] ?? ''}';

@@ -80,6 +80,23 @@ func (r *Repository) CurrentSession(ctx context.Context, tenantID uuid.UUID) (*S
 	return &s, nil
 }
 
+// PreviousSessionClose = waktu tutup sesi terakhir tenant SEBELUM [before]
+// (biasanya opened_at sesi berjalan). Dipakai menandai celah tanpa-sesi untuk
+// atribusi penjualan tunai yang terjadi saat kas belum dibuka.
+func (r *Repository) PreviousSessionClose(ctx context.Context, tenantID uuid.UUID, before time.Time) (*time.Time, error) {
+	var t sql.NullTime
+	err := r.db.GetContext(ctx, &t, `
+		SELECT MAX(closed_at) FROM cash_sessions
+		WHERE tenant_id = $1 AND closed_at IS NOT NULL AND closed_at <= $2`, tenantID, before)
+	if err != nil {
+		return nil, err
+	}
+	if !t.Valid {
+		return nil, nil
+	}
+	return &t.Time, nil
+}
+
 func (r *Repository) GetSession(ctx context.Context, tenantID, id uuid.UUID) (*Session, error) {
 	var s Session
 	err := r.db.GetContext(ctx, &s, `

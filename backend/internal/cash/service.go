@@ -120,7 +120,10 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 	if err != nil {
 		return nil, err
 	}
-	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut
+	// Tunai di luar sesi (celah sebelum shift dibuka) masuk laci → bagian dari
+	// "kas seharusnya" agar rekonsiliasi tak menampilkan surplus misterius.
+	unrecorded := s.unrecordedCashSales(ctx, sess)
+	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut + unrecorded
 	// Rincian item terjual selama shift: rentang [opened_at, closed_at/now).
 	end := time.Now()
 	if sess.ClosedAt != nil {
@@ -135,14 +138,36 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 		return nil, err
 	}
 	return &SessionView{
-		Session:         *sess,
-		Totals:          totals,
-		Expected:        expected,
-		NeedsDailyClose: s.computeNeedsDailyClose(ctx, sess),
-		Stale:           s.computeStale(ctx, sess),
-		Payments:        payments,
-		Sales:           sales,
+		Session:             *sess,
+		Totals:              totals,
+		Expected:            expected,
+		NeedsDailyClose:     s.computeNeedsDailyClose(ctx, sess),
+		Stale:               s.computeStale(ctx, sess),
+		Payments:            payments,
+		Sales:               sales,
+		UnrecordedCashSales: unrecorded,
 	}, nil
+}
+
+// unrecordedCashSales: total penerimaan TUNAI pada celah [tutup sesi
+// sebelumnya, buka sesi ini) — penjualan tunai saat tak ada sesi terbuka, yang
+// tak menjadi cash_movement. Diatribusikan ke tutup buku sesi ini.
+func (s *Service) unrecordedCashSales(ctx context.Context, sess *Session) int64 {
+	prev, err := s.repo.PreviousSessionClose(ctx, sess.TenantID, sess.OpenedAt)
+	if err != nil || prev == nil || !prev.Before(sess.OpenedAt) {
+		return 0
+	}
+	lines, err := s.repo.SessionPayments(ctx, sess.TenantID, *prev, sess.OpenedAt)
+	if err != nil {
+		return 0
+	}
+	var total int64
+	for _, p := range lines {
+		if p.MethodCode == "cash" {
+			total += p.Amount
+		}
+	}
+	return total
 }
 
 // computeStale: sesi terbuka yang dibuka pada hari kalender sebelumnya (business-day
@@ -225,7 +250,8 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut
+	// Konsisten dgn buildView: tunai di luar sesi ikut "kas seharusnya".
+	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut + s.unrecordedCashSales(ctx, sess)
 	variance := countedAmount - expected
 	if err := s.repo.CloseSession(ctx, tenantID, sess.ID, closedBy, expected, countedAmount, variance, strings.TrimSpace(note)); err != nil {
 		return nil, err
