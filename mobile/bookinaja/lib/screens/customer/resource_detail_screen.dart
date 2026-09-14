@@ -644,7 +644,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
         top: false,
         child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        // heightFactor: 1 → bar menyusut ke tinggi konten (di bottomNavigationBar,
+        // Center tanpa ini akan melar setinggi layar & menghimpit body).
         child: Center(
+        heightFactor: 1,
         child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720 - 32),
         child: Row(
