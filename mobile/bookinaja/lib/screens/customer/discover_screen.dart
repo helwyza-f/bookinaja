@@ -729,13 +729,19 @@ class _TenantCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Thumbnail persegi.
-            ClipRRect(
-              borderRadius: BorderRadius.circular(BK.r10),
-              child: SizedBox(
-                width: 68,
-                height: 68,
-                child: BkImage(t.thumbImage, cdnWidth: 200, error: _imgFallback()),
+            // Thumbnail persegi — gambar di-`contain` di latar lembut agar
+            // tampil UTUH (logo/banner tak ke-crop), seperti tile logo.
+            Container(
+              width: 68,
+              height: 68,
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: BK.card2,
+                borderRadius: BorderRadius.circular(BK.r10),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(BK.r8),
+                child: BkImage(t.thumbImage, cdnWidth: 200, fit: BoxFit.contain, error: _imgFallback()),
               ),
             ),
             const SizedBox(width: 12),
