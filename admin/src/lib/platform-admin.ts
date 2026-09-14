@@ -277,7 +277,15 @@ const mockTransactions: PlatformTransaction[] = [
 async function safeGet<T>(url: string, fallback: T): Promise<T> {
   try {
     const res = await api.get(url);
-    return (res.data?.data ?? res.data ?? fallback) as T;
+    const body = res.data;
+    // API kadang membungkus payload dalam { data: ... } dan mengirim
+    // { "data": null } saat kosong. Unwrap lalu jatuh ke fallback bila null,
+    // supaya pemanggil yang mengharapkan array/objek tidak menerima envelope.
+    const payload =
+      body && typeof body === "object" && !Array.isArray(body) && "data" in body
+        ? (body as { data: unknown }).data
+        : body;
+    return (payload ?? fallback) as T;
   } catch {
     return fallback;
   }
@@ -417,8 +425,18 @@ export function getPlatformTenantDetail(tenantId: string) {
     const envelope = res as PlatformTenantDetail & TenantDetailEnvelope;
     const tenant = envelope.tenant ?? envelope;
     const summary = envelope.summary;
+    // Endpoint detail mengirim tenant_id/tenant_name/tenant_slug; petakan ke
+    // id/name/slug agar seragam dengan tipe PlatformTenant.
+    const alias = tenant as unknown as {
+      tenant_id?: string;
+      tenant_name?: string;
+      tenant_slug?: string;
+    };
     return {
       ...tenant,
+      id: tenant.id ?? alias.tenant_id ?? tenantId,
+      name: tenant.name ?? alias.tenant_name ?? "",
+      slug: tenant.slug ?? alias.tenant_slug ?? "",
       summary,
       subscription_revenue:
         summary?.subscription_summary?.revenue ?? tenant.subscription_revenue,

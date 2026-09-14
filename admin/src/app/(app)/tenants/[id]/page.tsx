@@ -160,7 +160,7 @@ export default function TenantDetailPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(customers ?? []).map((c) => (
+                  {(Array.isArray(customers) ? customers : []).map((c) => (
                     <TableRow key={c.id}>
                       <TableCell className="font-medium">{c.name}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
@@ -177,7 +177,7 @@ export default function TenantDetailPage({
                       </TableCell>
                     </TableRow>
                   ))}
-                  {(customers ?? []).length === 0 && (
+                  {(Array.isArray(customers) ? customers : []).length === 0 && (
                     <EmptyRow cols={5} />
                   )}
                 </TableBody>
