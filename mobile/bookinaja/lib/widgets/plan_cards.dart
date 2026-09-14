@@ -7,11 +7,12 @@ import '../theme.dart';
 class IntervalToggle extends StatelessWidget {
   final BillingInterval value;
   final ValueChanged<BillingInterval> onChanged;
-  const IntervalToggle({super.key, required this.value, required this.onChanged});
+  final List<PlanDef>? plans;
+  const IntervalToggle({super.key, required this.value, required this.onChanged, this.plans});
 
   @override
   Widget build(BuildContext context) {
-    final saving = annualSavingsPercent();
+    final saving = annualSavingsPercent(plans ?? kSellablePlans);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r10)),
@@ -57,19 +58,21 @@ class PlanCards extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final String? busyPlan;
   final String selectCtaPrefix; // "Pilih" | "Upgrade"
+  final List<PlanDef>? plans; // null → katalog default (kSellablePlans)
   const PlanCards({
     super.key,
     required this.interval,
     required this.onSelect,
     this.busyPlan,
     this.selectCtaPrefix = 'Pilih',
+    this.plans,
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (final p in kSellablePlans) ...[
+        for (final p in (plans ?? kSellablePlans)) ...[
           _card(p),
           const SizedBox(height: 10),
         ],

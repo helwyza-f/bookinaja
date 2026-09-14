@@ -126,10 +126,29 @@ const kSellablePlans = <PlanDef>[
 ];
 
 /// Persen hemat paket tahunan dibanding 12× bulanan (untuk badge toggle).
-int annualSavingsPercent() {
-  const p = kSellablePlans;
-  if (p.isEmpty) return 0;
-  final regular = p.first.monthly * 12;
+int annualSavingsPercent([List<PlanDef> plans = kSellablePlans]) {
+  if (plans.isEmpty) return 0;
+  final regular = plans.first.monthly * 12;
   if (regular == 0) return 0;
-  return (((regular - p.first.annual) / regular) * 100).round();
+  return (((regular - plans.first.annual) / regular) * 100).round();
+}
+
+/// Terapkan harga dari backend (GET /billing/plans, override-aware) ke katalog
+/// lokal: nama & highlights tetap lokal, harga dari server agar harga TAMPIL =
+/// harga DITAGIH. Plan yang tak ada di [pricing] pakai harga default.
+List<PlanDef> sellablePlansWith(Map<String, ({int monthly, int annual})> pricing) {
+  return [
+    for (final p in kSellablePlans)
+      if (pricing[p.key] case final pr?)
+        PlanDef(
+          key: p.key,
+          name: p.name,
+          monthly: pr.monthly,
+          annual: pr.annual,
+          highlights: p.highlights,
+          recommended: p.recommended,
+        )
+      else
+        p,
+  ];
 }

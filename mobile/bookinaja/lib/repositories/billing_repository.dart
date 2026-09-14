@@ -15,6 +15,24 @@ class BillingRepository {
         : const SubscriptionInfo(plan: '', status: '');
   }
 
+  /// Katalog harga jual (override-aware) dari backend: {plan: (monthly, annual)}.
+  /// Dipakai agar harga TAMPIL = harga DITAGIH, bukan hardcode. Kosong → caller
+  /// fallback ke [kSellablePlans].
+  Future<Map<String, ({int monthly, int annual})>> getPlanPricing() async {
+    final res = await _api.get('/billing/plans');
+    final out = <String, ({int monthly, int annual})>{};
+    if (res is Map && res['plans'] is Map) {
+      (res['plans'] as Map).forEach((key, value) {
+        if (value is Map) {
+          final m = (value['monthly'] as num?)?.toInt() ?? 0;
+          final a = (value['annual'] as num?)?.toInt() ?? 0;
+          if (m > 0 || a > 0) out['$key'] = (monthly: m, annual: a);
+        }
+      });
+    }
+    return out;
+  }
+
   /// Buat tagihan langganan. [plan] = starter|pro. Mengembalikan
   /// [CheckoutResult] dengan redirect_url halaman pembayaran hosted.
   Future<CheckoutResult> checkout({

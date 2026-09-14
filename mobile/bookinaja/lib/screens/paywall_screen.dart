@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/subscription.dart';
+import '../repositories/billing_repository.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../widgets/plan_cards.dart';
@@ -33,7 +34,25 @@ class PaywallScreen extends StatefulWidget {
 
 class _PaywallScreenState extends State<PaywallScreen> {
   BillingInterval _interval = BillingInterval.monthly;
+  List<PlanDef> _plans = kSellablePlans; // harga server (override-aware) bila ada
   String? _busyPlan;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPricing();
+  }
+
+  Future<void> _loadPricing() async {
+    try {
+      final pricing = await context.read<BillingRepository>().getPlanPricing();
+      if (mounted && pricing.isNotEmpty) {
+        setState(() => _plans = sellablePlansWith(pricing));
+      }
+    } catch (_) {
+      // Gagal → tetap pakai harga default (kSellablePlans).
+    }
+  }
 
   Future<void> _select(String planKey) async {
     setState(() => _busyPlan = planKey);
@@ -133,10 +152,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     if (!auth.isOwner)
                       _StaffPaywallNote(accent: accent)
                     else ...[
-                      IntervalToggle(value: _interval, onChanged: (v) => setState(() => _interval = v)),
+                      IntervalToggle(value: _interval, plans: _plans, onChanged: (v) => setState(() => _interval = v)),
                       const SizedBox(height: 14),
                       PlanCards(
                         interval: _interval,
+                        plans: _plans,
                         onSelect: _select,
                         busyPlan: _busyPlan,
                         selectCtaPrefix: locked ? 'Upgrade' : 'Pilih',

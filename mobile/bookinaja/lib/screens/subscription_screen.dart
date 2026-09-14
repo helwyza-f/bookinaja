@@ -22,6 +22,7 @@ class SubscriptionScreen extends StatefulWidget {
 class _SubscriptionScreenState extends State<SubscriptionScreen> {
   BillingInterval _interval = BillingInterval.monthly;
   SubscriptionInfo? _sub;
+  List<PlanDef> _plans = kSellablePlans; // harga server (override-aware) bila ada
   bool _loading = true;
   String? _busyPlan;
 
@@ -33,14 +34,22 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    final repo = context.read<BillingRepository>();
     try {
-      final sub = await context.read<BillingRepository>().getSubscription();
+      final sub = await repo.getSubscription();
       if (mounted) setState(() => _sub = sub);
     } catch (_) {
       // Biarkan _sub null → fallback ke status dari AuthController.
-    } finally {
-      if (mounted) setState(() => _loading = false);
     }
+    try {
+      final pricing = await repo.getPlanPricing();
+      if (mounted && pricing.isNotEmpty) {
+        setState(() => _plans = sellablePlansWith(pricing));
+      }
+    } catch (_) {
+      // Gagal → tetap pakai harga default (_plans = kSellablePlans).
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _select(String planKey) async {
@@ -78,9 +87,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               Text('Pilih paket',
                   style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
               const SizedBox(height: 10),
-              IntervalToggle(value: _interval, onChanged: (v) => setState(() => _interval = v)),
+              IntervalToggle(value: _interval, plans: _plans, onChanged: (v) => setState(() => _interval = v)),
               const SizedBox(height: 12),
-              PlanCards(interval: _interval, onSelect: _select, busyPlan: _busyPlan),
+              PlanCards(interval: _interval, plans: _plans, onSelect: _select, busyPlan: _busyPlan),
               ScaleConsultRow(onTap: () => openScaleConsult(context)),
             ],
           ],
