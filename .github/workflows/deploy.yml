@@ -54,6 +54,15 @@ jobs:
           npm ci --prefer-offline --no-audit --no-fund
           npm run build
 
+      # --- 3b. BUILD ADMIN (NEXT.JS) — container terpisah dari webapp ---
+      - name: Build Admin Standalone
+        env:
+          NEXT_PUBLIC_API_URL: https://bookinaja.com/api/v1
+        run: |
+          cd admin
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run build
+
       # --- 4. PRE-CLEAN VPS ---
       - name: Reset Environment on VPS
         uses: appleboy/ssh-action@v1.0.3
@@ -62,7 +71,8 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
-            mkdir -p ~/bookinaja/backend ~/bookinaja/frontend
+            mkdir -p ~/bookinaja/backend ~/bookinaja/frontend ~/bookinaja/admin
+            rm -rf ~/bookinaja/admin/.next
             rm -f ~/bookinaja/backend/main
             rm -rf ~/bookinaja/backend/migrations
             rm -rf ~/bookinaja/backend/internal
@@ -80,7 +90,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "backend/main,backend/migrations,backend/internal,backend/Dockerfile,backend/.env,frontend/.next/standalone,frontend/.next/static,frontend/public,frontend/Dockerfile,frontend/.env,docker-compose.yml,scripts/deploy-swap.sh"
+          source: "backend/main,backend/migrations,backend/internal,backend/Dockerfile,backend/.env,frontend/.next/standalone,frontend/.next/static,frontend/public,frontend/Dockerfile,frontend/.env,admin/.next/standalone,admin/.next/static,admin/public,admin/Dockerfile,docker-compose.yml,scripts/deploy-swap.sh"
           target: "~/bookinaja"
           strip_components: 0
           overwrite: true
@@ -101,3 +111,5 @@ jobs:
             chmod +x scripts/deploy-swap.sh
             # Zero-downtime blue-green swap (gating /health/ready + auto-rollback)
             ./scripts/deploy-swap.sh
+            # Admin console (container terpisah, di luar blue-green) — rebuild & restart
+            sudo docker compose up -d --build admin

@@ -141,6 +141,34 @@ services:
       options:
         max-size: "10m"
 
+  # ---------------------------------------------------------------------------
+  # 5. ADMIN (Next.js) — Platform admin console, container TERPISAH dari webapp.
+  # Selalu hidup (tanpa profile blue/green) di port TETAP 3003 → nginx meneruskan
+  # admin.bookinaja.com ke sini. Tidak ikut alur deploy-swap frontend/backend.
+  # ---------------------------------------------------------------------------
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    image: bookinaja-admin:latest
+    container_name: bookinaja_admin
+    restart: always
+    ports:
+      - "3003:3000"
+    # Next standalone bind ke $HOSTNAME → paksa 0.0.0.0 agar healthcheck jalan.
+    environment:
+      HOSTNAME: "0.0.0.0"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+
 # Nama volume harus dibedakan dengan proyek sebelah agar data tidak tertimpa
 volumes:
   bookinaja_postgres_data:
