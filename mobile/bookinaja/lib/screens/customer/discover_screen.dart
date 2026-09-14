@@ -779,39 +779,35 @@ class _TenantCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (t.startingPrice > 0 || t.promoLabel.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                  // Harga & promo masing-masing di baris sendiri agar tak padat /
+                  // terpotong (dulu berbagi baris → "Baru di Book…").
+                  if (t.startingPrice > 0) ...[
+                    const SizedBox(height: 8),
+                    Text.rich(TextSpan(children: [
+                      const TextSpan(text: 'mulai ', style: BKText.captionN),
+                      TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
+                          style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                    ])),
+                  ],
+                  if (t.promoLabel.isNotEmpty) ...[
+                    const SizedBox(height: 8),
                     Row(children: [
-                      if (t.startingPrice > 0)
-                        Text.rich(TextSpan(children: [
-                          const TextSpan(text: 'mulai ', style: BKText.captionN),
-                          TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
-                              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-                        ])),
-                      const SizedBox(width: 8),
-                      // Promo fleksibel + ellipsis → tak meluber di kartu sempit.
-                      if (t.promoLabel.isNotEmpty)
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(BK.rPill)),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                const Icon(Icons.local_offer_rounded, size: 10, color: BK.crit),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(t.promoLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: BKText.micro.copyWith(color: BK.crit)),
-                                ),
-                              ]),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.local_offer_rounded, size: 11, color: BK.crit),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(t.promoLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: BKText.micro.copyWith(color: BK.crit)),
                             ),
-                          ),
-                        )
-                      else
-                        const Spacer(),
+                          ]),
+                        ),
+                      ),
                     ]),
                   ],
                 ],
