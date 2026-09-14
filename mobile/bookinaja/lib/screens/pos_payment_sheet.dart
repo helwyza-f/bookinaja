@@ -90,6 +90,19 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final ctrl = context.read<PosController>();
     final cash = context.read<CashController>();
     final m = _method!;
+
+    // Konfirmasi lembut (bukan blokir): settle TUNAI tapi sesi kas belum dibuka
+    // → penjualan tak masuk rekonsiliasi laci & tutup buku. Tawarkan buka kas
+    // dulu; kasir tetap boleh lanjut tanpa kas.
+    if (m.isCash && cash.sessionEnabled && cash.session == null) {
+      final action = await _promptNoCashSession();
+      if (!mounted || action == 'cancel') return;
+      if (action == 'open') {
+        final opened = await _openCashSessionFlow(cash);
+        if (!mounted || !opened) return;
+      }
+    }
+
     final orderId = widget.orderId;
     setState(() => _busy = true);
     bool ok = false;
@@ -134,6 +147,56 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         cashReceived: m.isCash && _cashReceived > 0 ? _cashReceived : null,
         methodLabel: m.label,
       ));
+    }
+  }
+
+  /// Konfirmasi saat settle tunai tanpa sesi kas terbuka. 'open' | 'skip' | 'cancel'.
+  Future<String> _promptNoCashSession() async {
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kas belum dibuka'),
+        content: const Text(
+          'Penjualan tunai ini tak akan masuk hitungan tutup buku & rekonsiliasi '
+          'laci selama kas belum dibuka. Buka kas dulu?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'skip'), child: const Text('Lanjut tanpa kas')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'open'), child: const Text('Buka kas')),
+        ],
+      ),
+    );
+    return res ?? 'cancel';
+  }
+
+  /// Minta modal awal lalu buka sesi kas. Return true bila sesi terbuka.
+  Future<bool> _openCashSessionFlow(CashController cash) async {
+    final floatCtrl = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buka kas'),
+        content: TextField(
+          controller: floatCtrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Modal awal (float)', hintText: '0', prefixText: 'Rp '),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, floatCtrl.text), child: const Text('Buka')),
+        ],
+      ),
+    );
+    if (raw == null) return false; // batal buka
+    try {
+      await cash.openSession(openingFloat: parseThousands(raw));
+      return cash.session != null;
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal buka kas', subtitle: '$e');
+      return false;
     }
   }
 
