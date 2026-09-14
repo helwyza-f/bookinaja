@@ -82,6 +82,17 @@ func (h *Handler) GetSubscription(c *gin.Context) {
 	c.JSON(http.StatusOK, info)
 }
 
+// GET /api/v1/billing/plans (auth required) — katalog harga jual (override-aware)
+// agar app owner menampilkan harga yang benar-benar akan ditagih.
+func (h *Handler) ListPlans(c *gin.Context) {
+	plans, err := h.svc.PlanCatalog(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"plans": plans})
+}
+
 // GET /api/v1/billing/orders?limit=20 (auth required)
 func (h *Handler) ListOrders(c *gin.Context) {
 	tenantIDVal, ok := c.Get("tenantID")

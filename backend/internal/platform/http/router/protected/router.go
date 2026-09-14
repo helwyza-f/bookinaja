@@ -272,6 +272,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				billingGroup := ownerArea.Group("/billing")
 				{
 					billingGroup.GET("/subscription", cfg.BillingHandler.GetSubscription)
+					billingGroup.GET("/plans", cfg.BillingHandler.ListPlans)
 					billingGroup.GET("/orders", cfg.BillingHandler.ListOrders)
 					billingGroup.POST("/checkout", cfg.BillingHandler.Checkout)
 					billingGroup.POST("/bookings/checkout", cfg.BillingHandler.BookingCheckout)

@@ -1055,3 +1055,22 @@ func priceFor(plan string, interval string) (int64, string, error) {
 		return 0, "", errors.New("plan must be starter or pro")
 	}
 }
+
+// PlanCatalog mengembalikan harga jual (override-aware) tiap plan × interval,
+// untuk ditampilkan app owner agar harga TAMPIL = harga DITAGIH (bukan hardcode
+// mobile). Memakai priceFor(method) yang memprioritaskan override plan_pricing.
+func (s *Service) PlanCatalog(ctx context.Context) (map[string]map[string]int64, error) {
+	out := make(map[string]map[string]int64, 2)
+	for _, plan := range []string{"starter", "pro"} {
+		monthly, _, err := s.priceFor(ctx, plan, "monthly")
+		if err != nil {
+			return nil, err
+		}
+		annual, _, err := s.priceFor(ctx, plan, "annual")
+		if err != nil {
+			return nil, err
+		}
+		out[plan] = map[string]int64{"monthly": monthly, "annual": annual}
+	}
+	return out, nil
+}
