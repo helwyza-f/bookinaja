@@ -433,7 +433,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
-                                          height: 250,
+                                          height: 256,
                                           child: ListView.separated(
                                             scrollDirection: Axis.horizontal,
                                             itemCount: featured.length,
@@ -1058,7 +1058,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   top: Radius.circular(BK.radius),
                 ),
                 child: AspectRatio(
-                  aspectRatio: 16 / 10,
+                  aspectRatio: 16 / 9,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
