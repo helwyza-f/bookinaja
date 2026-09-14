@@ -295,7 +295,7 @@ class _SummaryStrip extends StatelessWidget {
         Expanded(
           child: _stat(
             icon: Icons.receipt_long_rounded,
-            color: BK.pend,
+            color: BK.accent,
             label: 'Bon terbuka',
             value: '$count',
           ),
@@ -371,7 +371,6 @@ class _OpenOrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final itemCount = order.items.fold<int>(0, (a, l) => a + l.quantity);
     final settled = order.isPrepaidSettled;
-    final badgeColor = settled ? BK.live : BK.pend;
     final ch = _channel;
 
     // Baris meta: kanal/meja · pelanggan · item · waktu.
@@ -399,10 +398,12 @@ class _OpenOrderCard extends StatelessWidget {
               height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: .12),
+                // Avatar netral biru brand — status disampaikan lewat pill, bukan
+                // warna ikon (hindari "lampu lalu-lintas" hijau/oranye per kartu).
+                color: BK.accent.withValues(alpha: .10),
                 borderRadius: BorderRadius.circular(BK.r14),
               ),
-              child: Icon(ch.icon, color: badgeColor, size: 22),
+              child: Icon(ch.icon, color: BK.accent, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(

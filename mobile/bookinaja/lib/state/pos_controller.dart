@@ -358,6 +358,8 @@ class PosController extends ChangeNotifier {
       final id = await _ensureOrder();
       final order = await _repo.getOrder(id);
       await _repo.settleCash(id, method: method);
+      // Order baru lunas → refresh daftar Pesanan (Terbuka/Riwayat) live.
+      RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: id, refs: {'order_id': id}));
       _finalize(PosResult(
         orderNumber: order.orderNumber,
         total: order.grandTotal,
@@ -382,6 +384,7 @@ class PosController extends ChangeNotifier {
       }
       await _repo.submitManual(id, method: method, proofUrl: url, note: note);
       // Dicatat staff kasir → backend auto-verify, langsung dianggap lunas.
+      RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: id, refs: {'order_id': id}));
       _finalize(PosResult(
         orderNumber: order.orderNumber,
         total: order.grandTotal,
