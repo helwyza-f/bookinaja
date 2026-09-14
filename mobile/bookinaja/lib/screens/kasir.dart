@@ -242,9 +242,11 @@ class _KasirScreenState extends State<KasirScreen> {
     if (context.isTablet) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        // Search jarang dipakai di kasir → dibuat ringkas (lebar tetap), chip
+        // kategori dapat sisa ruang.
         child: Row(children: [
-          Expanded(
-            flex: 5,
+          SizedBox(
+            width: 240,
             child: _SearchBar(
               value: ctrl.query,
               onChanged: ctrl.setQuery,
@@ -252,7 +254,7 @@ class _KasirScreenState extends State<KasirScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          Expanded(flex: 6, child: _chips(ctrl)),
+          Expanded(child: _chips(ctrl)),
         ]),
       );
     }
@@ -627,11 +629,19 @@ class _MenuThumbPlaceholder extends StatelessWidget {
     }
     final initials = _placeholderInitials(label);
     return Container(
-      decoration: const BoxDecoration(gradient: LinearGradient(colors: [BK.goldSoft, Color(0xFFF0C268)])), // design-ok: aksen varian one-off
+      // Placeholder biru-muda brand (bukan biru pekat) agar tombol + & harga
+      // tetap menonjol — tenang, on-brand, sementara sampai ada foto asli.
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BK.accentSoft, BK.accent.withValues(alpha: 0.22)],
+        ),
+      ),
       child: Center(
         child: Text(
           initials,
-          style: BKText.h1.copyWith(fontWeight: FontWeight.w900, color: Colors.white70, letterSpacing: 1),
+          style: BKText.h1.copyWith(fontWeight: FontWeight.w900, color: BK.accent, letterSpacing: 1),
         ),
       ),
     );
