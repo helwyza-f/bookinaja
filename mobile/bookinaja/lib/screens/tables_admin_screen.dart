@@ -68,30 +68,42 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     }
   }
 
+  /// Rapikan input label: buang spasi & prefix "Meja " di depan. UI (poster,
+  /// kasir, customer) sudah menambahkan "Meja " otomatis, jadi label cukup
+  /// nomor/kode — mencegah tampil ganda "Meja Meja 1".
+  String _normalizeTableLabel(String raw) =>
+      raw.trim().replaceFirst(RegExp(r'^meja\s+', caseSensitive: false), '').trim();
+
   Future<void> _addDialog() async {
     final ctrl = TextEditingController();
-    final label = await showDialog<String>(
+    final raw = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Tambah meja'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nama/nomor meja', hintText: 'mis. Meja 1'),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          decoration: const InputDecoration(
+            labelText: 'Nomor / kode meja',
+            hintText: 'mis. 1, A2, VIP',
+            helperText: 'Ditampilkan sebagai "Meja 1" ke pelanggan.',
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Tambah')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Tambah')),
         ],
       ),
     );
-    if (label == null || label.isEmpty) return;
+    if (raw == null) return;
+    final label = _normalizeTableLabel(raw);
+    if (label.isEmpty) return;
     try {
       final t = await _repo.create(label);
       if (!mounted) return;
       setState(() => _tables = [..._tables, t]);
-      BkToast.success(context, 'Meja "$label" ditambahkan');
+      BkToast.success(context, 'Meja $label ditambahkan');
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal menambah meja', subtitle: '$e');
     }
@@ -223,7 +235,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('QR ${t.label}'),
+        title: Text('QR Meja ${t.label}'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -331,6 +343,19 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   // Kontrol tayang tidak diduplikasi di sini agar tak membingungkan.
   Widget _statusStrip() {
     final on = _fnbPublished;
+    final hasTables = _tables.isNotEmpty;
+    // Belum aktif = peringatan (amber), bukan info kalem — QR yang dicetak tak
+    // berfungsi sampai "Terima pesanan customer" dinyalakan.
+    final tint = on ? BK.liveSoft : BK.pendSoft;
+    final edge = on ? BK.live : BK.pend;
+    final title = on
+        ? 'Menerima pesanan customer'
+        : (hasTables ? 'QR meja belum berfungsi' : 'Belum menerima pesanan customer');
+    final sub = on
+        ? 'Customer bisa scan QR meja atau pesan dari app.'
+        : (hasTables
+            ? 'QR sudah dibuat, tapi customer yang scan akan lihat "belum menerima pesanan". Nyalakan "Terima pesanan customer" agar QR aktif.'
+            : 'QR meja baru aktif setelah kamu nyalakan "Terima pesanan customer".');
     return InkWell(
       onTap: _openPublishControl,
       borderRadius: BorderRadius.circular(BK.r14),
@@ -338,26 +363,21 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: on ? BK.liveSoft : BK.card,
+          color: tint,
           borderRadius: BorderRadius.circular(BK.r14),
-          border: Border.all(color: on ? BK.live.withValues(alpha: 0.4) : BK.line),
+          border: Border.all(color: edge.withValues(alpha: 0.45)),
         ),
         child: Row(children: [
-          Icon(on ? Icons.check_circle_rounded : Icons.info_outline, size: 18, color: on ? BK.live : BK.ink3),
+          Icon(on ? Icons.check_circle_rounded : Icons.warning_amber_rounded, size: 20, color: edge),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(on ? 'Menerima pesanan customer' : 'Belum menerima pesanan customer',
-                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+              Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 1),
-              Text(
-                on
-                    ? 'Customer bisa scan QR meja atau pesan dari app.'
-                    : 'QR meja aktif setelah kamu nyalakan di "Terima pesanan customer".',
-                style: BKText.hintN.copyWith(height: 1.35),
-              ),
+              Text(sub, style: BKText.hintN.copyWith(height: 1.35)),
             ]),
           ),
+          const SizedBox(width: 8),
           Text(on ? 'Atur' : 'Aktifkan',
               style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
           const Icon(Icons.chevron_right, size: 18, color: BK.accent),
@@ -452,7 +472,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.label, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                Text('Meja ${t.label}', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(
                   t.isActive ? 'Aktif' : 'Nonaktif',
