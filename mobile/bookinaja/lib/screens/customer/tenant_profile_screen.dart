@@ -355,6 +355,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Tenant "kasir langsung" (tak pesan online / booking):
+                            // banner preventif agar user tak mencari tombol booking
+                            // yang memang sengaja tak ada.
+                            if (_infoOnly(p)) ...[
+                              const SizedBox(height: 16),
+                              _kasirLangsungBanner(),
+                            ],
                             // Bagian F&B (Makan/Hybrid): ajakan/notice + preview
                             // menu inline. offersDinein=true → bisa pesan; etalase
                             // (fnb OFF) → katalog read-only + notice jujur.
@@ -486,16 +493,75 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     );
   }
 
+  /// Tenant "kasir langsung": tak menerima pesanan online & tak bisa dibooking —
+  /// app hanya discovery + info, transaksi di kasir fisik.
+  bool _infoOnly(TenantProfile p) {
+    final offersMakan = p.offersDinein;
+    final offersBooking = p.appMode != 'pos_only' && (p.offersBooking || p.resources.isNotEmpty);
+    return !offersMakan && !offersBooking;
+  }
+
+  /// Banner preventif untuk tenant kasir-langsung — set ekspektasi bahwa tombol
+  /// booking memang sengaja tak ada.
+  Widget _kasirLangsungBanner() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: BK.accent.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(BK.radius),
+        border: Border.all(color: BK.accent.withValues(alpha: 0.25)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.storefront_rounded, size: 18, color: BK.accent),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Tidak perlu booking — pesan & bayar langsung di kasir saat datang.',
+            style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w600, height: 1.4),
+          ),
+        ),
+      ]),
+    );
+  }
+
   /// Bottom bar aksi — mode-aware, dengan SATU aksi utama yang jelas (bukan
   /// sekadar scroll). Booking → "Pilih unit untuk booking" (loncat ke katalog,
   /// tempat user memilih unit lalu memesan). Makan → "Lihat menu & pesan" (buka
   /// self-order). Hybrid → keduanya: Menu (sekunder) + Booking (utama).
+  /// Kasir-langsung → "Buka lokasi".
   Widget _actionBar(TenantProfile p) {
     final offersMakan = p.offersDinein;
     // Sadar-mode: pos_only tak menawarkan booking walau resource lama tersimpan.
     final offersBooking = p.appMode != 'pos_only' && (p.offersBooking || p.resources.isNotEmpty);
-    // Tenant tanpa dua-duanya (langka) → sembunyikan bar, cukup konten + Lokasi.
-    if (!offersMakan && !offersBooking) return const SizedBox.shrink();
+    // Tenant "kasir langsung" (tak pesan online, tak booking) → CTA arah ke
+    // lokasi: transaksi terjadi di kasir fisik, app berperan discovery + info.
+    if (!offersMakan && !offersBooking) {
+      final mapsUri = _mapsExternalUri(p);
+      if (mapsUri == null) return const SizedBox.shrink();
+      return SafeArea(
+        top: false,
+        child: Container(
+          decoration: BoxDecoration(
+            color: BK.bg.withValues(alpha: 0.96),
+            border: const Border(top: BorderSide(color: BK.line)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.accent,
+                side: const BorderSide(color: BK.accent),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: () => _launchExternalUrl(mapsUri),
+              icon: const Icon(Icons.place_rounded, size: 18),
+              label: const Text('Buka lokasi', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ),
+      );
+    }
 
     void openMenu() => Navigator.of(context).push(
           MaterialPageRoute(
