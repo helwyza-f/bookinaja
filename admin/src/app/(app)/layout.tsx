@@ -1,0 +1,112 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { getCookie, deleteCookie } from "cookies-next";
+import { LogOut, Loader2 } from "lucide-react";
+import api, { PLATFORM_TOKEN_COOKIE } from "@/lib/api";
+import { AppSidebar } from "@/components/app-sidebar";
+import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+
+const TITLES: Record<string, string> = {
+  "/": "Overview",
+  "/tenants": "Tenant",
+  "/customers": "Pelanggan",
+  "/revenue": "Pendapatan",
+  "/transactions": "Transaksi",
+  "/referral-withdrawals": "Penarikan Referral",
+  "/discovery": "Discovery",
+  "/emails": "Email",
+  "/plans": "Matriks Paket",
+};
+
+function titleFor(pathname: string): string {
+  if (TITLES[pathname]) return TITLES[pathname];
+  const base = "/" + pathname.split("/")[1];
+  return TITLES[base] || "Admin";
+}
+
+export default function AppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [ready, setReady] = useState(false);
+  const [email, setEmail] = useState<string>("");
+
+  useEffect(() => {
+    const token = getCookie(PLATFORM_TOKEN_COOKIE);
+    const toLogin = () => {
+      const next = encodeURIComponent(pathname);
+      router.replace(`/login?next=${next}`);
+    };
+    if (!token) {
+      toLogin();
+      return;
+    }
+    api
+      .get("/platform/me")
+      .then((res) => {
+        if (res.data?.role !== "platform_admin") {
+          deleteCookie(PLATFORM_TOKEN_COOKIE);
+          toLogin();
+          return;
+        }
+        setEmail(res.data?.email || "");
+        setReady(true);
+      })
+      .catch(() => {
+        deleteCookie(PLATFORM_TOKEN_COOKIE);
+        toLogin();
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function logout() {
+    deleteCookie(PLATFORM_TOKEN_COOKIE);
+    router.replace("/login");
+  }
+
+  if (!ready) {
+    return (
+      <div className="flex min-h-screen items-center justify-center gap-2 text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span className="text-sm">Memuat…</span>
+      </div>
+    );
+  }
+
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4" />
+          <h1 className="text-base font-semibold">{titleFor(pathname)}</h1>
+          <div className="ml-auto flex items-center gap-2">
+            {email && (
+              <span className="hidden text-sm text-muted-foreground sm:inline">
+                {email}
+              </span>
+            )}
+            <ThemeToggle />
+            <Button variant="ghost" size="icon" onClick={logout} aria-label="Keluar">
+              <LogOut className="h-[1.2rem] w-[1.2rem]" />
+            </Button>
+          </div>
+        </header>
+        <main className="flex flex-1 flex-col gap-4 p-4 md:p-6">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}

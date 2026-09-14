@@ -1,0 +1,39 @@
+import axios from "axios";
+import { getCookie, deleteCookie } from "cookies-next";
+
+// Nama cookie sengaja dibedakan dari webapp (auth_token) agar tidak bentrok
+// saat berbagi domain induk .bookinaja.com.
+export const PLATFORM_TOKEN_COOKIE = "platform_token";
+
+const baseURL =
+  process.env.NEXT_PUBLIC_API_URL || "https://bookinaja.com/api/v1";
+
+const api = axios.create({
+  baseURL,
+  headers: { "Content-Type": "application/json" },
+});
+
+api.interceptors.request.use((config) => {
+  const token = getCookie(PLATFORM_TOKEN_COOKIE);
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err?.response?.status === 401 && typeof window !== "undefined") {
+      deleteCookie(PLATFORM_TOKEN_COOKIE);
+      const path = window.location.pathname;
+      if (path !== "/login") {
+        const next = encodeURIComponent(path + window.location.search);
+        window.location.replace(`/login?next=${next}`);
+      }
+    }
+    return Promise.reject(err);
+  },
+);
+
+export default api;
