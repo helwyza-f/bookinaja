@@ -35,12 +35,23 @@ class LanggananHero extends StatelessWidget {
       SubTone.locked => Icons.lock_outline,
       _ => Icons.access_time,
     };
+    // Trial/normal → gradient hero brand (senada hero omzet dashboard). Fase
+    // grace (soft/friction/locked) tetap warna peringatan flat.
+    final bool brandHero = v.tone != SubTone.soft &&
+        v.tone != SubTone.friction &&
+        v.tone != SubTone.locked;
 
     return GestureDetector(
       onTap: open,
       child: Container(
         padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.r16)),
+        decoration: BoxDecoration(
+          gradient: brandHero
+              ? const LinearGradient(colors: BK.heroGradient, begin: Alignment.topLeft, end: Alignment.bottomRight)
+              : null,
+          color: brandHero ? null : bg,
+          borderRadius: BorderRadius.circular(BK.r16),
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
@@ -71,7 +82,7 @@ class LanggananHero extends StatelessWidget {
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.white,
-                foregroundColor: bg,
+                foregroundColor: brandHero ? BK.heroTop : bg,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
               ),
