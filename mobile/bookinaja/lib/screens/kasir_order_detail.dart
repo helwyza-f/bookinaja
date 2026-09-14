@@ -139,11 +139,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                     )
                   : _content(order)),
       bottomNavigationBar:
-          (order != null && _isOpen) ? _tabletCenter(context, _actionsBar(order)) : null,
+          (order != null && _isOpen) ? _tabletBottomCenter(context, _actionsBar(order)) : null,
     );
   }
 
-  // Pusatkan & batasi lebar konten di tablet (720) — konsisten dgn detail booking.
+  // Pusatkan & batasi lebar KONTEN body di tablet (720) — konsisten dgn detail
+  // booking. crossStretch membatasi tinggi ListView agar bisa di-scroll.
   Widget _tabletCenter(BuildContext context, Widget child) {
     if (!context.isTablet) return child;
     return Row(
@@ -153,6 +154,17 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         SizedBox(width: 720, child: child),
         const Spacer(),
       ],
+    );
+  }
+
+  // Pusatkan bottom bar di tablet tanpa Expanded/stretch — di slot
+  // bottomNavigationBar, Row+Spacer bikin tinggi bar melar & menghimpit body.
+  // Center(heightFactor: 1) menyusut ke tinggi bar, hanya batasi lebar 720.
+  Widget _tabletBottomCenter(BuildContext context, Widget child) {
+    if (!context.isTablet) return child;
+    return Center(
+      heightFactor: 1,
+      child: SizedBox(width: 720, child: child),
     );
   }
 
