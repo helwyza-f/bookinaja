@@ -192,6 +192,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         return 'Mode aplikasi "booking-saja" tak menjual F&B. Ubah ke kasir atau hibrida dulu.';
       case 'menu':
         return 'Tandai minimal 1 menu berstatus "Ready" di Menu F&B.';
+      case 'payment':
+        return 'Aktifkan minimal 1 metode pembayaran di Pengaturan Pembayaran.';
       default:
         return code;
     }

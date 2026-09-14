@@ -1946,6 +1946,18 @@ func (r *Repository) HasActiveTables(ctx context.Context, tenantID uuid.UUID) (b
 	return ok, err
 }
 
+// HasActivePaymentMethod: tenant punya minimal satu metode bayar aktif — syarat
+// menerima pesanan customer (biar order self-order bisa diselesaikan).
+func (r *Repository) HasActivePaymentMethod(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (
+			SELECT 1 FROM tenant_payment_methods
+			WHERE tenant_id = $1 AND is_active = true
+		)`, tenantID)
+	return ok, err
+}
+
 // SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in),
 // terpisah dari is_published (booking). Bust cache feed publik.
 func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {

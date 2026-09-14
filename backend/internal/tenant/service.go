@@ -3242,6 +3242,15 @@ func (s *Service) DineInPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	if !hasMenu {
 		blocking = append(blocking, "menu")
 	}
+	// Wajib ada metode bayar aktif — tanpa itu order self-order tak bisa
+	// diselesaikan pembayarannya.
+	hasPayment, err := s.repo.HasActivePaymentMethod(ctx, tenantID)
+	if err != nil {
+		return false, nil, nil, err
+	}
+	if !hasPayment {
+		blocking = append(blocking, "payment")
+	}
 	hasTables, err := s.repo.HasActiveTables(ctx, tenantID)
 	if err != nil {
 		return false, nil, nil, err
