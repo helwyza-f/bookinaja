@@ -304,7 +304,7 @@ class _SummaryStrip extends StatelessWidget {
         Expanded(
           child: _stat(
             icon: Icons.account_balance_wallet_outlined,
-            color: outstanding > 0 ? BK.crit : BK.live,
+            color: BK.accent,
             label: 'Belum tertagih',
             value: 'Rp${rupiah(outstanding)}',
           ),
