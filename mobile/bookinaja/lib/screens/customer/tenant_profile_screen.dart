@@ -18,6 +18,7 @@ import '../../ui/gallery_viewer.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/toast.dart';
 import 'resource_detail_screen.dart';
+import 'tenant_resource_catalog_screen.dart';
 import 'dinein_menu_screen.dart';
 import '../../ui/mascot.dart';
 import 'review_widgets.dart';
@@ -421,6 +422,15 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             _section(
                               key: _catalogKey,
                               title: 'Resource',
+                              trailing: p.resources.length > 1
+                                  ? GestureDetector(
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute(builder: (_) => TenantResourceCatalogScreen(tenant: p)),
+                                      ),
+                                      child: Text('Lihat semua (${p.resources.length})',
+                                          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+                                    )
+                                  : null,
                               child: featured.isEmpty
                                   ? BKCard(
                                       child: Text(
