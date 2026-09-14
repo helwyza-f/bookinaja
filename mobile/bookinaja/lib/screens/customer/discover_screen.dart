@@ -835,7 +835,8 @@ class _TenantCard extends StatelessWidget {
     if (t.businessCategory.isNotEmpty) {
       spans.add(TextSpan(text: _catShortLabel(t.businessCategory)));
     }
-    if (distanceKm != null) {
+    // Jarak konyol (>1000 km) = GPS belum akurat / emulator → sembunyikan.
+    if (distanceKm != null && distanceKm! <= 1000) {
       sep();
       spans.add(TextSpan(text: '${distanceKm!.toStringAsFixed(1)} km'));
     }

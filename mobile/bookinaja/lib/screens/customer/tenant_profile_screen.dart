@@ -123,6 +123,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   String? _distanceLabel(TenantProfile p) {
     final km = _distanceKm(p.latitude, p.longitude);
     if (km == null) return null;
+    // Jarak konyol (>1000 km) = GPS belum akurat / emulator → sembunyikan.
+    if (km > 1000) return null;
     if (km < 1) return '${(km * 1000).round()} m';
     if (km < 10) return '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
     return '${km.round()} km';
@@ -605,15 +607,19 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       row = SizedBox(width: double.infinity, child: bookingBtn);
     }
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: BK.bg.withValues(alpha: 0.96),
-          border: const Border(top: BorderSide(color: BK.line)),
+    return Container(
+      // Opak penuh + shadow atas → bar aksi jelas terpisah, konten tak tembus.
+      decoration: BoxDecoration(
+        color: BK.bg,
+        border: const Border(top: BorderSide(color: BK.line)),
+        boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, -3))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: row,
         ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: row,
       ),
     );
   }
