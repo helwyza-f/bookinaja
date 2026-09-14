@@ -18,7 +18,7 @@ class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   // WAJIB sama dengan `color:` & `android_12.color:` di flutter_native_splash.
-  static const Color _brandLight = Color(0xFFF5FAFE); // design-ok: brand splash light, samakan dgn native
+  static const Color _brandLight = Color(0xFFF6F9FC); // design-ok: brand splash light, samakan dgn native
 
   @override
   Widget build(BuildContext context) {
@@ -37,9 +37,9 @@ class SplashScreen extends StatelessWidget {
             // Spinner sengaja TIDAK di sini agar posisi logo tak bergeser.
             Center(
               child: SizedBox(
-                width: 313, // == 313dp native (drawable splash.png px ÷ density)
+                width: 313, // == 313dp native (drawable splash.png px ÷ density; sumber 1254px ÷ 4)
                 child: Image(
-                  image: AssetImage('assets/branding/ic_light_wordmark_full.png'),
+                  image: AssetImage('assets/branding/icon_logo_white_final.png'),
                   fit: BoxFit.contain,
                 ),
               ),

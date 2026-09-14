@@ -129,12 +129,14 @@ flutter_launcher_icons:
 # --- Splash: Bookinaja wordmark LIGHT — latar off-white #F5FAFE (baked di aset),
 #     color disamakan agar handoff native→Flutter mulus. ---
 flutter_native_splash:
-  color: "#F5FAFE"
-  image: "assets/branding/ic_light_wordmark_full.png"
+  # Mark-only (tanpa wordmark) → aman dari crop lingkaran splash Android 12+.
+  # Native & Flutter SplashScreen pakai aset & latar sama → transisi mulus.
+  color: "#F6F9FC"
+  image: "assets/branding/icon_logo_white_final.png"
   android_12:
-    color: "#F5FAFE"
-    image: "assets/branding/ic_light_foreground.png"
-    icon_background_color: "#F5FAFE"
+    color: "#F6F9FC"
+    image: "assets/branding/icon_logo_white_final.png"
+    icon_background_color: "#F6F9FC"
   ios: true
   android: true
   web: false
