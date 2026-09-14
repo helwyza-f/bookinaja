@@ -1,6 +1,7 @@
 package platformadmin
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"strconv"
@@ -15,6 +16,14 @@ import (
 	"github.com/lib/pq"
 )
 
+// Notifier = kemampuan minimal kirim notifikasi (inbox + push) yang dipenuhi
+// oleh notification.Service. Disuntik lewat SetNotifier agar platformadmin tidak
+// bergantung langsung ke paket notification (hindari import cycle & urutan wiring).
+type Notifier interface {
+	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
+	NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerID, title, body string, data map[string]string)
+}
+
 func xenditConfigured() bool {
 	return strings.TrimSpace(os.Getenv("XENDIT_SECRET_KEY")) != "" &&
 		strings.TrimSpace(os.Getenv("XENDIT_CALLBACK_TOKEN")) != ""
@@ -25,13 +34,18 @@ func midtransConfigured() bool {
 }
 
 type Handler struct {
-	svc  *Service
-	repo *Repository
+	svc      *Service
+	repo     *Repository
+	notifier Notifier
 }
 
 func NewHandler(svc *Service, repo *Repository) *Handler {
 	return &Handler{svc: svc, repo: repo}
 }
+
+// SetNotifier menyuntik implementasi Notifier (dipanggil di main setelah
+// notification.Service dibuat).
+func (h *Handler) SetNotifier(n Notifier) { h.notifier = n }
 
 func (h *Handler) Login(c *gin.Context) {
 	var req struct {
@@ -593,4 +607,149 @@ func sanitizeFilename(value string) string {
 		return "report"
 	}
 	return safe
+}
+
+// =============================================================================
+// PLAN PRICING
+// =============================================================================
+
+func (h *Handler) GetPlanPricing(c *gin.Context) {
+	res, err := h.repo.GetPlanPricing(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat harga paket"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": res})
+}
+
+func (h *Handler) UpdatePlanPricing(c *gin.Context) {
+	var req struct {
+		Plans map[string]PlanPricingEntry `json:"plans" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.Plans) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload plans wajib diisi"})
+		return
+	}
+	for name, entry := range req.Plans {
+		if entry.Monthly < 0 || entry.Annual < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "harga tidak boleh negatif: " + name})
+			return
+		}
+	}
+	if err := h.repo.UpdatePlanPricing(c.Request.Context(), req.Plans); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menyimpan harga paket"})
+		return
+	}
+	res, _ := h.repo.GetPlanPricing(c.Request.Context())
+	c.JSON(http.StatusOK, gin.H{"data": res})
+}
+
+// =============================================================================
+// OTP LOGS
+// =============================================================================
+
+func (h *Handler) ListOtpLogs(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "25"))
+	status := c.Query("status")
+	q := c.Query("q")
+	items, total, err := h.repo.ListOtpLogs(c.Request.Context(), status, q, page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat log OTP"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"data": items,
+		"meta": gin.H{"page": page, "page_size": pageSize, "total": total},
+	})
+}
+
+// =============================================================================
+// BROADCAST NOTIFIKASI
+// =============================================================================
+
+func (h *Handler) Broadcast(c *gin.Context) {
+	if h.notifier == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "notifier belum siap"})
+		return
+	}
+	var req struct {
+		Target     string `json:"target" binding:"required"` // all_staff | tenant_staff | tenant_customers | customer
+		TenantID   string `json:"tenant_id"`
+		CustomerID string `json:"customer_id"`
+		Title      string `json:"title" binding:"required"`
+		Body       string `json:"body"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "target dan title wajib diisi"})
+		return
+	}
+	title := strings.TrimSpace(req.Title)
+	body := strings.TrimSpace(req.Body)
+	if title == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "title wajib diisi"})
+		return
+	}
+	data := map[string]string{"source": "platform_broadcast"}
+	ctx := c.Request.Context()
+
+	switch req.Target {
+	case "customer":
+		id, err := uuid.Parse(strings.TrimSpace(req.CustomerID))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "customer_id tidak valid"})
+			return
+		}
+		h.notifier.NotifyCustomer(ctx, id, "general", title, body, data)
+		c.JSON(http.StatusOK, gin.H{"queued": 1})
+		return
+
+	case "tenant_staff":
+		if strings.TrimSpace(req.TenantID) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id wajib diisi"})
+			return
+		}
+		h.notifier.NotifyTenantStaff(ctx, req.TenantID, "", title, body, data)
+		c.JSON(http.StatusOK, gin.H{"queued": 1})
+		return
+
+	case "all_staff":
+		ids, err := h.repo.ListActiveTenantIDs(ctx)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat daftar tenant"})
+			return
+		}
+		go func() {
+			bg := context.Background()
+			for _, id := range ids {
+				h.notifier.NotifyTenantStaff(bg, id, "", title, body, data)
+			}
+		}()
+		c.JSON(http.StatusOK, gin.H{"queued": len(ids)})
+		return
+
+	case "tenant_customers":
+		if strings.TrimSpace(req.TenantID) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id wajib diisi"})
+			return
+		}
+		ids, err := h.repo.ListCustomerIDs(ctx, req.TenantID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat daftar customer"})
+			return
+		}
+		go func() {
+			bg := context.Background()
+			for _, s := range ids {
+				if id, err := uuid.Parse(s); err == nil {
+					h.notifier.NotifyCustomer(bg, id, "general", title, body, data)
+				}
+			}
+		}()
+		c.JSON(http.StatusOK, gin.H{"queued": len(ids)})
+		return
+
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "target tidak dikenal"})
+	}
 }

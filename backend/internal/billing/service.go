@@ -75,7 +75,7 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 	plan := strings.ToLower(strings.TrimSpace(req.Plan))
 	interval := strings.ToLower(strings.TrimSpace(req.Interval))
 
-	amount, display, err := priceFor(plan, interval)
+	amount, display, err := s.priceFor(ctx, plan, interval)
 	if err != nil {
 		return CheckoutRes{}, err
 	}
@@ -1005,6 +1005,38 @@ func waPaymentReceivedMessage(name, note, bookingID, resourceName string, grandT
 		statusLine,
 		detailURL,
 	)
+}
+
+// priceFor (method) mengambil harga langganan dengan prioritas: override yang
+// diset platform admin di platform_feature_settings key 'plan_pricing', lalu
+// fallback ke harga default (fungsi priceFor). Label paket tetap dari default.
+func (s *Service) priceFor(ctx context.Context, plan, interval string) (int64, string, error) {
+	amount, display, err := priceFor(plan, interval)
+	if err != nil {
+		return 0, "", err
+	}
+	var raw json.RawMessage
+	if s.db != nil && s.db.GetContext(ctx, &raw,
+		`SELECT value_json FROM platform_feature_settings WHERE key = 'plan_pricing' LIMIT 1`) == nil {
+		var payload struct {
+			Plans map[string]struct {
+				Monthly int64 `json:"monthly"`
+				Annual  int64 `json:"annual"`
+			} `json:"plans"`
+		}
+		if json.Unmarshal(raw, &payload) == nil {
+			if entry, ok := payload.Plans[plan]; ok {
+				v := entry.Monthly
+				if interval == "annual" {
+					v = entry.Annual
+				}
+				if v > 0 {
+					amount = v
+				}
+			}
+		}
+	}
+	return amount, display, nil
 }
 
 func priceFor(plan string, interval string) (int64, string, error) {

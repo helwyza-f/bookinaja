@@ -6,10 +6,19 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { getPlatformTenants } from "@/lib/platform-admin";
 import { formatIDR, formatNumber } from "@/lib/format";
+import { appModeLabel, APP_MODES } from "@/lib/app-mode";
 import { StatusBadge } from "@/components/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -25,6 +34,7 @@ export default function TenantsPage() {
   const { data, isLoading } = useSWR("platform-tenants", getPlatformTenants);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
+  const [mode, setMode] = useState("all");
 
   const rows = useMemo(() => {
     const list = Array.isArray(data) ? data : [];
@@ -35,9 +45,10 @@ export default function TenantsPage() {
         t.slug?.toLowerCase().includes(q.toLowerCase()) ||
         t.owner_email?.toLowerCase().includes(q.toLowerCase());
       const matchStatus = status === "all" || t.status === status;
-      return matchQ && matchStatus;
+      const matchMode = mode === "all" || t.app_mode === mode;
+      return matchQ && matchStatus && matchMode;
     });
-  }, [data, q, status]);
+  }, [data, q, status, mode]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -51,6 +62,18 @@ export default function TenantsPage() {
             className="pl-9"
           />
         </div>
+        <Select value={mode} onValueChange={setMode}>
+          <SelectTrigger className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {APP_MODES.map((m) => (
+              <SelectItem key={m.value} value={m.value}>
+                {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="flex flex-wrap gap-1">
           {STATUSES.map((s) => (
             <button
@@ -76,6 +99,7 @@ export default function TenantsPage() {
                 <TableRow>
                   <TableHead>Tenant</TableHead>
                   <TableHead>Owner</TableHead>
+                  <TableHead>Tipe</TableHead>
                   <TableHead>Paket</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Pelanggan</TableHead>
@@ -86,7 +110,7 @@ export default function TenantsPage() {
                 {isLoading &&
                   Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell colSpan={6}>
+                      <TableCell colSpan={7}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
                     </TableRow>
@@ -111,6 +135,14 @@ export default function TenantsPage() {
                           {t.owner_email}
                         </div>
                       </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge variant="outline">{appModeLabel(t.app_mode)}</Badge>
+                          {t.fnb_published && (
+                            <Badge variant="secondary">F&B</Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-sm capitalize">
                         {t.plan || "-"}
                       </TableCell>
@@ -128,7 +160,7 @@ export default function TenantsPage() {
                 {!isLoading && rows.length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={6}
+                      colSpan={7}
                       className="py-10 text-center text-sm text-muted-foreground"
                     >
                       Tidak ada tenant yang cocok.

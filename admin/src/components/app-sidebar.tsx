@@ -13,6 +13,10 @@ import {
   Mail,
   Layers,
   ShieldCheck,
+  Tag,
+  Megaphone,
+  KeyRound,
+  Settings,
 } from "lucide-react";
 import {
   Sidebar,
@@ -43,14 +47,23 @@ const groups: { label: string; items: NavItem[] }[] = [
       { title: "Pendapatan", url: "/revenue", icon: TrendingUp },
       { title: "Transaksi", url: "/transactions", icon: Receipt },
       { title: "Penarikan Referral", url: "/referral-withdrawals", icon: Wallet },
+      { title: "Harga Langganan", url: "/pricing", icon: Tag },
+    ],
+  },
+  {
+    label: "Komunikasi",
+    items: [
+      { title: "Broadcast", url: "/broadcast", icon: Megaphone },
+      { title: "Email", url: "/emails", icon: Mail },
+      { title: "Log OTP", url: "/otp-logs", icon: KeyRound },
     ],
   },
   {
     label: "Growth & Sistem",
     items: [
       { title: "Discovery", url: "/discovery", icon: Compass },
-      { title: "Email", url: "/emails", icon: Mail },
       { title: "Matriks Paket", url: "/plans", icon: Layers },
+      { title: "Pengaturan", url: "/settings", icon: Settings },
     ],
   },
 ];

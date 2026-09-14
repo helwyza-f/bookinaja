@@ -328,6 +328,10 @@ func (r *Repository) ListTenants(ctx context.Context) ([]map[string]any, error) 
             t.subscription_status,
             t.subscription_current_period_start,
             t.subscription_current_period_end,
+            -- Tipe aplikasi tenant (booking_pos | booking_only | pos_only) diambil
+            -- dari blob booking_form_config; default booking_pos bila kosong.
+            COALESCE(NULLIF(t.booking_form_config->>'app_mode', ''), 'booking_pos') AS app_mode,
+            COALESCE(t.fnb_published, false) AS fnb_published,
             -- Logic Status Otomatis untuk Platform Admin
             CASE 
                 WHEN t.subscription_status = 'active' AND t.subscription_current_period_end > NOW() THEN 'active'
@@ -1500,4 +1504,173 @@ func mustJSON(value any) string {
 		return "{}"
 	}
 	return string(raw)
+}
+
+// =============================================================================
+// PLAN PRICING — harga langganan (bulanan/tahunan) tersimpan di
+// platform_feature_settings key 'plan_pricing'. Admin bisa ubah tanpa deploy.
+// =============================================================================
+
+// PlanPricingEntry = harga satu paket untuk kedua interval (dalam Rupiah penuh).
+type PlanPricingEntry struct {
+	Monthly int64 `json:"monthly"`
+	Annual  int64 `json:"annual"`
+}
+
+// PlanPricing memetakan nama paket -> harga. mis. {"starter": {...}, "pro": {...}}
+type PlanPricing struct {
+	Plans     map[string]PlanPricingEntry `json:"plans"`
+	UpdatedAt time.Time                   `json:"updated_at"`
+}
+
+// DefaultPlanPricing = fallback bila belum pernah di-set (samakan dgn priceFor lama).
+func DefaultPlanPricing() map[string]PlanPricingEntry {
+	return map[string]PlanPricingEntry{
+		"starter": {Monthly: 149000, Annual: 1490000},
+		"pro":     {Monthly: 349000, Annual: 3490000},
+	}
+}
+
+func (r *Repository) GetPlanPricing(ctx context.Context) (*PlanPricing, error) {
+	var row struct {
+		ValueJSON json.RawMessage `db:"value_json"`
+		UpdatedAt time.Time       `db:"updated_at"`
+	}
+	err := r.db.GetContext(ctx, &row, `
+		SELECT value_json, updated_at
+		FROM platform_feature_settings
+		WHERE key = 'plan_pricing'
+		LIMIT 1`)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return &PlanPricing{Plans: DefaultPlanPricing()}, nil
+		}
+		return nil, err
+	}
+	var payload struct {
+		Plans map[string]PlanPricingEntry `json:"plans"`
+	}
+	_ = json.Unmarshal(row.ValueJSON, &payload)
+	if len(payload.Plans) == 0 {
+		payload.Plans = DefaultPlanPricing()
+	}
+	return &PlanPricing{Plans: payload.Plans, UpdatedAt: row.UpdatedAt}, nil
+}
+
+func (r *Repository) UpdatePlanPricing(ctx context.Context, plans map[string]PlanPricingEntry) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('plan_pricing', jsonb_build_object('plans', $1::jsonb), NOW())
+		ON CONFLICT (key)
+		DO UPDATE SET
+			value_json = jsonb_build_object('plans', $1::jsonb),
+			updated_at = NOW()`,
+		mustJSON(plans),
+	)
+	return err
+}
+
+// =============================================================================
+// OTP LOGS — audit pengiriman OTP (metadata saja, tanpa kode).
+// =============================================================================
+
+type OtpLog struct {
+	ID           string    `db:"id" json:"id"`
+	Channel      string    `db:"channel" json:"channel"`
+	Scope        string    `db:"scope" json:"scope"`
+	Phone        string    `db:"phone" json:"phone"`
+	Recipient    string    `db:"recipient" json:"recipient"`
+	Status       string    `db:"status" json:"status"`
+	ErrorMessage string    `db:"error_message" json:"error_message"`
+	CreatedAt    time.Time `db:"created_at" json:"created_at"`
+}
+
+type CreateOtpLogInput struct {
+	Channel      string
+	Scope        string
+	Phone        string
+	Recipient    string
+	Status       string
+	ErrorMessage string
+}
+
+func (r *Repository) CreateOtpLog(ctx context.Context, in CreateOtpLogInput) error {
+	channel := strings.TrimSpace(in.Channel)
+	if channel == "" {
+		channel = "whatsapp"
+	}
+	status := strings.TrimSpace(in.Status)
+	if status == "" {
+		status = "sent"
+	}
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO otp_logs (channel, scope, phone, recipient, status, error_message)
+		VALUES ($1, $2, $3, $4, $5, $6)`,
+		channel, strings.TrimSpace(in.Scope), strings.TrimSpace(in.Phone),
+		strings.TrimSpace(in.Recipient), status, strings.TrimSpace(in.ErrorMessage),
+	)
+	return err
+}
+
+// ListOtpLogs mengembalikan halaman log OTP + total. status "" = semua.
+func (r *Repository) ListOtpLogs(ctx context.Context, status, q string, page, pageSize int) ([]OtpLog, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 200 {
+		pageSize = 25
+	}
+	where := "WHERE 1=1"
+	args := []any{}
+	i := 1
+	if s := strings.TrimSpace(status); s != "" && s != "all" {
+		where += fmt.Sprintf(" AND status = $%d", i)
+		args = append(args, s)
+		i++
+	}
+	if term := strings.TrimSpace(q); term != "" {
+		where += fmt.Sprintf(" AND (phone ILIKE $%d OR recipient ILIKE $%d)", i, i)
+		args = append(args, "%"+term+"%")
+		i++
+	}
+	var total int
+	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM otp_logs `+where, args...); err != nil {
+		return nil, 0, err
+	}
+	args = append(args, pageSize, (page-1)*pageSize)
+	list := []OtpLog{}
+	query := fmt.Sprintf(`
+		SELECT id::text, channel, scope, phone, recipient, status, error_message, created_at
+		FROM otp_logs %s
+		ORDER BY created_at DESC
+		LIMIT $%d OFFSET $%d`, where, i, i+1)
+	if err := r.db.SelectContext(ctx, &list, query, args...); err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
+}
+
+// =============================================================================
+// BROADCAST TARGETS — daftar id untuk kirim notifikasi massal.
+// =============================================================================
+
+// ListActiveTenantIDs mengembalikan id tenant yang tidak suspended.
+func (r *Repository) ListActiveTenantIDs(ctx context.Context) ([]string, error) {
+	ids := []string{}
+	err := r.db.SelectContext(ctx, &ids, `
+		SELECT id::text FROM tenants
+		WHERE COALESCE(subscription_status,'') <> 'suspended'`)
+	return ids, err
+}
+
+// ListCustomerIDs mengembalikan id customer; bila tenantID != "" difilter per tenant.
+func (r *Repository) ListCustomerIDs(ctx context.Context, tenantID string) ([]string, error) {
+	ids := []string{}
+	var err error
+	if strings.TrimSpace(tenantID) != "" {
+		err = r.db.SelectContext(ctx, &ids, `SELECT id::text FROM customers WHERE tenant_id = $1`, tenantID)
+	} else {
+		err = r.db.SelectContext(ctx, &ids, `SELECT id::text FROM customers`)
+	}
+	return ids, err
 }

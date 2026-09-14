@@ -6,6 +6,8 @@ export type PlatformTenant = {
   slug: string;
   business_category?: string;
   business_type?: string;
+  app_mode?: string; // booking_pos | booking_only | pos_only
+  fnb_published?: boolean;
   plan?: string;
   subscription_status?: string;
   subscription_current_period_start?: string;
@@ -645,4 +647,86 @@ export function getReferralWithdrawals(status = "pending") {
 
 export function updateReferralWithdrawal(id: string, status: string) {
   return api.patch(`/platform/referral-withdrawals/${id}`, { status });
+}
+
+// =============================================================================
+// PLAN PRICING (harga langganan bulanan/tahunan)
+// =============================================================================
+
+export type PlanPricingEntry = { monthly: number; annual: number };
+export type PlanPricing = {
+  plans: Record<string, PlanPricingEntry>;
+  updated_at?: string;
+};
+
+export function getPlanPricing() {
+  return safeGet<PlanPricing>("/platform/plan-pricing", { plans: {} });
+}
+
+export function updatePlanPricing(plans: Record<string, PlanPricingEntry>) {
+  return api.patch("/platform/plan-pricing", { plans });
+}
+
+// =============================================================================
+// OTP LOGS
+// =============================================================================
+
+export type OtpLog = {
+  id: string;
+  channel: string;
+  scope: string;
+  phone: string;
+  recipient: string;
+  status: string;
+  error_message: string;
+  created_at: string;
+};
+
+export function getOtpLogsPage(params?: {
+  page?: number;
+  pageSize?: number;
+  status?: string;
+  q?: string;
+}) {
+  const page = params?.page ?? 1;
+  const pageSize = params?.pageSize ?? 25;
+  const search = new URLSearchParams();
+  search.set("page", String(page));
+  search.set("page_size", String(pageSize));
+  if (params?.status && params.status !== "all") search.set("status", params.status);
+  if (params?.q) search.set("q", params.q);
+  return safeGetPage<OtpLog>(`/platform/otp-logs?${search.toString()}`, {
+    items: [],
+    page,
+    page_size: pageSize,
+    total: 0,
+  });
+}
+
+// =============================================================================
+// BROADCAST NOTIFIKASI
+// =============================================================================
+
+export type BroadcastTarget =
+  | "all_staff"
+  | "tenant_staff"
+  | "tenant_customers"
+  | "customer";
+
+export function broadcastNotification(payload: {
+  target: BroadcastTarget;
+  title: string;
+  body?: string;
+  tenant_id?: string;
+  customer_id?: string;
+}) {
+  return api.post("/platform/notifications/broadcast", payload);
+}
+
+// =============================================================================
+// EMAIL LOG DETAIL + RESEND
+// =============================================================================
+
+export function getEmailLog(id: string) {
+  return safeGet<PlatformEmailLog | null>(`/platform/emails/logs/${id}`, null);
 }

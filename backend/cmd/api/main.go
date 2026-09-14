@@ -214,6 +214,8 @@ func main() {
 	// push. push.Service jadi transport push staff.
 	notificationSvc.SetStaffPusher(pushSvc)
 	notificationHdl := notification.NewHandler(notificationSvc)
+	// Platform admin broadcast → inbox + push (tenant staff / customer).
+	platformHdl.SetNotifier(notificationSvc)
 	reviewSvc := review.NewService(review.NewRepository(db))
 	reviewSvc.SetStaffNotifier(notificationSvc)
 	reviewHdl := review.NewHandler(reviewSvc)

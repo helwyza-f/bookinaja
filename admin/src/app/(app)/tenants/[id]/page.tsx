@@ -15,6 +15,8 @@ import {
 import { formatIDR, formatNumber, formatDate, formatDateTime } from "@/lib/format";
 import { StatCard } from "@/components/stat-card";
 import { StatusBadge } from "@/components/status-badge";
+import { appModeLabel } from "@/lib/app-mode";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -85,6 +87,8 @@ export default function TenantDetailPage({
                 {isLoading ? "Memuat…" : t?.name || "-"}
               </h2>
               <StatusBadge status={t?.status} />
+              <Badge variant="outline">{appModeLabel(t?.app_mode)}</Badge>
+              {t?.fnb_published && <Badge variant="secondary">F&B</Badge>}
             </div>
             <div className="text-sm text-muted-foreground">
               {t?.slug} · {t?.owner_email}

@@ -25,6 +25,10 @@ const TITLES: Record<string, string> = {
   "/discovery": "Discovery",
   "/emails": "Email",
   "/plans": "Matriks Paket",
+  "/pricing": "Harga Langganan",
+  "/broadcast": "Broadcast Notifikasi",
+  "/otp-logs": "Log OTP",
+  "/settings": "Pengaturan",
 };
 
 function titleFor(pathname: string): string {

@@ -1691,6 +1691,30 @@ func (s *Service) sendOTP(ctx context.Context, key, phone, name, purpose string)
 	}
 
 	success, err := fonnte.SendMessage(phone, msg)
+
+	// Audit pengiriman OTP (metadata saja, tanpa kode) untuk observability &
+	// anti-abuse di platform admin. Best-effort; kegagalan log tidak menggagalkan.
+	if s.emailAudit != nil {
+		status := "sent"
+		errMsg := ""
+		if err != nil || !success {
+			status = "failed"
+			if err != nil {
+				errMsg = err.Error()
+			} else {
+				errMsg = "provider menolak pengiriman (fonnte returned false)"
+			}
+		}
+		_ = s.emailAudit.CreateOtpLog(ctx, platformadmin.CreateOtpLogInput{
+			Channel:      "whatsapp",
+			Scope:        purpose,
+			Phone:        phone,
+			Recipient:    name,
+			Status:       status,
+			ErrorMessage: errMsg,
+		})
+	}
+
 	if err != nil || !success {
 		if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
 			fmt.Printf("[WA OTP] send_failed purpose=%s phone=%s err=%v\n", purpose, phone, err)

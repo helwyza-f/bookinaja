@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { getPlatformEmailLogsPage } from "@/lib/platform-admin";
 import { formatDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
+import { EmailDetailSheet } from "@/components/email-detail-sheet";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export default function EmailsPage() {
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
+  const [selId, setSelId] = useState<string | null>(null);
 
   const { data, isLoading } = useSWR(
     ["email-logs", page, status, term],
@@ -107,7 +109,11 @@ export default function EmailsPage() {
                   ))}
                 {!isLoading &&
                   items.map((e) => (
-                    <TableRow key={e.id}>
+                    <TableRow
+                      key={e.id}
+                      className="cursor-pointer"
+                      onClick={() => setSelId(e.id)}
+                    >
                       <TableCell className="text-sm">{e.recipient}</TableCell>
                       <TableCell className="max-w-xs truncate text-sm">
                         {e.subject}
@@ -162,6 +168,8 @@ export default function EmailsPage() {
           </Button>
         </div>
       </div>
+
+      <EmailDetailSheet id={selId} onClose={() => setSelId(null)} />
     </div>
   );
 }
