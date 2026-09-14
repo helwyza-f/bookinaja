@@ -735,7 +735,7 @@ class _TenantCard extends StatelessWidget {
               child: SizedBox(
                 width: 68,
                 height: 68,
-                child: BkImage(t.heroImage, cdnWidth: 200, error: _imgFallback()),
+                child: BkImage(t.thumbImage, cdnWidth: 200, error: _imgFallback()),
               ),
             ),
             const SizedBox(width: 12),

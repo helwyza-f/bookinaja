@@ -60,6 +60,12 @@ class TenantDirectoryItem {
       ? featuredImageUrl
       : (bannerUrl.isNotEmpty ? bannerUrl : logoUrl);
 
+  /// Thumbnail kotak kecil (kartu Jelajah): utamakan LOGO (proporsi kotak, tak
+  /// ter-crop jelek), baru jatuh ke featured/banner bila logo kosong.
+  String get thumbImage => logoUrl.isNotEmpty
+      ? logoUrl
+      : (featuredImageUrl.isNotEmpty ? featuredImageUrl : bannerUrl);
+
   static int _money(dynamic v) =>
       v is num ? v.round() : int.tryParse('$v') ?? 0;
   static List<String> _strList(dynamic v) => v is List
