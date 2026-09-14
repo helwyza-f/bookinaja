@@ -251,6 +251,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 ),
               ),
               SliverToBoxAdapter(
+                  // Cap lebar & pusatkan di tablet (hero tetap full-bleed).
+                  child: Center(
+                  child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
                   child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                   child: Column(
@@ -386,6 +390,8 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       const SizedBox(height: 120),
                     ],
                   ),
+                ),
+                ),
                 ),
               ),
                 ],
@@ -628,14 +634,19 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   Widget _bottomBar(_ResourceDetailData detail) {
     final bookable = !detail.isDirectSale && detail.bestBookablePackage != null;
     final best = detail.bestPriceLabel;
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: BK.bg.withValues(alpha: 0.96),
-          border: const Border(top: BorderSide(color: BK.line)),
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.bg,
+        border: const Border(top: BorderSide(color: BK.line)),
+        boxShadow: [BoxShadow(color: BK.ink.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, -3))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Center(
+        child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720 - 32),
         child: Row(
           children: [
             Expanded(
@@ -672,7 +683,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             ),
           ],
         ),
-      ),
+        ),
+        ),
+        ),
+        ),
     );
   }
 
