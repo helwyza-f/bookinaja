@@ -4,7 +4,6 @@ import '../../models/discovery.dart';
 import '../../theme.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/mascot.dart';
-import '../../widgets/adaptive_page.dart';
 import 'resource_detail_screen.dart';
 
 /// Katalog SEMUA unit/resource tenant — pencarian + filter kategori. Dibuka dari
@@ -111,11 +110,16 @@ class _TenantResourceCatalogScreenState extends State<TenantResourceCatalogScree
                         ? 'Tenant ini belum menambahkan unit.'
                         : 'Coba kata kunci / kategori lain.',
                   )
-                : ListView.separated(
+                : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 210,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      mainAxisExtent: 212,
+                    ),
                     itemCount: list.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _card(list[i]),
+                    itemBuilder: (_, i) => _gridCard(list[i]),
                   ),
           ),
         ],
@@ -141,46 +145,56 @@ class _TenantResourceCatalogScreenState extends State<TenantResourceCatalogScree
         ),
       );
 
-  Widget _card(TenantResource r) {
+  Widget _gridCard(TenantResource r) {
     final price = r.startingPrice;
     final ready = r.hasBookable;
     final statusColor = ready ? BK.live : (r.hasAnyPackage ? BK.pend : BK.ink3);
     final statusText = ready ? 'Siap booking' : (r.hasAnyPackage ? 'Cek jadwal' : 'Belum ada paket');
+    final statusBg = ready ? BK.liveSoft : (r.hasAnyPackage ? BK.pendSoft : BK.card2);
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
       onTap: () => Navigator.of(context).push(
-        adaptiveRoute(ResourceDetailScreen(tenant: widget.tenant, resourceId: r.id, preview: r)),
+        MaterialPageRoute(builder: (_) => ResourceDetailScreen(tenant: widget.tenant, resourceId: r.id, preview: r)),
       ),
       child: BKCard(
-        padding: const EdgeInsets.all(10),
-        child: Row(
+        padding: EdgeInsets.zero,
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Gambar + status overlay (jadi harga/nama tak berdesakan di baris).
             ClipRRect(
-              borderRadius: BorderRadius.circular(BK.r10),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
               child: SizedBox(
-                width: 84,
-                height: 84,
-                child: BkImage(r.imageUrl, cdnWidth: 240, error: _fallback(r)),
+                height: 104,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    BkImage(r.imageUrl, cdnWidth: 320, error: _fallback(r)),
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(BK.rPill)),
+                        child: Text(statusText, style: BKText.micro.copyWith(color: statusColor, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.h3),
-                  if (r.category.trim().isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(_pretty(r.category), maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.rPill)),
-                      child: Text(statusText, style: BKText.micro.copyWith(color: statusColor, fontWeight: FontWeight.w800)),
-                    ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, height: 1.15)),
+                    if (r.category.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(_pretty(r.category), maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
+                    ],
                     const Spacer(),
                     if (price != null && price > 0)
                       Text.rich(TextSpan(children: [
@@ -190,14 +204,9 @@ class _TenantResourceCatalogScreenState extends State<TenantResourceCatalogScree
                       ]))
                     else
                       Text('Lihat detail', style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
-                  ]),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            const Padding(
-              padding: EdgeInsets.only(top: 30),
-              child: Icon(Icons.chevron_right_rounded, color: BK.ink3),
             ),
           ],
         ),
