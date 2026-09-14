@@ -296,9 +296,18 @@ class SettingsRepository {
     }
   }
 
-  /// POST /admin/account/google/link → hubungkan akun Google.
-  Future<void> linkOwnerGoogle() async {
-    await _api.post('/admin/account/google/link');
+  /// PUT /admin/account/identity → ubah nama & email owner.
+  Future<void> updateOwnerIdentity({required String name, required String email}) async {
+    await _api.put('/admin/account/identity', body: {
+      'name': name.trim(),
+      'email': email.trim(),
+    });
+  }
+
+  /// POST /admin/account/google/link → hubungkan akun Google owner.
+  /// [idToken] didapat dari GoogleAuthService (audience = Web client ID).
+  Future<void> linkOwnerGoogle(String idToken) async {
+    await _api.post('/admin/account/google/link', body: {'id_token': idToken});
   }
 
   /// DELETE /admin/account → hapus (soft-delete) akun owner & workspace.
