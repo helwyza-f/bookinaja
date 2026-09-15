@@ -10,7 +10,9 @@ import '../state/async_value.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
-import 'business_identity_screen.dart';
+import 'business_basic_screen.dart';
+import 'business_location_screen.dart';
+import 'business_info_screen.dart';
 import 'business_branding_screen.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
 import 'resources_screen.dart';
@@ -192,11 +194,15 @@ class _View extends StatelessWidget {
   Widget? _screenFor(String id) {
     switch (id) {
       case 'identity':
-      case 'category':
+        // Identitas dasar (slogan/tagline/tentang + kontak) — layar fokus.
+        return const BusinessBasicScreen();
       case 'location':
-        // Identitas, kategori, dan lokasi (alamat + titik peta) semua hidup di
-        // layar Identitas & Kontak — buka langsung, bukan lewat hub.
-        return const BusinessIdentityScreen();
+        // Lokasi (peta + alamat + patokan) — layar fokus.
+        return const BusinessLocationScreen();
+      case 'category':
+        // Kategori jarang muncul (dipilih di Create Workspace) — arahkan ke
+        // Informasi Usaha, rumah kategori.
+        return const BusinessInfoScreen();
       case 'visual':
         // Logo & banner → layar Branding langsung.
         return const BusinessBrandingScreen();

@@ -9,6 +9,8 @@ import '../ui/toast.dart';
 import 'business_branding_screen.dart';
 import 'business_identity_screen.dart';
 import 'business_info_screen.dart';
+import 'business_basic_screen.dart';
+import 'business_location_screen.dart';
 import 'business_landing_screen.dart';
 import 'business_theme_screen.dart';
 import 'operating_hours_screen.dart';
@@ -119,14 +121,28 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.storefront_outlined,
             title: 'Informasi Usaha',
-            sub: 'Pemilik, wilayah, lama beroperasi',
+            sub: 'Nama, bidang usaha, wilayah, pemilik',
             onTap: () => _go(const BusinessInfoScreen()),
           ),
           _tile(
             context,
             icon: Icons.badge_outlined,
-            title: 'Identitas & kontak',
-            sub: 'Nama, slogan, kategori, lokasi, kontak',
+            title: 'Identitas dasar',
+            sub: 'Slogan, tagline, tentang, kontak',
+            onTap: () => _go(const BusinessBasicScreen()),
+          ),
+          _tile(
+            context,
+            icon: Icons.location_on_outlined,
+            title: 'Lokasi',
+            sub: 'Peta, alamat, patokan',
+            onTap: () => _go(const BusinessLocationScreen()),
+          ),
+          _tile(
+            context,
+            icon: Icons.dashboard_customize_outlined,
+            title: 'Konten halaman',
+            sub: 'Sorotan, section, media sosial',
             onTap: () => _go(const BusinessIdentityScreen()),
           ),
           // Branding dinaikkan ke atas Jam operasional: bersama Identitas, ia
