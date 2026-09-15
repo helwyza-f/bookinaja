@@ -199,17 +199,26 @@ class AuthRepository {
     return result.account;
   }
 
-  /// Daftar akun baru (account-first) — POST /auth/signup {name,email,password}.
-  /// Tidak menerbitkan token: backend kirim link verifikasi email; user
-  /// verifikasi lewat email lalu login. Mengembalikan pesan dari backend.
-  Future<String> signup({required String name, required String email, required String password}) async {
+  /// Daftar akun baru — POST /auth/signup {name,email,password}. Verifikasi
+  /// DITUNDA: backend menerbitkan token langsung → user langsung masuk (email
+  /// verifikasi tetap dikirim, dipakai sebelum Terbitkan). Set token & simpan
+  /// akun seperti [login]. Mengembalikan Account bila masuk; null bila backend
+  /// tak menerbitkan token (fallback lama: verifikasi dulu).
+  Future<Account?> signup({required String name, required String email, required String password}) async {
     final res = await _api.post('/auth/signup', body: {
       'name': name.trim(),
       'email': email.trim(),
       'password': password,
     });
     final m = Map<String, dynamic>.from(res as Map);
-    return '${m['message'] ?? 'Akun dibuat. Cek email untuk verifikasi sebelum login.'}';
+    final token = '${m['token'] ?? ''}'.trim();
+    if (token.isEmpty) return null; // backend tak menerbitkan token → fallback
+    final result = AuthResult.fromJson(m);
+    _api.setToken(result.token);
+    RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
+    await _store.saveAccount(
+        token: result.token, refreshToken: result.refreshToken, name: result.account.name, email: result.account.email);
+    return result.account;
   }
 
   /// Kirim ulang email verifikasi akun — POST /auth/email/verify/request {email}.

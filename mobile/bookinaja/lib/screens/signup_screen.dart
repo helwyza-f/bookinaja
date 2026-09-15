@@ -44,14 +44,21 @@ class _SignupScreenState extends State<SignupScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      final msg = await context.read<AuthController>().signupStaff(
+      final loggedIn = await context.read<AuthController>().signupStaff(
         name: _name.text.trim(),
         email: _email.text.trim(),
         password: _password.text,
       );
       if (!mounted) return;
-      setState(() => _sent = true);
-      BkToast.success(context, 'Akun dibuat', subtitle: msg);
+      if (loggedIn) {
+        // Verifikasi ditunda → langsung masuk; AuthGate menuntun pilih/buat
+        // workspace. Verifikasi email jadi langkah di Setup sebelum Terbitkan.
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      } else {
+        // Fallback (backend tak menerbitkan token): layar verifikasi lama.
+        setState(() => _sent = true);
+        BkToast.success(context, 'Akun dibuat', subtitle: 'Cek email untuk verifikasi.');
+      }
     } catch (e) {
       if (mounted) {
         BkStatus.sheet<void>(

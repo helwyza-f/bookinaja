@@ -275,11 +275,35 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// Daftar akun staff/owner. Tak login otomatis — backend kirim verifikasi
-  /// email; user verifikasi lalu login. Mengembalikan pesan backend. Melempar
-  /// bila gagal (mis. email sudah terdaftar).
-  Future<String> signupStaff({required String name, required String email, required String password}) =>
-      _repo.signup(name: name, email: email, password: password);
+  /// Daftar akun staff/owner. Verifikasi email DITUNDA: sukses → langsung masuk
+  /// (backend menerbitkan token) dan auto-pilih last workspace bila ada.
+  /// Mengembalikan true bila langsung masuk; false bila backend tak menerbitkan
+  /// token (fallback: layar verifikasi). Melempar bila gagal (mis. email sudah
+  /// terdaftar) agar pemanggil menampilkan error.
+  Future<bool> signupStaff({required String name, required String email, required String password}) async {
+    _submitting = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final acct = await _repo.signup(name: name, email: email, password: password);
+      if (acct == null) {
+        _submitting = false;
+        notifyListeners();
+        return false;
+      }
+      _account = acct;
+      _role = AuthRole.tenantStaff;
+      await _autoSelectLastWorkspace();
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _submitting = false;
+      notifyListeners();
+      rethrow;
+    }
+  }
 
   /// Kirim ulang email verifikasi akun.
   Future<void> resendStaffEmailVerification(String email) => _repo.resendEmailVerification(email);

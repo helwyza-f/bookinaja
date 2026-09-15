@@ -78,6 +78,16 @@ class _View extends StatelessWidget {
       await c.load();
     }
 
+    // verify_email tak membuka screen — aksinya kirim ulang link verifikasi.
+    Future<void> handleTask(String id) async {
+      if (id == 'verify_email') {
+        await _promptVerifyEmail(context);
+        await c.load();
+        return;
+      }
+      await openThenReload(_screenFor(id));
+    }
+
     // "Makan di tempat" (dine-in, opt-in) menyatu di dalam kartu hero _PublishCard
     // (baik kasir-siap untuk pos_only maupun publish/siap-terbit booking_pos) —
     // tak lagi kartu terpisah.
@@ -99,7 +109,7 @@ class _View extends StatelessWidget {
           _sectionHeader('LANGKAH WAJIB', trailing: '$doneRequired/${required.length} selesai'),
           const SizedBox(height: 10),
           for (int i = 0; i < required.length; i++) ...[
-            _TaskCard(task: required[i], onTap: () => openThenReload(_screenFor(required[i].id))),
+            _TaskCard(task: required[i], onTap: () => handleTask(required[i].id)),
             if (i < required.length - 1) const SizedBox(height: 10),
           ],
         ],
@@ -108,7 +118,7 @@ class _View extends StatelessWidget {
           _sectionHeader('OPSIONAL'),
           const SizedBox(height: 10),
           for (int i = 0; i < optional.length; i++) ...[
-            _TaskCard(task: optional[i], onTap: () => openThenReload(_screenFor(optional[i].id))),
+            _TaskCard(task: optional[i], onTap: () => handleTask(optional[i].id)),
             if (i < optional.length - 1) const SizedBox(height: 10),
           ],
         ],
@@ -203,6 +213,48 @@ class _View extends StatelessWidget {
         return null;
     }
   }
+
+  /// Aksi langkah "verify_email": ingatkan owner cek inbox + tombol kirim ulang.
+  /// Verifikasi sesungguhnya dilakukan lewat link di email (deep-link), lalu
+  /// langkah ini otomatis selesai saat summary di-reload.
+  Future<void> _promptVerifyEmail(BuildContext context) async {
+    final auth = context.read<AuthController>();
+    final email = auth.account?.email ?? '';
+    await showDialog<void>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
+        title: const Text('Verifikasi email', style: BKText.title),
+        content: Text(
+          email.isEmpty
+              ? 'Buka link verifikasi yang kami kirim ke email pemilik, lalu kembali ke sini. Wajib sebelum bisnis diterbitkan.'
+              : 'Kami mengirim link verifikasi ke $email. Buka link itu untuk mengaktifkan, lalu kembali ke sini. Wajib sebelum bisnis diterbitkan.',
+          style: BKText.bodyN,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              final nav = Navigator.of(dctx);
+              try {
+                await auth.resendStaffEmailVerification(email);
+                if (context.mounted) BkToast.success(context, 'Link verifikasi dikirim ulang');
+              } catch (e) {
+                if (context.mounted) BkToast.error(context, 'Gagal kirim ulang', subtitle: '$e');
+              }
+              nav.pop();
+            },
+            child: const Text('Kirim ulang', style: TextStyle(fontWeight: FontWeight.w700, color: BK.accent)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () => Navigator.of(dctx).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Ikon representatif per langkah onboarding (dipakai kartu langkah).
@@ -222,6 +274,8 @@ IconData _stepIcon(String id) {
       return Icons.fastfood_outlined;
     case 'payments':
       return Icons.account_balance_wallet_outlined;
+    case 'verify_email':
+      return Icons.mark_email_read_outlined;
     default:
       return Icons.check_circle_outline_rounded;
   }
