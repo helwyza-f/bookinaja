@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../config.dart';
 import '../theme.dart';
 import '../ui/auth_kit.dart';
+import '../ui/google_auth_service.dart';
 import '../ui/mascot.dart';
 import '../ui/status.dart';
 import '../ui/toast.dart';
 import '../state/auth_controller.dart';
+import 'login_screen.dart';
 
 /// Daftar akun staff/owner (account-first). Setelah submit, backend mengirim
 /// link verifikasi ke email — user verifikasi lewat email lalu login. Verifikasi
@@ -24,6 +27,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _confirmPassword = TextEditingController();
   bool _busy = false;
   bool _sent = false;
+  bool _googleBusy = false;
 
   @override
   void dispose() {
@@ -63,6 +67,42 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
+  /// Daftar/masuk pakai Google — akun dibuat instan & sudah pre-verified oleh
+  /// Google (tanpa tembok verifikasi email). Sukses → langsung masuk; AuthGate
+  /// menampilkan pemilih/pembuatan workspace.
+  Future<void> _google() async {
+    setState(() => _googleBusy = true);
+    try {
+      final idToken = await GoogleAuthService.signInIdToken();
+      if (idToken == null || !mounted) return; // dibatalkan user
+      final ok = await context.read<AuthController>().loginStaffGoogle(idToken);
+      if (!mounted) return;
+      if (ok) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      } else {
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Gagal daftar dengan Google',
+          message: context.read<AuthController>().error,
+          primaryLabel: 'Tutup',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Google Sign-In gagal',
+          message: '$e',
+          primaryLabel: 'Tutup',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
+
   Future<void> _resend() async {
     try {
       await context.read<AuthController>().resendStaffEmailVerification(
@@ -85,7 +125,8 @@ class _SignupScreenState extends State<SignupScreen> {
         fields: [
           BkAuthButton(
             label: 'Kembali ke masuk',
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(context)
+                .pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen())),
           ),
           const SizedBox(height: 10),
           TextButton(
@@ -110,13 +151,24 @@ class _SignupScreenState extends State<SignupScreen> {
           children: [
             Text('Sudah punya akun?', style: BKText.bodyMdN.copyWith(color: BK.ink3)),
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              // Toggle ke Login via pushReplacement (entry Signup bisa dari
+              // Landing atau Login → tak menumpuk route berulang).
+              onPressed: () => Navigator.of(context)
+                  .pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen())),
               child: const Text('Masuk',
                   style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
             ),
           ],
         ),
         fields: [
+          // Google = jalur tercepat: akun instan & pre-verified (tanpa tembok
+          // verifikasi email). Ditaruh paling atas sebagai aksi utama.
+          if (AppConfig.googleEnabled) ...[
+            BkGoogleButton(loading: _googleBusy, onPressed: _google),
+            const SizedBox(height: 16),
+            const BkAuthDivider(),
+            const SizedBox(height: 16),
+          ],
           BkAuthField(
             controller: _name,
             label: 'Nama',

@@ -668,11 +668,23 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 	}
 
 	slug := normalizeSlug(req.Slug)
+	explicitSlug := slug != "" // owner mengetik alamat manual (lewat "Ubah alamat")
 	if slug == "" {
 		slug = normalizeSlug(name)
 	}
 	if slug == "" {
 		return nil, errors.New("slug workspace tidak valid")
+	}
+	// Slug yang DITURUNKAN otomatis dari nama tak boleh jadi jalan buntu: dua
+	// bisnis bernama sama akan menghasilkan slug sama. Bila bentrok, pilih varian
+	// unik (slug-2, slug-3, …) sendiri. Slug yang diketik EKSPLISIT sengaja tetap
+	// error di bawah agar owner sadar & bisa ganti sendiri.
+	if !explicitSlug {
+		unique, err := s.availableSlug(ctx, slug)
+		if err != nil {
+			return nil, err
+		}
+		slug = unique
 	}
 
 	// Kategori sengaja dibiarkan kosong bila owner belum memilih — supaya gerbang
@@ -892,6 +904,31 @@ func (s *Service) CheckSlug(ctx context.Context, raw string) (*SlugCheckResult, 
 		}
 	}
 	return &SlugCheckResult{Slug: slug, Valid: true, Available: false, Suggestion: suggestion, Reason: "Alamat ini sudah dipakai."}, nil
+}
+
+// availableSlug mengembalikan slug yang belum dipakai: base bila bebas, jika
+// tidak base-2, base-3, … Dipakai saat slug DITURUNKAN otomatis dari nama
+// (bukan diketik owner) supaya nama bisnis kembar tak pernah jadi jalan buntu.
+func (s *Service) availableSlug(ctx context.Context, base string) (string, error) {
+	taken, err := s.repo.SlugExists(ctx, base)
+	if err != nil {
+		return "", err
+	}
+	if !taken {
+		return base, nil
+	}
+	for i := 2; i <= 50; i++ {
+		cand := fmt.Sprintf("%s-%d", base, i)
+		taken, err := s.repo.SlugExists(ctx, cand)
+		if err != nil {
+			return "", err
+		}
+		if !taken {
+			return cand, nil
+		}
+	}
+	// Sangat jarang: 50 varian terpakai → suffix acak pendek agar tetap unik.
+	return fmt.Sprintf("%s-%s", base, uuid.NewString()[:6]), nil
 }
 
 func normalizeSlug(value string) string {

@@ -157,9 +157,11 @@ class _LoginScreenState extends State<LoginScreen> {
               style: BKText.bodyMdN.copyWith(color: BK.ink3),
             ),
             TextButton(
+              // Toggle ke Signup via pushReplacement → tak menumpuk Login/Signup
+              // berulang saat bolak-balik (entry bisa dari Landing atau Login).
               onPressed: () => Navigator.of(
                 context,
-              ).push(MaterialPageRoute(builder: (_) => const SignupScreen())),
+              ).pushReplacement(MaterialPageRoute(builder: (_) => const SignupScreen())),
               child: const Text(
                 'Daftar',
                 style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent),

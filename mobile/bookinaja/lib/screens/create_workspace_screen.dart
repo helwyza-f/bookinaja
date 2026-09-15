@@ -45,13 +45,35 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
 
   static const _totalSteps = 2;
 
+  // Bidang Usaha — kategori kanonik (sama dgn business_identity). Dipilih saat
+  // buat workspace: menyetel mode & langkah setup, jadi berguna diketahui awal.
+  // Dikirim sbg business_category ke backend (CreateWorkspaceReq sudah menerima).
+  static const _categories = [
+    (value: 'cafe', label: 'Cafe & Coffee'),
+    (value: 'restaurant', label: 'Restoran'),
+    (value: 'rumah_makan', label: 'Rumah Makan / Warung'),
+    (value: 'fast_food', label: 'Cepat Saji'),
+    (value: 'bakery', label: 'Bakery & Dessert'),
+    (value: 'kedai_minuman', label: 'Kedai Minuman / Boba'),
+    (value: 'sport_center', label: 'Olahraga & Lapangan'),
+    (value: 'gaming_hub', label: 'Gaming & Rental'),
+    (value: 'creative_space', label: 'Studio Kreatif'),
+    (value: 'social_space', label: 'Ruang Sosial'),
+  ];
+
   final _name = TextEditingController();
   final _slugCtrl = TextEditingController();
   final _page = PageController();
   int _step = 0; // 0 = nama, 1 = mode
   String _mode = 'booking_pos';
+  String _category = ''; // Bidang Usaha terpilih
   bool _busy = false;
   String? _error;
+
+  // Alamat (slug) disembunyikan default — auto dari nama. Owner bisa buka lewat
+  // "Ubah alamat" untuk set manual (di situ live-check berlaku). Backend
+  // auto-suffix bila slug auto bentrok, jadi tak perlu blokir saat tersembunyi.
+  bool _slugRevealed = false;
 
   // Live-check alamat (slug)
   bool _slugEdited = false; // true bila user mengedit slug manual
@@ -143,6 +165,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
 
   bool get _hasName => _name.text.trim().isNotEmpty;
 
+  bool get _categoryOk => _category.isNotEmpty;
+
   void _goTo(int step) {
     setState(() => _step = step);
     _page.animateToPage(step,
@@ -155,7 +179,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         setState(() => _error = 'Nama bisnis wajib diisi');
         return;
       }
-      if (!_slugOk) return; // tombol seharusnya nonaktif; jaga-jaga
+      if (!_categoryOk) return; // tombol nonaktif; jaga-jaga
+      if (_slugRevealed && !_slugOk) return; // cek slug hanya bila dibuka manual
       FocusScope.of(context).unfocus();
       _goTo(1);
     } else {
@@ -183,7 +208,14 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthController>().createWorkspace(name, appMode: _mode, slug: _slugCtrl.text.trim());
+      await context.read<AuthController>().createWorkspace(
+            name,
+            appMode: _mode,
+            businessCategory: _category,
+            // Kirim slug HANYA bila owner mengeditnya manual; jika tidak biarkan
+            // backend menurunkan dari nama & auto-suffix bila bentrok.
+            slug: _slugRevealed ? _slugCtrl.text.trim() : null,
+          );
       if (mounted) Navigator.of(context).pop(); // root beralih ke dashboard sendiri
     } catch (e) {
       if (!mounted) return;
@@ -293,37 +325,105 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                 borderSide: const BorderSide(color: BK.crit, width: 1.6)),
           ),
         ),
-        const SizedBox(height: 22),
-        Text('ALAMAT HALAMAN',
+        const SizedBox(height: 24),
+        Text('BIDANG USAHA',
             style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _slugCtrl,
-          enabled: !_busy,
-          onChanged: _onSlugChanged,
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => _next(),
-          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
-          decoration: InputDecoration(
-            hintText: 'sport-center',
-            hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w500),
-            prefixIcon: const Icon(Icons.link_rounded, size: 18, color: BK.ink3),
-            suffixText: '.bookinaja.com',
-            suffixStyle: BKText.bodySm.copyWith(color: BK.ink3),
-            filled: true,
-            fillColor: BK.card,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-            enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.r14),
-                borderSide: BorderSide(color: _slugOk ? BK.live : BK.accent, width: 1.6)),
-          ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final c in _categories) _catChip(c)],
         ),
-        const SizedBox(height: 8),
-        _slugStatus(),
+        const SizedBox(height: 22),
+        // Alamat halaman — disembunyikan default (auto dari nama). Owner boleh
+        // buka "Ubah alamat" untuk set manual; backend auto-suffix bila bentrok.
+        if (!_slugRevealed)
+          _addressPreview()
+        else ...[
+          Text('ALAMAT HALAMAN',
+              style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _slugCtrl,
+            enabled: !_busy,
+            autofocus: true,
+            onChanged: _onSlugChanged,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _next(),
+            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
+            decoration: InputDecoration(
+              hintText: 'sport-center',
+              hintStyle: const TextStyle(color: BK.ink3, fontWeight: FontWeight.w500),
+              prefixIcon: const Icon(Icons.link_rounded, size: 18, color: BK.ink3),
+              suffixText: '.bookinaja.com',
+              suffixStyle: BKText.bodySm.copyWith(color: BK.ink3),
+              filled: true,
+              fillColor: BK.card,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.line)),
+              focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(BK.r14),
+                  borderSide: BorderSide(color: _slugOk ? BK.live : BK.accent, width: 1.6)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _slugStatus(),
+        ],
       ],
     );
+  }
+
+  /// Chip pilih Bidang Usaha (single-select).
+  Widget _catChip(({String value, String label}) c) {
+    final on = _category == c.value;
+    return GestureDetector(
+      onTap: _busy ? null : () => setState(() => _category = c.value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: on ? BK.accent : BK.card,
+          borderRadius: BorderRadius.circular(BK.rPill),
+          border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
+        ),
+        child: Text(c.label,
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+      ),
+    );
+  }
+
+  /// Baris ringkas alamat auto + tombol "Ubah alamat" (buka editor slug manual).
+  Widget _addressPreview() {
+    final s = _slugify(_name.text.trim());
+    final shown = s.isEmpty ? 'namabisnis' : s;
+    return Row(children: [
+      const Icon(Icons.link_rounded, size: 16, color: BK.ink3),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text('$shown.bookinaja.com',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+      ),
+      TextButton(
+        onPressed: _busy
+            ? null
+            : () {
+                setState(() {
+                  _slugRevealed = true;
+                  _slugEdited = true; // owner ambil alih slug
+                });
+                _scheduleSlugCheck();
+              },
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Text('Ubah alamat',
+            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+      ),
+    ]);
   }
 
   /// Baris status ketersediaan alamat: memeriksa / tersedia / dipakai (+ saran).
@@ -488,7 +588,9 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canNext = _step == 0 ? (_hasName && _slugOk && !_slugChecking) : true;
+    final canNext = _step == 0
+        ? (_hasName && _categoryOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
+        : true;
     return AdaptivePage(
       maxWidth: 560,
       child: Scaffold(

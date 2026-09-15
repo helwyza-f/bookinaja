@@ -250,11 +250,12 @@ class AuthRepository {
   /// [appMode] = Mode Aplikasi awal (booking_pos | booking_only | pos_only).
   /// Ditulis ke booking_form_config tenant sejak dibuat, jadi setup & onboarding
   /// langsung menyesuaikan.
-  Future<String> createWorkspace(String name, {String appMode = 'booking_pos', String? slug}) async {
+  Future<String> createWorkspace(String name, {String appMode = 'booking_pos', String? slug, String? businessCategory}) async {
     final res = await _api.post('/app/workspaces', body: {
       'name': name.trim(),
       'app_mode': appMode,
       if (slug != null && slug.trim().isNotEmpty) 'slug': slug.trim(),
+      if (businessCategory != null && businessCategory.trim().isNotEmpty) 'business_category': businessCategory.trim(),
     });
     final ws = (res is Map && res['workspace'] is Map) ? res['workspace'] as Map : const {};
     return '${ws['slug'] ?? ''}';
