@@ -290,8 +290,31 @@ class BookinajaAdmin extends StatelessWidget {
 
 /// Menentukan layar awal: booting → splash, install pertama → onboarding,
 /// belum login → Landing, sudah → HomeShell.
-class _AuthGate extends StatelessWidget {
+class _AuthGate extends StatefulWidget {
   const _AuthGate();
+  @override
+  State<_AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<_AuthGate> {
+  // Durasi minimum splash branded ditampilkan, supaya tidak sekadar berkedip
+  // saat boot cepat (sesi ter-restore instan). Native splash OS (Android 12+
+  // cuma ikon) dilepas setelah frame pertama → splash Flutter branded muncul
+  // & bertahan minimal ini sebelum transisi ke tujuan.
+  static const _minSplash = Duration(milliseconds: 1600);
+  bool _minSplashDone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Frame pertama _AuthGate = SplashScreen (booting=true) yang identik native.
+    // Lepas native splash begitu tergambar → handoff mulus, splash app terlihat.
+    WidgetsBinding.instance.addPostFrameCallback((_) => FlutterNativeSplash.remove());
+    Future<void>.delayed(_minSplash, () {
+      if (mounted) setState(() => _minSplashDone = true);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
@@ -303,11 +326,8 @@ class _AuthGate extends StatelessWidget {
       cash.bindTenant(slug);
       await cash.ensureLoaded(force: true);
     };
-    if (auth.booting) return const SplashScreen();
-    // Booting selesai → lepas native splash SETELAH frame layar tujuan tergambar
-    // (post-frame) supaya native menyerahkan langsung ke app tanpa kedip. Aman
-    // dipanggil berulang: remove() kedua kali no-op.
-    WidgetsBinding.instance.addPostFrameCallback((_) => FlutterNativeSplash.remove());
+    // Tahan splash sampai boot selesai DAN durasi minimum terlewati.
+    if (auth.booting || !_minSplashDone) return const SplashScreen();
     // Pemasangan pertama (belum pernah lihat intro & belum login) → onboarding.
     if (!auth.isLoggedIn && !auth.introSeen) {
       return OnboardingScreen(onDone: auth.markIntroSeen);
