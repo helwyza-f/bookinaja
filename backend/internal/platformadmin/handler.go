@@ -761,3 +761,57 @@ func (h *Handler) Broadcast(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "target tidak dikenal"})
 	}
 }
+
+// =============================================================================
+// APP VERSION (update control)
+// =============================================================================
+
+// PublicAppVersion — dipanggil app mobile saat launch (tanpa auth). Query
+// ?platform=android|ios → kembalikan build terbaru/min + store url + pesan.
+func (h *Handler) PublicAppVersion(c *gin.Context) {
+	cfg, err := h.repo.GetAppVersionConfig(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat versi"})
+		return
+	}
+	plat := strings.ToLower(strings.TrimSpace(c.Query("platform")))
+	block := cfg.Android
+	if plat == "ios" {
+		block = cfg.IOS
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"platform":     plat,
+		"latest_build": block.LatestBuild,
+		"min_build":    block.MinBuild,
+		"store_url":    block.StoreURL,
+		"message":      cfg.Message,
+	})
+}
+
+func (h *Handler) GetAppVersion(c *gin.Context) {
+	cfg, err := h.repo.GetAppVersionConfig(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	respondData(c, cfg)
+}
+
+func (h *Handler) UpdateAppVersion(c *gin.Context) {
+	var req AppVersionConfig
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload versi tidak valid"})
+		return
+	}
+	if req.Android.MinBuild < 0 || req.Android.LatestBuild < 0 ||
+		req.IOS.MinBuild < 0 || req.IOS.LatestBuild < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "build tidak boleh negatif"})
+		return
+	}
+	if err := h.repo.UpdateAppVersionConfig(c.Request.Context(), req); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	cfg, _ := h.repo.GetAppVersionConfig(c.Request.Context())
+	c.JSON(http.StatusOK, gin.H{"message": "versi aplikasi diperbarui", "data": cfg})
+}

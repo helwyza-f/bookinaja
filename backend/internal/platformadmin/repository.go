@@ -1674,3 +1674,70 @@ func (r *Repository) ListCustomerIDs(ctx context.Context, tenantID string) ([]st
 	}
 	return ids, err
 }
+
+// =============================================================================
+// APP VERSION — kontrol update (soft/force) di platform_feature_settings key
+// 'app_version'. App mobile cek build number-nya vs latest/min per platform.
+// =============================================================================
+
+type AppPlatformVersion struct {
+	LatestBuild int    `json:"latest_build"` // build terbaru tersedia di toko
+	MinBuild    int    `json:"min_build"`    // build minimum wajib (di bawah ini → force)
+	StoreURL    string `json:"store_url"`
+}
+
+type AppVersionConfig struct {
+	Android   AppPlatformVersion `json:"android"`
+	IOS       AppPlatformVersion `json:"ios"`
+	Message   string             `json:"message"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
+func defaultAppVersionConfig() AppVersionConfig {
+	return AppVersionConfig{
+		Android: AppPlatformVersion{
+			StoreURL: "https://play.google.com/store/apps/details?id=id.bookinaja.app",
+		},
+		IOS:     AppPlatformVersion{},
+		Message: "Versi baru Bookinaja tersedia dengan perbaikan & fitur terbaru.",
+	}
+}
+
+func (r *Repository) GetAppVersionConfig(ctx context.Context) (*AppVersionConfig, error) {
+	var row struct {
+		ValueJSON json.RawMessage `db:"value_json"`
+		UpdatedAt time.Time       `db:"updated_at"`
+	}
+	err := r.db.GetContext(ctx, &row, `
+		SELECT value_json, updated_at
+		FROM platform_feature_settings
+		WHERE key = 'app_version'
+		LIMIT 1`)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			cfg := defaultAppVersionConfig()
+			return &cfg, nil
+		}
+		return nil, err
+	}
+	cfg := defaultAppVersionConfig()
+	_ = json.Unmarshal(row.ValueJSON, &cfg)
+	cfg.UpdatedAt = row.UpdatedAt
+	return &cfg, nil
+}
+
+func (r *Repository) UpdateAppVersionConfig(ctx context.Context, cfg AppVersionConfig) error {
+	payload := map[string]any{
+		"android": cfg.Android,
+		"ios":     cfg.IOS,
+		"message": strings.TrimSpace(cfg.Message),
+	}
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('app_version', $1::jsonb, NOW())
+		ON CONFLICT (key)
+		DO UPDATE SET value_json = $1::jsonb, updated_at = NOW()`,
+		mustJSON(payload),
+	)
+	return err
+}

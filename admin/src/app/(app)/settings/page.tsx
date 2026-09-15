@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { AppVersionCard } from "@/components/app-version-card";
 
 const GATEWAYS: { value: "midtrans" | "xendit"; label: string }[] = [
   { value: "midtrans", label: "Midtrans" },
@@ -112,9 +113,11 @@ export default function SettingsPage() {
 
       {data?.updated_at && (
         <p className="text-xs text-muted-foreground">
-          Terakhir diperbarui: {formatDateTime(data.updated_at)}
+          Gateway terakhir diperbarui: {formatDateTime(data.updated_at)}
         </p>
       )}
+
+      <AppVersionCard />
     </div>
   );
 }

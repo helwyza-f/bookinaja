@@ -732,3 +732,37 @@ export function broadcastNotification(payload: {
 export function getEmailLog(id: string) {
   return safeGet<PlatformEmailLog | null>(`/platform/emails/logs/${id}`, null);
 }
+
+// =============================================================================
+// APP VERSION (kontrol update mobile)
+// =============================================================================
+
+export type AppPlatformVersion = {
+  latest_build: number;
+  min_build: number;
+  store_url: string;
+};
+export type AppVersionConfig = {
+  android: AppPlatformVersion;
+  ios: AppPlatformVersion;
+  message: string;
+  updated_at?: string;
+};
+
+const emptyPlatform: AppPlatformVersion = {
+  latest_build: 0,
+  min_build: 0,
+  store_url: "",
+};
+
+export function getAppVersion() {
+  return safeGet<AppVersionConfig>("/platform/app-version", {
+    android: { ...emptyPlatform },
+    ios: { ...emptyPlatform },
+    message: "",
+  });
+}
+
+export function updateAppVersion(cfg: AppVersionConfig) {
+  return api.patch("/platform/app-version", cfg);
+}
