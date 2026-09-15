@@ -36,6 +36,7 @@ function SignupShell() {
 function SignupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -60,7 +61,7 @@ function SignupContent() {
     event.preventDefault();
     setLoading(true);
     try {
-      const res = await signupAccount({ email, password, referral_code: referralCode || undefined });
+      const res = await signupAccount({ name: name.trim() || undefined, email, password, referral_code: referralCode || undefined });
       toast.success(res.message || "Akun Bookinaja dibuat.");
       router.replace(
         `/signup/verify?email=${encodeURIComponent(email)}${res.email_sent ? "&sent=1" : "&sent=0"}`,
@@ -107,7 +108,7 @@ function SignupContent() {
             <div className="mb-6 space-y-4">
               <BookinajaAuthLogo priority />
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Buat akun</h1>
+                <h1 className="text-2xl font-semibold tracking-tight">Buat akun bisnis</h1>
                 <p className="mt-2 text-sm text-slate-500">
                   Setelah akun aktif, kamu lanjut membuat workspace pertama.
                 </p>
@@ -138,6 +139,18 @@ function SignupContent() {
             </div>
 
             <form onSubmit={onSubmit} className="space-y-4">
+              <label className="block space-y-2">
+                <Label>Nama</Label>
+                <Input
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Nama kamu"
+                  autoComplete="name"
+                  className="text-slate-950 placeholder:text-slate-400 dark:border-slate-200 dark:bg-white dark:text-slate-950 dark:placeholder:text-slate-400"
+                  required
+                />
+              </label>
               <label className="block space-y-2">
                 <Label>Email</Label>
                 <Input

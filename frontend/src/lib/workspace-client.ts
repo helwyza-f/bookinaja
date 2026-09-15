@@ -58,6 +58,7 @@ export async function createWorkspace(input: {
   name: string;
   slug?: string;
   business_category?: string;
+  app_mode?: string; // booking_pos | booking_only | pos_only
   referral_code?: string;
 }) {
   const res = await api.post<{

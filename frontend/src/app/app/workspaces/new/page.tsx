@@ -39,6 +39,13 @@ const categories = [
   { id: "other", label: "Kategori lain", model: "other" },
 ];
 
+// Mode aplikasi — mirror mobile create_workspace (app_mode).
+const modes = [
+  { id: "booking_pos", label: "Reservasi + Kasir", desc: "Booking dan kasir jalan bersamaan." },
+  { id: "booking_only", label: "Reservasi saja", desc: "Booking murni — tanpa kasir atau F&B." },
+  { id: "pos_only", label: "Kasir saja", desc: "Kasir/F&B — tanpa reservasi." },
+];
+
 function slugFromName(value: string) {
   return value
     .trim()
@@ -62,6 +69,8 @@ function NewWorkspaceContent() {
   const [slug, setSlug] = useState("");
   const [category, setCategory] = useState("gaming_hub");
   const [customCategory, setCustomCategory] = useState("");
+  const [mode, setMode] = useState("booking_pos"); // booking_pos | booking_only | pos_only
+  const [step, setStep] = useState(0); // 0 = nama+alamat, 1 = mode+kategori
   const [storedReferralCode, setStoredReferralCode] = useState("");
   const [storedIntentLoaded, setStoredIntentLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -125,6 +134,7 @@ function NewWorkspaceContent() {
         name,
         slug: resolvedSlug,
         business_category: finalCategory,
+        app_mode: mode,
         referral_code: referralCode || undefined,
       });
       const intentQuery = signupIntentToQuery({
@@ -184,60 +194,119 @@ function NewWorkspaceContent() {
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          {/* Indikator langkah — mirror mobile create_workspace (2 langkah). */}
+          <div className="mb-5 flex items-center gap-2 text-xs font-medium text-slate-500">
+            <span className={step === 0 ? "text-[#174ea6]" : ""}>1. Nama & alamat</span>
+            <span className="h-px flex-1 bg-slate-200" />
+            <span className={step === 1 ? "text-[#174ea6]" : ""}>2. Mode & kategori</span>
+          </div>
+
           <form onSubmit={onSubmit} className="space-y-5">
-            <label className="block space-y-2">
-              <Label>Nama bisnis</Label>
-              <Input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Contoh: Nexus Gaming Hub"
-                required
-              />
-            </label>
+            {step === 0 ? (
+              <>
+                <label className="block space-y-2">
+                  <Label>Nama bisnis</Label>
+                  <Input
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Contoh: Nexus Gaming Hub"
+                    required
+                  />
+                </label>
 
-            <label className="block space-y-2">
-              <Label>Alamat bisnis</Label>
-              <Input
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-                placeholder={slugFromName(name) || "nexus-gaming"}
-              />
-              <p className="text-xs text-slate-500">
-                Opsional. Preview: {resolvedSlug || "bisnis"}.bookinaja.com
-              </p>
-            </label>
+                <label className="block space-y-2">
+                  <Label>Alamat bisnis</Label>
+                  <Input
+                    value={slug}
+                    onChange={(event) => setSlug(event.target.value)}
+                    placeholder={slugFromName(name) || "nexus-gaming"}
+                  />
+                  <p className="text-xs text-slate-500">
+                    Opsional. Preview: {resolvedSlug || "bisnis"}.bookinaja.com
+                  </p>
+                </label>
 
-            <div className="space-y-2">
-              <Label>Kategori bisnis</Label>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {categories.map((item) => (
-                  <button
-                    key={item.id}
+                <Button
+                  type="button"
+                  disabled={!name.trim()}
+                  onClick={() => setStep(1)}
+                  className="h-10 w-full"
+                >
+                  Lanjut
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label>Mode aplikasi</Label>
+                  <div className="grid gap-2">
+                    {modes.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMode(m.id)}
+                        className={`rounded-lg border px-3 py-3 text-left transition-colors ${
+                          mode === m.id
+                            ? "border-[#174ea6] bg-[#edf4ff]"
+                            : "border-slate-200 bg-white"
+                        }`}
+                      >
+                        <div className="text-sm font-semibold text-slate-900">{m.label}</div>
+                        <div className="text-xs text-slate-500">{m.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Bidang usaha</Label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {categories.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setCategory(item.id)}
+                        className={`rounded-lg border px-3 py-3 text-left text-sm font-medium transition-colors ${
+                          category === item.id
+                            ? "border-[#174ea6] bg-[#edf4ff] text-[#10275c]"
+                            : "border-slate-200 bg-white text-slate-700"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                  {category === "other" ? (
+                    <Input
+                      value={customCategory}
+                      onChange={(event) => setCustomCategory(event.target.value)}
+                      placeholder="Contoh: Music Rehearsal"
+                    />
+                  ) : null}
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
                     type="button"
-                    onClick={() => setCategory(item.id)}
-                    className={`rounded-lg border px-3 py-3 text-left text-sm font-medium transition-colors ${
-                      category === item.id
-                        ? "border-[#174ea6] bg-[#edf4ff] text-[#10275c]"
-                        : "border-slate-200 bg-white text-slate-700"
-                    }`}
+                    variant="outline"
+                    onClick={() => setStep(0)}
+                    className="h-10"
                   >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              {category === "other" ? (
-                <Input
-                  value={customCategory}
-                  onChange={(event) => setCustomCategory(event.target.value)}
-                  placeholder="Contoh: Music Rehearsal"
-                />
-              ) : null}
-            </div>
-
-            <Button type="submit" disabled={loading || !name.trim() || !finalCategory.trim()} className="h-10 w-full">
-              {loading ? "Membuat bisnis..." : "Lanjut setup"}
-              {!loading ? <ArrowRight className="ml-2 h-4 w-4" /> : null}
-            </Button>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Kembali
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={loading || !name.trim() || !finalCategory.trim()}
+                    className="h-10 flex-1"
+                  >
+                    {loading ? "Membuat bisnis..." : "Buat bisnis & lanjut setup"}
+                    {!loading ? <ArrowRight className="ml-2 h-4 w-4" /> : null}
+                  </Button>
+                </div>
+              </>
+            )}
           </form>
         </section>
       </div>

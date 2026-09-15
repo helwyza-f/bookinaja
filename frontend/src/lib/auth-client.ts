@@ -41,6 +41,7 @@ export type AuthMeResponse = {
 };
 
 export async function signupAccount(input: {
+  name?: string;
   email: string;
   password: string;
   referral_code?: string;
