@@ -7,6 +7,7 @@ import 'data/token_store.dart';
 import 'data/session_refresher.dart';
 import 'data/feedback_settings.dart';
 import 'ui/deep_link_service.dart';
+import 'ui/analytics.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/billing_repository.dart';
 import 'repositories/customer_auth_repository.dart';
@@ -109,6 +110,9 @@ void main() async {
     }
   };
   await PushService.instance.init();
+
+  // Analytics (best-effort, setelah Firebase.initializeApp di PushService).
+  AnalyticsService.instance.init();
 
   // Deep-link (app_links + FCM) — router terpusat ke layar.
   DeepLinkService.instance.bind(authController);
@@ -248,6 +252,10 @@ class BookinajaAdmin extends StatelessWidget {
         title: 'Bookinaja',
         debugShowCheckedModeBanner: false,
         navigatorKey: PushService.instance.navigatorKey,
+        navigatorObservers: [
+          if (AnalyticsService.instance.observer != null)
+            AnalyticsService.instance.observer!,
+        ],
         theme: BK.theme(),
         // Tutup keyboard saat tap di area kosong (penting di iOS yang tak
         // menyediakan tombol "done" bawaan pada keyboard).

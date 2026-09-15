@@ -74,4 +74,48 @@ class AppConfig {
   );
 
   static bool get mapsEnabled => mapsApiKey.isNotEmpty && mapsApiKey != 'PASTE_YOUR_GOOGLE_MAPS_API_KEY';
+
+  // --- Kontak & tautan bantuan (Help & Support) --------------------------------
+
+  /// Email support platform. Override: --dart-define=SUPPORT_EMAIL=...
+  static const String supportEmail = String.fromEnvironment(
+    'SUPPORT_EMAIL',
+    defaultValue: 'support@bookinaja.com',
+  );
+
+  /// Nomor WhatsApp support (format internasional tanpa +, mis. 62812xxxx).
+  /// Kosong = baris WhatsApp disembunyikan. Isi lewat:
+  /// --dart-define=SUPPORT_WHATSAPP=62812xxxxxxx
+  static const String supportWhatsapp = String.fromEnvironment(
+    'SUPPORT_WHATSAPP',
+    defaultValue: '',
+  );
+
+  /// URL dokumentasi/panduan (marketing web).
+  static const String docsUrl = String.fromEnvironment(
+    'DOCS_URL',
+    defaultValue: 'https://bookinaja.com/documentation',
+  );
+  static const String privacyUrl = String.fromEnvironment(
+    'PRIVACY_URL',
+    defaultValue: 'https://bookinaja.com/privacy',
+  );
+  static const String termsUrl = String.fromEnvironment(
+    'TERMS_URL',
+    defaultValue: 'https://bookinaja.com/terms',
+  );
+
+  /// Package id Android untuk deep-link Play Store (Rate app).
+  static const String androidPackageId = String.fromEnvironment(
+    'ANDROID_PACKAGE_ID',
+    defaultValue: 'id.bookinaja.app',
+  );
+
+  /// App Store ID iOS (angka). Kosong = fallback ke openStoreListing plugin.
+  static const String iosAppStoreId = String.fromEnvironment(
+    'IOS_APP_STORE_ID',
+    defaultValue: '',
+  );
+
+  static bool get supportWhatsappEnabled => supportWhatsapp.trim().isNotEmpty;
 }

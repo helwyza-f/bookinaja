@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../theme.dart';
+import '../ui/analytics.dart';
+import '../ui/rate_service.dart';
 import '../ui/responsive.dart';
 import '../ui/skeletons.dart';
 import '../ui/slot_picker.dart';
@@ -183,8 +185,11 @@ class _FlowState extends State<_Flow> {
     if (!mounted) return;
     if (booking != null) {
       context.read<BookingsController>().addLocal(booking);
+      AnalyticsService.instance.log('booking_created', {'source': 'admin'});
       Navigator.of(context).pop();
       _snack('Booking ${booking.customer} dibuat', BK.live);
+      // Aksi bernilai → mungkin minta rating (throttled, sistem yg memutuskan).
+      RateService.instance.registerPositiveActionAndMaybeAsk();
     } else {
       _snack(c.submitError ?? 'Gagal membuat booking', BK.crit);
     }

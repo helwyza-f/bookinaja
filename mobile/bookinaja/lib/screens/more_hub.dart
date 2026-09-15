@@ -22,6 +22,7 @@ import 'app_mode_settings.dart';
 import 'owner_account_settings.dart';
 import 'feedback_settings_screen.dart';
 import 'activity_log_screen.dart';
+import 'help_support_screen.dart';
 
 class MoreHubScreen extends StatelessWidget {
   const MoreHubScreen({super.key});
@@ -145,6 +146,9 @@ class MoreHubScreen extends StatelessWidget {
                 'Siapa mengubah apa & kapan', () => go(const ActivityLogScreen())),
             const SizedBox(height: 18),
           ],
+          _tile(context, Icons.help_outline, 'Bantuan & Dukungan',
+              'FAQ, kontak, beri rating', () => go(const HelpSupportScreen())),
+          const SizedBox(height: 18),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: BK.ink, backgroundColor: BK.card, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(vertical: 14), minimumSize: const Size.fromHeight(0)),
             onPressed: () => context.read<AuthController>().switchWorkspace(),
