@@ -26,8 +26,9 @@ class AppUpdateService {
     _checked = true;
     try {
       final info = await PackageInfo.fromPlatform();
-      final current = info.version.trim(); // mis. "1.0.1" (versionName / CFBundleShortVersionString)
-      if (current.isEmpty) return;
+      final curVersion = info.version.trim(); // mis. "1.0.1"
+      final curBuild = int.tryParse(info.buildNumber.trim()) ?? 0;
+      if (curVersion.isEmpty && curBuild <= 0) return;
 
       final platform = Platform.isIOS ? 'ios' : 'android';
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/public/app-version?platform=$platform');
@@ -35,23 +36,37 @@ class AppUpdateService {
       if (res.statusCode != 200) return;
 
       final j = jsonDecode(res.body) as Map<String, dynamic>;
-      final latest = '${j['latest_version'] ?? ''}'.trim();
-      final min = '${j['min_version'] ?? ''}'.trim();
+      final latestV = '${j['latest_version'] ?? ''}'.trim();
+      final minV = '${j['min_version'] ?? ''}'.trim();
+      final latestB = (j['latest_build'] as num?)?.toInt() ?? 0;
+      final minB = (j['min_build'] as num?)?.toInt() ?? 0;
       final storeUrl = '${j['store_url'] ?? ''}'.trim();
       final message = '${j['message'] ?? ''}'.trim();
 
-      if (min.isNotEmpty && _cmp(current, min) < 0) {
+      // Older = version lebih rendah; bila version sama (atau version tak
+      // dikonfigurasi), build lebih rendah. Field kosong/0 = diabaikan.
+      bool older(String cfgV, int cfgB) {
+        if (cfgV.isNotEmpty && curVersion.isNotEmpty) {
+          final vc = _cmp(curVersion, cfgV);
+          if (vc != 0) return vc < 0;
+        }
+        if (cfgB > 0) return curBuild < cfgB;
+        return false;
+      }
+
+      if ((minV.isNotEmpty || minB > 0) && older(minV, minB)) {
         _showDialog(forced: true, storeUrl: storeUrl, message: message);
         return;
       }
-      if (latest.isNotEmpty && _cmp(current, latest) < 0) {
+      if ((latestV.isNotEmpty || latestB > 0) && older(latestV, latestB)) {
+        final key = '$latestV/$latestB';
         final prefs = await SharedPreferences.getInstance();
-        if (prefs.getString('update_soft_dismissed_version') == latest) return;
+        if (prefs.getString('update_soft_dismissed') == key) return;
         _showDialog(
           forced: false,
           storeUrl: storeUrl,
           message: message,
-          latestVersion: latest,
+          softKey: key,
         );
       }
     } catch (_) {
@@ -83,7 +98,7 @@ class AppUpdateService {
     required bool forced,
     required String storeUrl,
     required String message,
-    String? latestVersion,
+    String? softKey,
   }) {
     final nav = appNavigatorKey.currentState;
     final ctx = nav?.overlay?.context;
@@ -112,10 +127,9 @@ class AppUpdateService {
               TextButton(
                 onPressed: () async {
                   final navigator = Navigator.of(dctx);
-                  if (latestVersion != null) {
+                  if (softKey != null) {
                     final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString(
-                        'update_soft_dismissed_version', latestVersion);
+                    await prefs.setString('update_soft_dismissed', softKey);
                   }
                   navigator.pop();
                 },

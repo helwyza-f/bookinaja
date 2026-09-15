@@ -783,6 +783,8 @@ func (h *Handler) PublicAppVersion(c *gin.Context) {
 		"platform":       plat,
 		"latest_version": block.LatestVersion,
 		"min_version":    block.MinVersion,
+		"latest_build":   block.LatestBuild,
+		"min_build":      block.MinBuild,
 		"store_url":      block.StoreURL,
 		"message":        cfg.Message,
 	})

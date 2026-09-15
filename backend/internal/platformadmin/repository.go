@@ -1680,9 +1680,16 @@ func (r *Repository) ListCustomerIDs(ctx context.Context, tenantID string) ([]st
 // 'app_version'. App mobile cek build number-nya vs latest/min per platform.
 // =============================================================================
 
+// AppPlatformVersion menyimpan version (semver) DAN build number. App
+// membandingkan sebagai tuple: version dulu, build sebagai tiebreaker saat
+// version sama. Field kosong/0 = dimensi itu diabaikan. Ini memungkinkan
+// pakai build number saja (version tetap "1.0.1", naikkan build) sekarang,
+// lalu beralih ke version saat iOS memaksa naik CFBundleShortVersionString.
 type AppPlatformVersion struct {
-	LatestVersion string `json:"latest_version"` // versi terbaru di toko, mis. "1.0.2"
-	MinVersion    string `json:"min_version"`    // versi minimum wajib (di bawah ini → force)
+	LatestVersion string `json:"latest_version"` // mis. "1.0.2" (kosong = abaikan)
+	MinVersion    string `json:"min_version"`    // versi minimum wajib
+	LatestBuild   int    `json:"latest_build"`   // build terbaru (0 = abaikan)
+	MinBuild      int    `json:"min_build"`      // build minimum wajib
 	StoreURL      string `json:"store_url"`
 }
 
