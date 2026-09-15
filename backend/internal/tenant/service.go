@@ -3008,14 +3008,19 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
 			Required:    true,
 		})
-		steps = append(steps, TenantOnboardingStep{
-			ID:          "category",
-			Label:       "Pilih kategori bisnis",
-			Description: "Tentukan kategori supaya bisnis muncul di tempat yang tepat di pencarian pelanggan.",
-			Href:        "/admin/settings/bisnis",
-			Complete:    snapshot.HasCategory,
-			Required:    true,
-		})
+		// Kategori dipilih saat Create Workspace → normalnya SELALU terisi. Step
+		// hanya ditampilkan sebagai jaring pengaman bila entah bagaimana kosong
+		// (mis. tenant lama). Gerbang can_publish tetap memakai HasCategory.
+		if !snapshot.HasCategory {
+			steps = append(steps, TenantOnboardingStep{
+				ID:          "category",
+				Label:       "Pilih kategori bisnis",
+				Description: "Tentukan kategori supaya bisnis muncul di tempat yang tepat di pencarian pelanggan.",
+				Href:        "/admin/settings/bisnis",
+				Complete:    false,
+				Required:    true,
+			})
+		}
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "location",
 			Label:       "Tandai lokasi di peta",
