@@ -91,7 +91,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   final _tagline = TextEditingController();
   final _about = TextEditingController();
   final _whatsapp = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
   final _address = TextEditingController();
+  final _locNote = TextEditingController();
   final _instagram = TextEditingController();
   final _tiktok = TextEditingController();
   String _category = '';
@@ -139,7 +142,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   @override
   void dispose() {
     for (final c in [
-      _name, _slogan, _tagline, _about, _whatsapp, _address, _instagram, _tiktok,
+      _name, _slogan, _tagline, _about, _whatsapp, _phone, _email, _address, _locNote, _instagram, _tiktok,
       _featureInput, _cta, _customCat,
     ]) {
       c.dispose();
@@ -163,7 +166,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       _tagline.text = s('tagline');
       _about.text = s('about_us');
       _whatsapp.text = s('whatsapp_number');
+      _phone.text = s('phone');
+      _email.text = s('business_email');
       _address.text = s('address');
+      _locNote.text = s('location_note');
       _instagram.text = s('instagram_url');
       _tiktok.text = s('tiktok_url');
       setState(() {
@@ -298,7 +304,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     profile['tagline'] = _tagline.text.trim();
     profile['about_us'] = _about.text.trim();
     profile['whatsapp_number'] = _whatsapp.text.trim();
+    profile['phone'] = _phone.text.trim();
+    profile['business_email'] = _email.text.trim();
     profile['address'] = _address.text.trim();
+    profile['location_note'] = _locNote.text.trim();
     profile['latitude'] = _lat;
     profile['longitude'] = _lng;
     profile['instagram_url'] = _instagram.text.trim();
@@ -452,6 +461,14 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         location: 'Tombol chat di bagian bawah',
                         badge: _Badge.wajib,
                         field: 'whatsapp'),
+                    _field('Telepon', _phone,
+                        hint: 'Nomor telepon (opsional, ≠ WhatsApp)',
+                        keyboard: TextInputType.phone,
+                        badge: _Badge.opsional),
+                    _field('Email bisnis', _email,
+                        hint: 'email kontak publik (opsional)',
+                        keyboard: TextInputType.emailAddress,
+                        badge: _Badge.opsional),
                     // Peta DULU → alamat terisi otomatis dari titik yang dipilih.
                     _locationCard(),
                     _field('Alamat', _address,
@@ -460,6 +477,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                         location: 'Info lokasi di bagian bawah',
                         badge: _Badge.wajib,
                         field: 'address'),
+                    _field('Catatan / patokan', _locNote,
+                        hint: 'mis. sebelah masjid, lantai 2 (opsional)',
+                        maxLines: 2,
+                        badge: _Badge.opsional),
                     _field('Instagram', _instagram,
                         hint: '@username atau URL',
                         location: 'Ikon sosial di bagian bawah',
@@ -1034,7 +1055,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
     if (ok != true) return;
     setState(() {
-      for (final c in [_name, _slogan, _tagline, _about, _whatsapp, _address, _instagram, _tiktok]) {
+      for (final c in [_name, _slogan, _tagline, _about, _whatsapp, _phone, _email, _address, _locNote, _instagram, _tiktok]) {
         c.clear();
       }
       _featureInput.clear();
