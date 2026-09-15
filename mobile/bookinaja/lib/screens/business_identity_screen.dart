@@ -7,7 +7,6 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
 import 'landing_preview_screen.dart';
-import 'location_picker_screen.dart';
 
 /// Identitas & kontak bisnis (owner). Mengedit subset field profil tenant yang
 /// paling sering diubah sambil jalan. Tersimpan lewat PUT /admin/profile (objek
@@ -443,27 +442,12 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                     // hero (slogan → nama → kategori → tagline), lalu Tentang,
                     // lalu kontak & lokasi. Slogan didahulukan karena tampil
                     // sebagai label kecil PALING ATAS (di atas nama) di hero.
-                    _group('HERO · TAMPIL PALING ATAS'),
-                    _field('Slogan', _slogan,
-                        hint: 'mis. Kopi & suasana',
-                        location: 'Label kecil paling atas (di atas nama)',
-                        badge: _Badge.wajib,
-                        field: 'slogan'),
-                    _field('Nama bisnis', _name,
-                        hint: 'mis. Kopi Senja',
-                        location: 'Judul besar, tepat di bawah slogan',
-                        badge: _Badge.wajib,
-                        field: 'name'),
-                    _categorySelector(),
-                    _field('Tagline', _tagline,
-                        hint: 'mis. Kopi diseduh dadakan tiap sore',
-                        location: 'Kalimat di bawah nama',
-                        badge: _Badge.wajib,
-                        field: 'tagline'),
-                    // Field hero landing (tampil di hero, tepat setelah tagline)
-                    // — diletakkan di sini agar urutan form = urutan landing.
+                    // Nama, slogan, tagline, kategori, tentang, kontak & lokasi
+                    // PINDAH ke layar fokus (Identitas dasar / Lokasi / Informasi
+                    // Usaha). Layar ini kini mengurus KONTEN HALAMAN: hero (desc),
+                    // fitur, CTA, media sosial, dan section bawah.
                     if (_pb != null) ...[
-                      const SizedBox(height: 8),
+                      _group('HERO'),
                       _pbDefaultNote(),
                       const SizedBox(height: 12),
                       ..._landingGroups(tier: 'A', onlyTypes: const {'hero'}),
@@ -478,41 +462,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                           field: 'cta'),
                     ],
                     const SizedBox(height: 8),
-                    _group('TENTANG · SECTION BAWAH'),
-                    _field('Tentang', _about,
-                        hint: 'Deskripsi singkat bisnismu',
-                        maxLines: 4,
-                        location: 'Paragraf di bagian bawah halaman',
-                        badge: _Badge.wajib,
-                        field: 'about_us'),
-                    const SizedBox(height: 8),
-                    _group('KONTAK & LOKASI · BAGIAN BAWAH'),
-                    _field('WhatsApp', _whatsapp,
-                        hint: '08xxxxxxxxxx',
-                        keyboard: TextInputType.phone,
-                        location: 'Tombol chat di bagian bawah',
-                        badge: _Badge.wajib,
-                        field: 'whatsapp'),
-                    _field('Telepon', _phone,
-                        hint: 'Nomor telepon (opsional, ≠ WhatsApp)',
-                        keyboard: TextInputType.phone,
-                        badge: _Badge.opsional),
-                    _field('Email bisnis', _email,
-                        hint: 'email kontak publik (opsional)',
-                        keyboard: TextInputType.emailAddress,
-                        badge: _Badge.opsional),
-                    // Peta DULU → alamat terisi otomatis dari titik yang dipilih.
-                    _locationCard(),
-                    _field('Alamat', _address,
-                        hint: 'Terisi otomatis dari peta — bisa diedit',
-                        maxLines: 2,
-                        location: 'Info lokasi di bagian bawah',
-                        badge: _Badge.wajib,
-                        field: 'address'),
-                    _field('Catatan / patokan', _locNote,
-                        hint: 'mis. sebelah masjid, lantai 2 (opsional)',
-                        maxLines: 2,
-                        badge: _Badge.opsional),
+                    _group('MEDIA SOSIAL'),
                     _field('Instagram', _instagram,
                         hint: '@username atau URL',
                         location: 'Ikon sosial di bagian bawah',
@@ -714,180 +664,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     );
   }
 
-  /// Buka map picker; hasil (lat/lng + alamat) diisi balik ke state & field
-  /// alamat. Titik peta = sumber kebenaran lokasi: alamat hasil konfirmasi di
-  /// peta SELALU mengisi field (owner sudah melihatnya di picker), lalu bisa
-  /// disunting untuk detail (patokan/blok). Ini menjaga alamat & titik sinkron.
-  Future<void> _openLocationPicker() async {
-    final res = await Navigator.of(context).push<PickedLocation>(MaterialPageRoute(
-      builder: (_) => LocationPickerScreen(
-        initialLat: _lat,
-        initialLng: _lng,
-        initialAddress: _address.text.trim(),
-      ),
-      fullscreenDialog: true,
-    ));
-    if (res == null || !mounted) return;
-    setState(() {
-      _lat = res.latitude;
-      _lng = res.longitude;
-      if (res.address.isNotEmpty) _address.text = res.address;
-      _dirty = true;
-    });
-  }
-
-  Widget _locationCard() {
-    final has = _lat != null && _lng != null;
-    return Padding(
-      key: _anchorKey('location'),
-      padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(BK.rSm),
-        onTap: _openLocationPicker,
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: has ? BK.liveSoft : BK.card,
-            borderRadius: BorderRadius.circular(BK.rSm),
-            border: Border.all(color: has ? BK.live.withValues(alpha: .4) : BK.line),
-          ),
-          child: Row(children: [
-            Icon(has ? Icons.location_on_rounded : Icons.add_location_alt_outlined,
-                size: 22, color: has ? BK.live : BK.accent),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Text('Titik lokasi di peta',
-                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 8),
-                  _badgeChip(_Badge.wajib),
-                ]),
-                const SizedBox(height: 2),
-                if (has) ...[
-                  // Alamat yang sama dengan field di atas → terbaca satu kesatuan.
-                  if (_address.text.trim().isNotEmpty)
-                    Text(
-                      _address.text.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.caption.copyWith(color: BK.ink2, height: 1.3),
-                    ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)} · ketuk untuk ubah',
-                    style: const TextStyle(fontSize: 10.5, color: BK.ink3, height: 1.2),
-                  ),
-                ] else
-                  Text(
-                    'Tandai lokasi bisnismu di peta (ala Gojek)',
-                    style: BKText.hintN.copyWith(height: 1.3),
-                  ),
-              ]),
-            ),
-            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _categoryChip({required String label, required bool selected, required VoidCallback onTap, IconData? leading}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(BK.rSm),
-          border: Border.all(color: selected ? BK.accent : BK.line),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (selected) ...[
-            const Icon(Icons.check_rounded, size: 14, color: Colors.white),
-            const SizedBox(width: 5),
-          ] else if (leading != null) ...[
-            Icon(leading, size: 14, color: BK.ink3),
-            const SizedBox(width: 5),
-          ],
-          Text(label,
-              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: selected ? Colors.white : BK.ink2)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _categoryGroup(String title, String model) {
-    final opts = _categories.where((e) => e.model == model).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(title, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: .4)),
-      ),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final o in opts)
-          _categoryChip(
-            label: o.label,
-            selected: !_customCategory && _category == o.value,
-            onTap: () => setState(() {
-              _customCategory = false;
-              _category = o.value;
-              _dirty = true;
-            }),
-          ),
-      ]),
-      const SizedBox(height: 12),
-    ]);
-  }
-
-  Widget _categorySelector() {
-    return Padding(
-      key: _anchorKey('category'),
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Text('Kategori', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(width: 8),
-          _badgeChip(_Badge.wajib),
-        ]),
-        const SizedBox(height: 10),
-        _categoryGroup('BOOKING', 'booking'),
-        _categoryGroup('MAKAN / F&B', 'fnb'),
-        // Opsi kategori custom.
-        _categoryChip(
-          label: 'Lainnya…',
-          selected: _customCategory,
-          leading: Icons.add_rounded,
-          onTap: () => setState(() {
-            _customCategory = true;
-            _dirty = true;
-          }),
-        ),
-        if (_customCategory) ...[
-          const SizedBox(height: 8),
-          TextField(
-            controller: _customCat,
-            onChanged: (_) => setState(() => _dirty = true),
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              hintText: 'mis. Nasi Padang, Seblak, Barbershop…',
-              isDense: true,
-              filled: true,
-              fillColor: BK.card,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 5, left: 2),
-            child: Text('Dipakai sebagai kategori bisnismu di halaman jelajah.',
-                style: BKText.smallN),
-          ),
-        ],
-      ]),
-    );
-  }
 
   bool _hasTierB() =>
       _kLandingFields.any((f) => f.tier == 'B' && _secTypes.contains(f.type));
