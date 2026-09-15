@@ -719,6 +719,8 @@ export function broadcastNotification(payload: {
   body?: string;
   tenant_id?: string;
   customer_id?: string;
+  link?: string;
+  image_url?: string;
 }) {
   return api.post("/platform/notifications/broadcast", payload);
 }

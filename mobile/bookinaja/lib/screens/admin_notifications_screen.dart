@@ -3,11 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../theme.dart';
 import '../models/app_notification.dart';
-import '../models/booking.dart';
 import '../repositories/admin_notifications_repository.dart';
 import '../state/admin_notifications_controller.dart';
-import 'booking_detail.dart';
-import 'kasir_order_detail.dart';
+import '../ui/notification_router.dart';
 
 /// Inbox notifikasi tenant (admin/staff). Feed bersama: booking baru, perlu
 /// verifikasi, pesanan masuk, ulasan, dll. Tap → detail terkait (admin).
@@ -66,31 +64,10 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
       } catch (_) {}
     }
     if (!mounted) return;
-    final orderId = '${n.data['order_id'] ?? ''}'.trim();
-    if (orderId.isNotEmpty) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: orderId)));
-      return;
-    }
-    final bookingId = n.bookingId.trim();
-    if (bookingId.isNotEmpty) {
-      // Detail booking admin memuat penuh via id; Booking placeholder cukup.
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => BookingDetailScreen(
-          booking: Booking(
-            id: bookingId,
-            code: bookingId.length >= 8 ? bookingId.substring(0, 8).toUpperCase() : bookingId,
-            customer: '',
-            resource: '',
-            time: '',
-            status: BookingStatus.pending,
-            total: 0,
-            paid: 0,
-          ),
-        ),
-      ));
-      return;
-    }
-    _load();
+    // Router terpusat: deep-link/link/order/booking → screen terkait (branch
+    // staff otomatis via DeepLinkService); broadcast / tautan web / tanpa target
+    // → detail notifikasi.
+    NotificationRouter.open(context, n);
   }
 
   @override

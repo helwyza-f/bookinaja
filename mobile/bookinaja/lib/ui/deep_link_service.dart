@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../state/auth_controller.dart';
 import '../models/booking.dart';
@@ -148,6 +149,13 @@ class DeepLinkService {
         nav.push(MaterialPageRoute(builder: (_) => CustomerBookingDetailScreen(bookingId: id)));
       }
       return;
+    }
+
+    // Tidak cocok pola internal apa pun. Bila ini tautan web (http/https),
+    // buka di browser eksternal — mendukung notif broadcast yg menautkan web.
+    if (uri.scheme == 'http' || uri.scheme == 'https') {
+      // ignore: discarded_futures
+      launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 

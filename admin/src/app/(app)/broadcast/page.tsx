@@ -41,6 +41,8 @@ export default function BroadcastPage() {
   const [customerId, setCustomerId] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [link, setLink] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [sending, setSending] = useState(false);
 
   const needTenant = target === "tenant_staff" || target === "tenant_customers";
@@ -68,11 +70,15 @@ export default function BroadcastPage() {
         body: body.trim(),
         tenant_id: needTenant ? tenantId : undefined,
         customer_id: needCustomer ? customerId.trim() : undefined,
+        link: link.trim() || undefined,
+        image_url: imageUrl.trim() || undefined,
       });
       const n = res.data?.queued ?? 0;
       toast.success(`Terkirim / antre untuk ${n} penerima`);
       setTitle("");
       setBody("");
+      setLink("");
+      setImageUrl("");
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data
@@ -163,6 +169,29 @@ export default function BroadcastPage() {
               placeholder="Tulis isi notifikasi…"
               value={body}
               onChange={(e) => setBody(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Link tujuan (opsional)</Label>
+            <Input
+              placeholder="bookinaja://tenant/slug  •  https://bookinaja.com/…  •  https://web-lain.com"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Deep-link internal (mis. <code>bookinaja://order/&lt;id&gt;</code>,{" "}
+              <code>bookinaja://tenant/&lt;slug&gt;</code>) membuka layar terkait;
+              URL web membuka browser. Kosongkan = buka detail notifikasi saja.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Gambar (URL, opsional)</Label>
+            <Input
+              placeholder="https://cdn.bookinaja.com/…"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
             />
           </div>
 

@@ -679,6 +679,8 @@ func (h *Handler) Broadcast(c *gin.Context) {
 		CustomerID string `json:"customer_id"`
 		Title      string `json:"title" binding:"required"`
 		Body       string `json:"body"`
+		LinkURL    string `json:"link"`      // deep-link internal (bookinaja://…) atau URL web
+		ImageURL   string `json:"image_url"` // banner opsional di detail notifikasi
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "target dan title wajib diisi"})
@@ -691,6 +693,12 @@ func (h *Handler) Broadcast(c *gin.Context) {
 		return
 	}
 	data := map[string]string{"source": "platform_broadcast"}
+	if l := strings.TrimSpace(req.LinkURL); l != "" {
+		data["link"] = l
+	}
+	if img := strings.TrimSpace(req.ImageURL); img != "" {
+		data["image_url"] = img
+	}
 	ctx := c.Request.Context()
 
 	switch req.Target {

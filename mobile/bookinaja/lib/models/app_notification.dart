@@ -26,6 +26,13 @@ class AppNotification {
   /// order_id yang tertaut (bila ada) — notif terkait self-order/penjualan.
   String get orderId => '${data['order_id'] ?? ''}';
 
+  /// Tautan tujuan notif (advanced): deep-link internal (`bookinaja://...` atau
+  /// `https://bookinaja.com/...`) ATAU URL web eksternal. Kosong = tanpa target.
+  String get linkUrl => '${data['deep_link'] ?? data['link'] ?? ''}'.trim();
+
+  /// Gambar/banner opsional untuk ditampilkan di detail notifikasi.
+  String get imageUrl => '${data['image_url'] ?? data['image'] ?? ''}'.trim();
+
   factory AppNotification.fromJson(Map<String, dynamic> j) {
     DateTime? parse(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
     return AppNotification(
