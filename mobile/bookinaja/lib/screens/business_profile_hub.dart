@@ -119,7 +119,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.storefront_outlined,
             title: 'Informasi Usaha',
-            sub: 'Pemilik, nama, bidang usaha, wilayah',
+            sub: 'Pemilik, wilayah, lama beroperasi',
             onTap: () => _go(const BusinessInfoScreen()),
           ),
           _tile(

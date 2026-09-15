@@ -43,9 +43,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     (value: 'gt3', label: 'Lebih dari 3 tahun'),
   ];
 
-  final _name = TextEditingController(); // Nama Usaha
   Map<String, dynamic> _profile = {};
-  String _category = '';
   String _age = '';
   String _province = '';
   String _city = '';
@@ -54,17 +52,24 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   bool _saving = false;
   String? _error;
 
+  // Nama & Bidang Usaha ditampilkan read-only di sini (rumah editnya = Identitas
+  // & kontak, tempat nama jadi judul hero & kategori jadi dasar discovery).
+  String get _name => '${_profile['name'] ?? ''}'.trim();
+  String get _categoryValue => '${_profile['business_category'] ?? ''}'.trim();
+  String get _categoryLabel {
+    final v = _categoryValue;
+    if (v.isEmpty) return '';
+    for (final c in _categories) {
+      if (c.value == v) return c.label;
+    }
+    return v; // kategori custom → tampilkan apa adanya
+  }
+
   @override
   void initState() {
     super.initState();
     IdRegions.ensureLoaded();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -77,8 +82,6 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       String s(String k) => '${p[k] ?? ''}';
       setState(() {
         _profile = p;
-        _name.text = s('name');
-        _category = s('business_category');
         _age = s('business_age');
         _province = s('province');
         _city = s('city');
@@ -93,16 +96,11 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   }
 
   Future<void> _save() async {
-    if (_name.text.trim().isEmpty) {
-      BkToast.error(context, 'Nama usaha wajib diisi');
-      return;
-    }
     setState(() => _saving = true);
     try {
-      // Kirim profil PENUH + field yang diedit (UpdateProfile menimpa).
+      // Kirim profil PENUH; nama & kategori dibiarkan apa adanya (diedit di
+      // Identitas & kontak). Hanya field milik halaman ini yang di-set.
       final body = Map<String, dynamic>.from(_profile);
-      body['name'] = _name.text.trim();
-      body['business_category'] = _category;
       body['business_age'] = _age;
       body['province'] = _province;
       body['city'] = _city;
@@ -157,17 +155,17 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                       const SizedBox(height: 20),
                       _label('NAMA USAHA'),
                       const SizedBox(height: 8),
-                      TextField(
-                        controller: _name,
-                        enabled: !_saving,
-                        textCapitalization: TextCapitalization.words,
-                        style: BKText.bodyN.copyWith(fontWeight: FontWeight.w600),
-                        decoration: _dec('Nama bisnismu'),
+                      _readonlyField(
+                        _name.isEmpty ? '—' : _name,
+                        note: 'Ubah di Identitas & kontak (jadi judul halaman)',
                       ),
                       const SizedBox(height: 20),
                       _label('BIDANG USAHA'),
-                      const SizedBox(height: 10),
-                      Wrap(spacing: 8, runSpacing: 8, children: [for (final c in _categories) _catChip(c)]),
+                      const SizedBox(height: 8),
+                      _readonlyField(
+                        _categoryLabel.isEmpty ? 'Belum dipilih' : _categoryLabel,
+                        note: 'Ubah di Identitas & kontak (dasar discovery)',
+                      ),
                       const SizedBox(height: 20),
                       _label('LAMA BEROPERASI'),
                       const SizedBox(height: 4),
@@ -211,18 +209,6 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   Widget _label(String t) =>
       Text(t, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1));
 
-  InputDecoration _dec(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-        filled: true,
-        fillColor: BK.card,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        enabledBorder:
-            OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.line)),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
-      );
-
   Widget _readonlyField(String value, {required String note}) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -240,23 +226,6 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
           Text(note, style: BKText.captionN),
         ],
       );
-
-  Widget _catChip(({String value, String label}) c) {
-    final on = _category == c.value;
-    return GestureDetector(
-      onTap: _saving ? null : () => setState(() => _category = c.value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: on ? BK.accent : BK.card,
-          borderRadius: BorderRadius.circular(BK.rPill),
-          border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
-        ),
-        child: Text(c.label,
-            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
-      ),
-    );
-  }
 
   Widget _ageChip(({String value, String label}) a) {
     final on = _age == a.value;
