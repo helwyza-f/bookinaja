@@ -1,0 +1,97 @@
+# Webapp Revamp — Rencana & Sisa Langkah
+
+**Tujuan:** mirror mobile app → webapp (`frontend/`) agar konsisten. Mulai dari
+register/onboarding, prioritas **Tenant Admin panel**.
+
+**Keputusan:**
+- Design system: **shadcn existing + samakan nuansa** (bukan port token BK mobile).
+- Fokus: Redesign UI/UX + restrukturisasi IA/routing.
+- Sumber kebenaran = **mobile app**.
+
+**Konvensi:** frontend deploy via CI (push `main` → build+deploy ~7 menit).
+Backend sebagian besar sudah ada (dipakai mobile) → revamp ini terutama frontend.
+
+---
+
+## Alur account-first (mobile = target)
+
+1. **Signup** — Nama · Email · Password (+ Google). Akun aktif tanpa verifikasi
+   (verifikasi di-gate saat publish).
+2. **Create Workspace** — 2 langkah: (1) Nama + Alamat(slug), (2) Mode aplikasi
+   (`app_mode`: booking_pos/booking_only/pos_only) + Bidang usaha (kategori).
+3. **Setup Bisnis** — checklist `GET /admin/tenant/onboarding-summary` **di dalam
+   admin** (mode-aware): identity → location → visual → resources|menu → payments
+   → verify_email. Bukan step-machine terpisah.
+4. **Admin hub** (`more_hub`) — operasional + settings, grup berbasis niat.
+
+---
+
+## Status fase
+
+- ✅ **Fase 1 — Register + Create Workspace** (commit `9f1cecb4`)
+  - `/signup`: tambah field **Nama** → `/auth/signup` (backend `SignupReq` sudah terima `name`).
+  - `/app/workspaces/new`: jadi **2 langkah** + kirim `app_mode` (backend `CreateWorkspaceReq` sudah dukung).
+  - `auth-client.signupAccount` & `workspace-client.createWorkspace` diperluas.
+
+- ✅ **Fase 2 — Setup Bisnis** (commit `54e1103a`)
+  - Temuan: mobile Setup Bisnis = checklist `onboarding-summary` **di dalam admin**
+    (web dashboard sudah merender-nya), BUKAN step-machine akun `workspace_onboarding_states`.
+  - Arahkan funnel ke `/admin/dashboard` via `getTenantAdminEntryUrl`:
+    create workspace sukses, `/app/onboarding` hub, dan daftar workspaces.
+  - Step-machine `/app/onboarding/*` ditinggalkan (file belum dihapus → cleanup menyusul).
+
+---
+
+## Sisa langkah
+
+### Fase 3 — Tenant Admin IA (mirror `more_hub`) — PRIORITAS
+Restrukturisasi navigasi/IA (bukan redesign visual). Backend: nol.
+
+**Target grup (berbasis niat, mirror mobile):**
+
+| Grup | Isi target |
+|---|---|
+| KELOLA | Customer · Resource · Menu F&B · Meja/Pesan di Meja |
+| JUALAN & LAYANAN | POS/Kasir · Terima pesanan · Promo & voucher |
+| KEUANGAN | Laporan · Biaya · Pembayaran & kebijakan (Metode Bayar + Gateway + Kebijakan + Nota) |
+| TAMPILAN & HALAMAN | Profil bisnis (Informasi Usaha→Identitas→Lokasi→Halaman&tampilan→Branding) · Page Builder · Feed/Discovery · Postingan |
+| SISTEM & AKUN | Staff & akses · Mode Aplikasi · Akun · Billing · Umpan balik · Log aktivitas · Smart Point · Discord · Bantuan |
+
+- **3a — Reorganisasi nav** (mulai di sini; risiko rendah, non-destruktif):
+  `admin-nav-config.ts` → 5 grup niat (ganti `core/growth/ops/system`); samakan
+  label mobile ("Menu"→"Menu F&B", "Bisnis"→"Profil bisnis"); + `settings-sidebar` grouping.
+- **Mode-aware menyeluruh:** perluas field `modes` ke sidebar utama —
+  `booking_only` sembunyikan POS/Kasir/Menu; `pos_only` sembunyikan Bookings/Kalender/Resources.
+- **3b — Profil Bisnis hub** selaras mobile (Identitas dasar & Lokasi sebagai
+  sub-menu; halaman `settings/bisnis` yang besar dipecah/di-rename). Hati-hati (besar).
+- **3c — Bantuan & Dukungan** + polish label/ikon konsisten mobile.
+
+### Fase 4+ — Redesign layar admin per kelompok
+Redesign UI per grup (shadcn, samakan nuansa mobile). Kandidat pertama: dashboard,
+bookings, POS/kasir. Pecah file raksasa sekalian.
+
+---
+
+## Referensi teknis
+
+**Onboarding-summary** (`backend .../tenant/service.go` `GetTenantOnboardingSummary`):
+step ids mode-aware — `identity, category(safety), location, visual,
+resources|kasir_products, payments, verify_email`. Href → rute admin
+(`/admin/settings/bisnis`, `/admin/resources`, `/admin/fnb`,
+`/admin/settings/payment-methods`, `/admin/account`).
+Endpoint: `GET /admin/tenant/onboarding-summary` (ownerAdmin).
+
+**Masuk admin dari root:** `getTenantAdminEntryUrl(slug, "/admin/dashboard")`
+(`src/lib/workspace-entry.ts`) — handle subdomain prod + bridge lokal.
+
+**Nav config:** `src/components/dashboard/admin-nav-config.ts` (punya field `modes`
+untuk mode-gating). Settings UI: `settings-sidebar.tsx`, `settings-center-frame.tsx`.
+
+**Hotspot file raksasa (kandidat pecah saat redesign):** page-builder 3457,
+pos-control-hub 3046, admin dashboard 2417, marketing landing 2344, booking detail 2173.
+
+**Duplikasi routing (bahan konsolidasi IA):** `discover` vs `discovery` vs `jelajah`;
+`t/[slug]` vs `tenant/[slug]` vs `tenants`.
+
+**Cleanup tertunda:** hapus step-machine `/app/onboarding/{business,resource,payments,
+template,first-booking,done}` + `onboarding-step-screen.tsx` setelah Fase 3 stabil.
