@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_branding_screen.dart';
 import 'business_identity_screen.dart';
+import 'business_info_screen.dart';
 import 'business_landing_screen.dart';
 import 'business_theme_screen.dart';
 import 'operating_hours_screen.dart';
@@ -114,6 +115,13 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             _previewCard(),
             const SizedBox(height: 16),
           ],
+          _tile(
+            context,
+            icon: Icons.storefront_outlined,
+            title: 'Informasi Usaha',
+            sub: 'Pemilik, nama, bidang usaha, wilayah',
+            onTap: () => _go(const BusinessInfoScreen()),
+          ),
           _tile(
             context,
             icon: Icons.badge_outlined,

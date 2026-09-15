@@ -159,6 +159,7 @@ flutter:
     - assets/branding/google-icon-logo-svgrepo-com.svg
     - assets/mascot/
     - assets/sound/
+    - assets/data/
 
   # Inter (SIL OFL) di-bundle — font tunggal app, offline, tanpa fetch runtime.
   fonts:
