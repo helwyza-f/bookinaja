@@ -16,10 +16,10 @@ import {
   mergeSignupIntent,
   readSignupIntentFromParams,
   saveSignupIntent,
-  signupIntentToQuery,
 } from "@/lib/signup-intent";
 import { clearTenantSession } from "@/lib/tenant-session";
 import { createWorkspace } from "@/lib/workspace-client";
+import { getTenantAdminEntryUrl } from "@/lib/workspace-entry";
 
 const REFERRAL_STORAGE_KEY = "bookinaja_referral_code";
 
@@ -137,20 +137,15 @@ function NewWorkspaceContent() {
         app_mode: mode,
         referral_code: referralCode || undefined,
       });
-      const intentQuery = signupIntentToQuery({
-        ...signupIntent,
-        category: finalCategory,
-        ref: referralCode || signupIntent.ref,
-      });
-      intentQuery.set("workspace", workspace.id);
-      intentQuery.set("slug", workspace.slug);
-      intentQuery.set("category", finalCategory);
       if (referralCode) {
         window.localStorage.removeItem(REFERRAL_STORAGE_KEY);
       }
       clearStoredSignupIntent();
       toast.success("Bisnis berhasil dibuat. Lanjut setup.");
-      router.replace(`/app/onboarding/template?${intentQuery.toString()}`);
+      // Mirror mobile: create workspace → langsung ke admin (dashboard sudah
+      // menampilkan checklist Setup Bisnis dari onboarding-summary). Tinggalkan
+      // step-machine /app/onboarding/* yang tak ada di mobile.
+      window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard"));
     } catch (error) {
       const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(message || "Bisnis belum berhasil dibuat.");

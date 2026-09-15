@@ -123,11 +123,7 @@ export default function WorkspacesPage() {
             {items.map((item) => (
               <a
                 key={item.id}
-                href={
-                  item.onboarding_state?.is_completed
-                    ? getTenantAdminEntryUrl(item.slug, "/admin/dashboard")
-                    : `/app/onboarding/${item.onboarding_state?.current_step || "template"}?workspace=${item.id}&slug=${item.slug}`
-                }
+                href={getTenantAdminEntryUrl(item.slug, "/admin/dashboard")}
                 className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-[#174ea6] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>

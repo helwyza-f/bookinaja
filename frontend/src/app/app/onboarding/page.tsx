@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getAccountMe } from "@/lib/auth-client";
+import { getTenantAdminEntryUrl } from "@/lib/workspace-entry";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -18,8 +19,9 @@ export default function OnboardingPage() {
           router.replace("/app/workspaces/new");
           return;
         }
-        const step = workspace.onboarding_state?.current_step || "template";
-        router.replace(`/app/onboarding/${step}?workspace=${workspace.id}&slug=${workspace.slug}`);
+        // Mirror mobile: Setup Bisnis = checklist onboarding-summary di dalam
+        // admin (dashboard), bukan step-machine terpisah. Masuk ke admin.
+        window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard"));
       } catch {
         if (alive) router.replace("/login?next=/app/onboarding");
       }
