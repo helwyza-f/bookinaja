@@ -116,13 +116,13 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 		return nil, err
 	}
 
-	// Verifikasi DITUNDA: email tetap dikirim (untuk dipakai sebelum Terbitkan),
-	// tapi tak memblok masuk. Kirim best-effort.
+	// Saat daftar: kirim email SELAMAT DATANG (akun langsung aktif). Link
+	// verifikasi TIDAK dikirim di sini — dikirim on-demand nanti lewat langkah
+	// "Verifikasi email" di Setup (sebelum Terbitkan). Best-effort.
 	emailSent := true
-	message := "Akun Bookinaja dibuat. Verifikasi email bisa dilakukan nanti sebelum bisnis diterbitkan."
-	if err := s.sendVerificationEmail(ctx, account); err != nil {
+	message := "Akun Bookinaja dibuat & aktif. Selamat bergabung!"
+	if err := s.sendWelcomeEmail(ctx, account); err != nil {
 		emailSent = false
-		message = "Akun dibuat. Email verifikasi belum terkirim — bisa kirim ulang nanti dari Setup Bisnis."
 	}
 
 	// Terbitkan token langsung → owner langsung masuk (tanpa login ulang).
@@ -508,17 +508,39 @@ func (s *Service) sendVerificationEmail(ctx context.Context, account *Account) e
 
 	verifyURL := accountEmailVerifyURL(token)
 	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Klik tombol berikut untuk mengaktifkan akun Bookinaja kamu.</p><p><a href=\"%s\">Verifikasi email</a></p><p>Link ini berlaku 30 menit.</p>",
+		"<p>Halo %s,</p><p>Verifikasi email ini untuk bisa menerbitkan bisnismu di Bookinaja.</p><p><a href=\"%s\">Verifikasi email</a></p><p>Link ini berlaku 30 menit.</p>",
 		safeAccountHTML(account.Name),
 		verifyURL,
 	)
 	text := fmt.Sprintf(
-		"Halo %s,\n\nBuka link ini untuk verifikasi email akun Bookinaja kamu (berlaku 30 menit):\n%s",
+		"Halo %s,\n\nVerifikasi email untuk bisa menerbitkan bisnismu di Bookinaja (berlaku 30 menit):\n%s",
 		account.Name,
 		verifyURL,
 	)
 
 	return s.sendAccountAuthEmail(ctx, email, "Verifikasi email Bookinaja", html, text, "account_verify_email", "account_verify_email")
+}
+
+// sendWelcomeEmail: email sambutan saat daftar. Akun langsung aktif (verifikasi
+// ditunda), jadi TIDAK memuat link verifikasi — hanya menyambut & mengarahkan
+// masuk aplikasi. Link verifikasi dikirim terpisah via [sendVerificationEmail].
+func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error {
+	if account == nil {
+		return fmt.Errorf("akun tidak ditemukan")
+	}
+	email := strings.ToLower(strings.TrimSpace(account.Email))
+	if email == "" {
+		return fmt.Errorf("email akun belum tersedia")
+	}
+	html := fmt.Sprintf(
+		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu — atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p>Sampai jumpa di dashboard 👋</p>",
+		safeAccountHTML(account.Name),
+	)
+	text := fmt.Sprintf(
+		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n",
+		account.Name,
+	)
+	return s.sendAccountAuthEmail(ctx, email, "Selamat datang di Bookinaja 🎉", html, text, "account_welcome", "account_welcome")
 }
 
 func (s *Service) storeEmailAction(ctx context.Context, action, token string, payload map[string]any) error {
