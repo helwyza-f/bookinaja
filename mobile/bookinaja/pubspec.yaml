@@ -96,6 +96,7 @@ dependencies:
   flutter_native_splash: ^2.4.6
   in_app_review: ^2.0.12
   firebase_analytics: ^12.6.0
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:

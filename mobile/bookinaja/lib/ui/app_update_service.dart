@@ -1,0 +1,123 @@
+import 'dart:convert';
+import 'dart:io' show Platform;
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config.dart';
+import '../theme.dart';
+import 'nav_key.dart';
+
+/// Kontrol update aplikasi (soft / force). Saat launch, app membandingkan
+/// build number-nya dengan registry di backend (diatur platform admin):
+///   - build < min_build      → UPDATE WAJIB (dialog blokir, tak bisa ditutup)
+///   - build < latest_build   → UPDATE TERSEDIA (dialog bisa ditutup, 1x per build)
+///   - selain itu             → tidak ada dialog
+class AppUpdateService {
+  AppUpdateService._();
+  static final AppUpdateService instance = AppUpdateService._();
+
+  bool _checked = false;
+
+  Future<void> check() async {
+    if (_checked) return;
+    _checked = true;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final build = int.tryParse(info.buildNumber) ?? 0;
+      if (build <= 0) return;
+
+      final platform = Platform.isIOS ? 'ios' : 'android';
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/public/app-version?platform=$platform');
+      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return;
+
+      final j = jsonDecode(res.body) as Map<String, dynamic>;
+      final latest = (j['latest_build'] as num?)?.toInt() ?? 0;
+      final min = (j['min_build'] as num?)?.toInt() ?? 0;
+      final storeUrl = '${j['store_url'] ?? ''}'.trim();
+      final message = '${j['message'] ?? ''}'.trim();
+
+      if (min > 0 && build < min) {
+        _showDialog(forced: true, storeUrl: storeUrl, message: message);
+        return;
+      }
+      if (latest > 0 && build < latest) {
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getInt('update_soft_dismissed_build') == latest) return;
+        _showDialog(
+          forced: false,
+          storeUrl: storeUrl,
+          message: message,
+          latestBuild: latest,
+        );
+      }
+    } catch (_) {
+      // best-effort: jangan ganggu boot bila cek gagal
+    }
+  }
+
+  Future<void> _openStore(String storeUrl) async {
+    final u = Uri.tryParse(storeUrl);
+    if (u == null) return;
+    try {
+      await launchUrl(u, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  void _showDialog({
+    required bool forced,
+    required String storeUrl,
+    required String message,
+    int? latestBuild,
+  }) {
+    final nav = appNavigatorKey.currentState;
+    final ctx = nav?.overlay?.context;
+    if (ctx == null) return;
+
+    final body = message.isNotEmpty
+        ? message
+        : (forced
+            ? 'Versi Anda sudah tidak didukung. Perbarui untuk melanjutkan.'
+            : 'Versi baru Bookinaja tersedia.');
+
+    showDialog(
+      context: ctx,
+      barrierDismissible: !forced,
+      builder: (dctx) => PopScope(
+        canPop: !forced,
+        child: AlertDialog(
+          backgroundColor: BK.card,
+          title: Text(
+            forced ? 'Update Diperlukan' : 'Update Tersedia',
+            style: BKText.h3,
+          ),
+          content: Text(body, style: BKText.body),
+          actions: [
+            if (!forced)
+              TextButton(
+                onPressed: () async {
+                  final navigator = Navigator.of(dctx);
+                  if (latestBuild != null) {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setInt('update_soft_dismissed_build', latestBuild);
+                  }
+                  navigator.pop();
+                },
+                child: const Text('Nanti'),
+              ),
+            FilledButton(
+              onPressed: () {
+                if (storeUrl.isNotEmpty) _openStore(storeUrl);
+                if (!forced) Navigator.of(dctx).pop();
+              },
+              child: const Text('Update Sekarang'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

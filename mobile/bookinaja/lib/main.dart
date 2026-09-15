@@ -8,6 +8,7 @@ import 'data/session_refresher.dart';
 import 'data/feedback_settings.dart';
 import 'ui/deep_link_service.dart';
 import 'ui/analytics.dart';
+import 'ui/app_update_service.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/billing_repository.dart';
 import 'repositories/customer_auth_repository.dart';
@@ -117,6 +118,9 @@ void main() async {
   // Deep-link (app_links + FCM) — router terpusat ke layar.
   DeepLinkService.instance.bind(authController);
   await DeepLinkService.instance.init();
+
+  // Cek kontrol update (soft/force) setelah UI siap — best-effort, non-blocking.
+  binding.addPostFrameCallback((_) => AppUpdateService.instance.check());
 
   runApp(
     BookinajaAdmin(
