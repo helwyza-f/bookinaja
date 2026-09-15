@@ -110,39 +110,88 @@ class AppUpdateService {
             ? 'Versi Anda sudah tidak didukung. Perbarui untuk melanjutkan.'
             : 'Versi baru Bookinaja tersedia.');
 
+    final mascot = forced
+        ? 'assets/mascot/force_update.webp'
+        : 'assets/mascot/soft_update.webp';
+
     showDialog(
       context: ctx,
       barrierDismissible: !forced,
       builder: (dctx) => PopScope(
         canPop: !forced,
-        child: AlertDialog(
+        child: Dialog(
           backgroundColor: BK.card,
-          title: Text(
-            forced ? 'Update Diperlukan' : 'Update Tersedia',
-            style: BKText.h3,
-          ),
-          content: Text(body, style: BKText.body),
-          actions: [
-            if (!forced)
-              TextButton(
-                onPressed: () async {
-                  final navigator = Navigator.of(dctx);
-                  if (softKey != null) {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString('update_soft_dismissed', softKey);
-                  }
-                  navigator.pop();
-                },
-                child: const Text('Nanti'),
+          insetPadding: const EdgeInsets.all(28),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Maskot — soft (ceria) / force (tegas). Fallback ikon bila aset hilang.
+                  Image.asset(
+                    mascot,
+                    height: 132,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => Icon(
+                      forced ? Icons.system_update : Icons.rocket_launch_outlined,
+                      size: 84,
+                      color: BK.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    forced ? 'Update Diperlukan' : 'Update Tersedia',
+                    style: BKText.h2,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(body, style: BKText.body, textAlign: TextAlign.center),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      if (!forced) ...[
+                        Expanded(
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: BK.ink2,
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                            ),
+                            onPressed: () async {
+                              final navigator = Navigator.of(dctx);
+                              if (softKey != null) {
+                                final prefs = await SharedPreferences.getInstance();
+                                await prefs.setString('update_soft_dismissed', softKey);
+                              }
+                              navigator.pop();
+                            },
+                            child: const Text('Nanti', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: BK.accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          onPressed: () {
+                            if (storeUrl.isNotEmpty) _openStore(storeUrl);
+                            if (!forced) Navigator.of(dctx).pop();
+                          },
+                          child: const Text('Update Sekarang', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            FilledButton(
-              onPressed: () {
-                if (storeUrl.isNotEmpty) _openStore(storeUrl);
-                if (!forced) Navigator.of(dctx).pop();
-              },
-              child: const Text('Update Sekarang'),
             ),
-          ],
+          ),
         ),
       ),
     );
