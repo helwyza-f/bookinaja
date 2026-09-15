@@ -167,11 +167,13 @@ class _KasirScreenState extends State<KasirScreen> {
                   : GridView.builder(
                       padding: EdgeInsets.fromLTRB(16, _kGridTop(context), 16, 16),
                       // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
-                      // (maxCrossAxisExtent ~200) supaya katalog padat & rapi di
-                      // layar lebar. Rasio 0.74 = gambar persegi + nama & harga.
+                      // (maxCrossAxisExtent ~160) supaya katalog lebih padat —
+                      // ±4 kolom di tablet standar, lebih di layar besar (setara
+                      // POS lain spt Nutapos). Kartu fleksibel (gambar Expanded),
+                      // jadi aman menyusut tanpa clip teks.
                       gridDelegate: context.isTablet
                           ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 200,
+                              maxCrossAxisExtent: 160,
                               childAspectRatio: 0.80,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
@@ -396,7 +398,7 @@ class _MenuGridSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final delegate = context.isTablet
         ? const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 200,
+            maxCrossAxisExtent: 160, // seragam dgn grid katalog (±4 kolom di tablet)
             childAspectRatio: 0.80,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,

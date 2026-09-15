@@ -355,12 +355,15 @@ class _FlowState extends State<_Flow> {
                     )
                   : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                      // HP: 2 kolom. Tablet: kolom menyesuaikan lebar (~200)
-                      // supaya katalog padat & rapi, seragam dengan katalog kasir.
+                      // HP: 2 kolom. Tablet: kolom menyesuaikan lebar (~160)
+                      // → ±4 kolom, lebih padat & seragam dengan katalog kasir.
+                      // Rasio 0.70 (kartu sedikit lebih tinggi) menjaga ruang teks
+                      // tetap cukup saat kartu menyempit — gambar di sini AspectRatio(1)
+                      // (persegi), jadi ruang teks = sisa tinggi setelah gambar.
                       gridDelegate: context.isTablet
                           ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 200,
-                              childAspectRatio: 0.74,
+                              maxCrossAxisExtent: 160,
+                              childAspectRatio: 0.70,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
                             )
