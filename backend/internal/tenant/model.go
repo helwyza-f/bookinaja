@@ -605,6 +605,9 @@ type Tenant struct {
 	// --- CONTACT & SOCIAL MEDIA ---
 	Address        string `db:"address" json:"address"`
 	WhatsappNumber string `db:"whatsapp_number" json:"whatsapp_number"`
+	Phone          string `db:"phone" json:"phone"`                   // telepon (≠ WhatsApp); migration 000095
+	BusinessEmail  string `db:"business_email" json:"business_email"` // email kontak publik; migration 000095
+	LocationNote   string `db:"location_note" json:"location_note"`   // catatan/patokan lokasi; migration 000095
 	InstagramURL   string `db:"instagram_url" json:"instagram_url"`
 	TiktokURL      string `db:"tiktok_url" json:"tiktok_url"`
 	MapIframeURL   string `db:"map_iframe_url" json:"map_iframe_url"`
