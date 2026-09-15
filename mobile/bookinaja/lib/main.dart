@@ -9,6 +9,7 @@ import 'data/feedback_settings.dart';
 import 'ui/deep_link_service.dart';
 import 'ui/analytics.dart';
 import 'ui/app_update_service.dart';
+import 'ui/app_version_info.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/billing_repository.dart';
 import 'repositories/customer_auth_repository.dart';
@@ -77,6 +78,7 @@ void main() async {
     systemNavigationBarContrastEnforced: false,
   ));
   await BkFeedbackSettings.instance.load(); // preferensi haptic/suara lokal
+  await AppVersionInfo.ensureLoaded(); // versi+build utk ditampilkan di layar (dari pubspec)
   final api = ApiClient();
   final tokenStore = TokenStore();
 

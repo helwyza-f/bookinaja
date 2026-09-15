@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../ui/app_version_info.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
 import '../ui/responsive.dart';
@@ -163,6 +164,10 @@ class MoreHubScreen extends StatelessWidget {
               onPressed: () => context.read<AuthController>().logout(),
               child: const Text('Keluar', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: Text('Bookinaja · ${AppVersionInfo.display}', style: BKText.hintN),
           ),
         ],
       ),

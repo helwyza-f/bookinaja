@@ -5,6 +5,7 @@ import '../repositories/settings_repository.dart';
 import '../state/async_value.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../ui/app_version_info.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 import '../ui/google_auth_service.dart';
@@ -128,6 +129,10 @@ class _View extends StatelessWidget {
 
         _DangerZone(
           onDelete: () => Navigator.of(context).push(adaptiveRoute(_DeleteAccountScreen(controller: c, hasPassword: account.hasPassword),)),
+        ),
+        const SizedBox(height: 24),
+        Center(
+          child: Text('Bookinaja · ${AppVersionInfo.display}', style: BKText.hintN),
         ),
       ],
     );

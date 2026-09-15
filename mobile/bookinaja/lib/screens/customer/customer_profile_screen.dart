@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart';
+import '../../ui/app_version_info.dart';
 import '../../ui/responsive.dart';
 import '../../ui/toast.dart';
 import '../../state/auth_controller.dart';
@@ -19,7 +20,6 @@ class CustomerProfileScreen extends StatelessWidget {
 
   /// Nomor CS untuk tautan bantuan WhatsApp (tanpa tanda +, format wa.me).
   static const _supportWa = '6281234567890';
-  static const _appVersion = '1.0.0';
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +110,7 @@ class CustomerProfileScreen extends StatelessWidget {
             _MenuItem(Icons.help_outline, 'Bantuan', 'Hubungi customer service', () => _openHelp(context)),
             _MenuItem(Icons.description_outlined, 'Syarat & ketentuan', '', () => _openTerms(context)),
             _MenuItem(Icons.privacy_tip_outlined, 'Kebijakan privasi', '', () => _openPrivacy(context)),
-            _MenuItem(Icons.info_outline, 'Tentang Bookinaja', 'Versi $_appVersion', () => _openAbout(context)),
+            _MenuItem(Icons.info_outline, 'Tentang Bookinaja', 'Versi ${AppVersionInfo.plain}', () => _openAbout(context)),
           ]),
           const SizedBox(height: 24),
           OutlinedButton.icon(
@@ -121,8 +121,8 @@ class CustomerProfileScreen extends StatelessWidget {
             label: const Text('Keluar', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
           const SizedBox(height: 16),
-          const Center(
-            child: Text('Bookinaja · v$_appVersion', style: BKText.hintN),
+          Center(
+            child: Text('Bookinaja · ${AppVersionInfo.display}', style: BKText.hintN),
           ),
         ],
       ),
@@ -254,10 +254,10 @@ class CustomerProfileScreen extends StatelessWidget {
       ));
 
   void _openAbout(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => const StaticInfoScreen(
+        builder: (_) => StaticInfoScreen(
           title: 'Tentang Bookinaja',
-          footer: 'Versi $_appVersion',
-          sections: [
+          footer: 'Versi ${AppVersionInfo.plain}',
+          sections: const [
             InfoSection(
               body: 'Bookinaja adalah platform pemesanan yang menghubungkan kamu dengan berbagai tenant — '
                   'mulai dari lapangan olahraga, studio, hingga tempat usaha lainnya — dalam satu aplikasi.',
