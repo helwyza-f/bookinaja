@@ -1105,7 +1105,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
             landing_page_config=:landing_page_config, landing_theme_config=:landing_theme_config, booking_form_config=:booking_form_config,
             whatsapp_number=:whatsapp_number, phone=:phone, business_email=:business_email,
             location_note=:location_note, instagram_url=:instagram_url,
-            tiktok_url=:tiktok_url, map_iframe_url=:map_iframe_url,
+            tiktok_url=:tiktok_url, socials=:socials, map_iframe_url=:map_iframe_url,
             latitude=:latitude, longitude=:longitude,
             meta_title=:meta_title, meta_description=:meta_description,
             discovery_headline=:discovery_headline, discovery_subheadline=:discovery_subheadline,

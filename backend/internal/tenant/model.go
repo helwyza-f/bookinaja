@@ -610,6 +610,7 @@ type Tenant struct {
 	LocationNote   string `db:"location_note" json:"location_note"`   // catatan/patokan lokasi; migration 000095
 	InstagramURL   string `db:"instagram_url" json:"instagram_url"`
 	TiktokURL      string `db:"tiktok_url" json:"tiktok_url"`
+	Socials        JSONB  `db:"socials" json:"socials"` // [{platform,handle}] platform lain; migration 000096
 	MapIframeURL   string `db:"map_iframe_url" json:"map_iframe_url"`
 	// Koordinat lokasi (map picker ala Gojek, migration 000082). Nullable →
 	// *float64. WAJIB dipetakan: GetByID pakai `SELECT *` mode aman, kolom tanpa
