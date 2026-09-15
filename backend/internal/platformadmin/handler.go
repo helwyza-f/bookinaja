@@ -780,11 +780,11 @@ func (h *Handler) PublicAppVersion(c *gin.Context) {
 		block = cfg.IOS
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"platform":     plat,
-		"latest_build": block.LatestBuild,
-		"min_build":    block.MinBuild,
-		"store_url":    block.StoreURL,
-		"message":      cfg.Message,
+		"platform":       plat,
+		"latest_version": block.LatestVersion,
+		"min_version":    block.MinVersion,
+		"store_url":      block.StoreURL,
+		"message":        cfg.Message,
 	})
 }
 
@@ -801,11 +801,6 @@ func (h *Handler) UpdateAppVersion(c *gin.Context) {
 	var req AppVersionConfig
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload versi tidak valid"})
-		return
-	}
-	if req.Android.MinBuild < 0 || req.Android.LatestBuild < 0 ||
-		req.IOS.MinBuild < 0 || req.IOS.LatestBuild < 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "build tidak boleh negatif"})
 		return
 	}
 	if err := h.repo.UpdateAppVersionConfig(c.Request.Context(), req); err != nil {

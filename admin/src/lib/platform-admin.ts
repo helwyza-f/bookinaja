@@ -738,8 +738,8 @@ export function getEmailLog(id: string) {
 // =============================================================================
 
 export type AppPlatformVersion = {
-  latest_build: number;
-  min_build: number;
+  latest_version: string;
+  min_version: string;
   store_url: string;
 };
 export type AppVersionConfig = {
@@ -750,8 +750,8 @@ export type AppVersionConfig = {
 };
 
 const emptyPlatform: AppPlatformVersion = {
-  latest_build: 0,
-  min_build: 0,
+  latest_version: "",
+  min_version: "",
   store_url: "",
 };
 

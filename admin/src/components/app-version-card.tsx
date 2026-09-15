@@ -22,10 +22,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const EMPTY: AppVersionConfig = {
-  android: { latest_build: 0, min_build: 0, store_url: "" },
-  ios: { latest_build: 0, min_build: 0, store_url: "" },
+  android: { latest_version: "", min_version: "", store_url: "" },
+  ios: { latest_version: "", min_version: "", store_url: "" },
   message: "",
 };
+
+// Bandingkan versi "1.0.2" vs "1.0.10" secara numerik per segmen. -1/0/1.
+function cmpVersion(a: string, b: string): number {
+  const pa = a.split(".").map((s) => parseInt(s, 10) || 0);
+  const pb = b.split(".").map((s) => parseInt(s, 10) || 0);
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+const VERSION_RE = /^\d+(\.\d+){0,3}$/;
 
 export function AppVersionCard() {
   const { data, isLoading, mutate } = useSWR("app-version", getAppVersion);
@@ -41,19 +55,35 @@ export function AppVersionCard() {
     key: keyof AppPlatformVersion,
     value: string,
   ) {
-    setDraft((d) => ({
-      ...d,
-      [plat]: {
-        ...d[plat],
-        [key]:
-          key === "store_url" ? value : Math.max(0, Math.round(Number(value) || 0)),
-      },
-    }));
+    setDraft((d) => ({ ...d, [plat]: { ...d[plat], [key]: value } }));
+  }
+
+  function validate(): string | null {
+    for (const p of ["android", "ios"] as const) {
+      const v = draft[p];
+      for (const [k, val] of [
+        ["Build/versi terbaru", v.latest_version],
+        ["Versi minimum", v.min_version],
+      ] as const) {
+        if (val && !VERSION_RE.test(val.trim())) {
+          return `${p === "android" ? "Android" : "iOS"}: ${k} "${val}" bukan format versi (mis. 1.0.2)`;
+        }
+      }
+      if (
+        v.latest_version &&
+        v.min_version &&
+        cmpVersion(v.min_version, v.latest_version) > 0
+      ) {
+        return `${p === "android" ? "Android" : "iOS"}: versi minimum > versi terbaru`;
+      }
+    }
+    return null;
   }
 
   async function save() {
-    if (draft.android.min_build > draft.android.latest_build && draft.android.latest_build > 0) {
-      toast.error("Android: build minimum > build terbaru");
+    const err = validate();
+    if (err) {
+      toast.error(err);
       return;
     }
     setSaving(true);
@@ -73,9 +103,9 @@ export function AppVersionCard() {
       <CardHeader>
         <CardTitle>Kontrol Update Aplikasi</CardTitle>
         <CardDescription>
-          App membandingkan <b>build number</b>-nya: di bawah <b>minimum</b> →
-          update <b>wajib</b> (blokir); di bawah <b>terbaru</b> → update{" "}
-          <b>tersedia</b> (bisa ditutup).
+          App membandingkan <b>versi</b>-nya (mis. <code>1.0.1</code>): di bawah{" "}
+          <b>minimum</b> → update <b>wajib</b> (blokir); di bawah <b>terbaru</b> →
+          update <b>tersedia</b> (bisa ditutup). Kosongkan untuk menonaktifkan.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -132,21 +162,21 @@ function PlatformFields({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label>Build terbaru</Label>
+          <Label>Versi terbaru</Label>
           <Input
-            type="number"
-            min={0}
-            value={value.latest_build}
-            onChange={(e) => onChange("latest_build", e.target.value)}
+            inputMode="decimal"
+            value={value.latest_version}
+            onChange={(e) => onChange("latest_version", e.target.value)}
+            placeholder="1.0.2"
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Build minimum (wajib)</Label>
+          <Label>Versi minimum (wajib)</Label>
           <Input
-            type="number"
-            min={0}
-            value={value.min_build}
-            onChange={(e) => onChange("min_build", e.target.value)}
+            inputMode="decimal"
+            value={value.min_version}
+            onChange={(e) => onChange("min_version", e.target.value)}
+            placeholder="1.0.0"
           />
         </div>
         <div className="space-y-1.5 sm:col-span-2">
@@ -154,7 +184,11 @@ function PlatformFields({
           <Input
             value={value.store_url}
             onChange={(e) => onChange("store_url", e.target.value)}
-            placeholder="https://play.google.com/store/apps/details?id=…"
+            placeholder={
+              label === "iOS"
+                ? "https://apps.apple.com/app/id…"
+                : "https://play.google.com/store/apps/details?id=…"
+            }
           />
         </div>
       </div>

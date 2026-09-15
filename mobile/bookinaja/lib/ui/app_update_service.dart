@@ -26,8 +26,8 @@ class AppUpdateService {
     _checked = true;
     try {
       final info = await PackageInfo.fromPlatform();
-      final build = int.tryParse(info.buildNumber) ?? 0;
-      if (build <= 0) return;
+      final current = info.version.trim(); // mis. "1.0.1" (versionName / CFBundleShortVersionString)
+      if (current.isEmpty) return;
 
       final platform = Platform.isIOS ? 'ios' : 'android';
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/public/app-version?platform=$platform');
@@ -35,28 +35,40 @@ class AppUpdateService {
       if (res.statusCode != 200) return;
 
       final j = jsonDecode(res.body) as Map<String, dynamic>;
-      final latest = (j['latest_build'] as num?)?.toInt() ?? 0;
-      final min = (j['min_build'] as num?)?.toInt() ?? 0;
+      final latest = '${j['latest_version'] ?? ''}'.trim();
+      final min = '${j['min_version'] ?? ''}'.trim();
       final storeUrl = '${j['store_url'] ?? ''}'.trim();
       final message = '${j['message'] ?? ''}'.trim();
 
-      if (min > 0 && build < min) {
+      if (min.isNotEmpty && _cmp(current, min) < 0) {
         _showDialog(forced: true, storeUrl: storeUrl, message: message);
         return;
       }
-      if (latest > 0 && build < latest) {
+      if (latest.isNotEmpty && _cmp(current, latest) < 0) {
         final prefs = await SharedPreferences.getInstance();
-        if (prefs.getInt('update_soft_dismissed_build') == latest) return;
+        if (prefs.getString('update_soft_dismissed_version') == latest) return;
         _showDialog(
           forced: false,
           storeUrl: storeUrl,
           message: message,
-          latestBuild: latest,
+          latestVersion: latest,
         );
       }
     } catch (_) {
       // best-effort: jangan ganggu boot bila cek gagal
     }
+  }
+
+  /// Bandingkan versi "1.0.2" vs "1.0.10" numerik per segmen. -1/0/1.
+  int _cmp(String a, String b) {
+    final pa = a.split('.').map((s) => int.tryParse(s.trim()) ?? 0).toList();
+    final pb = b.split('.').map((s) => int.tryParse(s.trim()) ?? 0).toList();
+    final n = pa.length > pb.length ? pa.length : pb.length;
+    for (var i = 0; i < n; i++) {
+      final d = (i < pa.length ? pa[i] : 0) - (i < pb.length ? pb[i] : 0);
+      if (d != 0) return d > 0 ? 1 : -1;
+    }
+    return 0;
   }
 
   Future<void> _openStore(String storeUrl) async {
@@ -71,7 +83,7 @@ class AppUpdateService {
     required bool forced,
     required String storeUrl,
     required String message,
-    int? latestBuild,
+    String? latestVersion,
   }) {
     final nav = appNavigatorKey.currentState;
     final ctx = nav?.overlay?.context;
@@ -100,9 +112,10 @@ class AppUpdateService {
               TextButton(
                 onPressed: () async {
                   final navigator = Navigator.of(dctx);
-                  if (latestBuild != null) {
+                  if (latestVersion != null) {
                     final prefs = await SharedPreferences.getInstance();
-                    await prefs.setInt('update_soft_dismissed_build', latestBuild);
+                    await prefs.setString(
+                        'update_soft_dismissed_version', latestVersion);
                   }
                   navigator.pop();
                 },

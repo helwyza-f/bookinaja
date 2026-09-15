@@ -1681,9 +1681,9 @@ func (r *Repository) ListCustomerIDs(ctx context.Context, tenantID string) ([]st
 // =============================================================================
 
 type AppPlatformVersion struct {
-	LatestBuild int    `json:"latest_build"` // build terbaru tersedia di toko
-	MinBuild    int    `json:"min_build"`    // build minimum wajib (di bawah ini → force)
-	StoreURL    string `json:"store_url"`
+	LatestVersion string `json:"latest_version"` // versi terbaru di toko, mis. "1.0.2"
+	MinVersion    string `json:"min_version"`    // versi minimum wajib (di bawah ini → force)
+	StoreURL      string `json:"store_url"`
 }
 
 type AppVersionConfig struct {
