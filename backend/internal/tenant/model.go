@@ -643,6 +643,13 @@ type Tenant struct {
 	Is24h     bool   `db:"is_24h" json:"is_24h"`
 	Timezone  string `db:"timezone" json:"timezone"`
 
+	// --- INFORMASI USAHA (wilayah terstruktur + segmentasi; migration 000094) ---
+	// WAJIB ada di sini: pembacaan profil pakai `SELECT *` mode aman — kolom
+	// tanpa field tujuan menggagalkan seluruh scan.
+	Province    string `db:"province" json:"province"`
+	City        string `db:"city" json:"city"`
+	BusinessAge string `db:"business_age" json:"business_age"`
+
 	// --- RECEIPT & PRINTER SETTINGS ---
 	ReceiptTitle        string     `db:"receipt_title" json:"receipt_title"`
 	ReceiptSubtitle     string     `db:"receipt_subtitle" json:"receipt_subtitle"`

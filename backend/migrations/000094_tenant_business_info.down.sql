@@ -1,0 +1,4 @@
+ALTER TABLE tenants
+  DROP COLUMN IF EXISTS province,
+  DROP COLUMN IF EXISTS city,
+  DROP COLUMN IF EXISTS business_age;
