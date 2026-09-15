@@ -2071,6 +2071,24 @@ func (r *Repository) DineInDiscoverFeed(ctx context.Context, lat, lng *float64, 
 	return items, nil
 }
 
+// OwnerEmailVerified: apakah email OWNER tenant sudah terverifikasi. Sumber
+// kebenaran = tabel accounts (verifikasi hanya menyentuh accounts, tak sync ke
+// users), di-join lewat email owner. Akun Google tersimpan verified sejak
+// dibuat; jalur email/password ditunda → false sampai owner verifikasi
+// (dipakai sbg gerbang Terbitkan, bukan gerbang login).
+func (r *Repository) OwnerEmailVerified(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var verified bool
+	err := r.db.GetContext(ctx, &verified, `
+		SELECT EXISTS(
+			SELECT 1
+			FROM users u
+			JOIN accounts a ON LOWER(BTRIM(a.email)) = LOWER(BTRIM(u.email))
+			WHERE u.tenant_id = $1 AND u.role = 'owner' AND u.deleted_at IS NULL
+			  AND a.email_verified_at IS NOT NULL
+		)`, tenantID)
+	return verified, err
+}
+
 func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID uuid.UUID) (*tenantOnboardingSnapshot, error) {
 	var snapshot tenantOnboardingSnapshot
 	err := r.db.GetContext(ctx, &snapshot, `

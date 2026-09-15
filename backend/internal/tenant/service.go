@@ -3042,6 +3042,20 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		Complete:    snapshot.PaymentReady,
 		Required:    true,
 	})
+
+	// Verifikasi email owner DITUNDA sampai sebelum Terbitkan: langkah wajib
+	// bila belum verified (akun Google sudah verified sejak dibuat).
+	emailVerified, _ := s.repo.OwnerEmailVerified(ctx, tenantID)
+	if !emailVerified {
+		steps = append(steps, TenantOnboardingStep{
+			ID:          "verify_email",
+			Label:       "Verifikasi email",
+			Description: "Konfirmasi email pemilik lewat link yang kami kirim — wajib sebelum bisnis diterbitkan.",
+			Href:        "/admin/account",
+			Complete:    false,
+			Required:    true,
+		})
+	}
 	// Catatan: langkah opsional "branding/rapikan landing" sengaja tidak
 	// ditampilkan di Setup Bisnis — sudah tercakup di hub Profil Bisnis
 	// (yang dibuka lewat langkah "identity"), jadi tak perlu langkah terpisah.
@@ -3083,7 +3097,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 
 	canPublish := (!identityRequired(mode) || landingProfileReady(snapshot)) &&
 		catalogReady(mode, snapshot) &&
-		snapshot.PaymentReady
+		snapshot.PaymentReady &&
+		emailVerified
 
 	return &TenantOnboardingSummary{
 		HasBusinessIdentity: snapshot.HasBusinessIdentity,
@@ -3138,6 +3153,11 @@ func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	// → tak butuh jalur bayar. Lihat [paymentReadyForPublish].
 	if NormalizeAppMode(mode) != AppModePosOnly && !s.paymentReadyForPublish(ctx, tenantID) {
 		blocking = append(blocking, "payments")
+	}
+	// Verifikasi email owner wajib sebelum menayangkan bisnis (semua mode).
+	// Akun Google sudah verified; jalur email ditunda sampai langkah ini.
+	if verified, vErr := s.repo.OwnerEmailVerified(ctx, tenantID); vErr == nil && !verified {
+		blocking = append(blocking, "verify_email")
 	}
 	return len(blocking) == 0, blocking, nil
 }

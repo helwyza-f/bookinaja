@@ -116,18 +116,28 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 		return nil, err
 	}
 
+	// Verifikasi DITUNDA: email tetap dikirim (untuk dipakai sebelum Terbitkan),
+	// tapi tak memblok masuk. Kirim best-effort.
 	emailSent := true
-	message := "Akun Bookinaja dibuat. Cek inbox untuk verifikasi email sebelum login."
+	message := "Akun Bookinaja dibuat. Verifikasi email bisa dilakukan nanti sebelum bisnis diterbitkan."
 	if err := s.sendVerificationEmail(ctx, account); err != nil {
 		emailSent = false
-		message = "Akun dibuat. Email verifikasi belum terkirim, coba kirim ulang dari halaman verifikasi."
+		message = "Akun dibuat. Email verifikasi belum terkirim — bisa kirim ulang nanti dari Setup Bisnis."
+	}
+
+	// Terbitkan token langsung → owner langsung masuk (tanpa login ulang).
+	// Best-effort: bila gagal, client fallback ke login manual.
+	token, err := s.authSvc.GenerateAccountToken(account.ID)
+	if err != nil {
+		token = ""
 	}
 
 	return &SignupResponse{
 		Account:              *account,
-		VerificationRequired: true,
+		VerificationRequired: true, // masih perlu — tapi sebagai syarat publish, bukan login
 		EmailSent:            emailSent,
 		Message:              message,
+		Token:                token,
 	}, nil
 }
 
@@ -145,9 +155,8 @@ func (s *Service) Login(ctx context.Context, req LoginReq) (*AuthResponse, error
 	if account == nil || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
 		return nil, errors.New("email atau password tidak valid")
 	}
-	if account.EmailVerifiedAt == nil {
-		return nil, errAccountEmailNotVerified
-	}
+	// Verifikasi email DITUNDA (bukan syarat login): owner boleh masuk & menyiapkan
+	// bisnis walau belum verified. Gerbang verifikasi ada di readiness Terbitkan.
 
 	token, err := s.authSvc.GenerateAccountToken(account.ID)
 	if err != nil {

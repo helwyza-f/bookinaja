@@ -98,6 +98,10 @@ type SignupResponse struct {
 	VerificationRequired bool    `json:"verification_required"`
 	EmailSent            bool    `json:"email_sent"`
 	Message              string  `json:"message"`
+	// Token sesi diterbitkan langsung saat daftar (verifikasi DITUNDA): owner
+	// bisa langsung masuk & menyiapkan bisnis; verifikasi email menjadi syarat
+	// sebelum Terbitkan, bukan tembok di depan.
+	Token string `json:"token,omitempty"`
 }
 
 type LoginReq struct {
