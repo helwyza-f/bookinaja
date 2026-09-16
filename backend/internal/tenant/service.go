@@ -3211,11 +3211,12 @@ func identityRequired(mode string) bool {
 	return true
 }
 
-// locationRequired: titik LOKASI peta hanya wajib untuk mode booking (pelanggan
-// perlu tahu & bisa datang ke tempat). Mode kasir-saja (etalase katalog) tak
-// diblokir lokasi — cukup opsional. Selaras [TenantPublishReadiness].
+// locationRequired: titik LOKASI peta wajib SEMUA mode. Landing/etalase (booking
+// maupun katalog) perlu alamat + titik peta agar pelanggan tahu & bisa datang ke
+// tempat. Selaras [TenantPublishReadiness].
 func locationRequired(mode string) bool {
-	return NormalizeAppMode(mode) != AppModePosOnly
+	_ = mode
+	return true
 }
 
 // landingProfileReady = semua data minimum halaman publik terpenuhi: identitas +
