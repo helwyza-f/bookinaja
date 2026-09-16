@@ -99,6 +99,27 @@ Redesign UI per grup (shadcn, samakan nuansa mobile). Pecah file raksasa sekalia
 - ⬜ **Pecah file raksasa lain:** page-builder (~3457), marketing landing (~2344),
   booking detail (~2173).
 
+### Mirror setting mobile → web — tutup 4 gap
+Audit `more_hub.dart` (sumber kebenaran) vs nav web menemukan 4 setting mobile yg
+belum ada di web. Semua backend sudah ada; hanya UI web yg dibuat.
+- ✅ **Cash Drawer** (`settings/cash-drawer`) — mirror `cash_drawer_settings_screen`.
+  GET/PUT `/admin/cash/settings`. Tanpa tombol "tes buka laci" (web tak drive printer
+  thermal). Tile ditambah di hub Pembayaran (modes `pos_only`/`booking_pos`).
+- ✅ **Terima pesanan customer** (`settings/terima-pesanan`) — mirror
+  `dinein_publish_screen`. Master switch `fnb_published` + etalase katalog + alur bayar
+  (pay_first/pay_later) + readiness blocking/warnings. Endpoint: `tenant/dinein-readiness`,
+  `tenant/onboarding-summary`, `tenant/publish|unpublish`, `tenant/fnb-publish`,
+  `tenant/self-order-timing`. Nav grup `sell`, modes F&B.
+- ✅ **Meja & QR** (`settings/meja`) — mirror `tables_admin_screen`. CRUD meja + toggle +
+  rotate token + hapus, QR via `qrcode.react` (baru: dep ditambah), unduh PNG + salin link,
+  URL apex `https://<apex>/table/<token>`. Endpoint `/tables*` + `/admin/profile`
+  (fnb_published). Nav grup `sell`, modes F&B.
+- ✅ **Log aktivitas** (`settings/log-aktivitas`) — mirror `activity_log_screen`.
+  GET `/admin/settings/activity`, label map + ikon + relative time. Nav grup `system`.
+- Infra: filter `modes` ditambahkan ke `settings-sidebar/tabs/mobile-nav` (item settings
+  pertama yg mode-gated); `settings-center-frame` sengaja tak difilter (resolusi header saat
+  akses langsung).
+
 ---
 
 ## Referensi teknis

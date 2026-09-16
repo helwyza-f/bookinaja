@@ -19,7 +19,7 @@ export function SettingsSidebar({
   role,
   pathname,
 }: SettingsSidebarProps) {
-  const { user } = useAdminSession();
+  const { user, appMode } = useAdminSession();
 
   return (
     <aside className="h-full overflow-hidden rounded-xl border border-[var(--sidebar-border)] bg-[var(--card)]">
@@ -51,6 +51,7 @@ export function SettingsSidebar({
           const items = settingsNavItems.filter(
             (item) =>
               (item.group || "system") === grp.key &&
+              (!item.modes || item.modes.includes(appMode)) &&
               getAdminRouteGate(item.href, user).visible,
           );
           if (items.length === 0) return null;

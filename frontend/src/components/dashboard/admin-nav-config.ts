@@ -4,13 +4,16 @@ import {
   CalendarRange,
   ClipboardList,
   CreditCard,
+  History,
   ReceiptText,
   Grid2x2,
   LayoutDashboard,
   LayoutGrid,
   Megaphone,
   MonitorPlay,
+  QrCode,
   Radio,
+  RadioTower,
   TicketPercent,
   Sparkles,
   Users,
@@ -177,6 +180,25 @@ export const settingsNavItems: AdminNavItem[] = [
     group: "manage",
   },
   {
+    // Master switch fnb_published (mirror dinein_publish_screen mobile) — hanya
+    // relevan saat mode jual F&B (kasir / hibrida).
+    label: "Terima pesanan",
+    href: "/admin/settings/terima-pesanan",
+    icon: RadioTower,
+    hint: "Self-order customer & alur bayar",
+    group: "sell",
+    modes: ["pos_only", "booking_pos"],
+  },
+  {
+    // Kelola meja + QR "Pesan di Meja" (mirror tables_admin_screen mobile).
+    label: "Meja & QR",
+    href: "/admin/settings/meja",
+    icon: QrCode,
+    hint: "Pesan di Meja (self-order dine-in)",
+    group: "sell",
+    modes: ["pos_only", "booking_pos"],
+  },
+  {
     label: "Mode Aplikasi",
     href: "/admin/settings/menu",
     icon: LayoutGrid,
@@ -211,6 +233,14 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/feedback",
     icon: MessageSquare,
     hint: "Masukan produk",
+    group: "system",
+  },
+  {
+    // Log aktivitas tenant (mirror activity_log_screen mobile) — akuntabilitas tim.
+    label: "Log aktivitas",
+    href: "/admin/settings/log-aktivitas",
+    icon: History,
+    hint: "Siapa mengubah apa & kapan",
     group: "system",
   },
   {

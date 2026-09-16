@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   CalendarX2,
   ChevronRight,
+  Coins,
   KeyRound,
   Landmark,
   Printer,
@@ -32,6 +33,7 @@ const SECTIONS: { label: string; items: PaymentTile[] }[] = [
     items: [
       { href: "/admin/settings/payment-methods", title: "Metode Bayar", sub: "Transfer, cash, QRIS & gateway", icon: Landmark },
       { href: "/admin/settings/payment-gateway", title: "Payment Gateway", sub: "Midtrans & Xendit", icon: KeyRound },
+      { href: "/admin/settings/cash-drawer", title: "Cash Drawer", sub: "Laci kas & sesi shift (opsional)", icon: Coins, modes: ["pos_only", "booking_pos"] },
       { href: "/admin/settings/nota", title: "Nota / struk", sub: "Struk & printer", icon: Printer },
     ],
   },
