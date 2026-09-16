@@ -80,7 +80,15 @@ export function LandingBuilderRenderer({
     // Tunggu render + gambar ter-layout dulu sebelum scroll.
     const timer = window.setTimeout(() => {
       if (cancelled) return;
-      const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(focus)}"]`);
+      // Beberapa field punya varian mobile & desktop (mis. features/tagline)
+      // dengan salah satunya disembunyikan (display:none). Pilih yang benar-benar
+      // terlihat agar frame sorot tidak jatuh ke elemen tersembunyi (nol ukuran).
+      const candidates = Array.from(
+        document.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(focus)}"]`),
+      );
+      const el =
+        candidates.find((c) => c.offsetParent !== null && c.getClientRects().length > 0) ||
+        candidates[0];
       if (!el) return;
       el.scrollIntoView({ behavior: "smooth", block: "center" });
       const prev = el.style.cssText;

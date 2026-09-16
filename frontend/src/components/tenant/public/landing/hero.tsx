@@ -227,6 +227,7 @@ export function TenantHero({ profile, content, theme, variant = "immersive" }: T
           </div>
 
           <div
+            data-field="features"
             className={cn(
               "hidden w-full md:flex md:flex-wrap md:gap-3",
               isSplit ? "md:justify-start px-0" : "md:justify-center",
