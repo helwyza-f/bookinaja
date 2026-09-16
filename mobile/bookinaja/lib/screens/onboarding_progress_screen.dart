@@ -72,7 +72,6 @@ class _View extends StatelessWidget {
   Widget _content(BuildContext context, OnboardingProgressController c, OnboardingProgress p) {
     final required = p.tasks.where((t) => t.required).toList();
     final optional = p.tasks.where((t) => !t.required).toList();
-    final doneRequired = required.where((t) => t.completed).length;
 
     Future<void> openThenReload(Widget? screen) async {
       if (screen == null) return;
@@ -108,10 +107,11 @@ class _View extends StatelessWidget {
         _PublishCard(progress: p, controller: c),
         if (required.isNotEmpty) ...[
           const SizedBox(height: 22),
-          _sectionHeader('LANGKAH WAJIB', trailing: '$doneRequired/${required.length} selesai'),
+          // Progress (x/N) sudah ditampilkan di ring _PublishCard → tak diulang di header.
+          _sectionHeader('LANGKAH WAJIB'),
           const SizedBox(height: 10),
           for (int i = 0; i < required.length; i++) ...[
-            _TaskCard(task: required[i], onTap: () => handleTask(required[i].id)),
+            _TaskCard(task: required[i], stepNo: i + 1, onTap: () => handleTask(required[i].id)),
             if (i < required.length - 1) const SizedBox(height: 10),
           ],
         ],
@@ -144,17 +144,17 @@ class _View extends StatelessWidget {
     );
   }
 
-  // Peta jalan ringkas 3 langkah untuk tenant kasir/F&B.
+  // Ringkasan CARA KERJA (konteks, bukan checklist) untuk tenant kasir/F&B.
+  // Sengaja tanpa nomor agar tak bertabrakan dgn "LANGKAH WAJIB" yang bernomor.
   Widget _kasirRoadmap() {
-    Widget step(String no, String text) => Padding(
+    Widget row(String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(
-              width: 20,
-              height: 20,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: BK.accentSoft, shape: BoxShape.circle),
-              child: Text(no, style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.only(top: 7),
+              decoration: const BoxDecoration(color: BK.accent, shape: BoxShape.circle),
             ),
             const SizedBox(width: 10),
             Expanded(child: Text(text, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4))),
@@ -168,11 +168,11 @@ class _View extends StatelessWidget {
         border: Border.all(color: BK.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Alur singkat', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+        Text('Cara kerja', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        step('1', 'Isi menu + atur metode bayar → kasir siap dipakai (transaksi walk-in).'),
-        step('2', 'Aktifkan "Makan di tempat" → bisnismu bisa terima order dari customer.'),
-        step('3', 'Buat meja & QR (opsional) → customer scan, pesan sendiri, masuk ke kasir.'),
+        row('Isi menu + atur metode bayar → kasir siap dipakai (transaksi walk-in).'),
+        row('Aktifkan "Makan di tempat" → bisnismu bisa terima order dari customer.'),
+        row('Buat meja & QR (opsional) → customer scan, pesan sendiri, masuk ke kasir.'),
       ]),
     );
   }
@@ -779,7 +779,8 @@ class _NextStepCard extends StatelessWidget {
 class _TaskCard extends StatelessWidget {
   final OnboardingTask task;
   final VoidCallback onTap;
-  const _TaskCard({required this.task, required this.onTap});
+  final int? stepNo; // urutan langkah wajib (1..N); null = opsional/tanpa nomor
+  const _TaskCard({required this.task, required this.onTap, this.stepNo});
 
   @override
   Widget build(BuildContext context) {
@@ -809,8 +810,13 @@ class _TaskCard extends StatelessWidget {
                   color: done ? BK.live : BK.accentSoft,
                   borderRadius: BorderRadius.circular(BK.rSm),
                 ),
-                child: Icon(done ? Icons.check_rounded : _stepIcon(task.id),
-                    color: done ? Colors.white : BK.accent, size: 22),
+                alignment: Alignment.center,
+                child: done
+                    ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
+                    : stepNo != null
+                        ? Text('$stepNo',
+                            style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.accent))
+                        : Icon(_stepIcon(task.id), color: BK.accent, size: 22),
               ),
               const SizedBox(width: 13),
               Expanded(
