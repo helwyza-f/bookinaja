@@ -291,14 +291,15 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
                             'Kelola tampilan halaman publik yang lebih sesuai dengan karakter bisnis kamu.',
                             wajib: true, maxLines: 2, previewField: 'hero_desc'),
                       ],
+                      // Fitur (chips) langsung setelah hero — sesuai urutan di
+                      // landing (hero → chips keunggulan), baru kontak & tentang.
+                      _featuresLabel(),
+                      _featuresEditor(),
                       _field('WHATSAPP', _whatsapp, '08xxxxxxxxxx', wajib: true, keyboard: TextInputType.phone, previewField: 'whatsapp'),
                       _field('TELEPON', _phone, 'Nomor telepon (opsional, ≠ WhatsApp)', keyboard: TextInputType.phone),
                       _field('EMAIL BISNIS', _email, 'email kontak publik (opsional)',
                           keyboard: TextInputType.emailAddress),
                       _field('TENTANG', _about, 'Deskripsi singkat bisnismu', wajib: true, maxLines: 4, previewField: 'about_us'),
-                      // Fitur (chips) selalu bisa diisi — badge keunggulan di hero.
-                      _featuresLabel(),
-                      _featuresEditor(),
                       if (hasHighlights) ...[
                         if (!hasHero) ...[
                           _pbDefaultNote(),

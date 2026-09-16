@@ -121,7 +121,11 @@ export function TenantHero({ profile, content, theme, variant = "immersive" }: T
     <section
       className={cn(
         "relative flex items-center justify-center overflow-hidden bg-white dark:bg-[#050505]",
-        isCompact ? "min-h-[56dvh] md:min-h-[64dvh]" : isSplit ? "min-h-[66dvh] md:min-h-[78dvh]" : "min-h-[70dvh] md:min-h-[100dvh]",
+        // svh (small viewport height) — STABIL saat bar browser mobile muncul/
+        // hilang. dvh (dinamis) bikin tinggi hero berubah pas scroll → bg
+        // object-cover ikut rescale (efek zoom) & sempat muncul celah ke section
+        // bawahnya. svh menghilangkan keduanya.
+        isCompact ? "min-h-[56svh] md:min-h-[64svh]" : isSplit ? "min-h-[66svh] md:min-h-[78svh]" : "min-h-[70svh] md:min-h-[100svh]",
       )}
     >
       <div className="absolute inset-0 z-0">
