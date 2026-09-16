@@ -127,6 +127,17 @@ class BK {
           const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
         ),
       ),
+      // AppBar konsisten app-wide: FLAT & menyatu bg, tanpa tint M3 saat konten
+      // scroll di bawahnya (default M3 memberi surfaceTint keunguan → bikin
+      // sebagian layar app bar-nya "tiba-tiba berwarna" saat scroll, sebagian
+      // tidak). Menyeragamkan 58+ layar yang belum override manual.
+      appBarTheme: const AppBarTheme(
+        backgroundColor: bg,
+        foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        elevation: 0,
+      ),
     );
   }
 }
