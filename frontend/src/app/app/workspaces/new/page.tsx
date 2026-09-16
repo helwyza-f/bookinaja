@@ -210,14 +210,24 @@ function NewWorkspaceContent() {
                 </label>
 
                 <label className="block space-y-2">
-                  <Label>Alamat bisnis</Label>
-                  <Input
-                    value={slug}
-                    onChange={(event) => setSlug(event.target.value)}
-                    placeholder={slugFromName(name) || "nexus-gaming"}
-                  />
+                  <Label>Alamat halaman</Label>
+                  {/* Ini slug/subdomain (alamat web tenant), bukan alamat fisik.
+                      Suffix .bookinaja.com inline biar jelas — selaras mobile
+                      ("ALAMAT HALAMAN" + suffixText). */}
+                  <div className="relative">
+                    <Input
+                      value={slug}
+                      onChange={(event) => setSlug(event.target.value)}
+                      placeholder={slugFromName(name) || "nexus-gaming"}
+                      className="pr-32"
+                    />
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-400">
+                      .bookinaja.com
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-500">
-                    Opsional. Preview: {resolvedSlug || "bisnis"}.bookinaja.com
+                    Opsional — dibuat otomatis dari nama bisnis bila dikosongkan.
+                    {" "}Halamanmu: {resolvedSlug || "bisnis"}.bookinaja.com
                   </p>
                 </label>
 

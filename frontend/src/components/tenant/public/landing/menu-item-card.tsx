@@ -114,7 +114,15 @@ function MenuThumb({
   const initial = (item.name || "?").trim().charAt(0).toUpperCase();
   if (item.image_url) {
     return (
-      <div className={cn("relative overflow-hidden", radiusClass, className)}>
+      <div
+        className={cn(
+          "relative overflow-hidden",
+          radiusClass,
+          // <Image fill> keluar dari flow → wrapper wajib punya ukuran.
+          // Mode fill: isi penuh parent aspect box; selain itu pakai className.
+          fill ? "absolute inset-0" : className,
+        )}
+      >
         <Image
           src={item.image_url}
           alt={item.name}
