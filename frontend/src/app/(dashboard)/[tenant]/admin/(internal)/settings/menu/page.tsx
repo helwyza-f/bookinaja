@@ -2,93 +2,79 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  UtensilsCrossed,
-  Layers,
-  SplitSquareHorizontal,
-  PowerOff,
-  MonitorSmartphone,
-  Store,
-  BookOpen,
+  CalendarCheck,
   Check,
+  Info,
+  LayoutGrid,
   Loader2,
+  Store,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import {
   defaultTenantProfile,
   type TenantProfile,
 } from "@/app/(dashboard)/[tenant]/admin/(internal)/settings/bisnis/sections/types";
 
-type FnbMode = "integrated" | "standalone" | "off";
+// Mode Aplikasi (mirror app_mode_settings.dart mobile): booking, kasir, atau
+// keduanya. Tersimpan di booking_form_config (app_mode + pos_* + fnb_mode legacy).
+type AppMode = "booking_pos" | "booking_only" | "pos_only";
 
-const MODES: {
-  value: FnbMode;
-  icon: typeof Layers;
-  title: string;
-  desc: string;
-  example: string;
-}[] = [
-  {
-    value: "integrated",
-    icon: Layers,
-    title: "Nyatu dengan booking",
-    desc: "F&B & add-on muncul saat sesi main dan masuk ke tagihan booking.",
-    example: "Gaming lounge, studio musik",
-  },
-  {
-    value: "standalone",
-    icon: SplitSquareHorizontal,
-    title: "POS Menu terpisah",
-    desc: "Menu punya kasir & buku sendiri, lepas dari booking lapangan.",
-    example: "Sport center + kafe",
-  },
-  {
-    value: "off",
-    icon: PowerOff,
-    title: "Matikan",
-    desc: "Bookinaja fokus booking lapangan. F&B ditangani aplikasi lain.",
-    example: "F&B di Majoo / kasir luar",
-  },
+const OPTIONS: { value: AppMode; label: string; desc: string; icon: LucideIcon }[] = [
+  { value: "booking_pos", label: "Reservasi + Kasir", desc: "Booking dan kasir jalan bersamaan.", icon: LayoutGrid },
+  { value: "booking_only", label: "Reservasi saja", desc: "Booking murni — tanpa kasir, F&B, atau add-on.", icon: CalendarCheck },
+  { value: "pos_only", label: "Kasir saja", desc: "Hanya kasir/POS. Booking hilang dari aplikasi.", icon: Store },
 ];
 
-const EFFECTS: Record<
-  FnbMode,
-  { controller: string; pos: string; report: string; tone: "on" | "off" | "split" }[]
-> = {
-  integrated: [
-    { controller: "Tampil — customer bisa pesan F&B saat main", pos: "", report: "", tone: "on" },
-    { controller: "", pos: "F&B jadi add-on di dalam sesi booking", report: "", tone: "on" },
-    { controller: "", pos: "", report: "Satu buku — F&B menyatu dengan pendapatan booking", tone: "on" },
-  ],
-  standalone: [
-    { controller: "Bersih — controller murni kontrol sesi lapangan", pos: "", report: "", tone: "off" },
-    { controller: "", pos: "Kasir Menu terpisah, di samping kasir Booking", report: "", tone: "split" },
-    { controller: "", pos: "", report: "Dua buku — P&L Booking & Menu terpisah, satu dashboard", tone: "split" },
-  ],
-  off: [
-    { controller: "Bersih — controller murni kontrol sesi lapangan", pos: "", report: "", tone: "off" },
-    { controller: "", pos: "Tidak ada F&B di POS", report: "", tone: "off" },
-    { controller: "", pos: "", report: "Satu buku — hanya pendapatan booking", tone: "off" },
-  ],
+type ModeState = {
+  mode: AppMode;
+  posStandalone: boolean;
+  posOnSession: boolean;
+  posAddonOnSession: boolean;
 };
 
-function deriveMode(profile: TenantProfile): FnbMode {
-  const explicit = profile.booking_form_config?.fnb_mode;
-  if (explicit) return explicit;
-  // Backward-compat: tenant lama tanpa fnb_mode.
-  return profile.booking_form_config?.controller_features?.enable_fnb === false
-    ? "off"
-    : "integrated";
+function deriveState(profile: TenantProfile): ModeState {
+  const cfg = profile.booking_form_config || {};
+  let mode = cfg.app_mode as AppMode | undefined;
+  let standalone = cfg.pos_standalone !== false;
+  let onSession = cfg.pos_on_session !== false;
+  const addonOnSession = cfg.pos_addon_on_session !== false;
+  if (mode !== "booking_pos" && mode !== "booking_only" && mode !== "pos_only") {
+    // Fallback ke fnb_mode legacy bila app_mode belum ada.
+    switch (cfg.fnb_mode) {
+      case "standalone":
+        mode = "booking_pos";
+        standalone = true;
+        onSession = false;
+        break;
+      case "off":
+        mode = "booking_only";
+        standalone = false;
+        onSession = false;
+        break;
+      default:
+        mode = "booking_pos";
+        standalone = true;
+        onSession = true;
+    }
+  }
+  return { mode, posStandalone: standalone, posOnSession: onSession, posAddonOnSession: addonOnSession };
 }
 
-export default function MenuModeSettingsPage() {
+export default function AppModeSettingsPage() {
   const [profile, setProfile] = useState<TenantProfile>(defaultTenantProfile);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [mode, setMode] = useState<FnbMode>("integrated");
-  const [enableAddons, setEnableAddons] = useState(true);
+  const [state, setState] = useState<ModeState>({
+    mode: "booking_pos",
+    posStandalone: true,
+    posOnSession: true,
+    posAddonOnSession: true,
+  });
 
   useEffect(() => {
     api
@@ -96,216 +82,222 @@ export default function MenuModeSettingsPage() {
       .then((res) => {
         const p = { ...defaultTenantProfile, ...(res.data || {}) };
         setProfile(p);
-        setMode(deriveMode(p));
-        setEnableAddons(p.booking_form_config?.controller_features?.enable_addons ?? true);
+        setState(deriveState(p));
       })
-      .catch(() => toast.error("Gagal memuat pengaturan menu"))
+      .catch(() => toast.error("Gagal memuat mode aplikasi"))
       .finally(() => setLoading(false));
   }, []);
 
-  const dirty = useMemo(() => {
-    const savedMode = deriveMode(profile);
-    const savedAddons = profile.booking_form_config?.controller_features?.enable_addons ?? true;
-    return mode !== savedMode || enableAddons !== savedAddons;
-  }, [mode, enableAddons, profile]);
+  const savedState = useMemo(() => deriveState(profile), [profile]);
+  const dirty =
+    state.mode !== savedState.mode ||
+    (state.mode === "booking_pos" &&
+      (state.posStandalone !== savedState.posStandalone ||
+        state.posOnSession !== savedState.posOnSession ||
+        state.posAddonOnSession !== savedState.posAddonOnSession));
+
+  const allKasirOff =
+    state.mode === "booking_pos" &&
+    !state.posStandalone &&
+    !state.posOnSession &&
+    !state.posAddonOnSession;
 
   const save = async () => {
+    // Matikan booking (pos_only) itu destruktif secara UX → konfirmasi dulu.
+    if (state.mode === "pos_only" && savedState.mode !== "pos_only") {
+      const ok = window.confirm(
+        "Mode Kasir-saja menyembunyikan tab Booking dan semua akses booking dari aplikasi " +
+          "(datanya tetap aman di server). Kamu bisa mengaktifkannya lagi kapan saja. Lanjutkan?",
+      );
+      if (!ok) return;
+    }
     setSaving(true);
+    const legacyFnbMode =
+      state.mode === "booking_only"
+        ? "off"
+        : state.mode === "pos_only"
+          ? "standalone"
+          : state.posOnSession
+            ? "integrated"
+            : "standalone";
     try {
       const nextProfile: TenantProfile = {
         ...profile,
         booking_form_config: {
           ...(profile.booking_form_config || {}),
-          fnb_mode: mode,
+          app_mode: state.mode,
+          pos_standalone: state.posStandalone,
+          pos_on_session: state.posOnSession,
+          pos_addon_on_session: state.posAddonOnSession,
+          fnb_mode: legacyFnbMode,
           controller_features: {
             ...(profile.booking_form_config?.controller_features || {}),
-            // Controller hanya menampilkan F&B saat mode integrated.
-            enable_fnb: mode === "integrated",
-            enable_addons: enableAddons,
+            enable_fnb: state.mode === "booking_pos" && state.posOnSession,
+            enable_addons: state.mode === "booking_pos" && state.posAddonOnSession,
           },
         },
       };
       const res = await api.put("/admin/profile", nextProfile);
-      const saved = { ...defaultTenantProfile, ...(res.data?.data || nextProfile) };
-      setProfile(saved);
-      toast.success("Mode menu tersimpan");
+      setProfile({ ...defaultTenantProfile, ...(res.data?.data || nextProfile) });
+      toast.success("Mode aplikasi disimpan");
+      // Muat ulang agar gating booking/kasir/nav (appMode) langsung berubah.
+      setTimeout(() => window.location.reload(), 700);
     } catch {
-      toast.error("Gagal menyimpan mode menu");
-    } finally {
+      toast.error("Gagal menyimpan mode aplikasi");
       setSaving(false);
     }
   };
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-8 md:px-8">
+      <main className="mx-auto max-w-3xl px-4 py-8 md:px-8">
         <div className="flex items-center gap-2 text-sm text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin" /> Memuat pengaturan menu…
+          <Loader2 className="h-4 w-4 animate-spin" /> Memuat mode aplikasi…
         </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 md:px-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white">
-            <UtensilsCrossed className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-600">
-              Menu &amp; F&amp;B
-            </div>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-              Cara menu bekerja
-            </h1>
-            <p className="mt-1 max-w-xl text-sm text-slate-500 dark:text-slate-400">
-              Satu pilihan ini menyetir live controller, POS, dan pembukuanmu. Bisa diubah kapan saja.
-            </p>
-          </div>
-        </div>
-        <Button
-          onClick={save}
-          disabled={!dirty || saving}
-          className="shrink-0 rounded-xl bg-blue-600 text-white hover:bg-blue-500"
-        >
-          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-          {saving ? "Menyimpan…" : dirty ? "Simpan perubahan" : "Tersimpan"}
-        </Button>
+    <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 md:px-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
+          Mode Aplikasi
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Pilih bagaimana aplikasi bekerja. Kamu bisa nyalakan booking, kasir, atau keduanya.
+        </p>
       </div>
 
-      {/* Mode cards */}
-      <div className="grid gap-3 md:grid-cols-3">
-        {MODES.map((m) => {
-          const Icon = m.icon;
-          const active = mode === m.value;
+      <div className="space-y-3">
+        {OPTIONS.map((o) => {
+          const on = state.mode === o.value;
+          const Icon = o.icon;
+          const showToggles = on && o.value === "booking_pos";
           return (
-            <button
-              key={m.value}
-              type="button"
-              onClick={() => setMode(m.value)}
-              aria-pressed={active}
-              className={`relative rounded-2xl border-2 p-5 text-left transition ${
-                active
-                  ? "border-blue-600 bg-blue-50/70 dark:border-blue-400 dark:bg-blue-500/10"
-                  : "border-slate-200 bg-white hover:border-blue-300 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-blue-500/40"
-              }`}
+            <div
+              key={o.value}
+              className={cn(
+                "rounded-2xl border p-4 transition",
+                on
+                  ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:border-[rgba(74,141,255,0.4)] dark:bg-[rgba(74,141,255,0.08)]"
+                  : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950",
+              )}
             >
-              <span
-                className={`absolute right-4 top-4 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
-                  active ? "border-blue-600 bg-blue-600 dark:border-blue-400 dark:bg-blue-400" : "border-slate-300 dark:border-white/20"
-                }`}
+              <button
+                type="button"
+                onClick={() => setState((s) => ({ ...s, mode: o.value }))}
+                aria-pressed={on}
+                className="flex w-full items-center gap-3 text-left"
               >
-                {active ? <Check className="h-3 w-3 text-white" /> : null}
-              </span>
-              <span
-                className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${
-                  active ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-300"
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-              </span>
-              <h3 className="text-[15px] font-bold tracking-tight text-slate-950 dark:text-white">
-                {m.title}
-              </h3>
-              <p className="mt-1.5 min-h-10 text-[13px] leading-5 text-slate-500 dark:text-slate-400">
-                {m.desc}
-              </p>
-              <div className="mt-3 border-t border-slate-200/70 pt-2.5 text-[11.5px] text-slate-400 dark:border-white/10">
-                <span className="font-semibold text-slate-500 dark:text-slate-300">Cocok:</span>{" "}
-                {m.example}
-              </div>
-            </button>
+                <span
+                  className={cn(
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                    on ? "bg-[var(--bookinaja-600)] text-white" : "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-300",
+                  )}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block text-sm font-semibold", on ? "text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]" : "text-slate-950 dark:text-white")}>
+                    {o.label}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    {o.desc}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+                    on ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)]" : "border-slate-300 dark:border-white/20",
+                  )}
+                >
+                  {on ? <Check className="h-3 w-3 text-white" /> : null}
+                </span>
+              </button>
+
+              {showToggles ? (
+                <div className="mt-3 space-y-1 border-t border-[var(--bookinaja-200)] pt-3 dark:border-[rgba(74,141,255,0.2)]">
+                  <GroupLabel>Kasir mandiri</GroupLabel>
+                  <ToggleRow
+                    title="Walk-in / customer"
+                    subtitle="Transaksi kasir berdiri sendiri"
+                    checked={state.posStandalone}
+                    onChange={(v) => setState((s) => ({ ...s, posStandalone: v }))}
+                  />
+                  <GroupLabel className="pt-2">Saat sesi berjalan</GroupLabel>
+                  <ToggleRow
+                    title="Jual F&B"
+                    subtitle="Tombol “Tambah F&B” di detail booking"
+                    checked={state.posOnSession}
+                    onChange={(v) => setState((s) => ({ ...s, posOnSession: v }))}
+                  />
+                  <ToggleRow
+                    title="Tawarkan add-on"
+                    subtitle="Tombol “Add-on” (layanan tambahan) di detail booking"
+                    checked={state.posAddonOnSession}
+                    onChange={(v) => setState((s) => ({ ...s, posAddonOnSession: v }))}
+                  />
+                  {allKasirOff ? (
+                    <div className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>
+                        Semua kasir dimatikan — mode ini praktis jadi reservasi saja. Pilih
+                        “Reservasi saja” bila memang tak butuh kasir.
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           );
         })}
       </div>
 
-      {/* Effect preview */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
-        <div className="border-b border-slate-100 bg-slate-50 px-5 py-3 text-[10.5px] font-black uppercase tracking-[0.14em] text-slate-400 dark:border-white/10 dark:bg-white/[0.03]">
-          Efek ke seluruh produk
-        </div>
-        <EffectRow
-          icon={MonitorSmartphone}
-          label="Live controller"
-          hint="customer"
-          text={EFFECTS[mode][0].controller}
-          tone={EFFECTS[mode][0].tone}
-        />
-        <EffectRow
-          icon={Store}
-          label="POS"
-          hint="kasir"
-          text={EFFECTS[mode][1].pos}
-          tone={EFFECTS[mode][1].tone}
-        />
-        <EffectRow
-          icon={BookOpen}
-          label="Laporan"
-          hint="pembukuan"
-          text={EFFECTS[mode][2].report}
-          tone={EFFECTS[mode][2].tone}
-        />
-      </div>
-
-      {/* Add-on toggle (controller-related) */}
-      <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 px-5 py-4 dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-slate-950 dark:text-white">Add-on saat sesi</p>
-          <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Add-on resource (mis. stik tambahan, sewa alat) bisa dipesan customer saat sesi berjalan.
-            {mode !== "integrated" ? " Hanya berlaku saat mode nyatu dengan booking." : ""}
-          </p>
-        </div>
-        <Switch
-          checked={enableAddons}
-          onCheckedChange={setEnableAddons}
-          disabled={mode !== "integrated"}
-        />
+      <div className="flex justify-end">
+        <Button
+          onClick={save}
+          disabled={!dirty || saving}
+          className="rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
+        >
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {saving ? "Menyimpan…" : dirty ? "Simpan" : "Tersimpan"}
+        </Button>
       </div>
     </main>
   );
 }
 
-function EffectRow({
-  icon: Icon,
-  label,
-  hint,
-  text,
-  tone,
-}: {
-  icon: typeof Layers;
-  label: string;
-  hint: string;
-  text: string;
-  tone: "on" | "off" | "split";
-}) {
-  const pill =
-    tone === "on"
-      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
-      : tone === "split"
-        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
-        : "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400";
-  const dot =
-    tone === "on" ? "bg-emerald-500" : tone === "split" ? "bg-amber-500" : "bg-slate-400";
+function GroupLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className="grid grid-cols-[150px_1fr] items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-b-0 dark:border-white/5">
-      <div className="flex items-center gap-2.5">
-        <Icon className="h-4 w-4 text-slate-400" />
-        <div>
-          <div className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">{label}</div>
-          <div className="text-[11px] text-slate-400">{hint}</div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2.5">
-        <span className={`inline-flex h-2 w-2 shrink-0 rounded-full ${dot}`} />
-        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${pill}`}>
-          {tone === "on" ? "Aktif" : tone === "split" ? "Terpisah" : "Bersih"}
-        </span>
-        <span className="text-[13px] text-slate-600 dark:text-slate-300">{text}</span>
-      </div>
+    <div className={cn("px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500", className)}>
+      {children}
     </div>
+  );
+}
+
+function ToggleRow({
+  title,
+  subtitle,
+  checked,
+  onChange,
+}: {
+  title: string;
+  subtitle: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center gap-3 rounded-lg px-1 py-2 text-left"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">{title}</span>
+        <span className="mt-0.5 block text-xs leading-4 text-slate-500 dark:text-slate-400">{subtitle}</span>
+      </span>
+      <Switch checked={checked} onCheckedChange={onChange} className="pointer-events-none" />
+    </button>
   );
 }

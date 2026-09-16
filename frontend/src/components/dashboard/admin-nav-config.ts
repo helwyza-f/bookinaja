@@ -7,6 +7,7 @@ import {
   ReceiptText,
   Grid2x2,
   LayoutDashboard,
+  LayoutGrid,
   Megaphone,
   MonitorPlay,
   Radio,
@@ -178,10 +179,9 @@ export const settingsNavItems: AdminNavItem[] = [
   {
     label: "Mode Aplikasi",
     href: "/admin/settings/menu",
-    icon: Utensils,
-    hint: "Nyatu / terpisah / off",
+    icon: LayoutGrid,
+    hint: "Booking, kasir, atau keduanya",
     group: "system",
-    modes: ["pos_only", "booking_pos"],
   },
   {
     label: "Smart Point",

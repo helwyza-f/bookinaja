@@ -41,6 +41,12 @@ export type TenantProfile = {
     sticky_mobile_cta?: boolean;
     show_whatsapp_help?: boolean;
     whatsapp_label?: string;
+    // Mode aplikasi (mirror app_mode_settings mobile). fnb_mode dipertahankan
+    // sebagai legacy untuk backend lama.
+    app_mode?: "booking_pos" | "booking_only" | "pos_only";
+    pos_standalone?: boolean;
+    pos_on_session?: boolean;
+    pos_addon_on_session?: boolean;
     fnb_mode?: "integrated" | "standalone" | "off";
     controller_features?: {
       enable_fnb?: boolean;
