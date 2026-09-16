@@ -284,7 +284,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       children: [
         Center(
           child: Image.asset(
-            'assets/branding/mascot-setup.png',
+            'assets/branding/mascot-setup.webp',
             width: 120,
             height: 120,
             fit: BoxFit.contain,
