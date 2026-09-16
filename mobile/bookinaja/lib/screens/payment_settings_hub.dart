@@ -12,7 +12,6 @@ import 'payment_setup_wizard_screen.dart';
 import 'cash_drawer_settings_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'booking_dp_settings.dart';
-import 'self_order_timing_settings.dart';
 import 'cancellation_settings.dart';
 
 /// Hub tunggal untuk semua hal pembayaran & kebijakan uang — menyatukan yang
@@ -58,21 +57,17 @@ class PaymentSettingsHubScreen extends StatelessWidget {
               () => Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen()))),
           const SizedBox(height: 18),
 
-          // KEBIJAKAN — hanya tampil bila ada aktivitas yang relevan.
-          if (auth.bookingEnabled || auth.hasPosActivity) ...[
+          // KEBIJAKAN — khusus booking (DP & pembatalan). Alur bayar self-order
+          // F&B TIDAK di sini: sudah diatur di layar "Terima pesanan customer"
+          // (bagian "Alur pembayaran pesanan"), jadi tak diduplikasi.
+          if (auth.bookingEnabled) ...[
             _section('KEBIJAKAN'),
-            if (auth.bookingEnabled)
-              _tile(context, Icons.payments_outlined, 'Kebijakan pembayaran',
-                  'Penuh di depan, DP, atau bayar nanti',
-                  () => Navigator.of(context).push(adaptiveRoute(const BookingDpSettingsScreen()))),
-            if (auth.hasPosActivity)
-              _tile(context, Icons.qr_code_2_outlined, 'Bayar self-order',
-                  'Bayar di depan atau bayar nanti',
-                  () => Navigator.of(context).push(adaptiveRoute(const SelfOrderTimingSettingsScreen()))),
-            if (auth.bookingEnabled)
-              _tile(context, Icons.event_busy_outlined, 'Kebijakan pembatalan',
-                  'Cancel, cutoff, refund DP',
-                  () => Navigator.of(context).push(adaptiveRoute(const CancellationSettingsScreen()))),
+            _tile(context, Icons.payments_outlined, 'Kebijakan pembayaran',
+                'Penuh di depan, DP, atau bayar nanti',
+                () => Navigator.of(context).push(adaptiveRoute(const BookingDpSettingsScreen()))),
+            _tile(context, Icons.event_busy_outlined, 'Kebijakan pembatalan',
+                'Cancel, cutoff, refund DP',
+                () => Navigator.of(context).push(adaptiveRoute(const CancellationSettingsScreen()))),
             const SizedBox(height: 18),
           ],
         ],
