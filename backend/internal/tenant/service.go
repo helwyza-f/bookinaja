@@ -3000,8 +3000,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// booking publik. Mode kasir-saja tak punya halaman publik, jadi langkah ini
 	// tak relevan dan sengaja tidak ditampilkan. Lihat identityRequired().
 	steps := make([]TenantOnboardingStep, 0, 6)
-	// Identitas + lokasi hanya wajib untuk mode booking (etalase booking). Mode
-	// kasir-saja (etalase katalog) tak diblokir keduanya — lihat identityRequired.
+	// Identitas bisnis wajib SEMUA mode (landing/etalase harus tampil lengkap).
 	if identityRequired(mode) {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "identity",
@@ -3011,6 +3010,9 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
 			Required:    true,
 		})
+	}
+	// Lokasi peta hanya wajib mode booking (pelanggan perlu datang ke tempat).
+	if locationRequired(mode) {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "location",
 			Label:       "Tandai lokasi di peta",
@@ -3142,18 +3144,14 @@ func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	}
 	mode := s.tenantAppMode(ctx, tenantID)
 	var blocking []string
-	// Identitas + lokasi hanya memblokir mode booking (etalase booking butuh nama,
-	// kontak, & titik lokasi). Mode kasir-saja (etalase katalog) tak diblokir
-	// keduanya — cukup kategori, visual, & menu. Lihat identityRequired.
-	if identityRequired(mode) {
-		if !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
-			blocking = append(blocking, "identity")
-		}
-		if !snapshot.HasLocation {
-			blocking = append(blocking, "location")
-		}
+	// Identitas wajib semua mode (landing/etalase harus lengkap). Lokasi peta
+	// hanya memblokir mode booking. Kategori & visual wajib semua mode.
+	if identityRequired(mode) && !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
+		blocking = append(blocking, "identity")
 	}
-	// Kategori & visual wajib semua mode (halaman publik tak boleh kosong).
+	if locationRequired(mode) && !snapshot.HasLocation {
+		blocking = append(blocking, "location")
+	}
 	if !snapshot.HasCategory {
 		blocking = append(blocking, "category")
 	}
@@ -3197,16 +3195,19 @@ func (s *Service) tenantAppMode(ctx context.Context, tenantID uuid.UUID) string 
 	return AppModeBookingPos
 }
 
-// identityRequired menyatakan apakah langkah IDENTITAS + LOKASI wajib untuk mode
-// ini. Semua mode punya halaman publik, tapi cakupannya beda:
-//   - booking (booking_pos / booking_only): etalase booking → butuh identitas
-//     (tagline/tentang/kontak) & lokasi peta agar pelanggan tahu & bisa datang.
-//   - pos_only: etalase KATALOG MENU (landing + menu; bisa terima order bila
-//     "terima pesanan customer" di-on-kan). Identitas & lokasi TIDAK memblokir
-//     penerbitan — cukup visual + menu. Jadi keduanya opsional di sini.
-// Visual (logo/banner) tetap wajib untuk SEMUA mode (dinilai terpisah). Selaras
-// dengan gerbang publish di [TenantPublishReadiness].
+// identityRequired: langkah IDENTITAS (tagline/slogan/tentang/kontak) wajib untuk
+// SEMUA mode. Setiap mode punya halaman publik yang harus tampil lengkap —
+// booking = etalase booking, pos_only = landing + katalog menu — jadi identitas
+// bisnis selalu diperlukan agar landing tidak tampil kosong.
 func identityRequired(mode string) bool {
+	_ = mode
+	return true
+}
+
+// locationRequired: titik LOKASI peta hanya wajib untuk mode booking (pelanggan
+// perlu tahu & bisa datang ke tempat). Mode kasir-saja (etalase katalog) tak
+// diblokir lokasi — cukup opsional. Selaras [TenantPublishReadiness].
+func locationRequired(mode string) bool {
 	return NormalizeAppMode(mode) != AppModePosOnly
 }
 
@@ -3219,8 +3220,11 @@ func landingProfileReady(snap *tenantOnboardingSnapshot, mode string) bool {
 	if !(snap.HasCategory && snap.HasVisualIdentity) {
 		return false
 	}
-	if identityRequired(mode) {
-		return snap.HasBusinessIdentity && snap.HasBusinessContact && snap.HasLocation
+	if identityRequired(mode) && !(snap.HasBusinessIdentity && snap.HasBusinessContact) {
+		return false
+	}
+	if locationRequired(mode) && !snap.HasLocation {
+		return false
 	}
 	return true
 }
