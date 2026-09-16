@@ -211,6 +211,36 @@ function patchBookingFromEvent(prev: BookingRow[], event: RealtimeEvent) {
   return prev;
 }
 
+// Sumber tunggal opsi filter (dipakai layout mobile & desktop biar tak drift).
+// Label status selaras vokabulari mobile/POS (pos-format getBookingStatusLabel).
+const RANGE_PRESETS = [
+  { value: "today", label: "Hari ini" },
+  { value: "7days", label: "7 hari" },
+  { value: "custom", label: "Custom" },
+] as const;
+
+const STATUS_FILTER_OPTIONS = [
+  { value: "all", label: "Semua status" },
+  { value: "pending", label: "Menunggu" },
+  { value: "confirmed", label: "Terkonfirmasi" },
+  { value: "active", label: "Berjalan / perlu pelunasan" },
+  { value: "completed", label: "Selesai" },
+  { value: "cancelled", label: "Batal" },
+  { value: "no_show", label: "No-show" },
+] as const;
+
+const PAYMENT_FILTER_OPTIONS = [
+  { value: "all", label: "Semua pembayaran" },
+  { value: "pending", label: "Menunggu bayar" },
+  { value: "partial_paid", label: "DP masuk" },
+  { value: "awaiting_verification", label: "Verifikasi admin" },
+  { value: "settled", label: "Lunas" },
+  { value: "failed", label: "Gagal bayar" },
+  { value: "expired", label: "Kedaluwarsa" },
+] as const;
+
+const SELECT_ITEM_CLASS = "text-xs font-semibold py-3 rounded-xl";
+
 export default function BookingsPage() {
   const router = useRouter();
   const { user: adminUser } = useAdminSession();
@@ -499,7 +529,7 @@ export default function BookingsPage() {
 
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             <CompactMetricCard
-              label="Revenue"
+              label="Pendapatan"
               value={`Rp ${formatIDR(stats.totalRevenue)}`}
               hint="Filter aktif"
               icon={Wallet}
@@ -541,11 +571,7 @@ export default function BookingsPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {[
-              { value: "today" as const, label: "Hari ini" },
-              { value: "7days" as const, label: "7 hari" },
-              { value: "custom" as const, label: "Custom" },
-            ].map((preset) => (
+            {RANGE_PRESETS.map((preset) => (
               <Button
                 key={preset.value}
                 type="button"
@@ -595,25 +621,9 @@ export default function BookingsPage() {
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent className="rounded-xl p-2">
-                <SelectItem
-                  value="all"
-                  className="text-xs font-semibold py-3 rounded-xl"
-                >
-                  All Status
-                </SelectItem>
-                {[
-                  "pending",
-                  "confirmed",
-                  "active",
-                  "completed",
-                  "cancelled",
-                ].map((s) => (
-                  <SelectItem
-                    key={s}
-                    value={s}
-                    className="text-xs font-semibold py-3 rounded-xl"
-                  >
-                    {s === "active" ? "active / perlu pelunasan" : s}
+                {STATUS_FILTER_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value} className={SELECT_ITEM_CLASS}>
+                    {opt.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -624,27 +634,11 @@ export default function BookingsPage() {
                 <SelectValue placeholder="Pembayaran" />
               </SelectTrigger>
               <SelectContent className="rounded-xl p-2">
-                <SelectItem value="all" className="text-xs font-semibold py-3 rounded-xl">
-                  Semua Pembayaran
-                </SelectItem>
-                <SelectItem value="pending" className="text-xs font-semibold py-3 rounded-xl">
-                  Menunggu Bayar
-                </SelectItem>
-                <SelectItem value="partial_paid" className="text-xs font-semibold py-3 rounded-xl">
-                  DP Masuk
-                </SelectItem>
-                <SelectItem value="awaiting_verification" className="text-xs font-semibold py-3 rounded-xl">
-                  Verifikasi Admin
-                </SelectItem>
-                <SelectItem value="settled" className="text-xs font-semibold py-3 rounded-xl">
-                  Lunas
-                </SelectItem>
-                <SelectItem value="failed" className="text-xs font-semibold py-3 rounded-xl">
-                  Gagal Bayar
-                </SelectItem>
-                <SelectItem value="expired" className="text-xs font-semibold py-3 rounded-xl">
-                  Kadaluarsa
-                </SelectItem>
+                {PAYMENT_FILTER_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value} className={SELECT_ITEM_CLASS}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
@@ -657,7 +651,7 @@ export default function BookingsPage() {
                   value="all"
                   className="text-xs font-semibold py-3 rounded-xl"
                 >
-                  All Resources
+                  Semua resource
                 </SelectItem>
                 {uniqueResources.map((r) => (
                   <SelectItem
@@ -677,7 +671,7 @@ export default function BookingsPage() {
                 variant="ghost"
                 className="h-9 w-full rounded-lg px-3 text-xs font-medium text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20"
               >
-                <XCircle size={16} /> Clear
+                <XCircle size={16} /> Reset
               </Button>
             ) : (
               <div className="flex h-9 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-[10px] font-medium text-slate-400 dark:border-slate-800 dark:bg-slate-900/30">
@@ -720,7 +714,7 @@ export default function BookingsPage() {
           <div className="relative min-w-[280px] flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
-              placeholder="Search customer name or phone..."
+              placeholder="Cari customer / WA"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="h-10 rounded-lg border-slate-200 bg-white pl-11 text-xs font-medium shadow-none dark:border-slate-800 dark:bg-slate-950"
@@ -728,11 +722,7 @@ export default function BookingsPage() {
           </div>
 
           <div className="flex items-center gap-1 rounded-lg bg-white p-1 dark:bg-slate-950">
-            {[
-              { value: "today" as const, label: "Hari ini" },
-              { value: "7days" as const, label: "7 hari" },
-              { value: "custom" as const, label: "Custom" },
-            ].map((preset) => (
+            {RANGE_PRESETS.map((preset) => (
               <Button
                 key={preset.value}
                 type="button"
@@ -785,23 +775,11 @@ export default function BookingsPage() {
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent className="rounded-2xl border-none shadow-sm p-2">
-              <SelectItem
-                value="all"
-                className="text-xs font-semibold py-3 rounded-xl"
-              >
-                All Status
-              </SelectItem>
-              {["pending", "confirmed", "active", "completed", "cancelled", "no_show"].map(
-                (s) => (
-                  <SelectItem
-                    key={s}
-                    value={s}
-                    className="text-xs font-semibold py-3 rounded-xl"
-                  >
-                    {s === "active" ? "active / perlu pelunasan" : s === "no_show" ? "no-show" : s}
-                  </SelectItem>
-                ),
-              )}
+              {STATUS_FILTER_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value} className={SELECT_ITEM_CLASS}>
+                  {opt.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 
@@ -810,27 +788,11 @@ export default function BookingsPage() {
               <SelectValue placeholder="Pembayaran" />
             </SelectTrigger>
             <SelectContent className="rounded-2xl border-none shadow-sm p-2">
-              <SelectItem value="all" className="text-xs font-semibold py-3 rounded-xl">
-                Semua Pembayaran
-              </SelectItem>
-              <SelectItem value="pending" className="text-xs font-semibold py-3 rounded-xl">
-                Menunggu Bayar
-              </SelectItem>
-              <SelectItem value="partial_paid" className="text-xs font-semibold py-3 rounded-xl">
-                DP Masuk
-              </SelectItem>
-              <SelectItem value="awaiting_verification" className="text-xs font-semibold py-3 rounded-xl">
-                Verifikasi Admin
-              </SelectItem>
-              <SelectItem value="settled" className="text-xs font-semibold py-3 rounded-xl">
-                Lunas
-              </SelectItem>
-              <SelectItem value="failed" className="text-xs font-semibold py-3 rounded-xl">
-                Gagal Bayar
-              </SelectItem>
-              <SelectItem value="expired" className="text-xs font-semibold py-3 rounded-xl">
-                Kadaluarsa
-              </SelectItem>
+              {PAYMENT_FILTER_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value} className={SELECT_ITEM_CLASS}>
+                  {opt.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 
@@ -867,7 +829,7 @@ export default function BookingsPage() {
               variant="ghost"
               className="h-10 rounded-lg px-3 text-xs font-medium text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20"
             >
-              <XCircle size={16} /> Clear
+              <XCircle size={16} /> Reset
             </Button>
           ) : null}
 
