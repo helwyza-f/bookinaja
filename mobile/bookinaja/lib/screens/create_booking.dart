@@ -18,6 +18,7 @@ import '../state/bookings_controller.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
+import 'resources_screen.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
 /// FullWidthPage: minta lebar penuh di tablet (seperti Kasir) — tak di-cap
@@ -254,12 +255,21 @@ class _FlowState extends State<_Flow> {
       ),
       data: (list) {
         if (list.isEmpty) {
-          return const StateView(
+          return StateView(
             mascot: MascotPose.empty,
             icon: Icons.inventory_2_outlined,
             color: BK.ink3,
             title: 'Belum ada resource',
-            hint: 'Buat resource & paket dulu lewat web.',
+            hint: 'Buat dulu resource yang bisa dibooking — mis. ruangan, lapangan, atau konsol.',
+            action: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: () async {
+                await Navigator.of(context).push(adaptiveRoute(const ResourcesScreen()));
+                if (context.mounted) c.load();
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Buat resource'),
+            ),
           );
         }
         // Kategori unik dari resource (urut abjad) + "Semua" di depan.

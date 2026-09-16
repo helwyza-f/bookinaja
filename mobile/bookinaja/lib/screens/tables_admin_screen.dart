@@ -302,7 +302,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
-        backgroundColor: BK.card,
+        backgroundColor: BK.bg,
         foregroundColor: BK.ink,
         elevation: 0,
         title: const Text('Meja & QR', style: BKText.title),
