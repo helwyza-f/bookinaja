@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -72,6 +74,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
     try {
       final x = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: logo ? 800 : 1080);
       if (x == null) return;
+      if (!_validImage(x.path)) return;
       setState(() => logo ? _uploadingLogo = true : _uploadingBanner = true);
       final url = await repo.uploadImage(x.path);
       if (!mounted) return;
@@ -96,6 +99,25 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
   }
 
   Future<ImageSource?> _sourceSheet() => pickImageSource(context, title: 'Tambah gambar');
+
+  // Batas & format upload — divalidasi sebelum upload agar jelas & hemat kuota.
+  static const _maxImageBytes = 5 * 1024 * 1024; // 5 MB
+  static const _allowedExt = {'jpg', 'jpeg', 'png', 'webp'};
+
+  bool _validImage(String path) {
+    final ext = path.contains('.') ? path.split('.').last.toLowerCase() : '';
+    if (!_allowedExt.contains(ext)) {
+      BkToast.error(context, 'Format tidak didukung', subtitle: 'Pakai JPG, PNG, atau WEBP.');
+      return false;
+    }
+    final bytes = File(path).lengthSync();
+    if (bytes > _maxImageBytes) {
+      final mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
+      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB — file kamu $mb MB.');
+      return false;
+    }
+    return true;
+  }
 
   Future<void> _save() async {
     final profile = _profile;
@@ -216,8 +238,10 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Logo bisnis', style: BKText.bodyStrong),
           const SizedBox(height: 3),
-          Text('Rasio persegi. Tampil di header & profil — juga jadi latar hero bila banner kosong.',
+          Text('Rasio persegi, rekomendasi 512×512px. Tampil di header & profil — juga jadi latar hero bila banner kosong.',
               style: BKText.hintN.copyWith(height: 1.35)),
+          const SizedBox(height: 5),
+          Text('JPG · PNG · WEBP   ·   MAKS 5 MB', style: BKText.micro),
           const SizedBox(height: 6),
           Row(children: [
             TextButton(
@@ -317,8 +341,12 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
-            child: Text('Gambar lebar (rasio ~16:9). Nama & slogan menimpa bagian bawah — pilih gambar yang tetap jelas.',
-                style: BKText.hintN.copyWith(height: 1.35)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Gambar lebar (rasio ~16:9), rekomendasi 1600×900px. Nama & slogan menimpa bagian bawah — pilih gambar yang tetap jelas.',
+                  style: BKText.hintN.copyWith(height: 1.35)),
+              const SizedBox(height: 5),
+              Text('JPG · PNG · WEBP   ·   MAKS 5 MB', style: BKText.micro),
+            ]),
           ),
           if (has && !_uploadingBanner)
             TextButton(
@@ -349,6 +377,7 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
     try {
       final x = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: 1400);
       if (x == null) return;
+      if (!_validImage(x.path)) return;
       setState(() => _uploadingGallery = true);
       final url = await repo.uploadImage(x.path);
       if (!mounted) return;
@@ -439,8 +468,10 @@ class _BusinessBrandingScreenState extends State<BusinessBrandingScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        Text('Foto suasana tempat/produk. Tampil di section "Galeri" di landing. Opsional.',
+        Text('Foto suasana tempat/produk, rekomendasi sisi ≥1400px. Tampil di section "Galeri" di landing. Opsional.',
             style: BKText.hintN.copyWith(height: 1.35)),
+        const SizedBox(height: 5),
+        Text('JPG · PNG · WEBP   ·   MAKS 5 MB', style: BKText.micro),
       ],
     );
   }
