@@ -67,9 +67,13 @@ Restrukturisasi navigasi/IA (bukan redesign visual). Backend: nol.
   `operationalNavItems` — `booking_only` sembunyikan POS/Kasir/Menu F&B;
   `pos_only` sembunyikan Kalender/Bookings/Resources. Filter di `sidebar.tsx` &
   `mobile-nav.tsx` via `appMode`.
-- **3b — Profil Bisnis hub** selaras mobile (Identitas dasar & Lokasi sebagai
-  sub-menu; halaman `settings/bisnis` yang besar dipecah/di-rename). Hati-hati (besar).
-- **3c — Bantuan & Dukungan** + polish label/ikon konsisten mobile.
+- ✅ **3b — Profil Bisnis hub** (commit `1c43c756`): `settings/bisnis` dari satu
+  halaman scroll → hub tile + layar fokus (state `active`), reuse komponen section
+  apa adanya. Catatan: masih satu route (`/admin/settings/bisnis`) dgn detail via
+  state, belum sub-route per area (mirror mobile cukup dari sisi IA/flow).
+- ✅ **3c — Bantuan & Dukungan** (commit `d12a9cf7`): halaman `/admin/help`
+  (kontak WA/email, panduan & kebijakan, FAQ) + util-nav "Guide"→"Bantuan".
+  Cleanup tertunda: hapus rute `/admin/guide` lama (kini unlinked).
 
 ### Fase 4+ — Redesign layar admin per kelompok
 Redesign UI per grup (shadcn, samakan nuansa mobile). Kandidat pertama: dashboard,
