@@ -3000,6 +3000,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// booking publik. Mode kasir-saja tak punya halaman publik, jadi langkah ini
 	// tak relevan dan sengaja tidak ditampilkan. Lihat identityRequired().
 	steps := make([]TenantOnboardingStep, 0, 6)
+	// Identitas + lokasi hanya wajib untuk mode booking (etalase booking). Mode
+	// kasir-saja (etalase katalog) tak diblokir keduanya — lihat identityRequired.
 	if identityRequired(mode) {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "identity",
@@ -3009,19 +3011,6 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
 			Required:    true,
 		})
-		// Kategori dipilih saat Create Workspace → normalnya SELALU terisi. Step
-		// hanya ditampilkan sebagai jaring pengaman bila entah bagaimana kosong
-		// (mis. tenant lama). Gerbang can_publish tetap memakai HasCategory.
-		if !snapshot.HasCategory {
-			steps = append(steps, TenantOnboardingStep{
-				ID:          "category",
-				Label:       "Pilih kategori bisnis",
-				Description: "Tentukan kategori supaya bisnis muncul di tempat yang tepat di pencarian pelanggan.",
-				Href:        "/admin/settings/bisnis",
-				Complete:    false,
-				Required:    true,
-			})
-		}
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "location",
 			Label:       "Tandai lokasi di peta",
@@ -3030,15 +3019,29 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Complete:    snapshot.HasLocation,
 			Required:    true,
 		})
+	}
+	// Kategori dipilih saat Create Workspace → normalnya SELALU terisi. Step ini
+	// jaring pengaman semua mode bila entah bagaimana kosong (mis. tenant lama).
+	if !snapshot.HasCategory {
 		steps = append(steps, TenantOnboardingStep{
-			ID:          "visual",
-			Label:       "Tambah logo atau banner",
-			Description: "Unggah minimal logo atau banner supaya halamanmu tampil kredibel.",
+			ID:          "category",
+			Label:       "Pilih kategori bisnis",
+			Description: "Tentukan kategori supaya bisnis muncul di tempat yang tepat di pencarian pelanggan.",
 			Href:        "/admin/settings/bisnis",
-			Complete:    snapshot.HasVisualIdentity,
+			Complete:    false,
 			Required:    true,
 		})
 	}
+	// Visual (logo/banner) wajib SEMUA mode: booking & katalog sama-sama halaman
+	// publik yang perlu tampil kredibel.
+	steps = append(steps, TenantOnboardingStep{
+		ID:          "visual",
+		Label:       "Tambah logo atau banner",
+		Description: "Unggah minimal logo atau banner supaya halamanmu tampil kredibel.",
+		Href:        "/admin/settings/bisnis",
+		Complete:    snapshot.HasVisualIdentity,
+		Required:    true,
+	})
 	steps = append(steps, catalogStep)
 	// Gerbang pembayaran online hanya wajib untuk mode yang bertransaksi online
 	// dari halaman (booking). Etalase katalog pos_only tak terima order online
@@ -3106,7 +3109,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		progress = int(float64(completed) / float64(requiredTotal) * 100)
 	}
 
-	canPublish := (!identityRequired(mode) || landingProfileReady(snapshot)) &&
+	canPublish := landingProfileReady(snapshot, mode) &&
 		catalogReady(mode, snapshot) &&
 		(!paymentRequired || snapshot.PaymentReady) &&
 		emailVerified
@@ -3139,17 +3142,20 @@ func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	}
 	mode := s.tenantAppMode(ctx, tenantID)
 	var blocking []string
-	// Identitas halaman publik diperlukan untuk semua mode yang menayangkan
-	// halaman — booking maupun etalase katalog kasir. Halaman publik butuh nama,
-	// kontak, kategori, lokasi, dan visual agar tak tampil kosong ke customer.
-	if !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
-		blocking = append(blocking, "identity")
+	// Identitas + lokasi hanya memblokir mode booking (etalase booking butuh nama,
+	// kontak, & titik lokasi). Mode kasir-saja (etalase katalog) tak diblokir
+	// keduanya — cukup kategori, visual, & menu. Lihat identityRequired.
+	if identityRequired(mode) {
+		if !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
+			blocking = append(blocking, "identity")
+		}
+		if !snapshot.HasLocation {
+			blocking = append(blocking, "location")
+		}
 	}
+	// Kategori & visual wajib semua mode (halaman publik tak boleh kosong).
 	if !snapshot.HasCategory {
 		blocking = append(blocking, "category")
-	}
-	if !snapshot.HasLocation {
-		blocking = append(blocking, "location")
 	}
 	if !snapshot.HasVisualIdentity {
 		blocking = append(blocking, "visual")
@@ -3191,25 +3197,32 @@ func (s *Service) tenantAppMode(ctx context.Context, tenantID uuid.UUID) string 
 	return AppModeBookingPos
 }
 
-// identityRequired menyatakan apakah langkah "identitas bisnis" (setup halaman
-// publik) relevan untuk mode ini. SEMUA mode punya halaman publik: booking =
-// etalase booking, pos_only = etalase KATALOG MENU (dengan toggle terima order
-// terpisah lewat fnb_published). Jadi identitas + lokasi + visual wajib untuk
-// semua mode, selaras dengan gerbang publish di [TenantPublishReadiness].
+// identityRequired menyatakan apakah langkah IDENTITAS + LOKASI wajib untuk mode
+// ini. Semua mode punya halaman publik, tapi cakupannya beda:
+//   - booking (booking_pos / booking_only): etalase booking → butuh identitas
+//     (tagline/tentang/kontak) & lokasi peta agar pelanggan tahu & bisa datang.
+//   - pos_only: etalase KATALOG MENU (landing + menu; bisa terima order bila
+//     "terima pesanan customer" di-on-kan). Identitas & lokasi TIDAK memblokir
+//     penerbitan — cukup visual + menu. Jadi keduanya opsional di sini.
+// Visual (logo/banner) tetap wajib untuk SEMUA mode (dinilai terpisah). Selaras
+// dengan gerbang publish di [TenantPublishReadiness].
 func identityRequired(mode string) bool {
-	_ = mode
-	return true
+	return NormalizeAppMode(mode) != AppModePosOnly
 }
 
 // landingProfileReady = semua data minimum halaman publik terpenuhi: identitas +
 // kontak, kategori dipilih, lokasi (alamat + titik peta), dan visual (logo/banner).
 // Dipakai gerbang publikasi untuk mode yang punya halaman publik.
-func landingProfileReady(snap *tenantOnboardingSnapshot) bool {
-	return snap.HasBusinessIdentity &&
-		snap.HasBusinessContact &&
-		snap.HasCategory &&
-		snap.HasLocation &&
-		snap.HasVisualIdentity
+func landingProfileReady(snap *tenantOnboardingSnapshot, mode string) bool {
+	// Kategori & visual wajib semua mode. Identitas + kontak + lokasi hanya untuk
+	// mode booking (etalase booking). Selaras dgn [TenantPublishReadiness].
+	if !(snap.HasCategory && snap.HasVisualIdentity) {
+		return false
+	}
+	if identityRequired(mode) {
+		return snap.HasBusinessIdentity && snap.HasBusinessContact && snap.HasLocation
+	}
+	return true
 }
 
 // catalogReady menyatakan apakah langkah katalog (resource/produk) sudah beres
