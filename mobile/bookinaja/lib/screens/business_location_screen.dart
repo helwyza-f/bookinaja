@@ -107,7 +107,6 @@ class _BusinessLocationScreenState extends State<BusinessLocationScreen> {
   @override
   Widget build(BuildContext context) {
     return AdaptivePage(
-      maxWidth: 560,
       child: Scaffold(
         backgroundColor: BK.bg,
         appBar: AppBar(

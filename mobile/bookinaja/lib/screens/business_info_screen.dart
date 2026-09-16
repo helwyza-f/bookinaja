@@ -120,7 +120,6 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   Widget build(BuildContext context) {
     final ownerName = context.read<AuthController>().account?.name.trim() ?? '';
     return AdaptivePage(
-      maxWidth: 560,
       child: Scaffold(
         backgroundColor: BK.bg,
         appBar: AppBar(

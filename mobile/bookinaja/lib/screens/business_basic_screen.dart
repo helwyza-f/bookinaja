@@ -234,7 +234,6 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
     final hasHero = _pb != null && _secTypes.contains('hero');
     final hasHighlights = _pb != null && _secTypes.contains('highlights');
     return AdaptivePage(
-      maxWidth: 560,
       child: Scaffold(
         backgroundColor: BK.bg,
         appBar: AppBar(
@@ -264,10 +263,10 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
                       Text('Teks ini tampil di halaman publik & jadi cara pelanggan menghubungimu.',
                           style: BKText.bodyN.copyWith(color: BK.ink2)),
                       const SizedBox(height: 16),
-                      _field('SLOGAN', _slogan, 'mis. Kopi & suasana', wajib: true),
-                      _field('TAGLINE', _tagline, 'mis. Kopi diseduh dadakan tiap sore', wajib: true),
-                      _field('TENTANG', _about, 'Deskripsi singkat bisnismu', wajib: true, maxLines: 4),
-                      _field('WHATSAPP', _whatsapp, '08xxxxxxxxxx', wajib: true, keyboard: TextInputType.phone),
+                      _field('SLOGAN', _slogan, 'mis. Kopi & suasana', wajib: true, previewField: 'slogan'),
+                      _field('TAGLINE', _tagline, 'mis. Kopi diseduh dadakan tiap sore', wajib: true, previewField: 'tagline'),
+                      _field('TENTANG', _about, 'Deskripsi singkat bisnismu', wajib: true, maxLines: 4, previewField: 'about_us'),
+                      _field('WHATSAPP', _whatsapp, '08xxxxxxxxxx', wajib: true, keyboard: TextInputType.phone, previewField: 'whatsapp'),
                       _field('TELEPON', _phone, 'Nomor telepon (opsional, ≠ WhatsApp)', keyboard: TextInputType.phone),
                       _field('EMAIL BISNIS', _email, 'email kontak publik (opsional)',
                           keyboard: TextInputType.emailAddress),
