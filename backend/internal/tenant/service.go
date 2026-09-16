@@ -3300,14 +3300,27 @@ func (s *Service) DineInPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	if !hasMenu {
 		blocking = append(blocking, "menu")
 	}
-	// Wajib ada metode bayar aktif — tanpa itu order self-order tak bisa
-	// diselesaikan pembayarannya.
-	hasPayment, err := s.repo.HasActivePaymentMethod(ctx, tenantID)
+	// Gate pembayaran sadar-timing (self_order_payment_timing):
+	//   - pay_first (bayar di depan): customer harus bisa menyelesaikan bayar dari
+	//     HP sebelum dapur mulai → WAJIB metode ONLINE (gateway / QRIS statis /
+	//     transfer). Cash saja bikin customer terpaksa antre kasir = kontradiktif.
+	//   - pay_later (bayar belakangan): metode apa pun cukup (termasuk cash kasir).
+	timing, err := s.repo.GetSelfOrderPaymentTiming(ctx, tenantID)
 	if err != nil {
 		return false, nil, nil, err
 	}
-	if !hasPayment {
-		blocking = append(blocking, "payment")
+	if strings.EqualFold(strings.TrimSpace(timing), "pay_first") {
+		if !s.paymentReadyForPublish(ctx, tenantID) {
+			blocking = append(blocking, "payment_online")
+		}
+	} else {
+		hasPayment, err := s.repo.HasActivePaymentMethod(ctx, tenantID)
+		if err != nil {
+			return false, nil, nil, err
+		}
+		if !hasPayment {
+			blocking = append(blocking, "payment")
+		}
 	}
 	hasTables, err := s.repo.HasActiveTables(ctx, tenantID)
 	if err != nil {
