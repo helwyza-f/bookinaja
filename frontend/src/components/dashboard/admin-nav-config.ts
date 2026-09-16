@@ -24,7 +24,6 @@ import {
   Wand2,
   UserCog,
   Gift,
-  Map,
   MessageSquare,
   LifeBuoy,
   Settings,
@@ -97,6 +96,7 @@ export const simpleOwnerUtilityNavKeys: WorkspaceUtilityNavItem["key"][] = [
   "refer",
   "business",
   "page_builder",
+  "guide",
   "settings",
 ];
 
@@ -105,7 +105,7 @@ export const workspaceUtilityNavItems: WorkspaceUtilityNavItem[] = [
   { key: "refer", label: "Refer & Earn", icon: Gift, href: "/admin/referral", kind: "route" },
   { key: "business", label: "Profil bisnis", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route" },
   { key: "page_builder", label: "Page Builder", icon: Wand2, href: "/admin/page-builder", kind: "route" },
-  { key: "guide", label: "Guide", icon: Map, href: "/admin/guide", kind: "route" },
+  { key: "guide", label: "Bantuan", icon: LifeBuoy, href: "/admin/help", kind: "route" },
   { key: "settings", label: "Settings", icon: Settings, kind: "settings" },
 ];
 
