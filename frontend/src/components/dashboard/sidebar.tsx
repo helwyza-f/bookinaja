@@ -1,5 +1,6 @@
 "use client";
 
+import { type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, Moon, Sun } from "lucide-react";
@@ -17,6 +18,7 @@ import {
 import { WorkspaceSwitcher } from "@/components/dashboard/workspace-switcher";
 import {
   isAdminNavItemActive,
+  MAIN_NAV_GROUP_ORDER,
   operationalNavItems,
   simpleOwnerOperationalNavHrefs,
   simpleOwnerUtilityNavKeys,
@@ -147,30 +149,51 @@ export function Sidebar({
       >
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide">
           <div className="flex flex-col gap-1">
-          {visibleOperationalItems.map((route) => {
-            const isActive = isAdminNavItemActive(pathname, route.href, operationalHrefs);
-            return (
-              <Tooltip key={route.href}>
-                <TooltipTrigger asChild>
-                  <Link
-                    href={route.href}
-                    prefetch={false}
-                    className={cn(itemBase, "transition-colors", isActive ? itemActive : itemIdle)}
-                  >
-                    <route.icon className={cn("shrink-0", isCollapsed ? "h-4.5 w-4.5" : "h-4 w-4")} />
-                    {!isCollapsed ? (
-                      <span className="truncate text-sm font-semibold">{route.label}</span>
-                    ) : null}
-                  </Link>
-                </TooltipTrigger>
-                {isCollapsed ? (
-                  <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-                    {route.label}
-                  </TooltipContent>
-                ) : null}
-              </Tooltip>
+          {(() => {
+            const groupLabel = new Map(
+              MAIN_NAV_GROUP_ORDER.map((g) => [g.key, g.label] as const),
             );
-          })}
+            let prevGroup: string | undefined;
+            const rows: ReactNode[] = [];
+            for (const route of visibleOperationalItems) {
+              // Header grup niat (mirror more_hub) — hanya saat sidebar terbuka
+              // & grup berganti. Dashboard (tanpa grup) tak memicu header.
+              if (!isCollapsed && route.group && route.group !== prevGroup) {
+                rows.push(
+                  <div
+                    key={`grp-${route.group}`}
+                    className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500"
+                  >
+                    {groupLabel.get(route.group) ?? ""}
+                  </div>,
+                );
+              }
+              prevGroup = route.group;
+              const isActive = isAdminNavItemActive(pathname, route.href, operationalHrefs);
+              rows.push(
+                <Tooltip key={route.href}>
+                  <TooltipTrigger asChild>
+                    <Link
+                      href={route.href}
+                      prefetch={false}
+                      className={cn(itemBase, "transition-colors", isActive ? itemActive : itemIdle)}
+                    >
+                      <route.icon className={cn("shrink-0", isCollapsed ? "h-4.5 w-4.5" : "h-4 w-4")} />
+                      {!isCollapsed ? (
+                        <span className="truncate text-sm font-semibold">{route.label}</span>
+                      ) : null}
+                    </Link>
+                  </TooltipTrigger>
+                  {isCollapsed ? (
+                    <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
+                      {route.label}
+                    </TooltipContent>
+                  ) : null}
+                </Tooltip>,
+              );
+            }
+            return rows;
+          })()}
           </div>
         </div>
 

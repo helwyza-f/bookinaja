@@ -61,21 +61,30 @@ export type WorkspaceUtilityNavItem = {
   kind: "route" | "upgrade" | "settings" | "external";
 };
 
+// Urutan grup niat untuk SIDEBAR UTAMA (beda dari settings): Dashboard pin di
+// atas (tanpa grup), lalu Layanan → Kelola → Keuangan. Header grup dirender di
+// sidebar.tsx (mirror pengelompokan more_hub mobile).
+export const MAIN_NAV_GROUP_ORDER: { key: NonNullable<AdminNavItem["group"]>; label: string }[] = [
+  { key: "sell", label: "Layanan & Jualan" },
+  { key: "manage", label: "Kelola" },
+  { key: "finance", label: "Keuangan" },
+];
+
 // Mode-aware (mirror mobile): booking_only sembunyikan POS/Kasir/Menu;
 // pos_only sembunyikan Kalender/Bookings/Resources. Item tanpa `modes`
-// tampil di semua mode.
+// tampil di semua mode. Diurutkan per grup niat (Dashboard tetap paling atas).
 export const operationalNavItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
-  { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", modes: ["booking_only", "booking_pos"] },
-  { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", modes: ["booking_only", "booking_pos"] },
-  { label: "POS", icon: MonitorPlay, href: "/admin/pos", modes: ["pos_only", "booking_pos"] },
-  { label: "Kasir", icon: CreditCard, href: "/admin/kasir", modes: ["pos_only", "booking_pos"] },
-  { label: "Resources", icon: Grid2x2, href: "/admin/resources", modes: ["booking_only", "booking_pos"] },
-  { label: "Menu F&B", icon: Utensils, href: "/admin/fnb", modes: ["pos_only", "booking_pos"] },
-  { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses" },
-  { label: "Customers", icon: Users, href: "/admin/customers" },
-  { label: "Analitik", icon: BarChart3, href: "/admin/analytics" },
-  { label: "Laporan", icon: ReceiptText, href: "/admin/reports" },
+  { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", group: "sell", modes: ["booking_only", "booking_pos"] },
+  { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", group: "sell", modes: ["booking_only", "booking_pos"] },
+  { label: "POS", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
+  { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"] },
+  { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"] },
+  { label: "Menu F&B", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"] },
+  { label: "Customers", icon: Users, href: "/admin/customers", group: "manage" },
+  { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance" },
+  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance" },
+  { label: "Laporan", icon: ReceiptText, href: "/admin/reports", group: "finance" },
 ];
 
 export const simpleOwnerOperationalNavHrefs = [
