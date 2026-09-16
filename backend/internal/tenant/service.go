@@ -3039,13 +3039,18 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		})
 	}
 	steps = append(steps, catalogStep)
+	// Gerbang pembayaran online hanya wajib untuk mode yang bertransaksi online
+	// dari halaman (booking). Etalase katalog pos_only tak terima order online
+	// (order online diatur terpisah lewat fnb_published) → payment tak memblokir.
+	// Selaras dengan [TenantPublishReadiness].
+	paymentRequired := NormalizeAppMode(mode) != AppModePosOnly
 	steps = append(steps, TenantOnboardingStep{
 		ID:          "payments",
 		Label:       "Review metode pembayaran",
 		Description: "Aktifkan metode bayar yang bisa dipakai customer sejak hari pertama.",
 		Href:        "/admin/settings/payment-methods",
 		Complete:    snapshot.PaymentReady,
-		Required:    true,
+		Required:    paymentRequired,
 	})
 
 	// Verifikasi email owner DITUNDA sampai sebelum Terbitkan: langkah wajib
@@ -3102,7 +3107,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 
 	canPublish := (!identityRequired(mode) || landingProfileReady(snapshot)) &&
 		catalogReady(mode, snapshot) &&
-		snapshot.PaymentReady &&
+		(!paymentRequired || snapshot.PaymentReady) &&
 		emailVerified
 
 	return &TenantOnboardingSummary{
@@ -3186,10 +3191,13 @@ func (s *Service) tenantAppMode(ctx context.Context, tenantID uuid.UUID) string 
 }
 
 // identityRequired menyatakan apakah langkah "identitas bisnis" (setup halaman
-// booking publik) relevan untuk mode ini. Mode kasir-saja tak punya halaman
-// publik, jadi identitas tak diwajibkan.
+// publik) relevan untuk mode ini. SEMUA mode punya halaman publik: booking =
+// etalase booking, pos_only = etalase KATALOG MENU (dengan toggle terima order
+// terpisah lewat fnb_published). Jadi identitas + lokasi + visual wajib untuk
+// semua mode, selaras dengan gerbang publish di [TenantPublishReadiness].
 func identityRequired(mode string) bool {
-	return NormalizeAppMode(mode) != AppModePosOnly
+	_ = mode
+	return true
 }
 
 // landingProfileReady = semua data minimum halaman publik terpenuhi: identitas +
