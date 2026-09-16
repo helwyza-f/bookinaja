@@ -35,6 +35,8 @@ const blockLabel = (code: string): string => {
       return 'Tandai minimal 1 menu berstatus "Ready" di Menu F&B.';
     case "payment":
       return "Aktifkan minimal 1 metode pembayaran di Pengaturan Pembayaran.";
+    case "payment_online":
+      return 'Karena "Bayar penuh di depan", aktifkan metode bayar ONLINE (gateway, QRIS statis, atau transfer) agar customer bisa bayar dari HP. Cash saja belum cukup — atau ganti ke "Bayar nanti".';
     default:
       return code;
   }
@@ -172,6 +174,9 @@ export default function TerimaPesananPage() {
       toast.success(
         value === "pay_first" ? "Customer bayar saat memesan" : "Customer bisa bayar belakangan",
       );
+      // Syarat pembayaran berubah menurut timing (pay_first butuh metode ONLINE) →
+      // muat ulang readiness agar konteksnya langsung tercermin di kartu alasan.
+      await load();
     } catch (e) {
       setTiming(prev);
       toast.error("Gagal menyimpan", { description: errText(e, "Coba lagi.") });

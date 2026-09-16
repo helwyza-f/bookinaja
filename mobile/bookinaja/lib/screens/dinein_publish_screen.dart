@@ -156,6 +156,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         context,
         value == 'pay_first' ? 'Customer bayar saat memesan' : 'Customer bisa bayar belakangan',
       );
+      // Syarat pembayaran berubah menurut timing (pay_first butuh metode ONLINE),
+      // jadi muat ulang readiness agar konteksnya langsung tercermin di kartu alasan.
+      await _load();
     } catch (e) {
       if (mounted) {
         setState(() => _timing = prev);
@@ -194,6 +197,10 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         return 'Tandai minimal 1 menu berstatus "Ready" di Menu F&B.';
       case 'payment':
         return 'Aktifkan minimal 1 metode pembayaran di Pengaturan Pembayaran.';
+      case 'payment_online':
+        return 'Karena "Bayar penuh di depan", aktifkan metode bayar ONLINE '
+            '(gateway, QRIS statis, atau transfer) agar customer bisa bayar dari HP. '
+            'Cash saja belum cukup — atau ganti ke "Bayar nanti".';
       default:
         return code;
     }
