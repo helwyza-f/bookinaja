@@ -1,60 +1,63 @@
-"use client";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import TableQrClientFallback from "./table-qr-client";
 
-/// Fallback web QR "Pesan di Meja" (apex): `bookinaja.com/table/<token>`.
+/// QR "Pesan di Meja" (apex): `bookinaja.com/table/<token>`.
 /// App terpasang + App/Universal Links → OS buka app. Tanpa app → browser
-/// mendarat di sini: resolve token → tenant slug → redirect ke landing tenant
-/// `<slug>.bookinaja.com/?table=<token>` (self-order web, Fase 2). Token
-/// me-resolve tenant di server, jadi apex tak perlu tahu tenant sebelumnya.
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
+/// mendarat di sini. Resolve token di SERVER (tanpa layar spinner) → redirect
+/// ke landing tenant `<slug>.<host>/?table=<token>&t_label=<label>` (self-order
+/// web, Fase 2). `t_label` dioper agar landing tak perlu resolve token lagi.
+///
+/// Bila resolve server gagal (mis. Next server tak menjangkau API saat SSR),
+/// jatuh ke <TableQrClientFallback> yang resolve di browser — tanpa regresi.
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
 
-export default function TableQrApexLanding() {
-  const { token } = useParams<{ token: string }>();
-  const [failed, setFailed] = useState(false);
+export default async function TableQrApexLanding({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+  const t = String(token || "").trim();
 
-  useEffect(() => {
-    const t = String(token || "").trim();
-    if (!t) {
-      setFailed(true);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE}/public/customer/tables/${encodeURIComponent(t)}`);
-        if (!res.ok) throw new Error("resolve gagal");
-        const data = (await res.json()) as { tenant_slug?: string };
+  // Resolve di server dulu; sukses → siapkan URL target. redirect() harus
+  // dipanggil DI LUAR try/catch (ia melempar NEXT_REDIRECT).
+  let target = "";
+  if (t) {
+    try {
+      const res = await fetch(
+        `${API_BASE}/public/customer/tables/${encodeURIComponent(t)}`,
+        { cache: "no-store" },
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          tenant_slug?: string;
+          table_label?: string;
+        };
         const slug = String(data?.tenant_slug || "").trim();
-        if (!slug) throw new Error("slug kosong");
-        // Bangun subdomain dari host saat ini (apex): <slug>.<host>.
-        const host = window.location.host; // mis. bookinaja.com
-        if (!cancelled) {
-          window.location.replace(`${window.location.protocol}//${slug}.${host}/?table=${encodeURIComponent(t)}`);
+        if (slug) {
+          const h = await headers();
+          const host = h.get("host") || "";
+          const proto =
+            h.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+          if (host) {
+            const qs = new URLSearchParams({ table: t });
+            const label = String(data?.table_label || "").trim();
+            if (label) qs.set("t_label", label);
+            target = `${proto}://${slug}.${host}/?${qs.toString()}`;
+          }
         }
-      } catch {
-        if (!cancelled) setFailed(true);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [token]);
+    } catch {
+      /* jatuh ke fallback client di bawah */
+    }
+  }
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-white p-6 text-center text-slate-500 dark:bg-[#050505] dark:text-slate-400">
-      {failed ? (
-        <div className="max-w-sm space-y-2">
-          <div className="text-2xl">🍽️</div>
-          <p className="text-sm">QR meja tidak dikenal atau sudah tidak aktif.</p>
-        </div>
-      ) : (
-        <div className="flex items-center gap-3 text-sm">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-500" />
-          Membuka menu…
-        </div>
-      )}
-    </div>
-  );
+  if (target) redirect(target);
+
+  // Token kosong, tak resolve, atau server tak bisa reach API → biar browser
+  // yang resolve (perilaku lama). Token tak dikenal ditangani di sana.
+  return <TableQrClientFallback token={t} />;
 }

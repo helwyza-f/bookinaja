@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SearchX } from "lucide-react";
 import { useParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
@@ -34,17 +34,27 @@ export default function TenantPublicLanding() {
   // Label meja hasil resolve (mis. "Meja 1") → tampil sebagai konteks dine-in.
   const [tableLabel, setTableLabel] = useState<string>("");
   useEffect(() => {
+    // Init sekali dari URL saat mount (window tak tersedia saat SSR). setState
+    // sinkron di sini disengaja & aman — hanya jalan sekali, bukan cascade.
     const params = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEditorPreview(params.get("preview") === "1");
     setTableToken((params.get("table") || "").trim());
     setFlagsResolved(true);
   }, []);
 
   // Resolve token meja → label, agar customer melihat "Meja X" sepanjang alur.
+  // Bila label sudah dioper apex via ?t_label= (jalur QR), pakai itu & lewati
+  // fetch — hemat 1 resolve per scan.
   useEffect(() => {
     if (!tableToken) return;
     let cancelled = false;
     (async () => {
+      const preLabel = (new URLSearchParams(window.location.search).get("t_label") || "").trim();
+      if (preLabel) {
+        if (!cancelled) setTableLabel(preLabel);
+        return;
+      }
       try {
         const res = await api.get(`/public/customer/tables/${encodeURIComponent(tableToken)}`);
         if (!cancelled) setTableLabel(String(res.data?.table_label || "").trim());
@@ -57,23 +67,10 @@ export default function TenantPublicLanding() {
     };
   }, [tableToken]);
 
-  // Menu-first: datang dari QR meja → langsung buka bagian menu (lewati hero
-  // marketing). Tunggu #menu ter-render, lalu scroll. Marketing tetap bisa
-  // digulir ke atas bila customer mau.
-  useEffect(() => {
-    if (!tableToken) return;
-    let tries = 0;
-    const timer = window.setInterval(() => {
-      const el = document.getElementById("menu");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        window.clearInterval(timer);
-      } else if (++tries > 40) {
-        window.clearInterval(timer);
-      }
-    }, 150);
-    return () => window.clearInterval(timer);
-  }, [tableToken, flagsResolved]);
+  // Menu-first: datang dari QR meja → auto-scroll ke #menu sekali saja. Efek
+  // scroll-nya di bawah, dipicu SETELAH data menu siap (bukan polling buta),
+  // agar tak scroll sebelum blok menu ter-render. Ref ini menjaga sekali jalan.
+  const didScrollToMenu = useRef(false);
   const { mutate } = useSWRConfig();
   const { profile: initialProfile } = useTenant();
 
@@ -116,6 +113,23 @@ export default function TenantPublicLanding() {
     { dedupingInterval: 1000 },
   );
   const menuItems = extractBuilderMenuPayload(menuData);
+
+  // Auto-scroll ke #menu untuk kedatangan dari QR meja. Dipicu setelah data
+  // menu siap (menuItems terisi) → blok menu pasti sudah ter-render. rAF
+  // memberi satu frame agar layout final. Sekali saja (didScrollToMenu).
+  useEffect(() => {
+    if (didScrollToMenu.current) return;
+    if (!tableToken || !flagsResolved || !wantsMenu) return;
+    if (menuItems.length === 0) return;
+    const raf = requestAnimationFrame(() => {
+      const el = document.getElementById("menu");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        didScrollToMenu.current = true;
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [tableToken, flagsResolved, wantsMenu, menuItems.length]);
 
   // Re-sync saat tab kembali aktif
   useEffect(() => {
