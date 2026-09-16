@@ -3050,11 +3050,12 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// (order online diatur terpisah lewat fnb_published) → payment tak memblokir.
 	// Selaras dengan [TenantPublishReadiness].
 	paymentRequired := NormalizeAppMode(mode) != AppModePosOnly
-	// Step pembayaran (online) hanya relevan bila bertransaksi online: mode booking
-	// (wajib), atau pos_only yang menerima order luar via "terima pesanan customer"
-	// (opsional). Kasir walk-in murni (pos_only tanpa fnb_published) tak perlu →
-	// step disembunyikan.
-	if paymentRequired || snapshot.FnbPublished {
+	// Step pembayaran hanya di onboarding mode booking (transaksi online dari
+	// halaman). pos_only TAK menampilkannya: kasir walk-in cukup cash, dan
+	// kesiapan bayar untuk "terima pesanan customer" di-enforce saat toggle itu
+	// dinyalakan (SetFnbPublished → DineInPublishReadiness blok "payment"),
+	// BUKAN di onboarding awal — sebab toggle baru ada setelah setup selesai.
+	if paymentRequired {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "payments",
 			Label:       "Review metode pembayaran",
