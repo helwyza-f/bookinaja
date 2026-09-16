@@ -1971,6 +1971,11 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 	}
 	if r.rdb != nil {
 		r.rdb.Del(ctx, "discover:dinein:feed:v1")
+		// Cache admin-profile (GetByID, TTL 24 jam) WAJIB dibuang juga — dibaca
+		// GET /admin/profile untuk banner "Terima pesanan customer" di layar
+		// Meja & QR. Tanpa ini, banner tetap "belum menerima pesanan" walau sudah
+		// dinyalakan (readiness baca fresh dari DB, jadi kelihatan tak konsisten).
+		r.rdb.Del(ctx, r.getProfileByIDCacheKey(tenantID.String()))
 		// fnb_published kini ikut di PublicTenantProfile (gate landing pos_only),
 		// jadi cache /public/site (profile) DAN /public/landing wajib dibuang agar
 		// gate ikut berubah. /public/landing dipakai app customer; tanpa ini CTA
