@@ -35,7 +35,7 @@ export default function SettingsIndexPage() {
         icon: item.icon,
         locked: gate.lockedByPlan,
         requiredPlanLabel: gate.requiredPlanLabel,
-        group: item.group || "core",
+        group: item.group || "system",
       };
     })
     .filter(Boolean) as Array<{
@@ -48,21 +48,32 @@ export default function SettingsIndexPage() {
       group: string;
     }>;
 
+  // Grup niat (mirror more_hub mobile) — lihat docs/webapp-revamp-plan.md Fase 3.
   const buckets: SettingsBucket[] = [
     {
-      title: "Operasional & Tim",
-      description: "Atur akun, workspace, staff, dan alat kerja inti owner.",
-      items: visibleItems.filter((item) => item.group === "core" || item.group === "ops"),
+      title: "Kelola",
+      description: "Data pelanggan dan hubungan bisnis kamu.",
+      items: visibleItems.filter((item) => item.group === "manage"),
     },
     {
-      title: "Billing & Sistem",
-      description: "Kelola pembayaran, subscription, printer, dan konfigurasi sistem lain.",
+      title: "Jualan & Layanan",
+      description: "Promo, voucher, dan kebijakan layanan ke pelanggan.",
+      items: visibleItems.filter((item) => item.group === "sell"),
+    },
+    {
+      title: "Keuangan",
+      description: "Pembayaran, metode & gateway, kebijakan, dan nota.",
+      items: visibleItems.filter((item) => item.group === "finance"),
+    },
+    {
+      title: "Tampilan & Halaman",
+      description: "Profil bisnis, feed, dan konten yang dilihat pelanggan.",
+      items: visibleItems.filter((item) => item.group === "appearance"),
+    },
+    {
+      title: "Sistem & Akun",
+      description: "Akun, billing, staf & akses, mode aplikasi, dan alat sistem lain.",
       items: visibleItems.filter((item) => item.group === "system"),
-    },
-    {
-      title: "Growth & Tambahan",
-      description: "Semua area sekunder sementara dikumpulkan di sini supaya nav utama tetap bersih.",
-      items: visibleItems.filter((item) => item.group === "growth"),
     },
   ].filter((bucket) => bucket.items.length > 0);
 

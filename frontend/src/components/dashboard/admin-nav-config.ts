@@ -37,7 +37,13 @@ export type AdminNavItem = {
   href: string;
   icon: LucideIcon;
   hint?: string;
-  group?: "core" | "growth" | "ops" | "system";
+  // Grup niat (mirror more_hub mobile). Lihat docs/webapp-revamp-plan.md Fase 3.
+  //   manage     → KELOLA (customer, resource, menu, meja)
+  //   sell       → JUALAN & LAYANAN (pos/kasir, terima pesanan, promo & voucher)
+  //   finance    → KEUANGAN (laporan, biaya, pembayaran & kebijakan, nota)
+  //   appearance → TAMPILAN & HALAMAN (profil bisnis, page builder, feed, postingan)
+  //   system     → SISTEM & AKUN (staff, mode, akun, billing, umpan balik, dst)
+  group?: "manage" | "sell" | "finance" | "appearance" | "system";
   // Batasi item ke app_mode tertentu. Kosong/undefined = tampil di semua mode.
   modes?: AppMode[];
 };
@@ -63,7 +69,7 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "POS", icon: MonitorPlay, href: "/admin/pos" },
   { label: "Kasir", icon: CreditCard, href: "/admin/kasir" },
   { label: "Resources", icon: Grid2x2, href: "/admin/resources" },
-  { label: "Menu", icon: Utensils, href: "/admin/fnb" },
+  { label: "Menu F&B", icon: Utensils, href: "/admin/fnb" },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses" },
   { label: "Customers", icon: Users, href: "/admin/customers" },
   { label: "Analitik", icon: BarChart3, href: "/admin/analytics" },
@@ -94,7 +100,7 @@ export const simpleOwnerUtilityNavKeys: WorkspaceUtilityNavItem["key"][] = [
 export const workspaceUtilityNavItems: WorkspaceUtilityNavItem[] = [
   { key: "upgrade", label: "Upgrade", icon: CreditCard, kind: "upgrade" },
   { key: "refer", label: "Refer & Earn", icon: Gift, href: "/admin/referral", kind: "route" },
-  { key: "business", label: "Bisnis", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route" },
+  { key: "business", label: "Profil bisnis", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route" },
   { key: "page_builder", label: "Page Builder", icon: Wand2, href: "/admin/page-builder", kind: "route" },
   { key: "guide", label: "Guide", icon: Map, href: "/admin/guide", kind: "route" },
   { key: "settings", label: "Settings", icon: Settings, kind: "settings" },
@@ -116,48 +122,57 @@ export function isAdminNavItemActive(
   );
 }
 
+// Urutan & label grup niat untuk sidebar/halaman Settings (mirror more_hub).
+export const SETTINGS_GROUP_ORDER: { key: NonNullable<AdminNavItem["group"]>; label: string }[] = [
+  { key: "manage", label: "Kelola" },
+  { key: "sell", label: "Jualan & Layanan" },
+  { key: "finance", label: "Keuangan" },
+  { key: "appearance", label: "Tampilan & Halaman" },
+  { key: "system", label: "Sistem & Akun" },
+];
+
 export const settingsNavItems: AdminNavItem[] = [
   {
-    label: "Account",
+    label: "Akun",
     href: "/admin/settings/akun",
     icon: UserCog,
-    hint: "Profile & security",
-    group: "core",
+    hint: "Profil & keamanan",
+    group: "system",
   },
   {
     label: "Billing",
     href: "/admin/settings/billing",
     icon: CreditCard,
-    hint: "Plan & subscription",
+    hint: "Paket & langganan",
     group: "system",
   },
   {
     label: "Workspaces",
     href: "/admin/settings/workspaces",
     icon: BriefcaseBusiness,
-    hint: "Switch & tambah",
-    group: "core",
+    hint: "Ganti & tambah",
+    group: "system",
   },
   {
-    label: "Staff",
+    label: "Staff & akses",
     href: "/admin/settings/staff",
     icon: UsersRound,
-    hint: "Staff & RBAC",
-    group: "ops",
+    hint: "Staf & hak akses",
+    group: "system",
   },
   {
     label: "CRM",
     href: "/admin/settings/crm",
     icon: Megaphone,
-    hint: "Blast & migrasi",
-    group: "growth",
+    hint: "Blast & migrasi pelanggan",
+    group: "manage",
   },
   {
-    label: "Mode F&B",
+    label: "Mode Aplikasi",
     href: "/admin/settings/menu",
     icon: Utensils,
     hint: "Nyatu / terpisah / off",
-    group: "ops",
+    group: "system",
     modes: ["pos_only", "booking_pos"],
   },
   {
@@ -172,46 +187,46 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/payment-policy",
     icon: Wallet,
     hint: "Kapan & berapa bayar",
-    group: "system",
+    group: "finance",
   },
   {
     label: "Metode Bayar",
     href: "/admin/settings/payment-methods",
     icon: Landmark,
     hint: "Transfer & gateway",
-    group: "system",
+    group: "finance",
   },
   {
     label: "Payment Gateway",
     href: "/admin/settings/payment-gateway",
     icon: KeyRound,
     hint: "Midtrans & Xendit",
-    group: "system",
+    group: "finance",
   },
   {
     label: "Pembatalan",
     href: "/admin/settings/cancellation",
     icon: CalendarX2,
     hint: "Kebijakan cancel booking",
-    group: "ops",
+    group: "sell",
     modes: ["booking_only", "booking_pos"],
   },
   {
-    label: "Promo",
+    label: "Promo & voucher",
     href: "/admin/settings/promo",
     icon: TicketPercent,
     hint: "Voucher & diskon",
-    group: "growth",
+    group: "sell",
   },
   {
     label: "Nota",
     href: "/admin/settings/nota",
     icon: Printer,
     hint: "Struk & printer",
-    group: "system",
+    group: "finance",
   },
   {
-    label: "Feedback",
+    label: "Umpan balik",
     href: "/admin/settings/feedback",
     icon: MessageSquare,
     hint: "Masukan produk",
@@ -232,27 +247,27 @@ export const growthNavItems: AdminNavItem[] = [
     href: "/growth/feed",
     icon: Sparkles,
     hint: "Pantau tampilan feed",
-    group: "growth",
+    group: "appearance",
   },
   {
     label: "Tampilan Bisnis",
     href: "/growth/profile",
     icon: Wand2,
     hint: "Yang dilihat customer",
-    group: "growth",
+    group: "appearance",
   },
   {
     label: "Postingan & Konten",
     href: "/growth/posts",
     icon: Megaphone,
     hint: "Kelola postingan",
-    group: "growth",
+    group: "appearance",
   },
   {
     label: "Performa",
     href: "/growth/insights",
     icon: BarChart3,
     hint: "Reach & performa",
-    group: "growth",
+    group: "appearance",
   },
 ];

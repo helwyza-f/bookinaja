@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { settingsNavItems } from "./admin-nav-config";
+import { settingsNavItems, SETTINGS_GROUP_ORDER } from "./admin-nav-config";
 import { useAdminSession } from "./admin-session-context";
 import { getAdminRouteGate } from "@/lib/admin-access";
 
@@ -46,47 +46,62 @@ export function SettingsSidebar({
         </div>
       </div>
 
-      <nav className="space-y-1 p-2.5">
-        {settingsNavItems.filter((item) => getAdminRouteGate(item.href, user).visible).map((item) => {
-          const gate = getAdminRouteGate(item.href, user);
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+      <nav className="space-y-4 p-2.5">
+        {SETTINGS_GROUP_ORDER.map((grp) => {
+          const items = settingsNavItems.filter(
+            (item) =>
+              (item.group || "system") === grp.key &&
+              getAdminRouteGate(item.href, user).visible,
+          );
+          if (items.length === 0) return null;
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "group flex items-center gap-3 rounded-lg border px-3 py-3 transition-colors",
-                active
-                  ? "border-[color:rgba(18,146,255,0.18)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[color:rgba(18,146,255,0.14)] dark:text-[var(--bookinaja-100)]"
-                  : gate.lockedByPlan
-                    ? "border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:border-amber-500/30 dark:hover:bg-amber-500/15"
-                    : "border-transparent bg-transparent text-slate-500 hover:border-[var(--sidebar-border)] hover:bg-[var(--sidebar-accent)] dark:hover:bg-slate-900 dark:text-slate-300",
-              )}
-            >
-              <div
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
-                  active
-                    ? "bg-[var(--bookinaja-600)] text-white"
-                    : "bg-slate-100 dark:bg-slate-900 group-hover:bg-slate-200 dark:group-hover:bg-slate-800",
-                )}
-              >
-                <item.icon className="h-4 w-4" />
+            <div key={grp.key} className="space-y-1">
+              <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+                {grp.label}
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-[11px] font-semibold leading-none">
-                  {item.label}
-                  {gate.lockedByPlan ? (
-                    <Badge className="border-0 bg-amber-600/10 px-1.5 py-0 text-[9px] font-bold uppercase tracking-[0.16em] text-current">
-                      {gate.requiredPlanLabel}
-                    </Badge>
-                  ) : null}
-                </div>
-                <div className="mt-1 text-[10px] opacity-70">
-                  {item.hint}
-                </div>
-              </div>
-            </Link>
+              {items.map((item) => {
+                const gate = getAdminRouteGate(item.href, user);
+                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "group flex items-center gap-3 rounded-lg border px-3 py-3 transition-colors",
+                      active
+                        ? "border-[color:rgba(18,146,255,0.18)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[color:rgba(18,146,255,0.14)] dark:text-[var(--bookinaja-100)]"
+                        : gate.lockedByPlan
+                          ? "border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:border-amber-500/30 dark:hover:bg-amber-500/15"
+                          : "border-transparent bg-transparent text-slate-500 hover:border-[var(--sidebar-border)] hover:bg-[var(--sidebar-accent)] dark:hover:bg-slate-900 dark:text-slate-300",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
+                        active
+                          ? "bg-[var(--bookinaja-600)] text-white"
+                          : "bg-slate-100 dark:bg-slate-900 group-hover:bg-slate-200 dark:group-hover:bg-slate-800",
+                      )}
+                    >
+                      <item.icon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-[11px] font-semibold leading-none">
+                        {item.label}
+                        {gate.lockedByPlan ? (
+                          <Badge className="border-0 bg-amber-600/10 px-1.5 py-0 text-[9px] font-bold uppercase tracking-[0.16em] text-current">
+                            {gate.requiredPlanLabel}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 text-[10px] opacity-70">
+                        {item.hint}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </nav>
