@@ -253,16 +253,23 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
 
   Widget _presetGrid() {
     final current = _s('preset', 'bookinaja-classic');
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final p in _presets)
-          GestureDetector(
-            onTap: () => _applyPreset(p),
-            child: Container(
-              width: (MediaQuery.of(context).size.width - 32 - 20) / 3,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    // Lebar kartu dihitung dari lebar KONTEN aktual (LayoutBuilder), bukan lebar
+    // layar penuh — layar ini dibungkus AdaptivePage (maks ~560 di tablet), jadi
+    // MediaQuery.size.width bikin kartu kelebaran → jatuh jadi 1 kolom.
+    return LayoutBuilder(builder: (context, c) {
+      const spacing = 10.0;
+      const cols = 3;
+      final w = (c.maxWidth - spacing * (cols - 1)) / cols;
+      return Wrap(
+        spacing: spacing,
+        runSpacing: spacing,
+        children: [
+          for (final p in _presets)
+            GestureDetector(
+              onTap: () => _applyPreset(p),
+              child: Container(
+                width: w,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               decoration: BoxDecoration(
                 color: current == p.value ? BK.accentSoft : BK.card,
                 borderRadius: BorderRadius.circular(BK.rSm),
@@ -280,10 +287,11 @@ class _BusinessThemeScreenState extends State<BusinessThemeScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: current == p.value ? BK.accent : BK.ink)),
               ]),
+              ),
             ),
-          ),
-      ],
-    );
+        ],
+      );
+    });
   }
 
   Widget _swatches(String key, String fallback) {
