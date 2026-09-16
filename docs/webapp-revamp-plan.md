@@ -76,8 +76,28 @@ Restrukturisasi navigasi/IA (bukan redesign visual). Backend: nol.
   Rute `/admin/guide` lama sudah dihapus (commit `5cb7cb2e`).
 
 ### Fase 4+ — Redesign layar admin per kelompok
-Redesign UI per grup (shadcn, samakan nuansa mobile). Kandidat pertama: dashboard,
-bookings, POS/kasir. Pecah file raksasa sekalian.
+Redesign UI per grup (shadcn, samakan nuansa mobile). Pecah file raksasa sekalian.
+
+- ✅ **Sidebar utama dikelompokkan** (commit `8213281d`): header grup niat
+  (Dashboard → Layanan & Jualan → Kelola → Keuangan) via `MAIN_NAV_GROUP_ORDER`
+  + render di `sidebar.tsx`. Menutup gap Fase 3 (5-grup kini di sidebar & settings).
+- ✅ **Dashboard stage 1** (commit `ed8d132e`): cabut editor welcome (2418→1673).
+  Pasca-cabut, dashboard SUDAH selaras urutan mobile (Header+Hero+Quick+Stats →
+  Setup → Live → panel operasional + cabang first-run). **Verdict stage 2
+  (ekstraksi sections/restyle): DITUNDA** — churn tinggi, nilai terlihat rendah,
+  risiko di layar high-traffic. Kerjakan hanya kalau ada kebutuhan nyata.
+- ⬜ **POS/Kasir — pecah `pos-control-hub` (~3046 baris).** Sudah dipetakan; batas
+  komponen rapi → rencana pecah (tanpa ubah logika):
+  `pos-format.ts` (formatIDR, status label, time helpers),
+  `use-midtrans-snap.ts`, `payment-method-parts.tsx` (Selector/Details + ikon/hint),
+  `pending-payment-attempt-card.tsx`, `timed-booking-control-hub.tsx`
+  (TimedBookingControlHub+Inner ~1400 baris), `direct-sale-control-hub.tsx`
+  (+DirectSaleCatalogDialog); sisakan `pos-control-hub.tsx` = dispatcher
+  `POSControlHub` + tipe/impor bersama. Delicate (46 hook, banyak simbol shared) →
+  satu sesi fokus tersendiri.
+- ⬜ **Bookings/Kalender** — belum disentuh.
+- ⬜ **Pecah file raksasa lain:** page-builder (~3457), marketing landing (~2344),
+  booking detail (~2173).
 
 ---
 
