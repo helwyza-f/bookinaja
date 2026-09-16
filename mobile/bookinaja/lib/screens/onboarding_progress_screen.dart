@@ -299,18 +299,18 @@ class _PublishCard extends StatelessWidget {
     final doneRequired = required.where((t) => t.completed).length;
     final totalRequired = required.length;
 
-    // Mode kasir-saja: tak ada halaman publik untuk "diterbitkan". Satu kartu:
-    // status setup kasir + aksi opsional "Tayangkan ke Makan di tempat".
+    // Semua mode punya halaman publik yang bisa diterbitkan: booking = etalase
+    // booking, pos_only = etalase KATALOG MENU. Alur sama (belum siap → siap
+    // terbit → tayang), copy menyesuaikan mode. Toggle "Makan di tempat" (fnb)
+    // tetap muncul di bawah lewat _makanInline.
     final posOnly = !context.watch<AuthController>().bookingEnabled;
-    if (posOnly) return _setupCard(context, doneRequired, totalRequired);
-
-    if (progress.isPublished) return _publishedCard(context);
-    if (progress.canPublish) return _readyCard(context);
-    return _progressCard(doneRequired, totalRequired);
+    if (progress.isPublished) return _publishedCard(context, posOnly: posOnly);
+    if (progress.canPublish) return _readyCard(context, posOnly: posOnly);
+    return _progressCard(doneRequired, totalRequired, posOnly: posOnly);
   }
 
   // ── Tayang ──────────────────────────────────────────────────────────────────
-  Widget _publishedCard(BuildContext context) {
+  Widget _publishedCard(BuildContext context, {required bool posOnly}) {
     final url = _publicUrl(context);
     return _Surface(
       gradient: const LinearGradient(
@@ -324,10 +324,13 @@ class _PublishCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Bisnismu tayang',
+              Text(posOnly ? 'Halaman katalog tayang' : 'Bisnismu tayang',
                   style: BKText.t17.copyWith(color: Colors.white)),
               SizedBox(height: 3),
-              Text('Pelanggan bisa menemukan & memesan. Bagikan linknya biar makin ramai.',
+              Text(
+                  posOnly
+                      ? 'Katalog menu-mu bisa dilihat pelanggan. Bagikan linknya biar makin ramai.'
+                      : 'Pelanggan bisa menemukan & memesan. Bagikan linknya biar makin ramai.',
                   style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),
           ),
@@ -373,7 +376,7 @@ class _PublishCard extends StatelessWidget {
   }
 
   // ── Siap terbit ─────────────────────────────────────────────────────────────
-  Widget _readyCard(BuildContext context) {
+  Widget _readyCard(BuildContext context, {required bool posOnly}) {
     return _Surface(
       gradient: const LinearGradient(
         colors: [BK.accent, Color(0xFF6E93FF)], // design-ok: aksen varian one-off
@@ -389,7 +392,10 @@ class _PublishCard extends StatelessWidget {
               Text('Siap terbit! 🎉',
                   style: BKText.t17.copyWith(color: Colors.white)),
               SizedBox(height: 3),
-              Text('Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan.',
+              Text(
+                  posOnly
+                      ? 'Semua langkah wajib beres. Terbitkan halaman katalog menu-mu ke pelanggan.'
+                      : 'Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan.',
                   style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),
           ),
@@ -407,7 +413,8 @@ class _PublishCard extends StatelessWidget {
             onPressed: controller.busy ? null : () => _publish(context),
             child: controller.busy
                 ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent))
-                : Text('Terbitkan bisnis', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                : Text(posOnly ? 'Terbitkan halaman katalog' : 'Terbitkan bisnis',
+                    style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
           ),
         ),
         _makanInline(context),
@@ -416,7 +423,7 @@ class _PublishCard extends StatelessWidget {
   }
 
   // ── Belum siap: progres langkah wajib + ring ────────────────────────────────
-  Widget _progressCard(int done, int total) {
+  Widget _progressCard(int done, int total, {required bool posOnly}) {
     return _Surface(
       color: BK.card,
       border: BK.line,
@@ -427,57 +434,13 @@ class _PublishCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Belum tayang', style: BKText.title),
             const SizedBox(height: 3),
-            Text('Lengkapi ${total - done} langkah wajib lagi agar bisnismu bisa diterbitkan & dipesan pelanggan.',
+            Text(
+                posOnly
+                    ? 'Lengkapi ${total - done} langkah wajib lagi agar halaman katalogmu bisa diterbitkan.'
+                    : 'Lengkapi ${total - done} langkah wajib lagi agar bisnismu bisa diterbitkan & dipesan pelanggan.',
                 style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
           ]),
         ),
-      ]),
-    );
-  }
-
-  /// Kartu tunggal mode kasir-saja: status setup kasir (baseline) + aksi opsional
-  /// tayang "Makan di tempat" (menyatu, tak lagi dua kartu terpisah).
-  Widget _setupCard(BuildContext context, int done, int total) {
-    final allDone = total > 0 && done >= total;
-    if (!allDone) {
-      return _Surface(
-        color: BK.card,
-        border: BK.line,
-        child: Row(children: [
-          _ProgressRing(done: done, total: total),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Siapkan kasir', style: BKText.title),
-              const SizedBox(height: 3),
-              Text('Lengkapi ${total - done} langkah: menu dan metode pembayaran.',
-                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
-            ]),
-          ),
-        ]),
-      );
-    }
-    // Setup beres → kasir siap. Aksi Makan di tempat menyatu sebagai opsional.
-    return _Surface(
-      gradient: const LinearGradient(
-        colors: [BK.live, Color(0xFF15C077)], // design-ok: aksen varian one-off
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          _GlassBadge(icon: Icons.check_rounded),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Kasir siap dipakai', style: BKText.title.copyWith(color: Colors.white)),
-              SizedBox(height: 3),
-              Text('Siap terima transaksi di kasir. Detail lain bisa dilengkapi kapan saja.',
-                  style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
-            ]),
-          ),
-        ]),
-        _makanInline(context),
       ]),
     );
   }
