@@ -66,7 +66,9 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   final _page = PageController();
   int _step = 0; // 0 = nama, 1 = mode
   String _mode = 'booking_pos';
-  String _category = ''; // Bidang Usaha terpilih
+  String _category = ''; // Bidang Usaha terpilih (kanonik)
+  bool _customCategory = false; // true = pakai input "Lainnya"
+  final _customCat = TextEditingController();
   bool _busy = false;
   String? _error;
 
@@ -93,6 +95,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     _slugDebounce?.cancel();
     _name.dispose();
     _slugCtrl.dispose();
+    _customCat.dispose();
     _page.dispose();
     super.dispose();
   }
@@ -165,7 +168,22 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
 
   bool get _hasName => _name.text.trim().isNotEmpty;
 
-  bool get _categoryOk => _category.isNotEmpty;
+  bool get _categoryOk =>
+      _customCategory ? _customCat.text.trim().isNotEmpty : _category.isNotEmpty;
+
+  /// Kategori efektif yang dikirim ke backend (custom dinormalisasi).
+  String get _effectiveCategory =>
+      _customCategory ? _normalizeCustomCategory(_customCat.text) : _category;
+
+  /// Normalisasi kategori bebas → slug kanonik (mirror business_identity_screen).
+  static String _normalizeCustomCategory(String raw) {
+    var s = raw.trim().toLowerCase();
+    if (s.isEmpty) return '';
+    s = s.replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    s = s.replaceAll(RegExp(r'^_+|_+$'), '');
+    if (s.length > 50) s = s.substring(0, 50).replaceAll(RegExp(r'_+$'), '');
+    return s;
+  }
 
   void _goTo(int step) {
     setState(() => _step = step);
@@ -211,7 +229,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       await context.read<AuthController>().createWorkspace(
             name,
             appMode: _mode,
-            businessCategory: _category,
+            businessCategory: _effectiveCategory,
             // Kirim slug HANYA bila owner mengeditnya manual; jika tidak biarkan
             // backend menurunkan dari nama & auto-suffix bila bentrok.
             slug: _slugRevealed ? _slugCtrl.text.trim() : null,
@@ -265,23 +283,11 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
         Center(
-          child: Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [BK.accent, BK.accentGradTop],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(BK.r22),
-              boxShadow: [
-                BoxShadow(
-                    color: BK.accent.withValues(alpha: .3),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8))
-              ],
-            ),
-            child: const Icon(Icons.add_business_rounded, color: Colors.white, size: 38),
+          child: Image.asset(
+            'assets/branding/mascot-setup.png',
+            width: 120,
+            height: 120,
+            fit: BoxFit.contain,
           ),
         ),
         const SizedBox(height: 18),
@@ -332,8 +338,40 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [for (final c in _categories) _catChip(c)],
+          children: [
+            for (final c in _categories) _catChip(c),
+            _customChip(),
+          ],
         ),
+        if (_customCategory) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _customCat,
+            enabled: !_busy,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.words,
+            style: BKText.bodyMd,
+            decoration: InputDecoration(
+              hintText: 'Ketik bidang usahamu (mis. Laundry, Barbershop)',
+              hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
+              filled: true,
+              fillColor: BK.card,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r10),
+                borderSide: const BorderSide(color: BK.line),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r10),
+                borderSide: const BorderSide(color: BK.line),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text('Kategori dipakai untuk menyiapkan template & tema awal, dan agar bisnismu lebih mudah ditemukan pelanggan. Bisa diubah nanti.',
+            style: BKText.captionN.copyWith(height: 1.35)),
         const SizedBox(height: 22),
         // Alamat halaman — disembunyikan default (auto dari nama). Owner boleh
         // buka "Ubah alamat" untuk set manual; backend auto-suffix bila bentrok.
@@ -376,9 +414,14 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
 
   /// Chip pilih Bidang Usaha (single-select).
   Widget _catChip(({String value, String label}) c) {
-    final on = _category == c.value;
+    final on = !_customCategory && _category == c.value;
     return GestureDetector(
-      onTap: _busy ? null : () => setState(() => _category = c.value),
+      onTap: _busy
+          ? null
+          : () => setState(() {
+                _category = c.value;
+                _customCategory = false;
+              }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
@@ -388,6 +431,33 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         ),
         child: Text(c.label,
             style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+      ),
+    );
+  }
+
+  /// Chip "Lainnya" — buka input kategori bebas (dinormalisasi saat dikirim).
+  Widget _customChip() {
+    final on = _customCategory;
+    return GestureDetector(
+      onTap: _busy
+          ? null
+          : () => setState(() {
+                _customCategory = true;
+                _category = '';
+              }),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: on ? BK.accent : BK.card,
+          borderRadius: BorderRadius.circular(BK.rPill),
+          border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.add_rounded, size: 15, color: on ? Colors.white : BK.ink2),
+          const SizedBox(width: 4),
+          Text('Lainnya',
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : BK.ink2)),
+        ]),
       ),
     );
   }
@@ -627,7 +697,9 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         child: FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: canNext ? BK.accent : BK.ink3,
+            foregroundColor: Colors.white,
             disabledBackgroundColor: BK.line,
+            disabledForegroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
           ),
@@ -638,7 +710,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                   width: 20,
                   child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_step == 0 ? 'Lanjut' : 'Buat & lanjut setup',
-                  style: BKText.h3),
+                  style: BKText.h3.copyWith(color: Colors.white)),
         ),
       ),
     ),
