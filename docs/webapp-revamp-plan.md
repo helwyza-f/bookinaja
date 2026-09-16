@@ -73,7 +73,7 @@ Restrukturisasi navigasi/IA (bukan redesign visual). Backend: nol.
   state, belum sub-route per area (mirror mobile cukup dari sisi IA/flow).
 - ✅ **3c — Bantuan & Dukungan** (commit `d12a9cf7`): halaman `/admin/help`
   (kontak WA/email, panduan & kebijakan, FAQ) + util-nav "Guide"→"Bantuan".
-  Cleanup tertunda: hapus rute `/admin/guide` lama (kini unlinked).
+  Rute `/admin/guide` lama sudah dihapus (commit `5cb7cb2e`).
 
 ### Fase 4+ — Redesign layar admin per kelompok
 Redesign UI per grup (shadcn, samakan nuansa mobile). Kandidat pertama: dashboard,
@@ -99,8 +99,17 @@ untuk mode-gating). Settings UI: `settings-sidebar.tsx`, `settings-center-frame.
 **Hotspot file raksasa (kandidat pecah saat redesign):** page-builder 3457,
 pos-control-hub 3046, admin dashboard 2417, marketing landing 2344, booking detail 2173.
 
-**Duplikasi routing (bahan konsolidasi IA):** `discover` vs `discovery` vs `jelajah`;
-`t/[slug]` vs `tenant/[slug]` vs `tenants`.
+**Duplikasi routing — DIPERIKSA, verdict: BIARKAN (2026-09-16).** Ternyata alias
+/redirect yang disengaja, bukan kode kembar:
+- Discovery kanonik `/discovery` (+ `[postId]`); `/jelajah` & `/tenants` = redirect
+  ke `/discovery`; `/discover/posts/[postId]` = redirect URL post lama.
+- Tenant kanonik subdomain `<slug>.bookinaja.com`; `/t/[slug]` = fallback apek +
+  target App/Universal Links; `/tenant/[slug]` = re-export `/t/[slug]`, DIBUTUHKAN
+  deep-link mobile (`deep_link_service.dart` tangkap `tenant/` & `t/`).
+- Nol link internal → eksis untuk deep-link/SEO/URL legacy. Hapus = putus link
+  tersebar tanpa untung. Skip.
 
-**Cleanup tertunda:** hapus step-machine `/app/onboarding/{business,resource,payments,
-template,first-booking,done}` + `onboarding-step-screen.tsx` setelah Fase 3 stabil.
+**Cleanup — SELESAI (commit `5cb7cb2e`):** dihapus `/admin/guide` (+ rule
+admin-access) & step-machine `/app/onboarding/{business,resource,payments,
+template,first-booking,done}` + `onboarding-step-screen.tsx`. Disimpan
+`/app/onboarding/page.tsx` (redirect hub, safety-net `?next=`).
