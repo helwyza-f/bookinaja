@@ -57,11 +57,16 @@ Restrukturisasi navigasi/IA (bukan redesign visual). Backend: nol.
 | TAMPILAN & HALAMAN | Profil bisnis (Informasi Usaha→Identitas→Lokasi→Halaman&tampilan→Branding) · Page Builder · Feed/Discovery · Postingan |
 | SISTEM & AKUN | Staff & akses · Mode Aplikasi · Akun · Billing · Umpan balik · Log aktivitas · Smart Point · Discord · Bantuan |
 
-- **3a — Reorganisasi nav** (mulai di sini; risiko rendah, non-destruktif):
-  `admin-nav-config.ts` → 5 grup niat (ganti `core/growth/ops/system`); samakan
-  label mobile ("Menu"→"Menu F&B", "Bisnis"→"Profil bisnis"); + `settings-sidebar` grouping.
-- **Mode-aware menyeluruh:** perluas field `modes` ke sidebar utama —
-  `booking_only` sembunyikan POS/Kasir/Menu; `pos_only` sembunyikan Bookings/Kalender/Resources.
+- ✅ **3a — Reorganisasi nav** (commit `57eb265f`): `admin-nav-config.ts` → 5
+  grup niat (`manage/sell/finance/appearance/system`) + export
+  `SETTINGS_GROUP_ORDER`; label disamakan mobile (Menu→Menu F&B, Bisnis→Profil
+  bisnis, Mode F&B→Mode Aplikasi, Staff→Staff & akses, Promo→Promo & voucher,
+  Account→Akun); `settings/page` bucket 5 grup; `settings-sidebar` render header
+  per-grup (dulu flat). Consumer `group` cuma `settings/page` (verified).
+- ✅ **Mode-aware sidebar utama** (commit `9c22a790`): field `modes` di
+  `operationalNavItems` — `booking_only` sembunyikan POS/Kasir/Menu F&B;
+  `pos_only` sembunyikan Kalender/Bookings/Resources. Filter di `sidebar.tsx` &
+  `mobile-nav.tsx` via `appMode`.
 - **3b — Profil Bisnis hub** selaras mobile (Identitas dasar & Lokasi sebagai
   sub-menu; halaman `settings/bisnis` yang besar dipecah/di-rename). Hati-hati (besar).
 - **3c — Bantuan & Dukungan** + polish label/ikon konsisten mobile.
