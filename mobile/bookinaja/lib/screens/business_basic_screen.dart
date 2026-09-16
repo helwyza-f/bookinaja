@@ -155,8 +155,12 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
   }
 
   /// Buka pratinjau penuh yang otomatis scroll + highlight [field] di halaman.
-  void _openPreviewFocus(String field) {
-    if (_previewUrl.isEmpty) return;
+  /// Pratinjau membaca data tersimpan di server, jadi kita simpan dulu isian
+  /// terbaru (tanpa gate wajib) supaya perubahan langsung tercermin.
+  Future<void> _openPreviewFocus(String field) async {
+    if (_previewUrl.isEmpty || _saving) return;
+    final ok = await _persist(validate: false);
+    if (!ok || !mounted) return;
     final sep = _previewUrl.contains('?') ? '&' : '?';
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => LandingPreviewScreen(url: '$_previewUrl${sep}focus=$field'),
@@ -177,14 +181,20 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
     });
   }
 
-  Future<void> _save() async {
-    if (_slogan.text.trim().isEmpty || _tagline.text.trim().isEmpty || _about.text.trim().isEmpty) {
-      BkToast.error(context, 'Slogan, tagline, dan tentang wajib diisi');
-      return;
-    }
-    if (_whatsapp.text.trim().isEmpty) {
-      BkToast.error(context, 'Nomor WhatsApp wajib diisi');
-      return;
+  /// Simpan isian. [validate]=true memberlakukan gate field wajib (dipakai tombol
+  /// Simpan). Untuk "Lihat di halaman" kita simpan apa adanya (validate=false)
+  /// agar preview mencerminkan isian terbaru walau sebagian masih kosong.
+  /// Return true bila tersimpan.
+  Future<bool> _persist({required bool validate}) async {
+    if (validate) {
+      if (_slogan.text.trim().isEmpty || _tagline.text.trim().isEmpty || _about.text.trim().isEmpty) {
+        BkToast.error(context, 'Slogan, tagline, dan tentang wajib diisi');
+        return false;
+      }
+      if (_whatsapp.text.trim().isEmpty) {
+        BkToast.error(context, 'Nomor WhatsApp wajib diisi');
+        return false;
+      }
     }
     setState(() => _saving = true);
     try {
@@ -198,6 +208,7 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
       body['business_email'] = _email.text.trim();
       body['features'] = List<String>.from(_features);
       await repo.saveProfile(body);
+      _profile = body;
 
       // Konten hero (deskripsi hero + keunggulan) disimpan terpisah ke page-builder,
       // hanya bila berubah; page & theme dikirim utuh agar konfigurasi lain aman.
@@ -219,14 +230,20 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
           await repo.savePageBuilder(page: pb['page'] ?? const {}, theme: pb['theme'], bookingForm: pb['booking_form']);
         }
       }
-      if (!mounted) return;
-      BkToast.success(context, 'Identitas tersimpan');
-      Navigator.of(context).pop(true);
+      return true;
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _save() async {
+    final ok = await _persist(validate: true);
+    if (!ok || !mounted) return;
+    BkToast.success(context, 'Identitas tersimpan');
+    Navigator.of(context).pop(true);
   }
 
   @override

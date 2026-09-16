@@ -300,8 +300,12 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
 
   /// Buka pratinjau penuh yang otomatis scroll + highlight [field] di halaman.
   /// preview_url sudah membawa ?preview=1, jadi tinggal tambah &focus=.
-  void _openPreviewFocus(String field) {
-    if (_previewUrl.isEmpty) return;
+  /// Pratinjau membaca data tersimpan di server → simpan dulu (tanpa gate wajib)
+  /// agar isian terbaru langsung tercermin, lalu buka.
+  Future<void> _openPreviewFocus(String field) async {
+    if (_previewUrl.isEmpty || _saving) return;
+    final ok = await _persist(validate: false);
+    if (!ok || !mounted) return;
     final sep = _previewUrl.contains('?') ? '&' : '?';
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => LandingPreviewScreen(url: '$_previewUrl${sep}focus=$field'),
@@ -310,18 +314,27 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving) return; // Cegah double-submit.
+    final ok = await _persist(validate: true);
+    if (ok && mounted) BkToast.success(context, 'Profil disimpan');
+  }
+
+  /// Simpan isian. [validate]=true memberlakukan gate field wajib (tombol Simpan).
+  /// "Lihat di halaman" pakai validate=false agar preview cerminkan isian parsial.
+  Future<bool> _persist({required bool validate}) async {
+    if (_saving) return false; // Cegah double-submit.
     final profile = _profile;
-    if (profile == null) return;
-    if (_name.text.trim().isEmpty) {
-      BkToast.error(context, 'Nama bisnis wajib diisi');
-      return;
-    }
+    if (profile == null) return false;
     // Kategori efektif: custom (dinormalisasi) atau kanonik terpilih.
     final effectiveCategory = _customCategory ? _normalizeCustomCategory(_customCat.text) : _category.trim();
-    if (effectiveCategory.isEmpty) {
-      BkToast.error(context, _customCategory ? 'Ketik nama kategori bisnismu' : 'Pilih kategori bisnis');
-      return;
+    if (validate) {
+      if (_name.text.trim().isEmpty) {
+        BkToast.error(context, 'Nama bisnis wajib diisi');
+        return false;
+      }
+      if (effectiveCategory.isEmpty) {
+        BkToast.error(context, _customCategory ? 'Ketik nama kategori bisnismu' : 'Pilih kategori bisnis');
+        return false;
+      }
     }
     setState(() => _saving = true);
     // Merge field yang diedit ke objek profil (field lain dipertahankan).
@@ -364,17 +377,18 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         await repo.savePageBuilder(page: _pb!['page'] ?? const {}, theme: _pb!['theme'], bookingForm: form);
         _ctaInitial = _cta.text.trim();
       }
-      if (!mounted) return;
+      if (!mounted) return true;
       // Tetap di form (tidak auto-keluar) — owner bisa lanjut edit bagian lain.
       setState(() {
         _dirty = false;
         _saving = false;
       });
-      BkToast.success(context, 'Profil disimpan');
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _saving = false);
       BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+      return false;
     }
   }
 
