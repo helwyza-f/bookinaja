@@ -36,7 +36,6 @@ import {
   Pencil,
   Trash2,
   ShieldCheck,
-  Users,
   UserCog,
   RotateCcw,
   Mail,
@@ -225,8 +224,6 @@ export default function StaffSettingsPage() {
   };
 
   const selectedPermissionCount = roleForm.permission_keys.length;
-  const defaultRolesCount = roles.filter((role) => role.is_default).length;
-  const customRolesCount = Math.max(roles.length - defaultRolesCount, 0);
   const selectedStaffRole =
     roles.find((role) => role.id === staffForm.role_id) || null;
 
@@ -329,7 +326,7 @@ export default function StaffSettingsPage() {
   };
 
   return (
-    <div className="space-y-3 pb-10">
+    <div className="mx-auto max-w-2xl space-y-4 pb-16">
       <PlanFeatureCallout
         input={user || {}}
         title="Staff dan akses tim"
@@ -337,46 +334,19 @@ export default function StaffSettingsPage() {
         requirement={{ anyFeatures: ["staff_accounts", "role_permissions"] }}
       />
 
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              <Users className="h-4 w-4" />
-              Staff
-            </div>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-              Staff & Role
-            </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Kelola akun staff dan role akses dari satu tempat.
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-2 lg:min-w-[300px]">
-            <StaffStat label="Staff" value={staff.length} />
-            <StaffStat label="Default" value={defaultRolesCount} />
-            <StaffStat label="Custom" value={customRolesCount} />
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-            <Users className="h-4 w-4" />
-            Daftar
-          </div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Akun dan role</h2>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button variant="outline" onClick={openCreateRole} className="w-full gap-2 sm:w-auto dark:border-white/10 dark:bg-white/[0.03]">
-            <UserCog className="h-4 w-4" />
-            Role
-          </Button>
-          <Button onClick={openCreateStaff} className="w-full gap-2 bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)] sm:w-auto">
-            <Plus className="h-4 w-4" />
-            Tambah staff
-          </Button>
-        </div>
+      {/* Toolbar aksi */}
+      <div className="flex items-center gap-2">
+        <Button
+          onClick={openCreateStaff}
+          className="flex-1 gap-2 bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)] sm:flex-none"
+        >
+          <Plus className="h-4 w-4" />
+          Tambah staff
+        </Button>
+        <Button variant="outline" onClick={openCreateRole} className="flex-1 gap-2 sm:flex-none">
+          <UserCog className="h-4 w-4" />
+          Tambah role
+        </Button>
       </div>
 
       {error && (
@@ -385,8 +355,8 @@ export default function StaffSettingsPage() {
         </div>
       )}
 
-      <div className="grid gap-3 xl:grid-cols-[1.35fr_0.95fr]">
-        <Card className="rounded-xl border-slate-200 bg-white p-3 shadow-sm dark:border-white/15 dark:bg-[#0f0f17] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:rounded-2xl sm:p-4">
+      <div className="mx-auto grid max-w-2xl gap-4">
+        <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
@@ -845,25 +815,6 @@ export default function StaffSettingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function StaffStat({
-  label,
-  value,
-}: {
-  label: string;
-  value: number;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950/70">
-      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-        {label}
-      </div>
-      <div className="mt-1 text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
-        {value}
-      </div>
     </div>
   );
 }

@@ -4,17 +4,17 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import { toast } from "sonner";
 import {
   ArrowRightLeft,
+  CheckCircle2,
+  Info,
   KeyRound,
+  Link2,
   Loader2,
   Mail,
-  ShieldCheck,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
 import api from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,18 +47,8 @@ type OwnerAccountResponse = {
 };
 
 const emptyAccount: OwnerAccountResponse = {
-  user: {
-    id: "",
-    name: "",
-    email: "",
-    role: "owner",
-    email_verified_at: null,
-  },
-  tenant: {
-    id: "",
-    name: "",
-    slug: "",
-  },
+  user: { id: "", name: "", email: "", role: "owner", email_verified_at: null },
+  tenant: { id: "", name: "", slug: "" },
   auth: {
     google_linked: false,
     has_password: false,
@@ -68,63 +58,19 @@ const emptyAccount: OwnerAccountResponse = {
   },
 };
 
-function SectionTitle({
-  title,
-  description,
-  badge,
-}: {
-  title: string;
-  description: string;
-  badge?: ReactNode;
-}) {
+// Label seksi kecil kapital (mirror _label mobile).
+function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="space-y-1">
-        <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-          {title}
-        </h2>
-        <p className="max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-          {description}
-        </p>
-      </div>
-      {badge}
-    </div>
+    <p className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+      {children}
+    </p>
   );
 }
 
-function StatTile({
-  label,
-  value,
-  tone = "neutral",
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  tone?: "neutral" | "success" | "warning";
-  icon: typeof ShieldCheck;
-}) {
-  const toneClassName =
-    tone === "success"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200"
-      : tone === "warning"
-        ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
-        : "border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-200";
-
-  return (
-    <div className={`rounded-2xl border px-4 py-3 ${toneClassName}`}>
-      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-current/70">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
-      </div>
-      <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-        {value}
-      </div>
-    </div>
-  );
-}
+const cardCls =
+  "rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]";
 
 export default function OwnerAccountSettingsPage() {
-  const [activeSection, setActiveSection] = useState<"profile" | "security">("profile");
   const [data, setData] = useState<OwnerAccountResponse>(emptyAccount);
   const [loading, setLoading] = useState(true);
   const [savingIdentity, setSavingIdentity] = useState(false);
@@ -158,76 +104,28 @@ export default function OwnerAccountSettingsPage() {
     void fetchAccount();
   }, [fetchAccount]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const syncSection = () => {
-      setActiveSection(window.location.hash === "#security" ? "security" : "profile");
-    };
-    syncSection();
-    window.addEventListener("hashchange", syncSection);
-    return () => window.removeEventListener("hashchange", syncSection);
-  }, []);
-
   const tenantSlug = data.tenant.slug || "";
   const draftEmail = email.trim().toLowerCase();
   const storedEmail = String(data.user.email || "").trim().toLowerCase();
   const emailChanged = draftEmail !== "" && draftEmail !== storedEmail;
   const hasEmail = draftEmail !== "";
-  const effectiveEmailVerified =
-    !emailChanged && hasEmail && data.auth.email_verified;
+  const effectiveEmailVerified = !emailChanged && hasEmail && data.auth.email_verified;
   const needsPasswordSetup =
     data.auth.password_setup_required || !data.auth.has_password;
   const googleConnectUrl = useMemo(
-    () =>
-      getCentralAdminGoogleConnectUrl({
-        tenantSlug,
-        next: "/admin/settings/akun",
-      }),
+    () => getCentralAdminGoogleConnectUrl({ tenantSlug, next: "/admin/settings/akun" }),
     [tenantSlug],
   );
   const forgotPasswordUrl = useMemo(
     () => getCentralAdminForgotPasswordUrl({ tenantSlug }),
     [tenantSlug],
   );
-  const identityStatusLabel = effectiveEmailVerified
-    ? "Verified"
-    : hasEmail
-      ? "Perlu verifikasi"
-      : "Belum diisi";
-  const accessSummary = data.auth.google_linked
-    ? needsPasswordSetup
-      ? "Google aktif. Tinggal buat password cadangan."
-      : "Google dan password cadangan sudah siap."
-    : needsPasswordSetup
-      ? "Siapkan Google atau password cadangan."
-      : "Password cadangan sudah aktif.";
-  const accountSnapshot = [
-    {
-      label: "Email owner",
-      value: hasEmail ? email.trim() : "Belum diisi",
-      tone: effectiveEmailVerified ? "success" : "warning",
-      icon: Mail,
-    },
-    {
-      label: "Google owner",
-      value: data.auth.google_linked ? "Terhubung" : "Belum terhubung",
-      tone: data.auth.google_linked ? "success" : "neutral",
-      icon: ArrowRightLeft,
-    },
-    {
-      label: "Password fallback",
-      value: needsPasswordSetup ? "Perlu setup" : "Aktif",
-      tone: needsPasswordSetup ? "warning" : "success",
-      icon: KeyRound,
-    },
-  ] as const;
 
   async function handleSaveIdentity() {
     if (!name.trim() || !email.trim()) {
       toast.error("Nama dan email owner wajib diisi");
       return;
     }
-
     setSavingIdentity(true);
     try {
       const res = await api.put("/admin/account/identity", {
@@ -244,8 +142,8 @@ export default function OwnerAccountSettingsPage() {
           : "Identitas owner diperbarui.",
       );
     } catch (error) {
-      const message = (error as { response?: { data?: { error?: string } } })
-        .response?.data?.error;
+      const message = (error as { response?: { data?: { error?: string } } }).response?.data
+        ?.error;
       toast.error(message || "Gagal memperbarui identitas owner");
     } finally {
       setSavingIdentity(false);
@@ -255,13 +153,11 @@ export default function OwnerAccountSettingsPage() {
   async function handleSendVerification() {
     setSendingVerify(true);
     try {
-      await api.post("/admin/account/email/verify/request", {
-        email: email.trim(),
-      });
+      await api.post("/admin/account/email/verify/request", { email: email.trim() });
       toast.success("Link verifikasi sudah dikirim.");
     } catch (error) {
-      const message = (error as { response?: { data?: { error?: string } } })
-        .response?.data?.error;
+      const message = (error as { response?: { data?: { error?: string } } }).response?.data
+        ?.error;
       toast.error(message || "Gagal mengirim verifikasi email");
     } finally {
       setSendingVerify(false);
@@ -277,13 +173,10 @@ export default function OwnerAccountSettingsPage() {
       toast.error("Konfirmasi password belum cocok");
       return;
     }
-
     setSavingPassword(true);
     try {
       if (needsPasswordSetup) {
-        await api.post("/admin/account/password/setup", {
-          new_password: newPassword,
-        });
+        await api.post("/admin/account/password/setup", { new_password: newPassword });
       } else {
         if (!currentPassword.trim()) {
           toast.error("Isi password saat ini dulu");
@@ -295,19 +188,16 @@ export default function OwnerAccountSettingsPage() {
           new_password: newPassword,
         });
       }
-
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       toast.success(
-        needsPasswordSetup
-          ? "Password cadangan berhasil dibuat."
-          : "Password berhasil diganti.",
+        needsPasswordSetup ? "Password cadangan berhasil dibuat." : "Password berhasil diganti.",
       );
       await fetchAccount();
     } catch (error) {
-      const message = (error as { response?: { data?: { error?: string } } })
-        .response?.data?.error;
+      const message = (error as { response?: { data?: { error?: string } } }).response?.data
+        ?.error;
       toast.error(message || "Gagal menyimpan password owner");
     } finally {
       setSavingPassword(false);
@@ -319,21 +209,17 @@ export default function OwnerAccountSettingsPage() {
       toast.error("Ketik slug tenant dengan benar");
       return;
     }
-
     setDeleting(true);
     try {
       await api.delete("/admin/account", {
-        data: {
-          confirm_text: deleteConfirmText.trim(),
-          current_password: deletePassword,
-        },
+        data: { confirm_text: deleteConfirmText.trim(), current_password: deletePassword },
       });
       clearTenantSession();
       toast.success("Akses owner dihapus.");
       window.location.assign("/");
     } catch (error) {
-      const message = (error as { response?: { data?: { error?: string } } })
-        .response?.data?.error;
+      const message = (error as { response?: { data?: { error?: string } } }).response?.data
+        ?.error;
       toast.error(message || "Akun owner belum bisa dihapus");
     } finally {
       setDeleting(false);
@@ -342,296 +228,244 @@ export default function OwnerAccountSettingsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-20 rounded-3xl" />
-        <Skeleton className="h-64 rounded-3xl" />
-        <Skeleton className="h-64 rounded-3xl" />
+      <div className="mx-auto max-w-2xl space-y-4">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-56 rounded-2xl" />
       </div>
     );
   }
 
+  const initial = (name.trim()[0] || data.user.email.trim()[0] || "?").toUpperCase();
+
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 pb-20">
-      {activeSection === "profile" ? (
-        <>
-          <Card
-            id="profile"
-            className="rounded-3xl border-slate-200/80 p-6 shadow-sm dark:border-white/10 dark:bg-[#0f172a]"
-          >
-            <SectionTitle
-              title="Profile"
-              description="Cek cepat apakah akses owner kamu sudah aman dipakai harian."
-            />
+    <div className="mx-auto max-w-2xl space-y-6 pb-16">
+      {/* Header profil */}
+      <div className={`flex items-center gap-4 p-4 ${cardCls}`}>
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--bookinaja-600)] to-[var(--bookinaja-400)] text-2xl font-extrabold text-white">
+          {initial}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-base font-bold text-slate-950 dark:text-white">
+            {name.trim() || "Owner"}
+          </div>
+          <div className="truncate text-sm text-slate-500 dark:text-slate-400">
+            {data.user.email || "—"}
+          </div>
+          <div className="mt-1.5">
+            {effectiveEmailVerified ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" /> Email terverifikasi
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                <Info className="h-3 w-3" /> Email belum terverifikasi
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              {accountSnapshot.map((item) => (
-                <StatTile
-                  key={item.label}
-                  label={item.label}
-                  value={item.value}
-                  tone={item.tone}
-                  icon={item.icon}
-                />
-              ))}
-            </div>
-          </Card>
-
-          <Card className="rounded-3xl border-slate-200/80 p-6 shadow-sm dark:border-white/10 dark:bg-[#0f172a]">
-            <SectionTitle
-              title="Owner"
-              description="Email owner dipakai untuk login manual, notifikasi penting, dan pemulihan akun."
-              badge={
-                <Badge
-                  className={
-                    effectiveEmailVerified
-                      ? "rounded-full border-none bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                      : "rounded-full border-none bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200"
-                  }
-                >
-                  {identityStatusLabel}
-                </Badge>
-              }
-            />
-
-            <div className="mt-5 grid gap-4">
-              <div className="space-y-2">
-                <Label>Nama owner</Label>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="h-11 rounded-2xl"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Email owner</Label>
-                <Input
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  type="email"
-                  className="h-11 rounded-2xl"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
-                {emailChanged
-                  ? "Simpan email baru dulu, lalu kirim verifikasi."
-                  : effectiveEmailVerified
-                    ? "Email owner sudah siap dipakai untuk login dan recovery."
-                    : hasEmail
-                      ? "Verifikasi email ini agar jalur recovery aman."
-                      : "Tambahkan email owner yang aktif."}
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  onClick={() => void handleSaveIdentity()}
-                  disabled={savingIdentity}
-                  className="rounded-2xl"
-                >
-                  {savingIdentity ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : null}
-                  Simpan identitas
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => void handleSendVerification()}
-                  disabled={sendingVerify || !hasEmail || emailChanged}
-                  className="rounded-2xl"
-                >
-                  {sendingVerify ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Mail className="mr-2 h-4 w-4" />
-                  )}
-                  {emailChanged
-                    ? "Simpan email dulu"
-                    : effectiveEmailVerified
-                      ? "Kirim ulang verifikasi"
-                      : "Kirim verifikasi"}
-                </Button>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="rounded-3xl border-slate-200/80 p-6 shadow-sm dark:border-white/10 dark:bg-[#0f172a]">
-            <SectionTitle
-              title="Akses Google"
-              description="Kalau akun ini awalnya dibuat lewat Google, statusnya harus terbaca terhubung di sini."
-              badge={
-                <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                  {data.auth.google_linked ? "Terhubung" : "Belum terhubung"}
-                </Badge>
-              }
-            />
-
-            <div className="mt-5 space-y-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-white/10 dark:bg-white/[0.03]">
-              <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm font-medium text-slate-700 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-200">
-                {accessSummary}
-              </div>
-              <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
-                {data.auth.google_linked ? (
-                  <>
-                    <p>
-                      Akun Google owner aktif untuk{" "}
-                      <span className="font-medium text-slate-950 dark:text-white">
-                        {data.user.email}
-                      </span>
-                      .
-                    </p>
-                    <p>Kalau mau ganti akun Google, hubungkan ulang dari tombol di bawah.</p>
-                  </>
-                ) : (
-                  <>
-                    <p>Google belum terbaca sebagai jalur login owner.</p>
-                    <p>Hubungkan akun yang memang dipakai untuk mengelola bisnis ini.</p>
-                  </>
-                )}
-              </div>
-
-              <Button asChild className="rounded-2xl">
-                <a href={googleConnectUrl}>
-                  {data.auth.google_linked ? "Ganti akun Google" : "Hubungkan Google"}
-                  <ArrowRightLeft className="ml-2 h-4 w-4" />
-                </a>
-              </Button>
-            </div>
-          </Card>
-        </>
-      ) : (
-        <>
-          <Card
-            id="security"
-            className="scroll-mt-24 rounded-3xl border-slate-200/80 p-6 shadow-sm dark:border-white/10 dark:bg-[#0f172a]"
-          >
-            <SectionTitle
-              title="Security"
-              description="Password cadangan dan pemulihan akses owner."
-              badge={
-                <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                  {needsPasswordSetup ? "Perlu setup" : "Aktif"}
-                </Badge>
-              }
-            />
-
-            <div className="mt-5 grid gap-4">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
-                {needsPasswordSetup
-                  ? "Buat password cadangan untuk login manual saat Google tidak bisa dipakai."
-                  : effectiveEmailVerified
-                    ? "Link reset password akan dikirim ke email owner yang sudah terverifikasi."
-                    : "Pastikan email owner aktif dan terverifikasi untuk pemulihan akun."}
-              </div>
-
-              {!needsPasswordSetup ? (
-                <div className="space-y-2">
-                  <Label>Password saat ini</Label>
-                  <Input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="h-11 rounded-2xl"
-                  />
-                </div>
-              ) : null}
-
-              <div className="space-y-2">
-                <Label>{needsPasswordSetup ? "Password baru" : "Password pengganti"}</Label>
-                <Input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="h-11 rounded-2xl"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Konfirmasi password</Label>
-                <Input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="h-11 rounded-2xl"
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  onClick={() => void handleSavePassword()}
-                  disabled={savingPassword}
-                  className="rounded-2xl"
-                >
-                  {savingPassword ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <KeyRound className="mr-2 h-4 w-4" />
-                  )}
-                  {needsPasswordSetup ? "Setup password pertama" : "Ganti password"}
-                </Button>
-                <Button asChild variant="outline" className="rounded-2xl">
-                  <a href={forgotPasswordUrl}>Lupa password</a>
-                </Button>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="rounded-3xl border-rose-200/80 p-6 shadow-sm dark:border-rose-500/20 dark:bg-[#19090b]">
-            <SectionTitle
-              title="Delete owner"
-              description="Hapus akses owner dari bisnis ini."
-              badge={
-                <Badge className="rounded-full border-none bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-200">
-                  Risiko tinggi
-                </Badge>
-              }
-            />
-
-            <div className="mt-5 grid gap-4">
-              <div className="space-y-2">
-                <Label>Ketik slug tenant</Label>
-                <Input
-                  value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value)}
-                  placeholder={tenantSlug || "slug-tenant"}
-                  className="h-11 rounded-2xl"
-                />
-              </div>
-
-              {!needsPasswordSetup ? (
-                <div className="space-y-2">
-                  <Label>Password owner saat ini</Label>
-                  <Input
-                    type="password"
-                    value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
-                    className="h-11 rounded-2xl"
-                  />
-                </div>
-              ) : null}
-
-              <Button
-                variant="destructive"
-                onClick={() => void handleDeleteAccount()}
-                disabled={deleting}
-                className="rounded-2xl"
-              >
-                {deleting ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Trash2 className="mr-2 h-4 w-4" />
-                )}
-                Hapus akun owner
-              </Button>
-
-              <div className="flex items-start gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-200">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                Setelah akun owner dihapus, sesi ini ditutup dan kamu harus menyiapkan
-                owner baru lewat jalur yang aman.
-              </div>
-            </div>
-          </Card>
-        </>
+      {/* Nudge: login Google tanpa password */}
+      {needsPasswordSetup && data.auth.google_linked && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs leading-relaxed text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/[0.08] dark:text-blue-200">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          Kamu masuk pakai Google &amp; belum punya password. Buat password agar tetap bisa masuk
+          lewat email walau tanpa akses Google.
+        </div>
       )}
+
+      {/* IDENTITAS OWNER */}
+      <section className="space-y-2.5">
+        <SectionLabel>Identitas owner</SectionLabel>
+        <div className={`space-y-4 p-5 ${cardCls}`}>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Email owner dipakai untuk login manual, notifikasi penting, dan pemulihan akun.
+          </p>
+          <div className="space-y-2">
+            <Label>Nama owner</Label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl" />
+          </div>
+          <div className="space-y-2">
+            <Label>Email owner</Label>
+            <Input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              type="email"
+              className="h-11 rounded-xl"
+            />
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+            {emailChanged
+              ? "Simpan email baru dulu, lalu kirim verifikasi."
+              : effectiveEmailVerified
+                ? "Email owner sudah siap dipakai untuk login dan recovery."
+                : hasEmail
+                  ? "Verifikasi email ini agar jalur recovery aman."
+                  : "Tambahkan email owner yang aktif."}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={() => void handleSaveIdentity()} disabled={savingIdentity}>
+              {savingIdentity ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Simpan identitas
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void handleSendVerification()}
+              disabled={sendingVerify || !hasEmail || emailChanged}
+            >
+              {sendingVerify ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Mail className="mr-2 h-4 w-4" />
+              )}
+              {emailChanged
+                ? "Simpan email dulu"
+                : effectiveEmailVerified
+                  ? "Kirim ulang verifikasi"
+                  : "Kirim verifikasi"}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* KEAMANAN */}
+      <section className="space-y-2.5">
+        <SectionLabel>Keamanan</SectionLabel>
+        <div className={`space-y-4 p-5 ${cardCls}`}>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+            {needsPasswordSetup
+              ? "Buat password cadangan untuk login manual saat Google tidak bisa dipakai."
+              : effectiveEmailVerified
+                ? "Link reset password akan dikirim ke email owner yang sudah terverifikasi."
+                : "Pastikan email owner aktif dan terverifikasi untuk pemulihan akun."}
+          </div>
+          {!needsPasswordSetup && (
+            <div className="space-y-2">
+              <Label>Password saat ini</Label>
+              <Input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label>{needsPasswordSetup ? "Password baru" : "Password pengganti"}</Label>
+            <Input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="h-11 rounded-xl"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Konfirmasi password</Label>
+            <Input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="h-11 rounded-xl"
+            />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={() => void handleSavePassword()} disabled={savingPassword}>
+              {savingPassword ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="mr-2 h-4 w-4" />
+              )}
+              {needsPasswordSetup ? "Buat password" : "Ganti password"}
+            </Button>
+            <Button asChild variant="outline">
+              <a href={forgotPasswordUrl}>Lupa password</a>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* AKUN TERHUBUNG */}
+      <section className="space-y-2.5">
+        <SectionLabel>Akun terhubung</SectionLabel>
+        <div className={`flex items-center gap-3 p-4 ${cardCls}`}>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg font-bold text-[#4285F4] dark:bg-white/10">
+            G
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">Google</div>
+            <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+              {data.auth.google_linked
+                ? `Terhubung — ${data.user.email}`
+                : "Belum terhubung ke jalur login owner"}
+            </div>
+          </div>
+          {data.auth.google_linked ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <CheckCircle2 className="h-3 w-3" /> Terhubung
+            </span>
+          ) : (
+            <Button asChild size="sm" variant="outline" className="shrink-0">
+              <a href={googleConnectUrl}>
+                <Link2 className="mr-1.5 h-4 w-4" />
+                Hubungkan
+              </a>
+            </Button>
+          )}
+        </div>
+        {data.auth.google_linked && (
+          <Button asChild variant="ghost" size="sm" className="text-slate-500">
+            <a href={googleConnectUrl}>
+              <ArrowRightLeft className="mr-1.5 h-4 w-4" />
+              Ganti akun Google
+            </a>
+          </Button>
+        )}
+      </section>
+
+      {/* ZONA BERBAHAYA */}
+      <section className="space-y-2.5">
+        <SectionLabel>Zona berbahaya</SectionLabel>
+        <div className="space-y-4 rounded-2xl border border-rose-200 bg-rose-50/50 p-5 dark:border-rose-500/25 dark:bg-rose-500/[0.05]">
+          <div className="flex items-start gap-2 text-sm leading-relaxed text-rose-700 dark:text-rose-200">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            Menghapus akun owner menutup sesi ini. Kamu harus menyiapkan owner baru lewat jalur
+            yang aman.
+          </div>
+          <div className="space-y-2">
+            <Label>Ketik slug tenant untuk konfirmasi</Label>
+            <Input
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder={tenantSlug || "slug-tenant"}
+              className="h-11 rounded-xl"
+            />
+          </div>
+          {!needsPasswordSetup && (
+            <div className="space-y-2">
+              <Label>Password owner saat ini</Label>
+              <Input
+                type="password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </div>
+          )}
+          <Button
+            variant="destructive"
+            onClick={() => void handleDeleteAccount()}
+            disabled={deleting}
+          >
+            {deleting ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="mr-2 h-4 w-4" />
+            )}
+            Hapus akun owner
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }
