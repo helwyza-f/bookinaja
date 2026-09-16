@@ -48,7 +48,6 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/setup", ownerOnly: true },
   { prefix: "/admin/referral", ownerOnly: true },
   { prefix: "/admin/brand", ownerOnly: true },
-  { prefix: "/admin/guide", ownerOnly: true },
   { prefix: "/admin/feedback", ownerOnly: true },
   { prefix: "/admin/community", ownerOnly: true },
   { prefix: "/admin/growth", ownerOnly: true },
