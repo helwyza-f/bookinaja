@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Layers3, type LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  Layers3,
+  LifeBuoy,
+  type LucideIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { settingsNavItems } from "@/components/dashboard/admin-nav-config";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -48,6 +54,45 @@ export default function SettingsIndexPage() {
       group: string;
     }>;
 
+  // Item hub yang tak ada di settingsNavItems (mereka hidup di utility/sidebar),
+  // tapi mobile `more_hub` menampilkannya di daftar setelan — dimunculkan di sini
+  // untuk parity: Profil bisnis (Tampilan & Halaman) + Bantuan (standalone).
+  type HubItem = (typeof visibleItems)[number];
+  const extraTile = (
+    label: string,
+    href: string,
+    hint: string,
+    icon: LucideIcon,
+    group: string,
+  ): HubItem | null => {
+    const gate = getAdminRouteGate(href, user);
+    if (!gate.visible) return null;
+    return {
+      label,
+      href,
+      hint,
+      icon,
+      locked: gate.lockedByPlan,
+      requiredPlanLabel: gate.requiredPlanLabel,
+      group,
+    };
+  };
+
+  const profilBisnisTile = extraTile(
+    "Profil bisnis",
+    "/admin/brand",
+    "Identitas, jam, branding, tema, landing",
+    BriefcaseBusiness,
+    "appearance",
+  );
+  const bantuanTile = extraTile(
+    "Bantuan & Dukungan",
+    "/admin/help",
+    "FAQ, kontak & panduan",
+    LifeBuoy,
+    "help",
+  );
+
   // Grup niat (mirror more_hub mobile) — lihat docs/webapp-revamp-plan.md Fase 3.
   const buckets: SettingsBucket[] = [
     {
@@ -68,12 +113,20 @@ export default function SettingsIndexPage() {
     {
       title: "Tampilan & Halaman",
       description: "Profil bisnis, feed, dan konten yang dilihat pelanggan.",
-      items: visibleItems.filter((item) => item.group === "appearance"),
+      items: [
+        ...(profilBisnisTile ? [profilBisnisTile] : []),
+        ...visibleItems.filter((item) => item.group === "appearance"),
+      ],
     },
     {
       title: "Sistem & Akun",
       description: "Akun, billing, staf & akses, mode aplikasi, dan alat sistem lain.",
       items: visibleItems.filter((item) => item.group === "system"),
+    },
+    {
+      title: "Bantuan & Dukungan",
+      description: "FAQ, kontak, dan panduan pemakaian.",
+      items: bantuanTile ? [bantuanTile] : [],
     },
   ].filter((bucket) => bucket.items.length > 0);
 
