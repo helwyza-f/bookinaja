@@ -1886,15 +1886,16 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 	if c, ok := LookupCategory(req.BusinessCategory); ok {
 		isFnb = c.Model == CategoryModelFnb
 	}
-	var defaultTagline, defaultSlogan, defaultAbout string
+	// Tagline/Slogan/Tentang SENGAJA tidak di-seed sebagai nilai identitas —
+	// owner mengisinya sendiri di "Identitas dasar" (form mulai kosong, default
+	// tampil sebagai placeholder abu-abu; halaman publik pakai fallback renderer
+	// sampai diisi). Yang di-seed hanya headline discovery (kartu feed), bukan
+	// field identitas yang diedit owner.
+	var discoveryHeadline string
 	if isFnb {
-		defaultTagline = fmt.Sprintf("Pesan lebih cepat, kasir lebih rapi untuk %s", req.TenantName)
-		defaultSlogan = fmt.Sprintf("Mulai jalankan %s dengan menu digital, self-order, dan kasir yang lebih tertata", strings.ToLower(displayType))
-		defaultAbout = fmt.Sprintf("%s memakai Bookinaja untuk merapikan menu, pesanan di meja, pembayaran, dan pengalaman pelanggan sejak hari pertama.", req.TenantName)
+		discoveryHeadline = fmt.Sprintf("Pesan lebih cepat, kasir lebih rapi untuk %s", req.TenantName)
 	} else {
-		defaultTagline = fmt.Sprintf("Booking online yang lebih rapi untuk %s", req.TenantName)
-		defaultSlogan = fmt.Sprintf("Mulai jalankan %s dengan setup yang lebih ringan dan operasional yang lebih tertata", strings.ToLower(displayType))
-		defaultAbout = fmt.Sprintf("%s memakai Bookinaja untuk merapikan booking, jadwal, pembayaran, dan pengalaman customer sejak hari pertama.", req.TenantName)
+		discoveryHeadline = fmt.Sprintf("Booking online yang lebih rapi untuk %s", req.TenantName)
 	}
 	var defaultFeatures pq.StringArray
 
@@ -1933,15 +1934,15 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 		SubscriptionStatus:             "trial",
 		SubscriptionCurrentPeriodStart: ptrTime(now),
 		SubscriptionCurrentPeriodEnd:   ptrTime(now.Add(freeTrialDuration)),
-		Tagline:                        defaultTagline,
-		Slogan:                         defaultSlogan,
-		AboutUs:                        defaultAbout,
+		Tagline:                        "",
+		Slogan:                         "",
+		AboutUs:                        "",
 		Features:                       defaultFeatures,
 		PrimaryColor:                   defaultColor,
 		WhatsappNumber:                 req.WhatsappNumber,
 		Timezone:                       timezone,
 		BookingFormConfig:              JSONB(AppModeConfigJSON(appMode)),
-		DiscoveryHeadline:              defaultTagline,
+		DiscoveryHeadline:              discoveryHeadline,
 		DiscoverySubheadline:           fmt.Sprintf("Lihat %s, jadwal, dan penawaran awal dari %s.", strings.ToLower(displayType), req.TenantName),
 		DiscoveryTags:                  pq.StringArray{prettifyLabel(req.BusinessCategory)},
 		DiscoveryBadges:                pq.StringArray{},
