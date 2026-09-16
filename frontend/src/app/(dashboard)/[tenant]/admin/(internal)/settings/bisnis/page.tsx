@@ -192,7 +192,7 @@ export default function BusinessSettingsPage() {
   const activeMeta = active ? SECTION_META.find((s) => s.id === active) : null;
   if (activeMeta) {
     return (
-      <div className="mx-auto w-full max-w-4xl space-y-4 pb-16">
+      <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
         <div className="flex items-center gap-3">
           <Button
             type="button"
@@ -218,7 +218,7 @@ export default function BusinessSettingsPage() {
 
   // --- Hub (daftar tile) ---
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 pb-16">
+    <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
       <Card className="rounded-2xl border-slate-200 bg-white px-4 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
@@ -273,7 +273,7 @@ export default function BusinessSettingsPage() {
         </div>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5">
         {SECTION_META.map((s) => {
           const done = doneById[s.id];
           const Icon = s.icon;
@@ -309,9 +309,9 @@ export default function BusinessSettingsPage() {
 
 function BusinessSettingsSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 pb-16">
+    <div className="mx-auto w-full max-w-2xl space-y-4 pb-16">
       <Skeleton className="h-32 rounded-2xl" />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5">
         <Skeleton className="h-20 rounded-2xl" />
         <Skeleton className="h-20 rounded-2xl" />
         <Skeleton className="h-20 rounded-2xl" />
