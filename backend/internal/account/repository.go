@@ -220,7 +220,9 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW() + INTERVAL '14 days', $8, $9, $10, $11, $12, $13, $14, $15, NOW())
 	`, tenantID, workspace.Name, workspace.Slug, workspace.BusinessCategory, workspace.BusinessType,
 		workspace.Plan, workspace.SubscriptionStatus, workspace.Timezone, workspace.WhatsappNumber,
-		"Booking simpel untuk bisnis yang bergerak cepat.", "Kelola reservasi, resource, customer, dan pembayaran dari satu workspace.", "#2563eb", referralCode, workspace.ReferredByTenantID,
+		// Tagline & about_us SENGAJA kosong — biar tampil placeholder, bukan teks
+		// default yang harus dihapus dulu (selaras tenant.service CreateWorkspace).
+		"", "", "#2563eb", referralCode, workspace.ReferredByTenantID,
 		string(bookingFormConfig)); err != nil {
 		return nil, nil, nil, err
 	}
