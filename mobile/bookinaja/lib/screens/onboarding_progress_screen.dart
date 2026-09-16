@@ -100,10 +100,6 @@ class _View extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        if (kasirEnabled && posOnly) ...[
-          _kasirRoadmap(),
-          const SizedBox(height: 16),
-        ],
         _PublishCard(progress: p, controller: c),
         if (required.isNotEmpty) ...[
           const SizedBox(height: 22),
@@ -141,39 +137,6 @@ class _View extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-
-  // Ringkasan CARA KERJA (konteks, bukan checklist) untuk tenant kasir/F&B.
-  // Sengaja tanpa nomor agar tak bertabrakan dgn "LANGKAH WAJIB" yang bernomor.
-  Widget _kasirRoadmap() {
-    Widget row(String text) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 6,
-              height: 6,
-              margin: const EdgeInsets.only(top: 7),
-              decoration: const BoxDecoration(color: BK.accent, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(text, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4))),
-          ]),
-        );
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(BK.r16),
-        border: Border.all(color: BK.line),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Cara kerja', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        row('Isi menu + atur metode bayar → kasir siap dipakai (transaksi walk-in).'),
-        row('Aktifkan "Makan di tempat" → bisnismu bisa terima order dari customer.'),
-        row('Buat meja & QR (opsional) → customer scan, pesan sendiri, masuk ke kasir.'),
-      ]),
     );
   }
 

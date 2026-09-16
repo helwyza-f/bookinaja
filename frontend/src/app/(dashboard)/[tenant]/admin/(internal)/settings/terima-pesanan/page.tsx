@@ -321,7 +321,16 @@ export default function TerimaPesananPage() {
       )}
 
       {!published && !ready && blocking.length > 0 && (
-        <ReasonsCard tone="error" title="Belum bisa diaktifkan" items={blocking.map(blockLabel)} />
+        <ReasonsCard
+          tone="error"
+          title="Belum bisa diaktifkan"
+          items={blocking.map(blockLabel)}
+          cta={
+            blocking.some((c) => c === "payment" || c === "payment_online")
+              ? { label: "Atur metode pembayaran", href: "/admin/settings/payment-methods" }
+              : undefined
+          }
+        />
       )}
 
       {warnings.length > 0 && (

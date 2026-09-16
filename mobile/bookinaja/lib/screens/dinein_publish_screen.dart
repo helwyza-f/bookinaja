@@ -8,6 +8,7 @@ import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 import 'business_profile_hub.dart';
+import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
 
 /// Kontrol persisten "Terima pesanan dari customer" (master switch fnb_published).
 ///
@@ -217,6 +218,13 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
 
   /// Buka hub Profil Bisnis (tempat melengkapi identitas, kategori, lokasi,
   /// branding) lalu muat ulang status saat kembali.
+  // Buka wizard setup pembayaran (aktifkan metode online) lalu muat ulang status.
+  Future<void> _openPaymentSetup() async {
+    await Navigator.of(context).push(adaptiveRoute(const PaymentSetupWizardScreen()));
+    if (!mounted) return;
+    await _load();
+  }
+
   Future<void> _openProfilBisnis() async {
     await Navigator.of(context).push(adaptiveRoute(const BusinessProfileHubScreen()));
     if (mounted) await _load();
@@ -265,6 +273,14 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     color: BK.crit,
                     title: 'Belum bisa diaktifkan',
                     items: _blocking.map(_blockLabel).toList(),
+                    // Blocker paling umum di sini = pembayaran → beri jalan pintas
+                    // ke wizard setup pembayaran (aktifkan metode online).
+                    ctaLabel: _blocking.any((c) => c == 'payment' || c == 'payment_online')
+                        ? 'Atur metode pembayaran'
+                        : null,
+                    onCta: _blocking.any((c) => c == 'payment' || c == 'payment_online')
+                        ? _openPaymentSetup
+                        : null,
                   ),
                 ],
                 if (_warnings.isNotEmpty) ...[
