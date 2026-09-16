@@ -1,12 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  Clock,
   ExternalLink,
+  Images,
   LayoutTemplate,
+  MapPin,
   RefreshCw,
+  Search,
+  Store,
+  type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -38,12 +47,33 @@ type OnboardingSummaryResponse = {
   steps?: OnboardingStep[];
 };
 
+// Hub Profil Bisnis (mirror business_profile_hub mobile): tiap area = tile
+// yang membuka layar fokus. Reuse komponen section apa adanya.
+type SectionMeta = {
+  id: string;
+  saveKey: string;
+  title: string;
+  sub: string;
+  icon: LucideIcon;
+};
+
+const SECTION_META: SectionMeta[] = [
+  { id: "landing-header", saveKey: "content", title: "Konten halaman", sub: "Sorotan, section, & media sosial", icon: LayoutTemplate },
+  { id: "media-gallery", saveKey: "media", title: "Branding & media", sub: "Logo, banner, & galeri", icon: Images },
+  { id: "basic-profile", saveKey: "basic", title: "Identitas dasar", sub: "Nama, kategori, slogan, & tentang", icon: Store },
+  { id: "contact-location", saveKey: "contact", title: "Kontak & lokasi", sub: "Alamat, WhatsApp, sosial, & peta", icon: MapPin },
+  { id: "operations", saveKey: "operations", title: "Jam operasional", sub: "Jam buka/tutup, zona waktu, & warna", icon: Clock },
+  { id: "seo", saveKey: "seo", title: "SEO & discovery", sub: "Judul & deskripsi biar ditemukan", icon: Search },
+];
+
 export default function BusinessSettingsPage() {
   const [profile, setProfile] = useState<TenantProfile>(defaultTenantProfile);
   const [summary, setSummary] = useState<OnboardingSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  // null = tampilkan hub; id section = layar fokus.
+  const [active, setActive] = useState<string | null>(null);
 
   const fetchData = useCallback(async (mode: "initial" | "refresh" = "initial") => {
     if (mode === "refresh") {
@@ -103,97 +133,107 @@ export default function BusinessSettingsPage() {
     return `https://${profile.slug}.bookinaja.com`;
   }, [profile.slug]);
 
-  const checklist = useMemo(
-    () => [
-      {
-        id: "landing-header",
-        label: "Landing & Header",
-        href: "#landing-header",
-        done: Boolean(
-          profile.slogan &&
-            profile.tagline &&
-            profile.about_us &&
-            profile.features?.length,
-        ),
-      },
-      {
-        id: "media-gallery",
-        label: "Media & Gallery",
-        href: "#media-gallery",
-        done: Boolean(profile.logo_url && profile.banner_url),
-      },
-      {
-        id: "basic-profile",
-        label: "Profil Dasar",
-        href: "#basic-profile",
-        done: Boolean(
-          profile.name &&
-            profile.slug &&
-            profile.business_category &&
-            profile.business_type,
-        ),
-      },
-      {
-        id: "contact-location",
-        label: "Kontak & Lokasi",
-        href: "#contact-location",
-        done: Boolean(
-          profile.address &&
-            profile.whatsapp_number &&
-            (profile.instagram_url || profile.tiktok_url || profile.map_iframe_url),
-        ),
-      },
-      {
-        id: "operations",
-        label: "Controller & jam operasional",
-        href: "#operations",
-        done: Boolean(
-          profile.open_time &&
-            profile.close_time &&
-            profile.timezone &&
-            profile.primary_color,
-        ),
-      },
-      {
-        id: "seo",
-        label: "SEO",
-        href: "#seo",
-        done: Boolean(profile.meta_title && profile.meta_description),
-      },
-    ],
+  const doneById = useMemo<Record<string, boolean>>(
+    () => ({
+      "landing-header": Boolean(
+        profile.slogan && profile.tagline && profile.about_us && profile.features?.length,
+      ),
+      "media-gallery": Boolean(profile.logo_url && profile.banner_url),
+      "basic-profile": Boolean(
+        profile.name && profile.slug && profile.business_category && profile.business_type,
+      ),
+      "contact-location": Boolean(
+        profile.address &&
+          profile.whatsapp_number &&
+          (profile.instagram_url || profile.tiktok_url || profile.map_iframe_url),
+      ),
+      operations: Boolean(
+        profile.open_time && profile.close_time && profile.timezone && profile.primary_color,
+      ),
+      seo: Boolean(profile.meta_title && profile.meta_description),
+    }),
     [profile],
   );
 
-  const completedChecklist = checklist.filter((item) => item.done).length;
+  const completedCount = SECTION_META.filter((s) => doneById[s.id]).length;
   const onboardingProgress =
     summary?.progress_percent ??
-    Math.round((completedChecklist / checklist.length) * 100);
-  const nextPendingStep =
-    (summary?.steps || []).find((step) => !step.complete) || null;
-  const priorityNow = checklist.slice(0, 3);
-  const priorityLater = checklist.slice(3);
+    Math.round((completedCount / SECTION_META.length) * 100);
+  const nextPendingStep = (summary?.steps || []).find((step) => !step.complete) || null;
+
+  const renderSection = useCallback(
+    (id: string): ReactNode => {
+      const common = { profile } as const;
+      switch (id) {
+        case "landing-header":
+          return <LandingContentSection {...common} saving={savingKey === "content"} onSave={(patch) => void saveSection("content", patch)} />;
+        case "media-gallery":
+          return <MediaSection {...common} saving={savingKey === "media"} onSave={(patch) => void saveSection("media", patch)} />;
+        case "basic-profile":
+          return <BasicProfileSection {...common} saving={savingKey === "basic"} onSave={(patch) => void saveSection("basic", patch)} />;
+        case "contact-location":
+          return <ContactLocationSection {...common} saving={savingKey === "contact"} onSave={(patch) => void saveSection("contact", patch)} />;
+        case "operations":
+          return <OperationsSection {...common} saving={savingKey === "operations"} onSave={(patch) => void saveSection("operations", patch)} />;
+        case "seo":
+          return <SeoSection {...common} saving={savingKey === "seo"} onSave={(patch) => void saveSection("seo", patch)} />;
+        default:
+          return null;
+      }
+    },
+    [profile, savingKey, saveSection],
+  );
 
   if (loading) {
     return <BusinessSettingsSkeleton />;
   }
 
+  // --- Layar fokus (detail satu area) ---
+  const activeMeta = active ? SECTION_META.find((s) => s.id === active) : null;
+  if (activeMeta) {
+    return (
+      <div className="mx-auto w-full max-w-4xl space-y-4 pb-16">
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setActive(null)}
+            className="h-9 w-9 shrink-0 rounded-xl"
+            aria-label="Kembali ke Profil Bisnis"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
+              {activeMeta.title}
+            </h1>
+            <p className="truncate text-sm text-slate-500 dark:text-slate-400">{activeMeta.sub}</p>
+          </div>
+        </div>
+        {renderSection(activeMeta.id)}
+      </div>
+    );
+  }
+
+  // --- Hub (daftar tile) ---
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-3 pb-16">
-      <Card className="rounded-2xl border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+    <div className="mx-auto w-full max-w-4xl space-y-4 pb-16">
+      <Card className="rounded-2xl border-slate-200 bg-white px-4 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-              <span>Bisnis</span>
+              <span>Profil Bisnis</span>
               <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" />
               <span>{onboardingProgress}% siap</span>
               <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" />
-              <span>{completedChecklist}/{checklist.length} area</span>
+              <span>{completedCount}/{SECTION_META.length} area</span>
             </div>
             <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-              Setup bisnis
+              Profil Bisnis
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Mulai dari yang paling terasa ke customer: landing, media, lalu profil dasar.
+              Atur bagaimana bisnismu tampil & ditemukan pelanggan.
               {nextPendingStep?.label ? ` Fokus berikutnya: ${nextPendingStep.label}.` : ""}
             </p>
           </div>
@@ -231,120 +271,53 @@ export default function BusinessSettingsPage() {
             style={{ width: `${Math.max(onboardingProgress, 6)}%` }}
           />
         </div>
-
-        <div className="mt-3 grid gap-2 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 dark:border-slate-800 dark:bg-white/[0.03]">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              Prioritas sekarang
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {priorityNow.map((item, index) => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--bookinaja-200)] bg-white px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-[rgba(59,130,246,0.2)] dark:bg-slate-950 dark:text-slate-200"
-                >
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[var(--bookinaja-50)] text-[10px] font-semibold text-[var(--bookinaja-700)]">
-                    {index + 1}
-                  </span>
-                  {item.label}
-                </a>
-              ))}
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white px-3 py-3 dark:border-slate-800 dark:bg-slate-950">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              Bisa menyusul
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {priorityLater.map((item) => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-white/[0.03] dark:text-slate-300"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-          {checklist.map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                item.done
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200"
-                  : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[var(--bookinaja-300)] hover:bg-white dark:border-slate-800 dark:bg-white/[0.03] dark:text-slate-300",
-              )}
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
       </Card>
 
-      <section className="grid gap-3 xl:grid-cols-2">
-        <section id="landing-header" className="scroll-mt-24 xl:col-span-2">
-          <LandingContentSection
-            profile={profile}
-            saving={savingKey === "content"}
-            onSave={(patch) => void saveSection("content", patch)}
-          />
-        </section>
-        <section id="media-gallery" className="scroll-mt-24 xl:col-span-2">
-          <MediaSection
-            profile={profile}
-            saving={savingKey === "media"}
-            onSave={(patch) => void saveSection("media", patch)}
-          />
-        </section>
-        <section id="basic-profile" className="scroll-mt-24">
-          <BasicProfileSection
-            profile={profile}
-            saving={savingKey === "basic"}
-            onSave={(patch) => void saveSection("basic", patch)}
-          />
-        </section>
-        <section id="contact-location" className="scroll-mt-24">
-          <ContactLocationSection
-            profile={profile}
-            saving={savingKey === "contact"}
-            onSave={(patch) => void saveSection("contact", patch)}
-          />
-        </section>
-        <section id="operations" className="scroll-mt-24">
-          <OperationsSection
-            profile={profile}
-            saving={savingKey === "operations"}
-            onSave={(patch) => void saveSection("operations", patch)}
-          />
-        </section>
-        <section id="seo" className="scroll-mt-24">
-          <SeoSection
-            profile={profile}
-            saving={savingKey === "seo"}
-            onSave={(patch) => void saveSection("seo", patch)}
-          />
-        </section>
-      </section>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SECTION_META.map((s) => {
+          const done = doneById[s.id];
+          const Icon = s.icon;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setActive(s.id)}
+              className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-left shadow-sm transition hover:border-[var(--bookinaja-300)] hover:shadow-md dark:border-slate-800 dark:bg-slate-950 dark:hover:border-[rgba(74,141,255,0.35)]"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
+                <Icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-semibold text-slate-950 dark:text-white">{s.title}</span>
+                  {done ? (
+                    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <Check className="h-3 w-3" />
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{s.sub}</p>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-600 dark:group-hover:text-slate-300" />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 function BusinessSettingsSkeleton() {
   return (
-    <div className="space-y-4 pb-16">
-      <Skeleton className="h-40 rounded-2xl" />
-      <div className="grid gap-3 xl:grid-cols-2">
-        <Skeleton className="h-48 rounded-2xl" />
-        <Skeleton className="h-48 rounded-2xl" />
-        <Skeleton className="h-64 rounded-2xl" />
-        <Skeleton className="h-64 rounded-2xl" />
+    <div className="mx-auto w-full max-w-4xl space-y-4 pb-16">
+      <Skeleton className="h-32 rounded-2xl" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
       </div>
     </div>
   );
