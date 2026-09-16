@@ -540,16 +540,14 @@ class _PublishCard extends StatelessWidget {
     }
   }
 
-  /// URL halaman publik pelanggan: base web (apiBaseUrl tanpa `/api/...`) + slug
-  /// workspace aktif. Null bila slug belum tersedia.
+  /// URL halaman publik pelanggan = subdomain kanonik `<slug>.<host>` (mis.
+  /// kopi-ko.bookinaja.com). BUKAN apex `bookinaja.com/<slug>`. URL apex
+  /// `/t/<slug>` khusus QR/deeplink (App Links → buka app, fallback web); untuk
+  /// share link biasa pakai subdomain. Null bila slug belum tersedia.
   String? _publicUrl(BuildContext context) {
     final slug = context.read<AuthController>().workspace?.slug.trim() ?? '';
     if (slug.isEmpty) return null;
-    var base = AppConfig.apiBaseUrl;
-    final i = base.indexOf('/api/');
-    if (i >= 0) base = base.substring(0, i);
-    base = base.replaceAll(RegExp(r'/+$'), '');
-    return '$base/$slug';
+    return 'https://$slug.${AppConfig.linkHost}';
   }
 
   Future<void> _copyLink(BuildContext context, String url) async {
@@ -676,7 +674,7 @@ class _LinkChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Tampilkan tanpa skema biar ringkas (mis. bookinaja.com/warkop-budi).
+    // Tampilkan tanpa skema biar ringkas (mis. warkop-budi.bookinaja.com).
     final display = url.replaceFirst(RegExp(r'^https?://'), '');
     return InkWell(
       borderRadius: BorderRadius.circular(BK.r10),
