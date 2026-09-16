@@ -70,6 +70,7 @@ export function MobileNav({
     currentWorkspace,
     trialInfo,
     fnbMode,
+    appMode,
   } = useAdminSession();
   const userData = (user as MobileUser | null) ?? null;
   const simpleOwnerMode = userData?.role === "owner";
@@ -77,11 +78,13 @@ export function MobileNav({
   const items = useMemo<AdminNavItem[]>(() => {
     const source = mode === "settings" ? [] : operationalNavItems;
     return source.filter((item) => {
+      // Mode-aware: sembunyikan item yang tak relevan dgn app_mode tenant.
+      if (item.modes && !item.modes.includes(appMode)) return false;
       if (item.href === "/admin/kasir" && fnbMode !== "standalone") return false;
       if (simpleOwnerMode && !simpleOwnerOperationalNavHrefs.includes(item.href)) return false;
       return canAccessAdminRoute(item.href, userData);
     });
-  }, [fnbMode, mode, simpleOwnerMode, userData]);
+  }, [appMode, fnbMode, mode, simpleOwnerMode, userData]);
   const operationalHrefs = useMemo(
     () => operationalNavItems.map((item) => item.href),
     [],

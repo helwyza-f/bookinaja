@@ -58,12 +58,15 @@ export function Sidebar({
     currentWorkspace,
     trialInfo,
     fnbMode,
+    appMode,
   } = useAdminSession();
   const userData = (user as SidebarUser | null) ?? null;
   const simpleOwnerMode = userData?.role === "owner";
 
   const hasAccess = (href: string) => canAccessAdminRoute(href, userData);
   const visibleOperationalItems = operationalNavItems.filter((item) => {
+    // Mode-aware: sembunyikan item yang tak relevan dgn app_mode tenant.
+    if (item.modes && !item.modes.includes(appMode)) return false;
     // Kasir Menu hanya muncul saat mode F&B = standalone (buku terpisah).
     if (item.href === "/admin/kasir" && fnbMode !== "standalone") return false;
     if (simpleOwnerMode && !simpleOwnerOperationalNavHrefs.includes(item.href)) return false;

@@ -62,14 +62,17 @@ export type WorkspaceUtilityNavItem = {
   kind: "route" | "upgrade" | "settings" | "external";
 };
 
+// Mode-aware (mirror mobile): booking_only sembunyikan POS/Kasir/Menu;
+// pos_only sembunyikan Kalender/Bookings/Resources. Item tanpa `modes`
+// tampil di semua mode.
 export const operationalNavItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
-  { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar" },
-  { label: "Bookings", icon: ClipboardList, href: "/admin/bookings" },
-  { label: "POS", icon: MonitorPlay, href: "/admin/pos" },
-  { label: "Kasir", icon: CreditCard, href: "/admin/kasir" },
-  { label: "Resources", icon: Grid2x2, href: "/admin/resources" },
-  { label: "Menu F&B", icon: Utensils, href: "/admin/fnb" },
+  { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", modes: ["booking_only", "booking_pos"] },
+  { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", modes: ["booking_only", "booking_pos"] },
+  { label: "POS", icon: MonitorPlay, href: "/admin/pos", modes: ["pos_only", "booking_pos"] },
+  { label: "Kasir", icon: CreditCard, href: "/admin/kasir", modes: ["pos_only", "booking_pos"] },
+  { label: "Resources", icon: Grid2x2, href: "/admin/resources", modes: ["booking_only", "booking_pos"] },
+  { label: "Menu F&B", icon: Utensils, href: "/admin/fnb", modes: ["pos_only", "booking_pos"] },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses" },
   { label: "Customers", icon: Users, href: "/admin/customers" },
   { label: "Analitik", icon: BarChart3, href: "/admin/analytics" },
