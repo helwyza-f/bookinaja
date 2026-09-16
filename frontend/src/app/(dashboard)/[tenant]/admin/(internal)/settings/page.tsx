@@ -131,67 +131,54 @@ export default function SettingsIndexPage() {
   ].filter((bucket) => bucket.items.length > 0);
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-[1.4rem] border border-slate-200 bg-[linear-gradient(135deg,#ffffff_0%,#f8fbff_58%,#eef4ff_100%)] p-5 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.24)] dark:border-slate-800 dark:bg-[linear-gradient(135deg,#020617_0%,#08111f_55%,#0b1730_100%)]">
-        <div className="flex flex-col gap-4">
-          <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-600 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-300">
-              <Layers3 className="h-3.5 w-3.5" />
-              Settings
-            </div>
-            <h1 className="mt-4 text-[1.9rem] font-semibold tracking-tight text-slate-950 dark:text-white">
-              Atur bisnis kamu dari sini
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Semua pengaturan penting dikumpulkan di satu halaman supaya lebih gampang dicari.
-            </p>
-          </div>
+    <div className="mx-auto max-w-2xl space-y-6 pb-16">
+      <section>
+        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+          <Layers3 className="h-3.5 w-3.5" />
+          Settings
         </div>
+        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
+          Atur bisnis kamu dari sini
+        </h1>
+        <p className="mt-1.5 text-sm leading-6 text-slate-500 dark:text-slate-400">
+          Semua pengaturan penting dikumpulkan di satu halaman supaya lebih gampang dicari.
+        </p>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-3">
-        {buckets.map((bucket) => (
-          <div
-            key={bucket.title}
-            className="rounded-[1.3rem] border border-slate-200 bg-white p-4 shadow-[0_20px_48px_-36px_rgba(15,23,42,0.25)] dark:border-slate-800 dark:bg-slate-950"
-          >
-            <div>
-              <h2 className="text-lg font-semibold text-slate-950 dark:text-white">{bucket.title}</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{bucket.description}</p>
-            </div>
-
-            <div className="mt-4 space-y-2.5">
-              {bucket.items.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="group flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 transition hover:border-slate-300 hover:bg-white dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-slate-700 dark:hover:bg-slate-900"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
-                      <item.icon className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="text-sm font-semibold text-slate-950 dark:text-white">{item.label}</div>
-                        {item.locked ? (
-                          <Badge className="rounded-full border-0 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
-                            {item.requiredPlanLabel || "Upgrade"}
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                        {item.hint || "Buka pengaturan ini"}
-                      </div>
-                    </div>
+      {buckets.map((bucket) => (
+        <section key={bucket.title} className="space-y-2.5">
+          <h2 className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+            {bucket.title}
+          </h2>
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-[#0f0f17]">
+            {bucket.items.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
+                  <item.icon className="h-[18px] w-[18px]" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="text-sm font-semibold text-slate-950 dark:text-white">{item.label}</div>
+                    {item.locked ? (
+                      <Badge className="rounded-full border-0 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
+                        {item.requiredPlanLabel || "Upgrade"}
+                      </Badge>
+                    ) : null}
                   </div>
-                  <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-600 dark:group-hover:text-slate-300" />
-                </Link>
-              ))}
-            </div>
+                  <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                    {item.hint || "Buka pengaturan ini"}
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-400" />
+              </Link>
+            ))}
           </div>
-        ))}
-      </section>
+        </section>
+      ))}
     </div>
   );
 }
