@@ -1898,6 +1898,9 @@ type tenantOnboardingSnapshot struct {
 	FnbItemsCount      int  `db:"fnb_items_count"`
 	PaymentReady       bool `db:"payment_ready"`
 	IsPublished        bool `db:"is_published"`
+	// FnbPublished: opt-in "terima pesanan customer" (self-order landing/app).
+	// pos_only tanpa ini = kasir walk-in murni → tak butuh pembayaran online.
+	FnbPublished bool `db:"fnb_published"`
 }
 
 // SetTenantPublished mengubah status terbit tenant lalu membust cache publik
@@ -2171,7 +2174,12 @@ func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID u
 				SELECT COALESCE(is_published, false)
 				FROM tenants
 				WHERE id = $1
-			) AS is_published
+			) AS is_published,
+			(
+				SELECT COALESCE(fnb_published, false)
+				FROM tenants
+				WHERE id = $1
+			) AS fnb_published
 	`, tenantID)
 	if err != nil {
 		return nil, err

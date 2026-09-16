@@ -3050,14 +3050,20 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// (order online diatur terpisah lewat fnb_published) → payment tak memblokir.
 	// Selaras dengan [TenantPublishReadiness].
 	paymentRequired := NormalizeAppMode(mode) != AppModePosOnly
-	steps = append(steps, TenantOnboardingStep{
-		ID:          "payments",
-		Label:       "Review metode pembayaran",
-		Description: "Aktifkan metode bayar yang bisa dipakai customer sejak hari pertama.",
-		Href:        "/admin/settings/payment-methods",
-		Complete:    snapshot.PaymentReady,
-		Required:    paymentRequired,
-	})
+	// Step pembayaran (online) hanya relevan bila bertransaksi online: mode booking
+	// (wajib), atau pos_only yang menerima order luar via "terima pesanan customer"
+	// (opsional). Kasir walk-in murni (pos_only tanpa fnb_published) tak perlu →
+	// step disembunyikan.
+	if paymentRequired || snapshot.FnbPublished {
+		steps = append(steps, TenantOnboardingStep{
+			ID:          "payments",
+			Label:       "Review metode pembayaran",
+			Description: "Aktifkan metode bayar yang bisa dipakai customer sejak hari pertama.",
+			Href:        "/admin/settings/payment-methods",
+			Complete:    snapshot.PaymentReady,
+			Required:    paymentRequired,
+		})
+	}
 
 	// Verifikasi email owner DITUNDA sampai sebelum Terbitkan: langkah wajib
 	// bila belum verified (akun Google sudah verified sejak dibuat).
