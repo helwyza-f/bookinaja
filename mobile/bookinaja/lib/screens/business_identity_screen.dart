@@ -400,7 +400,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Identitas & kontak',
+        title: const Text('Konten halaman',
             style: BKText.title),
         actions: (_loading || _error != null)
             ? null
@@ -446,14 +446,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                     // PINDAH ke layar fokus (Identitas dasar / Lokasi / Informasi
                     // Usaha). Layar ini kini mengurus KONTEN HALAMAN: hero (desc),
                     // fitur, CTA, media sosial, dan section bawah.
+                    // Deskripsi hero, Fitur (chips) & Keunggulan Utama PINDAH ke
+                    // layar "Identitas dasar" (business_basic_screen). Layar ini
+                    // kini mengurus: CTA booking, media sosial, & section tambahan.
                     if (_pb != null) ...[
-                      _group('HERO'),
-                      _pbDefaultNote(),
-                      const SizedBox(height: 12),
-                      ..._landingGroups(tier: 'A', onlyTypes: const {'hero'}),
-                      _group('FITUR (CHIPS DI ATAS)', field: 'features', badge: _Badge.wajib),
-                      _featuresEditor(),
-                      const SizedBox(height: 8),
                       _group('TOMBOL BOOKING'),
                       _field('Label tombol', _cta,
                           hint: 'mis. Cek ketersediaan',
@@ -492,7 +488,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                     // fitur & CTA sudah dipindah ke bagian hero di atas.
                     if (_pb != null) ...[
                       const SizedBox(height: 8),
-                      ..._landingGroups(tier: 'A', onlyTypes: const {'highlights'}),
                       // Tier B (bisa nanti): katalog, galeri, tentang, testimoni, faq.
                       if (_hasTierB()) ...[
                         const SizedBox(height: 14),
@@ -669,20 +664,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       _kLandingFields.any((f) => f.tier == 'B' && _secTypes.contains(f.type));
 
   /// Render field teks section per grup (hanya section yang dipakai tenant).
-  /// Catatan "teks abu-abu = default" untuk field page-builder.
-  Widget _pbDefaultNote() => Container(
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r10)),
-        child: Row(children: [
-          Icon(Icons.info_outline_rounded, size: 15, color: BK.ink3),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text('Teks abu-abu = default yang sedang tampil. Biarkan kosong untuk pakai default, isi untuk mengganti.',
-                style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35)),
-          ),
-        ]),
-      );
-
   List<Widget> _landingGroups({required String tier, Set<String>? onlyTypes}) {
     final fields = _kLandingFields
         .where((f) => f.tier == tier && _secTypes.contains(f.type) && (onlyTypes == null || onlyTypes.contains(f.type)))
@@ -716,88 +697,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     }
     if (widgets.isNotEmpty) widgets.add(const SizedBox(height: 8));
     return widgets;
-  }
-
-  void _addFeature() {
-    final v = _featureInput.text.trim();
-    if (v.isEmpty) return;
-    if (_features.length >= 6) {
-      BkToast.info(context, 'Maksimal 6 fitur');
-      return;
-    }
-    setState(() {
-      _features.add(v);
-      _featureInput.clear();
-      _dirty = true;
-    });
-  }
-
-  /// Editor chips fitur (keunggulan) — tampil sebagai badge di hero.
-  Widget _featuresEditor() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Badge singkat keunggulan bisnismu. Isi minimal 1 (tampil sebagai chip di hero).',
-            style: BKText.smallN.copyWith(height: 1.3)),
-        const SizedBox(height: 8),
-        if (_features.isNotEmpty)
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (var i = 0; i < _features.length; i++)
-              Container(
-                padding: const EdgeInsets.only(left: 12, right: 6, top: 7, bottom: 7),
-                decoration: BoxDecoration(
-                  color: BK.accentSoft,
-                  borderRadius: BorderRadius.circular(BK.rSm),
-                  border: Border.all(color: BK.accent.withValues(alpha: 0.4)),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_features[i],
-                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
-                  const SizedBox(width: 4),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(BK.r20),
-                    onTap: () => setState(() {
-                      _features.removeAt(i);
-                      _dirty = true;
-                    }),
-                    child: const Icon(Icons.close_rounded, size: 15, color: BK.accent),
-                  ),
-                ]),
-              ),
-          ]),
-        if (_features.isNotEmpty) const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _featureInput,
-              style: BKText.bodyLgN.copyWith(color: BK.ink),
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _addFeature(),
-              decoration: InputDecoration(
-                hintText: 'mis. Wi-Fi kencang',
-                isDense: true,
-                filled: true,
-                fillColor: BK.card,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            onPressed: _addFeature,
-            icon: const Icon(Icons.add_rounded, color: Colors.white),
-            style: IconButton.styleFrom(
-              backgroundColor: BK.accent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
-              padding: const EdgeInsets.all(12),
-            ),
-          ),
-        ]),
-      ]),
-    );
   }
 
   // --- Legend / tur singkat (sekali-jalan) ---

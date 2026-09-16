@@ -128,7 +128,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.badge_outlined,
             title: 'Identitas dasar',
-            sub: 'Slogan, tagline, tentang, kontak',
+            sub: 'Slogan, tentang, kontak, hero & keunggulan',
             onTap: () => _go(const BusinessBasicScreen()),
           ),
           _tile(
@@ -142,7 +142,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.dashboard_customize_outlined,
             title: 'Konten halaman',
-            sub: 'Sorotan, section, media sosial',
+            sub: 'Tombol booking, media sosial, section',
             onTap: () => _go(const BusinessIdentityScreen()),
           ),
           // Branding dinaikkan ke atas Jam operasional: bersama Identitas, ia
