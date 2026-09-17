@@ -343,7 +343,6 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				adminResources.GET("/list", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.ListAdminCatalog)
 				adminResources.GET("/pricing-catalog", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.ListPricingCatalog)
 				adminResources.GET("/addons-catalog", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.ListAddonCatalog)
-				adminResources.GET("/pos-catalog", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.ListPOSCatalog)
 				adminResources.GET("/device-map", middleware.RequirePermission(tenant.PermissionDevicesRead), cfg.ResourceHandler.ListDeviceMap)
 				adminResources.GET("/:id", middleware.RequirePermission(tenant.PermissionResourcesRead), cfg.ResourceHandler.GetByID)
 			}
@@ -380,9 +379,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.GET("/open", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListOpen)
 				salesOrders.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListPaymentMethods)
 				salesOrders.GET("/:id", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.GetByID)
-				salesOrders.POST("", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.Create)
 				salesOrders.POST("/menu", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.CreateMenuOrder)
-				salesOrders.POST("/direct", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.CreateDirectOrder)
 				salesOrders.POST("/:id/items", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.AddItem)
 				salesOrders.PUT("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.UpdateItem)
 				salesOrders.DELETE("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.DeleteItem)

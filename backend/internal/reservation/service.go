@@ -229,7 +229,7 @@ func buildReceiptLineItems(receipt *ReceiptContext) string {
 		if len(lines) > 0 {
 			lines = append(lines, "")
 		}
-		lines = append(lines, "F&B / TAMBAHAN")
+		lines = append(lines, "MENU / TAMBAHAN")
 		for _, item := range receipt.Orders {
 			qty := item.Quantity
 			if qty <= 0 {
@@ -1437,7 +1437,7 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 		return errors.New("PESANAN HANYA BISA DITAMBAHKAN PADA SESI AKTIF")
 	}
 	if !booking.ControllerFeatures.EnableFnb {
-		return errors.New("FITUR F&B SEDANG DINONAKTIFKAN OLEH TENANT")
+		return errors.New("FITUR MENU SEDANG DINONAKTIFKAN OLEH TENANT")
 	}
 
 	err = s.repo.AddFnbOrder(ctx, bID, req.FnbItemID, req.Quantity, actor)
@@ -1453,9 +1453,9 @@ func (s *Service) AddFnbOrder(ctx context.Context, bookingID string, tenantID st
 				"quantity":      req.Quantity,
 			})
 			s.notifyInSessionActivity(tID, detail, actor,
-				"fnb_added", "Pesanan F&B ditambahkan",
+				"fnb_added", "Pesanan menu ditambahkan",
 				"Pesanan makanan/minuman ditambahkan ke sesimu. Cek detail di aplikasi.",
-				"Pesanan F&B baru", "Customer memesan F&B di sesinya.")
+				"Pesanan menu baru", "Customer memesan menu di sesinya.")
 		}
 	}
 	return err
@@ -2061,7 +2061,7 @@ func (s *Service) sendSessionStarted(ctx context.Context, booking *BookingDetail
 			"Lokasi      : *%s* (%s)\n"+
 			"Unit        : *%s*\n"+
 			"Jadwal      : %s\n\n"+
-			"Kontrol sesi, pesan F&B, dan perpanjang waktu langsung di sini:\n%s",
+			"Kontrol sesi, pesan menu, dan perpanjang waktu langsung di sini:\n%s",
 		booking.CustomerName,
 		booking.TenantName,
 		booking.TenantSlug,

@@ -805,8 +805,8 @@ func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbIt
 		ActorEmail:  actor.Email,
 		ActorRole:   actor.Role,
 		EventType:   "order.fnb_added",
-		Title:       "F&B ditambahkan",
-		Description: fmt.Sprintf("%d item F&B masuk ke tagihan.", qty),
+		Title:       "Menu ditambahkan",
+		Description: fmt.Sprintf("%d item menu masuk ke tagihan.", qty),
 		Metadata:    map[string]any{"fnb_item_id": fnbItemID, "quantity": qty},
 	}); err != nil {
 		return err

@@ -19,21 +19,17 @@ func NewService(r *Repository) *Service {
 	return &Service{repo: r}
 }
 
-const (
-	OperatingModeTimed      = "timed"
-	OperatingModeDirectSale = "direct_sale"
-	OperatingModeHybrid     = "hybrid"
-)
+// OperatingModeTimed adalah satu-satunya mode resource: unit dipesan untuk
+// rentang waktu tertentu (booking berbasis slot/jadwal). Mode "direct_sale"/
+// "hybrid" (jual langsung tanpa jadwal) sudah dihapus — barang yang dijual
+// langsung tanpa jadwal masuk lewat Menu (fnb), bukan resource.
+const OperatingModeTimed = "timed"
 
-func NormalizeOperatingMode(value string) string {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case OperatingModeDirectSale:
-		return OperatingModeDirectSale
-	case OperatingModeHybrid:
-		return OperatingModeHybrid
-	default:
-		return OperatingModeTimed
-	}
+// NormalizeOperatingMode selalu mengembalikan "timed" — dipertahankan sebagai
+// titik tunggal penyeragaman nilai kolom (mis. input legacy klien lama yang
+// masih mengirim "direct_sale"/"hybrid").
+func NormalizeOperatingMode(_ string) string {
+	return OperatingModeTimed
 }
 
 // CreateResource membuat unit utama dengan informasi visual untuk marketing
@@ -182,14 +178,6 @@ func (s *Service) ListAddonCatalog(ctx context.Context, tenantID string) ([]Reso
 		return nil, err
 	}
 	return s.repo.ListAddonCatalogByTenant(ctx, tID)
-}
-
-func (s *Service) ListPOSCatalog(ctx context.Context, tenantID string) ([]ResourcePOSCatalogItem, error) {
-	tID, err := uuid.Parse(tenantID)
-	if err != nil {
-		return nil, err
-	}
-	return s.repo.ListPOSCatalogByTenant(ctx, tID)
 }
 
 func (s *Service) ListDeviceMap(ctx context.Context, tenantID string) ([]ResourceDeviceMapItem, error) {

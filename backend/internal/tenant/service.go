@@ -2989,7 +2989,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		catalogStep = TenantOnboardingStep{
 			ID:          "kasir_products",
 			Label:       "Tambah menu",
-			Description: "Isi Menu F&B (dipakai kasir & self-order). Minimal 1 item supaya kasir bisa transaksi.",
+			Description: "Isi Menu (dipakai kasir & self-order). Minimal 1 item supaya kasir bisa transaksi.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    true,
@@ -3086,8 +3086,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	if NormalizeAppMode(mode) == AppModeBookingPos {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "kasir_products",
-			Label:       "Tambah menu F&B",
-			Description: "Isi Menu F&B agar kasir & self-order punya item. Opsional untuk bisnis booking.",
+			Label:       "Tambah menu",
+			Description: "Isi Menu agar kasir & self-order punya item. Opsional untuk bisnis booking.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    false,

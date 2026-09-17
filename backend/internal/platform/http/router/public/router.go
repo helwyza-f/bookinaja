@@ -38,7 +38,6 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		}
 		public.POST("/bookings/exchange", cfg.ReservationHandler.ExchangeAccessToken)
 		public.GET("/payment-methods", cfg.BillingHandler.ListTenantPaymentMethods)
-		public.POST("/sales-orders", middleware.RequirePublishedTenant(cfg.DB), cfg.SalesHandler.PublicCreate)
 		public.POST("/sales-orders/exchange", cfg.SalesHandler.ExchangeAccessToken)
 		public.POST("/bookings/:id/checkout", cfg.BillingHandler.BookingCheckout)
 		public.POST("/bookings/:id/manual-payment", cfg.BillingHandler.SubmitManualBookingPayment)

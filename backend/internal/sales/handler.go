@@ -114,27 +114,6 @@ func customerIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	return parsed, true
 }
 
-func (h *Handler) Create(c *gin.Context) {
-	tenantID, ok := tenantIDFromContext(c)
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
-		return
-	}
-
-	var req CreateOrderInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
-		return
-	}
-
-	order, err := h.service.CreateOrder(c.Request.Context(), tenantID, userIDFromContext(c), req)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusCreated, order)
-}
-
 // CreateMenuOrder membuat order kasir Menu standalone (F&B tanpa booking).
 func (h *Handler) CreateMenuOrder(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
@@ -155,54 +134,6 @@ func (h *Handler) CreateMenuOrder(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, order)
-}
-
-// CreateDirectOrder membuat order Produk/Rental (direct-sale) dari kasir general.
-func (h *Handler) CreateDirectOrder(c *gin.Context) {
-	tenantID, ok := tenantIDFromContext(c)
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
-		return
-	}
-
-	var req CreateDirectOrderInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
-		return
-	}
-
-	order, err := h.service.CreateDirectOrder(c.Request.Context(), tenantID, userIDFromContext(c), req)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusCreated, order)
-}
-
-func (h *Handler) PublicCreate(c *gin.Context) {
-	var req CreatePublicOrderInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
-		return
-	}
-
-	order, cust, err := h.service.CreatePublicOrder(c.Request.Context(), req)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	// Portal customer ada di domain platform (route /user/*), jadi redirect ini
-	// platform-relative — tak perlu slug tenant.
-	redirectURL := "/user/verify?kind=order&next=payment&code=" + order.AccessToken.String()
-
-	c.JSON(http.StatusCreated, gin.H{
-		"message":      "ORDER BERHASIL DIBUAT",
-		"order_id":     order.ID,
-		"order":        order,
-		"customer":     cust,
-		"redirect_url": redirectURL,
-	})
 }
 
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {

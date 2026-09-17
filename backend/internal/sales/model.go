@@ -71,19 +71,6 @@ type OrderEvent struct {
 	CreatedAt    time.Time `db:"created_at" json:"created_at"`
 }
 
-type PublicOrderItemInput struct {
-	ResourceItemID string `json:"resource_item_id"`
-	Quantity       int    `json:"quantity"`
-}
-
-type CreatePublicOrderInput struct {
-	ResourceID    string                 `json:"resource_id"`
-	CustomerName  string                 `json:"customer_name"`
-	CustomerPhone string                 `json:"customer_phone"`
-	Notes         string                 `json:"notes"`
-	Items         []PublicOrderItemInput `json:"items"`
-}
-
 type OrderItem struct {
 	ID             uuid.UUID        `db:"id" json:"id"`
 	SalesOrderID   uuid.UUID        `db:"sales_order_id" json:"sales_order_id"`
@@ -96,14 +83,6 @@ type OrderItem struct {
 	Metadata       *json.RawMessage `db:"metadata" json:"metadata,omitempty"`
 	CreatedAt      time.Time        `db:"created_at" json:"created_at"`
 	UpdatedAt      time.Time        `db:"updated_at" json:"updated_at"`
-}
-
-type CreateOrderInput struct {
-	ResourceID     string  `json:"resource_id"`
-	CustomerID     string  `json:"customer_id"`
-	DiscountAmount float64 `json:"discount_amount"`
-	Notes          string  `json:"notes"`
-	PaymentMethod  string  `json:"payment_method"`
 }
 
 type AddItemInput struct {
@@ -145,21 +124,6 @@ type CreateDineInOrderInput struct {
 	TableID  string               `json:"table_id"`
 	Notes    string               `json:"notes"`
 	Items    []MenuOrderItemInput `json:"items"`
-}
-
-// DirectOrderItemInput adalah baris keranjang kasir Produk/Rental.
-type DirectOrderItemInput struct {
-	ResourceItemID string `json:"resource_item_id"`
-	Quantity       int    `json:"quantity"`
-}
-
-// CreateDirectOrderInput membuat sales order direct-sale (Produk/Rental) dalam
-// satu panggilan dari kasir general.
-type CreateDirectOrderInput struct {
-	ResourceID string                 `json:"resource_id"`
-	CustomerID string                 `json:"customer_id"`
-	Notes      string                 `json:"notes"`
-	Items      []DirectOrderItemInput `json:"items"`
 }
 
 type CheckoutInput struct {
