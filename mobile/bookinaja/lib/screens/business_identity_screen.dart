@@ -116,20 +116,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   double? _lat;
   double? _lng;
 
-  // Anchor per field id → auto-scroll dari checklist ringkas ke input terkait.
-  final Map<String, GlobalKey> _anchors = {};
-  GlobalKey _anchorKey(String id) => _anchors.putIfAbsent(id, () => GlobalKey());
-
-  Future<void> _scrollToField(String id) async {
-    final ctx = _anchors[id]?.currentContext;
-    if (ctx == null) return;
-    await Scrollable.ensureVisible(
-      ctx,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-      alignment: 0.08, // sedikit di bawah header, tak mepet atas
-    );
-  }
   // URL pratinjau publik (sudah mengandung ?preview=1) untuk tombol
   // "Lihat di halaman" per field. Kosong = tombol disembunyikan.
   String _previewUrl = '';
@@ -685,8 +671,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                    _requirementBanner(),
-                    const SizedBox(height: 16),
                     // Urutan mengikuti tampilan landing dari atas ke bawah:
                     // hero (slogan → nama → kategori → tagline), lalu Tentang,
                     // lalu kontak & lokasi. Slogan didahulukan karena tampil
@@ -813,70 +797,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
             ),
           ),
       ]),
-    );
-  }
-
-  /// Ringkasan syarat wajib di atas form. Setiap baris bisa diketuk untuk
-  /// auto-scroll ke input terkait. Update real-time saat user mengisi.
-  Widget _requirementBanner() {
-    // (label, sudah terisi?, anchor id untuk scroll) — hanya field WAJIB yang
-    // BENAR-BENAR diedit di layar ini. Slogan, nama, kategori, tagline, deskripsi
-    // hero, fitur, tentang, WhatsApp & lokasi kini di layar lain (Informasi Usaha
-    // / Identitas dasar) — tak dicantumkan di sini agar tak menyesatkan. Layar
-    // "Konten halaman" hanya mewajibkan Label tombol (CTA); sisanya opsional.
-    final items = <(String, bool, String)>[
-      if (_pb != null) ('Label tombol', _cta.text.trim().isNotEmpty, 'cta'),
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
-    final remaining = items.where((e) => !e.$2).length;
-    final allDone = remaining == 0;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: allDone ? BK.liveSoft : BK.accentSoft,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        border: Border.all(color: allDone ? BK.live : BK.accent.withValues(alpha: 0.4)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(allDone ? Icons.check_circle : Icons.assignment_outlined,
-              size: 18, color: allDone ? BK.live : BK.accent),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-                allDone ? 'Langkah ini sudah lengkap' : 'Biar langkah ini beres, lengkapi $remaining hal:',
-                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: allDone ? BK.live : BK.ink)),
-          ),
-        ]),
-        if (!allDone) ...[
-          const SizedBox(height: 4),
-          Text('Ketuk item untuk lompat ke isiannya. Selain ini opsional.',
-              style: BKText.smallN.copyWith(height: 1.3)),
-        ],
-        const SizedBox(height: 10),
-        for (final it in items) _checkRow(it.$2, it.$1, () => _scrollToField(it.$3)),
-      ]),
-    );
-  }
-
-  Widget _checkRow(bool done, String label, VoidCallback onTap) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.r8),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(children: [
-          Icon(done ? Icons.check_circle : Icons.radio_button_unchecked,
-              size: 16, color: done ? BK.live : BK.ink3),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(label,
-                style: BKText.bodySm.copyWith(color: done ? BK.ink3 : BK.ink2, decoration: done ? TextDecoration.lineThrough : null)),
-          ),
-          // Petunjuk bisa diketuk — hanya untuk yang belum beres.
-          if (!done) const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: BK.accent),
-        ]),
-      ),
     );
   }
 
@@ -1132,7 +1052,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       {String? hint, int maxLines = 1, TextInputType? keyboard, String? location, _Badge? badge, String? field}) {
     final canPreview = field != null && _previewUrl.isNotEmpty;
     return Padding(
-      key: field != null ? _anchorKey(field) : null,
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
