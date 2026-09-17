@@ -9,11 +9,14 @@ import '../ui/mascot.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/region_picker.dart';
+import 'location_picker_screen.dart';
 
 /// "Informasi Usaha" — satu halaman di Setup Bisnis: identitas usaha + wilayah +
-/// segmentasi. Nama Pemilik diambil dari akun (read-only, diubah di Akun Owner);
-/// sisanya bagian dari profil tenant. Simpan mengirim profil PENUH (UpdateProfile
-/// backend menimpa) agar field lain tak terhapus.
+/// segmentasi + LOKASI (peta/alamat/patokan, digabung dari layar Lokasi lama).
+/// Nama Pemilik diambil dari akun (read-only, diubah di Akun Owner); sisanya
+/// bagian dari profil tenant. Simpan mengirim profil PENUH (UpdateProfile backend
+/// menimpa) agar field lain tak terhapus. Titik lokasi wajib untuk mode booking
+/// (pelanggan datang ke tempat); opsional untuk kasir-saja.
 class BusinessInfoScreen extends StatefulWidget {
   const BusinessInfoScreen({super.key});
   @override
@@ -44,11 +47,15 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   ];
 
   final _name = TextEditingController(); // Nama Usaha (rumah kanonik di sini)
+  final _address = TextEditingController(); // Lokasi: alamat
+  final _note = TextEditingController(); // Lokasi: catatan/patokan
   Map<String, dynamic> _profile = {};
   String _category = '';
   String _age = '';
   String _province = '';
   String _city = '';
+  double? _lat;
+  double? _lng;
 
   bool _loading = true;
   bool _saving = false;
@@ -64,6 +71,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _address.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -82,6 +91,10 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
         _age = s('business_age');
         _province = s('province');
         _city = s('city');
+        _address.text = s('address');
+        _note.text = s('location_note');
+        _lat = (p['latitude'] as num?)?.toDouble();
+        _lng = (p['longitude'] as num?)?.toDouble();
         _loading = false;
       });
     } catch (e) {
@@ -92,10 +105,36 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     }
   }
 
+  Future<void> _openPicker() async {
+    final res = await Navigator.of(context).push<PickedLocation>(MaterialPageRoute(
+      builder: (_) => LocationPickerScreen(initialLat: _lat, initialLng: _lng, initialAddress: _address.text.trim()),
+      fullscreenDialog: true,
+    ));
+    if (res == null || !mounted) return;
+    setState(() {
+      _lat = res.latitude;
+      _lng = res.longitude;
+      if (res.address.isNotEmpty) _address.text = res.address;
+    });
+  }
+
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
       BkToast.error(context, 'Nama usaha wajib diisi');
       return;
+    }
+    // Lokasi wajib hanya untuk mode booking (pelanggan datang ke tempat). Kasir-
+    // saja boleh tanpa titik peta. Selaras dgn locationRequired(mode) di backend.
+    final bookingEnabled = context.read<AuthController>().bookingEnabled;
+    if (bookingEnabled) {
+      if (_lat == null || _lng == null) {
+        BkToast.error(context, 'Tandai titik lokasi di peta dulu');
+        return;
+      }
+      if (_address.text.trim().isEmpty) {
+        BkToast.error(context, 'Alamat wajib diisi');
+        return;
+      }
     }
     setState(() => _saving = true);
     try {
@@ -105,6 +144,11 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       body['business_age'] = _age;
       body['province'] = _province;
       body['city'] = _city;
+      body['address'] = _address.text.trim();
+      body['location_note'] = _note.text.trim();
+      // Jangan set null → agar tak menimpa titik lama bila belum dipilih.
+      if (_lat != null) body['latitude'] = _lat;
+      if (_lng != null) body['longitude'] = _lng;
       await context.read<SettingsRepository>().saveProfile(body);
       if (!mounted) return;
       BkToast.success(context, 'Informasi usaha tersimpan');
@@ -183,6 +227,33 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                           _city = city;
                         }),
                       ),
+                      const SizedBox(height: 26),
+                      _label('LOKASI'),
+                      const SizedBox(height: 4),
+                      Text('Tandai titik lokasi di peta agar pelanggan tahu & bisa menuju tempatmu.',
+                          style: BKText.captionN),
+                      const SizedBox(height: 12),
+                      _mapCard(),
+                      const SizedBox(height: 16),
+                      _label('ALAMAT'),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _address,
+                        enabled: !_saving,
+                        maxLines: 2,
+                        style: BKText.bodyN,
+                        decoration: _dec('Terisi otomatis dari peta — bisa diedit'),
+                      ),
+                      const SizedBox(height: 16),
+                      _label('CATATAN / PATOKAN'),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _note,
+                        enabled: !_saving,
+                        maxLines: 2,
+                        style: BKText.bodyN,
+                        decoration: _dec('mis. sebelah masjid, lantai 2 (opsional)'),
+                      ),
                     ],
                   ),
         bottomNavigationBar: (_loading || _error != null)
@@ -238,6 +309,39 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
         focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
       );
+
+  Widget _mapCard() {
+    final has = _lat != null && _lng != null;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.r14),
+      onTap: _saving ? null : _openPicker,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: has ? BK.liveSoft : BK.card,
+          borderRadius: BorderRadius.circular(BK.r14),
+          border: Border.all(color: has ? BK.live.withValues(alpha: .4) : BK.line),
+        ),
+        child: Row(children: [
+          Icon(has ? Icons.location_on_rounded : Icons.add_location_alt_outlined,
+              size: 24, color: has ? BK.live : BK.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Titik lokasi di peta', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              if (has)
+                Text('${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)} · ketuk untuk ubah',
+                    style: const TextStyle(fontSize: 11, color: BK.ink3, height: 1.2))
+              else
+                Text('Tandai lokasi bisnismu di peta (ala Gojek)', style: BKText.hintN.copyWith(height: 1.3)),
+            ]),
+          ),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
 
   Widget _catChip(({String value, String label}) c) {
     final on = _category == c.value;

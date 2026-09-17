@@ -11,7 +11,6 @@ import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_basic_screen.dart';
-import 'business_location_screen.dart';
 import 'business_info_screen.dart';
 import 'business_branding_screen.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
@@ -156,15 +155,16 @@ class _View extends StatelessWidget {
   /// category / location / visual / resources / kasir_products / payments).
   Widget? _screenFor(String id) {
     switch (id) {
+      case 'business_info':
+        // Informasi Usaha (nama, bidang, wilayah, pemilik + LOKASI peta/alamat).
+        return const BusinessInfoScreen();
       case 'identity':
         // Identitas dasar (slogan/tagline/tentang + kontak) — layar fokus.
         return const BusinessBasicScreen();
       case 'location':
-        // Lokasi (peta + alamat + patokan) — layar fokus.
-        return const BusinessLocationScreen();
       case 'category':
-        // Kategori jarang muncul (dipilih di Create Workspace) — arahkan ke
-        // Informasi Usaha, rumah kategori.
+        // Langkah lokasi & kategori lama kini menyatu di Informasi Usaha —
+        // arahkan ke sana untuk klien/tenant lama yang masih memberi id ini.
         return const BusinessInfoScreen();
       case 'visual':
         // Logo & banner → layar Branding langsung.
@@ -229,6 +229,8 @@ class _View extends StatelessWidget {
 /// Ikon representatif per langkah onboarding (dipakai kartu langkah).
 IconData _stepIcon(String id) {
   switch (id) {
+    case 'business_info':
+      return Icons.storefront_outlined;
     case 'identity':
       return Icons.badge_outlined;
     case 'category':

@@ -10,7 +10,6 @@ import 'business_branding_screen.dart';
 import 'business_identity_screen.dart';
 import 'business_info_screen.dart';
 import 'business_basic_screen.dart';
-import 'business_location_screen.dart';
 import 'business_landing_screen.dart';
 import 'business_theme_screen.dart';
 import 'operating_hours_screen.dart';
@@ -121,7 +120,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.storefront_outlined,
             title: 'Informasi Usaha',
-            sub: 'Nama, bidang usaha, wilayah, pemilik',
+            sub: 'Nama, bidang usaha, wilayah, lokasi & pemilik',
             onTap: () => _go(const BusinessInfoScreen()),
           ),
           _tile(
@@ -130,13 +129,6 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             title: 'Identitas dasar',
             sub: 'Slogan, tentang, kontak, hero & keunggulan',
             onTap: () => _go(const BusinessBasicScreen()),
-          ),
-          _tile(
-            context,
-            icon: Icons.location_on_outlined,
-            title: 'Lokasi',
-            sub: 'Peta, alamat, patokan',
-            onTap: () => _go(const BusinessLocationScreen()),
           ),
           _tile(
             context,
