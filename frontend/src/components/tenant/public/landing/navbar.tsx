@@ -4,10 +4,9 @@ import Image from "next/image";
 import { useState } from "react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, Menu, Moon, ShieldCheck, Sun, UserCircle2 } from "lucide-react";
+import { ChevronDown, Menu, Moon, Sun, UserCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  getCentralAdminAuthUrl,
   getCentralCustomerAuthUrl,
   getCustomerPostAuthUrl,
 } from "@/lib/tenant";
@@ -78,11 +77,6 @@ export function TenantNavbar({
         tenantSlug: profile.slug,
         next: "/user/me",
       });
-  const adminHref = getCentralAdminAuthUrl({
-    tenantSlug: profile.slug,
-    next: "/admin/dashboard",
-  });
-
   const desktopShellRadiusClass =
     radiusStyle === "square"
       ? "md:rounded-[1.35rem]"
@@ -219,22 +213,10 @@ export function TenantNavbar({
             <Menu className="h-4.5 w-4.5" />
           </Button>
 
-          <a href={adminHref} className="hidden shrink-0 md:block">
-            <Button
-              type="button"
-              variant="outline"
-              className={cn(
-                "h-11 border bg-white px-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-900 shadow-[0_10px_24px_rgba(15,23,42,0.1)] ring-1 ring-slate-200/80 transition-transform hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_14px_30px_rgba(15,23,42,0.14)] dark:bg-white/10 dark:text-white dark:ring-white/10 md:h-12 md:px-4 md:text-[11px]",
-                buttonRadiusClass,
-              )}
-            >
-              <ShieldCheck className="h-4 w-4 sm:mr-1.5" />
-              <span className="hidden sm:inline md:hidden">Admin</span>
-              <span className="hidden md:inline">Masuk Admin</span>
-            </Button>
-          </a>
-
-          <a href={customerHref} className="hidden shrink-0 md:block">
+          {/* CTA login tunggal (customer). Pintu masuk bisnis/admin dipindah ke
+              link di halaman login agar navbar publik fokus ke customer. Terlihat
+              di semua breakpoint (mobile: ikon/avatar; ≥sm: berlabel). */}
+          <a href={customerHref} className="shrink-0">
             <Button
               className={cn(
                 "border-none font-semibold uppercase tracking-[0.08em] text-white",
@@ -356,15 +338,6 @@ export function TenantNavbar({
               {isDark ? <Sun className="h-4.5 w-4.5 text-slate-400" /> : <Moon className="h-4.5 w-4.5 text-slate-400" />}
               <span>{isDark ? "Mode terang" : "Mode gelap"}</span>
             </button>
-
-            <a
-              href={adminHref}
-              onClick={() => setActionsOpen(false)}
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-800 transition hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800/60"
-            >
-              <ShieldCheck className="h-4.5 w-4.5 text-slate-400" />
-              <span>Masuk Admin</span>
-            </a>
 
             <a
               href={customerHref}

@@ -11,6 +11,7 @@ import {
   Mail,
   MessageSquareText,
   Phone,
+  ShieldCheck,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ import {
 import {
   getCustomerPostAuthUrl,
   getCentralCustomerAuthUrl,
+  getCentralAdminAuthUrl,
   getTenantSlugFromBrowser,
 } from "@/lib/tenant";
 
@@ -88,6 +90,9 @@ export default function UserLoginClient() {
     next: nextPath,
     reason: searchParams.get("reason"),
   });
+  // Pintu masuk pemilik bisnis/staf — dipindah dari navbar landing ke sini agar
+  // navbar publik fokus ke customer. Membawa konteks tenant bila ada.
+  const adminHref = getCentralAdminAuthUrl({ tenantSlug: tenantQuery });
 
   useEffect(() => {
     if (searchParams.get("reason") !== "tenant-mismatch") return;
@@ -500,6 +505,16 @@ export default function UserLoginClient() {
                   className="ml-2 font-semibold text-blue-700 underline-offset-4 hover:underline"
                 >
                   Daftar
+                </Link>
+              </div>
+
+              <div className="mt-3 flex items-center justify-center">
+                <Link
+                  href={adminHref}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 underline-offset-4 transition hover:text-slate-700 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Punya bisnis? Masuk sebagai admin
                 </Link>
               </div>
             </CardContent>
