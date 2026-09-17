@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -10,6 +10,8 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ImageIcon,
   Loader2,
@@ -142,7 +144,8 @@ export default function ResourceDetailPage() {
 
   const [resource, setResource] = useState<ResourceDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  // Lightbox galeri: index gambar aktif (null = tertutup). Swipeable + arrow.
+  const [lightbox, setLightbox] = useState<number | null>(null);
 
   useEffect(() => {
     const run = async () => {
@@ -330,6 +333,31 @@ export default function ResourceDetailPage() {
     return Array.from(new Set(images));
   }, [resource?.image_url, resource?.gallery]);
 
+  const galleryCount = galleryImages.length;
+  const showPrevImage = () =>
+    setLightbox((i) => (i === null ? i : (i - 1 + galleryCount) % galleryCount));
+  const showNextImage = () =>
+    setLightbox((i) => (i === null ? i : (i + 1) % galleryCount));
+  const touchStartX = useRef<number | null>(null);
+
+  // Lightbox terbuka: dukung panah kiri/kanan + Esc, dan kunci scroll body.
+  useEffect(() => {
+    if (lightbox === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightbox(null);
+      else if (e.key === "ArrowRight") showNextImage();
+      else if (e.key === "ArrowLeft") showPrevImage();
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lightbox === null, galleryCount]);
+
   const peekDateParam = format(peekDate, "yyyy-MM-dd");
   const bookHref = isDirectSale
     ? `/orders/${params.id}`
@@ -418,7 +446,7 @@ export default function ResourceDetailPage() {
                   <button
                     key={`${image}-${index}`}
                     type="button"
-                    onClick={() => setLightbox(image)}
+                    onClick={() => setLightbox(index)}
                     className={cn(
                       "group relative aspect-[4/3] overflow-hidden rounded-2xl border",
                       themeVisuals.mediaClass,
@@ -755,8 +783,8 @@ export default function ResourceDetailPage() {
         </div>
       </div>
 
-      {/* LIGHTBOX */}
-      {lightbox ? (
+      {/* LIGHTBOX — galeri swipeable (geser/klik kiri-kanan, panah, Esc) */}
+      {lightbox !== null && galleryImages[lightbox] ? (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"
           onClick={() => setLightbox(null)}
@@ -764,17 +792,70 @@ export default function ResourceDetailPage() {
           <button
             type="button"
             aria-label="Tutup"
-            className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            className="absolute right-5 top-5 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
             onClick={() => setLightbox(null)}
           >
             <X className="h-5 w-5" />
           </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={lightbox}
-            alt="Preview"
-            className="max-h-[85vh] max-w-[92vw] rounded-2xl object-contain"
-          />
+
+          {galleryCount > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="Sebelumnya"
+                className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:left-5"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  showPrevImage();
+                }}
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <button
+                type="button"
+                aria-label="Berikutnya"
+                className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-5"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  showNextImage();
+                }}
+              >
+                <ChevronRight className="h-6 w-6" />
+              </button>
+            </>
+          ) : null}
+
+          {/* Wadah gambar: swipe kiri/kanan di layar sentuh. */}
+          <div
+            className="flex max-h-[85vh] max-w-[92vw] items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={(e) => {
+              touchStartX.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const start = touchStartX.current;
+              touchStartX.current = null;
+              if (start === null) return;
+              const dx = (e.changedTouches[0]?.clientX ?? start) - start;
+              if (Math.abs(dx) < 40) return;
+              if (dx < 0) showNextImage();
+              else showPrevImage();
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={galleryImages[lightbox]}
+              alt={`${resource?.name || "Preview"} ${lightbox + 1}`}
+              className="max-h-[85vh] max-w-[92vw] select-none rounded-2xl object-contain"
+              draggable={false}
+            />
+          </div>
+
+          {galleryCount > 1 ? (
+            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
+              {lightbox + 1} / {galleryCount}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
