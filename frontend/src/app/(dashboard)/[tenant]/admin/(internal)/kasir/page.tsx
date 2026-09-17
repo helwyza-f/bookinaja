@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   UtensilsCrossed,
   ShoppingBag,
@@ -18,7 +19,6 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import type { FnBMenuItem } from "@/components/pos/fnb-catalog-dialog";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -29,8 +29,18 @@ type CatalogItem = {
   name: string;
   price: number;
   category?: string;
+  imageUrl?: string;
   resourceId?: string; // hanya untuk produk (grouping order per resource)
 };
+
+// Inisial 1-2 huruf dari nama item — dipakai di placeholder saat tak ada foto,
+// mirror `_placeholderInitials` mobile (kasir.dart).
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "M";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
 
 export default function KasirPage() {
   const { fnbMode } = useAdminSession();
@@ -48,14 +58,20 @@ export default function KasirPage() {
     setLoading(true);
     Promise.allSettled([api.get("/fnb"), api.get("/admin/resources/pos-catalog")])
       .then(([fnbRes, catRes]) => {
-        const fnb: FnBMenuItem[] =
+        const fnb: Record<string, unknown>[] =
           fnbRes.status === "fulfilled" && Array.isArray(fnbRes.value.data)
             ? fnbRes.value.data
             : [];
         setMenuItems(
           fnb
             .filter((m) => m.is_available !== false)
-            .map((m) => ({ id: m.id, name: m.name, price: m.price, category: m.category })),
+            .map((m) => ({
+              id: String(m.id),
+              name: String(m.name || "-"),
+              price: Number(m.price || 0),
+              category: m.category ? String(m.category) : undefined,
+              imageUrl: m.image_url ? String(m.image_url) : undefined,
+            })),
         );
 
         const resources =
@@ -65,12 +81,14 @@ export default function KasirPage() {
           const mode = String(r.operating_mode || "").toLowerCase();
           if (mode !== "direct_sale" && mode !== "hybrid") return;
           const items = (r.available_items as Record<string, unknown>[]) || [];
+          const resourceImage = r.resource_image_url ? String(r.resource_image_url) : undefined;
           items.forEach((it) => {
             prod.push({
               id: String(it.id),
               name: String(it.name || "-"),
               price: Number(it.price || 0),
               category: String(r.resource_name || "Produk"),
+              imageUrl: resourceImage,
               resourceId: String(r.resource_id),
             });
           });
@@ -135,10 +153,12 @@ export default function KasirPage() {
       return next;
     });
   const addKey = (k: string) => setCart((c) => ({ ...c, [k]: (c[k] || 0) + 1 }));
-  const removeKey = (k: string) =>
+  const clearSource = () =>
     setCart((c) => {
       const next = { ...c };
-      delete next[k];
+      Object.keys(next)
+        .filter((k) => k.startsWith(`${source}:`))
+        .forEach((k) => delete next[k]);
       return next;
     });
 
@@ -173,13 +193,7 @@ export default function KasirPage() {
         }
       }
       toast.success(`Lunas — ${formatIDR(total)}`);
-      setCart((c) => {
-        const next = { ...c };
-        Object.keys(next)
-          .filter((k) => k.startsWith(`${source}:`))
-          .forEach((k) => delete next[k]);
-        return next;
-      });
+      clearSource();
       setSheetOpen(false);
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -355,13 +369,14 @@ export default function KasirPage() {
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {filtered.map((m) => {
                 const qty = cart[key(m.id)] || 0;
+                const k = key(m.id);
                 return (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => add(m.id)}
                     className={cn(
-                      "relative flex flex-col items-start gap-1 rounded-2xl border bg-white p-3 text-left transition active:scale-[0.98] dark:bg-white/[0.03]",
+                      "flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition active:scale-[0.98] dark:bg-white/[0.03]",
                       qty > 0
                         ? accent === "amber"
                           ? "border-amber-500 ring-1 ring-amber-500/30"
@@ -369,30 +384,89 @@ export default function KasirPage() {
                         : "border-slate-200 dark:border-white/10",
                     )}
                   >
-                    {qty > 0 ? (
+                    {/* Foto — placeholder gradient + inisial saat tak ada gambar, mirror mobile. */}
+                    <div className="relative aspect-square w-full bg-slate-100 dark:bg-white/5">
+                      {m.imageUrl ? (
+                        <Image
+                          src={m.imageUrl}
+                          alt={m.name}
+                          fill
+                          sizes="200px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <div
+                          className={cn(
+                            "flex h-full w-full items-center justify-center bg-gradient-to-br text-lg font-black tracking-wide",
+                            accent === "amber"
+                              ? "from-amber-50 to-amber-200/60 text-amber-600"
+                              : "from-blue-50 to-blue-200/60 text-blue-700",
+                          )}
+                        >
+                          {initialsOf(m.name)}
+                        </div>
+                      )}
+                      {/* Kontrol qty mengambang di sudut gambar — "+" bulat saat 0, stepper saat dipilih. */}
+                      <div
+                        className="absolute bottom-1.5 right-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {qty === 0 ? (
+                          <span
+                            className={cn(
+                              "flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-md",
+                              accent === "amber" ? "bg-amber-500" : "bg-blue-600",
+                            )}
+                          >
+                            <Plus className="h-5 w-5" />
+                          </span>
+                        ) : (
+                          <div className="flex h-9 items-center gap-0.5 rounded-xl bg-white px-0.5 shadow-md">
+                            <button
+                              type="button"
+                              onClick={() => decKey(k)}
+                              className={cn(
+                                "flex h-8 w-8 items-center justify-center rounded-lg text-white",
+                                accent === "amber" ? "bg-amber-500" : "bg-blue-600",
+                              )}
+                              aria-label="Kurangi"
+                            >
+                              {qty > 1 ? <Minus className="h-4 w-4" /> : <Trash2 className="h-3.5 w-3.5" />}
+                            </button>
+                            <span className="w-6 text-center text-sm font-bold tabular-nums">{qty}</span>
+                            <button
+                              type="button"
+                              onClick={() => addKey(k)}
+                              className={cn(
+                                "flex h-8 w-8 items-center justify-center rounded-lg text-white",
+                                accent === "amber" ? "bg-amber-500" : "bg-blue-600",
+                              )}
+                              aria-label="Tambah"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-0.5 p-2.5">
+                      <span className="line-clamp-1 text-[13px] font-semibold text-slate-900 dark:text-white">
+                        {m.name}
+                      </span>
                       <span
                         className={cn(
-                          "absolute right-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white",
-                          accent === "amber" ? "bg-amber-500" : "bg-blue-600",
+                          "text-[13px] font-bold tabular-nums",
+                          accent === "amber"
+                            ? "text-amber-600 dark:text-amber-300"
+                            : "text-blue-700 dark:text-blue-300",
                         )}
                       >
-                        {qty}
+                        {formatIDR(m.price)}
                       </span>
-                    ) : null}
-                    <span className="line-clamp-2 pr-6 text-[13px] font-semibold text-slate-900 dark:text-white">
-                      {m.name}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-[13px] font-bold tabular-nums",
-                        accent === "amber"
-                          ? "text-amber-600 dark:text-amber-300"
-                          : "text-blue-700 dark:text-blue-300",
-                      )}
-                    >
-                      {formatIDR(m.price)}
-                    </span>
-                    {m.category ? <span className="text-[11px] text-slate-400">{m.category}</span> : null}
+                      {m.category ? (
+                        <span className="truncate text-[11px] text-slate-400">{m.category}</span>
+                      ) : null}
+                    </div>
                   </button>
                 );
               })}
@@ -412,7 +486,7 @@ export default function KasirPage() {
               saving={saving}
               onAdd={addKey}
               onDec={decKey}
-              onRemove={removeKey}
+              onClear={clearSource}
               onPay={pay}
             />
           </div>
@@ -467,7 +541,7 @@ export default function KasirPage() {
               saving={saving}
               onAdd={addKey}
               onDec={decKey}
-              onRemove={removeKey}
+              onClear={clearSource}
               onPay={pay}
               hideHeader
             />
@@ -487,7 +561,7 @@ function CartBody({
   saving,
   onAdd,
   onDec,
-  onRemove,
+  onClear,
   onPay,
   hideHeader,
 }: {
@@ -499,14 +573,15 @@ function CartBody({
   saving: boolean;
   onAdd: (k: string) => void;
   onDec: (k: string) => void;
-  onRemove: (k: string) => void;
+  onClear: () => void;
   onPay: () => void;
   hideHeader?: boolean;
 }) {
+  const empty = cartLines.length === 0;
   return (
     <>
       {!hideHeader ? (
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3.5 dark:border-white/10">
+        <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-3.5 dark:border-white/10">
           <span className="text-sm font-bold">Keranjang{count > 0 ? ` · ${count}` : ""}</span>
           <span
             className={cn(
@@ -518,11 +593,25 @@ function CartBody({
           >
             {bookLabel}
           </span>
+          <span className="flex-1" />
+          {!empty ? (
+            <button
+              type="button"
+              onClick={onClear}
+              className="text-xs font-semibold text-rose-500 hover:text-rose-600"
+            >
+              Kosongkan
+            </button>
+          ) : null}
         </div>
       ) : null}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {cartLines.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-400">Ketuk item untuk mulai transaksi.</div>
+        {empty ? (
+          <div className="flex flex-col items-center gap-2 p-8 text-center">
+            <ShoppingBag className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+            <span className="text-sm font-semibold text-slate-400">Keranjang kosong</span>
+            <span className="text-xs text-slate-400">Ketuk item di katalog untuk mulai.</span>
+          </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-white/5">
             {cartLines.map((l) => (
@@ -532,34 +621,29 @@ function CartBody({
                     {l.item.name}
                   </div>
                   <div className="text-[11px] tabular-nums text-slate-400">
-                    {formatIDR(l.item.price)} × {l.qty} = {formatIDR(l.lineTotal)}
+                    {l.qty} × {formatIDR(l.item.price)}
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <span className="text-[13px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                  {formatIDR(l.lineTotal)}
+                </span>
+                <div className="ml-1 flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => onDec(l.key)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
-                    aria-label="Kurangi"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                    aria-label={l.qty > 1 ? "Kurangi" : "Hapus"}
                   >
-                    <Minus className="h-3.5 w-3.5" />
+                    {l.qty > 1 ? <Minus className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
                   </button>
                   <span className="w-6 text-center text-sm font-bold tabular-nums">{l.qty}</span>
                   <button
                     type="button"
                     onClick={() => onAdd(l.key)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 dark:border-white/10"
                     aria-label="Tambah"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRemove(l.key)}
-                    className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-rose-500"
-                    aria-label="Hapus"
-                  >
-                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -575,7 +659,7 @@ function CartBody({
         <button
           type="button"
           onClick={onPay}
-          disabled={cartLines.length === 0 || saving}
+          disabled={empty || saving}
           className={cn(
             "flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10",
             accent === "amber" ? "bg-amber-500 hover:bg-amber-600" : "bg-blue-600 hover:bg-blue-500",
