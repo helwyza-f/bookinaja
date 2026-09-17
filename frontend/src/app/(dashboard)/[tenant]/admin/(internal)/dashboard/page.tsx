@@ -19,6 +19,7 @@ import {
   PanelsTopLeft,
   RefreshCcw,
   Sparkles,
+  Store,
   Timer,
   TrendingUp,
   Users,
@@ -847,6 +848,7 @@ export default function DashboardPage() {
     if (!ownerOnly || !onboardingSummary?.steps?.length) return [];
 
     const iconByStepId: Record<string, LucideIcon> = {
+      business_info: Store,
       identity: Building2,
       resources: Monitor,
       payments: Wallet,

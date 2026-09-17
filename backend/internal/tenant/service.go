@@ -3000,7 +3000,26 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// booking publik. Mode kasir-saja tak punya halaman publik, jadi langkah ini
 	// tak relevan dan sengaja tidak ditampilkan. Lihat identityRequired().
 	steps := make([]TenantOnboardingStep, 0, 6)
-	// Identitas bisnis wajib SEMUA mode (landing/etalase harus tampil lengkap).
+	// Informasi Usaha wajib SEMUA mode: nama, bidang usaha, wilayah + LOKASI.
+	// Menggabung langkah lama "kategori" & "lokasi peta" jadi satu langkah (layar
+	// Informasi Usaha di app juga sudah memuat editor lokasi). Titik peta hanya
+	// jadi syarat lengkap untuk mode booking (pelanggan datang ke tempat).
+	infoComplete := snapshot.HasCategory
+	infoDesc := "Nama, bidang usaha, wilayah, dan pemilik."
+	if locationRequired(mode) {
+		infoComplete = infoComplete && snapshot.HasLocation
+		infoDesc = "Nama, bidang usaha, wilayah, dan titik lokasi di peta."
+	}
+	steps = append(steps, TenantOnboardingStep{
+		ID:          "business_info",
+		Label:       "Informasi Usaha",
+		Description: infoDesc,
+		Href:        "/admin/settings/bisnis",
+		Complete:    infoComplete,
+		Required:    true,
+	})
+	// Identitas dasar (tagline/slogan/tentang + kontak) wajib SEMUA mode
+	// (landing/etalase harus tampil lengkap) — langkah terpisah dari Info Usaha.
 	if identityRequired(mode) {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "identity",
@@ -3008,29 +3027,6 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Description: "Isi tagline, slogan, tentang, dan WhatsApp bisnis.",
 			Href:        "/admin/settings/bisnis",
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
-			Required:    true,
-		})
-	}
-	// Lokasi peta hanya wajib mode booking (pelanggan perlu datang ke tempat).
-	if locationRequired(mode) {
-		steps = append(steps, TenantOnboardingStep{
-			ID:          "location",
-			Label:       "Tandai lokasi di peta",
-			Description: "Isi alamat dan pilih titik lokasi di peta agar pelanggan tahu & bisa menuju tempatmu.",
-			Href:        "/admin/settings/bisnis",
-			Complete:    snapshot.HasLocation,
-			Required:    true,
-		})
-	}
-	// Kategori dipilih saat Create Workspace → normalnya SELALU terisi. Step ini
-	// jaring pengaman semua mode bila entah bagaimana kosong (mis. tenant lama).
-	if !snapshot.HasCategory {
-		steps = append(steps, TenantOnboardingStep{
-			ID:          "category",
-			Label:       "Pilih kategori bisnis",
-			Description: "Tentukan kategori supaya bisnis muncul di tempat yang tepat di pencarian pelanggan.",
-			Href:        "/admin/settings/bisnis",
-			Complete:    false,
 			Required:    true,
 		})
 	}
