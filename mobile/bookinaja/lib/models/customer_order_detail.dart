@@ -101,7 +101,7 @@ class CustomerOrderDetail {
   }
 
   String get kindLabel => switch (orderKind) {
-        'menu' => 'Order F&B',
+        'menu' => 'Order Menu',
         'direct_sale' => 'Penjualan langsung',
         'booking' => 'Booking',
         'public' => 'Order',

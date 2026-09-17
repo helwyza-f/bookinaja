@@ -32,7 +32,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     (
       value: 'booking_only',
       label: 'Reservasi saja',
-      desc: 'Booking murni — tanpa kasir atau F&B.',
+      desc: 'Booking murni — tanpa kasir atau menu.',
       icon: Icons.event_available_rounded,
     ),
     (

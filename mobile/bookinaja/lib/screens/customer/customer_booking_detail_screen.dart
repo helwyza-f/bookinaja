@@ -300,7 +300,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 ),
                 onPressed: _busy ? null : () => _addFnb(),
                 icon: const Icon(Icons.ramen_dining, size: 18, color: BK.accent),
-                label: const Text('Tambah F&B', style: BKText.bodyMd),
+                label: const Text('Tambah Menu', style: BKText.bodyMd),
               ),
             ),
           if (d.enableFnb && d.enableAddons) const SizedBox(width: 10),
@@ -329,7 +329,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<({String id, String name, int price, String category})>(
-        title: 'Tambah F&B',
+        title: 'Tambah Menu',
         load: () => repo.fnbMenu(widget.bookingId),
         idOf: (m) => m.id,
         labelOf: (m) => m.name,
@@ -343,7 +343,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       for (final e in picked) {
         await repo.addFnb(widget.bookingId, fnbItemId: e.id, quantity: e.qty);
       }
-    }, success: '$n item F&B ditambahkan');
+    }, success: '$n item menu ditambahkan');
   }
 
   Future<void> _addAddon(BookingDetail d) async {

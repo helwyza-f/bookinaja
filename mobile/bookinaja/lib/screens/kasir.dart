@@ -162,7 +162,7 @@ class _KasirScreenState extends State<KasirScreen> {
                       mascot: ctrl.query.isEmpty ? MascotPose.working : MascotPose.noResult,
                       color: BK.ink3,
                       title: ctrl.query.isEmpty ? 'Menu kosong' : 'Tidak ada hasil',
-                      hint: ctrl.query.isEmpty ? 'Tambahkan item F&B lewat pengaturan.' : 'Coba kata kunci lain.',
+                      hint: ctrl.query.isEmpty ? 'Tambahkan item menu lewat pengaturan.' : 'Coba kata kunci lain.',
                     )
                   : GridView.builder(
                       padding: EdgeInsets.fromLTRB(16, _kGridTop(context), 16, 16),

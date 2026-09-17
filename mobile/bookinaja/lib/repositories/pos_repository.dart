@@ -85,7 +85,7 @@ class PosRepository {
   /// Riwayat transaksi kasir terbaru — hanya order walk-in (menu & direct-sale),
   /// dan sembunyikan order 'open' yang belum jadi transaksi.
   Future<List<PosOrder>> listRecentOrders({int limit = 40}) async {
-    final res = await _api.get('/sales-orders?limit=$limit&kind=menu,direct_sale');
+    final res = await _api.get('/sales-orders?limit=$limit&kind=menu');
     final items = (res is Map && res['items'] is List)
         ? res['items'] as List
         : (res is List ? res : const []);

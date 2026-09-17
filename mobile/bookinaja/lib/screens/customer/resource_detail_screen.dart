@@ -99,7 +99,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
 
   void _openBooking(_ResourceDetailData detail) {
     final bookable = detail.bestBookablePackage;
-    if (detail.isDirectSale || bookable == null) {
+    if (bookable == null) {
       _showUnsupportedBookingInfo(detail);
       return;
     }
@@ -337,11 +337,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       ],
                       if (detail.mainItems.isNotEmpty) ...[
                         const SizedBox(height: 6),
-                        _sectionTitle(
-                          detail.isDirectSale
-                              ? 'Produk'
-                              : 'Paket',
-                        ),
+                        _sectionTitle('Paket'),
                         const SizedBox(height: 10),
                         ...detail.mainItems.map(_priceCard),
                       ],
@@ -373,18 +369,16 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                               .toList(),
                         ),
                       ],
-                      if (!detail.isDirectSale) ...[
-                        const SizedBox(height: 6),
-                        _sectionTitle(
-                          detail.bestBookablePackage == null
-                              ? 'Cek slot'
-                              : 'Cek slot & booking',
-                        ),
-                        const SizedBox(height: 10),
+                      const SizedBox(height: 6),
+                      _sectionTitle(
                         detail.bestBookablePackage == null
+                            ? 'Cek slot'
+                            : 'Cek slot & booking',
+                      ),
+                      const SizedBox(height: 10),
+                      detail.bestBookablePackage == null
                             ? _unsupportedBookingCard(detail)
                             : _availabilityPanel(detail),
-                      ],
                       // Alamat & peta sengaja tak ditampilkan di detail unit —
                       // lokasi cukup satu kali di profil tenant (hindari duplikasi).
                       const SizedBox(height: 120),
@@ -632,7 +626,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   }
 
   Widget _bottomBar(_ResourceDetailData detail) {
-    final bookable = !detail.isDirectSale && detail.bestBookablePackage != null;
+    final bookable = detail.bestBookablePackage != null;
     final best = detail.bestPriceLabel;
     return Container(
       decoration: BoxDecoration(
@@ -711,7 +705,6 @@ class _ResourceDetailData {
   final String about;
   final String imageUrl;
   final List<String> gallery;
-  final String operatingMode;
   final List<_ResourceItemData> items;
 
   const _ResourceDetailData({
@@ -722,7 +715,6 @@ class _ResourceDetailData {
     this.about = '',
     this.imageUrl = '',
     this.gallery = const [],
-    this.operatingMode = '',
     this.items = const [],
   });
 
@@ -746,7 +738,6 @@ class _ResourceDetailData {
       about: '${j['about'] ?? ''}',
       imageUrl: '${j['image_url'] ?? ''}',
       gallery: gallery,
-      operatingMode: '${j['operating_mode'] ?? ''}',
       items: items,
     );
   }
@@ -771,8 +762,6 @@ class _ResourceDetailData {
             )
             .toList(growable: false),
       );
-
-  bool get isDirectSale => operatingMode.trim().toLowerCase() == 'direct_sale';
 
   List<String> get features => _parseFeatureList(description);
 

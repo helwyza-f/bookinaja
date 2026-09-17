@@ -70,7 +70,6 @@ class ResourcesController extends ChangeNotifier {
         name: item.name,
         category: item.category,
         status: next,
-        operatingMode: item.operatingMode,
         imageUrl: item.imageUrl,
         description: item.description,
         mainOptionCount: item.mainOptionCount,

@@ -57,7 +57,6 @@ class ResourceListItem {
   final String name;
   final String category;
   final String status;
-  final String operatingMode;
   final String imageUrl;
   final String description;
   final int mainOptionCount;
@@ -68,7 +67,6 @@ class ResourceListItem {
     this.name = '',
     this.category = '',
     this.status = kStatusActive,
-    this.operatingMode = '',
     this.imageUrl = '',
     this.description = '',
     this.mainOptionCount = 0,
@@ -83,7 +81,6 @@ class ResourceListItem {
         name: '${j['name'] ?? ''}',
         category: '${j['category'] ?? ''}',
         status: '${j['status'] ?? kStatusActive}',
-        operatingMode: '${j['operating_mode'] ?? ''}',
         imageUrl: '${j['image_url'] ?? ''}',
         description: '${j['description'] ?? ''}',
         mainOptionCount: _int(j['main_option_count']),
@@ -259,7 +256,6 @@ class AdminResource {
   final String id;
   final String name;
   final String category;
-  final String operatingMode;
   final String description;
   final String about;
   final String imageUrl;
@@ -277,7 +273,6 @@ class AdminResource {
     required this.id,
     this.name = '',
     this.category = '',
-    this.operatingMode = '',
     this.description = '',
     this.about = '',
     this.imageUrl = '',
@@ -311,7 +306,6 @@ class AdminResource {
       id: '${j['id'] ?? ''}',
       name: '${j['name'] ?? ''}',
       category: '${j['category'] ?? ''}',
-      operatingMode: '${j['operating_mode'] ?? ''}',
       description: '${j['description'] ?? ''}',
       about: '${j['about'] ?? ''}',
       imageUrl: '${j['image_url'] ?? ''}',
@@ -331,7 +325,6 @@ class AdminResource {
   Map<String, dynamic> toUpdateJson() => {
         'name': name,
         'category': category,
-        'operating_mode': operatingMode,
         'description': description,
         'about': about,
         'image_url': imageUrl,
@@ -346,7 +339,6 @@ class AdminResource {
   AdminResource copyWith({
     String? name,
     String? category,
-    String? operatingMode,
     String? description,
     String? about,
     String? imageUrl,
@@ -362,7 +354,6 @@ class AdminResource {
         id: id,
         name: name ?? this.name,
         category: category ?? this.category,
-        operatingMode: operatingMode ?? this.operatingMode,
         description: description ?? this.description,
         about: about ?? this.about,
         imageUrl: imageUrl ?? this.imageUrl,

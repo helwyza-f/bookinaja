@@ -656,7 +656,7 @@ class _DetailView extends StatelessWidget {
     // → "hidden state" yang bisa menyembunyikan tombol tanpa penjelasan. Dibuang.
     final auth = context.read<AuthController>();
     final btns = <Widget>[
-      if (auth.sessionFnbEnabled) catalogBtn(Icons.ramen_dining, 'Tambah F&B', () => _fnbSheet(context, d)),
+      if (auth.sessionFnbEnabled) catalogBtn(Icons.ramen_dining, 'Tambah Menu', () => _fnbSheet(context, d)),
       if (auth.sessionAddonEnabled) catalogBtn(Icons.add_circle_outline, 'Add-on', () => _addonSheet(context, d)),
     ];
     if (btns.isEmpty) return const SizedBox.shrink();
@@ -801,7 +801,7 @@ class _DetailView extends StatelessWidget {
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<MenuItem>(
-        title: 'Tambah F&B',
+        title: 'Tambah Menu',
         load: repo.listMenu,
         idOf: (m) => m.id, labelOf: (m) => m.name, priceOf: (m) => m.price,
         categoryOf: (m) => m.category,
@@ -809,7 +809,7 @@ class _DetailView extends StatelessWidget {
     );
     if (picked != null && picked.isNotEmpty && context.mounted) {
       final n = picked.fold(0, (s, e) => s + e.qty);
-      await _run(context, () => c.addFnbItems(picked), '$n item F&B ditambahkan');
+      await _run(context, () => c.addFnbItems(picked), '$n item menu ditambahkan');
     }
   }
 

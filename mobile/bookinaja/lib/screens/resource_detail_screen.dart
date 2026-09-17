@@ -379,12 +379,11 @@ class _ViewState extends State<_View> {
           leading: const Icon(Icons.tune_rounded, color: BK.ink2, size: 20),
           title: Text('Pengaturan lanjutan',
               style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
-          subtitle: const Text('Deskripsi, mode operasi, hapus',
+          subtitle: const Text('Deskripsi, hapus',
               style: BKText.hintN),
           children: [
             _advancedRow('Fasilitas', r.description.isEmpty ? '—' : r.description),
             if (r.about.isNotEmpty) _advancedRow('Tentang', r.about),
-            _advancedRow('Mode operasi', r.operatingMode.isEmpty ? 'Default' : r.operatingMode),
             const SizedBox(height: 14),
             _slotIntervalSection(context, c, r),
             const SizedBox(height: 14),

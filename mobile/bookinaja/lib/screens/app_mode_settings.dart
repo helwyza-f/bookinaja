@@ -37,7 +37,7 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
     (
       value: 'booking_only',
       label: 'Reservasi saja',
-      desc: 'Booking murni — tanpa kasir, F&B, atau add-on.',
+      desc: 'Booking murni — tanpa kasir, menu, atau add-on.',
       icon: Icons.event_available_rounded,
     ),
     (
@@ -274,8 +274,8 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
             const SizedBox(height: 6),
             _groupLabel('SAAT SESI BERJALAN'),
             _toggleRow(
-              title: 'Jual F&B',
-              subtitle: 'Tombol “Tambah F&B” di detail booking',
+              title: 'Jual Menu',
+              subtitle: 'Tombol “Tambah Menu” di detail booking',
               value: _posOnSession,
               onChanged: (v) => setState(() => _posOnSession = v),
             ),

@@ -50,7 +50,7 @@ class MoreHubScreen extends StatelessWidget {
       // (booking_pos + posOnSession) — kalau tidak, owner tak bisa mengelola item
       // yang justru boleh ditambahkan ke sesi lewat tombol "Tambah F&B".
       if ((auth.kasirEnabled || auth.sessionFnbEnabled) && auth.can(Perm.fnbRead))
-        _tile(context, Icons.ramen_dining_outlined, 'Menu F&B', 'Kelola item & stok',
+        _tile(context, Icons.ramen_dining_outlined, 'Menu', 'Kelola item & stok',
             () => go(const FnbMenuScreen())),
     ];
 

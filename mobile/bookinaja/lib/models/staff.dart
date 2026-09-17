@@ -118,7 +118,7 @@ const List<PermissionGroup> kPermissionCatalog = [
     PermissionDef('resources.update', 'Ubah resource'),
     PermissionDef('resources.delete', 'Hapus resource'),
   ], scope: PermScope.booking),
-  PermissionGroup('Menu F&B', Icons.ramen_dining_outlined, [
+  PermissionGroup('Menu', Icons.ramen_dining_outlined, [
     PermissionDef('fnb.read', 'Lihat menu'),
     PermissionDef('fnb.create', 'Tambah menu'),
     PermissionDef('fnb.update', 'Ubah menu'),

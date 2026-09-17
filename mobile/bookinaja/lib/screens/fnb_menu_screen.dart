@@ -42,7 +42,7 @@ class _View extends StatelessWidget {
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Menu F&B',
+        title: const Text('Menu',
             style: BKText.title),
       ),
       floatingActionButton: (c.state.hasData && canCreate)
@@ -450,7 +450,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                       Text(_isEdit ? 'Edit item' : 'Tambah item',
                           style: BKText.t17),
                       const SizedBox(height: 1),
-                      const Text('Menu F&B', style: BKText.hintN),
+                      const Text('Menu', style: BKText.hintN),
                     ]),
                   ),
                   IconButton(

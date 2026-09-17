@@ -1200,7 +1200,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     // F&B (sering diubah kasir) & Biaya.
     final quick = <Widget>[
       if (auth.can(Perm.fnbRead))
-        _QuickAction(Icons.ramen_dining_outlined, 'Menu F&B', BK.accent,
+        _QuickAction(Icons.ramen_dining_outlined, 'Menu', BK.accent,
             onTap: () => _go(context, const FnbMenuScreen())),
       if (cash.sessionEnabled)
         _QuickAction(Icons.account_balance_wallet_outlined, 'Kas', BK.pend,
