@@ -35,6 +35,11 @@ const reportMenus = [
     description: "Riwayat pembayaran digital dari Midtrans untuk memastikan transaksi sudah diterima dan diproses.",
     href: "/admin/reports/midtrans",
   },
+  {
+    title: "Rekap Kas & Shift",
+    description: "Riwayat sesi kas (shift) per hari — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
+    href: "/admin/reports/cash-sessions",
+  },
 ];
 
 export default function ReportsIndexPage() {

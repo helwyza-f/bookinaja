@@ -7,7 +7,8 @@
 // printer/laci fisik → tombol "buka laci" & auto-print Z-report sengaja
 // dilewati, cukup operasi kas (buka/tutup shift, kas masuk/keluar) + ringkasan.
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Loader2, Wallet } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, History, Loader2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -293,6 +294,13 @@ function CashSessionDialog({
                 )}
               </div>
             )}
+            <Link
+              href="/admin/reports/cash-sessions"
+              onClick={() => onOpenChange(false)}
+              className="mt-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+            >
+              <History className="h-3.5 w-3.5" /> Riwayat sesi kas
+            </Link>
           </>
         ) : null}
 
@@ -440,10 +448,17 @@ function CashSessionDialog({
                 </div>
               ) : null}
             </div>
-            <DialogFooter>
+            <DialogFooter className="flex-col gap-2 sm:flex-col">
               <Button className="w-full" onClick={() => onOpenChange(false)}>
                 Selesai
               </Button>
+              <Link
+                href={`/admin/reports/cash-sessions/${closedResult.id}`}
+                onClick={() => onOpenChange(false)}
+                className="flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+              >
+                Lihat Z-Report lengkap
+              </Link>
             </DialogFooter>
           </>
         ) : null}
