@@ -10,7 +10,9 @@ type MenuSectionBodyProps = {
   variant: string; // grouped | list | grid
   showUnavailable: boolean;
   showPrices: boolean;
-  orderHint: string; // "app" | "none"
+  orderHint: string; // "none" | "app" | "catalog" | "table_off"
+  /** Label meja bila datang dari scan QR (untuk banner "table_off"). */
+  tableLabel?: string | null;
   primaryColor: string;
   preset: string;
   radiusStyle: string;
@@ -34,6 +36,7 @@ export function MenuSectionBody({
   showUnavailable,
   showPrices,
   orderHint,
+  tableLabel,
   primaryColor,
   preset,
   radiusStyle,
@@ -78,12 +81,16 @@ export function MenuSectionBody({
   //  • "catalog" → mode katalog-saja (etalase): banner NETRAL, tanpa ajakan
   //                pesan online yang menyesatkan (order online belum aktif).
   //  • "none"    → ordering web aktif, keranjang menggantikan banner.
+  // Datang dari scan QR meja tapi order online sedang nonaktif → sadar-meja.
+  const tableName = tableLabel?.trim() || "";
   const bannerCopy =
     orderHint === "app"
-      ? "Pesan langsung dari meja lewat app Bookinaja atau scan QR di tempat."
-      : orderHint === "catalog"
-        ? "Katalog menu kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat."
-        : null;
+      ? "Pratinjau — di halaman asli customer bisa pesan langsung dari sini, lewat app Bookinaja, atau scan QR di meja."
+      : orderHint === "table_off"
+        ? `${tableName ? `${tableName} — ` : ""}pemesanan online dari HP sedang nonaktif. Silakan pesan langsung ke pelayan atau kasir.`
+        : orderHint === "catalog"
+          ? "Katalog menu kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat."
+          : null;
   const orderBanner = bannerCopy ? (
     <div
       className={cn(

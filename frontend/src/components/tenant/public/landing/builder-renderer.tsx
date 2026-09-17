@@ -44,6 +44,12 @@ type BuilderRendererProps = {
    *  KATALOG-SAJA (etalase, is_published) dari mode BISA-ORDER: banner ajakan
    *  "pesan/scan QR" hanya relevan bila menerima order. */
   acceptsOrders?: boolean;
+  /** Customer datang lewat scan QR meja (?table=). Dipakai agar, saat tenant
+   *  TIDAK menerima order online (fnb OFF), banner menu bisa sadar-meja
+   *  ("Meja X — pemesanan online nonaktif") alih-alih katalog generik. */
+  scannedFromTable?: boolean;
+  /** Label meja hasil resolve token (mis. "Meja 3"); kosong = tak diketahui. */
+  tableLabel?: string | null;
   pageConfig?: LandingPageConfig | null;
   themeConfig?: LandingThemeConfig | null;
   bookingFormConfig?: BookingFormConfig | null;
@@ -62,6 +68,8 @@ export function LandingBuilderRenderer({
   menuItems = [],
   menuOrdering = null,
   acceptsOrders = false,
+  scannedFromTable = false,
+  tableLabel = null,
   pageConfig,
   themeConfig,
   bookingFormConfig,
@@ -201,6 +209,8 @@ export function LandingBuilderRenderer({
               menuItems,
               menuOrdering,
               acceptsOrders,
+              scannedFromTable,
+              tableLabel,
               theme,
               themeVisuals,
               content,
@@ -238,6 +248,8 @@ function renderSection({
   menuItems,
   menuOrdering,
   acceptsOrders,
+  scannedFromTable,
+  tableLabel,
   theme,
   themeVisuals,
   content,
@@ -252,6 +264,8 @@ function renderSection({
   menuItems: BuilderMenuItem[];
   menuOrdering: MenuOrderingConfig | null;
   acceptsOrders: boolean;
+  scannedFromTable: boolean;
+  tableLabel: string | null;
   theme: LandingThemeConfig;
   themeVisuals: ReturnType<typeof getThemeVisuals>;
   content: { banner: string; tagline: string; description: string; features: string[] };
@@ -513,16 +527,21 @@ function renderSection({
                     showPrices={section.props?.show_prices !== false}
                     // Banner ajakan mode-aware:
                     //  • ordering aktif → "none" (keranjang menggantikan banner)
+                    //  • datang dari scan QR meja tapi ordering OFF → "table_off"
+                    //    (sadar-meja: customer di meja tahu order online nonaktif)
                     //  • tenant TIDAK menerima order (katalog-saja) → "catalog"
                     //    (banner netral, tanpa ajakan pesan/scan QR yang menyesatkan)
                     //  • selainnya (pratinjau tenant bisa-order) → order_hint tenant / "app"
                     orderHint={
                       menuOrdering?.enabled
                         ? "none"
-                        : acceptsOrders
-                          ? String(section.props?.order_hint || "app")
-                          : "catalog"
+                        : scannedFromTable
+                          ? "table_off"
+                          : acceptsOrders
+                            ? String(section.props?.order_hint || "app")
+                            : "catalog"
                     }
+                    tableLabel={tableLabel}
                     primaryColor={theme.primary_color}
                     preset={theme.preset}
                     radiusStyle={theme.radius_style}

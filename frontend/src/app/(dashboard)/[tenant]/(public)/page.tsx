@@ -199,6 +199,10 @@ export default function TenantPublicLanding() {
         // Tenant menerima order online? Bedakan landing pos mode katalog-saja
         // (etalase) dari mode bisa-order untuk banner ajakan yang tepat.
         acceptsOrders={fnbPublished}
+        // Datang dari scan QR meja (?table=) → biar banner menu sadar-meja saat
+        // order online OFF (bukan katalog generik). Label meja untuk teks banner.
+        scannedFromTable={tableToken.trim().length > 0}
+        tableLabel={tableLabel}
         pageConfig={resolvedProfile?.landing_page_config}
         themeConfig={resolvedProfile?.landing_theme_config}
         bookingFormConfig={resolvedProfile?.booking_form_config}
