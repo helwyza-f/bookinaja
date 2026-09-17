@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Camera } from "lucide-react";
 import { getLandingPresetTone } from "./theme-preset";
+import { GalleryLightbox } from "./gallery-lightbox";
 
 interface GallerySectionProps {
   images: string[];
@@ -26,6 +28,7 @@ export function GallerySection({
   title,
   description,
 }: GallerySectionProps) {
+  const [lightbox, setLightbox] = useState<number | null>(null);
   const safeImages = (images || []).filter((url) => Boolean(url?.trim()));
   if (!safeImages.length) return null;
   const railImages = safeImages.length > 1 ? [...safeImages, ...safeImages] : safeImages;
@@ -63,6 +66,7 @@ export function GallerySection({
   const bodyTextClass = tone.body;
 
   return (
+    <>
     <section className={cn("relative overflow-hidden border-t px-0 py-20 md:py-32", sectionBackgroundClass)}>
       {/* Glow Effect Background */}
       <div
@@ -133,10 +137,13 @@ export function GallerySection({
               {railImages.map((url, i) => {
                 const sourceIndex = i % safeImages.length;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={`${url}-${i}`}
+                    onClick={() => setLightbox(sourceIndex)}
+                    aria-label={`Lihat foto ${sourceIndex + 1}`}
                     className={cn(
-                      "group relative h-[300px] w-[78vw] shrink-0 overflow-hidden border sm:h-[360px] sm:w-[460px] lg:h-[420px] lg:w-[620px]",
+                      "group relative h-[300px] w-[78vw] shrink-0 cursor-pointer overflow-hidden border sm:h-[360px] sm:w-[460px] lg:h-[420px] lg:w-[620px]",
                       frameRadiusClass,
                       frameClass,
                     )}
@@ -154,7 +161,7 @@ export function GallerySection({
                         Shot {String(sourceIndex + 1).padStart(2, "0")}
                       </p>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -179,5 +186,13 @@ export function GallerySection({
         }
       `}</style>
     </section>
+    <GalleryLightbox
+      images={safeImages}
+      index={lightbox}
+      onClose={() => setLightbox(null)}
+      onNavigate={setLightbox}
+      altPrefix={title || "Foto"}
+    />
+    </>
   );
 }

@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { TenantNavbar } from "./navbar";
 import { TenantHero } from "./hero";
 import { GallerySection } from "./gallery-section";
+import { GalleryStaticImages } from "./gallery-static";
 import { TenantFooter } from "./footer";
 import { ResourceCard } from "./resource-card";
 import { MenuSectionBody } from "./menu-section";
@@ -614,21 +615,11 @@ function renderSection({
                 </p>
               ) : null}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {galleryImages.map((image, index) => (
-                <div key={`${image}-${index}`} className={cn(themeVisuals.cardClass, "overflow-hidden p-0")}>
-                  <div className="relative aspect-[4/3] w-full">
-                    <Image
-                      src={image}
-                      alt={`Galeri ${index + 1}`}
-                      fill
-                      sizes="(min-width: 1024px) 30vw, 50vw"
-                      className="object-cover object-center"
-                    />
-                  </div>
-                </div>
-                ))}
-            </div>
+            <GalleryStaticImages
+              images={galleryImages}
+              cardClass={themeVisuals.cardClass}
+              variant="grid"
+            />
           </div>
         </section>
       ) : sectionVariant === "showcase" && galleryImages.length ? (
@@ -647,34 +638,11 @@ function renderSection({
                 </p>
               ) : null}
             </div>
-            <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-              <div className={cn(themeVisuals.cardClass, "overflow-hidden p-0")}>
-                <div className="relative aspect-[16/10] w-full">
-                  <Image
-                    src={galleryImages[0]}
-                    alt="Galeri utama"
-                    fill
-                    sizes="(min-width: 1024px) 55vw, 100vw"
-                    className="object-cover object-center"
-                  />
-                </div>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-                {galleryImages.slice(1, 4).map((image, index) => (
-                  <div key={`${image}-${index}`} className={cn(themeVisuals.cardClass, "overflow-hidden p-0")}>
-                    <div className="relative aspect-[4/3] w-full">
-                      <Image
-                        src={image}
-                        alt={`Galeri ${index + 2}`}
-                        fill
-                        sizes="(min-width: 1024px) 22vw, 33vw"
-                        className="object-cover object-center"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <GalleryStaticImages
+              images={galleryImages}
+              cardClass={themeVisuals.cardClass}
+              variant="showcase"
+            />
           </div>
         </section>
       ) : (
