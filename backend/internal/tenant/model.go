@@ -756,8 +756,12 @@ type PublicTenantProfile struct {
 	Latitude           *float64       `db:"latitude" json:"latitude"`
 	Longitude          *float64       `db:"longitude" json:"longitude"`
 	WhatsappNumber     string         `db:"whatsapp_number" json:"whatsapp_number"`
+	Phone              string         `db:"phone" json:"phone"`
+	BusinessEmail      string         `db:"business_email" json:"business_email"`
 	InstagramURL       string         `db:"instagram_url" json:"instagram_url"`
 	TiktokURL          string         `db:"tiktok_url" json:"tiktok_url"`
+	// Sosial lain [{platform,handle}] (migration 000096) — ditampilkan di footer.
+	Socials            JSONB          `db:"socials" json:"socials"`
 	MapIframeURL       string         `db:"map_iframe_url" json:"map_iframe_url"`
 	MetaTitle          string         `db:"meta_title" json:"meta_title"`
 	MetaDescription    string         `db:"meta_description" json:"meta_description"`

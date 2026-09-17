@@ -67,6 +67,10 @@ export type BuilderProfile = {
   instagram_url?: string;
   tiktok_url?: string;
   whatsapp_number?: string;
+  phone?: string;
+  business_email?: string;
+  /** Sosial lain [{platform,handle}] — ditampilkan di footer landing. */
+  socials?: { platform?: string; handle?: string }[];
   map_iframe_url?: string;
   latitude?: number | null;
   longitude?: number | null;

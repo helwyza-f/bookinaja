@@ -5,6 +5,8 @@ import {
   MapPin,
   Clock,
   Smartphone,
+  Phone,
+  Globe,
   ArrowUpRight,
 } from "lucide-react";
 import { cn, resolveMapEmbedSrc, mapEmbedFromCoords } from "@/lib/utils";
@@ -49,6 +51,83 @@ const TikTokIcon = ({ className }: { className?: string }) => (
     <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
   </svg>
 );
+
+// lucide-react versi ini membuang ikon brand → pakai SVG filled kustom.
+const brandIcon = (path: string) =>
+  function BrandIcon({ className }: { className?: string }) {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+        <path d={path} />
+      </svg>
+    );
+  };
+
+const FacebookIcon = brandIcon(
+  "M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z",
+);
+const YoutubeIcon = brandIcon(
+  "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z",
+);
+const XIcon = brandIcon(
+  "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z",
+);
+const LinkedinIcon = brandIcon(
+  "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z",
+);
+
+type SocialIcon = React.ComponentType<{ className?: string }>;
+
+// Registry platform "MEDIA SOSIAL LAIN" → ikon + pembentuk URL dari handle.
+const SOCIAL_META: Record<
+  string,
+  { label: string; Icon: SocialIcon; base: (h: string) => string }
+> = {
+  instagram: { label: "Instagram", Icon: InstagramIcon, base: (h) => `https://instagram.com/${h}` },
+  tiktok: { label: "TikTok", Icon: TikTokIcon, base: (h) => `https://tiktok.com/@${h}` },
+  facebook: { label: "Facebook", Icon: FacebookIcon, base: (h) => `https://facebook.com/${h}` },
+  x: { label: "X", Icon: XIcon, base: (h) => `https://x.com/${h}` },
+  twitter: { label: "Twitter", Icon: XIcon, base: (h) => `https://x.com/${h}` },
+  youtube: { label: "YouTube", Icon: YoutubeIcon, base: (h) => `https://youtube.com/@${h}` },
+  linkedin: { label: "LinkedIn", Icon: LinkedinIcon, base: (h) => `https://linkedin.com/in/${h}` },
+  website: { label: "Website", Icon: Globe as SocialIcon, base: (h) => `https://${h}` },
+};
+
+function socialMetaFor(platform: string) {
+  return (
+    SOCIAL_META[(platform || "").trim().toLowerCase()] || {
+      label: platform || "Tautan",
+      Icon: Globe as SocialIcon,
+      base: (h: string) => `https://${h}`,
+    }
+  );
+}
+
+/** Buang protokol & trailing slash agar teks handle rapi. */
+function readableHandle(raw: string) {
+  return raw.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+}
+
+function looksLikeUrl(raw: string) {
+  const t = raw.trim();
+  return /^https?:\/\//i.test(t) || /\.[a-z]{2,}(\/|$)/i.test(t);
+}
+
+/** Href final: URL apa adanya, atau bangun dari handle per platform. */
+function socialHref(platform: string, raw: string) {
+  const t = raw.trim();
+  if (/^https?:\/\//i.test(t)) return t;
+  if (looksLikeUrl(t)) return `https://${t}`;
+  return socialMetaFor(platform).base(t.replace(/^@/, ""));
+}
+
+/** Teks tampilan: handle @username utk IG/TikTok, apa adanya (rapi) utk lain. */
+function socialDisplay(platform: string, raw: string) {
+  const t = raw.trim();
+  if (looksLikeUrl(t)) return readableHandle(t);
+  const p = (platform || "").toLowerCase();
+  const bare = t.replace(/^@/, "");
+  return p === "instagram" || p === "tiktok" ? `@${bare}` : (t.startsWith("@") ? t : bare);
+}
 
 /** Slot kosong bertanda data-field untuk pratinjau owner — dashed, redup,
  *  jadi "Lihat di halaman" tetap punya target walau field belum diisi. */
@@ -101,21 +180,65 @@ export function TenantFooter({
   const mapSrc =
     mapEmbedFromCoords(profile.latitude, profile.longitude) ||
     resolveMapEmbedSrc(profile.map_iframe_url);
-  // Mapping socials dari data profil asli
-  const socialLinks = [
-    {
-      id: "ig",
-      icon: InstagramIcon,
-      href: profile.instagram_url,
+  // Daftar kontak terpadu (ikon + info): nomor & handle akun, bukan ikon telanjang.
+  // Urut: WhatsApp, Telepon, Instagram, TikTok, lalu MEDIA SOSIAL LAIN (profile.socials).
+  const digits = (v: string) => v.replace(/[^\d+]/g, "");
+  const contactItems: {
+    key: string;
+    label: string;
+    Icon: SocialIcon;
+    display: string;
+    href: string;
+  }[] = [];
+  if (profile.whatsapp_number?.trim()) {
+    contactItems.push({
+      key: "whatsapp",
+      label: "WhatsApp",
+      Icon: Smartphone,
+      display: profile.whatsapp_number.trim(),
+      href: `https://wa.me/${digits(profile.whatsapp_number)}`,
+    });
+  }
+  if (profile.phone?.trim() && profile.phone.trim() !== profile.whatsapp_number?.trim()) {
+    contactItems.push({
+      key: "phone",
+      label: "Telepon",
+      Icon: Phone,
+      display: profile.phone.trim(),
+      href: `tel:${digits(profile.phone)}`,
+    });
+  }
+  if (profile.instagram_url?.trim()) {
+    contactItems.push({
+      key: "instagram",
       label: "Instagram",
-    },
-    {
-      id: "tiktok",
-      icon: TikTokIcon,
-      href: profile.tiktok_url,
+      Icon: InstagramIcon,
+      display: socialDisplay("instagram", profile.instagram_url),
+      href: socialHref("instagram", profile.instagram_url),
+    });
+  }
+  if (profile.tiktok_url?.trim()) {
+    contactItems.push({
+      key: "tiktok",
       label: "TikTok",
-    },
-  ].filter((link) => link.href); // Hanya tampilkan yang ada linknya
+      Icon: TikTokIcon,
+      display: socialDisplay("tiktok", profile.tiktok_url),
+      href: socialHref("tiktok", profile.tiktok_url),
+    });
+  }
+  (profile.socials || []).forEach((s, i) => {
+    const handle = (s?.handle || "").trim();
+    const platform = (s?.platform || "").trim();
+    if (!handle) return;
+    const meta = socialMetaFor(platform);
+    contactItems.push({
+      key: `social-${i}`,
+      label: meta.label,
+      Icon: meta.Icon,
+      display: socialDisplay(platform, handle),
+      href: socialHref(platform, handle),
+    });
+  });
 
   const panelRadiusClass =
     radiusStyle === "square" ? "rounded-[1rem]" : radiusStyle === "soft" ? "rounded-[1.4rem]" : "rounded-2xl";
@@ -175,43 +298,32 @@ export function TenantFooter({
               &quot;
             </p>
 
-            <div className="flex flex-wrap gap-4">
-              {socialLinks.map((social) => (
+            <div className="flex flex-wrap gap-3">
+              {/* Chip kontak: ikon + info (nomor / handle akun), bukan ikon telanjang.
+                  Termasuk MEDIA SOSIAL LAIN (profile.socials). */}
+              {contactItems.map((c) => (
                 <a
-                  key={social.id}
-                  data-field={social.id === "ig" ? "instagram" : social.id}
-                  href={social.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  key={c.key}
+                  data-field={c.key === "whatsapp" || c.key === "instagram" || c.key === "tiktok" ? c.key : undefined}
+                  href={c.href}
+                  target={c.href.startsWith("http") ? "_blank" : undefined}
+                  rel={c.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                  title={c.label}
                   className="group/social"
                 >
                   <Button
                     variant="outline"
-                    size="icon"
-                    className={cn("h-14 w-14 border-2 bg-transparent transition-all group-hover/social:scale-110 active:scale-95", panelRadiusClass, socialButtonClass)}
+                    className={cn(
+                      "h-auto gap-2.5 border-2 bg-transparent px-3.5 py-2.5 transition-all group-hover/social:scale-[1.03] active:scale-95",
+                      panelRadiusClass,
+                      socialButtonClass,
+                    )}
                   >
-                    <social.icon className="h-6 w-6 transition-colors group-hover/social:text-slate-900 dark:group-hover/social:text-white" />
+                    <c.Icon className="h-5 w-5 shrink-0" />
+                    <span className="max-w-[180px] truncate text-sm font-semibold">{c.display}</span>
                   </Button>
                 </a>
               ))}
-
-              {profile.whatsapp_number && (
-                <a
-                  data-field="whatsapp"
-                  href={`https://wa.me/${profile.whatsapp_number}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group/social"
-                >
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className={cn("h-14 w-14 border-2 bg-transparent transition-all group-hover/social:scale-110 active:scale-95", panelRadiusClass, socialButtonClass)}
-                  >
-                    <Smartphone className="h-6 w-6 group-hover/social:text-green-500" />
-                  </Button>
-                </a>
-              )}
 
               {/* Placeholder hantu (hanya pratinjau owner): beri target highlight
                   untuk field kontak yang masih kosong, supaya "Lihat di halaman"
