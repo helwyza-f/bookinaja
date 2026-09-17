@@ -14,6 +14,7 @@ import {
   X,
   RefreshCw,
   ArrowRight,
+  ReceiptText,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -170,29 +171,36 @@ export default function KasirPage() {
     setSearch("");
   };
 
+  /** Buat order dari cartLines saat ini; tak menyentuh pembayaran. */
+  const createOrders = async (): Promise<string[]> => {
+    const ids: string[] = [];
+    if (source === "menu") {
+      const items = cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty }));
+      const res = await api.post("/sales-orders/menu", { items });
+      if (res.data?.id) ids.push(res.data.id);
+    } else {
+      // Group per resource (satu order per resource direct-sale).
+      const groups: Record<string, { resource_item_id: string; quantity: number }[]> = {};
+      cartLines.forEach((l) => {
+        const rid = l.item.resourceId || "";
+        if (!groups[rid]) groups[rid] = [];
+        groups[rid].push({ resource_item_id: l.item.id, quantity: l.qty });
+      });
+      for (const rid of Object.keys(groups)) {
+        const res = await api.post("/sales-orders/direct", { resource_id: rid, items: groups[rid] });
+        if (res.data?.id) ids.push(res.data.id);
+      }
+    }
+    return ids;
+  };
+
   const pay = async () => {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
-      if (source === "menu") {
-        const items = cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty }));
-        const res = await api.post("/sales-orders/menu", { items });
-        await api.post(`/sales-orders/${res.data?.id}/settle-cash`, { payment_method: "cash" });
-      } else {
-        // Group per resource (satu order per resource direct-sale).
-        const groups: Record<string, { resource_item_id: string; quantity: number }[]> = {};
-        cartLines.forEach((l) => {
-          const rid = l.item.resourceId || "";
-          if (!groups[rid]) groups[rid] = [];
-          groups[rid].push({ resource_item_id: l.item.id, quantity: l.qty });
-        });
-        for (const rid of Object.keys(groups)) {
-          const res = await api.post("/sales-orders/direct", {
-            resource_id: rid,
-            items: groups[rid],
-          });
-          await api.post(`/sales-orders/${res.data?.id}/settle-cash`, { payment_method: "cash" });
-        }
+      const ids = await createOrders();
+      for (const id of ids) {
+        await api.post(`/sales-orders/${id}/settle-cash`, { payment_method: "cash" });
       }
       toast.success(`Lunas — ${formatIDR(total)}`);
       clearSource();
@@ -201,6 +209,23 @@ export default function KasirPage() {
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(msg || "Gagal memproses order");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Simpan cart sebagai bon terbuka (belum dibayar) — mirror `_openBon` mobile. */
+  const openBon = async () => {
+    if (cartLines.length === 0) return;
+    setSaving(true);
+    try {
+      await createOrders();
+      toast.success("Pesanan dibuka", { description: "Tersimpan di Pesanan terbuka." });
+      clearSource();
+      setSheetOpen(false);
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal membuka pesanan");
     } finally {
       setSaving(false);
     }
@@ -273,6 +298,12 @@ export default function KasirPage() {
 
           {/* Segment */}
           <div className="flex items-center gap-2 md:ml-auto">
+            <Link
+              href="/admin/kasir/pesanan"
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-500 transition hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+            >
+              <ReceiptText className="h-3.5 w-3.5" /> Pesanan
+            </Link>
             <CashSessionButton cash={cash} />
             <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
               {(
@@ -495,6 +526,7 @@ export default function KasirPage() {
               onDec={decKey}
               onClear={clearSource}
               onPay={pay}
+              onOpenBon={openBon}
             />
           </div>
         </aside>
@@ -550,6 +582,7 @@ export default function KasirPage() {
               onDec={decKey}
               onClear={clearSource}
               onPay={pay}
+              onOpenBon={openBon}
               hideHeader
             />
           </div>
@@ -570,6 +603,7 @@ function CartBody({
   onDec,
   onClear,
   onPay,
+  onOpenBon,
   hideHeader,
 }: {
   accent: "amber" | "blue";
@@ -582,6 +616,7 @@ function CartBody({
   onDec: (k: string) => void;
   onClear: () => void;
   onPay: () => void;
+  onOpenBon: () => void;
   hideHeader?: boolean;
 }) {
   const empty = cartLines.length === 0;
@@ -663,18 +698,28 @@ function CartBody({
           <span>Total</span>
           <span>{formatIDR(total)}</span>
         </div>
-        <button
-          type="button"
-          onClick={onPay}
-          disabled={empty || saving}
-          className={cn(
-            "flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10",
-            accent === "amber" ? "bg-amber-500 hover:bg-amber-600" : "bg-blue-600 hover:bg-blue-500",
-          )}
-        >
-          {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-          {saving ? "Memproses…" : `Bayar cash ${total > 0 ? formatIDR(total) : ""}`}
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onOpenBon}
+            disabled={empty || saving}
+            className="flex h-12 shrink-0 basis-[38%] items-center justify-center rounded-xl border border-slate-200 text-sm font-bold text-slate-700 transition disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-200"
+          >
+            Buka bon
+          </button>
+          <button
+            type="button"
+            onClick={onPay}
+            disabled={empty || saving}
+            className={cn(
+              "flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10",
+              accent === "amber" ? "bg-amber-500 hover:bg-amber-600" : "bg-blue-600 hover:bg-blue-500",
+            )}
+          >
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+            {saving ? "Memproses…" : `Bayar cash ${total > 0 ? formatIDR(total) : ""}`}
+          </button>
+        </div>
         <p className="mt-2 text-center text-[11px] text-slate-400">Masuk {bookLabel} — terpisah dari booking.</p>
       </div>
     </>

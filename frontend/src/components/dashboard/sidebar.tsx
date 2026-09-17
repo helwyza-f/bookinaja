@@ -16,6 +16,7 @@ import {
   useAdminSession,
 } from "@/components/dashboard/admin-session-context";
 import { WorkspaceSwitcher } from "@/components/dashboard/workspace-switcher";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
 import {
   isAdminNavItemActive,
   MAIN_NAV_GROUP_ORDER,
@@ -130,6 +131,7 @@ export function Sidebar({
                 onSignOut={onSignOut}
               />
             </div>
+            <NotificationBell />
             <button
               type="button"
               onClick={() => setIsCollapsed(true)}

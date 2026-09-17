@@ -4,6 +4,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
 import { AdminSessionProvider } from "@/components/dashboard/admin-session-context";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -197,21 +198,24 @@ export default function DashboardInternalLayout({
                     {pageTitle}
                   </div>
                 </div>
-                <MobileNav
-                  mode="operational"
-                  onOpenSettings={handleOpenSettings}
-                  onOpenUpgrade={handleOpenUpgrade}
-                  onCreateWorkspace={handleCreateWorkspace}
-                  onSwitchWorkspace={(workspace) => {
-                    window.location.href = resolveWorkspaceSwitchUrl(
-                      workspace.slug,
-                      normalizedPath,
-                      window.location.search,
-                    );
-                  }}
-                  onSignOut={handleSignOut}
-                  triggerClassName="relative left-auto bottom-auto z-auto h-10 w-10 rounded-xl border border-[var(--admin-line)] bg-white text-slate-700 shadow-sm hover:bg-slate-100 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900"
-                />
+                <div className="flex shrink-0 items-center gap-2">
+                  <NotificationBell />
+                  <MobileNav
+                    mode="operational"
+                    onOpenSettings={handleOpenSettings}
+                    onOpenUpgrade={handleOpenUpgrade}
+                    onCreateWorkspace={handleCreateWorkspace}
+                    onSwitchWorkspace={(workspace) => {
+                      window.location.href = resolveWorkspaceSwitchUrl(
+                        workspace.slug,
+                        normalizedPath,
+                        window.location.search,
+                      );
+                    }}
+                    onSignOut={handleSignOut}
+                    triggerClassName="relative left-auto bottom-auto z-auto h-10 w-10 rounded-xl border border-[var(--admin-line)] bg-white text-slate-700 shadow-sm hover:bg-slate-100 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900"
+                  />
+                </div>
               </div>
             </div>
 
