@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -33,7 +33,32 @@ type CatalogItem = {
   category?: string;
   imageUrl?: string;
   resourceId?: string; // hanya untuk produk (grouping order per resource)
+  priceUnit?: string; // hour | session | day | week | month | year | pcs — hanya produk direct-sale
 };
+
+// Label satuan harga produk direct-sale (mis. sewa ruang per jam) — mirror
+// `priceUnitLabel` mobile. Tanpa ini, qty di cart ambigu: "2×" bisa dibaca
+// "2 unit barang" padahal maksudnya "2 jam" untuk item bertarif per-jam.
+function priceUnitLabel(unit?: string): string {
+  switch ((unit || "").toLowerCase()) {
+    case "pcs":
+      return "";
+    case "hour":
+      return "/jam";
+    case "session":
+      return "/sesi";
+    case "day":
+      return "/hari";
+    case "week":
+      return "/minggu";
+    case "month":
+      return "/bulan";
+    case "year":
+      return "/tahun";
+    default:
+      return "";
+  }
+}
 
 // Inisial 1-2 huruf dari nama item — dipakai di placeholder saat tak ada foto,
 // mirror `_placeholderInitials` mobile (kasir.dart).
@@ -56,6 +81,20 @@ export default function KasirPage() {
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  // Tinggi header sticky berubah-ubah (banner stale kas muncul/hilang) — cart
+  // panel desktop mengukur ini via ResizeObserver supaya top-offset & max-height
+  // selalu pas, bukan angka tetap yang bikin footer (CTA bayar) kepotong & perlu
+  // scroll saat header lebih tinggi dari asumsi.
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => setHeaderHeight(entries[0].contentRect.height));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -93,6 +132,7 @@ export default function KasirPage() {
               category: String(r.resource_name || "Produk"),
               imageUrl: resourceImage,
               resourceId: String(r.resource_id),
+              priceUnit: it.price_unit ? String(it.price_unit) : undefined,
             });
           });
         });
@@ -262,9 +302,12 @@ export default function KasirPage() {
   return (
     <div className="font-plus-jakarta">
       {/* Sticky header */}
-      <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95">
+      <div
+        ref={headerRef}
+        className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95"
+      >
         <CashStaleBanner cash={cash} />
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 md:flex-row md:items-center md:px-5">
+        <div className="flex flex-col gap-3 px-3 py-3 md:flex-row md:items-center md:px-5">
           <div className="flex items-center gap-2.5">
             <span
               className={cn(
@@ -342,7 +385,7 @@ export default function KasirPage() {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-6xl grid-cols-1 md:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_360px]">
         {/* Catalog */}
         <div className="min-w-0 px-3 pb-28 pt-3 md:px-5 md:pb-6">
           <div className="relative mb-3">
@@ -500,6 +543,9 @@ export default function KasirPage() {
                         )}
                       >
                         {formatIDR(m.price)}
+                        {priceUnitLabel(m.priceUnit) ? (
+                          <span className="font-semibold text-slate-400">{priceUnitLabel(m.priceUnit)}</span>
+                        ) : null}
                       </span>
                       {m.category ? (
                         <span className="truncate text-[11px] text-slate-400">{m.category}</span>
@@ -514,7 +560,10 @@ export default function KasirPage() {
 
         {/* Desktop cart */}
         <aside className="hidden border-l border-slate-200 dark:border-white/10 md:block">
-          <div className="sticky top-[61px] flex h-[calc(100vh-61px)] flex-col">
+          <div
+            className="sticky flex flex-col overflow-hidden"
+            style={{ top: headerHeight, maxHeight: `calc(100vh - ${headerHeight}px)` }}
+          >
             <CartBody
               accent={accent}
               bookLabel={bookLabel}
@@ -664,6 +713,7 @@ function CartBody({
                   </div>
                   <div className="text-[11px] tabular-nums text-slate-400">
                     {l.qty} × {formatIDR(l.item.price)}
+                    {priceUnitLabel(l.item.priceUnit)}
                   </div>
                 </div>
                 <span className="text-[13px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
