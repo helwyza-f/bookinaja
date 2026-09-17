@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -44,6 +45,7 @@ function initialsOf(name: string): string {
 
 export default function KasirPage() {
   const { kasirEnabled } = useAdminSession();
+  const cash = useCashSession();
   const [source, setSource] = useState<Source>("menu");
   const [menuItems, setMenuItems] = useState<CatalogItem[]>([]);
   const [prodItems, setProdItems] = useState<CatalogItem[]>([]);
@@ -194,6 +196,7 @@ export default function KasirPage() {
       }
       toast.success(`Lunas — ${formatIDR(total)}`);
       clearSource();
+      void cash.reload();
       setSheetOpen(false);
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -234,8 +237,9 @@ export default function KasirPage() {
   return (
     <div className="font-plus-jakarta">
       {/* Sticky header */}
-      <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95 md:px-5">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 md:flex-row md:items-center">
+      <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95">
+        <CashStaleBanner cash={cash} />
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 md:flex-row md:items-center md:px-5">
           <div className="flex items-center gap-2.5">
             <span
               className={cn(
@@ -269,6 +273,7 @@ export default function KasirPage() {
 
           {/* Segment */}
           <div className="flex items-center gap-2 md:ml-auto">
+            <CashSessionButton cash={cash} />
             <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
               {(
                 [
