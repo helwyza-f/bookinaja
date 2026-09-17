@@ -12,10 +12,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import api from "@/lib/api";
 import { formatPlanLabel, resolvePlanState } from "@/lib/plan-access";
+import { isOwner } from "@/lib/admin-access";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import {
   annualMonthlyEquivalent,
+  applyPlanPricing,
+  BILLING_PLANS,
   formatIDR,
   getBillingPlan,
+  parsePlanPricing,
+  type BillingPlanDefinition,
 } from "@/lib/pricing";
 
 type SnapWindow = Window & {
@@ -46,7 +52,10 @@ export default function SettingsBillingCheckoutPage() {
   const selectedIntervalParam = (searchParams.get("interval") || "").toLowerCase();
   const selectedPlan = selectedPlanParam === "pro" ? "pro" : "starter";
   const isAnnual = selectedIntervalParam !== "monthly";
+  const { user } = useAdminSession();
+  const canManage = isOwner(user);
   const [sub, setSub] = useState<SubscriptionInfo | null>(null);
+  const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
   const [checkingMidtrans, setCheckingMidtrans] = useState(false);
   const [midtransReady, setMidtransReady] = useState(false);
 
@@ -54,6 +63,12 @@ export default function SettingsBillingCheckoutPage() {
     api
       .get("/billing/subscription")
       .then((res) => setSub(res.data || null))
+      .catch(() => {});
+    api
+      .get("/billing/plans")
+      .then((res) => {
+        if (res?.data) setPlans(applyPlanPricing(parsePlanPricing(res.data)));
+      })
       .catch(() => {});
   }, []);
 
@@ -67,7 +82,7 @@ export default function SettingsBillingCheckoutPage() {
     current_period_end: sub?.current_period_end,
   });
 
-  const selectedPlanDef = getBillingPlan(selectedPlan);
+  const selectedPlanDef = getBillingPlan(selectedPlan, plans);
   const selectedPlanLabel = selectedPlanDef?.name || "Starter";
   const currentPlanKey = planState.rawPlan;
   const chosenMonthlyEquivalent = selectedPlanDef
@@ -158,6 +173,10 @@ export default function SettingsBillingCheckoutPage() {
   };
 
   const checkout = async () => {
+    if (!canManage) {
+      toast.error("Hanya owner workspace yang bisa mengubah langganan.");
+      return;
+    }
     try {
       const res = await api.post("/billing/checkout", {
         plan: selectedPlan,
@@ -329,12 +348,18 @@ export default function SettingsBillingCheckoutPage() {
 
             <Button
               onClick={checkout}
-              disabled={checkingMidtrans}
+              disabled={checkingMidtrans || !canManage}
               className="mt-5 h-12 w-full rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
             >
               {checkingMidtrans ? "Menyiapkan checkout..." : "Lanjut ke pembayaran"}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
+
+            {!canManage ? (
+              <p className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300">
+                Hanya owner workspace yang bisa menyelesaikan pembayaran langganan.
+              </p>
+            ) : null}
 
             <div className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <ShieldCheck className="h-4 w-4" />

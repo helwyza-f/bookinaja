@@ -7,7 +7,15 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import api from "@/lib/api";
 import { formatPlanLabel, formatSubscriptionStatusLabel } from "@/lib/plan-access";
-import { formatIDR } from "@/lib/pricing";
+import {
+  applyPlanPricing,
+  BILLING_PLANS,
+  formatIDR,
+  parsePlanPricing,
+  type BillingPlanDefinition,
+} from "@/lib/pricing";
+import { isOwner } from "@/lib/admin-access";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import {
   BillingPlanBoard,
   type BillingPlanBoardSubscription,
@@ -54,8 +62,11 @@ const isStalePendingOrder = (order: BillingOrder) => {
 };
 
 export default function SettingsBillingPage() {
+  const { user } = useAdminSession();
+  const canManage = isOwner(user);
   const [sub, setSub] = useState<SubscriptionInfo | null>(null);
   const [orders, setOrders] = useState<BillingOrder[]>([]);
+  const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -63,13 +74,15 @@ export default function SettingsBillingPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const [subRes, ordersRes] = await Promise.all([
+        const [subRes, ordersRes, plansRes] = await Promise.all([
           api.get("/billing/subscription"),
           api.get("/billing/orders", { params: { limit: 8 } }),
+          api.get("/billing/plans").catch(() => null),
         ]);
         if (!mounted) return;
         setSub(subRes.data || null);
         setOrders(ordersRes.data?.orders || []);
+        if (plansRes?.data) setPlans(applyPlanPricing(parsePlanPricing(plansRes.data)));
       } catch {
         toast.error("Gagal memuat billing.");
       } finally {
@@ -93,7 +106,7 @@ export default function SettingsBillingPage() {
 
   return (
     <div className="space-y-5 pb-20">
-      <BillingPlanBoard sub={sub} />
+      <BillingPlanBoard sub={sub} canManage={canManage} plans={plans} />
 
       <Card className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0f1117]/96 sm:p-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">

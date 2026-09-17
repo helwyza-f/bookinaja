@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import {
   BILLING_PLANS,
   formatIDR,
   getBillingPlan,
+  type BillingPlanDefinition,
 } from "@/lib/pricing";
 
 export type BillingPlanBoardSubscription = {
@@ -55,6 +56,10 @@ type BillingPlanBoardProps = {
   showHeader?: boolean;
   backHref?: string;
   compact?: boolean;
+  /** Owner boleh mengelola langganan. Staff hanya lihat status (mirror mobile). */
+  canManage?: boolean;
+  /** Katalog paket (override-aware) dari backend; default harga lokal. */
+  plans?: readonly BillingPlanDefinition[];
 };
 
 export function BillingPlanBoard({
@@ -62,6 +67,8 @@ export function BillingPlanBoard({
   showHeader = false,
   backHref,
   compact = false,
+  canManage = true,
+  plans = BILLING_PLANS,
 }: BillingPlanBoardProps) {
   const [isAnnual, setIsAnnual] = useState(false);
   const [now] = useState(() => Date.now());
@@ -71,15 +78,15 @@ export function BillingPlanBoard({
     current_period_end: sub?.current_period_end,
   });
   const activeUntil = formatDate(sub?.current_period_end);
-  const currentPlan = getBillingPlan(planState.effectivePlan);
-  const starterPlan = getBillingPlan("starter");
+  const currentPlan = getBillingPlan(planState.effectivePlan, plans);
+  const starterPlan = getBillingPlan("starter", plans);
   const annualDiscount = starterPlan
     ? annualSavingsPercent(starterPlan.monthly, starterPlan.annualTotal)
     : 0;
-  const selectablePlans = BILLING_PLANS.filter(
+  const selectablePlans = plans.filter(
     (plan) => !plan.comingSoon && (plan.key === "starter" || plan.key === "pro"),
   );
-  const enterprisePlan = getBillingPlan("scale");
+  const enterprisePlan = getBillingPlan("scale", plans);
   const currentFeatures = (currentPlan?.adminFeatures || []).slice(0, 6);
   // --- Ringkasan status langganan ---
   const periodEndDate = sub?.current_period_end
@@ -151,6 +158,7 @@ export function BillingPlanBoard({
       <Card className={cn(boardClasses, compact ? "rounded-2xl p-3 sm:p-5" : "p-5 sm:p-6")}>
         <div className={cn(compact ? "space-y-3 sm:space-y-5" : "space-y-5")}>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {canManage ? (
             <div className="inline-flex w-full items-center gap-1 rounded-2xl bg-slate-100 p-1 sm:w-fit dark:bg-white/[0.06]">
               <button
                 type="button"
@@ -180,6 +188,9 @@ export function BillingPlanBoard({
                 Hemat {annualDiscount}%
               </span>
             </div>
+            ) : (
+              <div />
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <Badge className={cn("border-none px-3 py-1 text-sm", statusToneClass)}>
@@ -281,6 +292,16 @@ export function BillingPlanBoard({
             </div>
           </div>
 
+          {!canManage ? (
+            <div className="flex items-start gap-3 rounded-[1.25rem] border border-orange-200 bg-orange-50 p-4 text-sm text-slate-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-slate-200">
+              <Info className="mt-0.5 h-5 w-5 shrink-0 text-orange-500" />
+              <span>
+                Hanya owner workspace yang bisa mengubah langganan. Minta owner
+                untuk mengaktifkan atau upgrade paket.
+              </span>
+            </div>
+          ) : (
+          <>
           <div className={cn("grid gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]", compact && "gap-3")}>
             {selectablePlans.map((plan) => {
               const monthlyEquivalent = isAnnual
@@ -353,13 +374,14 @@ export function BillingPlanBoard({
 
           {!compact ? (
           <div className="flex justify-center">
-            <button
-              type="button"
+            <Link
+              href="/pricing"
+              target="_blank"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]"
             >
               Lihat detail fitur
               <ChevronDown className="h-4 w-4" />
-            </button>
+            </Link>
           </div>
           ) : null}
 
@@ -420,6 +442,8 @@ export function BillingPlanBoard({
               ) : null}
             </div>
           ) : null}
+          </>
+          )}
         </div>
       </Card>
     </div>

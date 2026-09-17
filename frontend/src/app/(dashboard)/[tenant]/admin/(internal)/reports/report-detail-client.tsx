@@ -15,9 +15,7 @@ export type ReportKind =
   | "revenue"
   | "expenses"
   | "transactions"
-  | "customers"
-  | "ledger"
-  | "midtrans";
+  | "customers";
 
 type ReportConfig = {
   title: string;
@@ -28,7 +26,6 @@ type ReportConfig = {
   dateColumns?: string[];
 };
 
-type ApiRecord = Record<string, unknown>;
 type ReportFilters = {
   search: string;
   from: string;
@@ -79,38 +76,9 @@ const configs: Record<ReportKind, ReportConfig> = {
     moneyColumns: ["belanja"],
     dateColumns: ["terakhir"],
   },
-  ledger: {
-    title: "Saldo tenant",
-    description: "Dana booking/POS yang dibayar via Midtrans Bookinaja dan masih menjadi hak tenant sampai dicairkan.",
-    filename: "bookinaja-saldo-tenant.csv",
-    columns: ["tanggal", "sumber", "nomor_pembayaran", "nomor_transaksi", "status_dana", "metode", "jenis_mutasi", "nilai_transaksi", "biaya", "masuk_saldo", "saldo_tenant"],
-    moneyColumns: ["nilai_transaksi", "biaya", "masuk_saldo", "saldo_tenant"],
-    dateColumns: ["tanggal"],
-  },
-  midtrans: {
-    title: "Riwayat Midtrans",
-    description: "Riwayat pembayaran digital dari Midtrans untuk memastikan transaksi tenant sudah diterima dan diproses.",
-    filename: "bookinaja-riwayat-midtrans.csv",
-    columns: ["diterima", "nomor_pembayaran", "nomor_transaksi", "status_pembayaran", "status_keamanan", "metode", "nominal", "hasil_proses", "catatan"],
-    moneyColumns: ["nominal"],
-    dateColumns: ["diterima"],
-  },
 };
 
 const formatIDR = (value?: number) => `Rp ${new Intl.NumberFormat("id-ID").format(Number(value || 0))}`;
-
-const sourceLabels: Record<string, string> = {
-  booking_payment: "Booking",
-  sales_order_payment: "Menu / POS",
-  refund: "Pengembalian dana",
-  payout: "Pencairan",
-  adjustment: "Penyesuaian",
-};
-
-const directionLabels: Record<string, string> = {
-  credit: "Dana masuk",
-  debit: "Dana keluar",
-};
 
 const statusLabels: Record<string, string> = {
   pending: "Menunggu",
@@ -127,17 +95,6 @@ const statusLabels: Record<string, string> = {
   denied: "Ditolak",
   challenge: "Perlu dicek",
   accept: "Aman",
-};
-
-const methodLabels: Record<string, string> = {
-  midtrans: "Midtrans",
-  qris: "QRIS",
-  cash: "Tunai",
-  transfer: "Transfer",
-  bank_transfer: "Bank transfer",
-  credit_card: "Kartu kredit",
-  gopay: "GoPay",
-  shopeepay: "ShopeePay",
 };
 
 function labelFromMap(value: unknown, map: Record<string, string>) {
@@ -220,9 +177,8 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
   }, [load]);
 
   const metricCards = useMemo(() => buildMetrics(kind, rows, summary), [kind, rows, summary]);
-  const hasStatusFilter = kind === "revenue" || kind === "transactions" || kind === "ledger" || kind === "midtrans";
+  const hasStatusFilter = kind === "revenue" || kind === "transactions";
   const hasMethodFilter = kind !== "customers";
-  const hasSourceFilter = kind === "ledger";
   // "Buku" — pemisahan pendapatan Booking vs Menu/POS untuk laporan transaksi.
   const hasBookFilter = kind === "transactions";
   const totalPages = Math.max(1, Math.ceil(total / filters.pageSize));
@@ -328,20 +284,6 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
             <option value="credit_card">Kartu kredit</option>
           </select>
         ) : null}
-        {hasSourceFilter ? (
-          <select
-            value={filters.source}
-            onChange={(event) => updateFilter({ source: event.target.value })}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <option value="all">Semua sumber</option>
-            <option value="booking_payment">Booking</option>
-            <option value="sales_order_payment">Menu / POS</option>
-            <option value="refund">Pengembalian dana</option>
-            <option value="payout">Pencairan</option>
-            <option value="adjustment">Penyesuaian</option>
-          </select>
-        ) : null}
         {hasBookFilter ? (
           <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.03]">
             {(
@@ -382,14 +324,7 @@ export function ReportDetailClient({ kind }: { kind: ReportKind }) {
           </span>
           <span>{rows.length} tampil</span>
         </div>
-        {kind === "ledger" ? (
-          <LedgerMobileList
-            rows={rows}
-            loading={loading}
-            columns={config.columns}
-          />
-        ) : null}
-        <div className={kind === "ledger" ? "hidden overflow-x-auto md:block" : "overflow-x-auto"}>
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[920px] text-left text-sm">
             <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.14em] text-slate-400 dark:bg-white/[0.03]">
               <tr>
@@ -470,151 +405,6 @@ function renderCell(config: ReportConfig, column: string, value: unknown) {
   return String(value ?? "-");
 }
 
-function LedgerMobileList({
-  rows,
-  loading,
-  columns,
-}: {
-  rows: Record<string, unknown>[];
-  loading: boolean;
-  columns: string[];
-}) {
-  if (loading) {
-    return (
-      <div className="space-y-3 p-3 md:hidden">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]"
-          >
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="mt-3 h-7 w-40" />
-            <Skeleton className="mt-4 h-16 w-full" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (rows.length === 0) {
-    return (
-      <div className="p-4 md:hidden">
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center dark:border-white/10 dark:bg-white/[0.03]">
-          <p className="text-sm font-semibold text-slate-900 dark:text-white">
-            Belum ada mutasi saldo
-          </p>
-          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Dana Midtrans dari booking atau POS akan muncul di sini setelah pembayaran selesai.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3 p-3 md:hidden">
-      {rows.map((row, index) => {
-        const isCredit = String(row.jenis_mutasi || "").toLowerCase().includes("masuk");
-        const status = String(row.status_dana || "-");
-        return (
-          <article
-            key={`${String(row.nomor_pembayaran || "mutasi")}-${index}`}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                  {renderCell({ columns, dateColumns: ["tanggal"], title: "", description: "", filename: "" }, "tanggal", row.tanggal)}
-                </p>
-                <h3 className="mt-2 truncate text-sm font-semibold text-slate-950 dark:text-white">
-                  {String(row.sumber || "-")}
-                </h3>
-                <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
-                  {String(row.nomor_pembayaran || "-")}
-                </p>
-              </div>
-              <span className={cn(
-                "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase",
-                status === "Selesai" || status === "Dibayar"
-                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                  : status === "Menunggu" || status === "Diproses"
-                    ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200"
-                    : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300",
-              )}>
-                {status}
-              </span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <MobileLedgerMetric
-                label="Masuk saldo"
-                value={formatIDR(Number(row.masuk_saldo || 0))}
-                strong
-                tone={isCredit ? "credit" : "neutral"}
-              />
-              <MobileLedgerMetric
-                label="Saldo tenant"
-                value={formatIDR(Number(row.saldo_tenant || 0))}
-              />
-              <MobileLedgerMetric
-                label="Nilai transaksi"
-                value={formatIDR(Number(row.nilai_transaksi || 0))}
-              />
-              <MobileLedgerMetric
-                label="Biaya"
-                value={formatIDR(Number(row.biaya || 0))}
-              />
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-[11px] font-medium text-slate-500 dark:border-white/10 dark:text-slate-400">
-              <span>{String(row.metode || "-")}</span>
-              <span className="text-slate-300 dark:text-slate-600">/</span>
-              <span>{String(row.jenis_mutasi || "-")}</span>
-              {String(row.nomor_transaksi || "-") !== "-" ? (
-                <>
-                  <span className="text-slate-300 dark:text-slate-600">/</span>
-                  <span className="truncate">{String(row.nomor_transaksi)}</span>
-                </>
-              ) : null}
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
-function MobileLedgerMetric({
-  label,
-  value,
-  strong = false,
-  tone = "neutral",
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-  tone?: "credit" | "neutral";
-}) {
-  return (
-    <div className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.04]">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "mt-1 text-sm",
-          strong ? "font-semibold" : "font-medium",
-          tone === "credit"
-            ? "text-emerald-700 dark:text-emerald-200"
-            : "text-slate-950 dark:text-white",
-        )}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
-
 function buildReportParams(kind: ReportKind, filters: ReportFilters) {
   const params: Record<string, string | number> = {
     page: filters.page,
@@ -623,52 +413,15 @@ function buildReportParams(kind: ReportKind, filters: ReportFilters) {
   if (filters.search) params.search = filters.search;
   if (filters.from) params.from = filters.from;
   if (filters.to) params.to = filters.to;
-  if (filters.status !== "all" && (kind === "revenue" || kind === "transactions" || kind === "ledger" || kind === "midtrans")) {
+  if (filters.status !== "all" && (kind === "revenue" || kind === "transactions")) {
     params.status = filters.status;
   }
   if (filters.method !== "all" && kind !== "customers") params.method = filters.method;
-  if (filters.source !== "all" && kind === "ledger") params.source = filters.source;
   return params;
 }
 
 async function fetchReportRows(kind: ReportKind, filters: ReportFilters): Promise<ReportFetchResult> {
   const params = buildReportParams(kind, filters);
-
-  if (kind === "ledger") {
-    const res = await api.get("/reports/ledger", { params });
-    const items = (Array.isArray(res.data?.items) ? res.data.items : []) as ApiRecord[];
-    const rows = items.map((item) => ({
-      tanggal: String(item.created_at || ""),
-      sumber: labelFromMap(item.source_type, sourceLabels),
-      nomor_pembayaran: String(item.midtrans_order_id || item.source_ref || "-"),
-      nomor_transaksi: String(item.midtrans_transaction_id || "-"),
-      status_dana: labelFromMap(item.status || item.transaction_status, statusLabels),
-      metode: labelFromMap(item.payment_type, methodLabels),
-      jenis_mutasi: labelFromMap(item.direction, directionLabels),
-      nilai_transaksi: Number(item.gross_amount || 0),
-      biaya: Number(item.platform_fee || 0),
-      masuk_saldo: Number(item.net_amount || 0),
-      saldo_tenant: Number(item.balance_after || 0),
-    }));
-    return { rows, summary: res.data?.summary || {}, total: Number(res.data?.total || 0) };
-  }
-
-  if (kind === "midtrans") {
-    const res = await api.get("/reports/midtrans-notifications", { params });
-    const items = (Array.isArray(res.data?.items) ? res.data.items : []) as ApiRecord[];
-    const rows = items.map((item) => ({
-      diterima: String(item.received_at || ""),
-      nomor_pembayaran: String(item.order_id || "-"),
-      nomor_transaksi: String(item.transaction_id || "-"),
-      status_pembayaran: labelFromMap(item.transaction_status, statusLabels),
-      status_keamanan: labelFromMap(item.fraud_status, statusLabels),
-      metode: labelFromMap(item.payment_type, methodLabels),
-      nominal: Number(item.gross_amount || 0),
-      hasil_proses: labelFromMap(item.processing_status, statusLabels),
-      catatan: String(item.error_message || ""),
-    }));
-    return { rows, total: Number(res.data?.total || 0) };
-  }
 
   const res = await api.get(`/reports/${kind}`, { params });
   const rawRows = (Array.isArray(res.data?.items) ? res.data.items : []) as Record<string, unknown>[];
@@ -714,20 +467,6 @@ function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
 }
 
 function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary: Record<string, number>) {
-  if (kind === "ledger") {
-    return [
-      { label: "Saldo tenant", value: formatIDR(summary.balance) },
-      { label: "Dana masuk selesai", value: formatIDR(summary.settled_credit) },
-      { label: "Jumlah mutasi", value: String(summary.entries || rows.length) },
-    ];
-  }
-  if (kind === "midtrans") {
-    return [
-      { label: "Riwayat diterima", value: String(rows.length) },
-      { label: "Berhasil diproses", value: String(rows.filter((row) => row.hasil_proses === "Diproses").length) },
-      { label: "Gagal diproses", value: String(rows.filter((row) => row.hasil_proses === "Gagal").length) },
-    ];
-  }
   const pageTotal = rows.reduce((sum, row) => sum + Number(row.total || row.jumlah || row.belanja || 0), 0);
   const total = Number(summary.total || summary.total_spent || pageTotal);
   const paid = Number(summary.paid || rows.reduce((sum, row) => sum + Number(row.dibayar || row.paid || 0), 0));

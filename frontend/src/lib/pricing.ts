@@ -157,6 +157,56 @@ export function annualSavingsPercent(monthlyPrice: number, annualTotal: number) 
   return Math.round(((regularAnnual - annualTotal) / regularAnnual) * 100);
 }
 
-export function getBillingPlan(key: string) {
-  return BILLING_PLANS.find((plan) => plan.key === key);
+export function getBillingPlan(
+  key: string,
+  plans: readonly BillingPlanDefinition[] = BILLING_PLANS,
+) {
+  return plans.find((plan) => plan.key === key);
+}
+
+/** Harga override dari backend: { starter: { monthly, annual }, ... }. */
+export type PlanPricingOverrides = Record<
+  string,
+  { monthly?: number; annual?: number }
+>;
+
+/**
+ * Terapkan harga dari backend (GET /billing/plans, override-aware) ke katalog
+ * lokal, agar harga TAMPIL = harga DITAGIH. Nama/fitur tetap lokal; harga
+ * diambil dari server bila > 0, selain itu pakai default.
+ */
+export function applyPlanPricing(
+  overrides: PlanPricingOverrides | null | undefined,
+): BillingPlanDefinition[] {
+  if (!overrides) return [...BILLING_PLANS];
+  return BILLING_PLANS.map((plan) => {
+    const o = overrides[plan.key];
+    if (!o) return plan;
+    const monthly =
+      typeof o.monthly === "number" && o.monthly > 0 ? o.monthly : plan.monthly;
+    const annualTotal =
+      typeof o.annual === "number" && o.annual > 0 ? o.annual : plan.annualTotal;
+    if (monthly === plan.monthly && annualTotal === plan.annualTotal) return plan;
+    return { ...plan, monthly, annualTotal };
+  });
+}
+
+/** Ambil & normalisasi harga paket dari backend. Kosong bila gagal. */
+export function parsePlanPricing(data: unknown): PlanPricingOverrides {
+  const out: PlanPricingOverrides = {};
+  const plans =
+    data && typeof data === "object" && "plans" in data
+      ? (data as { plans?: unknown }).plans
+      : null;
+  if (plans && typeof plans === "object") {
+    for (const [key, value] of Object.entries(plans as Record<string, unknown>)) {
+      if (value && typeof value === "object") {
+        const v = value as { monthly?: unknown; annual?: unknown };
+        const monthly = Number(v.monthly) || 0;
+        const annual = Number(v.annual) || 0;
+        if (monthly > 0 || annual > 0) out[key] = { monthly, annual };
+      }
+    }
+  }
+  return out;
 }

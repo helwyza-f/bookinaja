@@ -3,6 +3,14 @@
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isOwner } from "@/lib/admin-access";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import {
+  applyPlanPricing,
+  BILLING_PLANS,
+  parsePlanPricing,
+  type BillingPlanDefinition,
+} from "@/lib/pricing";
 import {
   BillingPlanBoard,
   type BillingPlanBoardSubscription,
@@ -11,18 +19,23 @@ import {
 type SubscriptionInfo = BillingPlanBoardSubscription;
 
 export default function SettingsBillingSubscribePage() {
+  const { user } = useAdminSession();
+  const canManage = isOwner(user);
   const [sub, setSub] = useState<SubscriptionInfo | null>(null);
+  const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
-    api
-      .get("/billing/subscription")
-      .then((res) => {
+    Promise.all([
+      api.get("/billing/subscription").catch(() => null),
+      api.get("/billing/plans").catch(() => null),
+    ])
+      .then(([subRes, plansRes]) => {
         if (!mounted) return;
-        setSub(res.data || null);
+        setSub(subRes?.data || null);
+        if (plansRes?.data) setPlans(applyPlanPricing(parsePlanPricing(plansRes.data)));
       })
-      .catch(() => {})
       .finally(() => {
         if (mounted) setLoading(false);
       });
@@ -44,6 +57,8 @@ export default function SettingsBillingSubscribePage() {
         sub={sub}
         showHeader
         backHref="/admin/settings/billing"
+        canManage={canManage}
+        plans={plans}
       />
     </div>
   );

@@ -10,6 +10,14 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import api from "@/lib/api";
+import { isOwner } from "@/lib/admin-access";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import {
+  applyPlanPricing,
+  BILLING_PLANS,
+  parsePlanPricing,
+  type BillingPlanDefinition,
+} from "@/lib/pricing";
 import {
   BillingPlanBoard,
   type BillingPlanBoardSubscription,
@@ -24,7 +32,10 @@ export function UpgradePlanDialog({
   open,
   onOpenChange,
 }: UpgradePlanDialogProps) {
+  const { user } = useAdminSession();
+  const canManage = isOwner(user);
   const [sub, setSub] = useState<BillingPlanBoardSubscription | null>(null);
+  const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -35,9 +46,13 @@ export function UpgradePlanDialog({
     const load = async () => {
       setLoading(true);
       try {
-        const res = await api.get("/billing/subscription");
+        const [res, plansRes] = await Promise.all([
+          api.get("/billing/subscription"),
+          api.get("/billing/plans").catch(() => null),
+        ]);
         if (mounted) {
           setSub(res.data || null);
+          if (plansRes?.data) setPlans(applyPlanPricing(parsePlanPricing(plansRes.data)));
           setLoaded(true);
         }
       } catch {
@@ -70,7 +85,7 @@ export function UpgradePlanDialog({
             {loading && !loaded ? (
               <Skeleton className="h-[620px] rounded-[1.25rem] bg-slate-100 dark:bg-white/5" />
             ) : (
-              <BillingPlanBoard sub={sub} compact />
+              <BillingPlanBoard sub={sub} compact canManage={canManage} plans={plans} />
             )}
           </div>
         </div>
