@@ -584,22 +584,15 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   /// Ringkasan syarat wajib di atas form. Setiap baris bisa diketuk untuk
   /// auto-scroll ke input terkait. Update real-time saat user mengisi.
   Widget _requirementBanner() {
-    // (label, sudah terisi?, anchor id untuk scroll) — hanya field WAJIB.
-    // Urutan checklist mengikuti urutan form & landing (atas → bawah).
+    // (label, sudah terisi?, anchor id untuk scroll) — hanya field WAJIB yang
+    // BENAR-BENAR diedit di layar ini. Slogan, nama, kategori, tagline, deskripsi
+    // hero, fitur, tentang, WhatsApp & lokasi kini di layar lain (Informasi Usaha
+    // / Identitas dasar) — tak dicantumkan di sini agar tak menyesatkan. Layar
+    // "Konten halaman" hanya mewajibkan Label tombol (CTA); sisanya opsional.
     final items = <(String, bool, String)>[
-      ('Slogan', _slogan.text.trim().isNotEmpty, 'slogan'),
-      ('Nama bisnis', _name.text.trim().isNotEmpty, 'name'),
-      ('Kategori', _customCategory ? _customCat.text.trim().isNotEmpty : _category.trim().isNotEmpty, 'category'),
-      ('Tagline', _tagline.text.trim().isNotEmpty, 'tagline'),
-      // Field hero landing kini wajib (hanya bila editor landing tersedia).
-      if (_pb != null) ('Deskripsi hero', (_sec['hero.description']?.text.trim().isNotEmpty ?? false), 'hero_desc'),
-      if (_pb != null) ('Fitur (chips)', _features.isNotEmpty, 'features'),
       if (_pb != null) ('Label tombol', _cta.text.trim().isNotEmpty, 'cta'),
-      ('Tentang', _about.text.trim().isNotEmpty, 'about_us'),
-      ('Nomor WhatsApp', _whatsapp.text.trim().isNotEmpty, 'whatsapp'),
-      ('Titik lokasi di peta', _lat != null && _lng != null, 'location'),
-      ('Alamat', _address.text.trim().isNotEmpty, 'address'),
     ];
+    if (items.isEmpty) return const SizedBox.shrink();
     final remaining = items.where((e) => !e.$2).length;
     final allDone = remaining == 0;
     return Container(
