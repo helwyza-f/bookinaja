@@ -59,8 +59,8 @@ export function Sidebar({
     tenantName,
     currentWorkspace,
     trialInfo,
-    fnbMode,
     appMode,
+    kasirEnabled,
   } = useAdminSession();
   const userData = (user as SidebarUser | null) ?? null;
   const simpleOwnerMode = userData?.role === "owner";
@@ -69,8 +69,9 @@ export function Sidebar({
   const visibleOperationalItems = operationalNavItems.filter((item) => {
     // Mode-aware: sembunyikan item yang tak relevan dgn app_mode tenant.
     if (item.modes && !item.modes.includes(appMode)) return false;
-    // Kasir Menu hanya muncul saat mode F&B = standalone (buku terpisah).
-    if (item.href === "/admin/kasir" && fnbMode !== "standalone") return false;
+    // Kasir A (walk-in/customer): ikut toggle "Walk-in / customer" di Mode
+    // Aplikasi saat booking_pos, mirror auth_controller mobile `kasirEnabled`.
+    if (item.requiresKasir && !kasirEnabled) return false;
     if (simpleOwnerMode && !simpleOwnerOperationalNavHrefs.includes(item.href)) return false;
     return hasAccess(item.href);
   });

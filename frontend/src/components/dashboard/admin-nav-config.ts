@@ -45,6 +45,10 @@ export type AdminNavItem = {
   group?: "manage" | "sell" | "finance" | "appearance" | "system";
   // Batasi item ke app_mode tertentu. Kosong/undefined = tampil di semua mode.
   modes?: AppMode[];
+  // Kasir A (walk-in/customer) harus aktif (mirror auth_controller mobile
+  // `kasirEnabled`) — beda dari `modes`: di `booking_pos` ikut toggle
+  // "Walk-in / customer" di Mode Aplikasi, bukan cuma app_mode saja.
+  requiresKasir?: boolean;
 };
 
 export type WorkspaceUtilityNavItem = {
@@ -78,7 +82,7 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", group: "sell", modes: ["booking_only", "booking_pos"] },
   { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", group: "sell", modes: ["booking_only", "booking_pos"] },
   { label: "POS", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
-  { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"] },
+  { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
   { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"] },
   { label: "Menu F&B", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"] },
   { label: "Customers", icon: Users, href: "/admin/customers", group: "manage" },
@@ -222,11 +226,14 @@ export const settingsNavItems: AdminNavItem[] = [
     group: "finance",
   },
   {
+    // Mirror more_hub mobile: promo cuma relevan saat booking aktif
+    // (`if (owner && auth.bookingEnabled)`), tak tampil di `pos_only`.
     label: "Promo & voucher",
     href: "/admin/settings/promo",
     icon: TicketPercent,
     hint: "Voucher & diskon",
     group: "sell",
+    modes: ["booking_only", "booking_pos"],
   },
   {
     label: "Umpan balik",

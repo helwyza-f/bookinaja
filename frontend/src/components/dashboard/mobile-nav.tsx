@@ -69,8 +69,8 @@ export function MobileNav({
     tenantName,
     currentWorkspace,
     trialInfo,
-    fnbMode,
     appMode,
+    kasirEnabled,
   } = useAdminSession();
   const userData = (user as MobileUser | null) ?? null;
   const simpleOwnerMode = userData?.role === "owner";
@@ -80,11 +80,13 @@ export function MobileNav({
     return source.filter((item) => {
       // Mode-aware: sembunyikan item yang tak relevan dgn app_mode tenant.
       if (item.modes && !item.modes.includes(appMode)) return false;
-      if (item.href === "/admin/kasir" && fnbMode !== "standalone") return false;
+      // Kasir A (walk-in/customer): ikut toggle "Walk-in / customer" di Mode
+      // Aplikasi saat booking_pos, mirror auth_controller mobile `kasirEnabled`.
+      if (item.requiresKasir && !kasirEnabled) return false;
       if (simpleOwnerMode && !simpleOwnerOperationalNavHrefs.includes(item.href)) return false;
       return canAccessAdminRoute(item.href, userData);
     });
-  }, [appMode, fnbMode, mode, simpleOwnerMode, userData]);
+  }, [appMode, kasirEnabled, mode, simpleOwnerMode, userData]);
   const operationalHrefs = useMemo(
     () => operationalNavItems.map((item) => item.href),
     [],

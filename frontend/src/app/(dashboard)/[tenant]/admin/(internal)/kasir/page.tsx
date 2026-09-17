@@ -43,7 +43,7 @@ function initialsOf(name: string): string {
 }
 
 export default function KasirPage() {
-  const { fnbMode } = useAdminSession();
+  const { kasirEnabled } = useAdminSession();
   const [source, setSource] = useState<Source>("menu");
   const [menuItems, setMenuItems] = useState<CatalogItem[]>([]);
   const [prodItems, setProdItems] = useState<CatalogItem[]>([]);
@@ -203,8 +203,10 @@ export default function KasirPage() {
     }
   };
 
-  // Guard: Kasir aktif saat mode standalone.
-  if (fnbMode && fnbMode !== "standalone") {
+  // Guard: Kasir A (walk-in/customer) harus aktif — mirror auth_controller
+  // mobile `kasirEnabled` (pos_only selalu aktif; booking_pos ikut toggle
+  // "Walk-in / customer" di Mode Aplikasi).
+  if (!kasirEnabled) {
     return (
       <main className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-4 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-300">
@@ -212,14 +214,14 @@ export default function KasirPage() {
         </span>
         <h1 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">Kasir belum aktif</h1>
         <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-          Kasir general aktif saat Mode F&amp;B disetel ke{" "}
-          <span className="font-semibold">POS Menu terpisah</span>.
+          Nyalakan <span className="font-semibold">Walk-in / customer</span> di Mode Aplikasi untuk
+          pakai Kasir.
         </p>
         <Link
           href="/admin/settings/menu"
           className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
         >
-          Buka pengaturan Mode F&amp;B
+          Buka Mode Aplikasi
           <ArrowRight className="h-4 w-4" />
         </Link>
       </main>

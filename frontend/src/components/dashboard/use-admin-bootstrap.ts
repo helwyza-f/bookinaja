@@ -50,6 +50,7 @@ type AdminBootstrapResponse = {
     plan_feature_matrix?: Record<string, string[]>;
     fnb_mode?: "integrated" | "standalone" | "off";
     app_mode?: string;
+    pos_standalone?: boolean;
   };
 };
 
@@ -75,6 +76,10 @@ type AdminBootstrapState = {
   growthVisible: boolean;
   fnbMode: "integrated" | "standalone" | "off";
   appMode: AppMode;
+  // Kasir A (walk-in/customer) berdiri sendiri — selalu true di `pos_only`;
+  // di `booking_pos` ikut toggle "Walk-in / customer" (mirror auth_controller
+  // mobile `kasirEnabled`). Dipakai buat gating nav item Kasir.
+  kasirEnabled: boolean;
   currentWorkspace: WorkspaceSummary | null;
   workspaces: WorkspaceSummary[];
   trialInfo: TrialInfo | null;
@@ -90,6 +95,7 @@ const initialState: AdminBootstrapState = {
   growthVisible: false,
   fnbMode: "integrated",
   appMode: "booking_pos",
+  kasirEnabled: true,
   currentWorkspace: null,
   workspaces: [],
   trialInfo: null,
@@ -150,6 +156,9 @@ export function useAdminBootstrap() {
             ? bootstrap.features.fnb_mode
             : "integrated",
         appMode: normalizeAppMode(bootstrap.features?.app_mode),
+        kasirEnabled:
+          normalizeAppMode(bootstrap.features?.app_mode) === "pos_only" ||
+          bootstrap.features?.pos_standalone !== false,
         currentWorkspace: {
           id: bootstrap.tenant?.id || "",
           name: bootstrap.tenant?.name || tenantParam || "HUB",

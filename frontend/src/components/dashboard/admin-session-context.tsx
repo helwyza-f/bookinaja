@@ -41,6 +41,7 @@ type AdminSessionContextValue = {
   growthVisible: boolean;
   fnbMode?: "integrated" | "standalone" | "off";
   appMode: AppMode;
+  kasirEnabled: boolean;
   planFeatures: string[];
   planFeatureMatrix: Record<string, string[]>;
   currentWorkspace?: WorkspaceSummary | null;
