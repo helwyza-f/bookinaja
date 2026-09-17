@@ -134,7 +134,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.dashboard_customize_outlined,
             title: 'Konten halaman',
-            sub: 'Tombol booking, media sosial, section',
+            sub: 'Tombol booking, media sosial, galeri & section',
             onTap: () => _go(const BusinessIdentityScreen()),
           ),
           // Branding dinaikkan ke atas Jam operasional: bersama Identitas, ia
@@ -143,7 +143,7 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.palette_outlined,
             title: 'Branding',
-            sub: 'Logo, banner & galeri',
+            sub: 'Logo & banner',
             onTap: () => _go(const BusinessBrandingScreen()),
           ),
           _tile(

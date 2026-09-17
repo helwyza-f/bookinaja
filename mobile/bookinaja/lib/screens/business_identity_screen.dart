@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -149,6 +151,11 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   String _aboutImage = '';
   String _aboutImageInit = '';
   bool _uploadingAbout = false;
+  // Foto galeri (profile.gallery) — dulu di Branding, kini menyatu dgn section Galeri.
+  List<String> _gallery = [];
+  bool _uploadingGallery = false;
+  static const _maxImageBytes = 5 * 1024 * 1024; // 5 MB
+  static const _allowedExt = {'jpg', 'jpeg', 'png', 'webp'};
 
   @override
   void initState() {
@@ -222,6 +229,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           ..addAll((p['features'] is List ? p['features'] as List : const [])
               .map((e) => '$e'.trim())
               .where((e) => e.isNotEmpty));
+        _gallery = (p['gallery'] is List ? p['gallery'] as List : const [])
+            .map((e) => '$e'.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
         _dirty = false;
         _loading = false;
       });
@@ -341,6 +352,123 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         _dirty = true;
       });
 
+  // Validasi format + ukuran sebelum upload (samakan dgn editor Branding lama).
+  bool _validImage(String path) {
+    final ext = path.contains('.') ? path.split('.').last.toLowerCase() : '';
+    if (!_allowedExt.contains(ext)) {
+      BkToast.error(context, 'Format tidak didukung', subtitle: 'Pakai JPG, PNG, atau WEBP.');
+      return false;
+    }
+    final bytes = File(path).lengthSync();
+    if (bytes > _maxImageBytes) {
+      final mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
+      BkToast.error(context, 'Ukuran terlalu besar', subtitle: 'Maks 5 MB — file kamu $mb MB.');
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _addGalleryImage() async {
+    final repo = context.read<SettingsRepository>();
+    final source = await _sourceSheet();
+    if (source == null) return;
+    try {
+      final x = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: 1400);
+      if (x == null) return;
+      if (!_validImage(x.path)) return;
+      setState(() => _uploadingGallery = true);
+      final url = await repo.uploadImage(x.path);
+      if (!mounted) return;
+      setState(() {
+        _gallery = [..._gallery, url];
+        _uploadingGallery = false;
+        _dirty = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingGallery = false);
+      BkToast.error(context, 'Gagal mengunggah gambar', subtitle: '$e');
+    }
+  }
+
+  void _removeGalleryAt(int i) {
+    setState(() {
+      _gallery = [..._gallery]..removeAt(i);
+      _dirty = true;
+    });
+  }
+
+  /// Grid galeri (thumbnail + hapus + tombol tambah). Menyatu di section Galeri.
+  Widget _galleryManager() {
+    const tile = 84.0;
+    final addTile = GestureDetector(
+      onTap: _uploadingGallery ? null : _addGalleryImage,
+      child: Container(
+        width: tile,
+        height: tile,
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.r14),
+          border: Border.all(color: BK.line),
+        ),
+        child: _uploadingGallery
+            ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)))
+            : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(Icons.add_photo_alternate_outlined, color: BK.ink3, size: 24),
+                const SizedBox(height: 3),
+                Text('Tambah', style: BKText.micro.copyWith(fontWeight: FontWeight.w600)),
+              ]),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('FOTO GALERI', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (var i = 0; i < _gallery.length; i++)
+            SizedBox(
+              width: tile,
+              height: tile,
+              child: Stack(clipBehavior: Clip.none, children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(BK.r14),
+                  child: Image.network(
+                    _gallery[i],
+                    width: tile,
+                    height: tile,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      width: tile, height: tile, color: BK.card2,
+                      child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 22),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: -6,
+                  right: -6,
+                  child: GestureDetector(
+                    onTap: () => _removeGalleryAt(i),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: BK.crit, shape: BoxShape.circle, border: Border.all(color: BK.bg, width: 2)),
+                      child: const Icon(Icons.close_rounded, color: Colors.white, size: 13),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          addTile,
+        ]),
+        const SizedBox(height: 6),
+        Text('Foto suasana tempat/produk, rekomendasi sisi ≥1400px. Opsional.',
+            style: BKText.hintN.copyWith(height: 1.35)),
+        const SizedBox(height: 5),
+        Text('JPG · PNG · WEBP   ·   MAKS 5 MB', style: BKText.micro),
+      ]),
+    );
+  }
+
   /// Kartu foto "Tentang" — mirror editor foto di web (Ganti/Hapus). Opsional.
   Widget _aboutImagePicker() {
     final has = _aboutImage.isNotEmpty;
@@ -458,6 +586,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         if (x.handle.text.trim().isNotEmpty) {'platform': x.platform, 'handle': x.handle.text.trim()},
     ];
     profile['features'] = List<String>.from(_features);
+    profile['gallery'] = List<String>.from(_gallery);
     try {
       final repo = context.read<SettingsRepository>();
       await repo.saveProfile(profile);
@@ -810,6 +939,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       // Foto pendukung "Tentang" tepat di bawah field deskripsi about.
       if (f.type == 'about' && f.key == 'description') {
         widgets.add(_aboutImagePicker());
+      }
+      // Foto galeri tepat di bawah field deskripsi galeri (menyatu dgn section).
+      if (f.type == 'gallery' && f.key == 'description') {
+        widgets.add(_galleryManager());
       }
     }
     if (widgets.isNotEmpty) widgets.add(const SizedBox(height: 8));
