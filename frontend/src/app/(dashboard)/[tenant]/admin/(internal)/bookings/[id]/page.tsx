@@ -521,7 +521,7 @@ export default function BookingDetailPage() {
         } else if (event.type === "session.completed") {
           toast.message("Sesi sudah selesai");
         } else if (event.type === "order.fnb.added") {
-          toast.message("Pesanan F&B bertambah");
+          toast.message("Pesanan Menu bertambah");
         } else if (event.type === "order.addon.added") {
           toast.message("Add-on berhasil ditambahkan");
         }
@@ -824,7 +824,7 @@ export default function BookingDetailPage() {
           quantity: item.quantity,
         });
       }
-      toast.success("Pesanan F&B ditambahkan");
+      toast.success("Pesanan Menu ditambahkan");
       await fetchDetail("background");
     },
     [fetchDetail, params.id],

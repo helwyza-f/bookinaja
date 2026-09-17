@@ -804,7 +804,7 @@ function TimedBookingControlHubInner({
         quantity: item.quantity,
       });
     }
-    toast.success("Pesanan F&B ditambahkan");
+    toast.success("Pesanan Menu ditambahkan");
     await onRefresh(session.id);
   };
 
@@ -1317,7 +1317,7 @@ function TimedBookingControlHubInner({
                         : `Booking timed ini bisa kamu kelola per kategori: ${[
                             "layanan utama",
                             enableAddons ? "add-on" : null,
-                            enableFnb ? "F&B" : null,
+                            enableFnb ? "Menu" : null,
                           ]
                             .filter(Boolean)
                             .join(", ")}.`}
@@ -1631,7 +1631,7 @@ function TimedBookingControlHubInner({
               }) : null}
 
               {enableFnb ? renderSummarySection({
-                title: "F&B",
+                title: "Menu",
                 caption: "Pesanan makanan dan minuman customer",
                 icon: <ShoppingCart className="h-4 w-4" />,
                 tone: "orange",
@@ -1639,7 +1639,7 @@ function TimedBookingControlHubInner({
                 total: groupedFnb.reduce((sum, item) => sum + Number(item.subtotal || 0), 0),
                 open: fnbSummaryOpen,
                 setOpen: setFnbSummaryOpen,
-                emptyMessage: "Belum ada pesanan F&B untuk sesi ini.",
+                emptyMessage: "Belum ada pesanan menu untuk sesi ini.",
                 children: groupedFnb.map((order) => (
                   <div
                     key={order.fnb_item_id}
@@ -2384,7 +2384,7 @@ function DirectSaleControlHub({
           resource_name:
             resolved?.resource_name ||
             order.resource_name ||
-            "Resource direct sale",
+            "Transaksi kasir",
         };
       }),
     [order.items, order.resource_name, resourceItemLookup],
@@ -2536,7 +2536,7 @@ function DirectSaleControlHub({
       setBusy(true);
       await api.post(`/sales-orders/${order.id}/close`);
       await onRefresh("sales_order", order.id);
-      toast.success("Transaksi direct sale ditutup");
+      toast.success("Transaksi ditutup");
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Gagal menutup transaksi");
@@ -2552,7 +2552,7 @@ function DirectSaleControlHub({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] text-white">
-                Direct sale
+                Kasir
               </Badge>
               <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
                 {order.status || "open"}
@@ -2565,8 +2565,8 @@ function DirectSaleControlHub({
             </div>
             <h2 className="mt-3 truncate text-base font-semibold text-slate-950 dark:text-white">
               {hasMixedResources
-                ? "Direct sale multi-resource"
-                : order.resource_name || "Resource direct sale"}
+                ? "Transaksi multi-resource"
+                : order.resource_name || "Transaksi kasir"}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {order.customer_name || "Walk-in order"} · {paymentStatus || "unpaid"} ·{" "}
@@ -2674,10 +2674,10 @@ function DirectSaleControlHub({
                   <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {hasMixedResources
                       ? "Setiap item menampilkan resource asalnya."
-                      : "Item jual yang masuk ke transaksi direct sale ini."}
+                      : "Item yang masuk ke transaksi ini."}
                   </div>
                 </div>
-                {canEdit ? (
+                {canEdit && catalogItems.length > 0 ? (
                   <Button
                     onClick={() => setCatalogOpen(true)}
                     className="h-9 rounded-lg bg-[var(--bookinaja-600)] px-3 text-xs font-semibold text-white hover:bg-[var(--bookinaja-700)]"
@@ -2713,7 +2713,7 @@ function DirectSaleControlHub({
                   ))
                 ) : (
                   <div className="rounded-xl border border-dashed border-slate-200 px-3 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    Belum ada item. Tambahkan item direct sale ke transaksi ini.
+                    Belum ada item di transaksi ini.
                   </div>
                 )}
               </div>
@@ -2728,7 +2728,7 @@ function DirectSaleControlHub({
                 <div>
                   <div className="text-sm font-semibold text-slate-950 dark:text-white">Kontrol pembayaran</div>
                   <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Direct sale memakai flow yang sama: cash, gateway, atau manual review.
+                    Transaksi ini memakai flow yang sama: cash, gateway, atau manual review.
                   </div>
                 </div>
                 <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">

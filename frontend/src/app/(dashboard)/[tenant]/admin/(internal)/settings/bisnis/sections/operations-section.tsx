@@ -99,14 +99,14 @@ export function OperationsSection({ profile, saving, onSave }: SectionProps) {
             <UtensilsCrossed className="h-4 w-4" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-slate-950 dark:text-white">Fitur F&B &amp; add-on</p>
+            <p className="text-sm font-semibold text-slate-950 dark:text-white">Fitur Menu &amp; add-on</p>
             <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
               Pengaturan menu (nyatu / terpisah / off) &amp; add-on sekarang ada di halaman khusus.
             </p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-blue-600 dark:text-blue-300">
-          Mode F&B
+          Mode Menu
           <ArrowUpRight className="h-3.5 w-3.5" />
         </span>
       </Link>

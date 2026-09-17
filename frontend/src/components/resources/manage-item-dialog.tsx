@@ -61,7 +61,6 @@ interface ManageItemDialogProps {
   resourceId: string;
   resourceName: string;
   businessCategory: string;
-  operatingMode?: string;
   onSuccess: () => void;
 }
 
@@ -97,9 +96,13 @@ export function ManageItemDialog({
   resourceId,
   resourceName,
   businessCategory,
-  operatingMode = "timed",
   onSuccess,
 }: ManageItemDialogProps) {
+  // Resource selalu "timed" (mode direct_sale/hybrid sudah dihapus) — item
+  // sekarang cuma jual lewat Menu, bukan resource. Konstanta ini dipertahankan
+  // supaya percabangan di bawah (yang tadinya beda perilaku per-mode) tetap
+  // eksplisit menunjukkan cabang mana yang dulu khusus direct_sale.
+  const operatingMode: string = "timed";
   // Form States
   const [name, setName] = useState("");
   const [displayPrice, setDisplayPrice] = useState("");

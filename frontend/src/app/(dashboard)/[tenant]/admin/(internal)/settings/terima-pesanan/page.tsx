@@ -30,9 +30,9 @@ const errText = (e: unknown, fallback: string) =>
 const blockLabel = (code: string): string => {
   switch (code) {
     case "app_mode":
-      return 'Mode aplikasi "booking-saja" tak menjual F&B. Ubah ke kasir atau hibrida dulu.';
+      return 'Mode aplikasi "booking-saja" tak menjual menu. Ubah ke kasir atau hibrida dulu.';
     case "menu":
-      return 'Tandai minimal 1 menu berstatus "Ready" di Menu F&B.';
+      return 'Tandai minimal 1 menu berstatus "Ready" di Menu.';
     case "payment":
       return "Aktifkan minimal 1 metode pembayaran di Pengaturan Pembayaran.";
     case "payment_online":
@@ -62,7 +62,7 @@ const etalaseBlockLabel = (code: string): string => {
     case "visual":
       return "Unggah visual: logo/banner bisnis.";
     case "kasir_products":
-      return "Tambahkan minimal 1 menu/produk di Menu F&B.";
+      return "Tambahkan minimal 1 menu/produk di Menu.";
     default:
       return code;
   }

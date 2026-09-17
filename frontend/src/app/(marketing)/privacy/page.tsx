@@ -17,7 +17,7 @@ const sections: LegalSection[] = [
     ],
     bullets: [
       "Data identitas seperti nama, email, nomor WhatsApp, dan informasi akun lain yang kamu isi sendiri.",
-      "Data transaksi seperti booking, pembayaran, add-on, F&B, promo, dan riwayat interaksi dengan tenant yang memakai Bookinaja.",
+      "Data transaksi seperti booking, pembayaran, add-on, menu, promo, dan riwayat interaksi dengan tenant yang memakai Bookinaja.",
       "Data teknis seperti alamat IP, device, log akses, token sesi, dan data penggunaan yang membantu keamanan serta stabilitas layanan.",
     ],
   },

@@ -1671,7 +1671,7 @@ function BusinessStudioPanel({
         <CollapsibleSidebarCard
           icon={<LayoutTemplate className="h-4 w-4" />}
           title="Menu"
-          description="Heading menu F&B, harga, dan status Habis"
+          description="Heading menu, harga, dan status Habis"
           open={menuPanelOpen}
           onToggle={onToggleMenu}
         >

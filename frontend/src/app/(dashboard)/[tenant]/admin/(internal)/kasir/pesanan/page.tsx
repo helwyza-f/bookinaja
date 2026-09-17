@@ -43,7 +43,7 @@ export default function KasirPesananPage() {
       const res =
         t === "open"
           ? await api.get("/sales-orders/open?limit=100")
-          : await api.get("/sales-orders?limit=50&kind=menu,direct_sale");
+          : await api.get("/sales-orders?limit=50&kind=menu");
       setRows(Array.isArray(res.data?.items) ? res.data.items : []);
     } catch {
       setRows([]);

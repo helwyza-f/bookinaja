@@ -111,7 +111,7 @@ export const BILLING_PLANS: BillingPlanDefinition[] = [
       "Akun staff",
       "Receipt Pro",
       "Analytics lebih lengkap",
-      "Broadcast & F&B report",
+      "Broadcast & Menu report",
     ],
     recommended: true,
   },

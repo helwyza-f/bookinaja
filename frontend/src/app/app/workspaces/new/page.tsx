@@ -42,8 +42,8 @@ const categories = [
 // Mode aplikasi — mirror mobile create_workspace (app_mode).
 const modes = [
   { id: "booking_pos", label: "Reservasi + Kasir", desc: "Booking dan kasir jalan bersamaan." },
-  { id: "booking_only", label: "Reservasi saja", desc: "Booking murni — tanpa kasir atau F&B." },
-  { id: "pos_only", label: "Kasir saja", desc: "Kasir/F&B — tanpa reservasi." },
+  { id: "booking_only", label: "Reservasi saja", desc: "Booking murni — tanpa kasir atau menu." },
+  { id: "pos_only", label: "Kasir saja", desc: "Kasir/menu — tanpa reservasi." },
 ];
 
 function slugFromName(value: string) {

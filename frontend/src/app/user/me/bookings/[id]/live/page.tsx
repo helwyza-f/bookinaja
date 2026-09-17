@@ -315,7 +315,7 @@ export default function CustomerBookingDetail() {
         } else if (event.type === "session.completed") {
           toast.message("Sesi sudah selesai");
         } else if (event.type === "order.fnb.added") {
-          toast.message("Pesanan F&B berhasil masuk");
+          toast.message("Pesanan Menu berhasil masuk");
         } else if (event.type === "order.addon.added") {
           toast.message("Add-on berhasil ditambahkan");
         }
@@ -543,7 +543,7 @@ export default function CustomerBookingDetail() {
         quantity: item.quantity,
       });
     }
-    toast.success("Pesanan F&B ditambahkan");
+    toast.success("Pesanan Menu ditambahkan");
     await fetchDetail();
   };
 
@@ -963,7 +963,7 @@ export default function CustomerBookingDetail() {
               <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-white/10">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
                   <UtensilsCrossed className="h-4 w-4 text-orange-500" />
-                  Pesanan F&B
+                  Pesanan Menu
                 </div>
                 {groupedOrders.length ? (
                   groupedOrders.map((order: any) => (
@@ -975,7 +975,7 @@ export default function CustomerBookingDetail() {
                     />
                   ))
                 ) : (
-                  <EmptyState label="Belum ada pesanan F&B." />
+                  <EmptyState label="Belum ada pesanan Menu." />
                 )}
               </div>
             ) : null}

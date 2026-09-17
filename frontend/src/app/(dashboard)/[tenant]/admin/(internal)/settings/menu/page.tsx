@@ -26,7 +26,7 @@ type AppMode = "booking_pos" | "booking_only" | "pos_only";
 
 const OPTIONS: { value: AppMode; label: string; desc: string; icon: LucideIcon }[] = [
   { value: "booking_pos", label: "Reservasi + Kasir", desc: "Booking dan kasir jalan bersamaan.", icon: LayoutGrid },
-  { value: "booking_only", label: "Reservasi saja", desc: "Booking murni — tanpa kasir, F&B, atau add-on.", icon: CalendarCheck },
+  { value: "booking_only", label: "Reservasi saja", desc: "Booking murni — tanpa kasir, menu, atau add-on.", icon: CalendarCheck },
   { value: "pos_only", label: "Kasir saja", desc: "Hanya kasir/POS. Booking hilang dari aplikasi.", icon: Store },
 ];
 
@@ -227,8 +227,8 @@ export default function AppModeSettingsPage() {
                   />
                   <GroupLabel className="pt-2">Saat sesi berjalan</GroupLabel>
                   <ToggleRow
-                    title="Jual F&B"
-                    subtitle="Tombol “Tambah F&B” di detail booking"
+                    title="Jual Menu"
+                    subtitle="Tombol “Tambah Menu” di detail booking"
                     checked={state.posOnSession}
                     onChange={(v) => setState((s) => ({ ...s, posOnSession: v }))}
                   />

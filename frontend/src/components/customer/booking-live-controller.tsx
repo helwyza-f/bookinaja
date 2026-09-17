@@ -223,7 +223,7 @@ export function BookingLiveController({
         {enableFnb ? (
           <ActionTile
             disabled={!active || !canOrderFnb}
-            title="Pesan F&B"
+            title="Pesan Menu"
             icon={Coffee}
             tone="orange"
             onClick={() => setFnbOpen(true)}
@@ -321,7 +321,7 @@ export function BookingLiveController({
         open={fnbOpen}
         onClose={() => setFnbOpen(false)}
         eyebrow="Live Action"
-        title="Pesan F&B"
+        title="Pesan Menu"
         items={filteredMenu}
         search={menuSearch}
         setSearch={setMenuSearch}
@@ -335,7 +335,7 @@ export function BookingLiveController({
         onSubmit={async () => {
           openConfirm({
             kind: "fnb",
-            title: "Kirim pesanan F&B",
+            title: "Kirim pesanan menu",
             description: `${menuItemsInCart.length} item akan masuk ke booking dengan total Rp ${formatIDR(menuTotal)}.`,
             confirmLabel: "Kirim pesanan",
             tone: "orange",

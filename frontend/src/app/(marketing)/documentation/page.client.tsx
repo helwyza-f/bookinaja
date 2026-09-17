@@ -424,7 +424,7 @@ export default function DocumentationPage() {
                     <ul className="space-y-3">
                       {[
                         "Perpanjang durasi instan",
-                        "Order menu F&B tambahan",
+                        "Order menu tambahan",
                         "Integrasi QRIS pembayaran",
                         "Pantau sisa waktu sesi",
                       ].map((f) => (

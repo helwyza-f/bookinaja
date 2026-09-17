@@ -9,13 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   ArrowLeft,
   Plus,
   Trash2,
@@ -49,7 +42,6 @@ type ResourceDetail = {
   id: string;
   name: string;
   category?: string;
-  operating_mode?: string;
   description?: string;
   about?: string;
   image_url?: string;
@@ -84,7 +76,6 @@ export default function ResourceDetailPage() {
   const [about, setAbout] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [gallery, setGallery] = useState<string[]>([]);
-  const [operatingMode, setOperatingMode] = useState("timed");
   const [category, setCategory] = useState("");
   // Granularitas jam-mulai booking (menit antar-slot), terpisah dari durasi paket.
   // 0 = Auto (ikut durasi paket / back-to-back).
@@ -109,7 +100,6 @@ export default function ResourceDetailPage() {
               setAbout(found.about || "");
               setImageUrl(found.image_url || "");
               setGallery(found.gallery || []);
-              setOperatingMode(found.operating_mode || "timed");
               setCategory(found.category || "");
               setLoading(false);
             }
@@ -123,7 +113,6 @@ export default function ResourceDetailPage() {
         setAbout(data.about || "");
         setImageUrl(data.image_url || "");
         setGallery(data.gallery || []);
-        setOperatingMode(data.operating_mode || "timed");
         setCategory(data.category || "");
         setSlotInterval(
           Number(data.slot_interval_minutes) >= 0 ? Number(data.slot_interval_minutes) : 0,
@@ -174,7 +163,6 @@ export default function ResourceDetailPage() {
         about,
         image_url: imageUrl,
         gallery,
-        operating_mode: operatingMode,
         category: category.trim().toUpperCase(),
         slot_interval_minutes: slotInterval,
       });
@@ -269,40 +257,12 @@ export default function ResourceDetailPage() {
       icon: <Clock size={16} />,
     };
 
-  const operatingModeMeta = (() => {
-    switch (operatingMode) {
-      case "direct_sale":
-        return {
-          label: "Direct sale",
-          description: "Resource ini dijual langsung lewat POS tanpa slot waktu.",
-          packageLabel: "Katalog jual",
-          packageHint: "Item utama",
-          addonLabel: "Tambahan jual",
-          addonHint: "Upsize, topping, atau item tambahan.",
-          addButtonLabel: "Tambah Item Jual",
-        };
-      case "hybrid":
-        return {
-          label: "Hybrid",
-          description: "Mode lanjutan. Untuk operasional sederhana, sebaiknya pilih timed atau direct sale.",
-          packageLabel: "Paket utama",
-          packageHint: "Mode lanjutan",
-          addonLabel: "Katalog tambahan",
-          addonHint: "Tambahan layanan dan perlengkapan.",
-          addButtonLabel: "Tambah Paket",
-        };
-      default:
-        return {
-          label: "Timed",
-          description: "Resource ini memakai jadwal, sesi, dan lifecycle waktu.",
-          packageLabel: configMeta.label,
-          packageHint: "Paket booking",
-          addonLabel: "Katalog tambahan",
-          addonHint: "Layanan tambahan dan perlengkapan.",
-          addButtonLabel: "Tambah Paket",
-        };
-    }
-  })();
+  const operatingModeMeta = {
+    packageLabel: configMeta.label,
+    addonLabel: "Katalog tambahan",
+    addonHint: "Layanan tambahan dan perlengkapan.",
+    addButtonLabel: "Tambah Paket",
+  };
 
   if (loading && !resource) return <ResourceDetailLoading />;
 
@@ -324,9 +284,6 @@ export default function ResourceDetailPage() {
               </h1>
               <Badge className="rounded-md bg-[var(--bookinaja-600)] px-2 py-0.5 text-[10px] font-medium text-white">
                 {resource?.category || "General"}
-              </Badge>
-              <Badge className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                {operatingModeMeta.label}
               </Badge>
             </div>
             <p className="mt-1.5 pr-2 text-xs leading-relaxed text-slate-500">
@@ -377,26 +334,6 @@ export default function ResourceDetailPage() {
                   onChange={setImageUrl}
                   endpoint="/resources-all/upload-cover"
                 />
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Mode operasional
-                  </div>
-                  <Select
-                    value={operatingMode === "hybrid" ? "timed" : operatingMode}
-                    onValueChange={setOperatingMode}
-                  >
-                    <SelectTrigger className="h-11 w-full rounded-xl border-slate-200 bg-slate-50 px-4 text-sm font-semibold dark:border-white/10 dark:bg-slate-900/50">
-                      <SelectValue placeholder="Pilih mode operasional" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl">
-                      <SelectItem value="timed">Timed - pakai slot dan jadwal</SelectItem>
-                      <SelectItem value="direct_sale">Direct sale - jual langsung di POS</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    {operatingModeMeta.description}
-                  </p>
-                </div>
                 <div className="space-y-2">
                   <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Kategori
@@ -511,12 +448,6 @@ export default function ResourceDetailPage() {
                       Ringkasan resource
                     </h3>
                   </div>
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-slate-900/30 dark:text-slate-300">
-                    <span className="font-semibold text-slate-900 dark:text-white">
-                      {operatingModeMeta.label}
-                    </span>{" "}
-                    · {operatingModeMeta.description}
-                  </div>
                   <p className="border-l-2 border-[color:rgba(59,130,246,0.28)] pl-4 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                     {description || "Belum ada deskripsi untuk resource ini."}
                   </p>
@@ -586,7 +517,7 @@ export default function ResourceDetailPage() {
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                     {operatingModeMeta.packageLabel}
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">{operatingModeMeta.packageHint}</p>
+                  <p className="mt-1 text-xs text-slate-500">Paket booking</p>
                   </div>
                 </div>
               </div>
@@ -777,7 +708,6 @@ export default function ResourceDetailPage() {
         resourceId={resourceId}
         resourceName={resource?.name || "Unit"}
         businessCategory={businessCategory}
-        operatingMode={operatingMode}
         onSuccess={() => fetchData(false)}
       />
     </div>

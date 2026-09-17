@@ -123,7 +123,7 @@ export function FnBCatalogDialog({
       >
         <VisuallyHidden.Root>
           <DialogHeader>
-            <DialogTitle>Katalog Menu F&B</DialogTitle>
+            <DialogTitle>Katalog Menu</DialogTitle>
           </DialogHeader>
         </VisuallyHidden.Root>
 
@@ -435,7 +435,7 @@ export function FnBCatalogDialog({
               <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-5">
                 <div className="min-w-0">
                   <DialogTitle className="text-xl font-semibold tracking-tight text-slate-950">
-                    Kirim pesanan F&B
+                    Kirim pesanan menu
                   </DialogTitle>
                   <DialogDescription className="mt-2 text-sm leading-6 text-slate-500">
                     {cartCount} item akan masuk ke booking aktif.

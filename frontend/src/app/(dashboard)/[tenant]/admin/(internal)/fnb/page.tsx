@@ -142,7 +142,7 @@ export default function FnbManagementPage() {
       setOrders(ordersRes.data || []);
       setOrderSummary(summaryRes.data || null);
     } catch {
-      toast.error("Gagal memuat transaksi F&B");
+      toast.error("Gagal memuat transaksi Menu");
     } finally {
       setOrdersLoading(false);
     }
@@ -272,8 +272,8 @@ export default function FnbManagementPage() {
       });
       toast.success(
         attachMode === "booking"
-          ? "Transaksi F&B masuk ke booking"
-          : "Transaksi F&B tersimpan",
+          ? "Transaksi Menu masuk ke booking"
+          : "Transaksi Menu tersimpan",
       );
       resetTransaction();
       setTransactionOpen(false);
@@ -330,7 +330,7 @@ export default function FnbManagementPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-                    Katalog F&B
+                    Katalog Menu
                   </div>
                   <h1 className="text-[1.35rem] font-semibold leading-none tracking-tight text-slate-950 dark:text-white md:text-[1.45rem]">
                     Menu operasional

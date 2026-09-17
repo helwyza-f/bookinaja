@@ -149,7 +149,7 @@ export const PERMISSION_GROUPS = [
       {
         key: "pos.order.add",
         label: "POS - tambah order",
-        help: "Menambahkan F&B atau addon ke tagihan sesi.",
+        help: "Menambahkan menu atau addon ke tagihan sesi.",
       },
       {
         key: "pos.checkout",
@@ -228,26 +228,26 @@ export const PERMISSION_GROUPS = [
   {
     title: "Katalog & Customer",
     description:
-      "Kontrol menu F&B dan akses ke basis data customer untuk pelayanan harian.",
+      "Kontrol menu dan akses ke basis data customer untuk pelayanan harian.",
     items: [
       {
         key: "fnb.read",
-        label: "F&B - lihat",
+        label: "Menu - lihat",
         help: "Melihat katalog menu untuk kebutuhan POS dan operasional.",
       },
       {
         key: "fnb.create",
-        label: "F&B - tambah",
+        label: "Menu - tambah",
         help: "Menambah produk/menu baru ke katalog.",
       },
       {
         key: "fnb.update",
-        label: "F&B - ubah",
-        help: "Mengubah harga, stok, foto, atau detail menu F&B.",
+        label: "Menu - ubah",
+        help: "Mengubah harga, stok, foto, atau detail menu.",
       },
       {
         key: "fnb.delete",
-        label: "F&B - hapus",
+        label: "Menu - hapus",
         help: "Menghapus menu dari katalog. Ini termasuk aksi sensitif.",
       },
       {

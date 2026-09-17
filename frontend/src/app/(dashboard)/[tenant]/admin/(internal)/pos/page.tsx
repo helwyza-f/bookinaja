@@ -92,6 +92,13 @@ type DirectSaleDraftItem = {
 
 const POS_UPCOMING_WINDOW_MINUTES = 6 * 60;
 
+// Katalog produk resource direct-sale sudah dihapus (barang jual lewat Menu,
+// bukan resource) — dipertahankan kosong permanen (module scope → stabil
+// antar-render) supaya tombol "Order baru" & sub-fitur "Tambah item" di panel
+// transaksi (pos-control-hub.tsx) yang digerbangi array ini tetap sembunyi
+// otomatis, tanpa perlu bongkar JSX.
+const EMPTY_POS_CATALOG: POSCatalogResource[] = [];
+
 function POSControlSkeleton() {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
@@ -609,7 +616,7 @@ export default function POSPage() {
 
   const [actions, setActions] = useState<POSFeedItem[]>([]);
   const [menuItems, setMenuItems] = useState<FnBMenuItem[]>([]);
-  const [posCatalog, setPosCatalog] = useState<POSCatalogResource[]>([]);
+  const posCatalog = EMPTY_POS_CATALOG;
   const [loading, setLoading] = useState(true);
   const [selectedAction, setSelectedAction] = useState<POSControlAction | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -646,19 +653,15 @@ export default function POSPage() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [actionsRes, menuRes, catalogRes] = await Promise.allSettled([
+      const [actionsRes, menuRes] = await Promise.allSettled([
         canReadPos ? api.get("/pos/action-feed", { params: { window_minutes: 360, limit: 80 } }) : Promise.resolve(null),
         canReadFnb ? api.get("/fnb") : Promise.resolve(null),
-        canReadPos ? api.get("/admin/resources/pos-catalog") : Promise.resolve(null),
       ]);
 
       setActions(
         actionsRes.status === "fulfilled" ? actionsRes.value?.data?.items || [] : [],
       );
       setMenuItems(menuRes.status === "fulfilled" ? menuRes.value?.data || [] : []);
-      setPosCatalog(
-        catalogRes.status === "fulfilled" ? catalogRes.value?.data?.items || [] : [],
-      );
     } catch {
       toast.error("Gagal sinkronisasi daftar tindakan");
     } finally {
@@ -861,7 +864,7 @@ export default function POSPage() {
       } else if (event.type === "payment.awaiting_verification") {
         toast.message("Ada bukti bayar yang perlu direview");
       } else if (event.type === "order.fnb.added") {
-        toast.message("Pesanan F&B baru masuk");
+        toast.message("Pesanan Menu baru masuk");
       } else if (event.type === "order.addon.added") {
         toast.message("Add-on baru masuk");
       }

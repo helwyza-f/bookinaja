@@ -114,7 +114,7 @@ export function MenuSectionBody({
       <div className="w-full">
         {orderBanner}
         <div className={cn("col-span-full p-8 text-center text-sm", themeVisuals.emptyStateClass, "border rounded-2xl")}>
-          Menu belum tersedia. Tambahkan menu F&B agar tampil di landing.
+          Menu belum tersedia. Tambahkan menu agar tampil di landing.
         </div>
       </div>
     );

@@ -15,18 +15,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Plus,
-  Loader2,
-  Info,
-  LayoutGrid,
-  ChevronRight,
-  Clock3,
-  ShoppingBag,
-} from "lucide-react";
+import { Plus, Loader2, Info, LayoutGrid, ChevronRight } from "lucide-react";
 import api from "@/lib/api";
 import { Badge } from "../ui/badge";
-import { cn } from "@/lib/utils";
 
 interface AddResourceDialogProps {
   onRefresh: () => void;
@@ -41,7 +32,6 @@ export function AddResourceDialog({
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [categoryValue, setCategoryValue] = useState("");
-  const [operatingMode, setOperatingMode] = useState<"timed" | "direct_sale">("timed");
 
   // Helper untuk menyesuaikan Copywriting berdasarkan Sektor Bisnis
   const getPlaceholder = () => {
@@ -86,46 +76,14 @@ export function AddResourceDialog({
       social_space: "MISAL: MEETING / COWORKING / EVENT",
     }[category || ""] || "MISAL: KATEGORI / JENIS UNIT";
 
-  const modeMeta =
-    operatingMode === "direct_sale"
-      ? {
-          badge: "DIRECT SALE",
-          helper: "Cocok untuk kasir atau katalog jual langsung.",
-          nameLabel:
-            category === "sport_center" ? "NAMA COUNTER / PRODUK" : "NAMA RESOURCE JUAL",
-          categoryPlaceholder: "MISAL: MINUMAN / MAKANAN / REGULER",
-        }
-      : {
-            badge: "DEFAULT TIMED",
-            helper: "Cocok untuk unit yang pakai jadwal dan slot.",
-            nameLabel: labels.label,
-            categoryPlaceholder: timedCategoryPlaceholder,
-          };
-
-  const operatingModeOptions: Array<{
-    value: "timed" | "direct_sale";
-    label: string;
-    description: string;
-    icon: typeof Clock3;
-  }> = [
-    {
-      value: "timed",
-      label: "Timed",
-      description: "Pakai jadwal dan slot.",
-      icon: Clock3,
-    },
-    {
-      value: "direct_sale",
-      label: "Direct sale",
-      description: "POS tanpa slot waktu.",
-      icon: ShoppingBag,
-    },
-  ];
+  const modeMeta = {
+    nameLabel: labels.label,
+    categoryPlaceholder: timedCategoryPlaceholder,
+  };
 
   const resetForm = () => {
     setName("");
     setCategoryValue("");
-    setOperatingMode("timed");
   };
 
   const onSubmit = async (event: React.FormEvent) => {
@@ -134,7 +92,6 @@ export function AddResourceDialog({
     const payload = {
       name: name.trim().toUpperCase(),
       category: categoryValue.trim().toUpperCase(),
-      operating_mode: operatingMode,
     };
 
     try {
@@ -205,81 +162,6 @@ export function AddResourceDialog({
                 required
                 autoComplete="off"
               />
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  MODE OPERASIONAL
-                </Label>
-                <Badge
-                  variant="secondary"
-                  className="border-none bg-blue-50 px-2 py-0 text-[10px] font-semibold text-blue-600"
-                >
-                  {modeMeta.badge}
-                </Badge>
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {operatingModeOptions.map((option) => {
-                  const Icon = option.icon;
-                  const isActive = operatingMode === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setOperatingMode(option.value)}
-                      className={cn(
-                        "flex items-start gap-2.5 rounded-2xl border p-2.5 text-left transition-all",
-                        isActive
-                          ? "border-blue-500 bg-blue-50 shadow-[0_0_0_1px_rgba(37,99,235,0.08)]"
-                          : "border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-white/10 dark:bg-white/5 dark:hover:border-white/20",
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-                          isActive
-                            ? "bg-blue-600 text-white"
-                            : "bg-white text-slate-500 dark:bg-slate-900 dark:text-slate-300",
-                        )}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={cn(
-                              "text-[13px] font-semibold",
-                              isActive
-                                ? "text-blue-700 dark:text-blue-200"
-                                : "text-slate-900 dark:text-white",
-                            )}
-                          >
-                            {option.label}
-                          </span>
-                          <span
-                            className={cn(
-                              "h-2 w-2 rounded-full border",
-                              isActive
-                                ? "border-blue-600 bg-blue-600"
-                                : "border-slate-300 bg-transparent dark:border-slate-600",
-                            )}
-                          />
-                        </div>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                          {option.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-start gap-2 px-1">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-500" />
-                <p className="text-[11px] leading-relaxed text-slate-500">
-                  {modeMeta.helper}
-                </p>
-              </div>
             </div>
 
             {/* INPUT KATEGORI - OPTIONAL */}

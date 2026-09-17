@@ -23,7 +23,6 @@ import {
   Briefcase,
   Check,
   Package2,
-  ShoppingBag,
   AlertTriangle,
   type LucideIcon,
 } from "lucide-react";
@@ -44,7 +43,6 @@ type ResourceRow = {
   name: string;
   category?: string;
   status?: string;
-  operating_mode?: string;
   description?: string;
   image_url?: string;
   main_option_count?: number;
@@ -167,9 +165,6 @@ export default function ResourcesPage() {
   const [error, setError] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ResourceRow | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [modeFilter, setModeFilter] = useState<
-    "all" | "timed" | "direct_sale" | "hybrid"
-  >("all");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "name">("newest");
 
   const fetchResources = async () => {
@@ -265,37 +260,6 @@ export default function ResourcesPage() {
     }
   };
 
-  const operatingModeMeta = (mode?: string) => {
-    switch (mode) {
-      case "direct_sale":
-        return {
-          label: "Jual langsung",
-          hint: "Masuk ke POS tanpa slot waktu",
-          className:
-            "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200",
-        };
-      case "hybrid":
-        return {
-          label: "Hybrid",
-          hint: "Bisa booking dan bisa jual langsung",
-          className:
-            "bg-violet-500/10 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200",
-        };
-      default:
-        return {
-          label: "Booking",
-          hint: "Dipakai untuk jadwal, sesi, dan durasi",
-          className:
-            "bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[color:rgba(59,130,246,0.14)] dark:text-[var(--bookinaja-100)]",
-        };
-    }
-  };
-
-  const normalizeOperatingMode = (mode?: string) => {
-    if (mode === "direct_sale" || mode === "hybrid") return mode;
-    return "timed" as const;
-  };
-
   const totalPackages = useMemo(
     () =>
       resources.reduce(
@@ -313,68 +277,26 @@ export default function ResourcesPage() {
     [resources],
   );
 
-  const directSaleCount = useMemo(
-    () =>
-      resources.filter(
-        (resource) => normalizeOperatingMode(resource.operating_mode) === "direct_sale",
-      ).length,
-    [resources],
-  );
-
-  const availableModeFilters = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          resources.map((resource) =>
-            normalizeOperatingMode(resource.operating_mode),
-          ),
-        ),
-      ),
-    [resources],
-  );
-
-  const shouldShowModeFilter = availableModeFilters.length > 1;
-
   const filteredResources = useMemo(() => {
-    const filtered = resources.filter((resource) => {
-      if (modeFilter === "all") return true;
-      return normalizeOperatingMode(resource.operating_mode) === modeFilter;
-    });
-
     const toTime = (value?: string) => {
       const time = value ? new Date(value).getTime() : NaN;
       return Number.isNaN(time) ? 0 : time;
     };
 
-    return [...filtered].sort((a, b) => {
+    return [...resources].sort((a, b) => {
       if (sortBy === "name") {
         return a.name.localeCompare(b.name, "id", { sensitivity: "base" });
       }
       const diff = toTime(a.created_at) - toTime(b.created_at);
       return sortBy === "oldest" ? diff : -diff;
     });
-  }, [modeFilter, resources, sortBy]);
+  }, [resources, sortBy]);
 
   const sortOptions = [
     { value: "newest" as const, label: "Terbaru" },
     { value: "oldest" as const, label: "Terlama" },
     { value: "name" as const, label: "Nama A–Z" },
   ];
-
-  const modeFilterOptions = [
-    { value: "all" as const, label: "Semua" },
-    { value: "timed" as const, label: "Booking" },
-    { value: "direct_sale" as const, label: "Jual langsung" },
-    { value: "hybrid" as const, label: "Hybrid" },
-  ].filter(
-    (option) => option.value === "all" || availableModeFilters.includes(option.value),
-  );
-
-  useEffect(() => {
-    if (modeFilter !== "all" && !availableModeFilters.includes(modeFilter)) {
-      setModeFilter("all");
-    }
-  }, [availableModeFilters, modeFilter]);
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-4 px-3 pb-20 pt-3 font-plus-jakarta md:px-4">
@@ -401,7 +323,7 @@ export default function ResourcesPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="grid grid-cols-3 gap-2">
             <ResourceMetricCard
               label="Total unit"
               value={String(resources.length)}
@@ -426,42 +348,9 @@ export default function ResourcesPage() {
               tone="amber"
               loading={loading}
             />
-            <ResourceMetricCard
-              label="Jual langsung"
-              value={String(directSaleCount)}
-              hint="Masuk POS"
-              icon={ShoppingBag}
-              tone="slate"
-              loading={loading}
-            />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {shouldShowModeFilter ? (
-              <div className="flex flex-wrap gap-1.5">
-                {modeFilterOptions.map((option) => {
-                  const isActive = modeFilter === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setModeFilter(option.value)}
-                      className={cn(
-                        "inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide transition-colors",
-                        isActive
-                          ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-[var(--bookinaja-200)] hover:text-[var(--bookinaja-700)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <span />
-            )}
-
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
                 Urutkan
@@ -511,15 +400,8 @@ export default function ResourcesPage() {
             {filteredResources.map((res) => {
               const mainItemsCount = Number(res.main_option_count || 0);
               const addonCount = Number(res.addon_count || 0);
-              const modeMeta = operatingModeMeta(res.operating_mode);
-              const isDirectSale =
-                normalizeOperatingMode(res.operating_mode) === "direct_sale";
-              const cardDescription = isDirectSale
-                ? "Jual langsung di POS tanpa jadwal sesi."
-                : "Dipakai untuk booking per jam, sesi, atau durasi.";
-              const summaryLabel = isDirectSale
-                ? `${mainItemsCount} item jual`
-                : `${mainItemsCount} paket`;
+              const cardDescription = "Dipakai untuk booking per jam, sesi, atau durasi.";
+              const summaryLabel = `${mainItemsCount} paket`;
               const addonLabel =
                 addonCount > 0 ? `${addonCount} add-on` : "Tanpa add-on";
               const readinessLabel =
@@ -547,17 +429,7 @@ export default function ResourcesPage() {
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
-                    <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={cn(
-                            "inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide backdrop-blur-sm",
-                            modeMeta.className,
-                          )}
-                        >
-                          {modeMeta.label}
-                        </span>
-                      </div>
+                    <div className="absolute inset-x-3 top-3 flex items-start justify-end gap-2">
                       <span
                         className={cn(
                           "inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide backdrop-blur-sm",
@@ -617,21 +489,6 @@ export default function ResourcesPage() {
             })}
           </div>
         </DashboardPanel>
-      ) : resources.length > 0 ? (
-        <AdminSurfaceEmpty
-          title="Tidak ada resource di mode ini"
-          description="Filter mode sedang aktif, tapi belum ada resource yang cocok. Ganti filter untuk melihat katalog lain."
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModeFilter("all")}
-              className="rounded-xl"
-            >
-              Tampilkan semua mode
-            </Button>
-          }
-        />
       ) : (
         <AdminSurfaceEmpty
           title="Belum ada resource"

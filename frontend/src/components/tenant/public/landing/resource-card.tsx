@@ -30,25 +30,16 @@ export function ResourceCard({
 }: ResourceCardProps) {
   const tone = getLandingPresetTone(preset);
   const bestPrice = getBestPrice(res);
-  const mode = String(res.operating_mode || "timed").toLowerCase();
-  const isDirectSale = mode === "direct_sale";
-  const isTimed = !isDirectSale;
   const rawUnit = String(bestPrice?.unit || "").trim().toLowerCase();
-  const priceUnitLabel = bestPrice?.unit || (isDirectSale ? "pcs" : "jam");
-  const footerLabel = isDirectSale ? "Harga produk" : "Mulai dari";
-  const modeLabel = isDirectSale ? "Produk" : "Booking";
+  const priceUnitLabel = bestPrice?.unit || "jam";
+  const footerLabel = "Mulai dari";
+  const modeLabel = "Booking";
   const detailHref = `/resources/${res.id}`;
-  const bookHref = isDirectSale ? `/orders/${res.id}` : `/bookings/${res.id}`;
-  const bookLabel = isDirectSale ? "Pesan sekarang" : "Booking sekarang";
-  const directSaleDescription =
-    res.description || "Pilih produk lalu lanjutkan checkout tanpa perlu memilih slot waktu.";
+  const bookHref = `/bookings/${res.id}`;
+  const bookLabel = "Booking sekarang";
   const timedDescription =
     res.description || "Resource siap ditampilkan untuk booking customer.";
-  const resolvedPriceUnitLabel = isDirectSale
-    ? rawUnit && rawUnit !== "sesi"
-      ? rawUnit
-      : "pcs"
-    : rawUnit || priceUnitLabel;
+  const resolvedPriceUnitLabel = rawUnit || priceUnitLabel;
 
   const cardRadiusClass =
     radiusStyle === "square"
@@ -102,7 +93,7 @@ export function ResourceCard({
                   {res.name}
                 </h3>
                 <p className={cn("mt-3 line-clamp-3 text-sm leading-6", tone.body)}>
-                  {isDirectSale ? directSaleDescription : timedDescription}
+                  {timedDescription}
                 </p>
               </div>
 
@@ -133,9 +124,7 @@ export function ResourceCard({
                   </div>
                 ) : (
                   <div className={cn("mt-2 text-sm font-semibold", tone.body)}>
-                    {isTimed
-                      ? "Harga tampil saat opsi booking utama tersedia"
-                      : "Harga tampil saat produk utama tersedia"}
+                    Harga tampil saat opsi booking utama tersedia
                   </div>
                 )}
               </div>

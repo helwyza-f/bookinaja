@@ -191,7 +191,7 @@ const buildReceiptLineItems = (booking: ReceiptBooking) => {
 
   if (orders.length > 0) {
     if (lines.length > 0) lines.push("");
-    lines.push(booking.receipt_kind === "pos" ? "ITEM TERJUAL" : "F&B / TAMBAHAN");
+    lines.push(booking.receipt_kind === "pos" ? "ITEM TERJUAL" : "MENU / TAMBAHAN");
     orders.forEach((item) => {
       const qty = Math.max(Number(item.quantity || 1), 1);
       const total = Number(item.subtotal || 0);
