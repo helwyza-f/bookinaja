@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme.dart';
+import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../repositories/settings_repository.dart';
@@ -142,6 +144,11 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   final Map<String, TextEditingController> _sec = {};
   final Map<String, String> _secInit = {};
   final Set<String> _secTypes = {}; // tipe section yang benar-benar dipakai tenant
+  // Foto section "Tentang" (props.image_url) — mirror editor foto di web.
+  final _picker = ImagePicker();
+  String _aboutImage = '';
+  String _aboutImageInit = '';
+  bool _uploadingAbout = false;
 
   @override
   void initState() {
@@ -253,6 +260,12 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           (_sec[k] ??= TextEditingController()).text = v;
           _secInit[k] = v;
         }
+        // Foto section "Tentang" (opsional) — hanya bila section-nya dipakai.
+        if (_secTypes.contains('about')) {
+          final ap = propsCache['about'] ??= _sectionProps(s, 'about');
+          _aboutImage = '${ap['image_url'] ?? ''}';
+          _aboutImageInit = _aboutImage;
+        }
         if (url.isNotEmpty) _previewUrl = url;
       });
     } catch (_) {
@@ -296,6 +309,94 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
         return;
       }
     }
+  }
+
+  Future<ImageSource?> _sourceSheet() => pickImageSource(context, title: 'Foto tentang bisnis');
+
+  /// Unggah foto section "Tentang" → simpan URL ke state (persist saat Simpan).
+  Future<void> _pickAboutImage() async {
+    final repo = context.read<SettingsRepository>();
+    final source = await _sourceSheet();
+    if (source == null) return;
+    try {
+      final x = await _picker.pickImage(source: source, imageQuality: 82, maxWidth: 1200);
+      if (x == null) return;
+      setState(() => _uploadingAbout = true);
+      final url = await repo.uploadImage(x.path);
+      if (!mounted) return;
+      setState(() {
+        _aboutImage = url;
+        _uploadingAbout = false;
+        _dirty = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingAbout = false);
+      BkToast.error(context, 'Gagal mengunggah gambar', subtitle: '$e');
+    }
+  }
+
+  void _removeAboutImage() => setState(() {
+        _aboutImage = '';
+        _dirty = true;
+      });
+
+  /// Kartu foto "Tentang" — mirror editor foto di web (Ganti/Hapus). Opsional.
+  Widget _aboutImagePicker() {
+    final has = _aboutImage.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('FOTO TENTANG BISNIS',
+            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: _uploadingAbout ? null : _pickAboutImage,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(BK.r14),
+            child: Container(
+              height: 160,
+              decoration: BoxDecoration(
+                color: BK.card,
+                border: Border.all(color: BK.line),
+                image: (!_uploadingAbout && has)
+                    ? DecorationImage(image: NetworkImage(_aboutImage), fit: BoxFit.cover)
+                    : null,
+              ),
+              child: _uploadingAbout
+                  ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)))
+                  : has
+                      ? null
+                      : Center(
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.add_photo_alternate_outlined, color: BK.ink3, size: 26),
+                            const SizedBox(height: 6),
+                            Text('Unggah foto', style: BKText.bodySm.copyWith(color: BK.ink3)),
+                          ]),
+                        ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          TextButton(
+            onPressed: _uploadingAbout ? null : _pickAboutImage,
+            style: TextButton.styleFrom(foregroundColor: BK.accent, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
+            child: Text(has ? 'Ganti' : 'Unggah foto', style: BKText.bodyMd),
+          ),
+          if (has && !_uploadingAbout) ...[
+            const SizedBox(width: 16),
+            TextButton(
+              onPressed: _removeAboutImage,
+              style: TextButton.styleFrom(foregroundColor: BK.crit, padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
+              child: const Text('Hapus', style: BKText.bodyMd),
+            ),
+          ],
+        ]),
+        Text('Opsional — foto pendukung di section "Tentang".',
+            style: BKText.hintN.copyWith(height: 1.35)),
+      ]),
+    );
   }
 
   /// Buka pratinjau penuh yang otomatis scroll + highlight [field] di halaman.
@@ -364,7 +465,8 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
       // yang berubah; page & theme dikirim utuh agar konfigurasi lain aman.
       final ctaChanged = _cta.text.trim() != _ctaInitial.trim();
       final changedSec = _sec.entries.where((e) => e.value.text.trim() != (_secInit[e.key] ?? '').trim()).toList();
-      if (_pb != null && (ctaChanged || changedSec.isNotEmpty)) {
+      final aboutImgChanged = _aboutImage.trim() != _aboutImageInit.trim();
+      if (_pb != null && (ctaChanged || changedSec.isNotEmpty || aboutImgChanged)) {
         final form = _pb!['booking_form'] is Map
             ? Map<String, dynamic>.from(_pb!['booking_form'] as Map)
             : <String, dynamic>{};
@@ -373,6 +475,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           final dot = e.key.indexOf('.');
           _setSectionProp(e.key.substring(0, dot), e.key.substring(dot + 1), e.value.text.trim());
           _secInit[e.key] = e.value.text.trim();
+        }
+        if (aboutImgChanged) {
+          _setSectionProp('about', 'image_url', _aboutImage.trim());
+          _aboutImageInit = _aboutImage.trim();
         }
         await repo.savePageBuilder(page: _pb!['page'] ?? const {}, theme: _pb!['theme'], bookingForm: form);
         _ctaInitial = _cta.text.trim();
@@ -701,6 +807,10 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
           maxLines: f.maxLines,
           badge: isHeroDesc ? _Badge.wajib : _Badge.opsional,
           field: isHeroDesc ? 'hero_desc' : null));
+      // Foto pendukung "Tentang" tepat di bawah field deskripsi about.
+      if (f.type == 'about' && f.key == 'description') {
+        widgets.add(_aboutImagePicker());
+      }
     }
     if (widgets.isNotEmpty) widgets.add(const SizedBox(height: 8));
     return widgets;
