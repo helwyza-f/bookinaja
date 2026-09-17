@@ -196,24 +196,27 @@ export function MenuSectionBody({
   }
 
   return (
+    // Chips jadi anak langsung container tinggi ini (bukan wrapper pendek) agar
+    // position:sticky punya ruang jalan saat scroll. Jarak ke item lewat mt di
+    // pembungkus item, bukan mb pada chips.
     <div className="w-full">
       {orderBanner}
       {showCategoryChips ? (
-        <div className="mb-6">
-          <CategoryChips
-            categories={categories}
-            active={activeCategory}
-            onSelect={setActiveCategory}
-            primaryColor={primaryColor}
-            secondaryButtonClass={themeVisuals.secondaryButtonClass}
-          />
-        </div>
+        <CategoryChips
+          categories={categories}
+          active={activeCategory}
+          onSelect={setActiveCategory}
+          primaryColor={primaryColor}
+          secondaryButtonClass={themeVisuals.secondaryButtonClass}
+        />
       ) : null}
-      {filtered.length ? renderItems(filtered) : (
-        <p className={cn("py-10 text-center text-sm", themeVisuals.bodyClass)}>
-          Belum ada menu di kategori ini.
-        </p>
-      )}
+      <div className={showCategoryChips ? "mt-4 md:mt-6" : undefined}>
+        {filtered.length ? renderItems(filtered) : (
+          <p className={cn("py-10 text-center text-sm", themeVisuals.bodyClass)}>
+            Belum ada menu di kategori ini.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -232,7 +235,9 @@ function CategoryChips({
   secondaryButtonClass: string;
 }) {
   return (
-    <div className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+    // Sticky kategori saat scroll di mobile — pola sama dgn katalog layanan
+    // (resource). Nempel di bawah navbar (top-[82px]); desktop tetap wrap/center.
+    <div className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] max-md:sticky max-md:top-[82px] max-md:z-30 max-md:border-b max-md:border-black/10 max-md:bg-white/80 max-md:py-3 max-md:backdrop-blur-md max-md:dark:border-white/10 max-md:dark:bg-neutral-900/80 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
       {[null, ...categories].map((cat) => {
         const isActive = (cat === null && active === null) || (cat !== null && active === cat);
         return (
