@@ -9,10 +9,17 @@ import '../repositories/admin_notifications_repository.dart';
 /// foreground, saat navigasi, dan otomatis saat ada event realtime masuk
 /// (booking/pembayaran/order/sesi menghasilkan notifikasi staff).
 class AdminNotificationsController extends ChangeNotifier {
-  AdminNotificationsController(this._repo) {
+  AdminNotificationsController(this._repo, {this.isAdminSession}) {
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
   }
   final AdminNotificationsRepository _repo;
+
+  /// Sesi aktif adalah admin/staff (bukan customer)? Badge notifikasi staff
+  /// memakai endpoint admin (/notifications/unread-count, AdminOnly). Saat sesi
+  /// customer, memanggilnya = 403 sah + bocor ke log. Guard di sini agar refresh
+  /// realtime hanya jalan untuk sesi bisnis. Null = anggap boleh (kompat lama).
+  final bool Function()? isAdminSession;
+  bool get _adminActive => isAdminSession?.call() ?? true;
 
   int _unread = 0;
   int get unread => _unread;
@@ -21,6 +28,9 @@ class AdminNotificationsController extends ChangeNotifier {
   Timer? _refreshDebounce;
 
   void _onRealtimeEvent(RealtimeEvent event) {
+    // Sesi customer: jangan pernah menembak endpoint admin dari event realtime
+    // (mis. customer meng-upload bukti → event payment.* → 403 sah di log).
+    if (!_adminActive) return;
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     // Event yang berpotensi memunculkan notifikasi staff baru.
@@ -36,6 +46,7 @@ class AdminNotificationsController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (!_adminActive) return; // sesi non-admin → endpoint admin akan 403
     try {
       final n = await _repo.unreadCount();
       if (n != _unread) {

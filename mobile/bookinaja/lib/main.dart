@@ -98,7 +98,12 @@ void main() async {
   final notificationsRepo = NotificationsRepository(api);
   final notificationsController = NotificationsController(notificationsRepo);
   final adminNotificationsRepo = AdminNotificationsRepository(api);
-  final adminNotificationsController = AdminNotificationsController(adminNotificationsRepo);
+  // Badge notifikasi staff hanya untuk sesi bisnis (owner/staff). Saat sesi
+  // customer, guard mencegah refresh realtime menembak endpoint AdminOnly (403).
+  final adminNotificationsController = AdminNotificationsController(
+    adminNotificationsRepo,
+    isAdminSession: () => authController.isLoggedIn && !authController.isCustomer,
+  );
 
   // Push notification (FCM) — best-effort; gagal init tak menghentikan app.
   PushService.instance.bindApi(api);
@@ -108,7 +113,8 @@ void main() async {
     // → 401 sah → jangan sampai memicu alur sesi-berakhir.
     if (authController.isCustomer) {
       notificationsController.refresh();
-    } else if (authController.isStaff) {
+    } else if (authController.isLoggedIn) {
+      // Owner & staff (sesi admin) → badge notifikasi staff.
       adminNotificationsController.refresh();
     }
   };
