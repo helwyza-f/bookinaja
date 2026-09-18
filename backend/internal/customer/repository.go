@@ -977,7 +977,7 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 		SELECT
 			c.*,
 			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
-			COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0) AS total_spent,
+			(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))::bigint AS total_spent,
 			NULLIF(GREATEST(
 				COALESCE(bstats.last_visit, 'epoch'::timestamptz),
 				COALESCE(ostats.last_visit, 'epoch'::timestamptz)
@@ -1018,7 +1018,7 @@ func (r *Repository) FindByID(ctx context.Context, id uuid.UUID) (*Customer, err
 		SELECT
 			c.*,
 			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
-			COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0) AS total_spent,
+			(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))::bigint AS total_spent,
 			NULLIF(GREATEST(
 				COALESCE(bstats.last_visit, 'epoch'::timestamptz),
 				COALESCE(ostats.last_visit, 'epoch'::timestamptz)
@@ -1058,7 +1058,7 @@ func (r *Repository) FindByIDForTenant(ctx context.Context, id, tenantID uuid.UU
 		SELECT
 			c.*,
 			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
-			COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0) AS total_spent,
+			(COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0))::bigint AS total_spent,
 			NULLIF(GREATEST(
 				COALESCE(bstats.last_visit, 'epoch'::timestamptz),
 				COALESCE(ostats.last_visit, 'epoch'::timestamptz)
