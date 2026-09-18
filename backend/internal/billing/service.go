@@ -525,6 +525,39 @@ func (s *Service) SalesInsight(ctx context.Context, tenantID uuid.UUID, q Report
 	return res, nil
 }
 
+// SalesBreakdown menjalankan tiga breakdown (kanal, kasir, jam) paralel → satu
+// respons, memangkas round-trip klien untuk drill-down Ringkasan Penjualan.
+func (s *Service) SalesBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (SalesBreakdownRes, error) {
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		res  SalesBreakdownRes
+		errs []error
+	)
+	run := func(fn func() (TenantSeriesRes, error), dst *TenantSeriesRes) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r, err := fn()
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				errs = append(errs, err)
+				return
+			}
+			*dst = r
+		}()
+	}
+	run(func() (TenantSeriesRes, error) { return s.repo.ChannelBreakdown(ctx, tenantID, q) }, &res.ByChannel)
+	run(func() (TenantSeriesRes, error) { return s.repo.StaffBreakdown(ctx, tenantID, q) }, &res.ByStaff)
+	run(func() (TenantSeriesRes, error) { return s.repo.HourlyBreakdown(ctx, tenantID, q) }, &res.ByHour)
+	wg.Wait()
+	if len(errs) > 0 {
+		return SalesBreakdownRes{}, errs[0]
+	}
+	return res, nil
+}
+
 func (s *Service) ListTenantMidtransNotifications(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantMidtransNotificationReportRes, error) {
 	return s.repo.ListTenantMidtransNotifications(ctx, tenantID, q)
 }

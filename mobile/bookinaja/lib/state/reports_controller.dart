@@ -49,6 +49,7 @@ class _RangeState {
 
   AsyncValue<List<CustomerRow>>? customers;
   AsyncValue<SalesData>? sales;
+  AsyncValue<SalesBreakdown>? breakdown; // drill-down penjualan (kanal/kasir/jam)
   AsyncValue<List<ProductLine>>? resourceMix; // layanan terlaris (booking)
 }
 
@@ -91,6 +92,7 @@ class ReportsController extends ChangeNotifier {
   TxnFilter get txnFilter => _cur.txnFilter;
   AsyncValue<List<CustomerRow>> get customers => _cur.customers ?? const AsyncValue.loading();
   AsyncValue<SalesData> get sales => _cur.sales ?? const AsyncValue.loading();
+  AsyncValue<SalesBreakdown> get breakdown => _cur.breakdown ?? const AsyncValue.loading();
   AsyncValue<List<ProductLine>> get resourceMix => _cur.resourceMix ?? const AsyncValue.loading();
 
   // --- Navigasi periode ---
@@ -236,6 +238,21 @@ class ReportsController extends ChangeNotifier {
     if (r.key == range.key) notifyListeners();
   }
 
+  Future<void> ensureBreakdown() async {
+    final st = _cur;
+    if (st.breakdown?.hasData == true) return;
+    final r = range;
+    st.breakdown = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      final data = await _repo.salesBreakdown(from: r.from, to: r.to);
+      _state(r).breakdown = AsyncValue.data(data);
+    } catch (e) {
+      _state(r).breakdown = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
   Future<void> ensureResourceMix() async {
     final st = _cur;
     if (st.resourceMix?.hasData == true) return;
@@ -274,13 +291,16 @@ class ReportsController extends ChangeNotifier {
       // sedang ditampilkan — mis. tab Kas terbuka saat shift dibuka/ditutup.
       final st = _cur;
       final hadSales = st.sales?.hasData == true;
+      final hadBreakdown = st.breakdown?.hasData == true;
       final hadCustomers = st.customers?.hasData == true;
       final hadResource = st.resourceMix?.hasData == true;
       st.sales = null;
+      st.breakdown = null;
       st.customers = null;
       st.resourceMix = null;
       refresh();
       if (hadSales) ensureSales();
+      if (hadBreakdown) ensureBreakdown();
       if (hadCustomers) ensureCustomers();
       if (hadResource) ensureResourceMix();
     });

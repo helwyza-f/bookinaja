@@ -115,6 +115,13 @@ class ReportsRepository {
     );
   }
 
+  /// Breakdown Ringkasan Penjualan per kanal/kasir/jam (drill-down Fase 2).
+  /// Satu endpoint gabungan (`/reports/sales-breakdown`) → 1 round-trip.
+  Future<SalesBreakdown> salesBreakdown({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/sales-breakdown?${_range(from, to)}');
+    return SalesBreakdown.fromJson(res);
+  }
+
   /// Layanan/resource terlaris (sisi booking) — padanan product-mix. Memakai
   /// ProductLine yang sama (name=resource, qty=jumlah booking, revenue=omzet).
   Future<List<ProductLine>> resourceMix({required DateTime from, required DateTime to}) async {

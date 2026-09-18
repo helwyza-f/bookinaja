@@ -715,6 +715,8 @@ func (r *Repository) revenueReportBaseSQL() string {
 				b.payment_status AS status_bayar,
 				b.payment_method,
 				COALESCE(NULLIF(pmb.display_name, ''), b.payment_method) AS payment_method_label,
+				'booking'::text AS channel,
+				'—'::text AS kasir,
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				COALESCE(b.balance_due, 0)::numeric AS sisa,
@@ -738,6 +740,8 @@ func (r *Repository) revenueReportBaseSQL() string {
 				so.payment_status AS status_bayar,
 				so.payment_method,
 				COALESCE(NULLIF(pms.display_name, ''), so.payment_method) AS payment_method_label,
+				COALESCE(NULLIF(so.channel, ''), 'kasir') AS channel,
+				COALESCE(NULLIF(u.name, ''), 'Kasir') AS kasir,
 				COALESCE(so.grand_total, 0)::numeric AS total,
 				COALESCE(so.paid_amount, 0)::numeric AS paid,
 				COALESCE(so.balance_due, 0)::numeric AS sisa,
@@ -746,6 +750,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			LEFT JOIN customers c ON c.id = so.customer_id
 			LEFT JOIN resources res ON res.id = so.resource_id
 			LEFT JOIN tenant_payment_methods pms ON pms.tenant_id = so.tenant_id AND pms.code = so.payment_method
+			LEFT JOIN users u ON u.id = so.created_by_user_id
 			WHERE so.tenant_id = $1
 			  AND LOWER(COALESCE(so.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
 		)`
@@ -825,6 +830,92 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 	tzArg := len(args)
 	rows, err := r.db.QueryxContext(ctx, base+fmt.Sprintf(` SELECT
 			(tanggal AT TIME ZONE $%d)::date AS day,
+			COALESCE(SUM(total), 0) AS revenue,
+			COALESCE(SUM(paid), 0) AS received,
+			COUNT(*) AS txn
+		FROM report`+whereSQL+` GROUP BY 1 ORDER BY 1`, tzArg), args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// ChannelBreakdown — omzet, penerimaan & jumlah transaksi per kanal
+// (booking / kasir / dinein / takeaway) dari CTE revenue gabungan.
+func (r *Repository) ChannelBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.revenueReportBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		StatusColumns: []string{"status", "status_bayar"},
+		MethodColumn:  "payment_method",
+		SourceColumn:  "tipe",
+	}, tenantID)
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			channel AS channel,
+			COALESCE(SUM(total), 0) AS revenue,
+			COALESCE(SUM(paid), 0) AS received,
+			COUNT(*) AS txn
+		FROM report`+whereSQL+` GROUP BY 1 ORDER BY revenue DESC`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// StaffBreakdown — omzet & jumlah transaksi per kasir (created_by_user_id → nama
+// user). Booking dikelompokkan sebagai '—' (tak punya kasir).
+func (r *Repository) StaffBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.revenueReportBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		StatusColumns: []string{"status", "status_bayar"},
+		MethodColumn:  "payment_method",
+		SourceColumn:  "tipe",
+	}, tenantID)
+	rows, err := r.db.QueryxContext(ctx, base+` SELECT
+			kasir AS kasir,
+			COALESCE(SUM(total), 0) AS revenue,
+			COALESCE(SUM(paid), 0) AS received,
+			COUNT(*) AS txn
+		FROM report`+whereSQL+` GROUP BY 1 ORDER BY revenue DESC`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// HourlyBreakdown — omzet & jumlah transaksi per jam (0–23) menurut zona tenant,
+// untuk melihat jam ramai.
+func (r *Repository) HourlyBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.revenueReportBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		StatusColumns: []string{"status", "status_bayar"},
+		MethodColumn:  "payment_method",
+		SourceColumn:  "tipe",
+	}, tenantID)
+	args = append(args, reportTZ(q))
+	tzArg := len(args)
+	rows, err := r.db.QueryxContext(ctx, base+fmt.Sprintf(` SELECT
+			EXTRACT(HOUR FROM (tanggal AT TIME ZONE $%d))::int AS hour,
 			COALESCE(SUM(total), 0) AS revenue,
 			COALESCE(SUM(paid), 0) AS received,
 			COUNT(*) AS txn

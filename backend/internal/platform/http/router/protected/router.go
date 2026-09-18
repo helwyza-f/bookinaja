@@ -464,6 +464,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/resource-mix", cfg.BillingHandler.GetTenantResourceMix)
 				// Gabungan ketiganya (1 round-trip) untuk section Penjualan mobile.
 				reports.GET("/sales-insight", cfg.BillingHandler.GetTenantSalesInsight)
+				// Breakdown dimensi (kanal/kasir/jam) untuk drill-down Penjualan.
+				reports.GET("/sales-breakdown", cfg.BillingHandler.GetTenantSalesBreakdown)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

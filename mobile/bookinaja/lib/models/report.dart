@@ -195,6 +195,51 @@ class SalesData {
   }
 }
 
+/// Satu baris breakdown dimensi (kanal/kasir/jam): label + omzet/diterima/txn.
+class BreakdownLine {
+  final String label; // channel | kasir | jam ('0'..'23')
+  final int revenue;
+  final int received;
+  final int txn;
+  const BreakdownLine({required this.label, this.revenue = 0, this.received = 0, this.txn = 0});
+}
+
+/// Drill-down Ringkasan Penjualan: omzet per kanal, per kasir, dan per jam.
+/// Dari `/reports/sales-breakdown` (server-side, akurat seluruh periode).
+class SalesBreakdown {
+  final List<BreakdownLine> byChannel;
+  final List<BreakdownLine> byStaff;
+  final List<BreakdownLine> byHour;
+  const SalesBreakdown({this.byChannel = const [], this.byStaff = const [], this.byHour = const []});
+
+  static List<BreakdownLine> _parse(dynamic res, String labelKey) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) {
+      final j = Map<String, dynamic>.from(e);
+      return BreakdownLine(
+        label: '${j[labelKey] ?? ''}',
+        revenue: _money(j['revenue']),
+        received: _money(j['received']),
+        txn: _money(j['txn']),
+      );
+    }).toList();
+  }
+
+  factory SalesBreakdown.fromJson(dynamic res) {
+    final map = res is Map ? res : const {};
+    return SalesBreakdown(
+      byChannel: _parse(map['by_channel'], 'channel'),
+      byStaff: _parse(map['by_staff'], 'kasir'),
+      byHour: _parse(map['by_hour'], 'hour'),
+    );
+  }
+
+  bool get isEmpty => byChannel.isEmpty && byStaff.isEmpty && byHour.isEmpty;
+  int get maxChannelRevenue => byChannel.fold(0, (m, e) => e.revenue > m ? e.revenue : m);
+  int get maxStaffRevenue => byStaff.fold(0, (m, e) => e.revenue > m ? e.revenue : m);
+  int get maxHourRevenue => byHour.fold(0, (m, e) => e.revenue > m ? e.revenue : m);
+}
+
 /// Label ramah untuk kode metode bayar mentah.
 String _methodLabel(String code) {
   switch (code.toLowerCase()) {

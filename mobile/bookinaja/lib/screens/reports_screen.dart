@@ -291,6 +291,7 @@ class _DetailState extends State<_Detail> {
     switch (kind) {
       case ReportKind.sales:
         c.ensureSales();
+        c.ensureBreakdown(); // drill-down kanal/kasir/jam
         // Ringkasan kini juga tampilkan Layanan terlaris (resource booking) →
         // muat resource-mix bila mode punya booking.
         if (context.read<AuthController>().bookingEnabled) c.ensureResourceMix();
@@ -1349,6 +1350,9 @@ class _SalesSectionState extends State<_SalesSection> {
                 ]),
               ),
             const SizedBox(height: 20),
+            // Drill-down Fase 2: omzet per kasir & per jam (server-side, akurat
+            // seluruh periode).
+            _BreakdownSection(breakdown: context.watch<ReportsController>().breakdown),
             // Terlaris mode-aware (Produk kasir + Layanan/resource booking) —
             // sama komponen dgn menu Terlaris, biar Ringkasan lengkap.
             _TerlarisSection(
@@ -1361,6 +1365,93 @@ class _SalesSectionState extends State<_SalesSection> {
     );
   }
 
+}
+
+/// Drill-down Ringkasan Penjualan: omzet per kasir & jam ramai (Fase 2).
+/// Sumber: /reports/sales-breakdown (server-side). Section otomatis sembunyi
+/// bila data tak relevan (mis. per-kasir hanya '—' pada tenant booking_only).
+class _BreakdownSection extends StatelessWidget {
+  final AsyncValue<SalesBreakdown> breakdown;
+  const _BreakdownSection({required this.breakdown});
+
+  @override
+  Widget build(BuildContext context) {
+    final b = breakdown.data;
+    if (b == null) return const SizedBox.shrink(); // loading/error → diam
+    // Per-kasir bermakna hanya bila ada kasir nyata (bukan hanya '—' booking).
+    final staff = b.byStaff.where((e) => e.label != '—' && e.revenue > 0).toList();
+    final hours = b.byHour.where((e) => e.revenue > 0).toList();
+    final staffTotal = staff.fold<int>(0, (s, e) => s + e.revenue);
+    if (staff.isEmpty && hours.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (staff.isNotEmpty) ...[
+          _sectionLabel('OMZET PER KASIR'),
+          const SizedBox(height: 8),
+          BKCard(
+            child: Column(children: [
+              for (final e in staff) ...[
+                _barRow(e.label, e.revenue, staffTotal, BK.accent),
+                if (e != staff.last) const SizedBox(height: 12),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 20),
+        ],
+        if (hours.isNotEmpty) ...[
+          _sectionLabel('JAM RAMAI'),
+          const SizedBox(height: 8),
+          BKCard(child: _HourlyChart(hours: b.byHour, maxV: b.maxHourRevenue)),
+          const SizedBox(height: 20),
+        ],
+      ],
+    );
+  }
+}
+
+/// Bar chart omzet per jam (0–23). Menampilkan hanya jam dengan transaksi agar
+/// tak penuh 24 batang kosong; label jam di batang tertinggi.
+class _HourlyChart extends StatelessWidget {
+  final List<BreakdownLine> hours;
+  final int maxV;
+  const _HourlyChart({required this.hours, required this.maxV});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = hours.where((e) => e.revenue > 0).toList()
+      ..sort((a, b) => int.parse(a.label).compareTo(int.parse(b.label)));
+    if (active.isEmpty) return _empty('Belum ada transaksi pada periode ini.');
+    return SizedBox(
+      height: 130,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final h in active)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      height: maxV > 0 ? (h.revenue / maxV * 96).clamp(3.0, 96.0) : 3,
+                      decoration: BoxDecoration(
+                        color: BK.pend.withValues(alpha: 0.9),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.r4)),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(h.label,
+                        style: const TextStyle(fontSize: 9, color: BK.ink3)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Bar chart tren harian sederhana (inline, tanpa lib berat).

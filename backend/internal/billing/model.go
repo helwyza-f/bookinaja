@@ -251,3 +251,11 @@ type SalesInsightRes struct {
 	PaymentBreakdown TenantSeriesRes `json:"payment_breakdown"`
 	ProductMix       TenantSeriesRes `json:"product_mix"`
 }
+
+// SalesBreakdownRes — gabungan breakdown dimensi (kanal, kasir, jam) untuk
+// drill-down Ringkasan Penjualan dalam satu respons.
+type SalesBreakdownRes struct {
+	ByChannel TenantSeriesRes `json:"by_channel"`
+	ByStaff   TenantSeriesRes `json:"by_staff"`
+	ByHour    TenantSeriesRes `json:"by_hour"`
+}
