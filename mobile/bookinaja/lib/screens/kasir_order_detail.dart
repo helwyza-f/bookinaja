@@ -1130,8 +1130,26 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               Text('Siap diambil/diantar', style: BKText.bodyMd.copyWith(color: BK.live)),
             ]),
             const SizedBox(height: 6),
-            Text('Customer sudah diberi tahu. Serahkan pesanan, lalu tutup bon lewat tombol di bawah.',
-                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
+            Text(
+              order.balanceDue <= 0
+                  ? 'Customer sudah diberi tahu. Serahkan pesanan lalu tandai telah diambil.'
+                  : 'Customer sudah diberi tahu. Terima pembayaran di kasir lalu tutup bon lewat tombol di bawah.',
+              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
+            ),
+            // Sudah lunas → aksi eksplisit menyelesaikan pesanan (tutup bon). Bila
+            // belum lunas, penyelesaian lewat "Bayar & tutup" di bawah (bayar dulu).
+            if (order.balanceDue <= 0) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: BK.live, padding: const EdgeInsets.symmetric(vertical: 12)),
+                  onPressed: _acting ? null : () => _closeBon(order),
+                  icon: const Icon(Icons.done_all_rounded, size: 18),
+                  label: const Text('Tandai telah diambil', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ],
           ]),
       ]),
     );
