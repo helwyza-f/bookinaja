@@ -558,6 +558,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   /// tempat user memilih unit lalu memesan). Makan → "Lihat menu & pesan" (buka
   /// self-order). Hybrid → keduanya: Menu (sekunder) + Booking (utama).
   /// Kasir-langsung → "Buka lokasi".
+  // Label tombol anti-wrap: utuh & menyusut bila sempit (mis. "Pilih unit untuk
+  // booking" di tombol pill), tak wrap/terpotong bentuk rounded.
+  static Widget _btnLabel(String label) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(label, maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w800)),
+      );
+
   Widget _actionBar(TenantProfile p) {
     final offersMakan = p.offersDinein;
     // Sadar-mode: pos_only tak menawarkan booking walau resource lama tersimpan.
@@ -581,11 +588,11 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: BK.accent,
                 side: const BorderSide(color: BK.accent),
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               ),
               onPressed: () => _launchExternalUrl(mapsUri),
               icon: const Icon(Icons.place_rounded, size: 18),
-              label: const Text('Buka lokasi', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: _btnLabel('Buka lokasi'),
             ),
           ),
         ),
@@ -599,26 +606,26 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
         );
 
     final bookingBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
+      style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14)),
       onPressed: () => _jumpTo(_catalogKey),
       icon: const Icon(Icons.event_available_rounded, size: 18),
-      label: const Text('Pilih unit untuk booking', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800)),
+      label: _btnLabel('Pilih unit untuk booking'),
     );
     final menuBtnPrimary = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.makan, padding: const EdgeInsets.symmetric(vertical: 14)),
+      style: FilledButton.styleFrom(backgroundColor: BK.makan, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14)),
       onPressed: openMenu,
       icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
-      label: const Text('Lihat menu & pesan', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800)),
+      label: _btnLabel('Lihat menu & pesan'),
     );
     final menuBtnSecondary = OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         foregroundColor: BK.makan,
         side: BorderSide(color: BK.makan.withValues(alpha: 0.5)),
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
       onPressed: openMenu,
       icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
-      label: const Text('Menu', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800)),
+      label: _btnLabel('Menu'),
     );
 
     late final Widget row;
