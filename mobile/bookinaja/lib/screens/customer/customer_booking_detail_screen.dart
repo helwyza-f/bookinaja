@@ -647,6 +647,9 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       case 'awaiting_verification':
         return 'Pembayaran manualmu sudah dikirim dan sedang direview admin tenant.';
       case 'partial_paid':
+        if (d.balanceDue > 0 && (d.statusRaw == 'completed' || d.statusRaw == 'active')) {
+          return 'Sisa tagihan Rp${rupiah(d.balanceDue)}. Lunasi lewat tombol di bawah atau langsung di kasir.';
+        }
         return 'DP sudah tercatat. Sisa tagihan bisa dilunasi setelah sesi selesai.';
       case 'expired':
         return 'Pembayaran sebelumnya lewat batas waktu. Mulai lagi dari halaman pembayaran.';
@@ -806,9 +809,11 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     // → payment_status 'pending', atau retry 'failed'/'expired'). Mode none
     // ('unpaid') = bayar di tempat; DP sudah masuk ('partial_paid') = sisa
     // dilunasi di lokasi. Gate pakai payment_status, BUKAN balanceDue (0 di full).
-    final canPay = d.statusRaw != 'cancelled' &&
-        !d.hasPendingVerification &&
-        (d.paymentStatus == 'pending' || d.paymentStatus == 'failed' || d.paymentStatus == 'expired');
+    final needsUpfront = d.paymentStatus == 'pending' || d.paymentStatus == 'failed' || d.paymentStatus == 'expired';
+    // DP sudah masuk tapi masih ada sisa (mis. setelah sesi selesai) → beri jalur
+    // pelunasan mandiri. Dulu tak ada CTA sama sekali untuk 'partial_paid'.
+    final needsSettle = d.paymentStatus == 'partial_paid' && d.balanceDue > 0;
+    final canPay = d.statusRaw != 'cancelled' && !d.hasPendingVerification && (needsUpfront || needsSettle);
     final canCancel = d.canCustomerCancel;
     if (!canPay && !canCancel) return null;
 
@@ -831,7 +836,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           flex: 2,
           child: _primaryBtn(
             icon: Icons.payments_outlined,
-            label: 'Lanjutkan pembayaran',
+            label: needsSettle ? 'Lunasi sisa · Rp${rupiah(d.balanceDue)}' : 'Lanjutkan pembayaran',
             onPressed: _openPayment,
           ),
         ),
