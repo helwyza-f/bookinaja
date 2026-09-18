@@ -78,8 +78,18 @@ func (s *Service) Resolve(ctx context.Context, token string) (*ResolvedTable, er
 	return out, nil
 }
 
-// ListActivePublic mengembalikan meja aktif tenant untuk picker customer.
+// ListActivePublic mengembalikan meja aktif tenant untuk customer. Hanya bila
+// tenant benar-benar menerima self-order dine-in (fnb_published & bukan
+// booking_only) — kalau tidak, kembalikan kosong agar UI (mis. ajakan "scan QR
+// meja" di cart) tak muncul saat meja lama masih ada tapi dine-in dimatikan.
 func (s *Service) ListActivePublic(ctx context.Context, tenantID uuid.UUID) ([]PublicTable, error) {
+	allowed, err := s.repo.TenantAllowsDineIn(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return []PublicTable{}, nil
+	}
 	return s.repo.ListActivePublic(ctx, tenantID)
 }
 
