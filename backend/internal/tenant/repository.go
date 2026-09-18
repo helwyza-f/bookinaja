@@ -52,13 +52,13 @@ func (r *Repository) getUserCacheKey(id string) string {
 }
 
 func (r *Repository) getPublicTenantsCacheKey() string {
-	// v2: feed gabungan booking+makan dengan flag app_mode/offers_* — bump agar
-	// cache lama (tanpa flag) tak dipakai setelah deploy.
-	return "tenant:public:list:v2"
+	// v3: tambah offers_catalog (etalase katalog makan tanpa self-order) — bump
+	// agar cache lama (tanpa flag) tak dipakai setelah deploy.
+	return "tenant:public:list:v3"
 }
 
 func (r *Repository) getPublicDiscoverFeedCacheKey() string {
-	return "discover:public:feed:v1"
+	return "discover:public:feed:v2"
 }
 
 func (r *Repository) getPlatformBooleanSettingCacheKey(key string) string {
@@ -732,6 +732,15 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 				COALESCE(tenants.fnb_published, false) = true
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
 			) AS offers_dinein,
+			(
+				COALESCE(tenants.is_published, false) = true
+				AND COALESCE(tenants.fnb_published, false) = false
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+				AND EXISTS (
+					SELECT 1 FROM fnb_items fi3
+					WHERE fi3.tenant_id = tenants.id AND fi3.is_available = true
+				)
+			) AS offers_catalog,
 			COALESCE(price_stats.starting_price, 0) AS starting_price,
 			COALESCE(top_resource.name, '') AS top_resource_name,
 			COALESCE(top_resource.category, '') AS top_resource_type,
@@ -792,6 +801,16 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			OR (
 				COALESCE(tenants.fnb_published, false) = true
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+			)
+			-- (C) Etalase katalog makan: halaman katalog tayang (is_published) &
+			-- punya menu, walau self-order belum aktif → tampil "Lihat menu".
+			OR (
+				COALESCE(tenants.is_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+				AND EXISTS (
+					SELECT 1 FROM fnb_items fic
+					WHERE fic.tenant_id = tenants.id AND fic.is_available = true
+				)
 			)
 		)
 		ORDER BY tenants.discovery_priority DESC, tenants.created_at DESC, tenants.name ASC`)
@@ -863,6 +882,15 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 				COALESCE(tenants.fnb_published, false) = true
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
 			) AS offers_dinein,
+			(
+				COALESCE(tenants.is_published, false) = true
+				AND COALESCE(tenants.fnb_published, false) = false
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+				AND EXISTS (
+					SELECT 1 FROM fnb_items fi3
+					WHERE fi3.tenant_id = tenants.id AND fi3.is_available = true
+				)
+			) AS offers_catalog,
 			COALESCE(price_stats.starting_price, 0) AS starting_price,
 			COALESCE(top_resource.name, '') AS top_resource_name,
 			COALESCE(top_resource.category, '') AS top_resource_type,
@@ -903,6 +931,14 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			OR (
 				COALESCE(tenants.fnb_published, false) = true
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+			)
+			OR (
+				COALESCE(tenants.is_published, false) = true
+				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
+				AND EXISTS (
+					SELECT 1 FROM fnb_items fic
+					WHERE fic.tenant_id = tenants.id AND fic.is_available = true
+				)
 			)
 		)
 		ORDER BY tenants.created_at DESC, tenants.name ASC`)

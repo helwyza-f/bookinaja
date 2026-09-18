@@ -25,6 +25,9 @@ class TenantDirectoryItem {
   final bool fnbPublished;
   final bool offersBooking;
   final bool offersDinein;
+  // Etalase katalog makan: katalog tayang + punya menu, self-order belum aktif
+  // → tampil "Lihat menu" (belum bisa pesan online).
+  final bool offersCatalog;
 
   const TenantDirectoryItem({
     required this.id,
@@ -48,12 +51,20 @@ class TenantDirectoryItem {
     this.fnbPublished = false,
     this.offersBooking = false,
     this.offersDinein = false,
+    this.offersCatalog = false,
   });
 
-  /// Hanya menawarkan Makan (tanpa booking) → kartu & profil fokus pesan.
-  bool get isMakanOnly => offersDinein && !offersBooking;
-  bool get isBookingOnly => offersBooking && !offersDinein;
-  bool get isHybrid => offersBooking && offersDinein;
+  /// Menawarkan sisi makan (bisa pesan online ATAU sekadar etalase "lihat menu").
+  bool get offersMakan => offersDinein || offersCatalog;
+
+  /// Bisa pesan online sekarang (self-order aktif). Bila false tapi offersMakan
+  /// true → hanya "Lihat menu".
+  bool get canOrderOnline => offersDinein;
+
+  /// Hanya menawarkan Makan (tanpa booking) → kartu & profil fokus pesan/menu.
+  bool get isMakanOnly => offersMakan && !offersBooking;
+  bool get isBookingOnly => offersBooking && !offersMakan;
+  bool get isHybrid => offersBooking && offersMakan;
 
   /// Gambar utama untuk kartu: featured → banner → logo.
   String get heroImage => featuredImageUrl.isNotEmpty
@@ -95,6 +106,7 @@ class TenantDirectoryItem {
         fnbPublished: j['fnb_published'] == true,
         offersBooking: j['offers_booking'] == true,
         offersDinein: j['offers_dinein'] == true,
+        offersCatalog: j['offers_catalog'] == true,
       );
 }
 

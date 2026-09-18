@@ -1117,6 +1117,10 @@ type TenantDirectoryItem struct {
 	FnbPublished            bool           `db:"fnb_published" json:"fnb_published"`
 	OffersBooking           bool           `db:"offers_booking" json:"offers_booking"`
 	OffersDinein            bool           `db:"offers_dinein" json:"offers_dinein"`
+	// Etalase katalog makan: halaman katalog tayang (is_published) + punya menu,
+	// walau self-order (fnb_published) belum aktif → tampil di Jelajah sebagai
+	// "Lihat menu" (belum bisa pesan online).
+	OffersCatalog           bool           `db:"offers_catalog" json:"offers_catalog"`
 	StartingPrice           float64        `db:"starting_price" json:"starting_price"`
 	TopResourceName         string         `db:"top_resource_name" json:"top_resource_name"`
 	TopResourceType         string         `db:"top_resource_type" json:"top_resource_type"`
