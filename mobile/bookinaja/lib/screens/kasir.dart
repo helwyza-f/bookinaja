@@ -1047,21 +1047,20 @@ class _PosTableSheet extends StatelessWidget {
               child: Container(
                 margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                 constraints: BoxConstraints(maxHeight: maxList),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r16),
-                  border: Border.all(color: BK.line),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: ListView.separated(
+                child: GridView.builder(
                   shrinkWrap: true,
-                  padding: EdgeInsets.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 108,
+                    mainAxisExtent: 60,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
                   itemCount: tables.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1, indent: 60, color: BK.line),
                   itemBuilder: (_, i) {
                     final t = tables[i];
                     final selected = ctrl.tableId == t.id;
-                    return _TableRowTile(
+                    return _TableChipTile(
                       label: t.label.isEmpty ? '—' : t.label,
                       selected: selected,
                       onTap: () {
@@ -1109,38 +1108,46 @@ class _PosTableSheet extends StatelessWidget {
   }
 }
 
-/// Baris meja full-width: ikon bulat + "Meja X" + centang bila terpilih.
-class _TableRowTile extends StatelessWidget {
-  const _TableRowTile({required this.label, required this.selected, required this.onTap});
+/// Chip meja untuk grid: ikon + label meja, ter-highlight aksen bila terpilih.
+/// Grid dipilih (bukan list satu-kolom) agar banyak meja terlihat sekaligus &
+/// cepat di-tap di POS.
+class _TableChipTile extends StatelessWidget {
+  const _TableChipTile({required this.label, required this.selected, required this.onTap});
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        color: selected ? BK.accentSoft : BK.card,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        child: Row(children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: selected ? BK.accent : BK.accentSoft,
-            child: Icon(Icons.table_restaurant_rounded, size: 18, color: selected ? Colors.white : BK.accent),
+    return Material(
+      color: selected ? BK.accent : BK.card,
+      borderRadius: BorderRadius.circular(BK.r14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(BK.r14),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.r14),
+            border: Border.all(color: selected ? BK.accent : BK.line),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text('Meja $label',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BKText.t145.copyWith(fontWeight: FontWeight.w700)),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.table_restaurant_rounded,
+                  size: 18, color: selected ? Colors.white : BK.accent),
+              const SizedBox(height: 3),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: BKText.bodyMd.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: selected ? Colors.white : BK.ink,
+                  )),
+            ],
           ),
-          Icon(
-            selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
-            color: selected ? BK.accent : BK.ink3,
-          ),
-        ]),
+        ),
       ),
     );
   }
