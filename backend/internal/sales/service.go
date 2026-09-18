@@ -1137,9 +1137,16 @@ func (s *Service) SetFulfillmentStatus(ctx context.Context, tenantID, orderID uu
 	// SettleCash untuk order yang belum lunas. Dulu ready+lunas langsung completed
 	// sehingga state "Siap" hilang seketika.
 	if next == FulfillmentReady && s.custNotifier != nil && order.CustomerID != nil {
-		body := "Pesananmu siap. Tunjukkan pesanan ini ke kasir untuk ambil."
-		if order.Channel == "dinein" {
+		// Sadar-status bayar: pay_later (belum lunas) → "bayar & ambil";
+		// pay_first / sudah lunas → cukup "ambil".
+		var body string
+		switch {
+		case order.Channel == "dinein":
 			body = "Pesananmu siap diantar/diambil. Cek detail pesanan."
+		case !orderIsSettled(order):
+			body = "Pesananmu siap. Tunjukkan ke kasir untuk bayar & ambil."
+		default:
+			body = "Pesananmu siap. Tunjukkan pesanan ini ke kasir untuk ambil."
 		}
 		go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID,
 			"order_ready", "Pesanan siap", body,
