@@ -4,6 +4,7 @@ import '../../models/discovery.dart';
 import '../../theme.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/mascot.dart';
+import '../../ui/scroll_hide_header.dart';
 import 'resource_detail_screen.dart';
 
 /// Katalog SEMUA unit/resource tenant — pencarian + filter kategori. Dibuka dari
@@ -59,70 +60,72 @@ class _TenantResourceCatalogScreenState extends State<TenantResourceCatalogScree
           style: BKText.titleSm,
         ),
       ),
-      body: Column(
-        children: [
-          // Search
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: SizedBox(
-              height: 42,
-              child: TextField(
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-                style: BKText.bodyN,
-                decoration: InputDecoration(
-                  hintText: 'Cari unit…',
-                  hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-                  prefixIcon: const Icon(Icons.search, size: 19, color: BK.ink3),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                  filled: true,
-                  fillColor: BK.card,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.line)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.line)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.accent)),
+      body: ScrollHideHeader(
+        background: BK.bg,
+        header: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Search
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: SizedBox(
+                height: 42,
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                  style: BKText.bodyN,
+                  decoration: InputDecoration(
+                    hintText: 'Cari unit…',
+                    hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+                    prefixIcon: const Icon(Icons.search, size: 19, color: BK.ink3),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    filled: true,
+                    fillColor: BK.card,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.line)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.line)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.accent)),
+                  ),
                 ),
               ),
             ),
-          ),
-          // Chip kategori
-          if (cats.isNotEmpty)
-            SizedBox(
-              height: 34,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  _chip('Semua', _category.isEmpty, () => setState(() => _category = '')),
-                  for (final c in cats)
-                    _chip(_pretty(c), _category == c, () => setState(() => _category = _category == c ? '' : c)),
-                ],
+            // Chip kategori
+            if (cats.isNotEmpty)
+              SizedBox(
+                height: 34,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    _chip('Semua', _category.isEmpty, () => setState(() => _category = '')),
+                    for (final c in cats)
+                      _chip(_pretty(c), _category == c, () => setState(() => _category = _category == c ? '' : c)),
+                  ],
+                ),
               ),
-            ),
-          const SizedBox(height: 6),
-          Expanded(
-            child: list.isEmpty
-                ? StateView(
-                    mascot: MascotPose.noResult,
-                    icon: Icons.search_off_rounded,
-                    color: BK.ink3,
-                    title: _all.isEmpty ? 'Belum ada unit' : 'Tidak ketemu',
-                    hint: _all.isEmpty
-                        ? 'Tenant ini belum menambahkan unit.'
-                        : 'Coba kata kunci / kategori lain.',
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 210,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 0.66, // gambar persegi + nama/kategori/harga
-                    ),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) => _gridCard(list[i]),
-                  ),
-          ),
-        ],
+            const SizedBox(height: 6),
+          ],
+        ),
+        child: list.isEmpty
+            ? StateView(
+                mascot: MascotPose.noResult,
+                icon: Icons.search_off_rounded,
+                color: BK.ink3,
+                title: _all.isEmpty ? 'Belum ada unit' : 'Tidak ketemu',
+                hint: _all.isEmpty
+                    ? 'Tenant ini belum menambahkan unit.'
+                    : 'Coba kata kunci / kategori lain.',
+              )
+            : GridView.builder(
+                padding: EdgeInsets.fromLTRB(16, 62 + (cats.isNotEmpty ? 40.0 : 0.0), 16, 28),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 210,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 0.66, // gambar persegi + nama/kategori/harga
+                ),
+                itemCount: list.length,
+                itemBuilder: (_, i) => _gridCard(list[i]),
+              ),
       ),
     );
   }

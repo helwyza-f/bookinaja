@@ -14,6 +14,7 @@ import '../ui/toast.dart';
 import '../utils/fnb_category.dart';
 import '../utils/cdn_image.dart';
 import '../ui/mascot.dart';
+import '../ui/scroll_hide_header.dart';
 
 /// Layar admin: kelola menu F&B. Fokus operasional — toggle Ready/Habis cepat
 /// per item, plus tambah/edit lewat form ringkas.
@@ -75,11 +76,11 @@ class _View extends StatelessWidget {
 
   Widget _content(BuildContext context, FnbMenuController c) {
     final grouped = c.grouped;
-    return Column(
-      children: [
-        _header(context, c),
-        Expanded(
-          child: c.items.isEmpty
+    // Header (stats + search) auto-hide saat scroll — paritas kasir.
+    return ScrollHideHeader(
+      background: BK.bg,
+      header: _header(context, c),
+      child: c.items.isEmpty
               ? StateView(
                   mascot: MascotPose.empty,
                   icon: Icons.ramen_dining_outlined,
@@ -103,7 +104,7 @@ class _View extends StatelessWidget {
                       title: 'Tidak ada hasil',
                       hint: 'Coba kata kunci lain.')
                   : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      padding: const EdgeInsets.fromLTRB(16, 104, 16, 96),
                       children: [
                         for (final entry in grouped.entries) ...[
                           Padding(
@@ -133,8 +134,6 @@ class _View extends StatelessWidget {
                         ],
                       ],
                     ),
-        ),
-      ],
     );
   }
 

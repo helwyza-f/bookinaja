@@ -8,6 +8,7 @@ import '../../state/auth_controller.dart';
 import '../../ui/toast.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/mascot.dart';
+import '../../ui/scroll_hide_header.dart';
 import 'customer_auth_screen.dart';
 import 'customer_order_detail_screen.dart';
 import 'table_scan_screen.dart';
@@ -308,15 +309,21 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           ],
         ),
       ),
-      body: Column(
-        children: [
-          // Search + chip kategori (paritas kasir admin).
-          if (!_loading && _error == null && _menu.isNotEmpty) _searchBar(),
-          if (!_loading && _error == null && _categories.isNotEmpty)
-            _categoryBar(),
-          Expanded(child: _buildBody()),
-        ],
-      ),
+      body: (!_loading && _error == null && _menu.isNotEmpty)
+          // Header (search + chip) auto-hide saat scroll — paritas kasir. Header
+          // mengambang; Listup diberi padding atas agar item pertama tak tertutup.
+          ? ScrollHideHeader(
+              background: BK.card,
+              header: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _searchBar(),
+                  if (_categories.isNotEmpty) _categoryBar(),
+                ],
+              ),
+              child: _buildBody(topPadding: 54 + (_categories.isNotEmpty ? 44.0 : 0.0) + 8),
+            )
+          : _buildBody(),
       bottomNavigationBar: _buildBottomBar(),
     );
   }
@@ -390,7 +397,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody({double topPadding = 16}) {
     if (_loading) return const LoadingList(count: 6);
     if (_error != null) {
       return StateView(
@@ -434,7 +441,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     }
     final singleGroup = groups.length <= 1;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: EdgeInsets.fromLTRB(16, topPadding, 16, 24),
       children: [
         for (final entry in groups.entries) ...[
           if (!singleGroup)

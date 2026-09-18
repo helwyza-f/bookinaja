@@ -14,6 +14,7 @@ import '../ui/bk_image.dart';
 import '../widgets/adaptive_page.dart';
 import 'resource_detail_screen.dart';
 import '../ui/mascot.dart';
+import '../ui/scroll_hide_header.dart';
 
 /// Layar admin: daftar resource (unit/tempat yang dibooking). Kartu ringkas
 /// dengan toggle Aktif/Nonaktif + badge jumlah opsi & addon. Buat baru cukup
@@ -85,33 +86,33 @@ class _View extends StatelessWidget {
                       )
                     : null,
               )
-            : Column(
-                children: [
-                  if (c.categories.isNotEmpty) _categoryChips(c),
-                  Expanded(
-                    child: RefreshIndicator(
-                      color: BK.accent,
-                      onRefresh: c.load,
-                      child: ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                        itemCount: c.filtered.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (_, i) {
-                          final item = c.filtered[i];
-                          return _ResourceCard(
-                            item: item,
-                            busy: c.isBusy(item.id),
-                            onToggle: () => _toggle(context, c, item),
-                            onTap: () => _openDetail(context, c, item.id),
-                          );
-                        },
-                      ),
-                    ),
+            : c.categories.isEmpty
+                ? RefreshIndicator(color: BK.accent, onRefresh: c.load, child: _resourceList(context, c, 8))
+                // Chip kategori auto-hide saat scroll — paritas kasir.
+                : ScrollHideHeader(
+                    background: BK.bg,
+                    header: _categoryChips(c),
+                    child: RefreshIndicator(color: BK.accent, onRefresh: c.load, child: _resourceList(context, c, 56)),
                   ),
-                ],
-              ),
       ),
+    );
+  }
+
+  Widget _resourceList(BuildContext context, ResourcesController c, double topPad) {
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(16, topPad, 16, 96),
+      itemCount: c.filtered.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, i) {
+        final item = c.filtered[i];
+        return _ResourceCard(
+          item: item,
+          busy: c.isBusy(item.id),
+          onToggle: () => _toggle(context, c, item),
+          onTap: () => _openDetail(context, c, item.id),
+        );
+      },
     );
   }
 
