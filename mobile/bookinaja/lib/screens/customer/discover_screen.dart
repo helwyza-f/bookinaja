@@ -793,28 +793,29 @@ class _TenantCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   _subLine(open),
                   const SizedBox(height: 8),
-                  // Satu baris info ringkas: jenis · rating · harga. Tenang &
-                  // cepat dipindai — tanpa pill promo merah yang berisik.
+                  // Baris jenis + rating (rating didorong ke kanan). Harga & promo
+                  // di baris sendiri agar tak overflow di kartu sempit.
                   Row(
                     children: [
                       _badge(badgeLabel, badgeColor),
+                      const Spacer(),
                       if (hasRating) ...[
-                        const SizedBox(width: 8),
                         const Icon(Icons.star_rounded, size: 14, color: BK.pend),
                         const SizedBox(width: 2),
                         Text(rating!.average.toStringAsFixed(1),
                             style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
                         Text(' (${rating!.count})', style: BKText.hintN),
                       ],
-                      const Spacer(),
-                      if (t.startingPrice > 0)
-                        Text.rich(TextSpan(children: [
-                          const TextSpan(text: 'mulai ', style: BKText.hintN),
-                          TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
-                              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
-                        ])),
                     ],
                   ),
+                  if (t.startingPrice > 0) ...[
+                    const SizedBox(height: 6),
+                    Text.rich(TextSpan(children: [
+                      const TextSpan(text: 'mulai ', style: BKText.hintN),
+                      TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
+                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
+                    ])),
+                  ],
                   // Promo/label auto (mis. "Baru di Bookinaja") sebagai teks halus
                   // sekunder — bukan pill merah — agar kartu tetap bersih.
                   if (t.promoLabel.isNotEmpty) ...[
