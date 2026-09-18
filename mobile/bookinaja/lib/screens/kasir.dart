@@ -965,12 +965,38 @@ class _TableRowState extends State<_TableRow> {
   }
 }
 
-Future<void> _openTablePicker(BuildContext context, PosController ctrl, List<TenantTable> tables) async {
-  await showModalBottomSheet<void>(
+/// Presenter picker POS yang sadar-form-factor: di tablet tampil sebagai dialog
+/// terpusat & sempit (bottom sheet full-width terlihat kosong/janggal di layar
+/// lebar); di HP tetap bottom sheet. [builder] menerima `dialog` agar konten
+/// menyesuaikan chrome (handle & sudut membulat).
+Future<T?> _showPosPicker<T>(BuildContext context, {required Widget Function(bool dialog) builder}) {
+  if (context.isTablet) {
+    return showDialog<T>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+        clipBehavior: Clip.none,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: builder(true),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _PosTableSheet(ctrl: ctrl, tables: tables),
+    builder: (_) => builder(false),
+  );
+}
+
+Future<void> _openTablePicker(BuildContext context, PosController ctrl, List<TenantTable> tables) async {
+  await _showPosPicker<void>(
+    context,
+    builder: (dialog) => _PosTableSheet(ctrl: ctrl, tables: tables, dialog: dialog),
   );
 }
 
@@ -980,25 +1006,32 @@ Future<void> _openTablePicker(BuildContext context, PosController ctrl, List<Ten
 /// menyesuaikan isi (tak melompong saat meja sedikit) & scroll bila banyak.
 /// Baris terpilih ter-highlight aksen. Ketuk = pilih & tutup.
 class _PosTableSheet extends StatelessWidget {
-  const _PosTableSheet({required this.ctrl, required this.tables});
+  const _PosTableSheet({required this.ctrl, required this.tables, this.dialog = false});
   final PosController ctrl;
   final List<TenantTable> tables;
+  final bool dialog;
 
   @override
   Widget build(BuildContext context) {
-    final maxList = MediaQuery.of(context).size.height * 0.55;
+    final maxList = MediaQuery.of(context).size.height * (dialog ? 0.5 : 0.55);
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: BK.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+        borderRadius: dialog
+            ? BorderRadius.circular(BK.r20)
+            : const BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
+      clipBehavior: Clip.antiAlias,
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+            if (!dialog) ...[
+              const SizedBox(height: 10),
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+            ] else
+              const SizedBox(height: 18),
             Padding(
               padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
               child: Align(
@@ -1115,20 +1148,19 @@ class _TableRowTile extends StatelessWidget {
 
 Future<void> _openCustomerPicker(BuildContext context, PosController ctrl) async {
   final repo = context.read<CustomersRepository>();
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _PosCustomerSheet(ctrl: ctrl, repo: repo),
+  await _showPosPicker<void>(
+    context,
+    builder: (dialog) => _PosCustomerSheet(ctrl: ctrl, repo: repo, dialog: dialog),
   );
 }
 
 /// Sheet pilih/tambah pelanggan untuk order kasir. Daftar existing (cari
 /// nama/HP) + form pelanggan baru (nama+HP → find-or-create by phone di server).
 class _PosCustomerSheet extends StatefulWidget {
-  const _PosCustomerSheet({required this.ctrl, required this.repo});
+  const _PosCustomerSheet({required this.ctrl, required this.repo, this.dialog = false});
   final PosController ctrl;
   final CustomersRepository repo;
+  final bool dialog;
 
   @override
   State<_PosCustomerSheet> createState() => _PosCustomerSheetState();
@@ -1217,18 +1249,24 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
         .where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q))
         .toList();
     final phoneOk = _phoneCtrl.text.trim().isNotEmpty;
-    final maxSheet = MediaQuery.of(context).size.height * 0.88;
+    final maxSheet = MediaQuery.of(context).size.height * (widget.dialog ? 0.8 : 0.88);
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: BK.bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+        borderRadius: widget.dialog
+            ? BorderRadius.circular(BK.r20)
+            : const BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
+      clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxSheet),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+          if (!widget.dialog) ...[
+            const SizedBox(height: 10),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+          ] else
+            const SizedBox(height: 16),
           Padding(
             padding: EdgeInsets.fromLTRB(18, 12, 18, 2),
             child: Align(
