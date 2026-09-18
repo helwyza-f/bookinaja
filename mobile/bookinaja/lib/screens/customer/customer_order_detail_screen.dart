@@ -644,12 +644,33 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                 ),
             ]),
           ),
+          // Attempt lama berbukti → thumbnail kecil (ketuk perbesar) agar riwayat
+          // tak makan banyak ruang. Attempt aktif tampil gambar besar di bawah.
+          if (a.hasProof && !a.isPending) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => _viewProof(a.proofUrl),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(BK.r8),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Image.network(a.proofUrl, fit: BoxFit.cover,
+                      errorBuilder: (ctx, _, _) => Container(
+                            color: BK.card2,
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.image_outlined, color: BK.ink3, size: 16),
+                          )),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           pill,
         ]),
-        // Bukti yang customer unggah — tampilkan agar mereka bisa mengeceknya
-        // kembali (tap untuk perbesar).
-        if (a.hasProof) ...[
+        // Bukti attempt AKTIF (menunggu verifikasi) — tampil besar agar customer
+        // bisa mengeceknya kembali. Attempt lama cukup thumbnail di atas.
+        if (a.hasProof && a.isPending) ...[
           const SizedBox(height: 8),
           GestureDetector(
             onTap: () => _viewProof(a.proofUrl),

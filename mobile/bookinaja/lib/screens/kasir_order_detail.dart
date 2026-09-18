@@ -624,9 +624,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   /// Section pembayaran yang perlu ditinjau: attempt menunggu verifikasi (dengan
   /// ATAU tanpa bukti — mis. cash / metode tanpa upload) + attempt berbukti.
   List<Widget> _proofSection(PosOrder order) {
-    final list = order.attempts.where((a) => a.hasProof || a.isPending).toList();
-    if (list.isEmpty) return const [];
-    final anyPending = list.any((a) => a.isPending);
+    // Pending = perlu ditindak → kartu penuh (gambar besar + Terima/Tolak).
+    // Lama & berbukti = riwayat → baris ringkas (thumbnail kecil) agar tak makan
+    // banyak ruang saat siklus kirim–tolak berulang.
+    final pending = order.attempts.where((a) => a.isPending).toList();
+    final resolved = order.attempts.where((a) => !a.isPending && a.hasProof).toList();
+    if (pending.isEmpty && resolved.isEmpty) return const [];
+    final anyPending = pending.isNotEmpty;
     return [
       _sectionHeader(
         anyPending ? 'Perlu verifikasi pembayaran' : 'Bukti pembayaran',
@@ -635,8 +639,70 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             : 'Lampiran bukti transaksi',
       ),
       const SizedBox(height: 10),
-      for (final a in list) Padding(padding: const EdgeInsets.only(bottom: 10), child: _proofCard(a)),
+      for (final a in pending) Padding(padding: const EdgeInsets.only(bottom: 10), child: _proofCard(a)),
+      if (resolved.isNotEmpty) ...[
+        if (anyPending) const SizedBox(height: 4),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, top: 2),
+          child: Text('Bukti sebelumnya (${resolved.length})',
+              style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.r16),
+            border: Border.all(color: BK.line),
+          ),
+          child: Column(
+            children: [
+              for (int i = 0; i < resolved.length; i++) _proofRowCompact(resolved[i], last: i == resolved.length - 1),
+            ],
+          ),
+        ),
+      ],
     ];
+  }
+
+  /// Baris riwayat bukti ringkas: thumbnail kecil + metode + status + waktu.
+  /// Ketuk → perbesar. Hemat ruang dibanding kartu penuh.
+  Widget _proofRowCompact(PosPaymentAttempt a, {required bool last}) {
+    return InkWell(
+      onTap: a.hasProof ? () => _viewProof(a.proofUrl) : null,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          border: last ? null : const Border(bottom: BorderSide(color: BK.line)),
+        ),
+        child: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(BK.r8),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Image.network(a.proofUrl, fit: BoxFit.cover,
+                  loadingBuilder: (ctx, child, p) => p == null ? child : const BKSkeleton(width: 44, height: 44, radius: 8),
+                  errorBuilder: (ctx, _, _) => Container(
+                        color: BK.card2,
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 18),
+                      )),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(a.methodLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: BKText.captionN.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text('${a.amount > 0 ? 'Rp${rupiah(a.amount)} · ' : ''}${_time(a.createdAt)}',
+                  style: BKText.hintN),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          _statusPill(a.status),
+        ]),
+      ),
+    );
   }
 
   Widget _proofCard(PosPaymentAttempt a) {
