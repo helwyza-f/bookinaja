@@ -8,6 +8,7 @@ import '../../state/auth_controller.dart';
 import '../../ui/toast.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/mascot.dart';
+import '../../ui/analytics.dart';
 import '../../ui/scroll_hide_header.dart';
 import 'customer_auth_screen.dart';
 import 'customer_order_detail_screen.dart';
@@ -101,6 +102,11 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   @override
   void initState() {
     super.initState();
+    // Funnel TTFV: mulai menyusun pesanan dine-in. from_scan membedakan entry
+    // QR meja (in-venue, intent tinggi) dari link tenant.
+    AnalyticsService.instance.log('dinein_build_start', {
+      'from_scan': _fromScan,
+    });
     _load();
   }
 
@@ -237,6 +243,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     final auth = context.read<AuthController>();
     if (!auth.isCustomer) {
       // Gate login: setelah login, kembali & lanjutkan.
+      AnalyticsService.instance.log('auth_gate_shown', {'flow': 'dinein'});
       await Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => const CustomerAuthScreen()));
@@ -245,6 +252,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         BkToast.error(context, 'Login dulu untuk mengirim pesanan');
         return;
       }
+      AnalyticsService.instance.log('auth_success', {'flow': 'dinein'});
     }
 
     setState(() => _submitting = true);
@@ -257,6 +265,12 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       );
       if (!mounted) return;
       if (orderId.isEmpty) throw Exception('Pesanan gagal dibuat.');
+      // Funnel TTFV: nilai pertama tercapai — order dine-in terkirim.
+      AnalyticsService.instance.log('order_confirmed', {
+        'type': 'dinein',
+        'source': 'customer',
+        'from_scan': _fromScan,
+      });
       // Transisi fade (bukan zoom bawaan) agar tak ada kilatan bar oranye saat
       // pindah ke detail order.
       Navigator.of(context).pushReplacement(

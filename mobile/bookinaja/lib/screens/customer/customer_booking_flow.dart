@@ -15,6 +15,7 @@ import '../../state/customer_shell_tab.dart';
 import 'customer_payment_screen.dart';
 import 'customer_booking_detail_screen.dart';
 import 'customer_auth_screen.dart';
+import '../../ui/analytics.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
@@ -88,6 +89,10 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       initialDate: widget.initialDate,
       initialStartMin: widget.initialStartMinutes,
     );
+    // Funnel TTFV: mulai menyusun booking (build start).
+    AnalyticsService.instance.log('booking_build_start', {
+      'tenant': widget.tenant.slug,
+    });
     // Kalau paket cuma satu, controller sudah pre-select → muat slot untuk
     // tanggal awal (dari peek PDP bila ada, else hari ini).
     if (_c.pkg != null) _c.setDate(_c.date);
@@ -124,6 +129,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     if (cust == null) {
       // Guest boleh menyusun booking sampai sini; login digate di titik commit
       // (bukan di depan) — memberi akun untuk retensi & mengisi nama/telepon.
+      AnalyticsService.instance.log('auth_gate_shown', {'flow': 'booking'});
       await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const CustomerAuthScreen()),
       );
@@ -133,6 +139,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         BkToast.info(context, 'Masuk dulu untuk menyelesaikan booking');
         return;
       }
+      AnalyticsService.instance.log('auth_success', {'flow': 'booking'});
     }
     final created = await _c.submit(
       customerName: cust.name,
@@ -160,6 +167,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       );
       return;
     }
+    // Funnel TTFV: nilai pertama tercapai — booking terkonfirmasi dari app
+    // customer (dibedakan dari booking sisi admin via source).
+    AnalyticsService.instance.log('order_confirmed', {
+      'type': 'booking',
+      'source': 'customer',
+    });
     final myBookings = context.read<MyBookingsController>();
     unawaited(myBookings.loadAll());
     // Hanya tenant dengan tagihan di muka (DP/lunas: mode partial/full) yang

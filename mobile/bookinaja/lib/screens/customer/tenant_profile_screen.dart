@@ -21,6 +21,7 @@ import 'resource_detail_screen.dart';
 import 'tenant_resource_catalog_screen.dart';
 import 'dinein_menu_screen.dart';
 import '../../ui/mascot.dart';
+import '../../ui/analytics.dart';
 import 'review_widgets.dart';
 
 /// Tenant detail sebagai landing mini: orientasi, trust, lalu pilih resource.
@@ -59,6 +60,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   @override
   void initState() {
     super.initState();
+    // Funnel TTFV: buka profil tenant (langkah setelah discover/link).
+    AnalyticsService.instance.log('tenant_view', {'slug': widget.slug});
     _future = context.read<DiscoveryRepository>().tenantProfile(widget.slug);
     _ensurePosition();
     _scrollController.addListener(_onScroll);

@@ -22,6 +22,7 @@ import 'tenant_map_screen.dart';
 import 'table_scan_screen.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/mascot.dart';
+import '../../ui/analytics.dart';
 
 /// Tab **Jelajah** — satu feed gabungan tenant Booking & Makan, diurut terdekat
 /// (Fase 1 rombak discovery ala app on-demand): location bar di atas, baris
@@ -52,6 +53,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   void initState() {
     super.initState();
+    // Funnel TTFV: masuk Discover (entry browse). Guest vs authed dipisah.
+    AnalyticsService.instance.log('discover_view', {'guest': widget.isGuest});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = context.read<DiscoveryController>();
       if (c.state.data == null) c.load();
