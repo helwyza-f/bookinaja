@@ -4011,6 +4011,11 @@ func (s *Service) ListStaffRoles(ctx context.Context, tenantID uuid.UUID) ([]Sta
 	return s.repo.ListStaffRoles(ctx, tenantID)
 }
 
+// GetStaffRole mengembalikan satu peran (untuk validasi delegasi di handler).
+func (s *Service) GetStaffRole(ctx context.Context, tenantID, roleID uuid.UUID) (*StaffRole, error) {
+	return s.repo.GetStaffRoleByID(ctx, tenantID, roleID)
+}
+
 func (s *Service) CreateStaffRole(ctx context.Context, tenantID uuid.UUID, req StaffRoleReq) (*StaffRole, error) {
 	role := StaffRole{
 		ID:             uuid.New(),

@@ -30,7 +30,9 @@ import { analyzeTenantFeatureAccess } from "@/lib/plan-access";
 import {
   PERMISSION_GROUPS,
   RECOMMENDED_ROLE_PRESETS,
+  expandPermissionKeys,
 } from "@/lib/permission-catalog";
+import { isOwner } from "@/lib/admin-access";
 import {
   Plus,
   Pencil,
@@ -224,6 +226,18 @@ export default function StaffSettingsPage() {
   };
 
   const selectedPermissionCount = roleForm.permission_keys.length;
+
+  // Anti-eskalasi (mirror backend): non-owner hanya bisa memberi izin yang ia
+  // miliki sendiri. Sembunyikan izin di luar cakupannya agar tak bikin peran
+  // yang pasti ditolak 403 saat disimpan.
+  const visiblePermissionGroups = useMemo(() => {
+    if (isOwner(user)) return PERMISSION_GROUPS;
+    const own = new Set(expandPermissionKeys(user?.permission_keys));
+    return PERMISSION_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((permission) => own.has(permission.key)),
+    })).filter((group) => group.items.length > 0);
+  }, [user]);
   const selectedStaffRole =
     roles.find((role) => role.id === staffForm.role_id) || null;
 
@@ -768,7 +782,7 @@ export default function StaffSettingsPage() {
               </div>
               <Separator />
               <div className="space-y-4">
-                {PERMISSION_GROUPS.map((group) => (
+                {visiblePermissionGroups.map((group) => (
                   <div key={group.title} className="space-y-2">
                     <div>
                       <div className="text-sm font-semibold text-slate-900 dark:text-white">

@@ -59,11 +59,11 @@ class MoreHubScreen extends StatelessWidget {
       if (auth.kasirEnabled && auth.can(Perm.fnbRead))
         _tile(context, Icons.qr_code_2_outlined, 'Meja / Pesan di Meja', 'QR self-order dine-in',
             () => go(const TablesAdminScreen())),
-      if (owner && auth.kasirEnabled)
+      if (auth.can(Perm.settingsContent) && auth.kasirEnabled)
         _tile(context, Icons.room_service_outlined, 'Terima pesanan customer',
             'Tayang & self-order vs pure kasir', () => go(const DineInPublishScreen())),
       // Promo di sini karena di-edit rutin & berdampak langsung ke pendapatan.
-      if (owner && auth.bookingEnabled)
+      if (auth.can(Perm.promosRead))
         _tile(context, Icons.local_offer_outlined, 'Promo & voucher', 'Diskon & kode promo',
             () => go(const PromoSettingsScreen())),
       // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini — sudah jadi
@@ -79,11 +79,39 @@ class MoreHubScreen extends StatelessWidget {
         _tile(context, Icons.receipt_outlined, 'Biaya operasional', 'Catat pengeluaran',
             () => go(const ExpensesScreen())),
       // Semua hal pembayaran (metode, gateway, laci, nota, DP, self-order,
-      // pembatalan) disatukan di satu hub — owner only.
-      if (owner)
+      // pembatalan) disatukan di satu hub — owner atau staff ber-izin setelan.
+      if (auth.canAny(const [Perm.settingsPayments, Perm.settingsReceipts]))
         _tile(context, Icons.credit_card_outlined, 'Pembayaran & kebijakan',
             'Metode, gateway, DP, self-order, nota',
             () => go(const PaymentSettingsHubScreen())),
+    ];
+
+    // TAMPILAN & HALAMAN — profil bisnis & konten landing (settings.content).
+    final tampilan = <Widget>[
+      if (auth.can(Perm.settingsContent))
+        _tile(context, Icons.storefront_outlined, 'Profil bisnis',
+            'Identitas, jam, branding, tema, landing',
+            () => go(const BusinessProfileHubScreen())),
+    ];
+
+    // SISTEM & AKUN — campuran item yang bisa didelegasikan (kelola tim, log)
+    // dan yang tetap owner-only (mode aplikasi, akun owner, umpan balik).
+    final sistem = <Widget>[
+      if (auth.can(Perm.staffManage))
+        _tile(context, Icons.group_outlined, 'Staff & akses', 'Anggota tim & peran',
+            () => go(const StaffAccessScreen())),
+      if (owner)
+        _tile(context, Icons.dashboard_customize_outlined, 'Mode Aplikasi',
+            'Booking, kasir, atau keduanya', () => go(const AppModeSettingsScreen())),
+      if (owner)
+        _tile(context, Icons.person_outline, 'Akun owner',
+            'Password, email, linked accounts', () => go(const OwnerAccountSettingsScreen())),
+      if (owner)
+        _tile(context, Icons.notifications_active_outlined, 'Umpan balik & suara',
+            'Getar (haptic) & suara efek', () => go(const FeedbackSettingsScreen())),
+      if (auth.can(Perm.staffManage))
+        _tile(context, Icons.history, 'Log aktivitas',
+            'Siapa mengubah apa & kapan', () => go(const ActivityLogScreen())),
     ];
 
     return SafeArea(
@@ -115,7 +143,7 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          // Staff: hanya akun sendiri (ganti password). Area owner disembunyikan.
+          // Staff: akun sendiri (ganti password). Owner kelola akunnya di "Akun owner".
           if (!owner) ...[
             const _SectionLabel('AKUN'),
             _tile(context, Icons.person_outline, 'Akun saya', 'Profil & ganti password',
@@ -123,28 +151,17 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          // TAMPILAN & HALAMAN + SISTEM & AKUN — area owner-only (backend OwnerOnly).
-          // Staff tak melihat sama sekali (kalau ditekan pun pasti 403).
-          if (owner) ...[
+          // TAMPILAN & HALAMAN — muncul untuk owner atau staff ber-settings.content.
+          if (tampilan.isNotEmpty) ...[
             const _SectionLabel('TAMPILAN & HALAMAN'),
-            _tile(context, Icons.storefront_outlined, 'Profil bisnis',
-                'Identitas, jam, branding, tema, landing',
-                () => go(const BusinessProfileHubScreen())),
+            ...tampilan,
             const SizedBox(height: 18),
+          ],
 
-            // SISTEM & AKUN — gantikan hub "Pengaturan lanjutan" (diratakan).
-            // Item set-once & jarang disentuh, jadi diletakkan paling bawah.
+          // SISTEM & AKUN — item didelegasikan (kelola tim, log) + owner-only.
+          if (sistem.isNotEmpty) ...[
             const _SectionLabel('SISTEM & AKUN'),
-            _tile(context, Icons.group_outlined, 'Staff & akses', 'Anggota tim & peran',
-                () => go(const StaffAccessScreen())),
-            _tile(context, Icons.dashboard_customize_outlined, 'Mode Aplikasi',
-                'Booking, kasir, atau keduanya', () => go(const AppModeSettingsScreen())),
-            _tile(context, Icons.person_outline, 'Akun owner',
-                'Password, email, linked accounts', () => go(const OwnerAccountSettingsScreen())),
-            _tile(context, Icons.notifications_active_outlined, 'Umpan balik & suara',
-                'Getar (haptic) & suara efek', () => go(const FeedbackSettingsScreen())),
-            _tile(context, Icons.history, 'Log aktivitas',
-                'Siapa mengubah apa & kapan', () => go(const ActivityLogScreen())),
+            ...sistem,
             const SizedBox(height: 18),
           ],
           _tile(context, Icons.help_outline, 'Bantuan & Dukungan',

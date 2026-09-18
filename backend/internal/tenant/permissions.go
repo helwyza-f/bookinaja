@@ -34,7 +34,25 @@ const (
 	PermissionFnbUpdate = "fnb.update"
 	PermissionFnbDelete = "fnb.delete"
 
-	PermissionCustomersRead = "customers.read"
+	PermissionCustomersRead   = "customers.read"
+	PermissionCustomersCreate = "customers.create"
+	PermissionCustomersUpdate = "customers.update"
+
+	PermissionPromosRead   = "promos.read"
+	PermissionPromosCreate = "promos.create"
+	PermissionPromosUpdate = "promos.update"
+	PermissionPromosStatus = "promos.status"
+	PermissionPromosDelete = "promos.delete"
+
+	PermissionBroadcastSend = "broadcast.send"
+
+	PermissionDashboardRead = "dashboard.read"
+
+	PermissionSettingsPayments = "settings.payments"
+	PermissionSettingsReceipts = "settings.receipts"
+	PermissionSettingsContent  = "settings.content"
+
+	PermissionStaffManage = "staff.manage"
 
 	PermissionExpensesRead   = "expenses.read"
 	PermissionExpensesCreate = "expenses.create"
@@ -85,7 +103,25 @@ var AllowedPermissionKeys = map[string]struct{}{
 	PermissionFnbUpdate: {},
 	PermissionFnbDelete: {},
 
-	PermissionCustomersRead: {},
+	PermissionCustomersRead:   {},
+	PermissionCustomersCreate: {},
+	PermissionCustomersUpdate: {},
+
+	PermissionPromosRead:   {},
+	PermissionPromosCreate: {},
+	PermissionPromosUpdate: {},
+	PermissionPromosStatus: {},
+	PermissionPromosDelete: {},
+
+	PermissionBroadcastSend: {},
+
+	PermissionDashboardRead: {},
+
+	PermissionSettingsPayments: {},
+	PermissionSettingsReceipts: {},
+	PermissionSettingsContent:  {},
+
+	PermissionStaffManage: {},
 
 	PermissionExpensesRead:   {},
 	PermissionExpensesCreate: {},
@@ -188,6 +224,18 @@ var permissionImplications = map[string][]string{
 	PermissionExpensesDelete: {PermissionExpensesRead},
 	PermissionReceiptsSend:   {PermissionBookingsRead, PermissionPosRead},
 	PermissionReceiptsPrint:  {PermissionBookingsRead, PermissionPosRead},
+
+	PermissionCustomersCreate: {PermissionCustomersRead},
+	PermissionCustomersUpdate: {PermissionCustomersRead},
+
+	PermissionPromosCreate: {PermissionPromosRead},
+	PermissionPromosUpdate: {PermissionPromosRead},
+	PermissionPromosStatus: {PermissionPromosRead},
+	PermissionPromosDelete: {PermissionPromosRead},
+
+	// Yang boleh Laporan/analitik pasti boleh Home (ringkasan lebih ringan).
+	PermissionReportsRead:   {PermissionDashboardRead},
+	PermissionAnalyticsRead: {PermissionDashboardRead},
 }
 
 func ExpandPermissionKeys(keys []string) []string {
@@ -228,6 +276,7 @@ func defaultStaffRoles() []StaffRole {
 			Name:        "Staff Operasional",
 			Description: "Akses harian untuk menerima booking, menjalankan sesi, pakai POS, dan melayani customer.",
 			PermissionKeys: pq.StringArray{
+				PermissionDashboardRead,
 				PermissionBookingsRead,
 				PermissionBookingsCreate,
 				PermissionBookingsConfirm,
@@ -249,6 +298,7 @@ func defaultStaffRoles() []StaffRole {
 			Name:        "Admin Operasional",
 			Description: "Level delegasi tertinggi untuk pengelola operasional yang perlu akses hampir penuh ke modul bisnis, katalog, dan analytics.",
 			PermissionKeys: pq.StringArray{
+				PermissionDashboardRead,
 				PermissionBookingsRead,
 				PermissionBookingsCreate,
 				PermissionBookingsUpdate,
@@ -275,6 +325,16 @@ func defaultStaffRoles() []StaffRole {
 				PermissionFnbUpdate,
 				PermissionFnbDelete,
 				PermissionCustomersRead,
+				PermissionCustomersCreate,
+				PermissionCustomersUpdate,
+				PermissionPromosRead,
+				PermissionPromosCreate,
+				PermissionPromosUpdate,
+				PermissionPromosStatus,
+				PermissionPromosDelete,
+				PermissionBroadcastSend,
+				PermissionSettingsReceipts,
+				PermissionSettingsContent,
 				PermissionExpensesRead,
 				PermissionExpensesCreate,
 				PermissionExpensesUpdate,

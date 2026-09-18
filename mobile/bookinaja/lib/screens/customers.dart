@@ -4,6 +4,8 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../models/customer.dart';
 import '../state/customers_controller.dart';
+import '../state/auth_controller.dart';
+import '../models/permissions.dart';
 import '../widgets/adaptive_page.dart';
 import 'customer_detail.dart';
 import 'customer_form.dart';
@@ -45,6 +47,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<CustomersController>();
+    final canCreate = context.watch<AuthController>().can(Perm.customersCreate);
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -52,12 +55,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
         elevation: 0,
         title: const Text('Customer', style: BKText.h2),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: BK.accent,
-        onPressed: () => _addCustomer(context, ctrl),
-        icon: const Icon(Icons.person_add_alt_1, color: Colors.white),
-        label: const Text('Tambah', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-      ),
+      floatingActionButton: canCreate
+          ? FloatingActionButton.extended(
+              backgroundColor: BK.accent,
+              onPressed: () => _addCustomer(context, ctrl),
+              icon: const Icon(Icons.person_add_alt_1, color: Colors.white),
+              label: const Text('Tambah', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            )
+          : null,
       body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 4),
         Padding(

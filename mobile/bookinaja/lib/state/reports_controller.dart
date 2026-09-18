@@ -58,7 +58,11 @@ class ReportsController extends ChangeNotifier {
   /// [autoLoad] false → jangan fetch/berlangganan realtime (dipakai dashboard
   /// kasir untuk staff TANPA izin `reports.read`, agar tak menembak endpoint
   /// yang pasti 403; UI menampilkan state terkunci, bukan error).
-  ReportsController(this._repo, {bool autoLoad = true}) : _autoLoad = autoLoad {
+  /// [summaryOnly] true → ambil ringkasan lewat endpoint `dashboard.read`
+  /// (tanpa baris transaksi), untuk staff yang boleh Home tapi tidak boleh
+  /// membuka modul Laporan. Dipakai dashboard beranda, bukan hub Laporan penuh.
+  ReportsController(this._repo, {bool autoLoad = true, this._summaryOnly = false})
+      : _autoLoad = autoLoad {
     if (autoLoad) {
       _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
       ensureOverview();
@@ -66,6 +70,7 @@ class ReportsController extends ChangeNotifier {
   }
   final ReportsRepository _repo;
   final bool _autoLoad;
+  final bool _summaryOnly;
   bool get canLoad => _autoLoad;
 
   ReportRange range = ReportRange.of(ReportPeriod.today);
@@ -123,19 +128,27 @@ class ReportsController extends ChangeNotifier {
     }
     notifyListeners();
     try {
-      final prev = r.previousPeriod;
-      final (bundle, prevSummary) = await _repo.overview(
-        from: r.from,
-        to: r.to,
-        prevFrom: prev.from,
-        prevTo: prev.to,
-        pageSize: _pageSize,
-      );
-      st.overview = AsyncValue.data(bundle);
-      st.prevSummary = prevSummary;
-      st.txns = AsyncValue.data(
-        TxnPage(rows: bundle.transactions, total: bundle.transaksi, page: 1),
-      );
+      if (_summaryOnly) {
+        // Beranda staff dashboard-only: ringkasan tanpa baris (tak sentuh /reports).
+        final bundle = await _repo.dashboardSummary(from: r.from, to: r.to);
+        st.overview = AsyncValue.data(bundle);
+        st.prevSummary = null;
+        st.txns = AsyncValue.data(TxnPage(rows: const [], total: 0, page: 1));
+      } else {
+        final prev = r.previousPeriod;
+        final (bundle, prevSummary) = await _repo.overview(
+          from: r.from,
+          to: r.to,
+          prevFrom: prev.from,
+          prevTo: prev.to,
+          pageSize: _pageSize,
+        );
+        st.overview = AsyncValue.data(bundle);
+        st.prevSummary = prevSummary;
+        st.txns = AsyncValue.data(
+          TxnPage(rows: bundle.transactions, total: bundle.transaksi, page: 1),
+        );
+      }
     } catch (e) {
       st.overview = AsyncValue.error(e);
       st.txns = AsyncValue.error(e);

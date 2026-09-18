@@ -1335,6 +1335,42 @@ func (h *Handler) UpdateReferralPayout(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Rekening pencairan diperbarui", "data": updated})
 }
 
+// actorScope membaca peran & izin efektif aktor dari context (di-set middleware
+// auth). Owner → isOwner true (bypass). Non-owner → set izin efektif miliknya.
+func actorScope(c *gin.Context) (isOwner bool, perms map[string]struct{}) {
+	if c.GetString("userRole") == "owner" {
+		return true, nil
+	}
+	perms = map[string]struct{}{}
+	if raw, ok := c.Get("permissions"); ok {
+		if list, ok := raw.([]string); ok {
+			for _, p := range list {
+				if key := strings.TrimSpace(p); key != "" {
+					perms[key] = struct{}{}
+				}
+			}
+		}
+	}
+	return false, perms
+}
+
+// assertCanDelegate mencegah privilege escalation: aktor non-owner tak boleh
+// memberi/menetapkan izin (termasuk implikasinya) di luar yang ia miliki sendiri.
+// Mengembalikan false + menulis 403 bila ada izin yang melampaui. Owner selalu true.
+func assertCanDelegate(c *gin.Context, requested []string) bool {
+	isOwner, perms := actorScope(c)
+	if isOwner {
+		return true
+	}
+	for _, key := range ExpandPermissionKeys(requested) {
+		if _, ok := perms[key]; !ok {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Tidak bisa memberi izin melebihi yang kamu miliki sendiri"})
+			return false
+		}
+	}
+	return true
+}
+
 func (h *Handler) ListStaff(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {
@@ -1373,6 +1409,9 @@ func (h *Handler) CreateStaffRole(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Data role tidak lengkap"})
 		return
 	}
+	if !assertCanDelegate(c, req.PermissionKeys) {
+		return
+	}
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
@@ -1391,6 +1430,9 @@ func (h *Handler) UpdateStaffRole(c *gin.Context) {
 	var req StaffRoleReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Data role tidak lengkap"})
+		return
+	}
+	if !assertCanDelegate(c, req.PermissionKeys) {
 		return
 	}
 	tIDRaw, exists := c.Get("tenantID")
@@ -1460,6 +1502,16 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 	}
 	tID, _ := uuid.Parse(tIDRaw.(string))
 
+	// Cegah eskalasi: non-owner tak boleh menetapkan peran yang izinnya melampaui
+	// miliknya sendiri (termasuk peran kuat buatan owner).
+	if roleID, perr := uuid.Parse(strings.TrimSpace(req.RoleID)); perr == nil {
+		if role, _ := h.service.GetStaffRole(c.Request.Context(), tID, roleID); role != nil {
+			if !assertCanDelegate(c, []string(role.PermissionKeys)) {
+				return
+			}
+		}
+	}
+
 	actorID, _ := uuid.Parse(c.GetString("userID"))
 	staff, err := h.service.CreateStaff(c.Request.Context(), actorID, tID, req)
 	if err != nil {
@@ -1486,6 +1538,14 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "ID pegawai tidak valid"})
 		return
+	}
+	// Cegah eskalasi saat mengubah peran staff (termasuk diri sendiri).
+	if roleID, perr := uuid.Parse(strings.TrimSpace(req.RoleID)); perr == nil {
+		if role, _ := h.service.GetStaffRole(c.Request.Context(), tID, roleID); role != nil {
+			if !assertCanDelegate(c, []string(role.PermissionKeys)) {
+				return
+			}
+		}
 	}
 	actorID, _ := uuid.Parse(c.GetString("userID"))
 	updated, err := h.service.UpdateStaff(c.Request.Context(), actorID, tID, staffID, req)
@@ -1522,6 +1582,9 @@ func (h *Handler) UpdateStaffPermissions(c *gin.Context) {
 	var req StaffPermissionsReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Data permission tidak valid"})
+		return
+	}
+	if !assertCanDelegate(c, req.PermissionKeys) {
 		return
 	}
 

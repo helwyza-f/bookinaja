@@ -342,6 +342,32 @@ func (h *Handler) ListTenantRevenueReport(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// TenantDashboardSummary mengembalikan ringkasan omzet & biaya (summary saja,
+// tanpa baris detail) untuk beranda. Digating `dashboard.read` — terpisah dari
+// modul Laporan lengkap (`reports.read`) sehingga staff bisa melihat beranda
+// tanpa membuka Laporan.
+func (h *Handler) TenantDashboardSummary(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	q := parseReportQuery(c)
+	revenue, err := h.svc.ListTenantRevenueReport(c.Request.Context(), tenantID, q)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	expenses, err := h.svc.ListTenantExpenseReport(c.Request.Context(), tenantID, q)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"revenue":  revenue.Summary,
+		"expenses": expenses.Summary,
+	})
+}
+
 func (h *Handler) ListTenantExpenseReport(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
 	if !ok {

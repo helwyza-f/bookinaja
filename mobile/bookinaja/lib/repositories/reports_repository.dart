@@ -60,6 +60,19 @@ class ReportsRepository {
     return (current, prev);
   }
 
+  /// Ringkasan beranda (omzet & biaya, TANPA baris) via endpoint yang digating
+  /// `dashboard.read` — dipakai staff yang boleh melihat Home tapi TIDAK boleh
+  /// membuka modul Laporan (`reports.read`). Tak menembak `/reports/*`.
+  Future<ReportBundle> dashboardSummary({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final res = await _api.get('/admin/dashboard/summary?${_range(from, to)}');
+    final rev = res is Map ? res['revenue'] : null;
+    final exp = res is Map ? res['expenses'] : null;
+    return ReportBundle.fromSummary(rev, expSummary: exp);
+  }
+
   /// Satu halaman transaksi (revenue rows). [status]/[type] opsional untuk filter.
   Future<TxnPage> transactions({
     required DateTime from,

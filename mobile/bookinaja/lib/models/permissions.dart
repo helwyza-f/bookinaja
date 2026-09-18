@@ -22,11 +22,21 @@ class Perm {
   static const posCheckout = 'pos.checkout';
   static const posCashSettle = 'pos.cash.settle';
 
+  // Beranda / ringkasan (terpisah dari Laporan)
+  static const dashboardRead = 'dashboard.read';
+
   // Resource
   static const resourcesRead = 'resources.read';
   static const resourcesCreate = 'resources.create';
   static const resourcesUpdate = 'resources.update';
   static const resourcesDelete = 'resources.delete';
+
+  // Perangkat pintar
+  static const devicesRead = 'devices.read';
+  static const devicesClaim = 'devices.claim';
+  static const devicesAssign = 'devices.assign';
+  static const devicesControl = 'devices.control';
+  static const devicesManage = 'devices.manage';
 
   // Menu F&B
   static const fnbRead = 'fnb.read';
@@ -36,6 +46,26 @@ class Perm {
 
   // Pelanggan
   static const customersRead = 'customers.read';
+  static const customersCreate = 'customers.create';
+  static const customersUpdate = 'customers.update';
+
+  // Promo
+  static const promosRead = 'promos.read';
+  static const promosCreate = 'promos.create';
+  static const promosUpdate = 'promos.update';
+  static const promosStatus = 'promos.status';
+  static const promosDelete = 'promos.delete';
+
+  // Broadcast
+  static const broadcastSend = 'broadcast.send';
+
+  // Setelan operasional
+  static const settingsPayments = 'settings.payments';
+  static const settingsReceipts = 'settings.receipts';
+  static const settingsContent = 'settings.content';
+
+  // Kelola tim
+  static const staffManage = 'staff.manage';
 
   // Biaya
   static const expensesRead = 'expenses.read';

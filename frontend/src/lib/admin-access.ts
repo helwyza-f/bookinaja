@@ -34,6 +34,7 @@ export type AdminRouteGate = {
 };
 
 const DASHBOARD_PERMISSIONS = [
+  "dashboard.read",
   "bookings.read",
   "resources.read",
   "customers.read",
@@ -47,14 +48,18 @@ const DASHBOARD_PERMISSIONS = [
 const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/setup", ownerOnly: true },
   { prefix: "/admin/referral", ownerOnly: true },
-  { prefix: "/admin/brand", ownerOnly: true },
+  { prefix: "/admin/brand", permissions: ["settings.content"] },
   { prefix: "/admin/feedback", ownerOnly: true },
   { prefix: "/admin/community", ownerOnly: true },
   { prefix: "/admin/growth", ownerOnly: true },
-  { prefix: "/admin/settings/staff", ownerOnly: true, anyFeatures: ["staff_accounts", "role_permissions"] },
+  { prefix: "/admin/settings/staff", permissions: ["staff.manage"], anyFeatures: ["staff_accounts", "role_permissions"] },
   { prefix: "/admin/settings/crm", ownerOnly: true, anyFeatures: ["crm_basic", "customer_import", "whatsapp_blast"] },
-  { prefix: "/admin/settings/payment-methods", ownerOnly: true, anyFeatures: ["payment_method_management", "manual_payment_verification"] },
-  { prefix: "/admin/settings/nota", ownerOnly: true, feature: "advanced_receipt_branding" },
+  { prefix: "/admin/settings/promo", permissions: ["promos.read"] },
+  { prefix: "/admin/settings/payment-methods", permissions: ["settings.payments"], anyFeatures: ["payment_method_management", "manual_payment_verification"] },
+  { prefix: "/admin/settings/payment-gateway", permissions: ["settings.payments"], anyFeatures: ["payment_method_management"] },
+  { prefix: "/admin/settings/pembayaran", permissions: ["settings.payments"] },
+  { prefix: "/admin/settings/payment-policy", permissions: ["settings.payments"] },
+  { prefix: "/admin/settings/nota", permissions: ["settings.receipts"], feature: "advanced_receipt_branding" },
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },
   { prefix: "/admin/analytics", permissions: ["analytics.read"] },

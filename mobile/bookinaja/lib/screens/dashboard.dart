@@ -1109,12 +1109,19 @@ class _KasirDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      // Staff tanpa izin laporan → jangan auto-fetch /reports (pasti 403);
-      // dashboard menampilkan state terkunci alih-alih "Gagal memuat".
-      create: (ctx) => ReportsController(
-        ctx.read<ReportsRepository>(),
-        autoLoad: ctx.read<AuthController>().can(Perm.reportsRead),
-      ),
+      // Izin laporan penuh → overview /reports. Hanya dashboard.read → ringkasan
+      // via endpoint dashboard (summaryOnly, tak sentuh /reports → tak 403).
+      // Tak punya keduanya → tak auto-fetch (UI tampilkan state terkunci).
+      create: (ctx) {
+        final a = ctx.read<AuthController>();
+        final canReports = a.can(Perm.reportsRead);
+        final canDash = a.can(Perm.dashboardRead);
+        return ReportsController(
+          ctx.read<ReportsRepository>(),
+          autoLoad: canReports || canDash,
+          summaryOnly: !canReports && canDash,
+        );
+      },
       child: const _KasirDashboardView(),
     );
   }
@@ -1144,7 +1151,9 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
       _boundSlug = slug;
       // Muat hanya yang berizin — staff tanpa reports.read/pos.read tetap dapat
       // dashboard terbatas, bukan 403.
-      _yesterday = auth.can(Perm.reportsRead) ? _loadYesterday() : null;
+      _yesterday = (auth.can(Perm.reportsRead) || auth.can(Perm.dashboardRead))
+          ? _loadYesterday()
+          : null;
       _openOrders = auth.can(Perm.posRead) ? _loadOpenOrders() : Future.value(const <PosOrder>[]);
       if (isSwitch && context.read<ReportsController>().canLoad) {
         context.read<ReportsController>().refresh();
@@ -1175,9 +1184,15 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
 
   Future<ReportBundle> _loadYesterday() async {
     final repo = context.read<ReportsRepository>();
+    final auth = context.read<AuthController>();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
+    // Staff dashboard-only (tanpa reports.read) pakai endpoint ringkasan agar
+    // tak menembak /reports (403).
+    if (!auth.can(Perm.reportsRead) && auth.can(Perm.dashboardRead)) {
+      return repo.dashboardSummary(from: yesterday, to: yesterday);
+    }
     final (bundle, _) = await repo.overview(from: yesterday, to: yesterday);
     return bundle;
   }
@@ -1189,7 +1204,9 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     final reports = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
     final cash = context.watch<CashController>();
-    final canReports = auth.can(Perm.reportsRead); // omzet + transaksi butuh ini
+    final canReports = auth.can(Perm.reportsRead); // baris transaksi butuh ini
+    final canDash = auth.can(Perm.dashboardRead); // ringkasan omzet (Home)
+    final canSummary = canReports || canDash; // boleh lihat ringkasan omzet
     final state = reports.overview;
     // Fitur sesi kas aktif tapi belum ada shift dibuka → ingatkan di dashboard.
     // Tanpa float awal, kas fisik mustahil direkonsiliasi di tutup buku.
@@ -1227,10 +1244,10 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
       ],
     ]);
 
-    // Staff tanpa izin laporan: sembunyikan ringkasan omzet/transaksi (butuh
-    // reports.read) — tampilkan catatan, bukan skeleton menggantung / 403.
+    // Baris "Transaksi terakhir" butuh reports.read (baca baris /reports). Staff
+    // dashboard-only tetap lihat omzet di hero, tapi daftar transaksi terkunci.
     final rightBlock = !canReports
-        ? const _EmptyCard('Ringkasan tak tersedia', 'Perlu izin "Lihat laporan" untuk melihat omzet & transaksi.')
+        ? const _EmptyCard('Transaksi terkunci', 'Perlu izin "Lihat laporan" untuk melihat daftar transaksi.')
         : state.when(
       loading: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: const [
         _SectionLabel('TRANSAKSI TERAKHIR'),
@@ -1287,7 +1304,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
           child: RefreshIndicator(
             color: BK.accent,
             onRefresh: () async {
-              if (canReports) await reports.refresh();
+              if (reports.canLoad) await reports.refresh();
               if (mounted && auth.can(Perm.posRead)) {
                 setState(() { _openOrders = _loadOpenOrders(); });
               }
@@ -1298,7 +1315,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
               children: [
                 const _Header(),
                 const SizedBox(height: 14),
-                _KasirHero(state: state, yesterday: _yesterday, locked: !canReports),
+                _KasirHero(state: state, yesterday: _yesterday, locked: !canSummary),
                 const SizedBox(height: 16),
                 lower,
               ],

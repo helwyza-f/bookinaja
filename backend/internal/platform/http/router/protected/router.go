@@ -193,12 +193,93 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			adminArea.GET("/auth/me", cfg.AuthHandler.CheckMe)
 			adminArea.GET("/admin/me/bootstrap", cfg.TenantHandler.GetAdminBootstrap)
 
+			// Beranda: ringkasan omzet/biaya (summary saja) — dapat didelegasikan
+			// via `dashboard.read`, terpisah dari modul Laporan (`reports.read`).
+			adminArea.GET("/admin/dashboard/summary", middleware.RequirePermission(tenant.PermissionDashboardRead), cfg.BillingHandler.TenantDashboardSummary)
+
+			// Modul yang bisa didelegasikan ke staff (bukan owner-only) — gating
+			// per-izin granular. Owner tetap lolos otomatis (RequirePermission bypass).
+			{
+				delegSettings := adminArea.Group("/admin/settings")
+				{
+					// Promo
+					delegSettings.GET("/promos", middleware.RequirePermission(tenant.PermissionPromosRead), cfg.PromoHandler.List)
+					delegSettings.POST("/promos", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionPromosCreate), cfg.PromoHandler.Create)
+					delegSettings.GET("/promos/:id", middleware.RequirePermission(tenant.PermissionPromosRead), cfg.PromoHandler.GetByID)
+					delegSettings.GET("/promos/:id/redemptions", middleware.RequirePermission(tenant.PermissionPromosRead), cfg.PromoHandler.ListRedemptions)
+					delegSettings.PUT("/promos/:id", middleware.RequirePermission(tenant.PermissionPromosUpdate), cfg.PromoHandler.Update)
+					delegSettings.PATCH("/promos/:id/status", middleware.RequirePermission(tenant.PermissionPromosStatus), cfg.PromoHandler.UpdateStatus)
+
+					// Kelola tim: peran & staff (safeguard anti-eskalasi di handler)
+					delegSettings.GET("/roles", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.ListStaffRoles)
+					delegSettings.POST("/roles", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.CreateStaffRole)
+					delegSettings.PUT("/roles/:id", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.UpdateStaffRole)
+					delegSettings.DELETE("/roles/:id", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.DeleteStaffRole)
+					delegSettings.GET("/staff", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.ListStaff)
+					delegSettings.POST("/staff", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.CreateStaff)
+					delegSettings.PUT("/staff/:id", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.UpdateStaff)
+					delegSettings.DELETE("/staff/:id", middleware.RequirePermission(tenant.PermissionStaffManage), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.DeleteStaff)
+					delegSettings.GET("/activity", middleware.RequirePermission(tenant.PermissionStaffManage), cfg.TenantHandler.ListActivity)
+
+					// Broadcast / blast pengumuman
+					delegSettings.POST("/customers/blast", middleware.RequirePermission(tenant.PermissionBroadcastSend), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureWhatsAppBroadcast), cfg.CustomerHandler.BlastAnnouncement)
+				}
+
+				delegAdmin := adminArea.Group("/admin")
+				{
+					// Setelan pembayaran
+					delegAdmin.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetPaymentMethods)
+					delegAdmin.PUT("/payment-methods", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.UpdatePaymentMethods)
+					delegAdmin.GET("/deposit-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetDepositSettings)
+					delegAdmin.PUT("/deposit-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.UpdateDepositSettings)
+					delegAdmin.GET("/cancellation-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetCancellationSettings)
+					delegAdmin.PUT("/cancellation-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.UpdateCancellationSettings)
+					delegAdmin.GET("/payment-setup/status", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetPaymentSetupStatus)
+					delegAdmin.POST("/payment-setup/snooze", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SnoozePaymentSetup)
+					delegAdmin.GET("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetSelfOrderPaymentTiming)
+					delegAdmin.PUT("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SetSelfOrderPaymentTiming)
+					if cfg.PaymentGatewayHandler != nil {
+						delegAdmin.GET("/payment-gateway", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Get)
+						delegAdmin.GET("/payment-gateway/all", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.List)
+						delegAdmin.POST("/payment-gateway/activate", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.SetActive)
+						delegAdmin.PUT("/payment-gateway", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Save)
+						delegAdmin.POST("/payment-gateway/test", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Test)
+						delegAdmin.DELETE("/payment-gateway", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Delete)
+					}
+
+					// Setelan nota
+					delegAdmin.GET("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.GetReceiptSettings)
+					delegAdmin.PUT("/receipt-settings", middleware.RequirePermission(tenant.PermissionSettingsReceipts), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.UpdateReceiptSettings)
+
+					// Setelan konten & profil
+					delegAdmin.GET("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetProfile)
+					delegAdmin.PUT("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateProfile)
+					delegAdmin.GET("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetPageBuilder)
+					delegAdmin.PUT("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdatePageBuilder)
+					delegAdmin.GET("/tenant/identity", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantIdentity)
+					delegAdmin.GET("/tenant/discovery-profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantDiscoveryProfile)
+					delegAdmin.GET("/tenant/onboarding-summary", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantOnboardingSummary)
+					delegAdmin.POST("/tenant/publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.PublishTenant)
+					delegAdmin.POST("/tenant/unpublish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UnpublishTenant)
+					delegAdmin.POST("/tenant/fnb-publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetFnbPublished)
+					delegAdmin.GET("/tenant/dinein-readiness", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.DineInReadiness)
+					delegAdmin.GET("/growth/settings", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetGrowthSettings)
+					delegAdmin.GET("/growth/feed", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.OwnerDiscoverFeed)
+					delegAdmin.GET("/growth/posts", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.ListTenantPosts)
+					delegAdmin.POST("/growth/posts", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireActiveSubscription(cfg.DB), cfg.TenantHandler.CreateTenantPost)
+					delegAdmin.PUT("/growth/posts/:id", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateTenantPost)
+					delegAdmin.DELETE("/growth/posts/:id", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.DeleteTenantPost)
+				}
+			}
+
 			ownerArea := adminArea.Group("/")
 			ownerArea.Use(middleware.OwnerOnly())
 			{
 				ownerAdmin := ownerArea.Group("/admin")
 				{
-					ownerAdmin.GET("/profile", cfg.TenantHandler.GetProfile)
+					// Akun owner & payout referral tetap owner-only (tak didelegasikan).
+					// Setelan profil/konten/pembayaran/nota dipindah ke grup delegasi
+					// (adminArea) dengan izin granular — lihat blok delegasi di atas.
 					ownerAdmin.GET("/account", cfg.TenantHandler.GetOwnerAccount)
 					ownerAdmin.PUT("/account/identity", cfg.TenantHandler.UpdateOwnerAccountIdentity)
 					ownerAdmin.POST("/account/password/setup", cfg.TenantHandler.SetupOwnerPassword)
@@ -206,43 +287,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.POST("/account/google/link", cfg.TenantHandler.LinkOwnerGoogle)
 					ownerAdmin.POST("/account/email/verify/request", cfg.TenantHandler.RequestOwnerEmailVerification)
 					ownerAdmin.DELETE("/account", cfg.TenantHandler.DeleteOwnerAccount)
-					ownerAdmin.GET("/tenant/identity", cfg.TenantHandler.GetTenantIdentity)
-					ownerAdmin.GET("/tenant/discovery-profile", cfg.TenantHandler.GetTenantDiscoveryProfile)
-					ownerAdmin.GET("/tenant/onboarding-summary", cfg.TenantHandler.GetTenantOnboardingSummary)
-					ownerAdmin.POST("/tenant/publish", cfg.TenantHandler.PublishTenant)
-					ownerAdmin.POST("/tenant/unpublish", cfg.TenantHandler.UnpublishTenant)
-					ownerAdmin.POST("/tenant/fnb-publish", cfg.TenantHandler.SetFnbPublished)
-					ownerAdmin.GET("/tenant/dinein-readiness", cfg.TenantHandler.DineInReadiness)
-					ownerAdmin.GET("/tenant/self-order-timing", cfg.TenantHandler.GetSelfOrderPaymentTiming)
-					ownerAdmin.PUT("/tenant/self-order-timing", cfg.TenantHandler.SetSelfOrderPaymentTiming)
-					ownerAdmin.PUT("/profile", cfg.TenantHandler.UpdateProfile)
-					ownerAdmin.GET("/page-builder", cfg.TenantHandler.GetPageBuilder)
-					ownerAdmin.PUT("/page-builder", cfg.TenantHandler.UpdatePageBuilder)
-					ownerAdmin.GET("/growth/settings", cfg.TenantHandler.GetGrowthSettings)
-					ownerAdmin.GET("/growth/feed", cfg.TenantHandler.OwnerDiscoverFeed)
-					ownerAdmin.GET("/growth/posts", cfg.TenantHandler.ListTenantPosts)
-					ownerAdmin.POST("/growth/posts", middleware.RequireActiveSubscription(cfg.DB), cfg.TenantHandler.CreateTenantPost)
-					ownerAdmin.PUT("/growth/posts/:id", cfg.TenantHandler.UpdateTenantPost)
-					ownerAdmin.DELETE("/growth/posts/:id", cfg.TenantHandler.DeleteTenantPost)
-					ownerAdmin.GET("/receipt-settings", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.GetReceiptSettings)
-					ownerAdmin.PUT("/receipt-settings", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedReceiptBranding), cfg.TenantHandler.UpdateReceiptSettings)
 					ownerAdmin.GET("/referral-payout-settings", cfg.TenantHandler.GetReferralPayoutSettings)
-					ownerAdmin.GET("/payment-methods", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetPaymentMethods)
-					ownerAdmin.PUT("/payment-methods", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.UpdatePaymentMethods)
-					ownerAdmin.GET("/deposit-settings", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.GetDepositSettings)
-					ownerAdmin.PUT("/deposit-settings", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.UpdateDepositSettings)
-					ownerAdmin.GET("/cancellation-settings", cfg.TenantHandler.GetCancellationSettings)
-					ownerAdmin.PUT("/cancellation-settings", cfg.TenantHandler.UpdateCancellationSettings)
-					ownerAdmin.GET("/payment-setup/status", cfg.TenantHandler.GetPaymentSetupStatus)
-					ownerAdmin.POST("/payment-setup/snooze", cfg.TenantHandler.SnoozePaymentSetup)
-					if cfg.PaymentGatewayHandler != nil {
-						ownerAdmin.GET("/payment-gateway", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Get)
-						ownerAdmin.GET("/payment-gateway/all", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.List)
-						ownerAdmin.POST("/payment-gateway/activate", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.SetActive)
-						ownerAdmin.PUT("/payment-gateway", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Save)
-						ownerAdmin.POST("/payment-gateway/test", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Test)
-						ownerAdmin.DELETE("/payment-gateway", middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement), cfg.PaymentGatewayHandler.Delete)
-					}
 					ownerAdmin.POST("/upload", func(c *gin.Context) {
 						upload.HandleSingleUpload(c, "tenants")
 					})
@@ -287,24 +332,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					settingsGroup.GET("/referrals/withdrawals", cfg.TenantHandler.ListReferralWithdrawals)
 					settingsGroup.POST("/referrals/withdrawals", cfg.TenantHandler.RequestReferralWithdrawal)
 					settingsGroup.PUT("/referrals/payout", cfg.TenantHandler.UpdateReferralPayout)
-					settingsGroup.GET("/promos", cfg.PromoHandler.List)
-					settingsGroup.POST("/promos", middleware.RequireActiveSubscription(cfg.DB), cfg.PromoHandler.Create)
-					settingsGroup.GET("/promos/:id", cfg.PromoHandler.GetByID)
-					settingsGroup.GET("/promos/:id/redemptions", cfg.PromoHandler.ListRedemptions)
-					settingsGroup.PUT("/promos/:id", cfg.PromoHandler.Update)
-					settingsGroup.PATCH("/promos/:id/status", cfg.PromoHandler.UpdateStatus)
-					settingsGroup.GET("/roles", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.ListStaffRoles)
-					settingsGroup.POST("/roles", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.CreateStaffRole)
-					settingsGroup.PUT("/roles/:id", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.UpdateStaffRole)
-					settingsGroup.DELETE("/roles/:id", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureRolePermissions, access.FeatureStaffAccounts), cfg.TenantHandler.DeleteStaffRole)
-					settingsGroup.GET("/staff", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.ListStaff)
-					settingsGroup.POST("/staff", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.CreateStaff)
-					settingsGroup.PUT("/staff/:id", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.UpdateStaff)
-					settingsGroup.DELETE("/staff/:id", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureStaffAccounts, access.FeatureRolePermissions), cfg.TenantHandler.DeleteStaff)
-					settingsGroup.GET("/activity", cfg.TenantHandler.ListActivity)
+					// Promo, kelola tim (roles/staff/activity), dan blast dipindah ke
+					// grup delegasi (adminArea) dengan izin granular — lihat blok di atas.
 					settingsGroup.GET("/customers/legacy", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureCrmBasic, access.FeatureCustomerImport), cfg.CustomerHandler.ListLegacyContacts)
 					settingsGroup.POST("/customers/import", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureCustomerImport), cfg.CustomerHandler.ImportCustomers)
-					settingsGroup.POST("/customers/blast", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureWhatsAppBroadcast), cfg.CustomerHandler.BlastAnnouncement)
 				}
 			}
 
@@ -447,7 +478,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			bookings := adminArea.Group("/bookings")
 			{
 				bookings.GET("", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.ListAll)
-				bookings.GET("/analytics-summary", middleware.RequirePermission(tenant.PermissionAnalyticsRead), cfg.ReservationHandler.GetAnalyticsSummary)
+				bookings.GET("/analytics-summary", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), cfg.ReservationHandler.GetAnalyticsSummary)
 				bookings.GET("/:id", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.GetDetail)
 				bookings.GET("/:id/payment-attempts", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.BillingHandler.ListBookingPaymentAttempts)
 				bookings.DELETE("/:id", middleware.RequirePermission(tenant.PermissionBookingsDelete), cfg.ReservationHandler.Delete)
@@ -504,10 +535,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				customers.GET("/:id/history", cfg.CustomerHandler.GetHistory)
 				customers.GET("/:id/points", cfg.CustomerHandler.GetPoints)
 				customers.GET("/:id", cfg.CustomerHandler.GetByID)
-				// Tambah/edit customer manual (CRM owner). Belum ada permission
-				// write khusus → pakai guard CustomersRead grup (owner/staff).
-				customers.POST("", cfg.CustomerHandler.CreateByTenant)
-				customers.PUT("/:id", cfg.CustomerHandler.UpdateByTenant)
+				// Tambah/edit customer manual (CRM) — izin tulis granular.
+				customers.POST("", middleware.RequirePermission(tenant.PermissionCustomersCreate), cfg.CustomerHandler.CreateByTenant)
+				customers.PUT("/:id", middleware.RequirePermission(tenant.PermissionCustomersUpdate), cfg.CustomerHandler.UpdateByTenant)
 			}
 		}
 	}

@@ -81,9 +81,30 @@ export const PERMISSION_IMPLICATIONS: Record<string, string[]> = {
   "expenses.delete": ["expenses.read"],
   "receipts.send": ["bookings.read", "pos.read"],
   "receipts.print": ["bookings.read", "pos.read"],
+  "customers.create": ["customers.read"],
+  "customers.update": ["customers.read"],
+  "promos.create": ["promos.read"],
+  "promos.update": ["promos.read"],
+  "promos.status": ["promos.read"],
+  "promos.delete": ["promos.read"],
+  // Yang boleh Laporan/analitik pasti boleh Beranda (ringkasan lebih ringan).
+  "reports.read": ["dashboard.read"],
+  "analytics.read": ["dashboard.read"],
 };
 
 export const PERMISSION_GROUPS = [
+  {
+    title: "Beranda",
+    description:
+      "Akses beranda dan ringkasan omzet harian, terpisah dari modul Laporan lengkap.",
+    items: [
+      {
+        key: "dashboard.read",
+        label: "Beranda - lihat ringkasan",
+        help: "Membuka beranda dan ringkasan omzet/biaya tanpa membuka modul Laporan detail.",
+      },
+    ],
+  },
   {
     title: "Frontdesk & Booking",
     description:
@@ -255,6 +276,80 @@ export const PERMISSION_GROUPS = [
         label: "Customer - lihat",
         help: "Melihat daftar customer, riwayat booking, pencarian nomor, dan poin.",
       },
+      {
+        key: "customers.create",
+        label: "Customer - tambah",
+        help: "Menambah customer manual dari counter/CRM.",
+      },
+      {
+        key: "customers.update",
+        label: "Customer - ubah",
+        help: "Mengubah profil customer dan menyesuaikan poin.",
+      },
+    ],
+  },
+  {
+    title: "Promo & Broadcast",
+    description:
+      "Kelola promo/voucher dan kirim broadcast pengumuman ke customer.",
+    items: [
+      {
+        key: "promos.read",
+        label: "Promo - lihat",
+        help: "Melihat daftar promo/voucher dan redemption-nya.",
+      },
+      {
+        key: "promos.create",
+        label: "Promo - buat",
+        help: "Membuat promo/voucher baru.",
+      },
+      {
+        key: "promos.update",
+        label: "Promo - ubah",
+        help: "Mengubah detail promo yang sudah ada.",
+      },
+      {
+        key: "promos.status",
+        label: "Promo - aktif/nonaktif",
+        help: "Mengaktifkan atau menonaktifkan promo.",
+      },
+      {
+        key: "promos.delete",
+        label: "Promo - hapus",
+        help: "Menghapus promo. Ini termasuk aksi sensitif.",
+      },
+      {
+        key: "broadcast.send",
+        label: "Broadcast - kirim",
+        help: "Mengirim broadcast/pengumuman WhatsApp ke customer.",
+      },
+    ],
+  },
+  {
+    title: "Setelan & Tim",
+    description:
+      "Delegasi setelan operasional (pembayaran, nota, konten) dan pengelolaan tim.",
+    items: [
+      {
+        key: "settings.payments",
+        label: "Setelan pembayaran",
+        help: "Metode bayar, gateway, DP/deposit, pembatalan, dan timing self-order.",
+      },
+      {
+        key: "settings.receipts",
+        label: "Setelan nota",
+        help: "Branding & preferensi nota/receipt.",
+      },
+      {
+        key: "settings.content",
+        label: "Profil & konten halaman",
+        help: "Profil bisnis, page builder, publish/unpublish, dan konten landing.",
+      },
+      {
+        key: "staff.manage",
+        label: "Kelola staff & peran",
+        help: "Membuat/mengubah staff dan peran. Terbatas: tak bisa memberi izin melebihi milik sendiri.",
+      },
     ],
   },
   {
@@ -302,6 +397,7 @@ export const RECOMMENDED_ROLE_PRESETS = [
     summary:
       "Role harian untuk staff yang menerima booking, menjalankan sesi, dan memakai POS.",
     permissions: [
+      "dashboard.read",
       "bookings.read",
       "bookings.create",
       "bookings.confirm",
@@ -323,6 +419,7 @@ export const RECOMMENDED_ROLE_PRESETS = [
     summary:
       "Akses luas untuk PIC atau manajer yang mengelola operasional tenant.",
     permissions: [
+      "dashboard.read",
       "bookings.read",
       "bookings.create",
       "bookings.update",
@@ -349,6 +446,16 @@ export const RECOMMENDED_ROLE_PRESETS = [
       "fnb.update",
       "fnb.delete",
       "customers.read",
+      "customers.create",
+      "customers.update",
+      "promos.read",
+      "promos.create",
+      "promos.update",
+      "promos.status",
+      "promos.delete",
+      "broadcast.send",
+      "settings.receipts",
+      "settings.content",
       "expenses.read",
       "expenses.create",
       "expenses.update",

@@ -93,6 +93,9 @@ class PermissionGroup {
 /// key legacy (bookings.write, pos.manage, dst.) — backend memperluas implikasi
 /// sendiri. Sumber key: backend AllowedPermissionKeys.
 const List<PermissionGroup> kPermissionCatalog = [
+  PermissionGroup('Beranda', Icons.home_outlined, [
+    PermissionDef('dashboard.read', 'Lihat beranda & ringkasan'),
+  ], scope: PermScope.always),
   PermissionGroup('Booking', Icons.event_note_outlined, [
     PermissionDef('bookings.read', 'Lihat booking'),
     PermissionDef('bookings.create', 'Buat booking'),
@@ -133,6 +136,18 @@ const List<PermissionGroup> kPermissionCatalog = [
   ], scope: PermScope.booking),
   PermissionGroup('Pelanggan', Icons.people_outline, [
     PermissionDef('customers.read', 'Lihat pelanggan'),
+    PermissionDef('customers.create', 'Tambah pelanggan'),
+    PermissionDef('customers.update', 'Ubah pelanggan'),
+  ], scope: PermScope.always),
+  PermissionGroup('Promo', Icons.local_offer_outlined, [
+    PermissionDef('promos.read', 'Lihat promo'),
+    PermissionDef('promos.create', 'Buat promo'),
+    PermissionDef('promos.update', 'Ubah promo'),
+    PermissionDef('promos.status', 'Aktif/nonaktif promo'),
+    PermissionDef('promos.delete', 'Hapus promo'),
+  ], scope: PermScope.always),
+  PermissionGroup('Broadcast', Icons.campaign_outlined, [
+    PermissionDef('broadcast.send', 'Kirim broadcast/pengumuman'),
   ], scope: PermScope.always),
   PermissionGroup('Biaya operasional', Icons.payments_outlined, [
     PermissionDef('expenses.read', 'Lihat biaya'),
@@ -146,6 +161,14 @@ const List<PermissionGroup> kPermissionCatalog = [
     PermissionDef('receipts.print', 'Cetak nota'),
     PermissionDef('receipts.send', 'Kirim nota'),
   ]),
+  PermissionGroup('Setelan', Icons.settings_outlined, [
+    PermissionDef('settings.payments', 'Setelan pembayaran'),
+    PermissionDef('settings.receipts', 'Setelan nota'),
+    PermissionDef('settings.content', 'Profil & konten halaman'),
+  ], scope: PermScope.always),
+  PermissionGroup('Kelola tim', Icons.groups_outlined, [
+    PermissionDef('staff.manage', 'Kelola staff & peran'),
+  ], scope: PermScope.always),
 ];
 
 /// Katalog izin yang relevan untuk mode workspace. [booking]/[kasir] mengikuti
