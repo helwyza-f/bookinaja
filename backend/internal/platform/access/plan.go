@@ -44,21 +44,59 @@ const (
 	GracePhaseLocked GracePhase = 3
 )
 
-// Ambang hari eskalasi grace, bisa ditimpa lewat env agar tak perlu deploy
-// ulang untuk menyetel tekanan: GRACE_FRICTION_DAY (default 8), GRACE_LOCK_DAY
-// (default 15). friction < lock; nilai tak valid diabaikan (pakai default).
+// Tuas lifecycle langganan (durasi trial + ambang eskalasi grace). Default dari
+// env agar tak perlu deploy untuk penyetelan awal; platform admin bisa menimpa
+// runtime via SetLifecycleConfig (disimpan di DB). friction < lock; trial ≥ 1.
+//   TRIAL_DAYS (default 60), GRACE_FRICTION_DAY (default 8), GRACE_LOCK_DAY (default 15).
 var (
+	lifecycleMu      sync.RWMutex
+	trialDays        = 60
 	graceFrictionDay = 8
 	graceLockDay     = 15
 )
 
 func init() {
+	if d := envInt("TRIAL_DAYS", trialDays); d >= 1 {
+		trialDays = d
+	}
 	f := envInt("GRACE_FRICTION_DAY", graceFrictionDay)
 	l := envInt("GRACE_LOCK_DAY", graceLockDay)
 	if f >= 1 && l > f {
 		graceFrictionDay = f
 		graceLockDay = l
 	}
+}
+
+// SetLifecycleConfig menimpa tuas lifecycle runtime (dipanggil platform admin
+// setelah baca DB). Nilai tak valid diabaikan (dipertahankan). Thread-safe.
+func SetLifecycleConfig(trial, frictionDay, lockDay int) {
+	lifecycleMu.Lock()
+	defer lifecycleMu.Unlock()
+	if trial >= 1 {
+		trialDays = trial
+	}
+	if frictionDay >= 1 && lockDay > frictionDay {
+		graceFrictionDay = frictionDay
+		graceLockDay = lockDay
+	}
+}
+
+// TrialDays / TrialDuration: lama trial yang berlaku (hari / durasi).
+func TrialDays() int {
+	lifecycleMu.RLock()
+	defer lifecycleMu.RUnlock()
+	return trialDays
+}
+
+func TrialDuration() time.Duration {
+	return time.Duration(TrialDays()) * 24 * time.Hour
+}
+
+// graceBounds membaca ambang grace secara thread-safe.
+func graceBounds() (frictionDay, lockDay int) {
+	lifecycleMu.RLock()
+	defer lifecycleMu.RUnlock()
+	return graceFrictionDay, graceLockDay
 }
 
 func envInt(key string, fallback int) int {
@@ -73,7 +111,7 @@ func envInt(key string, fallback int) int {
 // GraceThresholds mengembalikan ambang hari (friction, lock) yang berlaku —
 // dipakai klien untuk menampilkan hitung mundur & pesan yang tepat.
 func GraceThresholds() (frictionDay, lockDay int) {
-	return graceFrictionDay, graceLockDay
+	return graceBounds()
 }
 
 // DaysSinceLapse: berapa hari (penuh) sejak langganan lewat masa berlaku.
@@ -96,10 +134,11 @@ func CurrentGracePhase(status string, periodEnd *time.Time) GracePhase {
 	if IsSubscriptionActive(status, periodEnd) {
 		return GracePhaseActive
 	}
+	frictionDay, lockDay := graceBounds()
 	switch days := DaysSinceLapse(periodEnd); {
-	case days < graceFrictionDay:
+	case days < frictionDay:
 		return GracePhaseSoft
-	case days < graceLockDay:
+	case days < lockDay:
 		return GracePhaseFriction
 	default:
 		return GracePhaseLocked
@@ -225,9 +264,12 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 		FeatureAdvancedReceiptBranding,
 		FeatureCustomerImport,
 		FeatureCrmBasic,
+		// Gateway pembayaran otomatis (BYO — pakai gateway tenant sendiri) turun
+		// ke Starter: inti nilai "customer booking + bayar online" harus
+		// terjangkau. Beban biaya gateway ada di tenant, bukan platform.
+		FeaturePaymentMethodManagement,
 	))
 	pro := merge(starter, setOf(
-		FeaturePaymentMethodManagement, // gateway otomatis Midtrans/Xendit
 		FeatureStaffAccounts,
 		FeatureRolePermissions,
 		FeatureWhatsAppBroadcast,

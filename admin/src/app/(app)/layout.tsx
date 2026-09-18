@@ -26,6 +26,7 @@ const TITLES: Record<string, string> = {
   "/emails": "Email",
   "/plans": "Matriks Paket",
   "/pricing": "Harga Langganan",
+  "/lifecycle": "Trial & Grace",
   "/broadcast": "Broadcast Notifikasi",
   "/otp-logs": "Log OTP",
   "/settings": "Pengaturan",

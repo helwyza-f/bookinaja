@@ -1043,14 +1043,14 @@ func priceFor(plan string, interval string) (int64, string, error) {
 	switch plan {
 	case "starter":
 		if interval == "annual" {
-			return 1490000, "Bookinaja Starter (Tahunan)", nil
+			return 900000, "Bookinaja Starter (Tahunan)", nil
 		}
-		return 149000, "Bookinaja Starter (Bulanan)", nil
+		return 99000, "Bookinaja Starter (Bulanan)", nil
 	case "pro":
 		if interval == "annual" {
-			return 3490000, "Bookinaja Pro (Tahunan)", nil
+			return 2100000, "Bookinaja Pro (Tahunan)", nil
 		}
-		return 349000, "Bookinaja Pro (Bulanan)", nil
+		return 199000, "Bookinaja Pro (Bulanan)", nil
 	default:
 		return 0, "", errors.New("plan must be starter or pro")
 	}

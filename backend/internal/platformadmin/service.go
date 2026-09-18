@@ -168,6 +168,31 @@ func (s *Service) UpdatePlanFeatureSettings(ctx context.Context, plans map[strin
 	return s.repo.GetPlanFeatureSettings(ctx)
 }
 
+// LoadBillingLifecycle baca DB → terapkan ke runtime access (dipanggil startup).
+func (s *Service) LoadBillingLifecycle(ctx context.Context) (*BillingLifecycle, error) {
+	cfg, err := s.repo.GetBillingLifecycle(ctx)
+	if err != nil {
+		return nil, err
+	}
+	access.SetLifecycleConfig(cfg.TrialDays, cfg.GraceFrictionDay, cfg.GraceLockDay)
+	return cfg, nil
+}
+
+// UpdateBillingLifecycle validasi → simpan → terapkan runtime.
+func (s *Service) UpdateBillingLifecycle(ctx context.Context, cfg BillingLifecycle) (*BillingLifecycle, error) {
+	if cfg.TrialDays < 1 {
+		return nil, errors.New("durasi trial minimal 1 hari")
+	}
+	if cfg.GraceFrictionDay < 1 || cfg.GraceLockDay <= cfg.GraceFrictionDay {
+		return nil, errors.New("ambang grace tidak valid: butuh 1 ≤ friksi < lock")
+	}
+	if err := s.repo.UpdateBillingLifecycle(ctx, cfg); err != nil {
+		return nil, err
+	}
+	access.SetLifecycleConfig(cfg.TrialDays, cfg.GraceFrictionDay, cfg.GraceLockDay)
+	return s.repo.GetBillingLifecycle(ctx)
+}
+
 func (s *Service) ListEmailLogs(ctx context.Context, page, pageSize int, eventKey, status, query string) ([]map[string]any, int, error) {
 	return s.repo.ListEmailLogs(ctx, page, pageSize, eventKey, status, query)
 }

@@ -177,6 +177,9 @@ func main() {
 	if _, err := platformSvc.LoadPlanFeatureSettings(context.Background()); err != nil {
 		log.Printf("platform plan features bootstrap skipped: %v", err)
 	}
+	if _, err := platformSvc.LoadBillingLifecycle(context.Background()); err != nil {
+		log.Printf("platform billing lifecycle bootstrap skipped: %v", err)
+	}
 	dispatcher := smartdevice.NewDispatcher(smartDeviceRepo, mqttClient)
 	subscriber := smartdevice.NewSubscriber(smartDeviceSvc, mqttClient)
 	reconciler := smartdevice.NewReconciler(smartDeviceSvc, 90*time.Second)

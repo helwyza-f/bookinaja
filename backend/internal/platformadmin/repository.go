@@ -1571,6 +1571,67 @@ func (r *Repository) UpdatePlanPricing(ctx context.Context, plans map[string]Pla
 }
 
 // =============================================================================
+// BILLING LIFECYCLE — durasi trial & ambang eskalasi grace (period/phase).
+// Disimpan di platform_feature_settings key 'billing_lifecycle'.
+// =============================================================================
+
+type BillingLifecycle struct {
+	TrialDays        int       `json:"trial_days"`
+	GraceFrictionDay int       `json:"grace_friction_day"`
+	GraceLockDay     int       `json:"grace_lock_day"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+func (r *Repository) GetBillingLifecycle(ctx context.Context) (*BillingLifecycle, error) {
+	// Default = nilai runtime access (yang sudah menyerap env), agar admin melihat
+	// nilai efektif saat belum pernah disimpan.
+	def := BillingLifecycle{TrialDays: access.TrialDays()}
+	def.GraceFrictionDay, def.GraceLockDay = access.GraceThresholds()
+
+	var row struct {
+		ValueJSON json.RawMessage `db:"value_json"`
+		UpdatedAt time.Time       `db:"updated_at"`
+	}
+	err := r.db.GetContext(ctx, &row, `
+		SELECT value_json, updated_at
+		FROM platform_feature_settings
+		WHERE key = 'billing_lifecycle'
+		LIMIT 1`)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return &def, nil
+		}
+		return nil, err
+	}
+	var payload BillingLifecycle
+	_ = json.Unmarshal(row.ValueJSON, &payload)
+	if payload.TrialDays < 1 {
+		payload.TrialDays = def.TrialDays
+	}
+	if payload.GraceFrictionDay < 1 || payload.GraceLockDay <= payload.GraceFrictionDay {
+		payload.GraceFrictionDay = def.GraceFrictionDay
+		payload.GraceLockDay = def.GraceLockDay
+	}
+	payload.UpdatedAt = row.UpdatedAt
+	return &payload, nil
+}
+
+func (r *Repository) UpdateBillingLifecycle(ctx context.Context, cfg BillingLifecycle) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('billing_lifecycle', $1::jsonb, NOW())
+		ON CONFLICT (key)
+		DO UPDATE SET value_json = $1::jsonb, updated_at = NOW()`,
+		mustJSON(map[string]int{
+			"trial_days":         cfg.TrialDays,
+			"grace_friction_day": cfg.GraceFrictionDay,
+			"grace_lock_day":     cfg.GraceLockDay,
+		}),
+	)
+	return err
+}
+
+// =============================================================================
 // OTP LOGS — audit pengiriman OTP (metadata saja, tanpa kode).
 // =============================================================================
 

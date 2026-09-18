@@ -26,7 +26,6 @@ import (
 	"google.golang.org/api/idtoken"
 )
 
-const freeTrialDuration = 30 * 24 * time.Hour
 const defaultTenantTimezone = "Asia/Jakarta"
 const ownerEmailActionTTL = 30 * time.Minute
 
@@ -1933,7 +1932,7 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 		Plan:                           "trial",
 		SubscriptionStatus:             "trial",
 		SubscriptionCurrentPeriodStart: ptrTime(now),
-		SubscriptionCurrentPeriodEnd:   ptrTime(now.Add(freeTrialDuration)),
+		SubscriptionCurrentPeriodEnd:   ptrTime(now.Add(access.TrialDuration())),
 		Tagline:                        "",
 		Slogan:                         "",
 		AboutUs:                        "",

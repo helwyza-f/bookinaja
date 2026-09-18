@@ -668,6 +668,32 @@ export function updatePlanPricing(plans: Record<string, PlanPricingEntry>) {
 }
 
 // =============================================================================
+// BILLING LIFECYCLE — durasi trial & ambang eskalasi grace (period/phase)
+// =============================================================================
+export type BillingLifecycle = {
+  trial_days: number;
+  grace_friction_day: number;
+  grace_lock_day: number;
+  updated_at?: string;
+};
+
+export function getBillingLifecycle() {
+  return safeGet<BillingLifecycle>("/platform/billing-lifecycle", {
+    trial_days: 60,
+    grace_friction_day: 8,
+    grace_lock_day: 15,
+  });
+}
+
+export function updateBillingLifecycle(payload: {
+  trial_days: number;
+  grace_friction_day: number;
+  grace_lock_day: number;
+}) {
+  return api.patch("/platform/billing-lifecycle", payload);
+}
+
+// =============================================================================
 // OTP LOGS
 // =============================================================================
 

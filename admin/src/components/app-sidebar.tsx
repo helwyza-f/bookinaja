@@ -14,6 +14,7 @@ import {
   Layers,
   ShieldCheck,
   Tag,
+  Hourglass,
   Megaphone,
   KeyRound,
   Settings,
@@ -63,6 +64,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { title: "Discovery", url: "/discovery", icon: Compass },
       { title: "Matriks Paket", url: "/plans", icon: Layers },
+      { title: "Trial & Grace", url: "/lifecycle", icon: Hourglass },
       { title: "Pengaturan", url: "/settings", icon: Settings },
     ],
   },

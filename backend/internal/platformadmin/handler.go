@@ -645,6 +645,41 @@ func (h *Handler) UpdatePlanPricing(c *gin.Context) {
 }
 
 // =============================================================================
+// BILLING LIFECYCLE — trial & grace (period/phase)
+// =============================================================================
+
+func (h *Handler) GetBillingLifecycle(c *gin.Context) {
+	res, err := h.repo.GetBillingLifecycle(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat konfigurasi lifecycle"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": res})
+}
+
+func (h *Handler) UpdateBillingLifecycle(c *gin.Context) {
+	var req struct {
+		TrialDays        int `json:"trial_days"`
+		GraceFrictionDay int `json:"grace_friction_day"`
+		GraceLockDay     int `json:"grace_lock_day"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload lifecycle tidak valid"})
+		return
+	}
+	res, err := h.svc.UpdateBillingLifecycle(c.Request.Context(), BillingLifecycle{
+		TrialDays:        req.TrialDays,
+		GraceFrictionDay: req.GraceFrictionDay,
+		GraceLockDay:     req.GraceLockDay,
+	})
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "konfigurasi lifecycle diperbarui", "data": res})
+}
+
+// =============================================================================
 // OTP LOGS
 // =============================================================================
 

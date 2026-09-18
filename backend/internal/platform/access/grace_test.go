@@ -78,3 +78,37 @@ func TestTransactionsAndCreateGates(t *testing.T) {
 		t.Fatal("lock phase should block new transactions")
 	}
 }
+
+func TestSetLifecycleConfig(t *testing.T) {
+	// Simpan default lalu pulihkan agar tak bocor ke test lain.
+	origTrial := TrialDays()
+	origF, origL := GraceThresholds()
+	t.Cleanup(func() { SetLifecycleConfig(origTrial, origF, origL) })
+
+	SetLifecycleConfig(45, 5, 10)
+	if TrialDays() != 45 {
+		t.Fatalf("TrialDays = %d, want 45", TrialDays())
+	}
+	if TrialDuration() != 45*24*time.Hour {
+		t.Fatalf("TrialDuration = %v, want 1080h", TrialDuration())
+	}
+	if f, l := GraceThresholds(); f != 5 || l != 10 {
+		t.Fatalf("thresholds = (%d,%d), want (5,10)", f, l)
+	}
+	// Ambang baru menggeser fase: hari 5 kini friksi (sebelumnya soft di default 8).
+	if got := CurrentGracePhase("inactive", daysAgo(5)); got != GracePhaseFriction {
+		t.Fatalf("phase(day5) = %d, want Friction(%d)", got, GracePhaseFriction)
+	}
+	if got := CurrentGracePhase("inactive", daysAgo(10)); got != GracePhaseLocked {
+		t.Fatalf("phase(day10) = %d, want Locked(%d)", got, GracePhaseLocked)
+	}
+
+	// Nilai invalid diabaikan (dipertahankan).
+	SetLifecycleConfig(0, 9, 3)
+	if TrialDays() != 45 {
+		t.Fatalf("invalid trial changed value: %d", TrialDays())
+	}
+	if f, l := GraceThresholds(); f != 5 || l != 10 {
+		t.Fatalf("invalid thresholds changed: (%d,%d)", f, l)
+	}
+}

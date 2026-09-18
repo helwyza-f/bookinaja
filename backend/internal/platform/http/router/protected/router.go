@@ -57,6 +57,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.PATCH("/plan-features", cfg.PlatformHandler.UpdatePlanFeatureSettings)
 			platformProtected.GET("/plan-pricing", cfg.PlatformHandler.GetPlanPricing)
 			platformProtected.PATCH("/plan-pricing", cfg.PlatformHandler.UpdatePlanPricing)
+			platformProtected.GET("/billing-lifecycle", cfg.PlatformHandler.GetBillingLifecycle)
+			platformProtected.PATCH("/billing-lifecycle", cfg.PlatformHandler.UpdateBillingLifecycle)
 			platformProtected.GET("/otp-logs", cfg.PlatformHandler.ListOtpLogs)
 			platformProtected.POST("/notifications/broadcast", cfg.PlatformHandler.Broadcast)
 			platformProtected.GET("/app-version", cfg.PlatformHandler.GetAppVersion)
