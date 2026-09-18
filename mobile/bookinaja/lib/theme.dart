@@ -13,10 +13,12 @@ class BK {
   static const crit = Color(0xFFF04438);
   static const critSoft = Color(0xFFFDE5E3);
 
-  // Model "Makan" (F&B self-order) — oranye hangat, beda dari biru Booking.
-  // Dipakai konsisten di seluruh sub-flow Makan (discovery → menu → order).
-  static const makan = Color(0xFFF5730A);
-  static const makanSoft = Color(0xFFFDEEDD);
+  // Model "Makan" (F&B self-order). Dulu oranye hangat; kini disatukan ke biru
+  // brand Bookinaja agar seluruh app konsisten (tak ada lagi state oranye).
+  // Nama token dipertahankan supaya call-site tetap terbaca & mudah dibalik bila
+  // kelak butuh hue Makan tersendiri.
+  static const makan = accent;
+  static const makanSoft = accentSoft;
 
   // Gradient aksen — hero/kartu aksi. Pakai `accentGradient` langsung agar
   // arah & warna seragam (dulu tersebar sbg literal [accent, 0xFF7AA2FF]).

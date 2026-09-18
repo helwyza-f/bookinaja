@@ -1132,7 +1132,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             const SizedBox(height: 6),
             Text(
               order.balanceDue <= 0
-                  ? 'Customer sudah diberi tahu. Serahkan pesanan lalu tandai telah diambil.'
+                  ? (order.tableLabel.trim().isNotEmpty
+                      ? 'Customer sudah diberi tahu. Antar pesanan ke meja lalu tandai telah diantar.'
+                      : 'Customer sudah diberi tahu. Serahkan pesanan lalu tandai telah diambil.')
                   : 'Customer sudah diberi tahu. Terima pembayaran di kasir lalu tutup bon lewat tombol di bawah.',
               style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
             ),
@@ -1146,7 +1148,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   style: FilledButton.styleFrom(backgroundColor: BK.live, padding: const EdgeInsets.symmetric(vertical: 12)),
                   onPressed: _acting ? null : () => _closeBon(order),
                   icon: const Icon(Icons.done_all_rounded, size: 18),
-                  label: const Text('Tandai telah diambil', style: TextStyle(fontWeight: FontWeight.w800)),
+                  label: Text(
+                    order.tableLabel.trim().isNotEmpty ? 'Tandai telah diantar' : 'Tandai telah diambil',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
             ],

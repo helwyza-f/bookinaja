@@ -961,10 +961,19 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           ],
         ),
         if (!_takeaway) ...[
-          const SizedBox(height: 10),
-          Text(
-            _tableId.isEmpty ? 'Pilih meja kamu' : 'Meja terpilih',
-            style: BKText.caption.copyWith(fontWeight: FontWeight.w600),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.chair_alt_rounded, size: 15, color: _tableId.isEmpty ? BK.ink3 : BK.makan),
+              const SizedBox(width: 6),
+              Text(
+                _tableId.isEmpty ? 'Pilih meja kamu' : 'Meja $_tableLabel terpilih',
+                style: BKText.caption.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: _tableId.isEmpty ? BK.ink2 : BK.makan,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -1041,16 +1050,31 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         _tableId = t.id;
         _tableLabel = t.label;
       }),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        constraints: const BoxConstraints(minWidth: 52),
+        padding: EdgeInsets.symmetric(horizontal: on ? 12 : 16, vertical: 9),
         decoration: BoxDecoration(
-          color: on ? BK.makan : Colors.transparent,
+          color: on ? BK.makan : BK.card2,
           borderRadius: BorderRadius.circular(BK.rPill),
           border: Border.all(color: on ? BK.makan : BK.line),
         ),
-        child: Text(
-          t.label,
-          style: BKText.bodyMd.copyWith(color: on ? Colors.white : BK.ink2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (on) ...[
+              const Icon(Icons.check_rounded, size: 15, color: Colors.white),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              t.label,
+              style: BKText.bodyMd.copyWith(
+                fontWeight: FontWeight.w700,
+                color: on ? Colors.white : BK.ink2,
+              ),
+            ),
+          ],
         ),
       ),
     );
