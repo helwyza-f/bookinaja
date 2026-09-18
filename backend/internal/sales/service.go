@@ -191,6 +191,11 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 
 	s.recordEvent(ctx, tenantID, order.ID, "created", "Pesanan dibuat", 0, "")
 	s.notifyOrderChange(ctx, tenantID, order.ID, "order.menu.created", nil, actorPushID)
+	// Pelanggan yang di-attach kini "milik" tenant (muncul di CRM POS). Refresh cache
+	// daftar pelanggan agar langsung tampil, tak perlu tunggu TTL.
+	if customerID != nil && s.customerSvc != nil {
+		s.customerSvc.InvalidateTenantCache(ctx, tenantID)
+	}
 	return s.repo.GetByID(ctx, tenantID, order.ID)
 }
 
@@ -315,6 +320,10 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		"flow":  channel,
 		"table": tableLabel,
 	})
+	// Self-order customer kini terhitung pelanggan tenant → refresh cache CRM POS.
+	if s.customerSvc != nil {
+		s.customerSvc.InvalidateTenantCache(ctx, tenantID)
+	}
 	return s.GetByID(ctx, tenantID, order.ID)
 }
 

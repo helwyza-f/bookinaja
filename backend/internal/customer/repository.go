@@ -75,9 +75,9 @@ func (r *Repository) InvalidateCustomerMembershipCache(ctx context.Context, cust
 	}
 	var tenantIDs []uuid.UUID
 	err := r.db.SelectContext(ctx, &tenantIDs, `
-		SELECT DISTINCT tenant_id
-		FROM bookings
-		WHERE customer_id = $1`, customerID)
+		SELECT tenant_id FROM bookings WHERE customer_id = $1
+		UNION
+		SELECT tenant_id FROM sales_orders WHERE customer_id = $1`, customerID)
 	if err != nil {
 		return
 	}
@@ -379,11 +379,15 @@ func (r *Repository) MarkPhoneVerified(ctx context.Context, id uuid.UUID) error 
 
 func (r *Repository) CountByTenant(ctx context.Context, tenantID uuid.UUID) (int, error) {
 	var total int
+	// Pelanggan tenant = punya booking ATAU self-order (mendukung tenant pos_only
+	// yang tak punya booking sama sekali).
 	err := r.db.GetContext(ctx, &total, `
-		SELECT COUNT(DISTINCT c.id)
-		FROM customers c
-		JOIN bookings b ON b.customer_id = c.id
-		WHERE b.tenant_id = $1`, tenantID)
+		SELECT COUNT(*) FROM customers c
+		WHERE EXISTS (
+			SELECT 1 FROM bookings b WHERE b.customer_id = c.id AND b.tenant_id = $1
+		) OR EXISTS (
+			SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
+		)`, tenantID)
 	return total, err
 }
 
@@ -445,11 +449,14 @@ func (r *Repository) ListBroadcastTargets(ctx context.Context, tenantID uuid.UUI
 		SELECT id, name, phone
 		FROM customers c
 		WHERE COALESCE(c.phone, '') <> ''
-		AND EXISTS (
-			SELECT 1
-			FROM bookings b
-			WHERE b.customer_id = c.id
-			AND b.tenant_id = $1
+		AND (
+			EXISTS (
+				SELECT 1 FROM bookings b
+				WHERE b.customer_id = c.id AND b.tenant_id = $1
+			) OR EXISTS (
+				SELECT 1 FROM sales_orders so
+				WHERE so.customer_id = c.id AND so.tenant_id = $1
+			)
 		)
 		ORDER BY c.updated_at DESC, c.created_at DESC`, tenantID)
 	if err == nil {
@@ -963,25 +970,41 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 	if r.cacheGet(ctx, cacheKey, &customers) {
 		return customers, nil
 	}
+	// Pelanggan tenant = punya booking ATAU self-order (sales_orders) di tenant ini.
+	// Sebelumnya hanya cek bookings, sehingga customer yang cuma self-order/menu
+	// tak pernah muncul di daftar pelanggan (CRM) POS.
 	query := `
 		SELECT
 			c.*,
-			COALESCE(stats.total_visits, 0) AS total_visits,
-			COALESCE(stats.total_spent, 0) AS total_spent,
-			stats.last_visit AS last_visit
+			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
+			COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0) AS total_spent,
+			NULLIF(GREATEST(
+				COALESCE(bstats.last_visit, 'epoch'::timestamptz),
+				COALESCE(ostats.last_visit, 'epoch'::timestamptz)
+			), 'epoch'::timestamptz) AS last_visit
 		FROM customers c
-		JOIN LATERAL (
+		LEFT JOIN LATERAL (
 			SELECT
 				COUNT(*) FILTER (WHERE b.status IN ('confirmed', 'pending', 'active', 'ongoing', 'completed')) AS total_visits,
 				COALESCE(SUM(CASE WHEN b.payment_status IN ('settled', 'partial_paid', 'paid') THEN b.grand_total ELSE 0 END), 0) AS total_spent,
 				MAX(b.end_time) FILTER (WHERE b.status IN ('completed', 'active', 'ongoing', 'confirmed', 'pending')) AS last_visit
 			FROM bookings b
 			WHERE b.customer_id = c.id AND b.tenant_id = $1
-		) stats ON TRUE
+		) bstats ON TRUE
+		LEFT JOIN LATERAL (
+			SELECT
+				COUNT(*) FILTER (WHERE so.status <> 'cancelled') AS total_visits,
+				COALESCE(SUM(CASE WHEN so.payment_status IN ('settled', 'partial_paid', 'paid') THEN so.grand_total ELSE 0 END), 0) AS total_spent,
+				MAX(COALESCE(so.completed_at, so.created_at)) FILTER (WHERE so.status <> 'cancelled') AS last_visit
+			FROM sales_orders so
+			WHERE so.customer_id = c.id AND so.tenant_id = $1
+		) ostats ON TRUE
 		WHERE EXISTS (
 			SELECT 1 FROM bookings b WHERE b.customer_id = c.id AND b.tenant_id = $1
+		) OR EXISTS (
+			SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
 		)
-		ORDER BY COALESCE(stats.total_spent, 0) DESC, c.updated_at DESC`
+		ORDER BY total_spent DESC, c.updated_at DESC`
 	err := r.db.SelectContext(ctx, &customers, query, tenantID)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, customers, 5*time.Minute)
@@ -994,9 +1017,12 @@ func (r *Repository) FindByID(ctx context.Context, id uuid.UUID) (*Customer, err
 	query := `
 		SELECT
 			c.*,
-			COALESCE(stats.total_visits, 0) AS total_visits,
-			COALESCE(stats.total_spent, 0) AS total_spent,
-			stats.last_visit AS last_visit
+			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
+			COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0) AS total_spent,
+			NULLIF(GREATEST(
+				COALESCE(bstats.last_visit, 'epoch'::timestamptz),
+				COALESCE(ostats.last_visit, 'epoch'::timestamptz)
+			), 'epoch'::timestamptz) AS last_visit
 		FROM customers c
 		LEFT JOIN LATERAL (
 			SELECT
@@ -1005,7 +1031,15 @@ func (r *Repository) FindByID(ctx context.Context, id uuid.UUID) (*Customer, err
 				MAX(b.end_time) FILTER (WHERE b.status IN ('completed', 'active', 'ongoing', 'confirmed', 'pending')) AS last_visit
 			FROM bookings b
 			WHERE b.customer_id = c.id
-		) stats ON TRUE
+		) bstats ON TRUE
+		LEFT JOIN LATERAL (
+			SELECT
+				COUNT(*) FILTER (WHERE so.status <> 'cancelled') AS total_visits,
+				COALESCE(SUM(CASE WHEN so.payment_status IN ('settled', 'partial_paid', 'paid') THEN so.grand_total ELSE 0 END), 0) AS total_spent,
+				MAX(COALESCE(so.completed_at, so.created_at)) FILTER (WHERE so.status <> 'cancelled') AS last_visit
+			FROM sales_orders so
+			WHERE so.customer_id = c.id
+		) ostats ON TRUE
 		WHERE c.id = $1
 		LIMIT 1`
 	err := r.db.GetContext(ctx, &c, query, id)
@@ -1023,18 +1057,29 @@ func (r *Repository) FindByIDForTenant(ctx context.Context, id, tenantID uuid.UU
 	query := `
 		SELECT
 			c.*,
-			COALESCE(stats.total_visits, 0) AS total_visits,
-			COALESCE(stats.total_spent, 0) AS total_spent,
-			stats.last_visit AS last_visit
+			COALESCE(bstats.total_visits, 0) + COALESCE(ostats.total_visits, 0) AS total_visits,
+			COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0) AS total_spent,
+			NULLIF(GREATEST(
+				COALESCE(bstats.last_visit, 'epoch'::timestamptz),
+				COALESCE(ostats.last_visit, 'epoch'::timestamptz)
+			), 'epoch'::timestamptz) AS last_visit
 		FROM customers c
-		JOIN LATERAL (
+		LEFT JOIN LATERAL (
 			SELECT
 				COUNT(*) FILTER (WHERE b.status IN ('confirmed', 'pending', 'active', 'ongoing', 'completed')) AS total_visits,
 				COALESCE(SUM(CASE WHEN b.payment_status IN ('settled', 'partial_paid', 'paid') THEN b.grand_total ELSE 0 END), 0) AS total_spent,
 				MAX(b.end_time) FILTER (WHERE b.status IN ('completed', 'active', 'ongoing', 'confirmed', 'pending')) AS last_visit
 			FROM bookings b
 			WHERE b.customer_id = c.id AND b.tenant_id = $2
-		) stats ON TRUE
+		) bstats ON TRUE
+		LEFT JOIN LATERAL (
+			SELECT
+				COUNT(*) FILTER (WHERE so.status <> 'cancelled') AS total_visits,
+				COALESCE(SUM(CASE WHEN so.payment_status IN ('settled', 'partial_paid', 'paid') THEN so.grand_total ELSE 0 END), 0) AS total_spent,
+				MAX(COALESCE(so.completed_at, so.created_at)) FILTER (WHERE so.status <> 'cancelled') AS last_visit
+			FROM sales_orders so
+			WHERE so.customer_id = c.id AND so.tenant_id = $2
+		) ostats ON TRUE
 		WHERE c.id = $1
 		LIMIT 1`
 	err := r.db.GetContext(ctx, &c, query, id, tenantID)
