@@ -20,6 +20,7 @@ import 'customer_auth_screen.dart';
 import 'customer_order_detail_screen.dart';
 import 'customer_booking_detail_screen.dart';
 import 'tenant_profile_screen.dart';
+import 'tenant_map_screen.dart';
 import '../../state/auth_controller.dart';
 import '../../models/customer_booking.dart';
 import '../../ui/mascot.dart';
@@ -330,6 +331,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// Location bar di atas — menggabungkan identitas lokasi + sort terdekat.
   /// Tap → minta izin lokasi (aksi eksplisit user). Guest: tombol "Masuk"
   /// menggantikan lonceng. Kembali (guest dari landing) tetap tersedia.
+  void _openMap(BuildContext context) {
+    final items = context.read<DiscoveryController>().state.data ?? const <TenantDirectoryItem>[];
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => TenantMapScreen(
+        tenants: items,
+        userLat: _pos?.latitude,
+        userLng: _pos?.longitude,
+      ),
+    ));
+  }
+
   Widget _locationBar(BuildContext context) {
     final on = _pos != null;
     final label = _locating
@@ -373,6 +385,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ),
             ),
           ),
+          // Fitur sekunder: lihat bisnis terdaftar di peta. Sengaja ikon kecil di
+          // header (bukan fitur utama) — feed tetap jadi sorotan.
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: 'Lihat di peta',
+            icon: const Icon(Icons.map_outlined, color: BK.ink2),
+            onPressed: () => _openMap(context),
+          ),
           if (widget.isGuest)
             FilledButton(
               style: FilledButton.styleFrom(
@@ -395,8 +415,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Kartu "Lanjutkan" (aktivitas berjalan / perlu tindakan). Tanpa sapaan
-  /// nama. Kosong bila tak ada aktivitas → tak makan ruang.
+  /// Strip personal: HANYA tampil untuk aktivitas yang "perlu tindakan" (mis.
+  /// pembayaran ditolak / DP belum dibayar) — sengaja tak menampilkan kartu
+  /// "Lanjutkan" biasa agar feed Jelajah bersih. Aktivitas berjalan bisa dilihat
+  /// di tab Aktivitas.
   Widget _personalStrip(BuildContext context) {
     final items = context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[];
     CustomerBookingItem? cont;
@@ -406,7 +428,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         break;
       }
     }
-    cont ??= items.isNotEmpty ? items.first : null;
     if (cont == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -769,50 +790,43 @@ class _TenantCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   _subLine(open),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
+                  // Satu baris info ringkas: jenis · rating · harga. Tenang &
+                  // cepat dipindai — tanpa pill promo merah yang berisik.
                   Row(
                     children: [
                       _badge(badgeLabel, badgeColor),
-                      const Spacer(),
                       if (hasRating) ...[
+                        const SizedBox(width: 8),
                         const Icon(Icons.star_rounded, size: 14, color: BK.pend),
                         const SizedBox(width: 2),
                         Text(rating!.average.toStringAsFixed(1),
                             style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
                         Text(' (${rating!.count})', style: BKText.hintN),
                       ],
+                      const Spacer(),
+                      if (t.startingPrice > 0)
+                        Text.rich(TextSpan(children: [
+                          const TextSpan(text: 'mulai ', style: BKText.hintN),
+                          TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
+                              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
+                        ])),
                     ],
                   ),
-                  // Harga & promo masing-masing di baris sendiri agar tak padat /
-                  // terpotong (dulu berbagi baris → "Baru di Book…").
-                  if (t.startingPrice > 0) ...[
-                    const SizedBox(height: 8),
-                    Text.rich(TextSpan(children: [
-                      const TextSpan(text: 'mulai ', style: BKText.captionN),
-                      TextSpan(text: 'Rp${rupiah(t.startingPrice)}',
-                          style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-                    ])),
-                  ],
+                  // Promo/label auto (mis. "Baru di Bookinaja") sebagai teks halus
+                  // sekunder — bukan pill merah — agar kartu tetap bersih.
                   if (t.promoLabel.isNotEmpty) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Row(children: [
+                      const Icon(Icons.local_offer_rounded, size: 11, color: BK.ink3),
+                      const SizedBox(width: 5),
                       Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(color: BK.critSoft, borderRadius: BorderRadius.circular(BK.rPill)),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.local_offer_rounded, size: 11, color: BK.crit),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(t.promoLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: BKText.micro.copyWith(color: BK.crit)),
-                            ),
-                          ]),
-                        ),
+                        child: Text(t.promoLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.hintN.copyWith(color: BK.ink3)),
                       ),
                     ]),
                   ],
