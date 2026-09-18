@@ -50,14 +50,14 @@ func TestBookingCheckoutResolvesTenantIDFromBookingWhenContextMissing(t *testing
 		))
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
-		SELECT code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata
+		SELECT code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata
 		FROM tenant_payment_methods
 		WHERE tenant_id = $1 AND code = $2 AND is_active = true
 		LIMIT 1`)).
 		WithArgs(tenantID, "midtrans").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"code", "display_name", "category", "verification_type", "provider", "instructions", "is_active", "sort_order", "metadata",
-		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "midtrans", "auto", true, 1, []byte(`{}`)))
+			"code", "display_name", "category", "verification_type", "channel", "provider", "instructions", "is_active", "sort_order", "metadata",
+		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "online", "midtrans", "auto", true, 1, []byte(`{}`)))
 
 	expectTenantGateway(t, mock, tenantID)
 

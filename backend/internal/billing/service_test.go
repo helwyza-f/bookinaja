@@ -189,14 +189,14 @@ func TestCheckoutBookingPaymentRejectsSettlementForActiveSession(t *testing.T) {
 		WillReturnRows(rows)
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
-		SELECT code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata
+		SELECT code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata
 		FROM tenant_payment_methods
 		WHERE tenant_id = $1 AND code = $2 AND is_active = true
 		LIMIT 1`)).
 		WithArgs(tenantID, "midtrans").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"code", "display_name", "category", "verification_type", "provider", "instructions", "is_active", "sort_order", "metadata",
-		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "midtrans", "auto", true, 1, []byte(`{}`)))
+			"code", "display_name", "category", "verification_type", "channel", "provider", "instructions", "is_active", "sort_order", "metadata",
+		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "online", "midtrans", "auto", true, 1, []byte(`{}`)))
 
 	_, err := svc.CheckoutBookingPayment(context.Background(), tenantID, "tenant-alpha", bookingID, "settlement", "")
 	if err == nil {
@@ -247,14 +247,14 @@ func TestCheckoutBookingPaymentRejectsSettlementBeforeCompleted(t *testing.T) {
 		WillReturnRows(rows)
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
-		SELECT code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata
+		SELECT code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata
 		FROM tenant_payment_methods
 		WHERE tenant_id = $1 AND code = $2 AND is_active = true
 		LIMIT 1`)).
 		WithArgs(tenantID, "midtrans").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"code", "display_name", "category", "verification_type", "provider", "instructions", "is_active", "sort_order", "metadata",
-		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "midtrans", "auto", true, 1, []byte(`{}`)))
+			"code", "display_name", "category", "verification_type", "channel", "provider", "instructions", "is_active", "sort_order", "metadata",
+		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "online", "midtrans", "auto", true, 1, []byte(`{}`)))
 
 	_, err := svc.CheckoutBookingPayment(context.Background(), tenantID, "tenant-alpha", bookingID, "settlement", "")
 	if err == nil {
@@ -305,14 +305,14 @@ func TestCheckoutBookingPaymentCreatesDepositTransaction(t *testing.T) {
 		WillReturnRows(rows)
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
-		SELECT code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata
+		SELECT code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata
 		FROM tenant_payment_methods
 		WHERE tenant_id = $1 AND code = $2 AND is_active = true
 		LIMIT 1`)).
 		WithArgs(tenantID, "midtrans").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"code", "display_name", "category", "verification_type", "provider", "instructions", "is_active", "sort_order", "metadata",
-		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "midtrans", "auto", true, 1, []byte(`{}`)))
+			"code", "display_name", "category", "verification_type", "channel", "provider", "instructions", "is_active", "sort_order", "metadata",
+		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "online", "midtrans", "auto", true, 1, []byte(`{}`)))
 
 	expectTenantGateway(t, mock, tenantID)
 
@@ -380,14 +380,14 @@ func TestSubmitManualBookingPaymentRejectsSettlementBeforeCompleted(t *testing.T
 	tenantID := uuid.New()
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
-		SELECT code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata
+		SELECT code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata
 		FROM tenant_payment_methods
 		WHERE tenant_id = $1 AND code = $2 AND is_active = true
 		LIMIT 1`)).
 		WithArgs(tenantID, "bank_transfer").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"code", "display_name", "category", "verification_type", "provider", "instructions", "is_active", "sort_order", "metadata",
-		}).AddRow("bank_transfer", "Transfer Bank", "manual", "manual", "bank_transfer", "manual", true, 2, []byte(`{}`)))
+			"code", "display_name", "category", "verification_type", "channel", "provider", "instructions", "is_active", "sort_order", "metadata",
+		}).AddRow("bank_transfer", "Transfer Bank", "manual", "manual", "online", "bank_transfer", "manual", true, 2, []byte(`{}`)))
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
 		SELECT id, tenant_id, grand_total, deposit_amount, paid_amount, balance_due, payment_status, status
@@ -427,14 +427,14 @@ func TestSubmitManualBookingPaymentRejectsCashForDeposit(t *testing.T) {
 	tenantID := uuid.New()
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
-		SELECT code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata
+		SELECT code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata
 		FROM tenant_payment_methods
 		WHERE tenant_id = $1 AND code = $2 AND is_active = true
 		LIMIT 1`)).
 		WithArgs(tenantID, "cash").
 		WillReturnRows(sqlmock.NewRows([]string{
-			"code", "display_name", "category", "verification_type", "provider", "instructions", "is_active", "sort_order", "metadata",
-		}).AddRow("cash", "Cash", "manual", "manual", "cash", "manual", true, 4, []byte(`{}`)))
+			"code", "display_name", "category", "verification_type", "channel", "provider", "instructions", "is_active", "sort_order", "metadata",
+		}).AddRow("cash", "Cash", "manual", "manual", "offline", "cash", "manual", true, 4, []byte(`{}`)))
 
 	mock.ExpectQuery(regexp.QuoteMeta(`
 		SELECT id, tenant_id, grand_total, deposit_amount, paid_amount, balance_due, payment_status, status

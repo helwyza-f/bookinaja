@@ -587,6 +587,13 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 	if method.VerificationType != "manual" {
 		return PaymentCheckoutRes{}, errors.New("metode ini tidak memakai verifikasi manual")
 	}
+	// Metode offline (cash, QRIS/Debit EDC) hanya diterima langsung di lokasi.
+	// Jalur customer (bukan AutoVerify kasir) tak boleh mengajukan pembayaran
+	// online untuk metode offline — pertahanan server bila klien lama masih
+	// menampilkannya. Kasir yang mencatat di counter (AutoVerify) tetap boleh.
+	if !input.AutoVerify && strings.EqualFold(strings.TrimSpace(method.Channel), "offline") {
+		return PaymentCheckoutRes{}, errors.New("metode ini hanya bisa dibayar langsung di kasir")
+	}
 
 	// Blokir pengajuan ganda hanya untuk jalur customer. Kasir yang mencatat
 	// pembayaran (AutoVerify) boleh menimpa klaim customer yang belum

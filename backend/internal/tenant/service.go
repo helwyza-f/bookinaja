@@ -3551,6 +3551,12 @@ func manualMethodUsable(m TenantPaymentMethod) bool {
 	if !m.IsActive {
 		return false
 	}
+	// Metode offline (mis. admin menandai QRIS static-nya "offline") tak bisa
+	// dibayar customer dari HP → jangan dihitung sebagai jalur online. Menjaga
+	// gate readiness pay_first konsisten dgn filter sheet bayar customer.
+	if strings.EqualFold(strings.TrimSpace(m.Channel), "offline") {
+		return false
+	}
 	meta := map[string]string{}
 	if len(m.Metadata) > 0 {
 		_ = json.Unmarshal(m.Metadata, &meta)
