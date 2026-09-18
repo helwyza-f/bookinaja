@@ -240,6 +240,90 @@ class SalesBreakdown {
   int get maxHourRevenue => byHour.fold(0, (m, e) => e.revenue > m ? e.revenue : m);
 }
 
+/// Satu nota batal/no-show/refund untuk laporan Pembatalan.
+class CancellationRow {
+  final String id;
+  final String type; // booking | pos
+  final String ref;
+  final String customer;
+  final String resource;
+  final String kind; // cancelled | no_show | refund
+  final String reason;
+  final int total;
+  final int paid;
+  final DateTime? date;
+
+  const CancellationRow({
+    required this.id,
+    this.type = 'booking',
+    this.ref = '',
+    this.customer = '',
+    this.resource = '',
+    this.kind = 'cancelled',
+    this.reason = '',
+    this.total = 0,
+    this.paid = 0,
+    this.date,
+  });
+
+  bool get isPos => type == 'pos';
+
+  factory CancellationRow.fromJson(Map<String, dynamic> j) => CancellationRow(
+        id: '${j['id'] ?? ''}',
+        type: '${j['tipe'] ?? j['type'] ?? 'booking'}',
+        ref: '${j['ref'] ?? ''}',
+        customer: '${j['customer'] ?? ''}',
+        resource: '${j['resource'] ?? ''}',
+        kind: '${j['kind'] ?? 'cancelled'}',
+        reason: '${j['reason'] ?? ''}',
+        total: _money(j['total']),
+        paid: _money(j['paid']),
+        date: _date(j['tanggal'] ?? j['date']),
+      );
+}
+
+/// Laporan Pembatalan: ringkasan (jumlah & nilai per jenis) + daftar nota.
+class CancellationData {
+  final int cancelledCount, cancelledValue;
+  final int noshowCount, noshowValue;
+  final int refundCount, refundValue; // refundValue = sudah dibayar → perlu dikembalikan
+  final List<CancellationRow> rows;
+  final int total; // total baris (COUNT server)
+  final int page;
+
+  const CancellationData({
+    this.cancelledCount = 0,
+    this.cancelledValue = 0,
+    this.noshowCount = 0,
+    this.noshowValue = 0,
+    this.refundCount = 0,
+    this.refundValue = 0,
+    this.rows = const [],
+    this.total = 0,
+    this.page = 1,
+  });
+
+  bool get hasMore => rows.length < total;
+
+  factory CancellationData.fromJson(dynamic res, {int page = 1}) {
+    final map = res is Map ? res : const {};
+    final items = (map['items'] is List) ? map['items'] as List : const [];
+    final summary = map['summary'] is Map ? map['summary'] as Map : const {};
+    int s(String k) => ReportBundle.summaryInt(summary, k);
+    return CancellationData(
+      cancelledCount: s('cancelled_count'),
+      cancelledValue: s('cancelled_value'),
+      noshowCount: s('noshow_count'),
+      noshowValue: s('noshow_value'),
+      refundCount: s('refund_count'),
+      refundValue: s('refund_value'),
+      rows: items.whereType<Map>().map((e) => CancellationRow.fromJson(Map<String, dynamic>.from(e))).toList(),
+      total: _money(map['total']),
+      page: page,
+    );
+  }
+}
+
 /// Umur piutang (aging) dari server — akurat seluruh tenant, bukan per halaman.
 /// Dari `/reports/aging`: items bucket '0_7' | '8_30' | '30_plus'.
 class AgingSummary {

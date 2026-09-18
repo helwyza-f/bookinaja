@@ -97,7 +97,7 @@ enum _Fmt { pdf, xlsx }
 enum _PeriodMode { range, now }
 
 /// Jenis laporan yang bisa dibuka dari Home.
-enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan }
+enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan }
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
@@ -108,6 +108,7 @@ extension _KindMeta on ReportKind {
     ReportKind.piutang => 'Piutang',
     ReportKind.biaya => 'Biaya',
     ReportKind.pelanggan => 'Pelanggan',
+    ReportKind.pembatalan => 'Pembatalan & Refund',
   };
   String get subtitle => switch (this) {
     ReportKind.sales => 'Omzet, penerimaan & per metode',
@@ -117,6 +118,7 @@ extension _KindMeta on ReportKind {
     ReportKind.piutang => 'Nota belum lunas',
     ReportKind.biaya => 'Pengeluaran operasional',
     ReportKind.pelanggan => 'Pembeli teratas & frekuensi',
+    ReportKind.pembatalan => 'Batal, no-show & perlu refund',
   };
   IconData get icon => switch (this) {
     ReportKind.sales => Icons.insights_rounded,
@@ -126,6 +128,7 @@ extension _KindMeta on ReportKind {
     ReportKind.piutang => Icons.hourglass_bottom_rounded,
     ReportKind.biaya => Icons.payments_rounded,
     ReportKind.pelanggan => Icons.people_alt_rounded,
+    ReportKind.pembatalan => Icons.event_busy_rounded,
   };
   _PeriodMode get periodMode => this == ReportKind.piutang ? _PeriodMode.now : _PeriodMode.range;
 }
@@ -163,6 +166,7 @@ class _Home extends StatelessWidget {
       ReportKind.piutang,
       ReportKind.biaya,
       ReportKind.pelanggan,
+      ReportKind.pembatalan,
     ];
     final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
@@ -307,6 +311,9 @@ class _DetailState extends State<_Detail> {
       case ReportKind.piutang:
         c.ensureAging(); // umur piutang server-side (akurat lintas halaman)
         break;
+      case ReportKind.pembatalan:
+        c.ensureCancellations();
+        break;
       default:
         break;
     }
@@ -390,6 +397,8 @@ class _DetailState extends State<_Detail> {
         return [_BiayaSection(bundle: b)];
       case ReportKind.pelanggan:
         return [_CustomersSection(customers: c.customers)];
+      case ReportKind.pembatalan:
+        return [_PembatalanSection(controller: c)];
       case ReportKind.kas:
         return const [];
     }
@@ -618,6 +627,22 @@ class _DetailState extends State<_Detail> {
             rows: [for (final p in (sd?.products ?? const [])) [p.name, p.qty]],
           ),
         ]);
+      case ReportKind.pembatalan:
+        await c.ensureCancellations();
+        final cd = c.cancellations.data;
+        return doc([
+          ReportTable(
+            title: 'Pembatalan & Refund',
+            columns: const [
+              ReportColumn('Tanggal'), ReportColumn('Jenis'), ReportColumn('Ref'), ReportColumn('Pelanggan'),
+              ReportColumn('Alasan'), ReportColumn('Total', numeric: true, money: true), ReportColumn('Dibayar', numeric: true, money: true),
+            ],
+            rows: [
+              for (final r in (cd?.rows ?? const <CancellationRow>[]))
+                [d(r.date), _cancKindLabel(r.kind), r.ref, r.customer, r.reason, r.total, r.paid],
+            ],
+          ),
+        ]);
     }
   }
 
@@ -693,6 +718,9 @@ class _DetailHero extends StatelessWidget {
             ReportBundle.deltaPct(b.biaya, prev?.biaya ?? 0));
       case ReportKind.pelanggan:
         return _hero('Pelanggan', '${b.customersCount}', 'Pembeli tercatat periode ini', null);
+      case ReportKind.pembatalan:
+        // Angka rinci (per jenis) ditampilkan di kartu ringkasan section.
+        return _hero('Pembatalan & Refund', 'Ringkasan', 'Batal, no-show & perlu refund', null);
       case ReportKind.kas:
         return const SizedBox.shrink();
     }
@@ -1785,6 +1813,150 @@ class _PiutangSection extends StatelessWidget {
 }
 
 /// Biaya: daftar + breakdown kategori + rasio biaya:omzet.
+String _cancKindLabel(String kind) => switch (kind) {
+      'no_show' => 'No-show',
+      'refund' => 'Perlu refund',
+      _ => 'Dibatalkan',
+    };
+Color _cancKindColor(String kind) => switch (kind) {
+      'no_show' => BK.pend,
+      'refund' => BK.accent,
+      _ => BK.crit,
+    };
+
+/// Laporan Pembatalan & Refund (Fase 3): ringkasan per jenis + daftar nota batal/
+/// no-show/perlu-refund. Baris tap → detail nota (booking/kasir).
+class _PembatalanSection extends StatelessWidget {
+  final ReportsController controller;
+  const _PembatalanSection({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return controller.cancellations.when(
+      loading: () => const _CardLoading(lines: 4),
+      error: (e) => _sectionError('$e'),
+      data: (d) {
+        Widget stat(String label, int count, int value, Color color) => Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(BK.r10),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text('$count', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                  Text('Rp ${rupiah(value)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+                ]),
+              ),
+            );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              stat('Dibatalkan', d.cancelledCount, d.cancelledValue, BK.crit),
+              const SizedBox(width: 8),
+              stat('No-show', d.noshowCount, d.noshowValue, BK.pend),
+              const SizedBox(width: 8),
+              stat('Perlu refund', d.refundCount, d.refundValue, BK.accent),
+            ]),
+            const SizedBox(height: 18),
+            _sectionLabel('DAFTAR', count: d.rows.length),
+            const SizedBox(height: 8),
+            if (d.rows.isEmpty)
+              _empty('Tak ada pembatalan pada periode ini.')
+            else
+              BKCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Column(children: [
+                  for (int i = 0; i < d.rows.length; i++) ...[
+                    _CancRowTile(d.rows[i]),
+                    if (i < d.rows.length - 1) const Divider(height: 1, color: BK.line),
+                  ],
+                ]),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CancRowTile extends StatelessWidget {
+  final CancellationRow r;
+  const _CancRowTile(this.r);
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _cancKindColor(r.kind);
+    return InkWell(
+      onTap: () => _openCancellation(context, r),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r10)),
+            child: Icon(
+              r.kind == 'no_show' ? Icons.person_off_outlined : (r.kind == 'refund' ? Icons.reply_rounded : Icons.close_rounded),
+              size: 18,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.customer.isEmpty || r.customer == '-' ? (r.isPos ? 'Order kasir' : 'Booking') : r.customer,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text('${_cancKindLabel(r.kind)}${r.reason.isEmpty ? '' : ' · ${r.reason}'} · ${_fmtDate(r.date)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp ${rupiah(r.total)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+            if (r.kind == 'refund' && r.paid > 0)
+              Text('refund Rp ${rupiah(r.paid)}', style: BKText.hintN.copyWith(color: BK.accent)),
+          ]),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+}
+
+void _openCancellation(BuildContext context, CancellationRow r) {
+  if (r.id.isEmpty) return;
+  if (r.isPos) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: r.id)));
+    return;
+  }
+  Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => BookingDetailScreen(
+      booking: Booking(
+        id: r.id,
+        code: r.id.length >= 8 ? r.id.substring(0, 8).toUpperCase() : r.id,
+        customer: r.customer == '-' ? '' : r.customer,
+        resource: r.resource == '-' ? '' : r.resource,
+        time: '',
+        status: BookingStatus.pending,
+        total: r.total,
+        paid: r.paid,
+        payStatus: '',
+      ),
+    ),
+  ));
+}
+
 class _BiayaSection extends StatelessWidget {
   final ReportBundle bundle;
   const _BiayaSection({required this.bundle});

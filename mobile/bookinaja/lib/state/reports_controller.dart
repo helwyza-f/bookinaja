@@ -51,6 +51,7 @@ class _RangeState {
   AsyncValue<SalesData>? sales;
   AsyncValue<SalesBreakdown>? breakdown; // drill-down penjualan (kanal/kasir/jam)
   AsyncValue<AgingSummary>? aging; // umur piutang server-side
+  AsyncValue<CancellationData>? cancellations; // laporan pembatalan (Fase 3)
   AsyncValue<List<ProductLine>>? resourceMix; // layanan terlaris (booking)
 }
 
@@ -95,6 +96,7 @@ class ReportsController extends ChangeNotifier {
   AsyncValue<SalesData> get sales => _cur.sales ?? const AsyncValue.loading();
   AsyncValue<SalesBreakdown> get breakdown => _cur.breakdown ?? const AsyncValue.loading();
   AsyncValue<AgingSummary> get aging => _cur.aging ?? const AsyncValue.loading();
+  AsyncValue<CancellationData> get cancellations => _cur.cancellations ?? const AsyncValue.loading();
   AsyncValue<List<ProductLine>> get resourceMix => _cur.resourceMix ?? const AsyncValue.loading();
 
   // --- Navigasi periode ---
@@ -270,6 +272,21 @@ class ReportsController extends ChangeNotifier {
     if (r.key == range.key) notifyListeners();
   }
 
+  Future<void> ensureCancellations() async {
+    final st = _cur;
+    if (st.cancellations?.hasData == true) return;
+    final r = range;
+    st.cancellations = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      final data = await _repo.cancellations(from: r.from, to: r.to);
+      _state(r).cancellations = AsyncValue.data(data);
+    } catch (e) {
+      _state(r).cancellations = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
   Future<void> ensureResourceMix() async {
     final st = _cur;
     if (st.resourceMix?.hasData == true) return;
@@ -310,17 +327,20 @@ class ReportsController extends ChangeNotifier {
       final hadSales = st.sales?.hasData == true;
       final hadBreakdown = st.breakdown?.hasData == true;
       final hadAging = st.aging?.hasData == true;
+      final hadCancellations = st.cancellations?.hasData == true;
       final hadCustomers = st.customers?.hasData == true;
       final hadResource = st.resourceMix?.hasData == true;
       st.sales = null;
       st.breakdown = null;
       st.aging = null;
+      st.cancellations = null;
       st.customers = null;
       st.resourceMix = null;
       refresh();
       if (hadSales) ensureSales();
       if (hadBreakdown) ensureBreakdown();
       if (hadAging) ensureAging();
+      if (hadCancellations) ensureCancellations();
       if (hadCustomers) ensureCustomers();
       if (hadResource) ensureResourceMix();
     });

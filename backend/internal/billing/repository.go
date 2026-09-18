@@ -844,6 +844,87 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 	return TenantSeriesRes{Items: items}, nil
 }
 
+// cancellationBaseSQL — CTE nota batal / no-show / perlu-refund (kebalikan CTE
+// revenue yang justru mengecualikan status batal). Kolom `kind` mengklasifikasi
+// baris, `reason` membawa alasan (booking). POS: hanya status batal.
+func (r *Repository) cancellationBaseSQL() string {
+	return `
+		WITH report AS (
+			SELECT
+				'booking'::text AS tipe,
+				b.id::text AS id,
+				b.id::text AS ref,
+				COALESCE(c.name, '-') AS customer,
+				COALESCE(res.name, '-') AS resource,
+				CASE
+					WHEN b.no_show_at IS NOT NULL THEN 'no_show'
+					WHEN LOWER(COALESCE(b.status, '')) IN ('cancelled','canceled','void','batal') THEN 'cancelled'
+					WHEN b.needs_refund THEN 'refund'
+					ELSE 'other'
+				END AS kind,
+				COALESCE(NULLIF(b.cancellation_reason, ''), NULLIF(b.needs_refund_reason, ''), '') AS reason,
+				COALESCE(b.grand_total, 0)::numeric AS total,
+				COALESCE(b.paid_amount, 0)::numeric AS paid,
+				COALESCE(b.cancelled_at, b.no_show_at, b.last_status_changed_at, b.created_at) AS tanggal
+			FROM bookings b
+			LEFT JOIN customers c ON c.id = b.customer_id
+			LEFT JOIN resources res ON res.id = b.resource_id
+			WHERE b.tenant_id = $1
+			  AND (
+					LOWER(COALESCE(b.status, '')) IN ('cancelled','canceled','void','batal')
+					OR b.no_show_at IS NOT NULL
+					OR b.needs_refund = true
+			  )
+			UNION ALL
+			SELECT
+				'pos'::text AS tipe,
+				so.id::text AS id,
+				so.order_number AS ref,
+				COALESCE(c.name, '-') AS customer,
+				COALESCE(res.name, '-') AS resource,
+				'cancelled'::text AS kind,
+				''::text AS reason,
+				COALESCE(so.grand_total, 0)::numeric AS total,
+				COALESCE(so.paid_amount, 0)::numeric AS paid,
+				COALESCE(so.updated_at, so.created_at) AS tanggal
+			FROM sales_orders so
+			LEFT JOIN customers c ON c.id = so.customer_id
+			LEFT JOIN resources res ON res.id = so.resource_id
+			WHERE so.tenant_id = $1
+			  AND LOWER(COALESCE(so.status, '')) IN ('cancelled','canceled','void','batal')
+		)`
+}
+
+// CancellationReport — daftar + ringkasan nota batal/no-show/perlu-refund pada
+// rentang. Ringkasan memisah jumlah & nilai per kind (cancelled/no_show/refund).
+func (r *Repository) CancellationReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
+	q, offset := reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.cancellationBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		SearchColumns: []string{"ref", "customer", "resource", "reason"},
+		SourceColumn:  "tipe",
+	}, tenantID)
+	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY tanggal DESC", q.PageSize, offset)
+	if err != nil {
+		return TenantReportRowsRes{}, err
+	}
+	summary := map[string]any{}
+	if err := r.db.QueryRowxContext(ctx, base+` SELECT
+			COUNT(*) FILTER (WHERE kind = 'cancelled') AS cancelled_count,
+			COALESCE(SUM(total) FILTER (WHERE kind = 'cancelled'), 0) AS cancelled_value,
+			COUNT(*) FILTER (WHERE kind = 'no_show') AS noshow_count,
+			COALESCE(SUM(total) FILTER (WHERE kind = 'no_show'), 0) AS noshow_value,
+			COUNT(*) FILTER (WHERE kind = 'refund') AS refund_count,
+			COALESCE(SUM(paid) FILTER (WHERE kind = 'refund'), 0) AS refund_value
+		FROM report`+whereSQL, args...).MapScan(summary); err != nil {
+		return TenantReportRowsRes{}, err
+	}
+	res.Summary = normalizeReportRow(summary)
+	return res, nil
+}
+
 // AgingSummary — umur piutang SELURUH tenant (bukan per periode): jumlah nota &
 // total sisa per bucket 0–7 / 8–30 / >30 hari, dihitung dari selisih NOW dan
 // tanggal nota yang masih punya sisa (sisa > 0). Status batal sudah tereksklusi

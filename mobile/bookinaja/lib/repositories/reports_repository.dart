@@ -115,6 +115,17 @@ class ReportsRepository {
     );
   }
 
+  /// Laporan Pembatalan — nota batal/no-show/perlu-refund + ringkasan (Fase 3).
+  Future<CancellationData> cancellations({
+    required DateTime from,
+    required DateTime to,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    final res = await _api.get('/reports/cancellations?${_range(from, to)}&page=$page&page_size=$pageSize');
+    return CancellationData.fromJson(res, page: page);
+  }
+
   /// Umur piutang (aging) seluruh tenant — akurat lintas halaman (server-side).
   Future<AgingSummary> aging({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/aging?${_range(from, to)}');

@@ -468,6 +468,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/sales-breakdown", cfg.BillingHandler.GetTenantSalesBreakdown)
 				// Umur piutang (aging) seluruh tenant untuk laporan Piutang.
 				reports.GET("/aging", cfg.BillingHandler.GetTenantAgingSummary)
+				// Nota batal / no-show / perlu-refund (laporan Pembatalan, Fase 3).
+				reports.GET("/cancellations", cfg.BillingHandler.GetTenantCancellationReport)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

@@ -531,6 +531,20 @@ func (h *Handler) GetTenantSalesInsight(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GET /admin/reports/cancellations — nota batal/no-show/perlu-refund (Fase 3).
+func (h *Handler) GetTenantCancellationReport(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.CancellationReport(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // GET /admin/reports/aging — umur piutang (0-7/8-30/>30) seluruh tenant.
 func (h *Handler) GetTenantAgingSummary(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)
