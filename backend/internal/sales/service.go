@@ -139,6 +139,20 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		tableLabel = lbl
 	}
 
+	// Channel: order kasir yang DITAUTKAN ke customer diperlakukan seperti
+	// self-order (muncul di app customer + punya state penyiapan + notif) —
+	// kasir bisa membuatkan pesanan atas nama pelanggan. Dengan meja → dinein,
+	// tanpa meja → takeaway. Tanpa customer = walk-in biasa (channel 'kasir',
+	// tanpa alur penyiapan).
+	channel := "kasir"
+	if customerID != nil {
+		if tableID != nil {
+			channel = "dinein"
+		} else {
+			channel = "takeaway"
+		}
+	}
+
 	now := time.Now()
 	order := Order{
 		ID:              uuid.New(),
@@ -146,6 +160,7 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		CustomerID:      customerID,
 		ResourceID:      nil,
 		OrderKind:       "menu",
+		Channel:         channel,
 		TableID:         tableID,
 		TableLabel:      tableLabel,
 		AccessToken:     uuid.New(),
@@ -195,6 +210,14 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	// daftar pelanggan agar langsung tampil, tak perlu tunggu TTL.
 	if customerID != nil && s.customerSvc != nil {
 		s.customerSvc.InvalidateTenantCache(ctx, tenantID)
+	}
+	// Order kasir yang ditautkan ke customer = self-order atas namanya → kabari
+	// customer agar muncul & bisa dipantau di app-nya (push + inbox).
+	if customerID != nil && s.custNotifier != nil {
+		go s.custNotifier.NotifyCustomer(context.Background(), *customerID,
+			"order_created_for_you", "Pesanan dibuat untukmu",
+			"Kasir membuat pesanan atas namamu. Pantau & bayar di aplikasi.",
+			map[string]string{"order_id": order.ID.String(), "type": "order"})
 	}
 	return s.repo.GetByID(ctx, tenantID, order.ID)
 }
