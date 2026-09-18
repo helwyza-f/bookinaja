@@ -153,11 +153,12 @@ class AppUpdateService {
                   Row(
                     children: [
                       if (!forced) ...[
-                        Expanded(
-                          child: TextButton(
+                        // "Nanti" lebar-natural (bukan Expanded) → beri ruang lebih
+                        // ke tombol utama "Update Sekarang" yang labelnya panjang.
+                        TextButton(
                             style: TextButton.styleFrom(
                               foregroundColor: BK.ink2,
-                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                             ),
                             onPressed: () async {
                               final navigator = Navigator.of(dctx);
@@ -169,7 +170,6 @@ class AppUpdateService {
                             },
                             child: const Text('Nanti', style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
-                        ),
                         const SizedBox(width: 10),
                       ],
                       Expanded(
@@ -177,7 +177,7 @@ class AppUpdateService {
                           style: FilledButton.styleFrom(
                             backgroundColor: BK.accent,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                           ),
                           onPressed: () {
                             if (storeUrl.isNotEmpty) _openStore(storeUrl);

@@ -562,10 +562,10 @@ class _DetailView extends StatelessWidget {
       width: double.infinity,
       child: outline
           ? OutlinedButton(
-              style: OutlinedButton.styleFrom(foregroundColor: color, backgroundColor: BK.card, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: OutlinedButton.styleFrom(foregroundColor: color, backgroundColor: BK.card, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14)),
               onPressed: onTap, child: _btnLabel(label))
           : FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: FilledButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14)),
               onPressed: onTap, child: _btnLabel(label)),
     );
     return Padding(

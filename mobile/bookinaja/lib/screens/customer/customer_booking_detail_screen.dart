@@ -844,7 +844,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
             style: OutlinedButton.styleFrom(
               foregroundColor: BK.accent,
               side: const BorderSide(color: BK.accent),
-              padding: const EdgeInsets.symmetric(vertical: 13),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
             ),
             onPressed: _busy ? null : () => _confirmExtend(d),
             icon: const Icon(Icons.more_time, size: 18),
@@ -874,7 +874,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       FilledButton.icon(
         style: FilledButton.styleFrom(
           backgroundColor: BK.accent,
-          padding: const EdgeInsets.symmetric(vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         ),
         onPressed: _busy ? null : onPressed,
         icon: Icon(icon, size: 18),

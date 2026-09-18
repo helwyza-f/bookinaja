@@ -133,7 +133,7 @@ class _ExtendSheetState extends State<ExtendSheet> {
             ),
           const SizedBox(height: 14),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
+            style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), disabledBackgroundColor: BK.line),
             onPressed: _selected == null ? null : () => Navigator.pop(context, _selected),
             child: FittedBox(
               fit: BoxFit.scaleDown,
