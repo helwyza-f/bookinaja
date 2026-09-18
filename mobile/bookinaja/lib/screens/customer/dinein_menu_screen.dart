@@ -61,8 +61,6 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   String? _tableId; // null = belum/tak ada meja (discovery)
   String _tableLabel = '';
   bool _takeaway = false; // dipilih customer di alur discovery
-  List<PublicTable> _tables =
-      const []; // meja aktif tenant (discovery, non-scan)
   List<FnbItem> _menu = const [];
   String _category = ''; // '' = semua kategori
   String _query = ''; // pencarian nama/deskripsi menu
@@ -123,21 +121,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         _tenantName = widget.tenantName ?? '';
       }
       final menu = await _repo.menu(_tenantId);
-      // Muat meja aktif tenant (hanya alur discovery) agar sheet Ringkasan bisa
-      // menampilkan pilihan meja inline. Gagal/tenant tak punya meja → daftar
-      // kosong → hanya opsi "Bawa pulang / ambil ke kasir".
-      var tables = const <PublicTable>[];
-      if (!_fromScan) {
-        try {
-          tables = await _repo.tables(_tenantId);
-        } catch (_) {
-          /* tenant tanpa meja / offline → takeaway saja */
-        }
-      }
       if (!mounted) return;
       setState(() {
         _menu = menu.where((m) => m.isAvailable).toList();
-        _tables = tables;
         _loading = false;
       });
     } catch (e) {
@@ -184,7 +170,6 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         menu: _menu,
         initialCart: Map<String, int>.from(_cart),
         fixedTableLabel: _fromScan ? _tableLabel : '',
-        tables: _fromScan ? const [] : _tables,
       ),
     );
     if (result == null || !mounted) return;
@@ -697,19 +682,18 @@ typedef _CheckoutResult = ({
 
 /// Sheet Ringkasan + checkout inline: item + qty, cara ambil (di tempat + meja /
 /// bawa pulang), catatan, lalu kirim satu tap. [fixedTableLabel] terisi = alur
-/// scan (meja sudah terikat, tak bisa diubah). [tables] kosong = tenant tak
-/// punya meja → hanya "Bawa pulang / ambil ke kasir".
+/// scan (meja sudah terikat, tak bisa diubah). Tanpa scan (pesan dari app) =
+/// selalu "Ambil di kasir" — customer yg pesan dari app tak tahu meja mana yg
+/// kosong, jadi dine-in dgn nomor meja hanya lewat scan QR di meja.
 class _CartReviewSheet extends StatefulWidget {
   const _CartReviewSheet({
     required this.menu,
     required this.initialCart,
     this.fixedTableLabel = '',
-    this.tables = const [],
   });
   final List<FnbItem> menu;
   final Map<String, int> initialCart;
   final String fixedTableLabel;
-  final List<PublicTable> tables;
 
   @override
   State<_CartReviewSheet> createState() => _CartReviewSheetState();
@@ -720,12 +704,6 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   final _notesCtrl = TextEditingController();
 
   bool get _isScan => widget.fixedTableLabel.isNotEmpty;
-  bool get _hasTables => widget.tables.isNotEmpty;
-
-  // Mode ambil (hanya relevan bila tenant punya meja & bukan scan).
-  bool _takeaway = false;
-  String _tableId = '';
-  String _tableLabel = '';
 
   @override
   void dispose() {
@@ -744,12 +722,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     return sum;
   }
 
-  /// Boleh kirim? Keranjang tak kosong + (bila di tempat) meja sudah dipilih.
-  bool get _canSubmit {
-    if (_lines.isEmpty) return false;
-    if (_isScan || !_hasTables || _takeaway) return true;
-    return _tableId.isNotEmpty; // mode di tempat wajib pilih meja
-  }
+  /// Boleh kirim? Cukup keranjang tak kosong — scan sudah terikat meja, non-scan
+  /// selalu ambil di kasir (tak butuh pilih meja).
+  bool get _canSubmit => _lines.isNotEmpty;
 
   void _setQty(FnbItem m, int qty) => setState(() {
     if (qty <= 0) {
@@ -760,12 +735,14 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   });
 
   void _submit() {
+    // Scan → dine-in (meja diurus outer via _fromScan). Non-scan → ambil di
+    // kasir (takeaway=true, tanpa meja).
     Navigator.pop(context, (
       cart: Map<String, int>.from(_cart),
       notes: _notesCtrl.text.trim(),
-      tableId: _tableId,
-      tableLabel: _tableLabel,
-      takeaway: !_isScan && (!_hasTables || _takeaway),
+      tableId: '',
+      tableLabel: '',
+      takeaway: !_isScan,
     ));
   }
 
@@ -914,8 +891,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     );
   }
 
-  /// Bagian "cara ambil": scan → meja terikat; ada meja → toggle di tempat /
-  /// bawa pulang + pilih meja; tanpa meja → info bawa pulang / ambil ke kasir.
+  /// Bagian "cara ambil": scan QR di meja → dine-in (meja terikat). Pesan dari
+  /// app (non-scan) → selalu ambil di kasir; tak menawarkan pilih meja manual
+  /// karena user tak tahu meja mana yg kosong/terisi.
   Widget _takeSection() {
     if (_isScan) {
       return _pillRow(
@@ -924,65 +902,10 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         'Meja ${widget.fixedTableLabel}',
       );
     }
-    if (!_hasTables) {
-      return _pillRow(
-        Icons.storefront_rounded,
-        'Bawa pulang',
-        'Ambil di kasir saat siap',
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'CARA AMBIL',
-          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.5),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _modeToggle(
-                'Di tempat',
-                Icons.table_restaurant_rounded,
-                !_takeaway,
-                () => setState(() => _takeaway = false),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _modeToggle(
-                'Bawa pulang',
-                Icons.storefront_rounded,
-                _takeaway,
-                () => setState(() => _takeaway = true),
-              ),
-            ),
-          ],
-        ),
-        if (!_takeaway) ...[
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(Icons.chair_alt_rounded, size: 15, color: _tableId.isEmpty ? BK.ink3 : BK.makan),
-              const SizedBox(width: 6),
-              Text(
-                _tableId.isEmpty ? 'Pilih meja kamu' : 'Meja $_tableLabel terpilih',
-                style: BKText.caption.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: _tableId.isEmpty ? BK.ink2 : BK.makan,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [for (final t in widget.tables) _tableChip(t)],
-          ),
-        ],
-      ],
+    return _pillRow(
+      Icons.storefront_rounded,
+      'Ambil di kasir',
+      'Pesan sekarang, ambil saat pesanan siap',
     );
   }
 
@@ -1014,77 +937,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
     ],
   );
 
-  Widget _modeToggle(
-    String label,
-    IconData icon,
-    bool on,
-    VoidCallback onTap,
-  ) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: on ? BK.makanSoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        border: Border.all(color: on ? BK.makan : BK.line, width: on ? 1.5 : 1),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 17, color: on ? BK.makan : BK.ink3),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: on ? BK.makan : BK.ink2),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _tableChip(PublicTable t) {
-    final on = _tableId == t.id;
-    return GestureDetector(
-      onTap: () => setState(() {
-        _tableId = t.id;
-        _tableLabel = t.label;
-      }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        constraints: const BoxConstraints(minWidth: 52),
-        padding: EdgeInsets.symmetric(horizontal: on ? 12 : 16, vertical: 9),
-        decoration: BoxDecoration(
-          color: on ? BK.makan : BK.card2,
-          borderRadius: BorderRadius.circular(BK.rPill),
-          border: Border.all(color: on ? BK.makan : BK.line),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (on) ...[
-              const Icon(Icons.check_rounded, size: 15, color: Colors.white),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              t.label,
-              style: BKText.bodyMd.copyWith(
-                fontWeight: FontWeight.w700,
-                color: on ? Colors.white : BK.ink2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _submitButton() {
     final enabled = _canSubmit;
-    final label = (!_isScan && _hasTables && !_takeaway && _tableId.isEmpty)
-        ? 'Pilih meja dulu'
-        : 'Kirim pesanan';
+    const label = 'Kirim pesanan';
     return Material(
       color: enabled ? BK.makan : BK.line,
       borderRadius: BorderRadius.circular(BK.r16),
