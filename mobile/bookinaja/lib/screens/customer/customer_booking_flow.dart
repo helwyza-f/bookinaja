@@ -995,44 +995,53 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                c.hasDeposit ? 'Bayar sekarang (DP)' : 'Total booking',
-                style: BKText.micro.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}',
-                style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: BK.accent),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  c.hasDeposit ? 'Bayar sekarang (DP)' : 'Total booking',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.micro.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: BK.accent),
+                ),
+              ],
+            ),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: BK.accent,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                disabledBackgroundColor: BK.line,
-              ),
-              onPressed: c.canSubmit ? _submit : null,
-              child: c.submitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      'Lanjut ke pembayaran',
-                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
-                    ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.accent,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+              disabledBackgroundColor: BK.line,
+              disabledForegroundColor: BK.ink3,
             ),
+            onPressed: c.canSubmit ? _submit : null,
+            child: c.submitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    'Ke pembayaran',
+                    style: BKText.bodyLg.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: c.canSubmit ? Colors.white : BK.ink3,
+                    ),
+                  ),
           ),
         ],
       ),
