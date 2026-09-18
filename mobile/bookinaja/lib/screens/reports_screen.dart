@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/booking.dart';
+import '../models/permissions.dart';
 import '../models/report.dart';
 import '../repositories/reports_repository.dart';
 import '../state/auth_controller.dart';
@@ -28,9 +29,65 @@ class ReportsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Di pos-only, tab Laporan selalu tampil (biar nav seimbang). Staff tanpa
+    // izin laporan/analitik dapat state "belum punya izin" — bukan 403.
+    final auth = context.watch<AuthController>();
+    if (!auth.canAny(const [Perm.reportsRead, Perm.analyticsRead])) {
+      return const _ReportsLocked();
+    }
     return ChangeNotifierProvider(
       create: (ctx) => ReportsController(ctx.read<ReportsRepository>()),
       child: const _Home(),
+    );
+  }
+}
+
+/// State terkunci: tab Laporan ditampilkan demi keseimbangan nav, tapi staff
+/// belum punya izin. Arahkan minta owner mengaktifkan izin.
+class _ReportsLocked extends StatelessWidget {
+  const _ReportsLocked();
+
+  @override
+  Widget build(BuildContext context) {
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          centerTitle: false,
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          titleSpacing: 16,
+          title: Text('Laporan', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
+                  child: const Icon(Icons.lock_outline_rounded, color: BK.accent, size: 30),
+                ),
+                const SizedBox(height: 16),
+                Text('Laporan terkunci', style: BKText.title, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Text(
+                  'Kamu belum punya izin untuk melihat Laporan. Minta owner mengaktifkan izin "Lihat laporan" untuk peranmu.',
+                  style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

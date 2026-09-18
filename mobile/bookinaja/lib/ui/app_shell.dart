@@ -153,8 +153,10 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
           body: () => const KasirOpenOrdersScreen(),
         ),
       // Mode POS-only: Laporan dinaikkan jadi destinasi (bukan aksi cepat) —
-      // sekaligus menyeimbangkan nav jadi 2+2 mengapit tombol tengah.
-      if (!auth.bookingEnabled && auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
+      // sekaligus menyeimbangkan nav jadi 2+2 mengapit tombol tengah. Selalu
+      // tampil (walau tanpa izin) supaya nav tetap seimbang; ReportsScreen
+      // sendiri menampilkan state "belum punya izin" bila tak berizin.
+      if (!auth.bookingEnabled)
         _Dest(
           icon: Icons.bar_chart_outlined,
           activeIcon: Icons.bar_chart,

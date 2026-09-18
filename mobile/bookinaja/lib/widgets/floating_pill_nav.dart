@@ -46,17 +46,6 @@ class FloatingPillNav extends StatelessWidget {
       );
       (i < half ? left : right).add(w);
     }
-    // Jumlah destinasi ganjil (mis. pos-only tanpa Laporan → 3) bikin sisi tak
-    // seimbang & tombol tengah lari dari pusat. Isi sisi lebih pendek dengan
-    // slot kosong di dekat tombol tengah agar item mengapit rata & FAB tetap
-    // di tengah. Item nyata tetap di tepi luar (mirror kiri-kanan).
-    const spacer = SizedBox.shrink();
-    while (right.length < left.length) {
-      right.insert(0, spacer);
-    }
-    while (left.length < right.length) {
-      left.add(spacer);
-    }
 
     return SafeArea(
       top: false,
