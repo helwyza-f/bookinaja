@@ -844,6 +844,38 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 	return TenantSeriesRes{Items: items}, nil
 }
 
+// AgingSummary — umur piutang SELURUH tenant (bukan per periode): jumlah nota &
+// total sisa per bucket 0–7 / 8–30 / >30 hari, dihitung dari selisih NOW dan
+// tanggal nota yang masih punya sisa (sisa > 0). Status batal sudah tereksklusi
+// di CTE. Zona waktu tenant dipakai agar batas hari konsisten dgn laporan lain.
+func (r *Repository) AgingSummary(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.revenueReportBaseSQL()
+	// Aging tak bergantung rentang periode (piutang = posisi saat ini), jadi
+	// hanya filter tenant + sisa > 0. args[0] = tenantID (dipakai CTE $1).
+	args := []any{tenantID}
+	args = append(args, reportTZ(q))
+	tzArg := len(args)
+	rows, err := r.db.QueryxContext(ctx, base+fmt.Sprintf(` SELECT
+			CASE WHEN d <= 7 THEN '0_7' WHEN d <= 30 THEN '8_30' ELSE '30_plus' END AS bucket,
+			COUNT(*) AS count,
+			COALESCE(SUM(sisa), 0) AS amount
+		FROM (
+			SELECT sisa,
+				GREATEST(0, DATE_PART('day', (now() AT TIME ZONE $%d) - (tanggal AT TIME ZONE $%d)))::int AS d
+			FROM report WHERE sisa > 0
+		) x GROUP BY 1`, tzArg, tzArg), args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
 // ChannelBreakdown — omzet, penerimaan & jumlah transaksi per kanal
 // (booking / kasir / dinein / takeaway) dari CTE revenue gabungan.
 func (r *Repository) ChannelBreakdown(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {

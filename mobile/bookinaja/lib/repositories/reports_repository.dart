@@ -115,6 +115,12 @@ class ReportsRepository {
     );
   }
 
+  /// Umur piutang (aging) seluruh tenant — akurat lintas halaman (server-side).
+  Future<AgingSummary> aging({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/aging?${_range(from, to)}');
+    return AgingSummary.fromJson(res);
+  }
+
   /// Breakdown Ringkasan Penjualan per kanal/kasir/jam (drill-down Fase 2).
   /// Satu endpoint gabungan (`/reports/sales-breakdown`) → 1 round-trip.
   Future<SalesBreakdown> salesBreakdown({required DateTime from, required DateTime to}) async {

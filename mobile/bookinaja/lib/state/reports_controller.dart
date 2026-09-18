@@ -50,6 +50,7 @@ class _RangeState {
   AsyncValue<List<CustomerRow>>? customers;
   AsyncValue<SalesData>? sales;
   AsyncValue<SalesBreakdown>? breakdown; // drill-down penjualan (kanal/kasir/jam)
+  AsyncValue<AgingSummary>? aging; // umur piutang server-side
   AsyncValue<List<ProductLine>>? resourceMix; // layanan terlaris (booking)
 }
 
@@ -93,6 +94,7 @@ class ReportsController extends ChangeNotifier {
   AsyncValue<List<CustomerRow>> get customers => _cur.customers ?? const AsyncValue.loading();
   AsyncValue<SalesData> get sales => _cur.sales ?? const AsyncValue.loading();
   AsyncValue<SalesBreakdown> get breakdown => _cur.breakdown ?? const AsyncValue.loading();
+  AsyncValue<AgingSummary> get aging => _cur.aging ?? const AsyncValue.loading();
   AsyncValue<List<ProductLine>> get resourceMix => _cur.resourceMix ?? const AsyncValue.loading();
 
   // --- Navigasi periode ---
@@ -253,6 +255,21 @@ class ReportsController extends ChangeNotifier {
     if (r.key == range.key) notifyListeners();
   }
 
+  Future<void> ensureAging() async {
+    final st = _cur;
+    if (st.aging?.hasData == true) return;
+    final r = range;
+    st.aging = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      final data = await _repo.aging(from: r.from, to: r.to);
+      _state(r).aging = AsyncValue.data(data);
+    } catch (e) {
+      _state(r).aging = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
   Future<void> ensureResourceMix() async {
     final st = _cur;
     if (st.resourceMix?.hasData == true) return;
@@ -292,15 +309,18 @@ class ReportsController extends ChangeNotifier {
       final st = _cur;
       final hadSales = st.sales?.hasData == true;
       final hadBreakdown = st.breakdown?.hasData == true;
+      final hadAging = st.aging?.hasData == true;
       final hadCustomers = st.customers?.hasData == true;
       final hadResource = st.resourceMix?.hasData == true;
       st.sales = null;
       st.breakdown = null;
+      st.aging = null;
       st.customers = null;
       st.resourceMix = null;
       refresh();
       if (hadSales) ensureSales();
       if (hadBreakdown) ensureBreakdown();
+      if (hadAging) ensureAging();
       if (hadCustomers) ensureCustomers();
       if (hadResource) ensureResourceMix();
     });

@@ -466,6 +466,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/sales-insight", cfg.BillingHandler.GetTenantSalesInsight)
 				// Breakdown dimensi (kanal/kasir/jam) untuk drill-down Penjualan.
 				reports.GET("/sales-breakdown", cfg.BillingHandler.GetTenantSalesBreakdown)
+				// Umur piutang (aging) seluruh tenant untuk laporan Piutang.
+				reports.GET("/aging", cfg.BillingHandler.GetTenantAgingSummary)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

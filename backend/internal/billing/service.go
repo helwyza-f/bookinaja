@@ -558,6 +558,10 @@ func (s *Service) SalesBreakdown(ctx context.Context, tenantID uuid.UUID, q Repo
 	return res, nil
 }
 
+func (s *Service) AgingSummary(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	return s.repo.AgingSummary(ctx, tenantID, q)
+}
+
 func (s *Service) ListTenantMidtransNotifications(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantMidtransNotificationReportRes, error) {
 	return s.repo.ListTenantMidtransNotifications(ctx, tenantID, q)
 }

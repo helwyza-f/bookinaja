@@ -304,6 +304,9 @@ class _DetailState extends State<_Detail> {
       case ReportKind.pelanggan:
         c.ensureCustomers();
         break;
+      case ReportKind.piutang:
+        c.ensureAging(); // umur piutang server-side (akurat lintas halaman)
+        break;
       default:
         break;
     }
@@ -1717,7 +1720,13 @@ class _PiutangSection extends StatelessWidget {
       error: (e) => _sectionError('$e'),
       data: (page) {
         final unpaid = page.rows.where((t) => t.outstanding > 0).toList();
-        final aging = _Aging.of(unpaid);
+        // Utamakan aging server (akurat seluruh piutang); fallback ke hitung
+        // client dari halaman termuat bila endpoint belum tersedia/ter-deploy.
+        final srv = controller.aging.data;
+        final aging = srv != null
+            ? _Aging(srv.count0, srv.count1, srv.count2, srv.amt0, srv.amt1, srv.amt2)
+            : _Aging.of(unpaid);
+        final agingHasData = srv != null ? srv.totalCount > 0 : unpaid.isNotEmpty;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1737,7 +1746,7 @@ class _PiutangSection extends StatelessWidget {
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink)),
               ]),
             ),
-            if (unpaid.isNotEmpty) ...[
+            if (agingHasData) ...[
               const SizedBox(height: 12),
               _AgingBuckets(aging: aging),
             ],

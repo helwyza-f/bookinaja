@@ -240,6 +240,39 @@ class SalesBreakdown {
   int get maxHourRevenue => byHour.fold(0, (m, e) => e.revenue > m ? e.revenue : m);
 }
 
+/// Umur piutang (aging) dari server — akurat seluruh tenant, bukan per halaman.
+/// Dari `/reports/aging`: items bucket '0_7' | '8_30' | '30_plus'.
+class AgingSummary {
+  final int count0, count1, count2; // jumlah nota per bucket
+  final int amt0, amt1, amt2; // total sisa per bucket
+  const AgingSummary(this.count0, this.count1, this.count2, this.amt0, this.amt1, this.amt2);
+
+  factory AgingSummary.fromJson(dynamic res) {
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    int c0 = 0, c1 = 0, c2 = 0, a0 = 0, a1 = 0, a2 = 0;
+    for (final e in items.whereType<Map>()) {
+      final j = Map<String, dynamic>.from(e);
+      final bucket = '${j['bucket'] ?? ''}';
+      final n = _money(j['count']);
+      final amt = _money(j['amount']);
+      switch (bucket) {
+        case '0_7':
+          c0 = n;
+          a0 = amt;
+        case '8_30':
+          c1 = n;
+          a1 = amt;
+        case '30_plus':
+          c2 = n;
+          a2 = amt;
+      }
+    }
+    return AgingSummary(c0, c1, c2, a0, a1, a2);
+  }
+
+  int get totalCount => count0 + count1 + count2;
+}
+
 /// Label ramah untuk kode metode bayar mentah.
 String _methodLabel(String code) {
   switch (code.toLowerCase()) {
