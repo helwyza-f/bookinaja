@@ -586,49 +586,56 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     );
   }
 
-  /// "+" bulat mengambang saat qty 0.
+  /// "+" bulat mengambang saat qty 0 (ukuran setara kasir admin).
   Widget _addFab(FnbItem item) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => _setQty(item, 1),
         child: Container(
-          width: 34,
-          height: 34,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
             color: BK.makan,
             borderRadius: BorderRadius.circular(BK.rSm),
             boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
           ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+          child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
         ),
       );
 
-  /// Stepper pil [− n +] mengambang saat item sudah dipilih.
-  Widget _qtyPill(FnbItem item, int qty) => Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(BK.rSm),
-          boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, () => _setQty(item, qty - 1)),
-          Container(
-            constraints: const BoxConstraints(minWidth: 22),
-            alignment: Alignment.center,
-            child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
-          ),
-          _stepBtn(Icons.add, () => _setQty(item, qty + 1)),
-        ]),
-      );
-
-  Widget _stepBtn(IconData icon, VoidCallback onTap) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(BK.r8),
+  /// Stepper pil [− n +] mengambang saat item sudah dipilih (setara kasir).
+  /// Dibungkus GestureDetector opaque agar ketukan di sela tombol tak tembus ke
+  /// tap "tambah" kartu di belakangnya.
+  Widget _qtyPill(FnbItem item, int qty) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
         child: Container(
-          width: 30,
-          height: 30,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, () => _setQty(item, qty - 1)),
+            Container(
+              constraints: const BoxConstraints(minWidth: 30),
+              alignment: Alignment.center,
+              child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+            ),
+            _stepBtn(Icons.add, () => _setQty(item, qty + 1)),
+          ]),
+        ),
+      );
+
+  Widget _stepBtn(IconData icon, VoidCallback onTap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
           alignment: Alignment.center,
-          child: Icon(icon, size: 18, color: BK.makan),
+          child: Icon(icon, size: 20, color: BK.makan),
         ),
       );
 
