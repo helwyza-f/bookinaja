@@ -1294,7 +1294,15 @@ func (r *Repository) ReplacePaymentMethods(ctx context.Context, tenantID uuid.UU
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	// Bust cache metode pembayaran (reservation:payment-methods:<tenant>, TTL 5m)
+	// agar perubahan/penghapusan metode langsung terlihat customer — tanpa ini
+	// metode yang sudah dihapus (mis. QRIS EDC) masih muncul di sheet bayar.
+	r.invalidateReservationCacheForTenant(ctx, tenantID)
+	return nil
 }
 
 func (r *Repository) GetByReferralCode(ctx context.Context, code string) (*Tenant, error) {
