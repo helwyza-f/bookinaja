@@ -1,7 +1,16 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Wajib agar release build bisa memanggil API (debug manifest sudah punya
          ini otomatis, tapi release TIDAK — tanpa ini login "gagal terhubung"). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Firebase Analytics menyuntik izin AD_ID (ID Iklan) otomatis saat merge.
+         Bookinaja TIDAK menayangkan iklan — Analytics hanya untuk ukur funnel,
+         bukan targeting. Hapus izin ini supaya app benar-benar tak mengoleksi
+         Advertising ID; di Play Console deklarasi "ID Iklan" jawab "Tidak".
+         Analytics tetap berfungsi tanpa izin ini (didukung resmi Google). -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove"/>
 
     <!-- Push notification (FCM). Android 13+ (API 33) butuh izin runtime ini;
          tanpa deklarasi, prompt tak muncul & notifikasi terblokir. -->
