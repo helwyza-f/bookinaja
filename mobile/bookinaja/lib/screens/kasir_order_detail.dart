@@ -1115,9 +1115,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 12)),
               onPressed: _acting ? null : () => _advanceFulfillment(order, next.$1),
               child: Text(
-                // "Tandai siap" mengirim notifikasi "pesanan siap diambil" ke
-                // customer (push + inbox) → jelaskan agar staff tahu.
-                next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap & beri tahu customer',
+                // "Tandai siap" tetap mengirim notif "pesanan siap" ke customer
+                // (push + inbox) di backend — tak perlu diembel-embelkan di label.
+                next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
@@ -1133,9 +1133,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             Text(
               order.balanceDue <= 0
                   ? (order.tableLabel.trim().isNotEmpty
-                      ? 'Customer sudah diberi tahu. Antar pesanan ke meja lalu tandai telah diantar.'
-                      : 'Customer sudah diberi tahu. Serahkan pesanan lalu tandai telah diambil.')
-                  : 'Customer sudah diberi tahu. Terima pembayaran di kasir lalu tutup bon lewat tombol di bawah.',
+                      ? 'Antar pesanan ke meja, lalu tandai telah diantar.'
+                      : 'Serahkan pesanan, lalu tandai telah diambil.')
+                  : 'Terima pembayaran di kasir, lalu tutup bon lewat tombol di bawah.',
               style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
             ),
             // Sudah lunas → aksi eksplisit menyelesaikan pesanan (tutup bon). Bila
