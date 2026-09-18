@@ -1004,7 +1004,7 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 		) OR EXISTS (
 			SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
 		)
-		ORDER BY total_spent DESC, c.updated_at DESC`
+		ORDER BY (COALESCE(bstats.total_spent, 0) + COALESCE(ostats.total_spent, 0)) DESC, c.updated_at DESC`
 	err := r.db.SelectContext(ctx, &customers, query, tenantID)
 	if err == nil {
 		r.cacheSet(ctx, cacheKey, customers, 5*time.Minute)
