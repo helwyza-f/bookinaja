@@ -45,26 +45,48 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   static const _rtSource = 'customer-order-detail';
   StreamSubscription<RealtimeEvent>? _rtSub;
   Timer? _rtDebounce;
+  Timer? _pollTimer;
   bool _rtStarted = false;
   bool _promptedPayFirst = false;
+  CustomerOrderDetail? _current; // snapshot terakhir → untuk gating poll
 
   @override
   void initState() {
     super.initState();
     _reload();
     _rtSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
+    // Fallback bila event realtime terlewat (WS sempat putus/miss): selagi order
+    // belum tuntas, poll senyap tiap 10 dtk agar aksi admin (verifikasi/tolak)
+    // terlihat tanpa harus tarik-untuk-refresh. Realtime tetap jalur cepatnya.
+    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _poll());
   }
 
   @override
   void dispose() {
     _rtSub?.cancel();
     _rtDebounce?.cancel();
+    _pollTimer?.cancel();
     RealtimeClient.instance.clearChannels(source: _rtSource);
     super.dispose();
   }
 
   void _reload() {
     _future = context.read<CustomerBookingRepository>().orderDetail(widget.orderId);
+    _future.then((o) {
+      if (mounted) _current = o;
+    }).catchError((_) {});
+  }
+
+  // Order sudah tuntas (lunas / selesai / batal) → tak perlu poll lagi.
+  bool get _isTerminal {
+    final o = _current;
+    if (o == null) return false;
+    return o.isSettled || o.isCancelled || o.status == 'completed';
+  }
+
+  void _poll() {
+    if (!mounted || _isTerminal) return;
+    _bgRefresh(retry: false);
   }
 
   Future<void> _refresh() async {
@@ -98,7 +120,12 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     // awal), bukan untuk sinkron pasif yang aksinya sebenarnya sudah sukses.
     try {
       final o = await context.read<CustomerBookingRepository>().orderDetail(widget.orderId);
-      if (mounted) setState(() => _future = Future.value(o));
+      if (mounted) {
+        setState(() {
+          _future = Future.value(o);
+          _current = o;
+        });
+      }
     } catch (_) {
       if (!mounted) return;
       if (retry) {
