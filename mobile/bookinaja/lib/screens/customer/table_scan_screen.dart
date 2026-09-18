@@ -12,7 +12,11 @@ import 'dinein_menu_screen.dart';
 ///   - `https://bookinaja.com/table/<token>`  (yang dicetak admin)
 ///   - `bookinaja://table/<token>`            (custom scheme / deep link)
 class TableScanScreen extends StatefulWidget {
-  const TableScanScreen({super.key});
+  const TableScanScreen({super.key, this.returnToken = false});
+
+  /// true = kembalikan qr_token via Navigator.pop (dipakai scan-dari-cart agar
+  /// keranjang tak hilang). false = langsung buka DineInMenuScreen (entry baru).
+  final bool returnToken;
 
   @override
   State<TableScanScreen> createState() => _TableScanScreenState();
@@ -39,9 +43,13 @@ class _TableScanScreenState extends State<TableScanScreen> {
       final token = _tableTokenFrom(raw);
       if (token != null) {
         _handled = true;
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => DineInMenuScreen(qrToken: token)),
-        );
+        if (widget.returnToken) {
+          Navigator.of(context).pop(token);
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => DineInMenuScreen(qrToken: token)),
+          );
+        }
         return;
       }
     }

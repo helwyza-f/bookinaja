@@ -10,6 +10,7 @@ import '../../ui/bk_image.dart';
 import '../../ui/mascot.dart';
 import 'customer_auth_screen.dart';
 import 'customer_order_detail_screen.dart';
+import 'table_scan_screen.dart';
 
 /// Pesan di Meja (self-order dine-in). Dua entry:
 ///  - QR meja `bookinaja://table/<qr_token>` → resolve token → meja terikat.
@@ -61,6 +62,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   String? _tableId; // null = belum/tak ada meja (discovery)
   String _tableLabel = '';
   bool _takeaway = false; // dipilih customer di alur discovery
+  bool _tablesEnabled = false; // tenant punya QR meja aktif (non-scan)
   List<FnbItem> _menu = const [];
   String _category = ''; // '' = semua kategori
   String _query = ''; // pencarian nama/deskripsi menu
@@ -121,9 +123,18 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         _tenantName = widget.tenantName ?? '';
       }
       final menu = await _repo.menu(_tenantId);
+      // Cek ringan apakah tenant punya QR meja aktif → untuk ajakan "scan agar
+      // diantar" di cart (bukan untuk pilih meja manual). Gagal/tak ada → diam.
+      var tablesEnabled = false;
+      if (!_fromScan) {
+        try {
+          tablesEnabled = (await _repo.tables(_tenantId)).isNotEmpty;
+        } catch (_) {/* abaikan */}
+      }
       if (!mounted) return;
       setState(() {
         _menu = menu.where((m) => m.isAvailable).toList();
+        _tablesEnabled = tablesEnabled;
         _loading = false;
       });
     } catch (e) {
@@ -169,28 +180,54 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       builder: (_) => _CartReviewSheet(
         menu: _menu,
         initialCart: Map<String, int>.from(_cart),
-        fixedTableLabel: _fromScan ? _tableLabel : '',
+        // Meja terikat dari sumber mana pun: entry scan QR (init) atau scan
+        // dari cart. Kosong = non-scan → "Ambil di kasir".
+        fixedTableLabel: _tableLabel,
+        tablesEnabled: _tablesEnabled && _tableLabel.isEmpty,
       ),
     );
     if (result == null || !mounted) return;
+    // Simpan perubahan keranjang lebih dulu (jaga cart lintas aksi scan/submit).
     setState(() {
       _cart
         ..clear()
         ..addAll(result.cart);
-      if (!_fromScan) {
-        if (result.takeaway) {
-          _takeaway = true;
-          _tableId = null;
-          _tableLabel = '';
-        } else {
-          _takeaway = false;
-          _tableId = result.tableId;
-          _tableLabel = result.tableLabel;
-        }
-      }
     });
     if (_cart.isEmpty) return; // semua dihapus di review
+
+    // User minta scan QR meja dari cart → ikat meja tanpa kehilangan keranjang,
+    // lalu buka ulang ringkasan (kini mode dine-in, diantar ke meja).
+    if (result.scanRequested) {
+      await _scanTableFromCart();
+      if (!mounted || _cart.isEmpty) return;
+      await _reviewAndSubmit();
+      return;
+    }
     await _submit(notes: result.notes);
+  }
+
+  /// Buka scanner (mode kembalikan token), resolve, ikat meja bila cocok tenant.
+  Future<void> _scanTableFromCart() async {
+    final token = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const TableScanScreen(returnToken: true)),
+    );
+    if (token == null || token.isEmpty || !mounted) return;
+    try {
+      final resolved = await _repo.resolveTable(token);
+      if (!mounted) return;
+      if (resolved.tenantId != _tenantId) {
+        BkToast.error(context, 'QR meja ini dari tempat lain',
+            subtitle: 'Scan QR di meja tempat ini, ya.');
+        return;
+      }
+      setState(() {
+        _takeaway = false;
+        _tableId = resolved.tableId;
+        _tableLabel = resolved.tableLabel;
+      });
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal membaca QR meja', subtitle: 'Coba lagi.');
+    }
   }
 
   Future<void> _submit({String notes = ''}) async {
@@ -675,9 +712,7 @@ String _rupiah(int v) {
 typedef _CheckoutResult = ({
   Map<String, int> cart,
   String notes,
-  String tableId,
-  String tableLabel,
-  bool takeaway,
+  bool scanRequested, // true = user minta scan QR meja (bukan submit)
 });
 
 /// Sheet Ringkasan + checkout inline: item + qty, cara ambil (di tempat + meja /
@@ -690,10 +725,14 @@ class _CartReviewSheet extends StatefulWidget {
     required this.menu,
     required this.initialCart,
     this.fixedTableLabel = '',
+    this.tablesEnabled = false,
   });
   final List<FnbItem> menu;
   final Map<String, int> initialCart;
   final String fixedTableLabel;
+  /// Tenant punya QR meja aktif (non-scan) → tampilkan ajakan scan agar pesanan
+  /// diantar ke meja, sbg alternatif "Ambil di kasir".
+  final bool tablesEnabled;
 
   @override
   State<_CartReviewSheet> createState() => _CartReviewSheetState();
@@ -735,14 +774,20 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   });
 
   void _submit() {
-    // Scan → dine-in (meja diurus outer via _fromScan). Non-scan → ambil di
-    // kasir (takeaway=true, tanpa meja).
+    // Meja diurus outer (dari entry scan atau scan-dari-cart). Sheet cukup
+    // kirim keranjang + catatan.
     Navigator.pop(context, (
       cart: Map<String, int>.from(_cart),
       notes: _notesCtrl.text.trim(),
-      tableId: '',
-      tableLabel: '',
-      takeaway: !_isScan,
+      scanRequested: false,
+    ));
+  }
+
+  void _requestScan() {
+    Navigator.pop(context, (
+      cart: Map<String, int>.from(_cart),
+      notes: _notesCtrl.text.trim(),
+      scanRequested: true,
     ));
   }
 
@@ -892,8 +937,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   }
 
   /// Bagian "cara ambil": scan QR di meja → dine-in (meja terikat). Pesan dari
-  /// app (non-scan) → selalu ambil di kasir; tak menawarkan pilih meja manual
-  /// karena user tak tahu meja mana yg kosong/terisi.
+  /// app (non-scan) → default ambil di kasir; bila tenant punya QR meja aktif,
+  /// tawarkan scan agar diantar ke meja (bukan pilih meja manual — user tak tahu
+  /// meja mana yg kosong/terisi).
   Widget _takeSection() {
     if (_isScan) {
       return _pillRow(
@@ -902,10 +948,49 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         'Meja ${widget.fixedTableLabel}',
       );
     }
-    return _pillRow(
-      Icons.storefront_rounded,
-      'Ambil di kasir',
-      'Pesan sekarang, ambil saat pesanan siap',
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _pillRow(
+          Icons.storefront_rounded,
+          'Ambil di kasir',
+          'Pesan sekarang, ambil saat pesanan siap',
+        ),
+        if (widget.tablesEnabled) ...[
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: _requestScan,
+            borderRadius: BorderRadius.circular(BK.r14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.r14),
+                border: Border.all(color: BK.accent.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.qr_code_scanner_rounded, size: 20, color: BK.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Duduk di sini? Scan QR meja',
+                            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+                        const SizedBox(height: 1),
+                        Text('Pesanan diantar langsung ke mejamu',
+                            style: BKText.captionN.copyWith(color: BK.ink2)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 20, color: BK.accent),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
