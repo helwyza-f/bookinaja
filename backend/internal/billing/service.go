@@ -566,6 +566,37 @@ func (s *Service) CancellationReport(ctx context.Context, tenantID uuid.UUID, q 
 	return s.repo.CancellationReport(ctx, tenantID, q)
 }
 
+// Utilization menjalankan okupansi resource & meja paralel → satu respons.
+func (s *Service) Utilization(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (UtilizationRes, error) {
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		res  UtilizationRes
+		errs []error
+	)
+	run := func(fn func() (TenantSeriesRes, error), dst *TenantSeriesRes) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r, err := fn()
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				errs = append(errs, err)
+				return
+			}
+			*dst = r
+		}()
+	}
+	run(func() (TenantSeriesRes, error) { return s.repo.ResourceUtilization(ctx, tenantID, q) }, &res.ByResource)
+	run(func() (TenantSeriesRes, error) { return s.repo.TableUtilization(ctx, tenantID, q) }, &res.ByTable)
+	wg.Wait()
+	if len(errs) > 0 {
+		return UtilizationRes{}, errs[0]
+	}
+	return res, nil
+}
+
 func (s *Service) ListTenantMidtransNotifications(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantMidtransNotificationReportRes, error) {
 	return s.repo.ListTenantMidtransNotifications(ctx, tenantID, q)
 }

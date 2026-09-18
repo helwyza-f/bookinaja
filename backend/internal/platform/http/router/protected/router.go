@@ -470,6 +470,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/aging", cfg.BillingHandler.GetTenantAgingSummary)
 				// Nota batal / no-show / perlu-refund (laporan Pembatalan, Fase 3).
 				reports.GET("/cancellations", cfg.BillingHandler.GetTenantCancellationReport)
+				// Okupansi resource (booking) & meja (POS dine-in) — laporan Okupansi.
+				reports.GET("/utilization", cfg.BillingHandler.GetTenantUtilization)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

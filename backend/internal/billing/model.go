@@ -259,3 +259,9 @@ type SalesBreakdownRes struct {
 	ByStaff   TenantSeriesRes `json:"by_staff"`
 	ByHour    TenantSeriesRes `json:"by_hour"`
 }
+
+// UtilizationRes — okupansi per resource (booking) & per meja (POS dine-in).
+type UtilizationRes struct {
+	ByResource TenantSeriesRes `json:"by_resource"`
+	ByTable    TenantSeriesRes `json:"by_table"`
+}

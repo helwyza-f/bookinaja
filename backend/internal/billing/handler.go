@@ -545,6 +545,20 @@ func (h *Handler) GetTenantCancellationReport(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GET /admin/reports/utilization — okupansi resource (booking) & meja (POS).
+func (h *Handler) GetTenantUtilization(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.Utilization(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // GET /admin/reports/aging — umur piutang (0-7/8-30/>30) seluruh tenant.
 func (h *Handler) GetTenantAgingSummary(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)

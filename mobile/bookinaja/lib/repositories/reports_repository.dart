@@ -126,6 +126,12 @@ class ReportsRepository {
     return CancellationData.fromJson(res, page: page);
   }
 
+  /// Okupansi/Utilisasi — pemakaian resource (booking) & meja (POS) (Fase 3).
+  Future<UtilizationData> utilization({required DateTime from, required DateTime to}) async {
+    final res = await _api.get('/reports/utilization?${_range(from, to)}');
+    return UtilizationData.fromJson(res);
+  }
+
   /// Umur piutang (aging) seluruh tenant — akurat lintas halaman (server-side).
   Future<AgingSummary> aging({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/aging?${_range(from, to)}');

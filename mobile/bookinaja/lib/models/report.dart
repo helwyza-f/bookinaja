@@ -240,6 +240,52 @@ class SalesBreakdown {
   int get maxHourRevenue => byHour.fold(0, (m, e) => e.revenue > m ? e.revenue : m);
 }
 
+/// Okupansi/Utilisasi (Fase 3): pemakaian resource (booking) & meja (POS).
+class UtilResourceLine {
+  final String name;
+  final int bookings;
+  final double hours;
+  final int revenue;
+  const UtilResourceLine({required this.name, this.bookings = 0, this.hours = 0, this.revenue = 0});
+}
+
+class UtilTableLine {
+  final String label;
+  final int orders;
+  final int revenue;
+  const UtilTableLine({required this.label, this.orders = 0, this.revenue = 0});
+}
+
+class UtilizationData {
+  final List<UtilResourceLine> byResource;
+  final List<UtilTableLine> byTable;
+  const UtilizationData({this.byResource = const [], this.byTable = const []});
+
+  int get maxBookings => byResource.fold(0, (m, e) => e.bookings > m ? e.bookings : m);
+  int get maxOrders => byTable.fold(0, (m, e) => e.orders > m ? e.orders : m);
+
+  factory UtilizationData.fromJson(dynamic res) {
+    final map = res is Map ? res : const {};
+    List rItems = (map['by_resource'] is Map && map['by_resource']['items'] is List) ? map['by_resource']['items'] : const [];
+    List tItems = (map['by_table'] is Map && map['by_table']['items'] is List) ? map['by_table']['items'] : const [];
+    return UtilizationData(
+      byResource: rItems.whereType<Map>().map((e) {
+        final j = Map<String, dynamic>.from(e);
+        return UtilResourceLine(
+          name: '${j['name'] ?? '-'}',
+          bookings: _money(j['bookings']),
+          hours: double.tryParse('${j['hours'] ?? 0}') ?? 0,
+          revenue: _money(j['revenue']),
+        );
+      }).toList(),
+      byTable: tItems.whereType<Map>().map((e) {
+        final j = Map<String, dynamic>.from(e);
+        return UtilTableLine(label: '${j['label'] ?? '-'}', orders: _money(j['orders']), revenue: _money(j['revenue']));
+      }).toList(),
+    );
+  }
+}
+
 /// Satu nota batal/no-show/refund untuk laporan Pembatalan.
 class CancellationRow {
   final String id;

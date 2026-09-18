@@ -97,7 +97,7 @@ enum _Fmt { pdf, xlsx }
 enum _PeriodMode { range, now }
 
 /// Jenis laporan yang bisa dibuka dari Home.
-enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi }
+enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi }
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
@@ -110,6 +110,7 @@ extension _KindMeta on ReportKind {
     ReportKind.pelanggan => 'Pelanggan',
     ReportKind.pembatalan => 'Pembatalan & Refund',
     ReportKind.labarugi => 'Laba & Rugi',
+    ReportKind.okupansi => 'Okupansi',
   };
   String get subtitle => switch (this) {
     ReportKind.sales => 'Omzet, penerimaan & per metode',
@@ -121,6 +122,7 @@ extension _KindMeta on ReportKind {
     ReportKind.pelanggan => 'Pembeli teratas & frekuensi',
     ReportKind.pembatalan => 'Batal, no-show & perlu refund',
     ReportKind.labarugi => 'Pendapatan − biaya & margin',
+    ReportKind.okupansi => 'Pemakaian resource & meja',
   };
   IconData get icon => switch (this) {
     ReportKind.sales => Icons.insights_rounded,
@@ -132,6 +134,7 @@ extension _KindMeta on ReportKind {
     ReportKind.pelanggan => Icons.people_alt_rounded,
     ReportKind.pembatalan => Icons.event_busy_rounded,
     ReportKind.labarugi => Icons.account_balance_wallet_rounded,
+    ReportKind.okupansi => Icons.grid_view_rounded,
   };
   _PeriodMode get periodMode => this == ReportKind.piutang ? _PeriodMode.now : _PeriodMode.range;
 }
@@ -171,6 +174,7 @@ class _Home extends StatelessWidget {
       ReportKind.pelanggan,
       ReportKind.pembatalan,
       ReportKind.labarugi,
+      ReportKind.okupansi,
     ];
     final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
@@ -318,6 +322,9 @@ class _DetailState extends State<_Detail> {
       case ReportKind.pembatalan:
         c.ensureCancellations();
         break;
+      case ReportKind.okupansi:
+        c.ensureUtilization();
+        break;
       default:
         break;
     }
@@ -405,6 +412,8 @@ class _DetailState extends State<_Detail> {
         return [_PembatalanSection(controller: c)];
       case ReportKind.labarugi:
         return [_LabaRugiSection(bundle: b)];
+      case ReportKind.okupansi:
+        return [_OkupansiSection(controller: c, auth: auth)];
       case ReportKind.kas:
         return const [];
     }
@@ -662,6 +671,21 @@ class _DetailState extends State<_Detail> {
             ],
           ),
         ]);
+      case ReportKind.okupansi:
+        await c.ensureUtilization();
+        final u = c.utilization.data;
+        return doc([
+          ReportTable(
+            title: 'Okupansi Resource',
+            columns: const [ReportColumn('Resource'), ReportColumn('Booking', numeric: true), ReportColumn('Jam', numeric: true), ReportColumn('Omzet', numeric: true, money: true)],
+            rows: [for (final e in (u?.byResource ?? const <UtilResourceLine>[])) [e.name, e.bookings, e.hours, e.revenue]],
+          ),
+          ReportTable(
+            title: 'Okupansi Meja',
+            columns: const [ReportColumn('Meja'), ReportColumn('Order', numeric: true), ReportColumn('Omzet', numeric: true, money: true)],
+            rows: [for (final e in (u?.byTable ?? const <UtilTableLine>[])) [e.label, e.orders, e.revenue]],
+          ),
+        ]);
     }
   }
 
@@ -744,6 +768,8 @@ class _DetailHero extends StatelessWidget {
         final margin = b.diterima > 0 ? (b.laba / b.diterima * 100).round() : 0;
         return _hero('Laba kotor', 'Rp ${rupiah(b.laba)}',
             'Diterima Rp ${rupiah(b.diterima)} · margin $margin%', null);
+      case ReportKind.okupansi:
+        return _hero('Okupansi', 'Pemakaian', 'Resource & meja paling terpakai', null);
       case ReportKind.kas:
         return const SizedBox.shrink();
     }
@@ -2056,6 +2082,85 @@ class _LabaRugiSection extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Okupansi/Utilisasi (Fase 3): pemakaian resource (booking) & meja (POS).
+/// Mode-aware: resource hanya bila bookingEnabled, meja hanya bila POS aktif.
+class _OkupansiSection extends StatelessWidget {
+  final ReportsController controller;
+  final AuthController auth;
+  const _OkupansiSection({required this.controller, required this.auth});
+
+  @override
+  Widget build(BuildContext context) {
+    return controller.utilization.when(
+      loading: () => const _CardLoading(lines: 4),
+      error: (e) => _sectionError('$e'),
+      data: (u) {
+        final showResource = auth.bookingEnabled && u.byResource.isNotEmpty;
+        final showTable = auth.hasPosActivity && u.byTable.isNotEmpty;
+        if (!showResource && !showTable) {
+          return _empty('Belum ada pemakaian pada periode ini.');
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showResource) ...[
+              _sectionLabel('PER RESOURCE', count: u.byResource.length),
+              const SizedBox(height: 8),
+              BKCard(
+                child: Column(children: [
+                  for (final e in u.byResource) ...[
+                    _utilRow(e.name, '${e.bookings} booking · ${e.hours} jam', e.bookings, u.maxBookings, e.revenue, BK.accent),
+                    if (e != u.byResource.last) const SizedBox(height: 12),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 20),
+            ],
+            if (showTable) ...[
+              _sectionLabel('PER MEJA', count: u.byTable.length),
+              const SizedBox(height: 8),
+              BKCard(
+                child: Column(children: [
+                  for (final e in u.byTable) ...[
+                    _utilRow(e.label, '${e.orders} order', e.orders, u.maxOrders, e.revenue, BK.pend),
+                    if (e != u.byTable.last) const SizedBox(height: 12),
+                  ],
+                ]),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Baris okupansi: nama + sub (jumlah/jam) + bar proporsional + omzet.
+Widget _utilRow(String label, String sub, int value, int maxV, int revenue, Color color) {
+  final frac = maxV > 0 ? (value / maxV).clamp(0.0, 1.0) : 0.0;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(children: [
+        Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700))),
+        Text('Rp ${rupiah(revenue)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+      ]),
+      const SizedBox(height: 2),
+      Text(sub, style: BKText.hintN),
+      const SizedBox(height: 6),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(BK.r6),
+        child: LinearProgressIndicator(
+          value: frac,
+          minHeight: 7,
+          backgroundColor: BK.card2,
+          valueColor: AlwaysStoppedAnimation(color),
+        ),
+      ),
+    ],
+  );
 }
 
 class _BiayaSection extends StatelessWidget {

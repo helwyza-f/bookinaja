@@ -844,6 +844,79 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 	return TenantSeriesRes{Items: items}, nil
 }
 
+// ResourceUtilization — okupansi sisi booking: jumlah booking & total jam
+// terpakai per resource dalam rentang (exclude batal). Untuk melihat resource
+// paling/kurang terpakai.
+func (r *Repository) ResourceUtilization(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	where := []string{"b.tenant_id = $1", "LOWER(COALESCE(b.status,'')) NOT IN ('cancelled','canceled','void','batal')", "b.no_show_at IS NULL"}
+	args := []any{tenantID}
+	if q.From != "" {
+		args = append(args, q.From, reportTZ(q))
+		where = append(where, fmt.Sprintf("b.start_time >= ($%d::timestamp AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	if q.To != "" {
+		args = append(args, q.To, reportTZ(q))
+		where = append(where, fmt.Sprintf("b.start_time < (($%d::timestamp + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT
+			COALESCE(res.name, '-') AS name,
+			COUNT(*) AS bookings,
+			COALESCE(ROUND(SUM(EXTRACT(EPOCH FROM (b.end_time - b.start_time)) / 3600.0)::numeric, 1), 0) AS hours,
+			COALESCE(SUM(b.grand_total), 0) AS revenue
+		FROM bookings b
+		LEFT JOIN resources res ON res.id = b.resource_id
+		WHERE `+strings.Join(where, " AND ")+`
+		GROUP BY name ORDER BY bookings DESC, name ASC LIMIT 100`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
+// TableUtilization — okupansi sisi POS dine-in: jumlah order & omzet per meja
+// dalam rentang (exclude batal). Hanya order dine-in (punya meja).
+func (r *Repository) TableUtilization(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
+	q, _ = reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	where := []string{
+		"so.tenant_id = $1",
+		"LOWER(COALESCE(so.status,'')) NOT IN ('cancelled','canceled','void','batal')",
+		"LOWER(COALESCE(so.channel,'')) = 'dinein'",
+	}
+	args := []any{tenantID}
+	if q.From != "" {
+		args = append(args, q.From, reportTZ(q))
+		where = append(where, fmt.Sprintf("COALESCE(so.completed_at, so.created_at) >= ($%d::timestamp AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	if q.To != "" {
+		args = append(args, q.To, reportTZ(q))
+		where = append(where, fmt.Sprintf("COALESCE(so.completed_at, so.created_at) < (($%d::timestamp + INTERVAL '1 day') AT TIME ZONE $%d)", len(args)-1, len(args)))
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		SELECT
+			COALESCE(NULLIF(so.table_label, ''), 'Tanpa meja') AS label,
+			COUNT(*) AS orders,
+			COALESCE(SUM(so.grand_total), 0) AS revenue
+		FROM sales_orders so
+		WHERE `+strings.Join(where, " AND ")+`
+		GROUP BY label ORDER BY orders DESC, label ASC LIMIT 100`, args...)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	items, err := scanReportRows(rows)
+	if err != nil {
+		return TenantSeriesRes{}, err
+	}
+	return TenantSeriesRes{Items: items}, nil
+}
+
 // cancellationBaseSQL — CTE nota batal / no-show / perlu-refund (kebalikan CTE
 // revenue yang justru mengecualikan status batal). Kolom `kind` mengklasifikasi
 // baris, `reason` membawa alasan (booking). POS: hanya status batal.
