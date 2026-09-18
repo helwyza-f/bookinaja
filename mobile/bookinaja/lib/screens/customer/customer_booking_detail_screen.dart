@@ -36,7 +36,11 @@ class CustomerBookingDetailScreen extends StatefulWidget {
 }
 
 class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScreen> {
-  late Future<BookingDetail> _future;
+  // State langsung (bukan FutureBuilder+Future.value yg rapuh soal rebuild dari
+  // realtime): _data = detail terakhir, _error = gagal load awal. _data==null &&
+  // _error==null → skeleton. setState(_data=...) dijamin memicu rebuild.
+  BookingDetail? _data;
+  Object? _error;
   bool _busy = false;
 
   // Realtime: dengarkan bus global, filter event booking ini, lalu refresh
@@ -46,12 +50,11 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   Timer? _rtDebounce;
   Timer? _pollTimer;
   bool _rtStarted = false;
-  BookingDetail? _current; // snapshot terakhir → gating poll
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    _load();
     _rtSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
     // Jaring pengaman bila event realtime terlewat (WS sempat putus): selagi
     // booking belum final, poll senyap tiap 10 dtk agar aksi admin (verifikasi/
@@ -68,16 +71,20 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     super.dispose();
   }
 
-  void _reload() {
-    _future = context.read<CustomerBookingRepository>().detail(widget.bookingId);
-    _future.then((d) {
-      if (mounted) _current = d;
-    }).catchError((_) {});
+  /// Muat awal (dengan skeleton bila belum ada data). Menyetel _data langsung →
+  /// rebuild pasti terjadi.
+  Future<void> _load() async {
+    try {
+      final d = await context.read<CustomerBookingRepository>().detail(widget.bookingId);
+      if (mounted) setState(() { _data = d; _error = null; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e; });
+    }
   }
 
   void _poll() {
     if (!mounted) return;
-    final d = _current;
+    final d = _data;
     if (d != null) {
       // Stop poll HANYA bila benar-benar tuntas: status final + pembayaran beres +
       // tak ada verifikasi tertunda. Booking bisa 'completed' tapi pembayaran masih
@@ -88,10 +95,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     _bgRefresh();
   }
 
-  Future<void> _refresh() async {
-    setState(_reload);
-    await _future;
-  }
+  Future<void> _refresh() => _load();
 
   /// Daftarkan channel WS milik customer untuk booking ini (sekali, setelah
   /// customer_id diketahui dari detail pertama).
@@ -124,10 +128,8 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   Future<void> _bgRefresh() async {
     try {
       final d = await context.read<CustomerBookingRepository>().detail(widget.bookingId);
-      if (mounted) {
-        setState(() => _future = Future.value(d));
-        _current = d;
-      }
+      // setState(_data=d) → FutureBuilder-free, rebuild dijamin dari realtime.
+      if (mounted) setState(() { _data = d; _error = null; });
     } catch (_) {
       // Abaikan; layar tetap menampilkan data terakhir yang valid.
     }
@@ -143,27 +145,26 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         title: const Text('Detail Booking', style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
         iconTheme: const IconThemeData(color: BK.ink),
       ),
-      body: FutureBuilder<BookingDetail>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
+      body: Builder(
+        builder: (context) {
+          final d = _data;
+          if (d == null) {
+            if (_error != null) {
+              return StateView(
+                mascot: MascotPose.error,
+                icon: Icons.wifi_off_rounded,
+                color: BK.crit,
+                title: 'Gagal memuat booking',
+                hint: friendlyError(_error),
+                action: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                  onPressed: _refresh,
+                  child: const Text('Coba lagi'),
+                ),
+              );
+            }
             return const BKDetailSkeleton();
           }
-          if (snap.hasError) {
-            return StateView(
-              mascot: MascotPose.error,
-              icon: Icons.wifi_off_rounded,
-              color: BK.crit,
-              title: 'Gagal memuat booking',
-              hint: friendlyError(snap.error),
-              action: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                onPressed: _refresh,
-                child: const Text('Coba lagi'),
-              ),
-            );
-          }
-          final d = snap.data!;
           // Daftarkan channel realtime setelah customer_id diketahui (sekali).
           if (!_rtStarted && d.customerId.isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) => _startRealtime(d.customerId));
@@ -243,13 +244,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           );
         },
       ),
-      bottomNavigationBar: FutureBuilder<BookingDetail>(
-        future: _future,
-        builder: (context, snap) {
-          if (!snap.hasData) return const SizedBox.shrink();
-          return _actionBar(snap.data!) ?? const SizedBox.shrink();
-        },
-      ),
+      bottomNavigationBar: _data == null ? null : (_actionBar(_data!) ?? const SizedBox.shrink()),
     );
   }
 
@@ -567,7 +562,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       await repo.reschedule(widget.bookingId, start: picked.start, end: picked.end);
       if (!mounted) return;
       BkToast.success(context, 'Jadwal diubah');
-      setState(() => _future = repo.detail(widget.bookingId));
+      await _bgRefresh();
     } catch (e) {
       if (!mounted) return;
       BkToast.error(context, friendlyError(e));

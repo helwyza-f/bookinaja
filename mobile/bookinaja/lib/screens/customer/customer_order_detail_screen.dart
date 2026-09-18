@@ -39,7 +39,10 @@ class CustomerOrderDetailScreen extends StatefulWidget {
 }
 
 class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
-  late Future<CustomerOrderDetail> _future;
+  // State langsung (bukan FutureBuilder+Future.value yg rapuh soal rebuild dari
+  // realtime). setState(_data=...) dijamin memicu rebuild.
+  CustomerOrderDetail? _data;
+  Object? _error;
   bool _busy = false;
 
   static const _rtSource = 'customer-order-detail';
@@ -48,12 +51,12 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
   Timer? _pollTimer;
   bool _rtStarted = false;
   bool _promptedPayFirst = false;
-  CustomerOrderDetail? _current; // snapshot terakhir → untuk gating poll
+  CustomerOrderDetail? get _current => _data; // gating poll
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    _load();
     _rtSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
     // Fallback bila event realtime terlewat (WS sempat putus/miss): selagi order
     // belum tuntas, poll senyap tiap 10 dtk agar aksi admin (verifikasi/tolak)
@@ -70,11 +73,13 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     super.dispose();
   }
 
-  void _reload() {
-    _future = context.read<CustomerBookingRepository>().orderDetail(widget.orderId);
-    _future.then((o) {
-      if (mounted) _current = o;
-    }).catchError((_) {});
+  Future<void> _load() async {
+    try {
+      final o = await context.read<CustomerBookingRepository>().orderDetail(widget.orderId);
+      if (mounted) setState(() { _data = o; _error = null; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e; });
+    }
   }
 
   // Order sudah tuntas (lunas / selesai / batal) → tak perlu poll lagi.
@@ -89,10 +94,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     _bgRefresh(retry: false);
   }
 
-  Future<void> _refresh() async {
-    setState(_reload);
-    await _future;
-  }
+  Future<void> _refresh() => _load();
 
   void _startRealtime(String customerId) {
     if (_rtStarted || customerId.isEmpty) return;
@@ -120,12 +122,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     // awal), bukan untuk sinkron pasif yang aksinya sebenarnya sudah sukses.
     try {
       final o = await context.read<CustomerBookingRepository>().orderDetail(widget.orderId);
-      if (mounted) {
-        setState(() {
-          _future = Future.value(o);
-          _current = o;
-        });
-      }
+      if (mounted) setState(() { _data = o; _error = null; });
     } catch (_) {
       if (!mounted) return;
       if (retry) {
@@ -152,27 +149,26 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       ),
       body: !isCustomer
           ? _loginRequired()
-          : FutureBuilder<CustomerOrderDetail>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
+          : Builder(
+        builder: (context) {
+          final o = _data;
+          if (o == null) {
+            if (_error != null) {
+              return StateView(
+                mascot: MascotPose.error,
+                icon: Icons.wifi_off_rounded,
+                color: BK.crit,
+                title: 'Gagal memuat order',
+                hint: friendlyError(_error),
+                action: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                  onPressed: _refresh,
+                  child: const Text('Coba lagi'),
+                ),
+              );
+            }
             return const BKDetailSkeleton();
           }
-          if (snap.hasError) {
-            return StateView(
-              mascot: MascotPose.error,
-              icon: Icons.wifi_off_rounded,
-              color: BK.crit,
-              title: 'Gagal memuat order',
-              hint: friendlyError(snap.error),
-              action: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                onPressed: _refresh,
-                child: const Text('Coba lagi'),
-              ),
-            );
-          }
-          final o = snap.data!;
           if (!_rtStarted && o.customerId.isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) => _startRealtime(o.customerId));
           }
@@ -220,15 +216,9 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           );
         },
       ),
-      bottomNavigationBar: !isCustomer
+      bottomNavigationBar: (!isCustomer || _data == null || !_data!.canPay)
           ? null
-          : FutureBuilder<CustomerOrderDetail>(
-              future: _future,
-              builder: (context, snap) {
-                if (!snap.hasData || !snap.data!.canPay) return const SizedBox.shrink();
-                return _payBar(snap.data!);
-              },
-            ),
+          : _payBar(_data!),
     );
   }
 
@@ -249,7 +239,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                 await Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const CustomerAuthScreen()),
                 );
-                if (mounted) setState(_reload);
+                if (mounted) _load();
               },
               child: const Text('Masuk'),
             ),
