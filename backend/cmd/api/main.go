@@ -224,6 +224,7 @@ func main() {
 	reviewHdl := review.NewHandler(reviewSvc)
 	// Hubungkan notifier "pesanan masuk" → inbox tenant + push staff.
 	salesSvc.SetStaffNotifier(notificationSvc)
+	salesSvc.SetCustomerNotifier(notificationSvc)
 	midtransSvc.SetStaffNotifier(notificationSvc)
 	// Inbox customer di-notify saat pembayaran diterima / booking berubah status.
 	midtransSvc.SetCustomerNotifier(notificationSvc)

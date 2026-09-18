@@ -31,6 +31,7 @@ type Service struct {
 	http         *http.Client
 	realtime     realtimeBroadcaster
 	notifier     StaffNotifier
+	custNotifier CustomerNotifier
 	tables       TableValidator
 }
 
@@ -54,6 +55,16 @@ type StaffNotifier interface {
 
 // SetStaffNotifier menyuntik notifier push (best-effort; boleh nil).
 func (s *Service) SetStaffNotifier(n StaffNotifier) { s.notifier = n }
+
+// CustomerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
+// oleh notification.Service). Dipakai untuk kabari customer atas keputusan
+// pembayaran self-order-nya (diterima / ditolak).
+type CustomerNotifier interface {
+	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
+}
+
+// SetCustomerNotifier menyuntik notifier inbox+push customer (best-effort; nil).
+func (s *Service) SetCustomerNotifier(n CustomerNotifier) { s.custNotifier = n }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
@@ -767,6 +778,18 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 			"attempt_id": attempt.ID.String(),
 			"flow":       "direct_sale",
 		})
+		// Kabari customer: pembayarannya ditolak → perlu ajukan ulang / bayar lagi.
+		if s.custNotifier != nil && order != nil && order.CustomerID != nil {
+			body := "Pembayaran pesananmu ditolak. Cek detail lalu ajukan pembayaran ulang."
+			if adminNote != "" {
+				body = "Pembayaran ditolak: " + adminNote
+			}
+			go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID,
+				"order_payment_rejected", "Pembayaran ditolak", body, map[string]string{
+					"order_id": attempt.SalesOrderID.String(),
+					"type":     "order",
+				})
+		}
 		return nil
 	}
 
@@ -781,6 +804,12 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 		"attempt_id": attempt.ID.String(),
 		"flow":       "direct_sale",
 	})
+	// Kabari customer: pembayaran diterima → pesanan mulai disiapkan.
+	if s.custNotifier != nil && order != nil && order.CustomerID != nil {
+		go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID,
+			"order_payment_verified", "Pembayaran diterima", "Pembayaran pesananmu diterima. Pesanan segera disiapkan.",
+			map[string]string{"order_id": attempt.SalesOrderID.String(), "type": "order"})
+	}
 	// Konsisten dgn jalur tunai & auto-verify kasir: verifikasi lunas menutup bon
 	// order menu/direct_sale (ApplyManualSettlementPayment sudah set 'completed' di
 	// DB), jadi catat "closed" & emit order.completed agar POS lane/dashboard
