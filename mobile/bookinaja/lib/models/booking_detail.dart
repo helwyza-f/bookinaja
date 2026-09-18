@@ -29,6 +29,7 @@ class PaymentAttempt {
   });
 
   bool get isPending => status == 'submitted' || status == 'awaiting_verification';
+  bool get hasProof => proofUrl.trim().isNotEmpty;
   bool get isVerified => status == 'verified';
   bool get isRejected => status == 'rejected' || status == 'denied' || status == 'failed';
 

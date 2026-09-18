@@ -596,23 +596,86 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             : Pill.pend(a.statusLabel);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Rp${rupiah(a.amount)}',
-                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 2),
-            Text(a.methodLabel, style: BKText.captionN.copyWith(color: BK.ink2)),
-            if (a.isRejected && a.adminNote.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text('Catatan: ${a.adminNote}', style: BKText.smallN.copyWith(color: BK.crit)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Rp${rupiah(a.amount)}',
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(a.methodLabel, style: BKText.captionN.copyWith(color: BK.ink2)),
+              if (a.isRejected && a.adminNote.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text('Catatan: ${a.adminNote}', style: BKText.smallN.copyWith(color: BK.crit)),
+                ),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          pill,
+        ]),
+        // Bukti yang customer unggah — tampilkan agar mereka bisa mengeceknya
+        // kembali (tap untuk perbesar).
+        if (a.hasProof) ...[
+          const SizedBox(height: 8),
+          GestureDetector(
+            onTap: () => _viewProof(a.proofUrl),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              child: SizedBox(
+                height: 150,
+                width: double.infinity,
+                child: Image.network(
+                  a.proofUrl,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (ctx, child, progress) =>
+                      progress == null ? child : const BKSkeleton(width: double.infinity, height: 150, radius: 12),
+                  errorBuilder: (ctx, _, _) => Container(
+                    color: BK.card2,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 26),
+                  ),
+                ),
               ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(children: [
+            const Icon(Icons.zoom_in_rounded, size: 14, color: BK.ink3),
+            const SizedBox(width: 4),
+            Text('Bukti yang kamu unggah · ketuk untuk perbesar',
+                style: BKText.hintN.copyWith(color: BK.ink3)),
           ]),
-        ),
-        const SizedBox(width: 8),
-        pill,
+        ],
       ]),
+    );
+  }
+
+  void _viewProof(String url) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .9),
+      builder: (dctx) => GestureDetector(
+        onTap: () => Navigator.of(dctx).pop(),
+        child: Stack(children: [
+          InteractiveViewer(
+            minScale: 0.8,
+            maxScale: 4,
+            child: Center(
+              child: Image.network(url, fit: BoxFit.contain,
+                  errorBuilder: (ctx, _, _) =>
+                      const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 40)),
+            ),
+          ),
+          Positioned(
+            top: 40, right: 16,
+            child: IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+              onPressed: () => Navigator.of(dctx).pop(),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 

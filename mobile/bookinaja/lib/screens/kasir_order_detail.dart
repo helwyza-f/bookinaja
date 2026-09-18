@@ -991,6 +991,22 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // "Bayar di depan" belum lunas: dapur ditahan (proyeksi backend
     // 'awaiting_payment'). Tampilkan terkunci — guard final tetap di server.
     if (current == 'awaiting_payment') {
+      // Customer sudah mengirim pembayaran (menunggu verifikasi)? Ubah pesan agar
+      // kasir tahu bola ada di dia (tinjau bukti di atas), bukan menunggu customer.
+      final hasPendingProof = order.attempts.any((a) => a.isPending);
+      final (IconData icon, Color tone, String title, String body) = hasPendingProof
+          ? (
+              Icons.fact_check_outlined,
+              BK.pend,
+              'Menunggu verifikasi',
+              'Customer sudah mengirim pembayaran. Tinjau bukti di atas lalu verifikasi sebelum pesanan disiapkan.',
+            )
+          : (
+              Icons.lock_clock_rounded,
+              BK.crit,
+              'Menunggu pembayaran',
+              'Kebijakan bayar di depan — selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
+            );
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -999,15 +1015,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           border: Border.all(color: BK.line),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.lock_clock_rounded, size: 18, color: BK.crit),
+          Icon(icon, size: 18, color: tone),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Menunggu pembayaran',
-                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+              Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text('Kebijakan bayar di depan — selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
-                  style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
+              Text(body, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
             ]),
           ),
         ]),

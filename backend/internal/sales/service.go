@@ -1051,8 +1051,11 @@ func (s *Service) projectAwaitingForStaff(ctx context.Context, o *Order) {
 }
 
 // GetByIDForStaff = GetByID + proyeksi 'awaiting_payment' untuk tampilan staff.
+// Memakai s.GetByID (bukan repo.GetByID) agar PaymentAttempts & PaymentMethods
+// ikut ter-hydrate — tanpa ini detail staff tak menampilkan bukti pembayaran
+// yang customer ajukan (tak bisa diverifikasi dari layar kasir).
 func (s *Service) GetByIDForStaff(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
-	order, err := s.repo.GetByID(ctx, tenantID, orderID)
+	order, err := s.GetByID(ctx, tenantID, orderID)
 	if err != nil {
 		return nil, err
 	}
