@@ -24,11 +24,13 @@ class CustomerBookingFlow extends StatefulWidget {
   final TenantProfile tenant;
   final TenantResource resource;
   final DateTime? initialDate;
+  final int? initialStartMinutes; // jam-mulai slot yg di-tap di PDP (peek)
   const CustomerBookingFlow({
     super.key,
     required this.tenant,
     required this.resource,
     this.initialDate,
+    this.initialStartMinutes,
   });
 
   @override
@@ -84,6 +86,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       tenant: widget.tenant,
       resource: widget.resource,
       initialDate: widget.initialDate,
+      initialStartMin: widget.initialStartMinutes,
     );
     // Kalau paket cuma satu, controller sudah pre-select → muat slot untuk
     // tanggal awal (dari peek PDP bila ada, else hari ini).

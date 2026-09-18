@@ -97,7 +97,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     }
   }
 
-  void _openBooking(_ResourceDetailData detail) {
+  void _openBooking(_ResourceDetailData detail, {int? startMin}) {
     final bookable = detail.bestBookablePackage;
     if (bookable == null) {
       _showUnsupportedBookingInfo(detail);
@@ -109,6 +109,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
           tenant: widget.tenant,
           resource: detail.toTenantResource(),
           initialDate: _peekDate,
+          initialStartMinutes: startMin,
         ),
       ),
     );
@@ -611,11 +612,20 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   slots: [for (final s in slots) (label: s.label, startMin: s.startMin, available: s.available, past: s.past)],
                   selected: null,
                   spanMinutes: 0,
-                  onSelect: null,
+                  // Tap slot → langsung lanjut booking membawa jam-mulai slot itu
+                  // (bukan mulai dari awal). Peta label→startMin dari slots lokal.
+                  onSelect: (label) {
+                    for (final s in slots) {
+                      if (s.label == label && s.available && !s.past) {
+                        _openBooking(detail, startMin: s.startMin);
+                        return;
+                      }
+                    }
+                  },
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Slot ini indikatif. Final booking dihitung di langkah berikutnya.',
+                  'Tap slot untuk lanjut booking dengan jam itu. Slot indikatif; final dihitung di langkah berikutnya.',
                   style: BKText.hintN.copyWith(height: 1.4),
                 ),
               ],

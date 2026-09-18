@@ -14,11 +14,13 @@ class CustomerBookingController extends ChangeNotifier {
     required this.tenant,
     required this.resource,
     DateTime? initialDate,
+    int? initialStartMin,
   }) {
     final window = operatingWindow(tenant.openTime, tenant.closeTime, is24h: tenant.is24h);
     _openMin = window.open;
     _closeMin = window.close;
     if (initialDate != null) date = _dateOnly(initialDate);
+    _pendingStartMin = initialStartMin; // dari slot yg di-tap di PDP (peek)
     if (packages.length == 1) pkg = packages.first;
   }
   final CustomerReservationRepository _repo;
@@ -36,6 +38,9 @@ class CustomerBookingController extends ChangeNotifier {
   // Granularitas jam-mulai (menit) dari resource. Default 30; server bisa timpa.
   int _slotIntervalMin = 0; // 0 = Auto (step ikut durasi)
   bool busyLoading = false;
+  // Jam-mulai (menit) yg dibawa dari slot yg di-tap di PDP; dikonsumsi sekali
+  // setelah availability termuat → pre-select slot itu di flow.
+  int? _pendingStartMin;
   String? slot; // "HH:mm"
   int duration = 1;
 
@@ -242,7 +247,25 @@ class CustomerBookingController extends ChangeNotifier {
       _busy = const [];
     }
     busyLoading = false;
+    _consumePendingSlot();
     notifyListeners();
+  }
+
+  /// Pre-select slot yg dibawa dari PDP (peek) sekali availability termuat.
+  /// Hanya bila slotnya benar-benar ada, tersedia & belum lewat — kalau tidak,
+  /// diam (fallback ke perilaku pilih manual, tanpa regresi).
+  void _consumePendingSlot() {
+    final target = _pendingStartMin;
+    if (target == null || pkg == null) return;
+    _pendingStartMin = null;
+    for (final s in slots) {
+      if (s.startMin == target && s.available && !s.past) {
+        slot = s.label;
+        if (duration > maxDuration) duration = 1;
+        _schedulePreview();
+        return;
+      }
+    }
   }
 
   Future<void> applyPromo(String code) async {

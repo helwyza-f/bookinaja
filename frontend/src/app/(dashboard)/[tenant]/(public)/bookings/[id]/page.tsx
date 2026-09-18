@@ -511,6 +511,24 @@ export default function ResourceBookingDetail() {
     });
   }, [availableSlots, busySlots, date, tenantToday, tenantNow]);
 
+  // Pre-select jam dari query (?time=) yang dibawa saat tap slot di PDP (peek) —
+  // sekali saja, dan hanya bila slotnya benar-benar tersedia. Interday memakai
+  // open_time (dilewati). Tanpa ini, tap slot di PDP "mulai dari awal".
+  const initialTimeConsumed = useRef(false);
+  useEffect(() => {
+    if (initialTimeConsumed.current || isInterday) return;
+    const t = searchParams.get("time");
+    if (!t) {
+      initialTimeConsumed.current = true;
+      return;
+    }
+    if (pickerSlots.length === 0) return; // tunggu slot termuat
+    if (pickerSlots.some((s) => s.time === t && s.available)) {
+      setSelectedTime(t);
+    }
+    initialTimeConsumed.current = true;
+  }, [searchParams, pickerSlots, isInterday]);
+
   const smartTimeline = useMemo(() => {
     if (!selectedTime || !selectedItem || !date) return { start: "", end: "" };
     const startObj = parse(selectedTime, "HH:mm", date);

@@ -334,11 +334,19 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     final gMin = g.slots.map((s) => s.startMin).toList()..sort();
     final touched = startMin != null && spanEnd != null && gMin.isNotEmpty && gMin.last + _step > startMin && gMin.first < spanEnd;
     return Stack(alignment: Alignment.center, children: [
-      Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-        Text(g.name, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, height: 1.0, color: on ? BK.accent : BK.ink3)),
-        const SizedBox(height: 4),
-        Text('$avail slot', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, height: 1.0, color: BK.ink3)),
-      ]),
+      // FittedBox: konten menyusut bila sempit (mis. "Dini hari" 2 baris di tab
+      // kecil / skala font besar) → tak pernah overflow tinggi sel.
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+            Text(g.name, textAlign: TextAlign.center, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, height: 1.0, color: on ? BK.accent : BK.ink3)),
+            const SizedBox(height: 4),
+            Text('$avail slot', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, height: 1.0, color: BK.ink3)),
+          ]),
+        ),
+      ),
       if (touched && !on)
         Positioned(
           top: 8, right: 12,
