@@ -90,15 +90,21 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     _rtDebounce = Timer(const Duration(milliseconds: 350), _bgRefresh);
   }
 
-  Future<void> _bgRefresh() async {
+  Future<void> _bgRefresh({bool retry = true}) async {
+    // Sinkron latar dipicu realtime: SENYAP. Kegagalan transien (mis. hiccup
+    // jaringan/CDN yang balikkan 200 non-JSON) tak boleh memunculkan banner
+    // error — data lama tetap tampil & event/pull-to-refresh berikutnya pulih.
+    // Banner error hanya untuk aksi eksplisit customer (pull-to-refresh / load
+    // awal), bukan untuk sinkron pasif yang aksinya sebenarnya sudah sukses.
     try {
       final o = await context.read<CustomerBookingRepository>().orderDetail(widget.orderId);
       if (mounted) setState(() => _future = Future.value(o));
     } catch (_) {
-      // Gagal sinkron dari realtime → beri sinyal halus sekali; data lama tetap
-      // tampil, customer bisa tarik-untuk-refresh.
-      if (mounted) {
-        BkToast.error(context, 'Gagal memperbarui', subtitle: 'Tarik ke bawah untuk refresh.');
+      if (!mounted) return;
+      if (retry) {
+        // Satu percobaan ulang senyap untuk menutup hiccup sesaat.
+        _rtDebounce?.cancel();
+        _rtDebounce = Timer(const Duration(milliseconds: 1500), () => _bgRefresh(retry: false));
       }
     }
   }

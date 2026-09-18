@@ -66,7 +66,12 @@ class CustomerBookingRepository {
   /// GET /user/me/orders/:id → detail order milik customer.
   Future<CustomerOrderDetail> orderDetail(String id) async {
     final res = await _api.get('/user/me/orders/$id');
-    return CustomerOrderDetail.fromJson(Map<String, dynamic>.from(res as Map));
+    // Guard: hiccup jaringan/CDN kadang balikkan 200 dgn body non-JSON (mis.
+    // halaman challenge). Lempar pesan jelas alih-alih TypeError kasar dari cast.
+    if (res is! Map) {
+      throw ApiException(0, 'Respons tidak valid dari server. Coba lagi.');
+    }
+    return CustomerOrderDetail.fromJson(Map<String, dynamic>.from(res));
   }
 
   /// POST /user/me/orders/:id/cancel → batalkan self-order sendiri (hanya selama
