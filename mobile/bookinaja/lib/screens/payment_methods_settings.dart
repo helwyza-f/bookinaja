@@ -617,6 +617,8 @@ class _MethodCardState extends State<_MethodCard> {
         return [
           _field('Nama metode', _name, hint: 'mis. QRIS EDC, Debit EDC, Kartu Kredit', onChanged: _refreshPill),
           const SizedBox(height: 10),
+          _channelSelector(m),
+          const SizedBox(height: 10),
           _qrPicker(optional: true),
           const SizedBox(height: 10),
           _field('Instruksi (opsional)', _instructions, hint: 'mis. Bayar di mesin EDC lalu simpan struk', maxLines: 2),
@@ -627,6 +629,49 @@ class _MethodCardState extends State<_MethodCard> {
   void _refreshPill() {
     _pushMeta();
     setState(() {}); // agar pill status ikut update saat rekening diisi
+  }
+
+  /// Pilihan penerimaan pembayaran: ONLINE (customer bayar dari HP sebelum
+  /// datang) vs OFFLINE (bayar langsung di lokasi, mis. mesin EDC). Menentukan
+  /// apakah metode muncul di sheet "ajukan pembayaran" customer.
+  Widget _channelSelector(PaymentMethod m) {
+    final isOffline = !m.isOnline;
+    Widget opt(String label, String sub, IconData icon, bool selected, VoidCallback onTap) {
+      return Expanded(
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: selected ? BK.accentSoft : BK.card,
+              borderRadius: BorderRadius.circular(BK.rSm),
+              border: Border.all(color: selected ? BK.accent : BK.line, width: selected ? 1.4 : 1),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(icon, size: 16, color: selected ? BK.accent : BK.ink3),
+                const SizedBox(width: 6),
+                Text(label, style: BKText.bodySmN.copyWith(fontWeight: FontWeight.w700, color: selected ? BK.accent : BK.ink)),
+              ]),
+              const SizedBox(height: 2),
+              Text(sub, style: BKText.hint.copyWith(color: BK.ink3, height: 1.25)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Diterima di mana', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+      const SizedBox(height: 6),
+      Row(children: [
+        opt('Online', 'Dibayar dari HP', Icons.smartphone_rounded, !isOffline,
+            () => widget.onChanged(m.copyWith(channel: 'online'))),
+        const SizedBox(width: 8),
+        opt('Offline', 'Bayar di lokasi', Icons.storefront_rounded, isOffline,
+            () => widget.onChanged(m.copyWith(channel: 'offline'))),
+      ]),
+    ]);
   }
 
   Widget _lockedNotice() {

@@ -12,6 +12,7 @@ class PaymentMethod {
   final String displayName;
   final String category;
   final String verificationType; // 'manual' | 'gateway' | 'cash' | ...
+  final String channel; // 'online' | 'offline'
   final String provider;
   final String instructions;
   final bool isActive;
@@ -24,12 +25,19 @@ class PaymentMethod {
     required this.displayName,
     required this.category,
     required this.verificationType,
+    required this.channel,
     required this.provider,
     required this.instructions,
     required this.isActive,
     required this.sortOrder,
     required this.meta,
   });
+
+  /// Metode yang bisa dibayar customer online dari HP sebelum datang
+  /// (transfer, QRIS static, gateway). Offline (cash, QRIS/Debit EDC) hanya
+  /// diterima langsung di lokasi → disembunyikan dari sheet bayar online.
+  /// Default online bila backend belum mengirim channel (baris lama).
+  bool get isOnline => channel.toLowerCase() != 'offline';
 
   /// Metode tunai / bayar di tempat. Di backend cash memakai
   /// verification_type 'manual' + provider 'cash', jadi deteksi via code/
@@ -72,6 +80,7 @@ class PaymentMethod {
       displayName: '${j['display_name'] ?? ''}',
       category: '${j['category'] ?? ''}',
       verificationType: '${j['verification_type'] ?? ''}',
+      channel: '${j['channel'] ?? ''}',
       provider: '${j['provider'] ?? ''}',
       instructions: '${j['instructions'] ?? ''}',
       isActive: j['is_active'] == true,
@@ -88,6 +97,7 @@ class PaymentMethod {
         'display_name': displayName,
         'category': category,
         'verification_type': verificationType,
+        'channel': channel,
         'provider': provider,
         'instructions': instructions,
         'is_active': isActive,
@@ -99,6 +109,7 @@ class PaymentMethod {
     bool? isActive,
     String? displayName,
     String? instructions,
+    String? channel,
     PaymentMethodMeta? meta,
   }) =>
       PaymentMethod(
@@ -107,6 +118,7 @@ class PaymentMethod {
         displayName: displayName ?? this.displayName,
         category: category,
         verificationType: verificationType,
+        channel: channel ?? this.channel,
         provider: provider,
         instructions: instructions ?? this.instructions,
         isActive: isActive ?? this.isActive,

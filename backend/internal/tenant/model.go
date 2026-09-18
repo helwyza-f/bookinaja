@@ -302,6 +302,7 @@ type TenantPaymentMethod struct {
 	DisplayName      string    `db:"display_name" json:"display_name"`
 	Category         string    `db:"category" json:"category"`
 	VerificationType string    `db:"verification_type" json:"verification_type"`
+	Channel          string    `db:"channel" json:"channel"` // 'online' | 'offline'
 	Provider         string    `db:"provider" json:"provider"`
 	Instructions     string    `db:"instructions" json:"instructions"`
 	IsActive         bool      `db:"is_active" json:"is_active"`
@@ -324,6 +325,7 @@ type TenantPaymentMethodInput struct {
 	DisplayName      string                 `json:"display_name"`
 	Category         string                 `json:"category"`
 	VerificationType string                 `json:"verification_type"`
+	Channel          string                 `json:"channel"` // 'online' | 'offline'
 	Provider         string                 `json:"provider"`
 	Instructions     string                 `json:"instructions"`
 	IsActive         bool                   `json:"is_active"`

@@ -1216,7 +1216,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
 func (r *Repository) ListPaymentMethods(ctx context.Context, tenantID uuid.UUID) ([]TenantPaymentMethod, error) {
 	var items []TenantPaymentMethod
 	err := r.db.SelectContext(ctx, &items, `
-		SELECT id, tenant_id, code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata, created_at, updated_at
+		SELECT id, tenant_id, code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata, created_at, updated_at
 		FROM tenant_payment_methods
 		WHERE tenant_id = $1
 		ORDER BY sort_order ASC, created_at ASC`,
@@ -1286,9 +1286,9 @@ func (r *Repository) ReplacePaymentMethods(ctx context.Context, tenantID uuid.UU
 	for _, item := range items {
 		if _, err := tx.NamedExecContext(ctx, `
 			INSERT INTO tenant_payment_methods (
-				id, tenant_id, code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata, created_at, updated_at
+				id, tenant_id, code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata, created_at, updated_at
 			) VALUES (
-				:id, :tenant_id, :code, :display_name, :category, :verification_type, :provider, :instructions, :is_active, :sort_order, :metadata, :created_at, :updated_at
+				:id, :tenant_id, :code, :display_name, :category, :verification_type, :channel, :provider, :instructions, :is_active, :sort_order, :metadata, :created_at, :updated_at
 			)`, item); err != nil {
 			return err
 		}

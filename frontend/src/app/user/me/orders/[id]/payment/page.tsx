@@ -48,6 +48,7 @@ type PaymentMethod = {
   code: string;
   display_name: string;
   verification_type?: string;
+  channel?: string; // 'online' | 'offline'
   is_active?: boolean;
   metadata?: {
     bank_name?: string;
@@ -186,6 +187,9 @@ export default function CustomerOrderPaymentPage() {
       (order?.payment_methods || []).filter(
         (item) =>
           item?.is_active !== false &&
+          // Metode offline (cash, QRIS/Debit EDC) hanya diterima di lokasi →
+          // tak boleh muncul di sheet bayar online customer.
+          String(item.channel || "").toLowerCase() !== "offline" &&
           (item.verification_type === "manual" || gatewayReady),
       ),
     [order?.payment_methods, gatewayReady],

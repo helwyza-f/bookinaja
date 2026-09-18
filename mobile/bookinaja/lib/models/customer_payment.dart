@@ -4,6 +4,7 @@ class PayMethod {
   final String displayName;
   final String category;
   final String verificationType; // 'auto' | 'manual'
+  final String channel; // 'online' | 'offline'
   final String instructions;
   final Map<String, dynamic> metadata;
 
@@ -12,11 +13,16 @@ class PayMethod {
     this.displayName = '',
     this.category = '',
     this.verificationType = 'manual',
+    this.channel = 'online',
     this.instructions = '',
     this.metadata = const {},
   });
 
   bool get isManual => verificationType != 'auto';
+
+  /// Bisa dibayar customer online dari HP (transfer/QRIS static). Offline
+  /// (cash, QRIS/Debit EDC) hanya di lokasi. Default online utk baris lama.
+  bool get isOnline => channel.toLowerCase() != 'offline';
   String get label => displayName.isNotEmpty ? displayName : code;
 
   // Metadata umum untuk instruksi transfer manual / QRIS.
@@ -30,6 +36,7 @@ class PayMethod {
         displayName: '${j['display_name'] ?? ''}',
         category: '${j['category'] ?? ''}',
         verificationType: '${j['verification_type'] ?? 'manual'}',
+        channel: '${j['channel'] ?? 'online'}',
         instructions: '${j['instructions'] ?? ''}',
         metadata: (j['metadata'] is Map) ? Map<String, dynamic>.from(j['metadata'] as Map) : const {},
       );
@@ -55,8 +62,11 @@ class BookingPaymentInfo {
     this.methods = const [],
   });
 
-  /// Metode manual yang aktif (auto/Snap belum didukung di mobile).
-  List<PayMethod> get manualMethods => methods.where((m) => m.isManual).toList();
+  /// Metode manual yang aktif & bisa dibayar online dari HP. Offline (cash,
+  /// QRIS/Debit EDC) dikecualikan: itu hanya diterima langsung di lokasi, jadi
+  /// tak boleh muncul di sheet "ajukan pembayaran" customer.
+  List<PayMethod> get manualMethods =>
+      methods.where((m) => m.isManual && m.isOnline).toList();
 
   /// Butuh DP dulu? (deposit > 0 & belum lunas DP).
   bool get needsDeposit => depositAmount > 0 && paymentStatus == 'pending';

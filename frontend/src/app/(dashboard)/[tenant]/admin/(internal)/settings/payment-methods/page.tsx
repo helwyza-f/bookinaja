@@ -42,6 +42,7 @@ type PaymentMethodItem = {
   display_name: string;
   category: string;
   verification_type: string;
+  channel?: string; // 'online' | 'offline'
   provider: string;
   instructions: string;
   is_active: boolean;
@@ -62,6 +63,7 @@ const defaults: PaymentMethodItem[] = [
     display_name: "Pembayaran Online (QRIS, VA, E-wallet)",
     category: "gateway",
     verification_type: "auto",
+    channel: "online",
     provider: "midtrans",
     instructions: "Pembayaran diverifikasi otomatis oleh gateway pembayaran.",
     is_active: true,
@@ -73,6 +75,7 @@ const defaults: PaymentMethodItem[] = [
     display_name: "Transfer Bank",
     category: "manual",
     verification_type: "manual",
+    channel: "online",
     provider: "bank_transfer",
     instructions:
       "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.",
@@ -85,6 +88,7 @@ const defaults: PaymentMethodItem[] = [
     display_name: "QRIS Static",
     category: "manual",
     verification_type: "manual",
+    channel: "online",
     provider: "qris_static",
     instructions:
       "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.",
@@ -97,6 +101,7 @@ const defaults: PaymentMethodItem[] = [
     display_name: "Cash / Bayar di Tempat",
     category: "manual",
     verification_type: "manual",
+    channel: "offline",
     provider: "cash",
     instructions: "Pembayaran diterima langsung oleh admin atau kasir tenant.",
     is_active: true,
@@ -710,6 +715,45 @@ function PaymentMethodEditorDialog({
                 </div>
               </Field>
             </div>
+
+            {kind !== "gateway" && kind !== "cash" ? (
+              <Field label="Diterima di mana">
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { value: "online", title: "Online", sub: "Customer bayar dari HP" },
+                      { value: "offline", title: "Offline", sub: "Bayar langsung di lokasi" },
+                    ] as const
+                  ).map((opt) => {
+                    const current = String(item.channel || "online").toLowerCase();
+                    const selected = current === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onChange({ channel: opt.value })}
+                        className={cn(
+                          "rounded-lg border px-3 py-2 text-left transition",
+                          selected
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-500/10"
+                            : "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]",
+                        )}
+                      >
+                        <div className="text-sm font-medium text-slate-900 dark:text-white">
+                          {opt.title}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">{opt.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Metode offline (mis. QRIS/Debit EDC di mesin counter) hanya diterima di lokasi dan
+                  tidak muncul di halaman bayar online customer.
+                </p>
+              </Field>
+            ) : null}
 
             {kind === "transfer" || kind === "ewallet" ? (
               <div className="grid gap-3 md:grid-cols-2">

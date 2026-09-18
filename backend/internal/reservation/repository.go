@@ -588,7 +588,7 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 	load := func() ([]BookingPaymentMethod, error) {
 		methods = make([]BookingPaymentMethod, 0)
 		err := r.db.SelectContext(ctx, &methods, `
-			SELECT code, display_name, category, verification_type, provider, instructions, is_active, sort_order, metadata
+			SELECT code, display_name, category, verification_type, channel, provider, instructions, is_active, sort_order, metadata
 			FROM tenant_payment_methods
 			WHERE tenant_id = $1 AND is_active = true
 			ORDER BY sort_order ASC, created_at ASC`, tenantID)
@@ -622,21 +622,21 @@ func (r *Repository) seedDefaultTenantPaymentMethods(ctx context.Context, tenant
 		// konfigurasi BYO gateway tenant, bukan flag ini. Default tanpa DP
 		// (payment_mode none) membuat jalur online tidak dipakai sampai tenant
 		// mengaktifkan DP + menghubungkan gateway sendiri.
-		{Code: "midtrans", DisplayName: "Pembayaran Online (QRIS, VA, E-wallet)", Category: "gateway", VerificationType: "auto", Provider: "midtrans", Instructions: "Pembayaran diverifikasi otomatis oleh payment gateway tenant.", IsActive: true, SortOrder: 10, Metadata: JSONB(`{}`)},
-		{Code: "bank_transfer", DisplayName: "Transfer Bank", Category: "manual", VerificationType: "manual", Provider: "bank_transfer", Instructions: "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 20, Metadata: JSONB(`{}`)},
-		{Code: "qris_static", DisplayName: "QRIS Static", Category: "manual", VerificationType: "manual", Provider: "qris_static", Instructions: "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 30, Metadata: JSONB(`{}`)},
-		{Code: "cash", DisplayName: "Cash / Bayar di Tempat", Category: "manual", VerificationType: "manual", Provider: "cash", Instructions: "Pembayaran diterima langsung oleh admin atau kasir tenant.", IsActive: true, SortOrder: 40, Metadata: JSONB(`{}`)},
+		{Code: "midtrans", DisplayName: "Pembayaran Online (QRIS, VA, E-wallet)", Category: "gateway", VerificationType: "auto", Channel: "online", Provider: "midtrans", Instructions: "Pembayaran diverifikasi otomatis oleh payment gateway tenant.", IsActive: true, SortOrder: 10, Metadata: JSONB(`{}`)},
+		{Code: "bank_transfer", DisplayName: "Transfer Bank", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "bank_transfer", Instructions: "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 20, Metadata: JSONB(`{}`)},
+		{Code: "qris_static", DisplayName: "QRIS Static", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "qris_static", Instructions: "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 30, Metadata: JSONB(`{}`)},
+		{Code: "cash", DisplayName: "Cash / Bayar di Tempat", Category: "manual", VerificationType: "manual", Channel: "offline", Provider: "cash", Instructions: "Pembayaran diterima langsung oleh admin atau kasir tenant.", IsActive: true, SortOrder: 40, Metadata: JSONB(`{}`)},
 	}
 	for _, item := range defaults {
 		if _, err := r.db.ExecContext(ctx, `
 			INSERT INTO tenant_payment_methods (
-				id, tenant_id, code, display_name, category, verification_type, provider,
+				id, tenant_id, code, display_name, category, verification_type, channel, provider,
 				instructions, is_active, sort_order, metadata, created_at, updated_at
 			) VALUES (
-				$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+				$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14
 			)
 			ON CONFLICT (tenant_id, code) DO NOTHING`,
-			uuid.New(), tenantID, item.Code, item.DisplayName, item.Category, item.VerificationType, item.Provider,
+			uuid.New(), tenantID, item.Code, item.DisplayName, item.Category, item.VerificationType, item.Channel, item.Provider,
 			item.Instructions, item.IsActive, item.SortOrder, item.Metadata, now, now,
 		); err != nil {
 			return err

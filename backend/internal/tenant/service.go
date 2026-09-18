@@ -3410,6 +3410,7 @@ func defaultTenantPaymentMethods() []TenantPaymentMethod {
 			DisplayName:      "Pembayaran Online (QRIS, VA, E-wallet)",
 			Category:         "gateway",
 			VerificationType: "auto",
+			Channel:          "online",
 			Provider:         "midtrans",
 			Instructions:     "Pembayaran diverifikasi otomatis oleh gateway pembayaran.",
 			IsActive:         true,
@@ -3421,6 +3422,7 @@ func defaultTenantPaymentMethods() []TenantPaymentMethod {
 			DisplayName:      "Transfer Bank",
 			Category:         "manual",
 			VerificationType: "manual",
+			Channel:          "online",
 			Provider:         "bank_transfer",
 			Instructions:     "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.",
 			IsActive:         false,
@@ -3432,6 +3434,7 @@ func defaultTenantPaymentMethods() []TenantPaymentMethod {
 			DisplayName:      "QRIS Static",
 			Category:         "manual",
 			VerificationType: "manual",
+			Channel:          "online",
 			Provider:         "qris_static",
 			Instructions:     "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.",
 			IsActive:         false,
@@ -3443,6 +3446,7 @@ func defaultTenantPaymentMethods() []TenantPaymentMethod {
 			DisplayName:      "Cash / Bayar di Tempat",
 			Category:         "manual",
 			VerificationType: "manual",
+			Channel:          "offline",
 			Provider:         "cash",
 			Instructions:     "Pembayaran diterima langsung oleh admin atau kasir tenant.",
 			IsActive:         true,
@@ -3458,6 +3462,7 @@ func normalizeTenantPaymentMethodInput(input TenantPaymentMethodInput) TenantPay
 	input.Category = strings.ToLower(strings.TrimSpace(input.Category))
 	input.VerificationType = strings.ToLower(strings.TrimSpace(input.VerificationType))
 	input.Provider = strings.ToLower(strings.TrimSpace(input.Provider))
+	input.Channel = strings.ToLower(strings.TrimSpace(input.Channel))
 	input.Instructions = strings.TrimSpace(input.Instructions)
 
 	if input.DisplayName == "" {
@@ -3472,10 +3477,30 @@ func normalizeTenantPaymentMethodInput(input TenantPaymentMethodInput) TenantPay
 	if input.Provider == "" {
 		input.Provider = input.Code
 	}
+	if input.Channel != "online" && input.Channel != "offline" {
+		input.Channel = derivePaymentChannel(input.Code, input.Provider, input.DisplayName)
+	}
 	if input.Metadata == nil {
 		input.Metadata = map[string]interface{}{}
 	}
 	return input
+}
+
+// derivePaymentChannel menebak default 'online'/'offline' saat admin belum
+// memilih eksplisit. Cash & metode berbasis mesin EDC (QRIS EDC, debit/kredit
+// EDC di counter) = OFFLINE karena dibayar langsung di lokasi, bukan dari HP
+// customer sebelum datang. Sisanya (transfer, QRIS static, gateway) = ONLINE.
+func derivePaymentChannel(code, provider, displayName string) string {
+	hay := strings.ToLower(code + " " + provider + " " + displayName)
+	if strings.Contains(hay, "cash") ||
+		strings.Contains(hay, "tunai") ||
+		strings.Contains(hay, "edc") ||
+		strings.Contains(hay, "counter") ||
+		strings.Contains(hay, "onsite") ||
+		strings.Contains(hay, "tempat") {
+		return "offline"
+	}
+	return "online"
 }
 
 func (s *Service) GetPaymentMethods(ctx context.Context, id uuid.UUID) ([]TenantPaymentMethod, error) {
@@ -3650,6 +3675,7 @@ func (s *Service) UpdatePaymentMethods(ctx context.Context, actorUserID uuid.UUI
 			DisplayName:      item.DisplayName,
 			Category:         item.Category,
 			VerificationType: item.VerificationType,
+			Channel:          item.Channel,
 			Provider:         item.Provider,
 			Instructions:     item.Instructions,
 			IsActive:         item.IsActive,

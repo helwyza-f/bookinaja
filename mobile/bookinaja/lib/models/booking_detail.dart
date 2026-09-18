@@ -76,6 +76,7 @@ class PaymentMethodOption {
   final String displayName;
   final String category;
   final String verificationType; // manual | auto
+  final String channel; // 'online' | 'offline'
   final bool isActive;
   final String instructions;
   // Detail dari metadata metode (untuk ditampilkan ke customer saat bayar):
@@ -89,6 +90,7 @@ class PaymentMethodOption {
     required this.displayName,
     required this.category,
     required this.verificationType,
+    this.channel = 'online',
     required this.isActive,
     this.instructions = '',
     this.qrImageUrl = '',
@@ -98,6 +100,9 @@ class PaymentMethodOption {
   });
 
   bool get isManual => verificationType == 'manual';
+  // Bisa dibayar customer online dari HP (transfer/QRIS static/gateway). Offline
+  // (cash, QRIS/Debit EDC) hanya diterima di lokasi. Default online utk baris lama.
+  bool get isOnline => channel.toLowerCase() != 'offline';
   // "cash" dilayani lewat settle-cash / record-deposit khusus, bukan attempt manual.
   bool get isCash => code == 'cash' || category == 'cash';
   bool get isQris => category.contains('qris') || code.contains('qris');
@@ -113,6 +118,7 @@ class PaymentMethodOption {
       displayName: '${j['display_name'] ?? j['code'] ?? 'Metode'}',
       category: '${j['category'] ?? ''}'.toLowerCase(),
       verificationType: '${j['verification_type'] ?? ''}'.toLowerCase(),
+      channel: '${j['channel'] ?? ''}'.toLowerCase(),
       isActive: j['is_active'] != false,
       instructions: '${j['instructions'] ?? ''}',
       qrImageUrl: '${m['qr_image_url'] ?? ''}',

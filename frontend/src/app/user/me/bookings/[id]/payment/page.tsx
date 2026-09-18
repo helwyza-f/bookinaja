@@ -40,6 +40,9 @@ export default function BookingPaymentPage() {
   const supportsMethodForScope = useCallback(
     (method: any) => {
       if (!method || method.is_active === false) return false;
+      // Metode offline (cash, QRIS/Debit EDC) hanya diterima di lokasi → tak
+      // muncul di sheet bayar online customer.
+      if (String(method.channel || "").toLowerCase() === "offline") return false;
       if (scope === "deposit" && method.code === "cash") return false;
       if (method.verification_type === "auto" && gatewayConfigured === false) return false;
       return true;

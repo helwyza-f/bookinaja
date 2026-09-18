@@ -64,9 +64,11 @@ class CustomerOrderDetail {
   bool get hasPendingVerification => attempts.any((a) => a.isPending);
   bool get isCancelled => status == 'cancelled' || status == 'canceled' || status == 'void';
 
-  // Metode manual (transfer/e-wallet verifikasi manual) — tanpa tunai.
+  // Metode manual online (transfer/e-wallet/QRIS static) — tanpa tunai & tanpa
+  // metode offline (QRIS/Debit EDC di counter): sheet ini "ajukan pembayaran"
+  // dari HP, offline hanya diterima langsung di kasir.
   List<PaymentMethodOption> get manualMethods =>
-      methods.where((m) => m.isActive && m.isManual && !m.isCash).toList();
+      methods.where((m) => m.isActive && m.isManual && !m.isCash && m.isOnline).toList();
 
   bool get canPay =>
       !isSettled && !isCancelled && balanceDue > 0 && !hasPendingVerification && paymentStatus != 'awaiting_verification';

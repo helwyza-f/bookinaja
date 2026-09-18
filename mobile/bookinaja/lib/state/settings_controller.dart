@@ -92,6 +92,9 @@ class PaymentMethodsController extends ChangeNotifier {
       PaymentManualKind.transfer => ('transfer_$suffix', 'Transfer Bank', 'bank_transfer'),
       PaymentManualKind.custom => ('custom_$suffix', 'Metode Lainnya', 'custom'),
     };
+    // Metode custom (mis. QRIS/Debit EDC di counter) default OFFLINE — dibayar
+    // langsung di lokasi. Transfer/QRIS static/e-wallet default ONLINE.
+    final defaultChannel = kind == PaymentManualKind.custom ? 'offline' : 'online';
     final list = [
       ...items,
       PaymentMethod(
@@ -100,6 +103,7 @@ class PaymentMethodsController extends ChangeNotifier {
         displayName: name,
         category: 'manual',
         verificationType: 'manual',
+        channel: defaultChannel,
         provider: provider,
         instructions: '',
         isActive: true,
