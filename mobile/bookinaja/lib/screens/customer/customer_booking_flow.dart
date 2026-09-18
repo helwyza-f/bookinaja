@@ -167,17 +167,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     // detail booking — pelunasan baru tersedia setelah sesi selesai.
     final mode = _c.preview?.paymentMode.toLowerCase() ?? '';
     final payNow = mode == 'partial' || mode == 'full';
-    if (payNow) {
-      // Ganti layar agar back tidak balik ke form.
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => CustomerPaymentScreen(bookingId: created.id),
-        ),
-      );
-      return;
-    }
-    // Tanpa tagihan di muka → bersihkan stack flow, buka tab "Booking Saya",
-    // lalu tumpuk detail booking (back dari detail kembali ke list).
+    // Booking sudah dibuat → bersihkan stack flow (resource detail + form) & buka
+    // tab "Booking Saya", lalu tumpuk detail booking. Back dari detail kembali ke
+    // list, BUKAN ke resource detail (booking sudah jadi, flow tak relevan lagi).
     final nav = Navigator.of(context);
     final bookingId = created.id;
     CustomerShellTab.go(CustomerShellTab.bookings);
@@ -187,6 +179,13 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           builder: (_) => CustomerBookingDetailScreen(bookingId: bookingId),
         ))
         .then((_) => myBookings.loadAll());
+    // Ada tagihan di muka (DP/lunas) → tumpuk layar pembayaran di atas detail;
+    // back dari payment mendarat di detail booking.
+    if (payNow) {
+      nav.push(MaterialPageRoute(
+        builder: (_) => CustomerPaymentScreen(bookingId: bookingId),
+      ));
+    }
   }
 
   @override

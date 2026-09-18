@@ -17,13 +17,10 @@ import '../../state/notifications_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_notifications_screen.dart';
 import 'customer_auth_screen.dart';
-import 'customer_order_detail_screen.dart';
-import 'customer_booking_detail_screen.dart';
 import 'tenant_profile_screen.dart';
 import 'tenant_map_screen.dart';
 import 'table_scan_screen.dart';
 import '../../state/auth_controller.dart';
-import '../../models/customer_booking.dart';
 import '../../ui/mascot.dart';
 
 /// Tab **Jelajah** — satu feed gabungan tenant Booking & Makan, diurut terdekat
@@ -195,9 +192,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         child: Column(
           children: [
             _locationBar(context),
-            // Konteks personal (sesi login): kartu "Lanjutkan" untuk aktivitas
-            // berjalan. Guest tak punya ini.
-            if (!widget.isGuest) _personalStrip(context),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
               child: SizedBox(
@@ -422,68 +416,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  /// Strip personal: HANYA tampil untuk aktivitas yang "perlu tindakan" (mis.
-  /// pembayaran ditolak / DP belum dibayar) — sengaja tak menampilkan kartu
-  /// "Lanjutkan" biasa agar feed Jelajah bersih. Aktivitas berjalan bisa dilihat
-  /// di tab Aktivitas.
-  Widget _personalStrip(BuildContext context) {
-    final items = context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[];
-    CustomerBookingItem? cont;
-    for (final e in items) {
-      if (e.needsAction) {
-        cont = e;
-        break;
-      }
-    }
-    if (cont == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: _continueCard(context, cont),
-    );
-  }
-
-  Widget _continueCard(BuildContext context, CustomerBookingItem b) {
-    final needs = b.needsAction;
-    final accent = needs ? BK.crit : BK.accent;
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.radius),
-      onTap: () {
-        final page = b.isOrder
-            ? CustomerOrderDetailScreen(orderId: b.id)
-            : CustomerBookingDetailScreen(bookingId: b.id);
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-      },
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: accent.withValues(alpha: 0.4)),
-        ),
-        child: Row(children: [
-          Icon(b.isOrder ? Icons.receipt_long_rounded : Icons.event_rounded, size: 20, color: accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(needs ? 'Perlu tindakan' : 'Lanjutkan',
-                  style: BKText.captionN.copyWith(color: accent, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(
-                b.tenantName.isNotEmpty
-                    ? b.tenantName
-                    : (b.resource.isNotEmpty ? b.resource : 'Aktivitas berjalan'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BKText.bodyStrong,
-              ),
-            ]),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-        ]),
       ),
     );
   }
