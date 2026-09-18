@@ -2023,6 +2023,11 @@ func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, pu
 		if err := r.db.GetContext(ctx, &slug, `SELECT slug FROM tenants WHERE id = $1`, tenantID); err == nil && slug != "" {
 			slugKey := strings.ToLower(strings.TrimSpace(slug))
 			r.rdb.Del(ctx,
+				// WAJIB: /public/landing dibangun ulang dari GetBySlug yang punya
+				// cache sendiri (tenant:profile:slug). Tanpa bust ini, landing
+				// fresh tetap memuat tenant STALE (fnb_published lama) → app
+				// customer tak melihat perubahan "Terima pesanan" walau refresh.
+				r.getProfileCacheKey(slugKey),
 				r.getPublicProfileCacheKey(slugKey),
 				r.getLandingCacheKey(slugKey),
 				r.getPublicDiscoverFeedCacheKey(),
