@@ -21,6 +21,7 @@ import 'customer_order_detail_screen.dart';
 import 'customer_booking_detail_screen.dart';
 import 'tenant_profile_screen.dart';
 import 'tenant_map_screen.dart';
+import 'table_scan_screen.dart';
 import '../../state/auth_controller.dart';
 import '../../models/customer_booking.dart';
 import '../../ui/mascot.dart';
@@ -383,6 +384,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   ],
                 ),
               ),
+            ),
+          ),
+          // Scan QR meja — supaya customer Android tak bergantung kamera bawaan OS
+          // (banyak yg tak bisa baca QR). Buka app → scan → konteks meja masuk.
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: 'Scan meja',
+            icon: const Icon(Icons.qr_code_scanner_rounded, color: BK.ink2),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const TableScanScreen()),
             ),
           ),
           // Fitur sekunder: lihat bisnis terdaftar di peta. Sengaja ikon kecil di
