@@ -314,7 +314,9 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             ? 'Sedang disiapkan'
             : (o.isDineIn ? 'Siap diantar ke meja' : 'Siap diambil');
     final sub = idx == 2
-        ? 'Tunjukkan pesanan ini di kasir untuk pembayaran.'
+        ? (o.isSettled
+            ? 'Pesananmu siap. Tunjukkan pesanan ini ke kasir untuk mengambil.'
+            : 'Tunjukkan pesanan ini di kasir untuk pembayaran & ambil.')
         : 'Pantau progres pesananmu di sini.';
     final placedAt = _hhmm(o.createdAt);
     return BKCard(
@@ -333,9 +335,10 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         FulfillmentStepperRow(status: o.fulfillmentStatus, accent: BK.makan),
         const SizedBox(height: 10),
         Text(sub, style: BKText.captionN.copyWith(height: 1.4)),
-        // Order siap tapi belum lunas → tampilkan nomor + QR untuk ditunjukkan
-        // ke kasir (kasir scan → order langsung terbuka di app staff).
-        if (idx == 2 && !o.isSettled) ...[
+        // Order siap → tampilkan nomor + QR untuk ditunjukkan ke kasir (kasir
+        // scan → order langsung terbuka di app staff). Berlaku juga saat sudah
+        // lunas: dipakai untuk ambil pesanan.
+        if (idx == 2) ...[
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -343,7 +346,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               style: FilledButton.styleFrom(backgroundColor: BK.ink, padding: const EdgeInsets.symmetric(vertical: 12)),
               onPressed: () => _showToCashier(o),
               icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-              label: const Text('Tunjukkan ke kasir', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: Text(o.isSettled ? 'Tunjukkan untuk ambil' : 'Tunjukkan ke kasir',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
         ],

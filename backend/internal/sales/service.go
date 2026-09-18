@@ -1130,18 +1130,20 @@ func (s *Service) SetFulfillmentStatus(ctx context.Context, tenantID, orderID uu
 		"fulfillment_status": next,
 	})
 
-	// Aturan "Lunas DAN Siap": begitu penyiapan mencapai 'ready' & order sudah
-	// lunas, bon ditutup (completed). Bila belum lunas, order tetap terbuka sampai
-	// pelunasan (SettleCash/manual settle akan menutupnya karena fulfillment sudah
-	// 'ready').
-	if next == FulfillmentReady && orderIsSettled(order) {
-		if err := s.repo.Close(ctx, tenantID, orderID); err == nil {
-			s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
-			s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
-				"flow": "self_order",
-			})
-			s.syncCustomerVisit(ctx, order)
+	// Saat pesanan 'siap': JANGAN auto-tutup bon. 'Siap' adalah state istirahat
+	// (siap diambil/diantar) agar customer sempat melihat "tunjukkan ke kasir /
+	// ambil pesanan" dan staff menyerahkannya. Penutupan bon dilakukan eksplisit
+	// oleh staff (Close/"Bayar & tutup") saat sudah diserahkan — atau lewat
+	// SettleCash untuk order yang belum lunas. Dulu ready+lunas langsung completed
+	// sehingga state "Siap" hilang seketika.
+	if next == FulfillmentReady && s.custNotifier != nil && order.CustomerID != nil {
+		body := "Pesananmu siap. Tunjukkan pesanan ini ke kasir untuk ambil."
+		if order.Channel == "dinein" {
+			body = "Pesananmu siap diantar/diambil. Cek detail pesanan."
 		}
+		go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID,
+			"order_ready", "Pesanan siap", body,
+			map[string]string{"order_id": orderID.String(), "type": "order"})
 	}
 	return s.GetByID(ctx, tenantID, orderID)
 }

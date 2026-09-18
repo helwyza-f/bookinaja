@@ -1115,16 +1115,23 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 12)),
               onPressed: _acting ? null : () => _advanceFulfillment(order, next.$1),
               child: Text(
-                next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap',
+                // "Tandai siap" mengirim notifikasi "pesanan siap diambil" ke
+                // customer (push + inbox) → jelaskan agar staff tahu.
+                next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap & beri tahu customer',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
           )
         else
-          Row(children: [
-            Icon(Icons.check_circle_rounded, size: 18, color: BK.live),
-            SizedBox(width: 8),
-            Text('Siap diambil/diantar', style: BKText.bodyMd.copyWith(color: BK.live)),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.check_circle_rounded, size: 18, color: BK.live),
+              const SizedBox(width: 8),
+              Text('Siap diambil/diantar', style: BKText.bodyMd.copyWith(color: BK.live)),
+            ]),
+            const SizedBox(height: 6),
+            Text('Customer sudah diberi tahu. Serahkan pesanan, lalu tutup bon lewat tombol di bawah.',
+                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
           ]),
       ]),
     );
