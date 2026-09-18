@@ -1739,6 +1739,7 @@ func (r *Repository) ExpireHeldBookings(ctx context.Context) ([]ExpiredHold, err
 		  AND hold_until IS NOT NULL
 		  AND hold_until <= NOW()
 		  AND payment_status <> 'awaiting_verification'
+		  AND NOT COALESCE(deposit_override_active, false)
 		  AND resource_id IS NOT NULL
 		RETURNING id, tenant_id, resource_id, customer_id
 	`)

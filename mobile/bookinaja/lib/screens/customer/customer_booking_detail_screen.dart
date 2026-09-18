@@ -426,8 +426,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   }
 
   // --- Banner batas waktu hold (pending belum bayar) ---
+  // Slot tak lagi "akan dilepas otomatis" bila admin sudah override DP —
+  // sesi diizinkan mulai tanpa bayar, backend pun tak meng-expire hold-nya.
   bool _holdActive(BookingDetail d) =>
-      d.statusRaw == 'pending' && !d.hasPaidDp && d.holdUntil != null && d.holdUntil!.isAfter(DateTime.now());
+      d.statusRaw == 'pending' &&
+      !d.hasPaidDp &&
+      !d.depositOverrideActive &&
+      d.holdUntil != null &&
+      d.holdUntil!.isAfter(DateTime.now());
 
   Widget _holdBanner(BookingDetail d) {
     final until = d.holdUntil!;
