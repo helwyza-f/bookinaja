@@ -601,6 +601,13 @@ type reportFilterOptions struct {
 	StatusColumns []string
 	MethodColumn  string
 	SourceColumn  string
+	// Filter drill-down (opsional). ChannelColumn/KasirColumn/ResourceColumn:
+	// pencocokan nilai; HourColumn: kolom waktu untuk EXTRACT(HOUR ...) sesuai tz.
+	ChannelColumn  string
+	KasirColumn    string
+	ResourceColumn string
+	HourColumn     string
+	CategoryColumn string
 }
 
 // defaultReportTZ — pasar tunggal (Indonesia). Dipakai bila tenant tak menyetel
@@ -662,6 +669,23 @@ func buildReportWhere(q ReportQuery, opts reportFilterOptions, initialArgs ...an
 	}
 	if q.Source != "" && q.Source != "all" && opts.SourceColumn != "" {
 		appendReportFilter(&where, &args, "LOWER(COALESCE("+opts.SourceColumn+",'')) = $%d", q.Source)
+	}
+	// Filter drill-down (dari breakdown Ringkasan/Okupansi).
+	if q.Channel != "" && opts.ChannelColumn != "" {
+		appendReportFilter(&where, &args, "LOWER(COALESCE("+opts.ChannelColumn+",'')) = LOWER($%d)", q.Channel)
+	}
+	if q.Kasir != "" && opts.KasirColumn != "" {
+		appendReportFilter(&where, &args, opts.KasirColumn+" = $%d", q.Kasir)
+	}
+	if q.Resource != "" && opts.ResourceColumn != "" {
+		appendReportFilter(&where, &args, opts.ResourceColumn+" = $%d", q.Resource)
+	}
+	if q.Hour != "" && opts.HourColumn != "" {
+		args = append(args, tz, q.Hour)
+		where = append(where, fmt.Sprintf("EXTRACT(HOUR FROM (%s AT TIME ZONE $%d))::int = $%d::int", opts.HourColumn, len(args)-1, len(args)))
+	}
+	if q.Category != "" && opts.CategoryColumn != "" {
+		appendReportFilter(&where, &args, "COALESCE(NULLIF("+opts.CategoryColumn+",''),'Lainnya') = $%d", q.Category)
 	}
 	if q.Search != "" && len(opts.SearchColumns) > 0 {
 		args = append(args, "%"+q.Search+"%")
@@ -761,11 +785,15 @@ func (r *Repository) ListTenantRevenueReport(ctx context.Context, tenantID uuid.
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	base := r.revenueReportBaseSQL()
 	whereSQL, args := buildReportWhere(q, reportFilterOptions{
-		DateColumn:    "tanggal",
-		SearchColumns: []string{"ref", "customer", "resource", "status", "status_bayar", "payment_method"},
-		StatusColumns: []string{"status", "status_bayar"},
-		MethodColumn:  "payment_method",
-		SourceColumn:  "tipe", // filter kanal: ?source=booking|pos
+		DateColumn:     "tanggal",
+		SearchColumns:  []string{"ref", "customer", "resource", "status", "status_bayar", "payment_method"},
+		StatusColumns:  []string{"status", "status_bayar"},
+		MethodColumn:   "payment_method",
+		SourceColumn:   "tipe", // filter kanal: ?source=booking|pos
+		ChannelColumn:  "channel",
+		KasirColumn:    "kasir",
+		ResourceColumn: "resource",
+		HourColumn:     "tanggal",
 	}, tenantID)
 
 	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY tanggal DESC", q.PageSize, offset)
@@ -1246,9 +1274,10 @@ func (r *Repository) ListTenantExpenseReport(ctx context.Context, tenantID uuid.
 			WHERE e.tenant_id = $1
 		)`
 	whereSQL, args := buildReportWhere(q, reportFilterOptions{
-		DateColumn:    "tanggal",
-		SearchColumns: []string{"ref", "judul", "kategori", "vendor", "payment_method", "notes"},
-		MethodColumn:  "payment_method",
+		DateColumn:     "tanggal",
+		SearchColumns:  []string{"ref", "judul", "kategori", "vendor", "payment_method", "notes"},
+		MethodColumn:   "payment_method",
+		CategoryColumn: "kategori",
 	}, tenantID)
 	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY tanggal DESC", q.PageSize, offset)
 	if err != nil {

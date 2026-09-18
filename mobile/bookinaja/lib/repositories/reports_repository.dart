@@ -126,6 +126,41 @@ class ReportsRepository {
     return CancellationData.fromJson(res, page: page);
   }
 
+  /// Drill transaksi terfilter (dari breakdown/okupansi): kanal/kasir/jam/
+  /// resource. Ambil 1 halaman besar (cukup untuk drill; baris tap ke detail).
+  Future<List<TxnRow>> drillTransactions({
+    required DateTime from,
+    required DateTime to,
+    String? channel,
+    String? kasir,
+    String? hour,
+    String? resource,
+    int limit = 100,
+  }) async {
+    final sb = StringBuffer('${_range(from, to)}&page=1&page_size=$limit');
+    void add(String k, String? v) {
+      if (v != null && v.isNotEmpty) sb.write('&$k=${Uri.encodeComponent(v)}');
+    }
+    add('channel', channel);
+    add('kasir', kasir);
+    add('hour', hour);
+    add('resource', resource);
+    final res = await _api.get('/reports/revenue?${sb.toString()}');
+    return ReportBundle.parseTxns(res);
+  }
+
+  /// Drill biaya terfilter kategori (dari Laba/Rugi). Baris → bottom-sheet detail.
+  Future<List<ExpenseRow>> drillExpenses({
+    required DateTime from,
+    required DateTime to,
+    required String category,
+    int limit = 100,
+  }) async {
+    final res = await _api.get(
+        '/reports/expenses?${_range(from, to)}&page=1&page_size=$limit&category=${Uri.encodeComponent(category)}');
+    return ReportBundle.parseExpenses(res);
+  }
+
   /// Okupansi/Utilisasi — pemakaian resource (booking) & meja (POS) (Fase 3).
   Future<UtilizationData> utilization({required DateTime from, required DateTime to}) async {
     final res = await _api.get('/reports/utilization?${_range(from, to)}');

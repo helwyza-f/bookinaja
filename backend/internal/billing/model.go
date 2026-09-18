@@ -230,6 +230,13 @@ type ReportQuery struct {
 	PrevTo   string
 	// Bucket granularitas timeseries (day; default day).
 	Bucket string
+	// Filter drill-down (opsional) untuk daftar transaksi: kanal (booking/kasir/
+	// dinein/takeaway), kasir (nama user), jam (0-23), resource (nama).
+	Channel  string
+	Kasir    string
+	Hour     string
+	Resource string
+	Category string // filter kategori biaya (drill Laba/Rugi & Biaya)
 	// Timezone tenant (IANA, mis. "Asia/Jakarta"). Batas tanggal from/to
 	// diinterpretasi pada zona ini — kolom waktu disimpan TIMESTAMPTZ (UTC),
 	// jadi tanpa ini "hari ini" meleset ke hari UTC (transaksi dini hari/larut

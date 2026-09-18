@@ -1447,6 +1447,137 @@ class _SalesSectionState extends State<_SalesSection> {
 
 }
 
+/// Layar drill transaksi terfilter (dari breakdown/okupansi). Baris → detail nota.
+class _TxnDrillScreen extends StatefulWidget {
+  final String title;
+  final Future<List<TxnRow>> Function(ReportsRepository repo) fetch;
+  const _TxnDrillScreen({required this.title, required this.fetch});
+  @override
+  State<_TxnDrillScreen> createState() => _TxnDrillScreenState();
+}
+
+class _TxnDrillScreenState extends State<_TxnDrillScreen> {
+  late Future<List<TxnRow>> _future;
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.fetch(context.read<ReportsRepository>());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          title: Text(widget.title, style: BKText.title),
+        ),
+        body: FutureBuilder<List<TxnRow>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(padding: EdgeInsets.all(16), child: _CardLoading(lines: 4));
+            }
+            if (snap.hasError) return _errorView(context, '${snap.error}', () async => setState(() => _future = widget.fetch(context.read<ReportsRepository>())));
+            final rows = snap.data ?? const <TxnRow>[];
+            if (rows.isEmpty) {
+              return Padding(padding: const EdgeInsets.all(16), child: _empty('Tak ada transaksi untuk filter ini.'));
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _sectionLabel('TRANSAKSI', count: rows.length),
+                const SizedBox(height: 8),
+                BKCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  child: Column(children: [
+                    for (int i = 0; i < rows.length; i++) ...[
+                      _TxnRowTile(rows[i]),
+                      if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+                    ],
+                  ]),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Layar drill biaya terfilter kategori. Baris → bottom-sheet detail biaya.
+class _ExpenseDrillScreen extends StatefulWidget {
+  final String title;
+  final Future<List<ExpenseRow>> Function(ReportsRepository repo) fetch;
+  const _ExpenseDrillScreen({required this.title, required this.fetch});
+  @override
+  State<_ExpenseDrillScreen> createState() => _ExpenseDrillScreenState();
+}
+
+class _ExpenseDrillScreenState extends State<_ExpenseDrillScreen> {
+  late Future<List<ExpenseRow>> _future;
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.fetch(context.read<ReportsRepository>());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TabletCentered(
+      background: BK.bg,
+      child: Scaffold(
+        backgroundColor: BK.bg,
+        appBar: AppBar(
+          backgroundColor: BK.bg,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          title: Text(widget.title, style: BKText.title),
+        ),
+        body: FutureBuilder<List<ExpenseRow>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(padding: EdgeInsets.all(16), child: _CardLoading(lines: 4));
+            }
+            if (snap.hasError) return _errorView(context, '${snap.error}', () async => setState(() => _future = widget.fetch(context.read<ReportsRepository>())));
+            final rows = snap.data ?? const <ExpenseRow>[];
+            if (rows.isEmpty) {
+              return Padding(padding: const EdgeInsets.all(16), child: _empty('Tak ada biaya untuk kategori ini.'));
+            }
+            final total = rows.fold<int>(0, (s, e) => s + e.amount);
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _sectionLabel('BIAYA', count: rows.length),
+                const SizedBox(height: 8),
+                BKCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  child: Column(children: [
+                    for (int i = 0; i < rows.length; i++) ...[
+                      _ExpenseRowTile(rows[i]),
+                      if (i < rows.length - 1) const Divider(height: 1, color: BK.line),
+                    ],
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                Text('Total Rp ${rupiah(total)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// Drill-down Ringkasan Penjualan: omzet per kasir & jam ramai (Fase 2).
 /// Sumber: /reports/sales-breakdown (server-side). Section otomatis sembunyi
 /// bila data tak relevan (mis. per-kasir hanya '—' pada tenant booking_only).
@@ -1463,6 +1594,7 @@ class _BreakdownSection extends StatelessWidget {
     final hours = b.byHour.where((e) => e.revenue > 0).toList();
     final staffTotal = staff.fold<int>(0, (s, e) => s + e.revenue);
     if (staff.isEmpty && hours.isEmpty) return const SizedBox.shrink();
+    final r = context.read<ReportsController>().range;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1472,7 +1604,15 @@ class _BreakdownSection extends StatelessWidget {
           BKCard(
             child: Column(children: [
               for (final e in staff) ...[
-                _barRow(e.label, e.revenue, staffTotal, BK.accent),
+                InkWell(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => _TxnDrillScreen(
+                      title: 'Kasir: ${e.label}',
+                      fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, kasir: e.label),
+                    ),
+                  )),
+                  child: _barRow(e.label, e.revenue, staffTotal, BK.accent),
+                ),
                 if (e != staff.last) const SizedBox(height: 12),
               ],
             ]),
@@ -1481,8 +1621,21 @@ class _BreakdownSection extends StatelessWidget {
         ],
         if (hours.isNotEmpty) ...[
           _sectionLabel('JAM RAMAI'),
+          const SizedBox(height: 4),
+          Text('Ketuk batang untuk lihat transaksinya', style: BKText.hintN),
           const SizedBox(height: 8),
-          BKCard(child: _HourlyChart(hours: b.byHour, maxV: b.maxHourRevenue)),
+          BKCard(
+            child: _HourlyChart(
+              hours: b.byHour,
+              maxV: b.maxHourRevenue,
+              onTap: (h) => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => _TxnDrillScreen(
+                  title: 'Jam $h:00',
+                  fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, hour: h),
+                ),
+              )),
+            ),
+          ),
           const SizedBox(height: 20),
         ],
       ],
@@ -1495,7 +1648,8 @@ class _BreakdownSection extends StatelessWidget {
 class _HourlyChart extends StatelessWidget {
   final List<BreakdownLine> hours;
   final int maxV;
-  const _HourlyChart({required this.hours, required this.maxV});
+  final void Function(String hour)? onTap;
+  const _HourlyChart({required this.hours, required this.maxV, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1509,22 +1663,26 @@ class _HourlyChart extends StatelessWidget {
         children: [
           for (final h in active)
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      height: maxV > 0 ? (h.revenue / maxV * 96).clamp(3.0, 96.0) : 3,
-                      decoration: BoxDecoration(
-                        color: BK.pend.withValues(alpha: 0.9),
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.r4)),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap == null ? null : () => onTap!(h.label),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Container(
+                        height: maxV > 0 ? (h.revenue / maxV * 96).clamp(3.0, 96.0) : 3,
+                        decoration: BoxDecoration(
+                          color: BK.pend.withValues(alpha: 0.9),
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.r4)),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(h.label,
-                        style: const TextStyle(fontSize: 9, color: BK.ink3)),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(h.label,
+                          style: const TextStyle(fontSize: 9, color: BK.ink3)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2070,14 +2228,25 @@ class _LabaRugiSection extends StatelessWidget {
           const SizedBox(height: 20),
           _sectionLabel('BIAYA PER KATEGORI'),
           const SizedBox(height: 8),
-          BKCard(
-            child: Column(children: [
-              for (final e in cats) ...[
-                _barRow(e.key, e.value, b.biaya, BK.crit),
-                if (e != cats.last) const SizedBox(height: 12),
-              ],
-            ]),
-          ),
+          Builder(builder: (context) {
+            final rng = context.read<ReportsController>().range;
+            return BKCard(
+              child: Column(children: [
+                for (final e in cats) ...[
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => _ExpenseDrillScreen(
+                        title: e.key,
+                        fetch: (repo) => repo.drillExpenses(from: rng.from, to: rng.to, category: e.key),
+                      ),
+                    )),
+                    child: _barRow(e.key, e.value, b.biaya, BK.crit),
+                  ),
+                  if (e != cats.last) const SizedBox(height: 12),
+                ],
+              ]),
+            );
+          }),
         ],
       ],
     );
@@ -2111,7 +2280,18 @@ class _OkupansiSection extends StatelessWidget {
               BKCard(
                 child: Column(children: [
                   for (final e in u.byResource) ...[
-                    _utilRow(e.name, '${e.bookings} booking · ${e.hours} jam', e.bookings, u.maxBookings, e.revenue, BK.accent),
+                    InkWell(
+                      onTap: () {
+                        final r = controller.range;
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => _TxnDrillScreen(
+                            title: e.name,
+                            fetch: (repo) => repo.drillTransactions(from: r.from, to: r.to, resource: e.name),
+                          ),
+                        ));
+                      },
+                      child: _utilRow(e.name, '${e.bookings} booking · ${e.hours} jam', e.bookings, u.maxBookings, e.revenue, BK.accent),
+                    ),
                     if (e != u.byResource.last) const SizedBox(height: 12),
                   ],
                 ]),

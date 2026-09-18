@@ -461,6 +461,11 @@ func parseReportQuery(c *gin.Context) ReportQuery {
 		PrevFrom: c.Query("prev_from"),
 		PrevTo:   c.Query("prev_to"),
 		Bucket:   c.Query("bucket"),
+		Channel:  c.Query("channel"),
+		Kasir:    c.Query("kasir"),
+		Hour:     c.Query("hour"),
+		Resource: c.Query("resource"),
+		Category: c.Query("category"),
 	}
 }
 
