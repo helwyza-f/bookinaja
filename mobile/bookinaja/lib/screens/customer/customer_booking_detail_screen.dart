@@ -848,7 +848,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
             ),
             onPressed: _busy ? null : () => _confirmExtend(d),
             icon: const Icon(Icons.more_time, size: 18),
-            label: const Text('Perpanjang', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Perpanjang', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -875,7 +878,12 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
         ),
         onPressed: _busy ? null : onPressed,
         icon: Icon(icon, size: 18),
-        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+        // FittedBox+single-line → label utuh & mengecil bila sempit, tak wrap
+        // jadi 2 baris yang terpotong bentuk pill.
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
       );
 
   Future<void> _openPayment() async {

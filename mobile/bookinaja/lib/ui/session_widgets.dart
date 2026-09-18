@@ -135,7 +135,11 @@ class _ExtendSheetState extends State<ExtendSheet> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
             onPressed: _selected == null ? null : () => Navigator.pop(context, _selected),
-            child: Text(_selected == null ? 'Pilih durasi dulu' : 'Perpanjang +$_selected ${d.unitLabel}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(_selected == null ? 'Pilih durasi dulu' : 'Perpanjang +$_selected ${d.unitLabel}',
+                  maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
           ),
         ]),
       ),

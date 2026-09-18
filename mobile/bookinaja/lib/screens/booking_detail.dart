@@ -550,16 +550,23 @@ class _DetailView extends StatelessWidget {
     }
   }
 
+  // Label tombol anti-wrap: FittedBox+single-line → teks utuh & menyusut bila
+  // sempit (mis. tombol dalam Row), tak jadi 2 baris yang terpotong bentuk pill.
+  static Widget _btnLabel(String label) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(label, maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w700)),
+      );
+
   Widget _primary(String label, Color color, VoidCallback? onTap, {bool outline = false, String? hint}) {
     final button = SizedBox(
       width: double.infinity,
       child: outline
           ? OutlinedButton(
               style: OutlinedButton.styleFrom(foregroundColor: color, backgroundColor: BK.card, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(vertical: 14)),
-              onPressed: onTap, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)))
+              onPressed: onTap, child: _btnLabel(label))
           : FilledButton(
               style: FilledButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(vertical: 14)),
-              onPressed: onTap, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+              onPressed: onTap, child: _btnLabel(label)),
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),

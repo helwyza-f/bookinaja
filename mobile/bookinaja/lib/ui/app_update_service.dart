@@ -183,7 +183,10 @@ class AppUpdateService {
                             if (storeUrl.isNotEmpty) _openStore(storeUrl);
                             if (!forced) Navigator.of(dctx).pop();
                           },
-                          child: const Text('Update Sekarang', style: TextStyle(fontWeight: FontWeight.w700)),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Update Sekarang', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
                         ),
                       ),
                     ],
