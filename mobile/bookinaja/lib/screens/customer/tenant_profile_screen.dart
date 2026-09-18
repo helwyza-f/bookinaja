@@ -365,58 +365,19 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             // Tenant "kasir langsung" (tak pesan online / booking):
                             // banner preventif agar user tak mencari tombol booking
                             // yang memang sengaja tak ada.
+                            // Urutan section sadar-mode & konsisten di semua mode:
+                            //   [banner] → PENAWARAN UTAMA → penawaran sekunder →
+                            //   Tentang → Galeri → Ulasan → Lokasi.
+                            // Penawaran utama = aksi inti tenant: booking_only &
+                            // booking_pos pimpin dgn "Pilihan unit", pos_only dgn
+                            // "Menu". Hybrid tampilkan unit dulu (model utama) lalu
+                            // menu (add-on). Blok pendukung urutannya sama di semua
+                            // mode agar UX seragam.
                             if (_infoOnly(p)) ...[
                               const SizedBox(height: 16),
                               _kasirLangsungBanner(),
                             ],
-                            // Bagian F&B (Makan/Hybrid): ajakan/notice + preview
-                            // menu inline. offersDinein=true → bisa pesan; etalase
-                            // (fnb OFF) → katalog read-only + notice jujur.
-                            if (p.appMode != 'booking_only') ...[
-                              // CTA "Pesan sekarang" di atas menu dihapus — sudah
-                              // ada CTA sticky di bawah. Etalase (fnb OFF) tetap
-                              // menampilkan notice jujur bahwa belum bisa pesan.
-                              if (!p.offersDinein && p.menuPreview.isNotEmpty) ...[
-                                const SizedBox(height: 16),
-                                _catalogNotice(),
-                              ],
-                              ..._menuSectionWidgets(p),
-                            ],
-                            if (p.aboutUs.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              _section(
-                                key: _aboutKey,
-                                title: 'Tentang',
-                                child: BKCard(
-                                  child: Text(
-                                    p.aboutUs,
-                                    maxLines: 4,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: BKText.bodyN.copyWith(height: 1.7),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            TenantReviewsSection(tenantId: p.id, tenantName: p.name, initial: p.reviews),
-                            if (galleryImages.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              _section(
-                                key: _galleryKey,
-                                title: 'Galeri',
-                                child: SizedBox(
-                                  height: 124,
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: galleryImages.length.clamp(0, 6),
-                                    separatorBuilder: (_, _) =>
-                                        const SizedBox(width: 10),
-                                    itemBuilder: (_, i) =>
-                                        _galleryTile(galleryImages, i),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            // --- Penawaran utama: Pilihan unit (booking/hybrid) ---
                             // Section Resource hanya untuk bisnis booking; tenant
                             // Makan-saja / pos_only tak menampilkan katalog unit —
                             // sadar-mode: pos_only sembunyikan walau resource lama
@@ -475,6 +436,53 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                     ),
                             ),
                             ],
+                            // --- Menu (pos_only: utama; hybrid: sekunder) ---
+                            // offersDinein=true → bisa pesan; etalase (fnb OFF) →
+                            // katalog read-only + notice jujur. CTA pesan ada di
+                            // sticky bar bawah, bukan inline.
+                            if (p.appMode != 'booking_only') ...[
+                              if (!p.offersDinein && p.menuPreview.isNotEmpty) ...[
+                                const SizedBox(height: 16),
+                                _catalogNotice(),
+                              ],
+                              ..._menuSectionWidgets(p),
+                            ],
+                            // --- Pendukung (urutan sama di semua mode) ---
+                            if (p.aboutUs.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              _section(
+                                key: _aboutKey,
+                                title: 'Tentang',
+                                child: BKCard(
+                                  child: Text(
+                                    p.aboutUs,
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BKText.bodyN.copyWith(height: 1.7),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (galleryImages.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              _section(
+                                key: _galleryKey,
+                                title: 'Galeri',
+                                child: SizedBox(
+                                  height: 124,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: galleryImages.length.clamp(0, 6),
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(width: 10),
+                                    itemBuilder: (_, i) =>
+                                        _galleryTile(galleryImages, i),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                            TenantReviewsSection(tenantId: p.id, tenantName: p.name, initial: p.reviews),
                             const SizedBox(height: 16),
                             _section(
                               key: _locationKey,
