@@ -19,6 +19,8 @@ import '../utils/report_section_export.dart';
 import '../utils/z_report_print.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
+import 'customer_detail.dart';
+import '../models/customer.dart';
 import 'rekap_kas_screen.dart';
 
 /// Modul Laporan v3 — tiga lapis: Home (ringkasan + daftar laporan) → Detail per
@@ -1769,7 +1771,7 @@ class _CustomersSection extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
               child: Column(children: [
                 for (int i = 0; i < list.length; i++) ...[
-                  _customerTile(i + 1, list[i]),
+                  _customerTile(context, i + 1, list[i]),
                   if (i < list.length - 1) const Divider(height: 1, color: BK.line),
                 ],
               ]),
@@ -1780,7 +1782,23 @@ class _CustomersSection extends StatelessWidget {
     );
   }
 
-  Widget _customerTile(int rank, CustomerRow c) => Padding(
+  // Drill-down pelanggan: seed dari CustomerRow → CustomerDetailScreen refetch
+  // profil kaya + ledger poin + riwayat (loyaltyPoints/notes/history diisi server).
+  Widget _customerTile(BuildContext context, int rank, CustomerRow c) => InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => CustomerDetailScreen(
+            customer: Customer(
+              id: c.id,
+              name: c.name,
+              phone: c.phone,
+              tier: c.tier,
+              sessions: c.visits,
+              spend: c.spent,
+              lastVisit: c.lastVisit,
+            ),
+          ),
+        )),
+        child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(children: [
           Container(
@@ -1809,6 +1827,7 @@ class _CustomersSection extends StatelessWidget {
           Text('Rp ${rupiah(c.spent)}',
               style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         ]),
+      ),
       );
 }
 
@@ -1976,7 +1995,9 @@ class _ExpenseRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return InkWell(
+      onTap: () => _showExpenseDetail(context, e),
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(children: [
         Container(
@@ -2002,10 +2023,63 @@ class _ExpenseRowTile extends StatelessWidget {
         const SizedBox(width: 8),
         Text('− Rp ${rupiah(e.amount)}',
             style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
+        const SizedBox(width: 4),
+        const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
       ]),
+    ),
     );
   }
 }
+
+/// Drill-down Biaya — detail satu pengeluaran. Field kaya (catatan/bukti/metode
+/// bayar) belum ada di respons laporan; menyusul saat endpoint biaya diperkaya.
+void _showExpenseDetail(BuildContext context, ExpenseRow e) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: BK.card,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(BK.radius)),
+    ),
+    builder: (_) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(e.title.isEmpty ? 'Biaya' : e.title,
+                style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text('− Rp ${rupiah(e.amount)}',
+                style: BKText.title.copyWith(fontWeight: FontWeight.w900, color: BK.crit)),
+            const SizedBox(height: 16),
+            _detailKV('Kategori', e.category.isEmpty ? '-' : e.category),
+            _detailKV('Vendor', e.vendor.isEmpty ? '-' : e.vendor),
+            _detailKV('Tanggal', e.date == null ? '-' : _fmtDate(e.date)),
+            if (e.ref.isNotEmpty) _detailKV('Ref', e.ref),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _detailKV(String k, String v) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 96, child: Text(k, style: BKText.hintN)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(v, style: BKText.bodyStrong)),
+      ]),
+    );
 
 /// Skeleton shimmer meniru bentuk konten laporan (hero laba + 4 KPI + list).
 class _ReportsSkeleton extends StatelessWidget {
