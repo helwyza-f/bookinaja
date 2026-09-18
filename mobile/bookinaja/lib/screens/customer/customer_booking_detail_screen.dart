@@ -77,7 +77,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   void _poll() {
     if (!mounted) return;
-    if (_current != null && _current!.isFinal) return; // selesai/batal → stop poll
+    final d = _current;
+    if (d != null) {
+      // Stop poll HANYA bila benar-benar tuntas: status final + pembayaran beres +
+      // tak ada verifikasi tertunda. Booking bisa 'completed' tapi pembayaran masih
+      // 'menunggu verifikasi' (mis. verifikasi admin belum sinkron) → tetap poll.
+      final settled = d.isPaymentSettled || d.balanceDue <= 0;
+      if (d.isFinal && settled && !d.hasPendingVerification) return;
+    }
     _bgRefresh();
   }
 

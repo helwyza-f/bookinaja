@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../api/api_client.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import 'deep_link_service.dart';
 import 'nav_key.dart';
 
@@ -116,6 +118,7 @@ class PushService {
 
   void _showForeground(RemoteMessage m) {
     onMessageReceived?.call(); // segarkan badge notifikasi
+    _bridgeToRealtime(m.data); // push → RealtimeBus agar layar detail ikut refresh
     final n = m.notification;
     if (n == null) return;
     _local.show(
@@ -129,6 +132,31 @@ class PushService {
         iOS: const DarwinNotificationDetails(),
       ),
     );
+  }
+
+  /// Push (FCM) terbukti sampai walau WS realtime kadang tidak. Terbitkan event
+  /// sintetis ke RealtimeBus dari data push (booking_id/order_id) agar layar
+  /// detail yang sedang terbuka menyegarkan diri — pemicu refresh yang andal
+  /// tanpa bergantung koneksi WebSocket. Tipe pakai prefiks '.push' agar lolos
+  /// filter layar (booking./order.) tanpa keliru dianggap event spesifik.
+  void _bridgeToRealtime(Map<String, dynamic> data) {
+    if (data.isEmpty) return;
+    final bookingId = '${data['booking_id'] ?? ''}'.trim();
+    final orderId = '${data['order_id'] ?? ''}'.trim();
+    if (bookingId.isNotEmpty) {
+      RealtimeBus.instance.publish(RealtimeEvent(
+        type: 'booking.push',
+        entityId: bookingId,
+        refs: {'booking_id': bookingId},
+      ));
+    }
+    if (orderId.isNotEmpty) {
+      RealtimeBus.instance.publish(RealtimeEvent(
+        type: 'order.push',
+        entityId: orderId,
+        refs: {'order_id': orderId},
+      ));
+    }
   }
 
   void _handlePayload(String? payload) {

@@ -28,9 +28,14 @@ class BookingDetailController extends ChangeNotifier {
   Timer? _pollTimer;
 
   void _poll() {
-    final d = state.data;
-    if (d != null && d.isFinal) return; // selesai/batal → tak perlu poll
     if (acting) return; // jangan bentrok dengan aksi yang sedang jalan
+    final d = state.data;
+    if (d != null) {
+      // Stop hanya bila tuntas: final + pembayaran beres + tak ada verifikasi
+      // tertunda. Booking 'completed' bisa masih menunggu verifikasi bukti.
+      final settled = d.isPaymentSettled || d.balanceDue <= 0;
+      if (d.isFinal && settled && !d.hasPendingVerification) return;
+    }
     _silentReload();
   }
 
