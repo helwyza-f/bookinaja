@@ -22,6 +22,7 @@ class DineInMenuScreen extends StatefulWidget {
     this.qrToken,
     this.tenantId,
     this.tenantName,
+    this.readOnly = false,
   }) : assert(
          qrToken != null || tenantId != null,
          'Butuh qrToken (scan) atau tenantId (discovery)',
@@ -34,12 +35,17 @@ class DineInMenuScreen extends StatefulWidget {
   final String? tenantId;
   final String? tenantName;
 
-  /// Entry dari feed "Makan di tempat" (tanpa scan).
+  /// Mode etalase (katalog-saja): jelajahi menu (foto, harga, cari, kategori)
+  /// tanpa keranjang/checkout — dipakai tenant yang belum menerima pesanan online.
+  final bool readOnly;
+
+  /// Entry dari feed "Makan di tempat" (tanpa scan). [readOnly] true = etalase.
   const DineInMenuScreen.forTenant({
     Key? key,
     required String tenantId,
     String? tenantName,
-  }) : this(key: key, tenantId: tenantId, tenantName: tenantName);
+    bool readOnly = false,
+  }) : this(key: key, tenantId: tenantId, tenantName: tenantName, readOnly: readOnly);
 
   @override
   State<DineInMenuScreen> createState() => _DineInMenuScreenState();
@@ -434,12 +440,60 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     );
   }
 
+  /// Sheet detail item (mode etalase): foto besar, nama, deskripsi penuh, harga.
+  /// Untuk menjelajah menu sebelum datang — tanpa jalur pesan.
+  void _showItemDetail(FnbItem item) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: const BoxDecoration(
+          color: BK.bg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 10),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2))),
+            Flexible(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                shrinkWrap: true,
+                children: [
+                  if ((item.imageUrl ?? '').isNotEmpty)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(BK.radius),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 10,
+                        child: BkImage(item.imageUrl, cdnWidth: 640, fit: BoxFit.cover,
+                            error: Container(color: BK.card2, alignment: Alignment.center, child: const Icon(Icons.restaurant, color: BK.ink3))),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  Text(item.name, style: BKText.t20),
+                  const SizedBox(height: 6),
+                  Text(_rupiah(item.price), style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900, color: BK.makan)),
+                  if (item.description.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(item.description, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.5)),
+                  ],
+                ],
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   /// Kartu katalog (paritas dgn kasir admin): seluruh kartu = tombol tambah,
   /// qty ringkas mengambang di sudut gambar. Aksen F&B (oranye).
   Widget _menuCard(FnbItem item) {
     final qty = _cart[item.id] ?? 0;
     return InkWell(
-      onTap: () => _setQty(item, qty + 1),
+      onTap: widget.readOnly ? () => _showItemDetail(item) : () => _setQty(item, qty + 1),
       borderRadius: BorderRadius.circular(BK.radius),
       child: Container(
         decoration: BoxDecoration(
@@ -467,11 +521,12 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                     ),
                   ),
                 ),
-                Positioned(
-                  right: 8,
-                  bottom: 8,
-                  child: qty == 0 ? _addFab(item) : _qtyPill(item, qty),
-                ),
+                if (!widget.readOnly)
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: qty == 0 ? _addFab(item) : _qtyPill(item, qty),
+                  ),
               ],
             ),
             Expanded(
@@ -549,6 +604,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       );
 
   Widget? _buildBottomBar() {
+    if (widget.readOnly) return null;
     if (_loading || _error != null || _cart.isEmpty) return null;
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),

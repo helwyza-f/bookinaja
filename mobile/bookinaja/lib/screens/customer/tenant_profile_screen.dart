@@ -514,7 +514,10 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   /// Tenant "kasir langsung": tak menerima pesanan online & tak bisa dibooking —
   /// app hanya discovery + info, transaksi di kasir fisik.
   bool _infoOnly(TenantProfile p) {
-    final offersMakan = p.offersDinein;
+    // Punya menu (etalase katalog) sudah cukup jadi bahan eksplorasi → bukan
+    // "info-only". Banner kasir-langsung hanya untuk tenant tanpa menu & booking.
+    final hasMenu = p.menuPreview.isNotEmpty || p.menuTotal > 0;
+    final offersMakan = p.offersDinein || (hasMenu && p.appMode != 'booking_only');
     final offersBooking = p.appMode != 'pos_only' && (p.offersBooking || p.resources.isNotEmpty);
     return !offersMakan && !offersBooking;
   }
@@ -746,7 +749,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           SizedBox(width: 9),
           Expanded(
             child: Text(
-              'Belum menerima pesanan online. Kamu bisa lihat menu di sini; untuk pesan, datang langsung ke tempat.',
+              'Belum terima pesanan online — jelajahi menu di sini, pesan langsung di tempat.',
               style: BKText.hintN.copyWith(color: BK.ink2, height: 1.45),
             ),
           ),
@@ -766,14 +769,11 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
       _section(
         key: _menuKey,
         title: 'Menu',
-        trailing: orderable
-            ? GestureDetector(
-                onTap: () => _openMenu(p),
-                child: Text('Lihat semua ($total)',
-                    style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.makan)),
-              )
-            : Text('$total item',
-                style: BKText.small.copyWith(color: BK.ink3)),
+        trailing: GestureDetector(
+          onTap: () => _openMenu(p, readOnly: !orderable),
+          child: Text('Lihat semua ($total)',
+              style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.makan)),
+        ),
         child: Column(children: [
           for (var i = 0; i < preview.length; i++) ...[
             if (i > 0) const SizedBox(height: 9),
@@ -784,9 +784,14 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     ];
   }
 
-  void _openMenu(TenantProfile p) => Navigator.of(context).push(
+  void _openMenu(TenantProfile p, {bool readOnly = false}) =>
+      Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => DineInMenuScreen.forTenant(tenantId: p.id, tenantName: p.name),
+          builder: (_) => DineInMenuScreen.forTenant(
+            tenantId: p.id,
+            tenantName: p.name,
+            readOnly: readOnly,
+          ),
         ),
       );
 
@@ -825,10 +830,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
             style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: orderable ? BK.makan : BK.ink3)),
       ]),
     );
-    // Orderable → seluruh baris membuka self-order; read-only → tak tappable.
-    return orderable
-        ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _openMenu(p), child: row)
-        : row;
+    // Orderable → baris membuka self-order; etalase → membuka menu jelajah
+    // (read-only, bisa cari & lihat semua item + detail).
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openMenu(p, readOnly: !orderable),
+      child: row,
+    );
   }
 
   Widget _menuThumbFallback(FnbItem item) => Container(
