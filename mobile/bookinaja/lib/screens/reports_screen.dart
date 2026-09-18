@@ -68,13 +68,7 @@ class _ReportsLocked extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
-                  child: const Icon(Icons.lock_outline_rounded, color: BK.accent, size: 30),
-                ),
+                const Mascot(pose: MascotPose.locked, size: 140),
                 const SizedBox(height: 16),
                 Text('Laporan terkunci', style: BKText.title, textAlign: TextAlign.center),
                 const SizedBox(height: 8),

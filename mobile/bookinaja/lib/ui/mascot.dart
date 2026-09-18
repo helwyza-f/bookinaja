@@ -9,7 +9,8 @@ enum MascotPose {
   success('success', Icons.celebration_outlined),
   thinking('thinking', Icons.psychology_outlined),
   sleeping('sleeping', Icons.bedtime_outlined),
-  working('working', Icons.storefront_outlined);
+  working('working', Icons.storefront_outlined),
+  locked('locked', Icons.lock_outline_rounded);
 
   const MascotPose(this.file, this.fallbackIcon);
   final String file;
