@@ -992,39 +992,58 @@ func (r *Repository) ListTenantTransactionReport(ctx context.Context, tenantID u
 func (r *Repository) ListTenantCustomerReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
 	q, offset := reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
-	base := `
-		WITH report AS (
+	// Laporan "Pelanggan" = pembeli teratas & frekuensi PADA PERIODE. Dibangun dari
+	// transaksi nyata (booking + self-order/POS) lewat CTE `report` bersama, lalu
+	// diagregasi per customer. Sebelumnya query membaca kolom customers difilter
+	// `c.tenant_id = $1` → customer self-order (tenant_id NULL) tak muncul (list
+	// kosong walau count > 0). JOIN customers otomatis membuang baris tanpa customer.
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal", // filter periode pada tanggal transaksi (bukan last_visit)
+		SearchColumns: []string{"customer", "ref"},
+	}, tenantID)
+	base := r.revenueReportBaseSQL() + `, agg AS (
 			SELECT
-				c.id::text AS ref,
-				c.name AS nama,
-				c.phone,
+				customer_id,
+				COUNT(*) AS kunjungan,
+				COALESCE(SUM(total), 0)::numeric AS belanja,
+				MAX(tanggal) AS terakhir
+			FROM report` + whereSQL + `
+			GROUP BY customer_id
+		), cust AS (
+			SELECT
+				a.customer_id AS ref,
+				COALESCE(NULLIF(c.name, ''), '-') AS nama,
+				COALESCE(c.phone, '') AS phone,
 				COALESCE(c.email, '') AS email,
 				COALESCE(c.tier, '') AS tier,
-				COALESCE(c.total_visits, 0) AS kunjungan,
-				COALESCE(c.total_spent, 0)::numeric AS belanja,
-				c.last_visit AS terakhir,
+				a.kunjungan AS kunjungan,
+				a.belanja AS belanja,
+				a.terakhir AS terakhir,
 				c.created_at AS tanggal
-			FROM customers c
-			WHERE c.tenant_id = $1
+			FROM agg a
+			JOIN customers c ON c.id = a.customer_id::uuid
 		)`
-	// Laporan "Pelanggan" = pembeli teratas & frekuensi. Filter berdasarkan
-	// AKTIVITAS (last_visit) di periode, BUKAN created_at — kalau pakai created_at,
-	// periode "bulan ini" hanya menampilkan pelanggan yang BARU dibuat & menyembunyikan
-	// pelanggan lama yang bertransaksi (tampak kosong/ngebug).
-	whereSQL, args := buildReportWhere(q, reportFilterOptions{
-		DateColumn:    "terakhir",
-		SearchColumns: []string{"ref", "nama", "phone", "email", "tier"},
-	}, tenantID)
-	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY belanja DESC, terakhir DESC", q.PageSize, offset)
+
+	var total int
+	if err := r.db.GetContext(ctx, &total, base+` SELECT COUNT(*) FROM cust`, args...); err != nil {
+		return TenantReportRowsRes{}, err
+	}
+	listArgs := append(append([]any{}, args...), q.PageSize, offset)
+	rows, err := r.db.QueryxContext(ctx,
+		base+fmt.Sprintf(` SELECT * FROM cust ORDER BY belanja DESC, terakhir DESC LIMIT $%d OFFSET $%d`, len(listArgs)-1, len(listArgs)),
+		listArgs...)
+	if err != nil {
+		return TenantReportRowsRes{}, err
+	}
+	items, err := scanReportRows(rows)
 	if err != nil {
 		return TenantReportRowsRes{}, err
 	}
 	summary := map[string]any{}
-	if err := r.db.QueryRowxContext(ctx, base+` SELECT COALESCE(SUM(belanja), 0) AS total_spent, COALESCE(SUM(kunjungan), 0) AS total_visits, COUNT(*) AS entries FROM report`+whereSQL, args...).MapScan(summary); err != nil {
+	if err := r.db.QueryRowxContext(ctx, base+` SELECT COALESCE(SUM(belanja), 0) AS total_spent, COALESCE(SUM(kunjungan), 0) AS total_visits, COUNT(*) AS entries FROM cust`, args...).MapScan(summary); err != nil {
 		return TenantReportRowsRes{}, err
 	}
-	res.Summary = normalizeReportRow(summary)
-	return res, nil
+	return TenantReportRowsRes{Items: items, Total: total, Summary: normalizeReportRow(summary)}, nil
 }
 
 func (r *Repository) ListTenantLedgerEntries(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantLedgerReportRes, error) {
