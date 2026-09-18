@@ -341,9 +341,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final on = _pos != null;
     final label = _locating
         ? 'Mencari lokasi…'
+        // Ringkas agar muat di header (ada ikon peta/QR + tombol Masuk).
         : on
             ? 'Sekitar kamu'
-            : 'Aktifkan lokasi terdekat';
+            : 'Aktifkan lokasi';
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
       child: Row(
