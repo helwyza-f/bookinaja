@@ -11,6 +11,10 @@ class BookingDetailController extends ChangeNotifier {
   BookingDetailController(this._repo, this.bookingId) {
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
     load();
+    // Jaring pengaman bila event realtime terlewat: selagi booking belum final,
+    // reload senyap tiap 10 dtk agar bukti bayar / aksi customer terlihat tanpa
+    // tarik-untuk-refresh. Realtime tetap jalur cepatnya.
+    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _poll());
   }
   final BookingRepository _repo;
   final String bookingId;
@@ -21,6 +25,14 @@ class BookingDetailController extends ChangeNotifier {
   bool changed = false; // true kalau ada aksi sukses → daftar perlu refresh
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _refreshDebounce;
+  Timer? _pollTimer;
+
+  void _poll() {
+    final d = state.data;
+    if (d != null && d.isFinal) return; // selesai/batal → tak perlu poll
+    if (acting) return; // jangan bentrok dengan aksi yang sedang jalan
+    _silentReload();
+  }
 
   BookingDetail? get detail => state.data;
 
@@ -184,6 +196,7 @@ class BookingDetailController extends ChangeNotifier {
   @override
   void dispose() {
     _refreshDebounce?.cancel();
+    _pollTimer?.cancel();
     _realtimeSub?.cancel();
     super.dispose();
   }

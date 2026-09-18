@@ -44,25 +44,41 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   static const _rtSource = 'customer-booking-detail';
   StreamSubscription<RealtimeEvent>? _rtSub;
   Timer? _rtDebounce;
+  Timer? _pollTimer;
   bool _rtStarted = false;
+  BookingDetail? _current; // snapshot terakhir → gating poll
 
   @override
   void initState() {
     super.initState();
     _reload();
     _rtSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
+    // Jaring pengaman bila event realtime terlewat (WS sempat putus): selagi
+    // booking belum final, poll senyap tiap 10 dtk agar aksi admin (verifikasi/
+    // tolak/konfirmasi) terlihat tanpa pull-to-refresh. Realtime tetap jalur cepat.
+    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _poll());
   }
 
   @override
   void dispose() {
     _rtSub?.cancel();
     _rtDebounce?.cancel();
+    _pollTimer?.cancel();
     RealtimeClient.instance.clearChannels(source: _rtSource);
     super.dispose();
   }
 
   void _reload() {
     _future = context.read<CustomerBookingRepository>().detail(widget.bookingId);
+    _future.then((d) {
+      if (mounted) _current = d;
+    }).catchError((_) {});
+  }
+
+  void _poll() {
+    if (!mounted) return;
+    if (_current != null && _current!.isFinal) return; // selesai/batal → stop poll
+    _bgRefresh();
   }
 
   Future<void> _refresh() async {
@@ -101,7 +117,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   Future<void> _bgRefresh() async {
     try {
       final d = await context.read<CustomerBookingRepository>().detail(widget.bookingId);
-      if (mounted) setState(() => _future = Future.value(d));
+      if (mounted) {
+        setState(() => _future = Future.value(d));
+        _current = d;
+      }
     } catch (_) {
       // Abaikan; layar tetap menampilkan data terakhir yang valid.
     }
@@ -665,35 +684,9 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Text('Rp${rupiah(a.amount)}',
-                      style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-                  if (a.scopeLabel.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Text('· ${a.scopeLabel}', style: BKText.captionN),
-                  ],
-                ]),
-                const SizedBox(height: 2),
-                Text(a.methodLabel, style: BKText.captionN.copyWith(color: BK.ink2)),
-                if (a.hasProof)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text('Ketuk bukti untuk perbesar', style: BKText.smallN.copyWith(color: BK.ink3)),
-                  ),
-                if (a.isRejected && a.adminNote.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text('Catatan: ${a.adminNote}', style: BKText.smallN.copyWith(color: BK.crit)),
-                  ),
-              ],
-            ),
-          ),
+          // Thumbnail bukti sebagai leading (ketuk perbesar) — di luar area teks
+          // agar tak berebut lebar dengan pill status.
           if (a.hasProof) ...[
-            const SizedBox(width: 8),
             GestureDetector(
               onTap: () => _viewProof(a.proofUrl),
               child: ClipRRect(
@@ -710,9 +703,42 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 ),
               ),
             ),
+            const SizedBox(width: 10),
           ],
-          const SizedBox(width: 8),
-          pill,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Nominal + status pill di satu baris; nominal fleksibel, pill
+                // menempel kanan. Hanya satu yang flex → tak overflow.
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Text(
+                      a.scopeLabel.isNotEmpty ? 'Rp${rupiah(a.amount)} · ${a.scopeLabel}' : 'Rp${rupiah(a.amount)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  pill,
+                ]),
+                const SizedBox(height: 2),
+                Text(a.methodLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: BKText.captionN.copyWith(color: BK.ink2)),
+                if (a.hasProof)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Ketuk bukti untuk perbesar', style: BKText.smallN.copyWith(color: BK.ink3)),
+                  ),
+                if (a.isRejected && a.adminNote.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Catatan: ${a.adminNote}', style: BKText.smallN.copyWith(color: BK.crit)),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
