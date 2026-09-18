@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 
@@ -58,6 +59,7 @@ export default function KasirPage() {
   // scroll saat header lebih tinggi dari asumsi.
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const headerHidden = useScrollHideHeader();
   useEffect(() => {
     const el = headerRef.current;
     if (!el) return;
@@ -255,31 +257,41 @@ export default function KasirPage() {
       <div className="grid grid-cols-1 md:grid-cols-[1fr_360px]">
         {/* Catalog */}
         <div className="min-w-0 px-3 pb-28 pt-3 md:px-5 md:pb-6">
-          <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari menu…"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
-            />
-          </div>
-          <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCategory(c)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                  category === c
-                    ? "border-amber-500 bg-amber-500 text-white"
-                    : "border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-300",
-                )}
-              >
-                {c}
-              </button>
-            ))}
+          {/* Sub-header katalog (search + chip) — auto-hide saat scroll di
+              mobile/tablet (paritas app), selalu tampil di desktop. */}
+          <div
+            className={cn(
+              "sticky z-10 -mx-3 bg-white/95 px-3 pt-3 backdrop-blur transition-transform duration-200 dark:bg-[#0b0b12]/95 md:mx-0 md:px-0 lg:static lg:!translate-y-0",
+              headerHidden && "max-lg:-translate-y-full",
+            )}
+            style={{ top: headerHeight }}
+          >
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari menu…"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+              />
+            </div>
+            <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
+                    category === c
+                      ? "border-amber-500 bg-amber-500 text-white"
+                      : "border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-300",
+                  )}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
           </div>
 
           {loading ? (
