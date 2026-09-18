@@ -272,8 +272,17 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
     );
   }
 
-  Widget _amountCard(BookingPaymentInfo info) => BKCard(
-    color: BK.ink,
+  Widget _amountCard(BookingPaymentInfo info) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(BK.radius),
+      gradient: const LinearGradient(
+        colors: BK.heroGradient,
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -476,8 +485,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         child: FilledButton(
         style: FilledButton.styleFrom(
           backgroundColor: BK.accent,
-          padding: const EdgeInsets.symmetric(vertical: 15),
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 13),
           disabledBackgroundColor: BK.line,
+          disabledForegroundColor: BK.ink3,
         ),
         onPressed: (_method == null || _submitting || _uploading)
             ? null
@@ -493,7 +504,12 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               )
             : Text(
                 'Kirim pembayaran · Rp${rupiah(info.amountDue)}',
-                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BKText.bodyLg.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: (_method == null) ? BK.ink3 : Colors.white,
+                ),
               ),
         ),
       ),
