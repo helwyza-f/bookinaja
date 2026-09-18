@@ -1724,6 +1724,28 @@ func (s *Service) annotateCustomerCancel(ctx context.Context, detail *BookingDet
 	}
 	detail.CancelRequireReason = policy.RequireReason
 	detail.CanCustomerCancel = evaluateCustomerCancel(policy, detail.Status, detail.StartTime)
+	detail.CanCustomerReschedule = evaluateCustomerReschedule(policy, detail.Status, detail.StartTime)
+}
+
+// evaluateCustomerReschedule mencerminkan gerbang RescheduleForCustomer: butuh
+// self-service tenant aktif (CustomerCancelEnabled), status pending/confirmed,
+// dan belum lewat cutoff. Dipakai untuk menyembunyikan tombol "Ubah jadwal" saat
+// tenant tak mengizinkannya (dulu tombol tetap muncul lalu gagal saat ditekan).
+func evaluateCustomerReschedule(policy CancellationPolicy, status string, startTime time.Time) bool {
+	if !policy.CustomerCancelEnabled {
+		return false
+	}
+	current := strings.ToLower(strings.TrimSpace(status))
+	if current != "pending" && current != "confirmed" {
+		return false
+	}
+	if policy.CutoffHours > 0 {
+		cutoff := startTime.Add(-time.Duration(policy.CutoffHours) * time.Hour)
+		if time.Now().UTC().After(cutoff) {
+			return false
+		}
+	}
+	return true
 }
 
 // evaluateCustomerCancel menentukan apakah booking boleh dibatalkan customer

@@ -160,7 +160,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   const SizedBox(height: 12),
                   _sessionExtras(d),
                 ],
-                if (d.statusRaw == 'pending' || d.statusRaw == 'confirmed') ...[
+                // Hanya tampil bila tenant mengizinkan ubah-jadwal mandiri
+                // (can_customer_reschedule dari backend). Tanpa ini tombol muncul
+                // walau tenant matikan setting → gagal saat ditekan.
+                if (d.canCustomerReschedule) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
@@ -676,10 +679,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 ]),
                 const SizedBox(height: 2),
                 Text(a.methodLabel, style: BKText.captionN.copyWith(color: BK.ink2)),
-                if (a.proofUrl.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Text('Bukti terlampir', style: BKText.smallN),
+                if (a.hasProof)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Ketuk bukti untuk perbesar', style: BKText.smallN.copyWith(color: BK.ink3)),
                   ),
                 if (a.isRejected && a.adminNote.isNotEmpty)
                   Padding(
@@ -689,9 +692,56 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               ],
             ),
           ),
+          if (a.hasProof) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => _viewProof(a.proofUrl),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(BK.r8),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Image.network(a.proofUrl, fit: BoxFit.cover,
+                      errorBuilder: (ctx, _, _) => Container(
+                            color: BK.card2,
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.image_outlined, color: BK.ink3, size: 16),
+                          )),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           pill,
         ],
+      ),
+    );
+  }
+
+  void _viewProof(String url) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .9),
+      builder: (dctx) => GestureDetector(
+        onTap: () => Navigator.of(dctx).pop(),
+        child: Stack(children: [
+          InteractiveViewer(
+            minScale: 0.8,
+            maxScale: 4,
+            child: Center(
+              child: Image.network(url, fit: BoxFit.contain,
+                  errorBuilder: (ctx, _, _) =>
+                      const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 40)),
+            ),
+          ),
+          Positioned(
+            top: 40, right: 16,
+            child: IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+              onPressed: () => Navigator.of(dctx).pop(),
+            ),
+          ),
+        ]),
       ),
     );
   }

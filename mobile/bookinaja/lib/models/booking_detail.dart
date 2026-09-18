@@ -226,6 +226,10 @@ class BookingDetail {
   // dihitung backend dari kebijakan tenant (enabled + status + cutoff). Berbeda
   // dari [canCancel] yang gating sisi admin.
   final bool canCustomerCancel;
+  // Gating "Ubah jadwal" oleh customer — dihitung backend (self-service tenant
+  // aktif + status pending/confirmed + belum lewat cutoff). Bila false, tombol
+  // disembunyikan (dulu tetap muncul lalu gagal saat ditekan).
+  final bool canCustomerReschedule;
   final bool cancelRequireReason;
   final List<PaymentAttempt> attempts;
   final List<OrderLine> orders;
@@ -266,6 +270,7 @@ class BookingDetail {
     this.holdUntil,
     this.resourceAddons = const [],
     this.canCustomerCancel = false,
+    this.canCustomerReschedule = false,
     this.cancelRequireReason = false,
     this.attempts = const [],
     this.orders = const [],
@@ -406,6 +411,7 @@ class BookingDetail {
           .map((e) => ResourceAddonSimple.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       canCustomerCancel: j['can_customer_cancel'] == true,
+      canCustomerReschedule: j['can_customer_reschedule'] == true,
       cancelRequireReason: j['cancel_require_reason'] == true,
       attempts: rawAttempts.whereType<Map>().map((e) => PaymentAttempt.fromJson(Map<String, dynamic>.from(e))).toList(),
       orders: asList(j['orders']).whereType<Map>().map((e) => OrderLine.fnb(Map<String, dynamic>.from(e))).toList(),

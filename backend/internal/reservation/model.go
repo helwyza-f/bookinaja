@@ -127,8 +127,9 @@ type BookingDetail struct {
 	GrandTotal          float64                        `db:"grand_total" json:"grand_total"`
 	DiscountAmount      float64                        `db:"discount_amount" json:"discount_amount"`
 	ResourceAddons      []ResourceItemSimple           `json:"resource_addons"`
-	CanCustomerCancel   bool                           `db:"-" json:"can_customer_cancel"`
-	CancelRequireReason bool                           `db:"-" json:"cancel_require_reason"`
+	CanCustomerCancel     bool                         `db:"-" json:"can_customer_cancel"`
+	CanCustomerReschedule bool                         `db:"-" json:"can_customer_reschedule"`
+	CancelRequireReason   bool                         `db:"-" json:"cancel_require_reason"`
 	PaymentMethods      []BookingPaymentMethod         `json:"payment_methods"`
 	PaymentAttempts     []BookingPaymentAttemptSummary `json:"payment_attempts"`
 	Options             []BookingOptionDetail          `json:"options"`

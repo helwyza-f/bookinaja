@@ -218,17 +218,24 @@ class SummaryTiles extends StatelessWidget {
   }
 
   Widget _tile(SummaryTile t) => Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: t.color.withValues(alpha: .08),
           borderRadius: BorderRadius.circular(BK.r16),
           border: Border.all(color: t.color.withValues(alpha: .22)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(t.label, style: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: BK.ink3)),
+          Text(t.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: BK.ink3)),
           const SizedBox(height: 4),
-          Text(t.value, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13.2, fontWeight: FontWeight.w900, color: t.color)),
+          // Nominal panjang (mis. "Rp150.000") di kartu sempit: mengecil biar UTUH,
+          // bukan ke-truncate "Rp50....". scaleDown hanya menyusut saat perlu.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(t.value, maxLines: 1,
+                style: TextStyle(fontSize: 13.2, fontWeight: FontWeight.w900, color: t.color)),
+          ),
         ]),
       );
 }
