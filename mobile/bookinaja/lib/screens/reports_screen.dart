@@ -97,7 +97,7 @@ enum _Fmt { pdf, xlsx }
 enum _PeriodMode { range, now }
 
 /// Jenis laporan yang bisa dibuka dari Home.
-enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan }
+enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi }
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
@@ -109,6 +109,7 @@ extension _KindMeta on ReportKind {
     ReportKind.biaya => 'Biaya',
     ReportKind.pelanggan => 'Pelanggan',
     ReportKind.pembatalan => 'Pembatalan & Refund',
+    ReportKind.labarugi => 'Laba & Rugi',
   };
   String get subtitle => switch (this) {
     ReportKind.sales => 'Omzet, penerimaan & per metode',
@@ -119,6 +120,7 @@ extension _KindMeta on ReportKind {
     ReportKind.biaya => 'Pengeluaran operasional',
     ReportKind.pelanggan => 'Pembeli teratas & frekuensi',
     ReportKind.pembatalan => 'Batal, no-show & perlu refund',
+    ReportKind.labarugi => 'Pendapatan − biaya & margin',
   };
   IconData get icon => switch (this) {
     ReportKind.sales => Icons.insights_rounded,
@@ -129,6 +131,7 @@ extension _KindMeta on ReportKind {
     ReportKind.biaya => Icons.payments_rounded,
     ReportKind.pelanggan => Icons.people_alt_rounded,
     ReportKind.pembatalan => Icons.event_busy_rounded,
+    ReportKind.labarugi => Icons.account_balance_wallet_rounded,
   };
   _PeriodMode get periodMode => this == ReportKind.piutang ? _PeriodMode.now : _PeriodMode.range;
 }
@@ -167,6 +170,7 @@ class _Home extends StatelessWidget {
       ReportKind.biaya,
       ReportKind.pelanggan,
       ReportKind.pembatalan,
+      ReportKind.labarugi,
     ];
     final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
@@ -399,6 +403,8 @@ class _DetailState extends State<_Detail> {
         return [_CustomersSection(customers: c.customers)];
       case ReportKind.pembatalan:
         return [_PembatalanSection(controller: c)];
+      case ReportKind.labarugi:
+        return [_LabaRugiSection(bundle: b)];
       case ReportKind.kas:
         return const [];
     }
@@ -643,6 +649,19 @@ class _DetailState extends State<_Detail> {
             ],
           ),
         ]);
+      case ReportKind.labarugi:
+        return doc([
+          ReportTable(
+            title: 'Laba & Rugi',
+            columns: const [ReportColumn('Pos'), ReportColumn('Nilai', numeric: true, money: true)],
+            rows: [
+              ['Pendapatan diterima', b.diterima],
+              ['Biaya operasional', b.biaya],
+              ['Laba kotor', b.laba],
+              ['Piutang (belum diterima)', b.piutang],
+            ],
+          ),
+        ]);
     }
   }
 
@@ -721,6 +740,10 @@ class _DetailHero extends StatelessWidget {
       case ReportKind.pembatalan:
         // Angka rinci (per jenis) ditampilkan di kartu ringkasan section.
         return _hero('Pembatalan & Refund', 'Ringkasan', 'Batal, no-show & perlu refund', null);
+      case ReportKind.labarugi:
+        final margin = b.diterima > 0 ? (b.laba / b.diterima * 100).round() : 0;
+        return _hero('Laba kotor', 'Rp ${rupiah(b.laba)}',
+            'Diterima Rp ${rupiah(b.diterima)} · margin $margin%', null);
       case ReportKind.kas:
         return const SizedBox.shrink();
     }
@@ -1955,6 +1978,84 @@ void _openCancellation(BuildContext context, CancellationRow r) {
       ),
     ),
   ));
+}
+
+/// Laba & Rugi ringkas (Fase 3, mobile-only dari data overview): pendapatan
+/// diterima − biaya = laba kotor, margin, plus biaya per kategori (dari halaman
+/// biaya termuat). Catatan: laba berbasis kas DITERIMA, bukan akrual (piutang
+/// belum masuk). Per-kategori biaya lintas halaman menyusul (server-side).
+class _LabaRugiSection extends StatelessWidget {
+  final ReportBundle bundle;
+  const _LabaRugiSection({required this.bundle});
+
+  @override
+  Widget build(BuildContext context) {
+    final b = bundle;
+    final margin = b.diterima > 0 ? (b.laba / b.diterima * 100).round() : 0;
+    // Biaya per kategori dari expenses termuat.
+    final byCat = <String, int>{};
+    for (final e in b.expenses) {
+      final k = e.category.isEmpty ? 'Lainnya' : e.category;
+      byCat[k] = (byCat[k] ?? 0) + e.amount;
+    }
+    final cats = byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+
+    Widget line(String label, int value, {Color? color, bool bold = false, bool minus = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(children: [
+            Expanded(child: Text(label, style: bold ? BKText.bodyStrong : BKText.bodyMdN)),
+            Text('${minus ? '− ' : ''}Rp ${rupiah(value)}',
+                style: (bold ? BKText.bodyStrong : BKText.bodyMd)
+                    .copyWith(fontWeight: FontWeight.w800, color: color ?? BK.ink)),
+          ]),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BKCard(
+          child: Column(children: [
+            line('Pendapatan diterima', b.diterima, color: BK.live),
+            const Divider(height: 1, color: BK.line),
+            line('Biaya operasional', b.biaya, color: BK.crit, minus: true),
+            const Divider(height: 1, color: BK.line),
+            line('Laba kotor', b.laba, bold: true, color: b.laba >= 0 ? BK.ink : BK.crit),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: BK.accentSoft,
+            borderRadius: BorderRadius.circular(BK.r10),
+          ),
+          child: Row(children: [
+            const Icon(Icons.percent_rounded, size: 18, color: BK.accent),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Margin laba kotor', style: BKText.bodyMdN)),
+            Text('$margin%', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900, color: BK.accent)),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Text('Berbasis kas diterima. Piutang Rp ${rupiah(b.piutang)} belum termasuk.',
+            style: BKText.hintN),
+        if (cats.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _sectionLabel('BIAYA PER KATEGORI'),
+          const SizedBox(height: 8),
+          BKCard(
+            child: Column(children: [
+              for (final e in cats) ...[
+                _barRow(e.key, e.value, b.biaya, BK.crit),
+                if (e != cats.last) const SizedBox(height: 12),
+              ],
+            ]),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _BiayaSection extends StatelessWidget {
