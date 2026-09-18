@@ -75,26 +75,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       raw.trim().replaceFirst(RegExp(r'^meja\s+', caseSensitive: false), '').trim();
 
   Future<void> _addDialog() async {
-    final ctrl = TextEditingController();
-    final raw = await showDialog<String>(
+    final raw = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tambah meja'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Nomor / kode meja',
-            hintText: 'mis. 1, A2, VIP',
-            helperText: 'Ditampilkan sebagai "Meja 1" ke pelanggan.',
-          ),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Tambah')),
-        ],
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _TableFormSheet(),
     );
     if (raw == null) return;
     final label = _normalizeTableLabel(raw);
@@ -507,6 +492,123 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Sheet tambah meja — pengganti dialog modal. Mengembalikan nomor/kode meja
+/// mentah (di-normalisasi pemanggil) atau null bila batal.
+class _TableFormSheet extends StatefulWidget {
+  const _TableFormSheet();
+  @override
+  State<_TableFormSheet> createState() => _TableFormSheetState();
+}
+
+class _TableFormSheetState extends State<_TableFormSheet> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _ctrl.text.trim();
+    if (v.isEmpty) return;
+    Navigator.of(context).pop(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: BK.bg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 8, 8),
+              child: Row(children: [
+                Expanded(child: Text('Tambah meja', style: BKText.t17)),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded, color: BK.ink3),
+                ),
+              ]),
+            ),
+            const Divider(height: 1, color: BK.line),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Nomor / kode meja', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _ctrl,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    hintText: 'mis. 1, A2, VIP',
+                    filled: true,
+                    fillColor: BK.card,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: const BorderSide(color: BK.line),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: const BorderSide(color: BK.line),
+                    ),
+                  ),
+                  onSubmitted: (_) => _submit(),
+                ),
+                const SizedBox(height: 8),
+                Text('Ditampilkan sebagai "Meja 1" ke pelanggan.',
+                    style: BKText.hintN),
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: BK.ink,
+                        side: const BorderSide(color: BK.line),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: BK.accent,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
+                      ),
+                      onPressed: _submit,
+                      child: const Text('Tambah', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
