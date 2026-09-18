@@ -425,7 +425,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             const SizedBox(height: 16),
                             _section(
                               key: _catalogKey,
-                              title: 'Resource',
+                              title: 'Pilihan unit',
                               trailing: p.resources.length > 1
                                   ? GestureDetector(
                                       onTap: () => Navigator.of(context).push(
