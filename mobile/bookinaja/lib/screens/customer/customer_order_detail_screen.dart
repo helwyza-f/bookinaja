@@ -676,8 +676,12 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           Row(children: [
             const Icon(Icons.zoom_in_rounded, size: 14, color: BK.ink3),
             const SizedBox(width: 4),
-            Text('Bukti yang kamu unggah · ketuk untuk perbesar',
-                style: BKText.hintN.copyWith(color: BK.ink3)),
+            Flexible(
+              child: Text('Bukti yang kamu unggah · ketuk untuk perbesar',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.hintN.copyWith(color: BK.ink3)),
+            ),
           ]),
         ],
       ]),
