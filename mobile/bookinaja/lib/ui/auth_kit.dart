@@ -32,6 +32,7 @@ class BkAuthScaffold extends StatelessWidget {
     this.subtitle,
     required this.fields,
     this.pose = MascotPose.happy,
+    this.heroAsset,
     this.showBack = false,
     this.footer,
     this.mascotSize = 96,
@@ -42,6 +43,10 @@ class BkAuthScaffold extends StatelessWidget {
   final String? subtitle;
   final List<Widget> fields;
   final MascotPose pose;
+
+  /// Ilustrasi hero khusus (mis. 'assets/mascot/auth_customer.webp'). Bila diisi,
+  /// menggantikan maskot pose generik di header.
+  final String? heroAsset;
   final bool showBack;
 
   /// Ditempel di bawah (mis. link "Daftar"). Ikut scroll.
@@ -78,7 +83,7 @@ class BkAuthScaffold extends StatelessWidget {
                   if (compactHeader) ...[
                     Row(
                       children: [
-                        _AnimatedMascotHeader(pose: pose, size: 44, ring: false),
+                        _AnimatedMascotHeader(pose: pose, size: heroAsset != null ? 52 : 44, ring: false, asset: heroAsset),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -101,7 +106,7 @@ class BkAuthScaffold extends StatelessWidget {
                     ],
                     const SizedBox(height: 20),
                   ] else ...[
-                    _AnimatedMascotHeader(pose: pose, size: mascotSize),
+                    _AnimatedMascotHeader(pose: pose, size: heroAsset != null ? 168 : mascotSize, asset: heroAsset),
                     const SizedBox(height: 18),
                     Text(
                       title,
@@ -136,9 +141,13 @@ class BkAuthScaffold extends StatelessWidget {
 }
 
 class _AnimatedMascotHeader extends StatefulWidget {
-  const _AnimatedMascotHeader({required this.pose, required this.size, this.ring = true});
+  const _AnimatedMascotHeader({required this.pose, required this.size, this.ring = true, this.asset});
   final MascotPose pose;
   final double size;
+
+  /// Bila diisi, tampilkan ilustrasi (Image.asset) alih-alih maskot pose generik —
+  /// dipakai layar auth dgn hero khusus (customer/bisnis). Tanpa ring/tint.
+  final String? asset;
 
   /// Lingkaran aksen di belakang maskot. Dimatikan untuk header ringkas (inline)
   /// agar maskot menempel rapat ke judul.
@@ -170,6 +179,16 @@ class _AnimatedMascotHeaderState extends State<_AnimatedMascotHeader>
   @override
   Widget build(BuildContext context) {
     final scale = CurvedAnimation(parent: _c, curve: Curves.elasticOut);
+    // Ilustrasi hero khusus (customer/bisnis): tanpa ring, ukuran lebih besar
+    // karena detail. Fallback ke maskot pose generik.
+    if (widget.asset != null) {
+      return Center(
+        child: ScaleTransition(
+          scale: scale,
+          child: Image.asset(widget.asset!, height: widget.size, fit: BoxFit.contain),
+        ),
+      );
+    }
     final pad = widget.ring ? 28.0 : 0.0;
     return Center(
       child: SizedBox(

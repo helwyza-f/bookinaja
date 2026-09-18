@@ -92,6 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Form(
       key: _formKey,
       child: BkAuthScaffold(
+        heroAsset: 'assets/mascot/auth_business.webp',
         title: 'Masuk ke akun',
         subtitle:
             'Owner atau staff.',

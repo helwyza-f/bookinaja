@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import '../ui/mascot.dart';
 
 /// Slide intro sekali-tampil untuk pemasangan pertama, sebelum LandingScreen.
 /// Menjelaskan nilai app dalam beberapa layar; selesai/lewati → [onDone] yang
@@ -15,10 +14,10 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingSlide {
-  final MascotPose pose;
+  final String asset;
   final String title;
   final String body;
-  const _OnboardingSlide({required this.pose, required this.title, required this.body});
+  const _OnboardingSlide({required this.asset, required this.title, required this.body});
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
@@ -29,13 +28,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // ada link "Punya bisnis?" di Landing. Onboarding consumer harus 1 fokus.
   static const _slides = <_OnboardingSlide>[
     _OnboardingSlide(
-      pose: MascotPose.working,
-      title: 'Pesan tanpa antre',
+      asset: 'assets/mascot/onboard_discover.webp',
+      title: 'Temukan & pesan\ntanpa antre',
       body: 'Scan QR di meja atau buka link tempatnya — pilih menu / slot, bayar, beres. Tanpa antre, tanpa ribet.',
     ),
     _OnboardingSlide(
-      pose: MascotPose.happy,
-      title: 'Semua langgananmu, satu tempat',
+      asset: 'assets/mascot/onboard_book.webp',
+      title: 'Semua langgananmu,\nsatu tempat',
       body: 'Bukti pesanan, riwayat, dan tempat favoritmu tersimpan rapi — tinggal pesan lagi sekali ketuk.',
     ),
   ];
@@ -53,7 +52,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       widget.onDone();
       return;
     }
-    _controller.nextPage(duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+    _controller.nextPage(duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
   }
 
   @override
@@ -61,100 +60,143 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       backgroundColor: BK.bg,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
-            // Lewati — pojok kanan atas.
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 8, 0),
-                child: TextButton(
-                  onPressed: widget.onDone,
-                  style: TextButton.styleFrom(foregroundColor: BK.ink3),
-                  child: const Text('Lewati', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ),
             Expanded(
               child: PageView.builder(
                 controller: _controller,
                 onPageChanged: (i) => setState(() => _page = i),
                 itemCount: _slides.length,
-                itemBuilder: (_, i) {
-                  final s = _slides[i];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(28),
-                          decoration: BoxDecoration(
-                            color: BK.accentSoft,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Mascot(pose: s.pose, size: 148),
-                        ),
-                        const SizedBox(height: 40),
-                        Text(
-                          s.title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink, height: 1.2),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          s.body,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 14.5, color: BK.ink2, height: 1.5),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                itemBuilder: (_, i) => _slide(_slides[i]),
               ),
             ),
-            // Indikator halaman.
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (int i = 0; i < _slides.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: i == _page ? 22 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == _page ? BK.accent : BK.line,
-                      borderRadius: BorderRadius.circular(BK.r4),
+            _footer(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _slide(_OnboardingSlide s) {
+    return Column(
+      children: [
+        // Hero: panel gradient penuh-lebar dengan glow + ilustrasi melayang.
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: BK.accentGradient,
                     ),
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(40)),
                   ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-              // Di tablet/lebar, tombol tak melar penuh — dibatasi & ter-center.
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BK.accent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
-                      ),
-                      onPressed: _next,
-                      child: Text(
-                        _isLast ? 'Mulai' : 'Lanjut',
-                        style: BKText.title.copyWith(color: Colors.white),
-                      ),
+                ),
+              ),
+              // Glow lembut di belakang mascot.
+              Positioned.fill(
+                child: Center(
+                  child: Container(
+                    width: 300,
+                    height: 300,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.16),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+              // Lewati — pojok kanan atas di atas hero.
+              Positioned(
+                top: 6,
+                right: 8,
+                child: TextButton(
+                  onPressed: widget.onDone,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white.withValues(alpha: 0.92)),
+                  child: const Text('Lewati', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 40, 24, 16),
+                  child: Center(
+                    child: Image.asset(s.asset, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Teks.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 26, 28, 0),
+          child: Column(
+            children: [
+              Text(
+                s.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: BK.ink, height: 1.18, letterSpacing: -0.4),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                s.body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14.5, color: BK.ink2, height: 1.5),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _footer() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            children: [
+              // Indikator halaman.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (int i = 0; i < _slides.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 240),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      width: i == _page ? 24 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: i == _page ? BK.accent : BK.line,
+                        borderRadius: BorderRadius.circular(BK.r4),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BK.accent,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+                  ),
+                  onPressed: _next,
+                  child: Text(
+                    _isLast ? 'Mulai sekarang' : 'Lanjut',
+                    style: BKText.title.copyWith(color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

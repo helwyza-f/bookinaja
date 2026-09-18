@@ -119,6 +119,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   Widget build(BuildContext context) {
     final submitting = context.watch<AuthController>().submitting;
     return BkAuthScaffold(
+      heroAsset: 'assets/mascot/auth_customer.webp',
       title: 'Masuk ke Bookinaja',
       subtitle: 'Pakai WhatsApp untuk masuk paling cepat.',
       showBack: true,
@@ -403,6 +404,7 @@ class _CustomerRegisterScreenState extends State<CustomerRegisterScreen> {
   Widget build(BuildContext context) {
     final submitting = context.watch<AuthController>().submitting;
     return BkAuthScaffold(
+      heroAsset: 'assets/mascot/auth_customer.webp',
       title: _sent ? 'Verifikasi nomor' : 'Buat akun',
       subtitle: _sent
           ? 'Kode OTP dikirim ke ${_phone.text.trim()}.'
@@ -666,6 +668,7 @@ class CustomerGoogleClaimScreenState extends State<CustomerGoogleClaimScreen> {
   Widget build(BuildContext context) {
     final submitting = context.watch<AuthController>().submitting;
     return BkAuthScaffold(
+      heroAsset: 'assets/mascot/auth_customer.webp',
       title: _sent ? 'Verifikasi nomor' : 'Satu langkah lagi',
       subtitle: _sent
           ? 'Masukkan kode OTP yang dikirim ke ${_phone.text.trim()}.'
@@ -816,6 +819,7 @@ class _CustomerForgotPasswordScreenState
   @override
   Widget build(BuildContext context) {
     return BkAuthScaffold(
+      heroAsset: 'assets/mascot/auth_customer.webp',
       title: 'Lupa password',
       subtitle: _sent
           ? 'Kode WhatsApp + password baru.'
