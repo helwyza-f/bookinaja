@@ -6,6 +6,7 @@ import '../models/permissions.dart';
 import '../models/report.dart';
 import '../repositories/reports_repository.dart';
 import '../state/auth_controller.dart';
+import '../state/cash_controller.dart';
 import '../state/async_value.dart';
 import '../state/report_period.dart';
 import '../state/reports_controller.dart';
@@ -147,10 +148,15 @@ class _Home extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.watch<ReportsController>();
     final auth = context.watch<AuthController>();
+    // Kas opt-in independen dari mode (booking_only pun bisa aktifkan sesi/laci
+    // kas), jadi tampilkan tile Kas bila ADA aktivitas POS ATAU fitur kas aktif —
+    // bukan hanya hasPosActivity (dulu menyembunyikan Kas di tenant booking_only
+    // yang mengaktifkan kas).
+    final cash = context.watch<CashController>();
     final kinds = <ReportKind>[
       // Terlaris disatukan ke dalam Ringkasan Penjualan (section Produk/Layanan).
       ReportKind.sales,
-      if (auth.hasPosActivity) ReportKind.kas,
+      if (auth.hasPosActivity || cash.anyFeatureOn) ReportKind.kas,
       ReportKind.transaksi,
       ReportKind.piutang,
       ReportKind.biaya,
@@ -1537,6 +1543,75 @@ class _TxnSection extends StatelessWidget {
 }
 
 /// Piutang: order/booking belum lunas (outstanding>0). Total dari ringkasan.
+/// Ringkasan umur piutang (aging) — dihitung client-side dari tanggal tiap nota
+/// belum lunas. Bucket standar: 0–7, 8–30, dan >30 hari. Catatan: hanya menakar
+/// baris yang sudah termuat (halaman aktif); untuk aging seluruh piutang lintas
+/// halaman perlu agregasi server (Fase berikutnya).
+class _Aging {
+  final int count0, count1, count2; // jumlah nota per bucket
+  final int amt0, amt1, amt2; // total sisa per bucket
+  const _Aging(this.count0, this.count1, this.count2, this.amt0, this.amt1, this.amt2);
+
+  static _Aging of(List<TxnRow> unpaid) {
+    final now = DateTime.now();
+    int c0 = 0, c1 = 0, c2 = 0, a0 = 0, a1 = 0, a2 = 0;
+    for (final t in unpaid) {
+      final days = t.date == null ? 0 : now.difference(t.date!).inDays;
+      if (days <= 7) {
+        c0++;
+        a0 += t.outstanding;
+      } else if (days <= 30) {
+        c1++;
+        a1 += t.outstanding;
+      } else {
+        c2++;
+        a2 += t.outstanding;
+      }
+    }
+    return _Aging(c0, c1, c2, a0, a1, a2);
+  }
+}
+
+class _AgingBuckets extends StatelessWidget {
+  final _Aging aging;
+  const _AgingBuckets({required this.aging});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(String label, int count, int amount, Color color) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.r10),
+              border: Border.all(color: BK.line),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+                Text(label, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700)),
+              ]),
+              const SizedBox(height: 6),
+              Text('Rp ${rupiah(amount)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 1),
+              Text('$count nota', style: BKText.hintN),
+            ]),
+          ),
+        );
+    return Row(children: [
+      cell('0–7 hr', aging.count0, aging.amt0, BK.live),
+      const SizedBox(width: 8),
+      cell('8–30 hr', aging.count1, aging.amt1, BK.pend),
+      const SizedBox(width: 8),
+      cell('>30 hr', aging.count2, aging.amt2, BK.crit),
+    ]);
+  }
+}
+
 class _PiutangSection extends StatelessWidget {
   final ReportBundle bundle;
   final ReportsController controller;
@@ -1549,6 +1624,7 @@ class _PiutangSection extends StatelessWidget {
       error: (e) => _sectionError('$e'),
       data: (page) {
         final unpaid = page.rows.where((t) => t.outstanding > 0).toList();
+        final aging = _Aging.of(unpaid);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1568,6 +1644,10 @@ class _PiutangSection extends StatelessWidget {
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: BK.ink)),
               ]),
             ),
+            if (unpaid.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _AgingBuckets(aging: aging),
+            ],
             const SizedBox(height: 16),
             _sectionLabel('BELUM LUNAS', count: unpaid.length),
             const SizedBox(height: 8),
