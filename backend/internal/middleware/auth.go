@@ -456,6 +456,10 @@ func RequireAnyTenantFeature(db *sqlx.DB, features ...access.Feature) gin.Handle
 			return
 		}
 
+		// Fast-path: bila snapshot JWT MENGANDUNG fitur, langsung lolos. Bila TIDAK,
+		// JANGAN langsung tolak — snapshot bisa basi (fitur ditambah setelah token
+		// terbit). Jatuh ke pemeriksaan DB (otoritatif) di bawah agar fitur baru
+		// berlaku tanpa perlu re-login.
 		if rawFeatures, exists := c.Get("planFeatures"); exists {
 			if featureList, ok := rawFeatures.([]string); ok && len(featureList) > 0 {
 				active := make(map[string]struct{}, len(featureList))
@@ -471,8 +475,6 @@ func RequireAnyTenantFeature(db *sqlx.DB, features ...access.Feature) gin.Handle
 						return
 					}
 				}
-				abortForbidden(c, "Fitur belum aktif di plan tenant ini")
-				return
 			}
 		}
 

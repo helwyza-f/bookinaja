@@ -454,18 +454,27 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			// endpoint mengembalikan 409 bila modul mati (dicek di service).
 			if cfg.InventoryHandler != nil {
 				invGroup := adminArea.Group("/admin/inventory")
-				invGroup.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureInventory))
 				{
+					// Setelan (opt-in) tersedia di SEMUA plan — mirip cash drawer.
+					// Toggle boleh dinyalakan; efek operasional baru berlaku di plan
+					// yang mendukung (gate di rute operasional + hook checkout).
 					invGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.GetSettings)
 					invGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.InventoryHandler.UpdateSettings)
-					invGroup.GET("/items", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListItems)
-					invGroup.POST("/movements", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.Adjust)
-					invGroup.GET("/items/:id/movements", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ItemMovements)
-					invGroup.GET("/opname/current", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.CurrentOpname)
-					invGroup.POST("/opname/open", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.OpenOpname)
-					invGroup.PUT("/opname/line", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.UpsertOpnameLine)
-					invGroup.POST("/opname/close", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CloseOpname)
-					invGroup.POST("/opname/cancel", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CancelOpname)
+
+					// Operasional: di-gate fitur plan (Pro+). Plan bawah → 403 saat
+					// dipakai (paywall di klien), meski toggle setelan menyala.
+					op := invGroup.Group("")
+					op.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureInventory))
+					{
+						op.GET("/items", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListItems)
+						op.POST("/movements", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.Adjust)
+						op.GET("/items/:id/movements", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ItemMovements)
+						op.GET("/opname/current", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.CurrentOpname)
+						op.POST("/opname/open", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.OpenOpname)
+						op.PUT("/opname/line", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.UpsertOpnameLine)
+						op.POST("/opname/close", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CloseOpname)
+						op.POST("/opname/cancel", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CancelOpname)
+					}
 				}
 			}
 

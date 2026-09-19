@@ -10,6 +10,7 @@ import '../repositories/reports_repository.dart';
 import '../repositories/inventory_repository.dart';
 import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
+import '../state/inventory_controller.dart';
 import '../state/async_value.dart';
 import '../state/report_period.dart';
 import '../state/reports_controller.dart';
@@ -189,8 +190,8 @@ class _Home extends StatelessWidget {
       // Audit transaksi dihapus — hanya untuk yang dipercaya menghapus (owner/
       // staf berizin), selaras gating endpoint /reports/deleted.
       if (auth.canAny(const ['bookings.delete', 'orders.delete'])) ReportKind.dihapus,
-      // Laporan stok — hanya bila plan punya fitur inventory + izin baca.
-      if (auth.hasFeature('inventory') && auth.can(Perm.inventoryRead)) ReportKind.stok,
+      // Laporan stok — muncul saat modul dinyalakan + izin baca (gate plan saat dibuka).
+      if (context.watch<InventoryController>().enabled && auth.can(Perm.inventoryRead)) ReportKind.stok,
     ];
     final bottomPad = FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(

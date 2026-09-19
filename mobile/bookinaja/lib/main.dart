@@ -21,7 +21,10 @@ import 'repositories/catalog_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/cash_repository.dart';
 import 'repositories/inventory_repository.dart';
+import 'dart:async';
+
 import 'state/cash_controller.dart';
+import 'state/inventory_controller.dart';
 import 'repositories/fnb_repository.dart';
 import 'repositories/dinein_repository.dart';
 import 'repositories/tables_admin_repository.dart';
@@ -264,6 +267,7 @@ class BookinajaAdmin extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => PosFeedController(posFeedRepo)),
         ChangeNotifierProvider(create: (_) => CashController(cashRepo)),
+        ChangeNotifierProvider(create: (_) => InventoryController(inventoryRepo)),
       ],
       child: MaterialApp(
         title: 'Bookinaja',
@@ -336,7 +340,12 @@ class _AuthGateState extends State<_AuthGate> {
     // tanpa gate splash (selaras dgn ganti-workspace). Idempoten.
     auth.onWorkspaceReady ??= (slug) async {
       final cash = context.read<CashController>();
+      // Setelan inventory (opt-in) — best-effort, tak menggate splash. Dibaca
+      // sebelum await agar tak menyentuh context lintas async gap.
+      final inv = context.read<InventoryController>();
       cash.bindTenant(slug);
+      inv.bindTenant(slug);
+      unawaited(inv.ensureLoaded(force: true));
       await cash.ensureLoaded(force: true);
     };
     // Tahan splash sampai boot selesai DAN durasi minimum terlewati.

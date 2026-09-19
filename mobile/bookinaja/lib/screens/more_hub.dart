@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../ui/app_version_info.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
+import '../state/inventory_controller.dart';
 import '../widgets/master_detail.dart';
 import '../widgets/langganan_hero.dart';
 import 'customers.dart';
@@ -53,7 +54,9 @@ class MoreHubScreen extends StatelessWidget {
       if ((auth.kasirEnabled || auth.sessionFnbEnabled) && auth.can(Perm.fnbRead))
         _tile(context, Icons.ramen_dining_outlined, 'Menu', 'Kelola item & stok',
             () => go(const FnbMenuScreen())),
-      if (auth.hasFeature('inventory') && auth.can(Perm.inventoryRead))
+      // Tile operasional muncul saat modul dinyalakan (opt-in), regardless plan.
+      // Gate plan berlaku saat dibuka (paywall di dalam layar).
+      if (context.watch<InventoryController>().enabled && auth.can(Perm.inventoryRead))
         _tile(context, Icons.inventory_2_outlined, 'Stok & Inventory',
             'Lacak stok, terima barang & opname', () => go(const InventoryScreen())),
     ];

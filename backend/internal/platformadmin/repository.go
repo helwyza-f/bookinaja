@@ -285,6 +285,15 @@ func (r *Repository) GetPlanFeatureSettings(ctx context.Context) (*PlanFeatureSe
 	}
 	payload.Plans = access.NormalizePlanFeatureMatrix(payload.Plans)
 
+	// Rekonsiliasi aditif: fitur yang ADA di default kode tapi HILANG di matriks
+	// tersimpan (mis. fitur baru ditambah setelah seeding) di-merge masuk & di-
+	// persist sekali. Mencegah fitur baru "mati senyap" karena matriks DB beku.
+	// Hanya menambah, tak menghapus kustomisasi admin.
+	if merged, changed := mergeMissingDefaultFeatures(payload.Plans); changed {
+		payload.Plans = merged
+		_ = r.UpdatePlanFeatureSettings(ctx, merged)
+	}
+
 	if r.rdb != nil {
 		if encoded, err := access.MarshalNormalizedPlanFeatureMatrix(payload.Plans); err == nil {
 			_ = r.rdb.Set(ctx, r.getPlanFeatureMatrixCacheKey(), encoded, 30*time.Minute).Err()
@@ -295,6 +304,31 @@ func (r *Repository) GetPlanFeatureSettings(ctx context.Context) (*PlanFeatureSe
 		Plans:     payload.Plans,
 		UpdatedAt: row.UpdatedAt,
 	}, nil
+}
+
+// mergeMissingDefaultFeatures menggabungkan fitur default (kode) yang belum ada
+// di matriks tersimpan, per plan. Aditif saja. Mengembalikan (hasil, berubah?).
+func mergeMissingDefaultFeatures(stored map[string][]string) (map[string][]string, bool) {
+	defaults := access.GetPlanFeatureMatrix()
+	out := map[string][]string{}
+	for plan, feats := range stored {
+		out[plan] = append([]string{}, feats...)
+	}
+	changed := false
+	for plan, defFeats := range defaults {
+		existing := map[string]struct{}{}
+		for _, f := range out[plan] {
+			existing[f] = struct{}{}
+		}
+		for _, f := range defFeats {
+			if _, ok := existing[f]; !ok {
+				out[plan] = append(out[plan], f)
+				existing[f] = struct{}{}
+				changed = true
+			}
+		}
+	}
+	return out, changed
 }
 
 func (r *Repository) UpdatePlanFeatureSettings(ctx context.Context, plans map[string][]string) error {

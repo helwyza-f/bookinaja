@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../api/api_client.dart';
 import '../models/inventory.dart';
 import '../repositories/inventory_repository.dart';
 import '../theme.dart';
@@ -20,11 +21,10 @@ class InventoryScreen extends StatefulWidget {
 
 class _InventoryScreenState extends State<InventoryScreen> {
   InventoryRepository get _repo => context.read<InventoryRepository>();
-  InventorySettings? _settings;
   List<InventoryItem> _items = const [];
   bool _loading = true;
   String? _error;
-  bool _busy = false;
+  bool _paywall = false; // plan tak mendukung (403)
 
   @override
   void initState() {
@@ -36,16 +36,24 @@ class _InventoryScreenState extends State<InventoryScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _paywall = false;
     });
     try {
-      final s = await _repo.getSettings();
-      List<InventoryItem> items = const [];
-      if (s.enabled) items = await _repo.items(trackedOnly: true);
+      final items = await _repo.items(trackedOnly: true);
       if (!mounted) return;
       setState(() {
-        _settings = s;
         _items = items;
         _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        if (e.statusCode == 403) {
+          _paywall = true;
+        } else {
+          _error = e.message;
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -53,25 +61,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
         _error = '$e';
         _loading = false;
       });
-    }
-  }
-
-  Future<void> _setSetting({bool? enabled, bool? allowNegative, bool? autoOOS}) async {
-    final base = _settings ?? const InventorySettings();
-    setState(() => _busy = true);
-    try {
-      final updated = await _repo.updateSettings(base.copyWith(
-        enabled: enabled,
-        allowNegative: allowNegative,
-        autoOutOfStock: autoOOS,
-      ));
-      if (!mounted) return;
-      setState(() => _settings = updated);
-      if (enabled == true) await _load();
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal menyimpan setelan', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -90,7 +79,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           titleSpacing: 16,
           title: Text('Stok & Inventory', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
           actions: [
-            if (_settings?.enabled == true)
+            if (!_paywall && _error == null && !_loading)
               TextButton.icon(
                 onPressed: _openOpname,
                 icon: const Icon(Icons.fact_check_outlined, size: 18, color: BK.accent),
@@ -103,16 +92,41 @@ class _InventoryScreenState extends State<InventoryScreen> {
           onRefresh: _load,
           child: _loading
               ? const Center(child: CircularProgressIndicator(color: BK.accent))
-              : _error != null
-                  ? _errorView()
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
-                      children: (_settings?.enabled ?? false) ? _enabledBody() : _disabledBody(),
-                    ),
+              : _paywall
+                  ? _paywallView()
+                  : _error != null
+                      ? _errorView()
+                      : ListView(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+                          children: _listBody(),
+                        ),
         ),
       ),
     );
   }
+
+  Widget _paywallView() => ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 60),
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
+            child: const Icon(Icons.workspace_premium_outlined, color: BK.accent, size: 28),
+          ),
+          const SizedBox(height: 14),
+          Text('Fitur paket Pro', textAlign: TextAlign.center, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Text(
+            'Kelola stok & stock opname tersedia mulai paket Pro. Upgrade untuk '
+            'mengaktifkan pelacakan stok penuh.',
+            textAlign: TextAlign.center,
+            style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
+          ),
+        ],
+      );
 
   Widget _errorView() => ListView(
         padding: const EdgeInsets.all(24),
@@ -134,72 +148,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ],
       );
 
-  List<Widget> _disabledBody() => [
-        const SizedBox(height: 24),
-        BKCard(
-          child: Column(children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r14)),
-              child: const Icon(Icons.inventory_2_outlined, color: BK.accent, size: 28),
-            ),
-            const SizedBox(height: 14),
-            Text('Aktifkan Inventory', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-            const SizedBox(height: 6),
-            Text(
-              'Lacak stok produk/menu: terima stok, potong otomatis saat terjual, '
-              'peringatan stok menipis, dan stock opname (hitung fisik & selisih). '
-              'Opsional — item yang tak dilacak tetap berjalan seperti biasa.',
-              textAlign: TextAlign.center,
-              style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
-                onPressed: _busy ? null : () => _setSetting(enabled: true),
-                child: _busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Aktifkan sekarang'),
-              ),
-            ),
-          ]),
-        ),
-      ];
-
-  List<Widget> _enabledBody() {
-    final s = _settings!;
+  List<Widget> _listBody() {
     return [
-      // Setelan modul.
-      BKCard(
-        padding: EdgeInsets.zero,
-        child: Column(children: [
-          _switchRow(
-            'Izinkan stok minus',
-            'Boleh tetap menjual walau stok habis (disesuaikan saat opname).',
-            s.allowNegative,
-            (v) => _setSetting(allowNegative: v),
-          ),
-          const Divider(height: 1, color: BK.line),
-          _switchRow(
-            'Auto tandai habis',
-            'Saat stok 0, item otomatis "Habis" di katalog.',
-            s.autoOutOfStock,
-            (v) => _setSetting(autoOOS: v),
-          ),
-          const Divider(height: 1, color: BK.line),
-          _switchRow(
-            'Modul aktif',
-            'Matikan untuk sembunyikan stok (data tetap tersimpan).',
-            s.enabled,
-            (v) => _setSetting(enabled: v),
-          ),
-        ]),
-      ),
-      const SizedBox(height: 18),
       Row(children: [
         Expanded(child: Text('ITEM DILACAK', style: BKText.hintN.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1))),
         Text('${_items.length}', style: BKText.hintN.copyWith(fontWeight: FontWeight.w800)),
@@ -231,26 +181,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ]),
         ),
     ];
-  }
-
-  Widget _switchRow(String title, String sub, bool value, ValueChanged<bool> onChanged) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: BKText.bodyStrong),
-            const SizedBox(height: 2),
-            Text(sub, style: BKText.hintN),
-          ]),
-        ),
-        Switch(
-          value: value,
-          activeThumbColor: BK.accent,
-          onChanged: _busy ? null : onChanged,
-        ),
-      ]),
-    );
   }
 
   Widget _itemRow(InventoryItem it) {

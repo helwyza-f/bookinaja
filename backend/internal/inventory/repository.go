@@ -6,10 +6,34 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/helwiza/backend/internal/platform/access"
 )
+
+// moduleState = setelan + apakah modul EFEKTIF aktif (opt-in tenant AND plan
+// punya fitur inventory). Setting boleh dinyalakan di plan apa pun, tapi efek
+// (potong stok, blokir) hanya berlaku bila plan mendukung — selebihnya inert.
+type moduleState struct {
+	Enabled        bool       `db:"inventory_enabled"`
+	AllowNegative  bool       `db:"inventory_allow_negative"`
+	AutoOutOfStock bool       `db:"inventory_auto_out_of_stock"`
+	Plan           string     `db:"plan"`
+	Status         string     `db:"subscription_status"`
+	PeriodEnd      *time.Time `db:"subscription_current_period_end"`
+}
+
+func (m moduleState) active() bool {
+	return m.Enabled && access.HasFeature(m.Plan, m.Status, access.FeatureInventory, m.PeriodEnd)
+}
+
+const moduleStateSQL = `
+	SELECT inventory_enabled, inventory_allow_negative, inventory_auto_out_of_stock,
+		plan, subscription_status, subscription_current_period_end
+	FROM tenants WHERE id = $1`
 
 // ErrModuleDisabled dikembalikan bila modul inventory belum diaktifkan tenant.
 var ErrModuleDisabled = errors.New("modul inventory belum diaktifkan")
@@ -471,13 +495,11 @@ func (r *Repository) CancelOpname(ctx context.Context, tenantID uuid.UUID, actor
 
 // ---------- Hook checkout (dipakai modul sales) ----------
 
-// tenantAndSettingsTx membaca tenant order + setelan inventory dalam tx.
-func (r *Repository) settingsFor(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (Settings, error) {
-	var s Settings
-	err := tx.GetContext(ctx, &s, `
-		SELECT inventory_enabled, inventory_allow_negative, inventory_auto_out_of_stock
-		FROM tenants WHERE id = $1`, tenantID)
-	return s, err
+// moduleStateTx membaca setelan + status plan tenant dalam tx.
+func (r *Repository) moduleStateTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (moduleState, error) {
+	var m moduleState
+	err := tx.GetContext(ctx, &m, moduleStateSQL, tenantID)
+	return m, err
 }
 
 // ApplySaleTx memotong stok item terlacak pada sebuah sales order (idempoten via
@@ -492,11 +514,11 @@ func (r *Repository) ApplySaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.
 		}
 		return err
 	}
-	settings, err := r.settingsFor(ctx, tx, tenantID)
+	st, err := r.moduleStateTx(ctx, tx, tenantID)
 	if err != nil {
 		return err
 	}
-	if !settings.Enabled {
+	if !st.active() {
 		return nil
 	}
 	type line struct {
@@ -518,7 +540,7 @@ func (r *Repository) ApplySaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.
 		}
 		m := Movement{ItemID: ln.ItemID, Delta: -ln.Qty, Reason: ReasonSale, RefType: &refType, RefID: &orderID}
 		m.SetActor(actorID)
-		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock); err != nil {
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
 			return err
 		}
 	}
@@ -537,11 +559,11 @@ func (r *Repository) ReturnSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid
 		}
 		return err
 	}
-	settings, err := r.settingsFor(ctx, tx, tenantID)
+	st, err := r.moduleStateTx(ctx, tx, tenantID)
 	if err != nil {
 		return err
 	}
-	if !settings.Enabled {
+	if !st.active() {
 		return nil
 	}
 	type line struct {
@@ -564,7 +586,7 @@ func (r *Repository) ReturnSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid
 		}
 		m := Movement{ItemID: ln.ItemID, Delta: ln.Qty, Reason: ReasonVoidReturn, RefType: &refType, RefID: &orderID}
 		m.SetActor(actorID)
-		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock); err != nil {
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
 			return err
 		}
 	}
@@ -578,17 +600,17 @@ func (r *Repository) ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, te
 	if qty <= 0 {
 		return nil
 	}
-	settings, err := r.settingsFor(ctx, tx, tenantID)
+	st, err := r.moduleStateTx(ctx, tx, tenantID)
 	if err != nil {
 		return err
 	}
-	if !settings.Enabled {
+	if !st.active() {
 		return nil
 	}
 	refType := "order_item"
 	m := Movement{ItemID: fnbItemID, Delta: -qty, Reason: ReasonSale, RefType: &refType, RefID: &orderItemID}
 	m.SetActor(actorID)
-	_, err = r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock)
+	_, err = r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock)
 	return err
 }
 
@@ -596,11 +618,11 @@ func (r *Repository) ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, te
 // booking (dijumlahkan per item dari movement 'sale' baris order_item milik
 // booking). Idempoten via ref booking + reason void_return.
 func (r *Repository) ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, bookingID uuid.UUID, actorID *uuid.UUID) error {
-	settings, err := r.settingsFor(ctx, tx, tenantID)
+	st, err := r.moduleStateTx(ctx, tx, tenantID)
 	if err != nil {
 		return err
 	}
-	if !settings.Enabled {
+	if !st.active() {
 		return nil
 	}
 	type line struct {
@@ -624,7 +646,7 @@ func (r *Repository) ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenan
 		}
 		m := Movement{ItemID: ln.ItemID, Delta: ln.Qty, Reason: ReasonVoidReturn, RefType: &refType, RefID: &bookingID}
 		m.SetActor(actorID)
-		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock); err != nil {
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
 			return err
 		}
 	}
@@ -640,13 +662,12 @@ func (r *Repository) CheckAvailable(ctx context.Context, tenantID, fnbItemID uui
 	if qty <= 0 {
 		return nil
 	}
-	var s Settings
-	if err := r.db.GetContext(ctx, &s, `
-		SELECT inventory_enabled, inventory_allow_negative, inventory_auto_out_of_stock
-		FROM tenants WHERE id = $1`, tenantID); err != nil {
+	var st moduleState
+	if err := r.db.GetContext(ctx, &st, moduleStateSQL, tenantID); err != nil {
 		return nil // gagal baca setelan → jangan blokir operasional
 	}
-	if !s.Enabled || s.AllowNegative {
+	// Inert bila modul off ATAU plan tak mendukung ATAU stok minus diizinkan.
+	if !st.active() || st.AllowNegative {
 		return nil
 	}
 	var row struct {
