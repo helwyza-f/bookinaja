@@ -843,10 +843,10 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 			map[string]string{"order_id": attempt.SalesOrderID.String(), "type": "order"})
 	}
 	// Konsisten dgn jalur tunai & auto-verify kasir: verifikasi lunas menutup bon
-	// order menu/direct_sale (ApplyManualSettlementPayment sudah set 'completed' di
-	// DB), jadi catat "closed" & emit order.completed agar POS lane/dashboard
-	// membuang order dari daftar aktif dan timeline lengkap.
-	if order != nil && (order.OrderKind == "menu" || order.OrderKind == "direct_sale") {
+	// order menu (ApplyManualSettlementPayment sudah set 'completed' di DB), jadi
+	// catat "closed" & emit order.completed agar POS lane/dashboard membuang order
+	// dari daftar aktif dan timeline lengkap.
+	if order != nil && order.OrderKind == "menu" {
 		s.recordEvent(ctx, tenantID, attempt.SalesOrderID, "closed", "Bon ditutup", 0, "")
 		s.notifyOrderChange(ctx, tenantID, attempt.SalesOrderID, "order.completed", map[string]any{
 			"flow": "direct_sale",
@@ -1284,7 +1284,7 @@ func normalizePaymentMethod(value string) string {
 func normalizeItemType(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return "direct_sale"
+		return "fnb"
 	}
 	return value
 }

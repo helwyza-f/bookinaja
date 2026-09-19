@@ -99,10 +99,7 @@ export function ManageItemDialog({
   onSuccess,
 }: ManageItemDialogProps) {
   // Resource selalu "timed" (mode direct_sale/hybrid sudah dihapus) — item
-  // sekarang cuma jual lewat Menu, bukan resource. Konstanta ini dipertahankan
-  // supaya percabangan di bawah (yang tadinya beda perilaku per-mode) tetap
-  // eksplisit menunjukkan cabang mana yang dulu khusus direct_sale.
-  const operatingMode: string = "timed";
+  // sekarang cuma jual lewat Menu, bukan resource.
   // Form States
   const [name, setName] = useState("");
   const [displayPrice, setDisplayPrice] = useState("");
@@ -128,15 +125,15 @@ export function ManageItemDialog({
     setRawPrice(0);
     setIsDefault(false);
     setItemType("main");
-    setPriceUnit(operatingMode === "direct_sale" ? "pcs" : "hour");
-    setUnitDuration(operatingMode === "direct_sale" ? 0 : 60);
+    setPriceUnit("hour");
+    setUnitDuration(60);
     setCustomDuration(false);
     setLockEnabled(false);
     setLockFrom("08:00");
     setLockTo("17:00");
     setDayLockEnabled(false);
     setLockDays([]);
-  }, [operatingMode]);
+  }, []);
 
   useEffect(() => {
     if (editingItem) {
@@ -146,10 +143,9 @@ export function ManageItemDialog({
       setIsDefault(Boolean(editingItem.is_default));
       // Mapping dari backend type ke UI state
       setItemType(editingItem.item_type === "main_option" ? "main" : "add_on");
-      const defaultUnit = operatingMode === "direct_sale" ? "pcs" : "hour";
+      const defaultUnit = "hour";
       const nextUnit = editingItem.price_unit || defaultUnit;
-      const nextDuration =
-        editingItem.unit_duration || (defaultUnit === "pcs" ? 0 : 60);
+      const nextDuration = editingItem.unit_duration || 60;
       setPriceUnit(nextUnit);
       setUnitDuration(nextDuration);
       setCustomDuration(
@@ -169,7 +165,7 @@ export function ManageItemDialog({
     } else {
       resetForm();
     }
-  }, [editingItem, open, operatingMode, resetForm]);
+  }, [editingItem, open, resetForm]);
 
   function selectPriceUnit(nextUnit: string) {
     setPriceUnit(nextUnit);
@@ -187,7 +183,7 @@ export function ManageItemDialog({
     e.preventDefault();
 
     // Penguncian jam hanya untuk paket utama berbasis waktu.
-    const supportsLock = itemType === "main" && operatingMode !== "direct_sale";
+    const supportsLock = itemType === "main";
     // "00:00" sebagai jam selesai berarti tutup tengah malam (akhir hari).
     const normalizedTo = lockTo === "00:00" ? "24:00" : lockTo;
     if (supportsLock && lockEnabled) {
@@ -336,9 +332,8 @@ export function ManageItemDialog({
               value={itemType}
               onValueChange={(v) => {
                 setItemType(v);
-                const mainUnit = operatingMode === "direct_sale" ? "pcs" : "hour";
-                setPriceUnit(v === "main" ? mainUnit : "pcs");
-                setUnitDuration(v === "main" ? (mainUnit === "pcs" ? 0 : 60) : 0);
+                setPriceUnit(v === "main" ? "hour" : "pcs");
+                setUnitDuration(v === "main" ? 60 : 0);
                 setCustomDuration(false);
               }}
               className="grid grid-cols-2 gap-2.5"
@@ -427,7 +422,7 @@ export function ManageItemDialog({
           </div>
 
           {/* POLA JUAL + DURASI (main + timed) */}
-          {itemType === "main" && operatingMode !== "direct_sale" ? (
+          {itemType === "main" ? (
             <div className="space-y-3">
               <Label className="text-[9px] font-black uppercase tracking-widest text-slate-400 px-1 italic">
                 POLA JUAL
@@ -531,7 +526,7 @@ export function ManageItemDialog({
           ) : null}
 
           {/* PENGUNCIAN JAM (opsional, main + timed) */}
-          {itemType === "main" && operatingMode !== "direct_sale" ? (
+          {itemType === "main" ? (
             <div className="space-y-3 rounded-2xl border-2 border-dashed border-slate-100 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
               <label className="flex cursor-pointer items-start gap-3">
                 <input
@@ -584,7 +579,7 @@ export function ManageItemDialog({
           ) : null}
 
           {/* PENGUNCIAN HARI (opsional, main + timed) */}
-          {itemType === "main" && operatingMode !== "direct_sale" ? (
+          {itemType === "main" ? (
             <div className="space-y-3 rounded-2xl border-2 border-dashed border-slate-100 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-900/40">
               <label className="flex cursor-pointer items-start gap-3">
                 <input
@@ -634,14 +629,6 @@ export function ManageItemDialog({
               ) : null}
             </div>
           ) : null}
-
-          {/* DIRECT SALE (main) */}
-          {itemType === "main" && operatingMode === "direct_sale" && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] font-medium text-slate-500 dark:border-white/10 dark:bg-white/5">
-              Produk direct sale dijual per unit, tanpa jadwal. Langsung masuk
-              katalog POS sebagai item jual.
-            </div>
-          )}
 
           {/* ADDON note */}
           {itemType === "addon" && (

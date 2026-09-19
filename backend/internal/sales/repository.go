@@ -470,11 +470,11 @@ func (r *Repository) UpdateCheckout(ctx context.Context, tenantID, orderID uuid.
 }
 
 // completesOnSettleSQL bernilai true bila pelunasan boleh langsung menutup bon:
-// order menu/direct-sale yang BUKAN self-order yang masih disiapkan. Self-order
+// order menu yang BUKAN self-order yang masih disiapkan. Self-order
 // (dine-in/takeaway) baru "completed" saat Lunas DAN Siap — bila dibayar sebelum
 // dapur menandai 'ready', order berhenti di 'paid' (bon terbuka) dan penutupan
 // menyusul lewat SetFulfillmentStatus saat status penyiapan mencapai 'ready'.
-const completesOnSettleSQL = `order_kind IN ('menu', 'direct_sale') AND (channel NOT IN ('dinein', 'takeaway') OR fulfillment_status = 'ready')`
+const completesOnSettleSQL = `order_kind = 'menu' AND (channel NOT IN ('dinein', 'takeaway') OR fulfillment_status = 'ready')`
 
 func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID, paymentMethod, notes string, keepOpen bool) error {
 	// Walk-in tunai (F&B menu & direct-sale) tidak punya tahap pelunasan
@@ -978,7 +978,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			so.completed_at,
 			COALESCE(so.grand_total, 0) AS total,
 				COALESCE(so.balance_due, 0) AS balance_due,
-				COALESCE(r.operating_mode, 'direct_sale') AS operating_mode,
+				COALESCE(r.operating_mode, 'timed') AS operating_mode,
 				CASE
 					WHEN COALESCE(so.channel, 'kasir') IN ('dinein', 'takeaway') THEN
 						CASE

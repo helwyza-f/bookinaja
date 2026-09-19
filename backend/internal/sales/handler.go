@@ -253,7 +253,7 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	var kinds []string
 	if raw := strings.TrimSpace(c.Query("kind")); raw != "" {
-		allowed := map[string]bool{"menu": true, "direct_sale": true, "booking": true, "public": true}
+		allowed := map[string]bool{"menu": true, "booking": true, "public": true}
 		for _, k := range strings.Split(raw, ",") {
 			if k = strings.TrimSpace(k); allowed[k] {
 				kinds = append(kinds, k)

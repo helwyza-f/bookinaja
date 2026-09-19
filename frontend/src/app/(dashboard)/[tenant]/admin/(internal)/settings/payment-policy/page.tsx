@@ -60,13 +60,9 @@ const PAYMENT_MODES: { value: PaymentMode; label: string; desc: string }[] = [
   { value: "none", label: "Bayar nanti", desc: "Tanpa uang muka, bayar saat datang" },
 ];
 
-// Selaras dgn payment-methods lama: semua resource dianggap "timed" kecuali
-// direct_sale / hybrid. DP hanya berlaku untuk resource timed.
-const normalizeOperatingMode = (mode?: string) => {
-  const normalized = String(mode || "").toLowerCase();
-  if (normalized === "direct_sale" || normalized === "hybrid") return normalized;
-  return "timed" as const;
-};
+// Resource kini selalu "timed" (mode direct_sale/hybrid sudah dihapus). DP hanya
+// berlaku untuk resource timed, jadi normalisasi selalu mengembalikan "timed".
+const normalizeOperatingMode = (_mode?: string) => "timed" as const;
 
 const sanitizePercentInput = (value: string) => value.replace(/[^\d]/g, "");
 
