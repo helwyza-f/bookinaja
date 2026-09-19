@@ -60,14 +60,6 @@ const PAYMENT_MODES: { value: PaymentMode; label: string; desc: string }[] = [
   { value: "none", label: "Bayar nanti", desc: "Tanpa uang muka, bayar saat datang" },
 ];
 
-// Selaras dgn payment-methods lama: semua resource dianggap "timed" kecuali
-// direct_sale / hybrid. DP hanya berlaku untuk resource timed.
-const normalizeOperatingMode = (mode?: string) => {
-  const normalized = String(mode || "").toLowerCase();
-  if (normalized === "direct_sale" || normalized === "hybrid") return normalized;
-  return "timed" as const;
-};
-
 const sanitizePercentInput = (value: string) => value.replace(/[^\d]/g, "");
 
 // Turunkan mode dari knob lama dp_enabled/dp_percentage.
@@ -185,13 +177,9 @@ export default function PaymentPolicySettingsPage() {
     void load();
   }, [featureLocked, showBooking, showFnb]);
 
-  const timedResources = useMemo(
-    () =>
-      resources.filter(
-        (resource) => normalizeOperatingMode(resource.operating_mode) === "timed",
-      ),
-    [resources],
-  );
+  // Resource kini selalu "timed" (mode direct_sale/hybrid sudah dihapus), jadi
+  // seluruh resource memenuhi syarat DP.
+  const timedResources = resources;
 
   const getOverride = (resourceId: string) =>
     depositSettings.resource_configs.find((item) => item.resource_id === resourceId);

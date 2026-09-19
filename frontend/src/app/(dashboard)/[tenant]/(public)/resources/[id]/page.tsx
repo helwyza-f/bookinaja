@@ -174,8 +174,9 @@ export default function ResourceDetailPage() {
     [activeTheme],
   );
 
-  const isDirectSale =
-    String(resource?.operating_mode || "timed").toLowerCase() === "direct_sale";
+  // Resource kini selalu "timed" (mode direct_sale/hybrid sudah dihapus), jadi
+  // cabang khusus direct-sale di bawah tak pernah aktif.
+  const isDirectSale = false;
 
   const features = useMemo(
     () => parseFeatureList(resource?.description),

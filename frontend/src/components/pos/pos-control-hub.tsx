@@ -1,15 +1,11 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   ChevronUp,
   ChevronDown,
-  ChevronLeft,
-  Minus,
-  Plus,
   ShoppingCart,
   Package,
-  Search,
   Info,
   X,
   User,
@@ -120,17 +116,6 @@ export type POSCatalogResource = {
   available_items?: POSCatalogItem[];
 };
 
-type DirectSaleCatalogEntry = POSCatalogItem & {
-  resource_id: string;
-  resource_name: string;
-  resource_image_url?: string;
-  resource_status?: string;
-};
-
-type ResolvedPOSSalesOrderItem = POSSalesOrderItem & {
-  resource_name?: string;
-};
-
 type POSPaymentMethod = {
   code: string;
   display_name: string;
@@ -229,7 +214,6 @@ export type POSControlAction =
 type POSControlHubProps = {
   action: POSControlAction;
   menuItems: FnBMenuItem[];
-  posCatalog?: POSCatalogResource[];
   onRefresh: (kind: "booking" | "sales_order", id: string) => Promise<void>;
   canWriteBookings: boolean;
   canConfirmBookings: boolean;
@@ -1936,458 +1920,35 @@ function TimedBookingControlHubInner({
   );
 }
 
-function DirectSaleCatalogDialog({
-  open,
-  onOpenChange,
-  resources,
-  currentItems,
-  currentTotal,
-  onAddItems,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  resources: POSCatalogResource[];
-  currentItems: ResolvedPOSSalesOrderItem[];
-  currentTotal: number;
-  onAddItems: (items: Array<{ item: DirectSaleCatalogEntry; quantity: number }>) => Promise<void>;
-}) {
-  const [submittingResourceId, setSubmittingResourceId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [pickerResourceId, setPickerResourceId] = useState("");
-  const [pickerQuantities, setPickerQuantities] = useState<Record<string, number>>({});
-  const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
-  const filteredResources = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return resources;
-    return resources.filter((resource) => {
-      const haystacks = [
-        resource.resource_name,
-        resource.category,
-        ...(resource.available_items || []).flatMap((item) => [item.name, item.item_type]),
-      ];
-      return haystacks
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query));
-    });
-  }, [resources, search]);
-  const pickerResource = useMemo(
-    () => resources.find((resource) => resource.resource_id === pickerResourceId) || null,
-    [resources, pickerResourceId],
-  );
-  const pickerItems = useMemo<DirectSaleCatalogEntry[]>(
-    () =>
-      pickerResource
-        ? (pickerResource.available_items || []).map((item) => ({
-            ...item,
-            resource_id: pickerResource.resource_id,
-            resource_name: pickerResource.resource_name,
-            resource_image_url: pickerResource.resource_image_url,
-            resource_status: pickerResource.status,
-          }))
-        : [],
-    [pickerResource],
-  );
-  const pickerSelectedCount = useMemo(
-    () => Object.values(pickerQuantities).reduce((sum, qty) => sum + Number(qty || 0), 0),
-    [pickerQuantities],
-  );
-  const previewCurrentItems = currentItems.slice(0, 6);
-  const currentResourceNames = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          currentItems
-            .map((item) => item.resource_name)
-            .filter((value): value is string => Boolean(value)),
-        ),
-      ),
-    [currentItems],
-  );
-  const hasMixedCurrentResources = currentResourceNames.length > 1;
-  const updatePickerQuantity = useCallback((itemId: string, delta: number) => {
-    setPickerQuantities((prev) => {
-      const next = Math.max(0, Number(prev[itemId] || 0) + delta);
-      if (next === 0) {
-        const copy = { ...prev };
-        delete copy[itemId];
-        return copy;
-      }
-      return {
-        ...prev,
-        [itemId]: next,
-      };
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!open) {
-      setPickerResourceId("");
-      setPickerQuantities({});
-      setSearch("");
-    }
-  }, [open]);
-
-  return (
-    <>
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[100dvh] w-screen max-w-none rounded-none border-0 p-0 dark:bg-[#0f0f17] sm:h-auto sm:w-[min(1220px,calc(100vw-1rem))] sm:max-w-[1220px] sm:rounded-2xl sm:border sm:border-slate-200 sm:dark:border-white/10">
-        <DialogHeader className="sticky top-0 z-10 border-b border-slate-200 bg-white px-5 py-4 text-left dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="flex items-center gap-3">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Cari katalog atau item..."
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => onOpenChange(false)}
-              className="h-9 w-9 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-white/10 dark:hover:text-white"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-          </div>
-          <DialogTitle className="sr-only">Tambah item direct sale</DialogTitle>
-        </DialogHeader>
-        <div className="grid h-[calc(100dvh-81px)] overflow-y-auto sm:max-h-[85vh] sm:h-auto lg:max-h-[82vh] lg:grid-cols-[minmax(0,1fr)_380px] lg:overflow-hidden">
-          <div className="border-b border-slate-200 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.02] lg:min-h-0 lg:overflow-y-auto lg:border-b-0">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                  Katalog item
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Browse semua katalog dulu. Tap kartu item untuk pilih varian dan quantity.
-                </p>
-              </div>
-              <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                {filteredResources.length} katalog
-              </Badge>
-            </div>
-
-            {filteredResources.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {filteredResources.map((resource) => {
-                  const itemCount = Number(resource.available_items?.length || 0);
-                  const lowestPrice = Math.min(
-                    ...((resource.available_items || []).map((item) => Number(item.price || 0)).length
-                      ? (resource.available_items || []).map((item) => Number(item.price || 0))
-                      : [0]),
-                  );
-                  return (
-                  <button
-                    key={resource.resource_id}
-                    type="button"
-                    onClick={() => {
-                      setPickerResourceId(resource.resource_id);
-                      setPickerQuantities({});
-                    }}
-                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]"
-                  >
-                    <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-white/[0.04]">
-                      {resource.resource_image_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={resource.resource_image_url}
-                          alt={resource.resource_name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-[var(--bookinaja-600)]">
-                          <Package className="h-8 w-8" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-3">
-                      <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                        {resource.resource_name}
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span>{itemCount} varian</span>
-                        <span>mulai Rp{formatIDR(lowestPrice)}</span>
-                      </div>
-                    </div>
-                  </button>
-                )})}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                Tidak ada item yang cocok dengan pencarian ini.
-              </div>
-            )}
-          </div>
-
-          <aside className="border-t border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17] lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                  Cart
-                </p>
-                <div className="flex items-center gap-2">
-                  {hasMixedCurrentResources ? (
-                    <Badge className="rounded-full bg-blue-50 text-xs font-semibold text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                      {currentResourceNames.length} resource
-                    </Badge>
-                  ) : null}
-                  {currentItems.length > previewCurrentItems.length ? (
-                    <Badge className="rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                      {currentItems.length} baris
-                    </Badge>
-                  ) : null}
-                </div>
-              </div>
-              <div className="mt-3 space-y-2">
-                {previewCurrentItems.length > 0 ? (
-                  previewCurrentItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          {hasMixedCurrentResources ? (
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-                              {item.resource_name}
-                            </p>
-                          ) : null}
-                          <p className="line-clamp-1 text-sm font-semibold text-slate-950 dark:text-white">
-                            {item.item_name}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {item.quantity}x @ Rp{formatIDR(Number(item.unit_price || 0))}
-                          </p>
-                        </div>
-                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          Rp{formatIDR(Number(item.subtotal || 0))}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    Cart masih kosong.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="sticky bottom-0 mt-4 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-white/10 dark:bg-[#0f0f17]/95">
-              <div className="flex items-end justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-                    Total transaksi
-                  </div>
-                  <div className="mt-1 text-2xl font-semibold text-slate-950 dark:text-white sm:text-3xl">
-                    Rp{formatIDR(currentTotal)}
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => onOpenChange(false)}
-                  className="h-11 shrink-0 rounded-xl bg-[var(--bookinaja-600)] px-5 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                >
-                  Selesai
-                </Button>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </DialogContent>
-    </Dialog>
-    <Dialog open={open && Boolean(pickerResource)} onOpenChange={(nextOpen) => {
-      if (!nextOpen) {
-        setPickerResourceId("");
-        setPickerQuantities({});
-      }
-    }}>
-      <DialogContent className="w-[min(720px,calc(100vw-1rem))] max-w-none rounded-2xl border-slate-200 p-0 dark:border-white/10 dark:bg-[#0f0f17]">
-        <DialogHeader className="border-b border-slate-200 px-5 py-4 text-left dark:border-white/10">
-          <DialogTitle className="text-base font-semibold text-slate-950 dark:text-white">
-            {pickerResource?.resource_name || "Pilih item"}
-          </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500 dark:text-slate-400">
-            Pilih varian utama dan atur quantity dengan stepper.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="max-h-[75vh] overflow-y-auto p-4 sm:p-5">
-          {pickerItems.length > 0 ? (
-            <div className="space-y-2">
-              {pickerItems.map((item) => {
-                const quantity = Number(pickerQuantities[item.id] || 0);
-                return (
-                  <div
-                    key={item.id}
-                    className={cn(
-                      "rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]",
-                      quantity > 0 &&
-                        "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.12)]",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                          {item.name}
-                        </div>
-                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          Rp{formatIDR(Number(item.price || 0))} / {item.price_unit || "pcs"}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-1 py-1 dark:border-white/10 dark:bg-white/[0.03]">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => updatePickerQuantity(item.id, -1)}
-                          disabled={quantity === 0}
-                          className="h-8 w-8 rounded-full"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </Button>
-                        <div className="w-8 text-center text-sm font-semibold text-slate-950 dark:text-white">
-                          {quantity}
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => updatePickerQuantity(item.id, 1)}
-                          className="h-8 w-8 rounded-full"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-              Katalog ini belum punya item direct sale yang bisa dijual.
-            </div>
-          )}
-        </div>
-        <div className="border-t border-slate-200 bg-white px-4 py-4 dark:border-white/10 dark:bg-[#0f0f17]">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-                Item dipilih
-              </div>
-              <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                {pickerSelectedCount} item
-              </div>
-            </div>
-            <Button
-              type="button"
-              onClick={async () => {
-                const selected = pickerItems
-                  .map((item) => ({ item, quantity: Number(pickerQuantities[item.id] || 0) }))
-                  .filter((entry) => entry.quantity > 0);
-                if (selected.length === 0) {
-                  setPickerResourceId("");
-                  return;
-                }
-                try {
-                  setSubmittingResourceId(pickerResourceId || "picker");
-                  await onAddItems(selected);
-                  setPickerResourceId("");
-                  setPickerQuantities({});
-                } finally {
-                  setSubmittingResourceId(null);
-                }
-              }}
-              disabled={Boolean(submittingResourceId)}
-              className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-5 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-            >
-              {submittingResourceId ? "Menyimpan..." : "Simpan pilihan"}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-    </>
-  );
-}
-
 function DirectSaleControlHub({
   order,
-  posCatalog,
   onRefresh,
   canWriteBookings,
   canSettleCash,
   onClose,
 }: {
   order: POSSalesOrderDetail;
-  posCatalog?: POSCatalogResource[];
   onRefresh: (kind: "booking" | "sales_order", id: string) => Promise<void>;
   canWriteBookings: boolean;
   canSettleCash: boolean;
   onClose?: () => void;
 }) {
-  const [catalogOpen, setCatalogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("midtrans");
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<"summary" | "payment">("summary");
   const { midtransReady, waitForSnap } = useMidtransSnap();
-  const directSaleResources = useMemo(
-    () =>
-      (posCatalog || []).filter((entry) =>
-        ["direct_sale", "hybrid"].includes(String(entry.operating_mode || "").toLowerCase()),
-      ),
-    [posCatalog],
-  );
-  const catalogItems = useMemo<DirectSaleCatalogEntry[]>(
-    () =>
-      directSaleResources
-        .flatMap((entry) =>
-          (entry.available_items || []).map((item) => ({
-            ...item,
-            resource_id: entry.resource_id,
-            resource_name: entry.resource_name,
-            resource_image_url: entry.resource_image_url,
-            resource_status: entry.status,
-          })),
-        ),
-    [directSaleResources],
-  );
-  const resourceItemLookup = useMemo(
-    () =>
-      new Map(
-        catalogItems.map((item) => [
-          item.id,
-          {
-            resource_id: item.resource_id,
-            resource_name: item.resource_name,
-          },
-        ]),
-      ),
-    [catalogItems],
-  );
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
   const balanceDue = Number(order.balance_due || 0);
   const resolvedOrderItems = useMemo(
     () =>
-      (order.items || []).map((item) => {
-        const resolved = item.resource_item_id
-          ? resourceItemLookup.get(item.resource_item_id)
-          : undefined;
-        return {
-          ...item,
-          resource_name:
-            resolved?.resource_name ||
-            order.resource_name ||
-            "Transaksi kasir",
-        };
-      }),
-    [order.items, order.resource_name, resourceItemLookup],
+      (order.items || []).map((item) => ({
+        ...item,
+        resource_name: order.resource_name || "Transaksi kasir",
+      })),
+    [order.items, order.resource_name],
   );
   const resourceNames = useMemo(
     () =>
@@ -2412,7 +1973,6 @@ function DirectSaleControlHub({
     (item) => item.status === "submitted" || item.status === "awaiting_verification",
   );
   const hasPendingPaymentReview = pendingPaymentAttempts.length > 0;
-  const canEdit = canWriteBookings && !["completed", "cancelled", "paid"].includes(status);
   const canClose = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue <= 0;
   const canMarkPending = canWriteBookings && status === "open" && itemCount > 0;
   const canProcessPayment = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue > 0;
@@ -2677,14 +2237,6 @@ function DirectSaleControlHub({
                       : "Item yang masuk ke transaksi ini."}
                   </div>
                 </div>
-                {canEdit && catalogItems.length > 0 ? (
-                  <Button
-                    onClick={() => setCatalogOpen(true)}
-                    className="h-9 rounded-lg bg-[var(--bookinaja-600)] px-3 text-xs font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                  >
-                    Tambah item
-                  </Button>
-                ) : null}
               </div>
               <div className="space-y-2 p-4">
                 {resolvedOrderItems.length > 0 ? (
@@ -2891,29 +2443,6 @@ function DirectSaleControlHub({
           </div>
         </div>
       </div>
-
-      <DirectSaleCatalogDialog
-        open={catalogOpen}
-        onOpenChange={setCatalogOpen}
-        resources={directSaleResources}
-        currentItems={resolvedOrderItems}
-        currentTotal={Number(order.grand_total || 0)}
-        onAddItems={async (items) => {
-          try {
-            for (const entry of items) {
-              await api.post(`/sales-orders/${order.id}/items`, {
-                resource_item_id: entry.item.id,
-                quantity: entry.quantity,
-              });
-            }
-            await onRefresh("sales_order", order.id);
-            toast.success(`${items.length} pilihan ditambahkan ke transaksi`);
-          } catch (error) {
-            const err = error as { response?: { data?: { error?: string } } };
-            toast.error(err.response?.data?.error || "Gagal menambahkan item");
-          }
-        }}
-      />
     </div>
   );
 }
@@ -2921,7 +2450,6 @@ function DirectSaleControlHub({
 export function POSControlHub({
   action,
   menuItems,
-  posCatalog,
   onRefresh,
   canWriteBookings,
   canConfirmBookings,
@@ -2936,7 +2464,6 @@ export function POSControlHub({
     return (
       <DirectSaleControlHub
         order={action.data}
-        posCatalog={posCatalog}
         onRefresh={onRefresh}
         canWriteBookings={canWriteBookings}
         canSettleCash={canSettleCash}
