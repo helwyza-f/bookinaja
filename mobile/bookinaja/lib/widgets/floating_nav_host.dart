@@ -96,6 +96,7 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
   NavDock _dock = NavDock.bottom;
   bool _collapsed = false;
   bool _dragging = false;
+  bool _restored = false; // posisi tersimpan sudah dimuat? (hindari flash bawah)
   double _along = 0.5; // posisi sepanjang tepi kiri/kanan (fraksi tinggi)
   Offset? _dragLocal;
 
@@ -117,9 +118,12 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         _dock = NavDock.values[(p.getInt(_kDock) ?? 0).clamp(0, NavDock.values.length - 1)];
         _along = p.getDouble(_kAlong) ?? _along;
         _collapsed = p.getBool(_kCollapsed) ?? false;
+        _restored = true;
       });
       _sync();
-    } catch (_) {/* default */}
+    } catch (_) {
+      if (mounted) setState(() => _restored = true);
+    }
   }
 
   // Dorong state terkini ke controller bersama (setelah frame agar aman notify).
@@ -158,16 +162,17 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
     _save();
   }
 
-  void _onDragStart(LongPressStartDetails d) {
+  // Drag generik (dipakai long-press pada pill & pan pada bulatan).
+  void _beginDrag(Offset global) {
     BkHaptic.selection();
     setState(() {
       _dragging = true;
-      _dragLocal = _toLocal(d.globalPosition);
+      _dragLocal = _toLocal(global);
     });
   }
 
-  void _onDragUpdate(LongPressMoveUpdateDetails d) {
-    setState(() => _dragLocal = _toLocal(d.globalPosition));
+  void _moveDrag(Offset global) {
+    setState(() => _dragLocal = _toLocal(global));
   }
 
   void _onDragEnd(Size size) {
@@ -215,8 +220,10 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
           });
         }
         final axis = effDock == NavDock.bottom ? Axis.horizontal : Axis.vertical;
-        final showBubbleRest = _collapsed && !_dragging;
-        final pillShown = !_collapsed && !_dragging;
+        // Sebelum posisi tersimpan dipulihkan, sembunyikan (hindari flash di
+        // posisi default bawah lalu lompat ke sisi).
+        final showBubbleRest = _restored && _collapsed && !_dragging;
+        final pillShown = _restored && !_collapsed && !_dragging;
 
         // Penempatan pill mengembang sesuai dock.
         final pill = widget.pillBuilder(context, onHomeDoubleTap: _collapse, axis: axis);
@@ -275,10 +282,12 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                   padding: bubblePad,
                   child: SafeArea(
                     child: GestureDetector(
+                      // Bulatan: tap = mengembang; geser langsung = pindah (pan,
+                      // tanpa tahan-lama) supaya drag mudah ditemukan.
                       onTap: _expand,
-                      onLongPressStart: _onDragStart,
-                      onLongPressMoveUpdate: _onDragUpdate,
-                      onLongPressEnd: (_) => _onDragEnd(size),
+                      onPanStart: (d) => _beginDrag(d.globalPosition),
+                      onPanUpdate: (d) => _moveDrag(d.globalPosition),
+                      onPanEnd: (_) => _onDragEnd(size),
                       child: _NavBubble(icon: widget.collapsedIcon),
                     ),
                   ),
@@ -298,10 +307,10 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
     );
   }
 
-  // Bungkus pill dengan detektor long-press untuk memulai drag.
+  // Pill: long-press lalu geser (agar tak bentrok dengan tap item nav).
   Widget _dragWrap(Size size, Widget child) => GestureDetector(
-        onLongPressStart: _onDragStart,
-        onLongPressMoveUpdate: _onDragUpdate,
+        onLongPressStart: (d) => _beginDrag(d.globalPosition),
+        onLongPressMoveUpdate: (d) => _moveDrag(d.globalPosition),
         onLongPressEnd: (_) => _onDragEnd(size),
         child: child,
       );

@@ -71,7 +71,7 @@ class FloatingPillNav extends StatelessWidget {
     // VERTIKAL (dock kiri/kanan) — rail ramping ikon; item tinggi tetap, center
     // di tengah. Host yang memosisikan, jadi tanpa SafeArea/padding tepi.
     if (axis == Axis.vertical) {
-      Widget vItem(Widget w) => SizedBox(height: 58, width: 56, child: w);
+      Widget vItem(Widget w) => SizedBox(height: 66, width: 60, child: w);
       return Container(
         width: 64,
         decoration: BoxDecoration(

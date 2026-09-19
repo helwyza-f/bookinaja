@@ -120,7 +120,22 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
     }
   }
 
-  void _toggleMenu() => _menuOpen ? _menuCtrl.reverse() : _menuCtrl.forward();
+  // Snapshot posisi nav saat menu dibuka → speed-dial tak ikut berubah/flash
+  // bila state nav ter-notify di tengah animasi.
+  NavDock _menuDock = NavDock.bottom;
+  double _menuAlong = 0.5;
+  bool _menuCollapsed = false;
+
+  void _toggleMenu() {
+    if (_menuOpen) {
+      _menuCtrl.reverse();
+    } else {
+      _menuDock = _navCtrl.dock;
+      _menuAlong = _navCtrl.along;
+      _menuCollapsed = _navCtrl.collapsed;
+      _menuCtrl.forward();
+    }
+  }
   void _closeMenu() {
     if (_menuCtrl.value > 0) _menuCtrl.reverse();
   }
@@ -227,9 +242,9 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   /// [bottomOffset] = ruang dari tepi bawah sampai di atas pill.
   Widget _speedDial(BuildContext context, List<_Action> actions, double bottomOffset) {
     final t = _menuCtrl.value;
-    final dock = _navCtrl.dock;
-    final along = _navCtrl.along;
-    final collapsed = _navCtrl.collapsed;
+    final dock = _menuDock;
+    final along = _menuAlong;
+    final collapsed = _menuCollapsed;
 
     // Susunan item: menumpuk ke atas (dock bawah / collapsed), atau ke samping
     // tombol + saat dock kiri/kanan — mengikuti posisi tombol tambah.

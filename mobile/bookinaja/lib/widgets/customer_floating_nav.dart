@@ -57,7 +57,7 @@ class CustomerFloatingNav extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < destinations.length; i++)
-              SizedBox(height: 58, width: 56, child: item(i)),
+              SizedBox(height: 66, width: 60, child: item(i)),
           ],
         ),
       );
