@@ -30,10 +30,21 @@ const occupiedSlotSQL = `(
 	OR (status = 'pending' AND (hold_until > NOW() OR payment_status = 'awaiting_verification'))
 )`
 
-type Repository struct {
-	db  *sqlx.DB
-	rdb *redis.Client
+// StockHook = kait inventory (opsional) untuk potong/kembali stok F&B booking.
+// Diimplement oleh inventory.Repository; nil = modul tak terpasang.
+type StockHook interface {
+	ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, orderItemID, fnbItemID uuid.UUID, qty float64, actorID *uuid.UUID) error
+	ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, bookingID uuid.UUID, actorID *uuid.UUID) error
 }
+
+type Repository struct {
+	db    *sqlx.DB
+	rdb   *redis.Client
+	stock StockHook
+}
+
+// SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
+func (r *Repository) SetStockHook(h StockHook) { r.stock = h }
 
 // LogAudit menulis entri log aktivitas terpusat (best-effort).
 func (r *Repository) LogAudit(ctx context.Context, tenantID uuid.UUID, actorUserID *uuid.UUID, action, resourceType string, resourceID *uuid.UUID, metadata map[string]any) {
@@ -771,22 +782,18 @@ func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbIt
 	}
 	defer tx.Rollback()
 
-	query := `
+	var newItemID uuid.UUID
+	if err := tx.GetContext(ctx, &newItemID, `
 		INSERT INTO order_items (id, booking_id, fnb_item_id, quantity, price_at_purchase, status)
 		SELECT gen_random_uuid(), b.id, f.id, $3, f.price, 'delivered'
 		FROM bookings b
 		JOIN fnb_items f ON f.id = $2 AND f.tenant_id = b.tenant_id
-		WHERE b.id = $1`
-	result, err := tx.ExecContext(ctx, query, bookingID, fnbItemID, qty)
-	if err != nil {
+		WHERE b.id = $1
+		RETURNING id`, bookingID, fnbItemID, qty); err != nil {
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("ITEM FNB TIDAK VALID UNTUK TENANT INI")
+		}
 		return err
-	}
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if rows == 0 {
-		return fmt.Errorf("ITEM FNB TIDAK VALID UNTUK TENANT INI")
 	}
 	if err := r.recalculateBookingTotalsTx(ctx, tx, bookingID); err != nil {
 		return err
@@ -794,6 +801,13 @@ func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbIt
 	var booking Booking
 	if err := tx.GetContext(ctx, &booking, `SELECT * FROM bookings WHERE id = $1 LIMIT 1`, bookingID); err != nil {
 		return err
+	}
+	// Potong stok F&B booking (bila modul aktif & item dilacak) — per baris,
+	// idempoten via ref order_item.
+	if r.stock != nil {
+		if err := r.stock.ApplyBookingItemSaleTx(ctx, tx, booking.TenantID, newItemID, fnbItemID, float64(qty), actor.UserID); err != nil {
+			return err
+		}
 	}
 	if err := r.CreateBookingEvent(ctx, tx, BookingEventInput{
 		BookingID:   bookingID,
@@ -1396,6 +1410,13 @@ func (r *Repository) Delete(ctx context.Context, id, tenantID uuid.UUID, reason 
 		WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
 	`, id, tenantID, actor.Name, reason); err != nil {
 		return nil, err
+	}
+
+	// Kembalikan stok F&B yang sudah terpotong untuk booking ini (idempoten).
+	if r.stock != nil {
+		if err := r.stock.ReturnBookingSaleTx(ctx, tx, tenantID, id, actor.UserID); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

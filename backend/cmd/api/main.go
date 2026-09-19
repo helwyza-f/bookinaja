@@ -119,8 +119,10 @@ func main() {
 	inventoryRepo := inventory.NewRepository(db)
 	resourceRepo := resource.NewRepository(db, rdb)
 	salesRepo := sales.NewRepository(db)
+	salesRepo.SetStockHook(inventoryRepo) // potong/kembali stok saat lunas/hapus
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
+	reservationRepo.SetStockHook(inventoryRepo) // potong/kembali stok F&B booking
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)

@@ -29,31 +29,31 @@ type Order struct {
 	// FulfillmentStatus = progres penyiapan self-order (placed/preparing/ready),
 	// terpisah dari status bayar. Wajib ada field ini karena kolom baru di
 	// sales_orders ikut di setiap SELECT so.* (sqlx safe-mode).
-	FulfillmentStatus string                `db:"fulfillment_status" json:"fulfillment_status"`
-	Subtotal          float64               `db:"subtotal" json:"subtotal"`
-	DiscountAmount    float64               `db:"discount_amount" json:"discount_amount"`
-	GrandTotal        float64               `db:"grand_total" json:"grand_total"`
-	PaidAmount        float64               `db:"paid_amount" json:"paid_amount"`
-	BalanceDue        float64               `db:"balance_due" json:"balance_due"`
-	PaymentStatus     string                `db:"payment_status" json:"payment_status"`
-	PaymentMethod     string                `db:"payment_method" json:"payment_method"`
+	FulfillmentStatus string  `db:"fulfillment_status" json:"fulfillment_status"`
+	Subtotal          float64 `db:"subtotal" json:"subtotal"`
+	DiscountAmount    float64 `db:"discount_amount" json:"discount_amount"`
+	GrandTotal        float64 `db:"grand_total" json:"grand_total"`
+	PaidAmount        float64 `db:"paid_amount" json:"paid_amount"`
+	BalanceDue        float64 `db:"balance_due" json:"balance_due"`
+	PaymentStatus     string  `db:"payment_status" json:"payment_status"`
+	PaymentMethod     string  `db:"payment_method" json:"payment_method"`
 	// Nama tampil metode bayar (display_name tenant), diisi query detail via
 	// LEFT JOIN tenant_payment_methods — agar klien tak menampilkan kode mentah
 	// mis. "custom_xxxx". Fallback ke kode bila metode sudah dihapus.
-	PaymentMethodLabel string               `db:"payment_method_label" json:"payment_method_label"`
-	Notes             string                `db:"notes" json:"notes"`
-	CreatedByUserID   *uuid.UUID            `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
-	CompletedAt       *time.Time            `db:"completed_at" json:"completed_at,omitempty"`
-	CreatedAt         time.Time             `db:"created_at" json:"created_at"`
-	UpdatedAt         time.Time             `db:"updated_at" json:"updated_at"`
+	PaymentMethodLabel string     `db:"payment_method_label" json:"payment_method_label"`
+	Notes              string     `db:"notes" json:"notes"`
+	CreatedByUserID    *uuid.UUID `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
+	CompletedAt        *time.Time `db:"completed_at" json:"completed_at,omitempty"`
+	CreatedAt          time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt          time.Time  `db:"updated_at" json:"updated_at"`
 	// Soft-delete (kolom baru; wajib dipetakan karena SELECT so.*). null = aktif.
-	DeletedAt         *time.Time            `db:"deleted_at" json:"deleted_at,omitempty"`
-	DeletedBy         *string               `db:"deleted_by" json:"deleted_by,omitempty"`
-	DeletedReason     *string               `db:"deleted_reason" json:"deleted_reason,omitempty"`
-	PaymentMethods    []OrderPaymentMethod  `db:"-" json:"payment_methods"`
-	PaymentAttempts   []OrderPaymentAttempt `db:"-" json:"payment_attempts"`
-	Items             []OrderItem           `db:"-" json:"items"`
-	Events            []OrderEvent          `db:"-" json:"events"`
+	DeletedAt       *time.Time            `db:"deleted_at" json:"deleted_at,omitempty"`
+	DeletedBy       *string               `db:"deleted_by" json:"deleted_by,omitempty"`
+	DeletedReason   *string               `db:"deleted_reason" json:"deleted_reason,omitempty"`
+	PaymentMethods  []OrderPaymentMethod  `db:"-" json:"payment_methods"`
+	PaymentAttempts []OrderPaymentAttempt `db:"-" json:"payment_attempts"`
+	Items           []OrderItem           `db:"-" json:"items"`
+	Events          []OrderEvent          `db:"-" json:"events"`
 	// SelfOrderPaymentTiming = konfig alur bayar self-order tenant
 	// ('pay_first' | 'pay_later'). Diisi hanya pada detail customer agar app
 	// tahu kapan mengarahkan pembayaran. Bukan kolom sales_orders.
@@ -79,6 +79,7 @@ type OrderItem struct {
 	ID             uuid.UUID        `db:"id" json:"id"`
 	SalesOrderID   uuid.UUID        `db:"sales_order_id" json:"sales_order_id"`
 	ResourceItemID *uuid.UUID       `db:"resource_item_id" json:"resource_item_id,omitempty"`
+	FnbItemID      *uuid.UUID       `db:"fnb_item_id" json:"fnb_item_id,omitempty"`
 	ItemName       string           `db:"item_name" json:"item_name"`
 	ItemType       string           `db:"item_type" json:"item_type"`
 	Quantity       int              `db:"quantity" json:"quantity"`
@@ -91,6 +92,7 @@ type OrderItem struct {
 
 type AddItemInput struct {
 	ResourceItemID string  `json:"resource_item_id"`
+	FnbItemID      string  `json:"fnb_item_id"`
 	ItemName       string  `json:"item_name"`
 	ItemType       string  `json:"item_type"`
 	Quantity       int     `json:"quantity"`
@@ -109,9 +111,9 @@ type MenuOrderItemInput struct {
 // Pelanggan opsional: pakai CustomerID (existing) ATAU CustomerName+CustomerPhone
 // (find-or-create by phone, sama seperti flow booking). Kosong = walk-in anonim.
 type CreateMenuOrderInput struct {
-	CustomerID    string               `json:"customer_id"`
-	CustomerName  string               `json:"customer_name"`
-	CustomerPhone string               `json:"customer_phone"`
+	CustomerID    string `json:"customer_id"`
+	CustomerName  string `json:"customer_name"`
+	CustomerPhone string `json:"customer_phone"`
 	// TableID opsional: mengikat order kasir ke meja tenant (label di-snapshot).
 	// Kosong = tanpa meja (perilaku lama). Meja hanya relasi/label; channel tetap
 	// "kasir" (order walk-in staff, bukan self-order dine-in customer).

@@ -1486,6 +1486,7 @@ const autoFineStepMin = 15
 // effectiveSlotStep = granularitas jam-mulai EFEKTIF.
 //   - interval <= 0  → "Auto": granularitas halus (15m) → jam-mulai fleksibel.
 //   - interval  > 0  → override manual (mis. 30/60) untuk slot lebih sedikit.
+//
 // Selalu di-clamp min(step, durasi) agar tak pernah lebih kasar dari sesinya
 // sendiri. Minimal 1. Harus konsisten dengan slot_engine.dart (mobile) &
 // slot-engine.ts (web).
@@ -1514,7 +1515,8 @@ func effectiveSlotStep(intervalMin, durationMin int) int {
 // effectiveWindow = jendela operasional efektif dlm menit [openMin, closeMin).
 //   - is24h            → 00:00–24:00 (buka penuh).
 //   - close <= open    → lewat tengah malam: close dinaikkan +24j (mis. 18:00–
-//                        02:00 = 18:00–26:00), BUKAN di-clamp ke 24:00.
+//     02:00 = 18:00–26:00), BUKAN di-clamp ke 24:00.
+//
 // Harus konsisten dgn operatingWindow() di slot_engine.dart (mobile) & web.
 func effectiveWindow(openTime, closeTime string, is24h bool) (int, int) {
 	if is24h {

@@ -468,3 +468,165 @@ func (r *Repository) CancelOpname(ctx context.Context, tenantID uuid.UUID, actor
 	}
 	return nil
 }
+
+// ---------- Hook checkout (dipakai modul sales) ----------
+
+// tenantAndSettingsTx membaca tenant order + setelan inventory dalam tx.
+func (r *Repository) settingsFor(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (Settings, error) {
+	var s Settings
+	err := tx.GetContext(ctx, &s, `
+		SELECT inventory_enabled, inventory_allow_negative, inventory_auto_out_of_stock
+		FROM tenants WHERE id = $1`, tenantID)
+	return s, err
+}
+
+// ApplySaleTx memotong stok item terlacak pada sebuah sales order (idempoten via
+// unique ref). Dipanggil saat order lunas/selesai. allowNegative dipaksa true agar
+// tak menggagalkan order yang sudah dibayar (pre-check stok minus di add-item).
+func (r *Repository) ApplySaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, actorID *uuid.UUID) error {
+	var tenantID uuid.UUID
+	if err := tx.GetContext(ctx, &tenantID,
+		`SELECT tenant_id FROM sales_orders WHERE id = $1`, orderID); err != nil {
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		return err
+	}
+	settings, err := r.settingsFor(ctx, tx, tenantID)
+	if err != nil {
+		return err
+	}
+	if !settings.Enabled {
+		return nil
+	}
+	type line struct {
+		ItemID uuid.UUID `db:"fnb_item_id"`
+		Qty    float64   `db:"qty"`
+	}
+	var lines []line
+	if err := tx.SelectContext(ctx, &lines, `
+		SELECT fnb_item_id, SUM(quantity)::numeric AS qty
+		FROM sales_order_items
+		WHERE sales_order_id = $1 AND fnb_item_id IS NOT NULL
+		GROUP BY fnb_item_id`, orderID); err != nil {
+		return err
+	}
+	refType := "sales_order"
+	for _, ln := range lines {
+		if ln.Qty == 0 {
+			continue
+		}
+		m := Movement{ItemID: ln.ItemID, Delta: -ln.Qty, Reason: ReasonSale, RefType: &refType, RefID: &orderID}
+		m.SetActor(actorID)
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ReturnSaleTx mengembalikan stok yang telah terpotong untuk sebuah sales order
+// (mis. saat order dihapus). Hanya item yang benar-benar punya movement 'sale'
+// yang dikembalikan; idempoten via unique ref 'void_return'.
+func (r *Repository) ReturnSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, actorID *uuid.UUID) error {
+	var tenantID uuid.UUID
+	if err := tx.GetContext(ctx, &tenantID,
+		`SELECT tenant_id FROM sales_orders WHERE id = $1`, orderID); err != nil {
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		return err
+	}
+	settings, err := r.settingsFor(ctx, tx, tenantID)
+	if err != nil {
+		return err
+	}
+	if !settings.Enabled {
+		return nil
+	}
+	type line struct {
+		ItemID uuid.UUID `db:"item_id"`
+		Qty    float64   `db:"qty"`
+	}
+	var lines []line
+	// Jumlah yang dijual = -SUM(delta) pada movement 'sale' order ini.
+	if err := tx.SelectContext(ctx, &lines, `
+		SELECT item_id, -SUM(delta)::numeric AS qty
+		FROM stock_movements
+		WHERE tenant_id = $1 AND ref_type = 'sales_order' AND ref_id = $2 AND reason = 'sale'
+		GROUP BY item_id`, tenantID, orderID); err != nil {
+		return err
+	}
+	refType := "sales_order"
+	for _, ln := range lines {
+		if ln.Qty <= 0 {
+			continue
+		}
+		m := Movement{ItemID: ln.ItemID, Delta: ln.Qty, Reason: ReasonVoidReturn, RefType: &refType, RefID: &orderID}
+		m.SetActor(actorID)
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ApplyBookingItemSaleTx memotong stok untuk satu baris F&B yang ditambahkan ke
+// booking (ref order_item unik → idempoten per baris). allowNegative dipaksa true
+// (F&B booking dilayani langsung; pre-check di sisi pemanggil bila perlu).
+func (r *Repository) ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, orderItemID, fnbItemID uuid.UUID, qty float64, actorID *uuid.UUID) error {
+	if qty <= 0 {
+		return nil
+	}
+	settings, err := r.settingsFor(ctx, tx, tenantID)
+	if err != nil {
+		return err
+	}
+	if !settings.Enabled {
+		return nil
+	}
+	refType := "order_item"
+	m := Movement{ItemID: fnbItemID, Delta: -qty, Reason: ReasonSale, RefType: &refType, RefID: &orderItemID}
+	m.SetActor(actorID)
+	_, err = r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock)
+	return err
+}
+
+// ReturnBookingSaleTx mengembalikan seluruh stok F&B yang terpotong untuk sebuah
+// booking (dijumlahkan per item dari movement 'sale' baris order_item milik
+// booking). Idempoten via ref booking + reason void_return.
+func (r *Repository) ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, bookingID uuid.UUID, actorID *uuid.UUID) error {
+	settings, err := r.settingsFor(ctx, tx, tenantID)
+	if err != nil {
+		return err
+	}
+	if !settings.Enabled {
+		return nil
+	}
+	type line struct {
+		ItemID uuid.UUID `db:"item_id"`
+		Qty    float64   `db:"qty"`
+	}
+	var lines []line
+	if err := tx.SelectContext(ctx, &lines, `
+		SELECT sm.item_id, -SUM(sm.delta)::numeric AS qty
+		FROM stock_movements sm
+		JOIN order_items oi ON oi.id = sm.ref_id
+		WHERE sm.tenant_id = $1 AND sm.ref_type = 'order_item' AND sm.reason = 'sale'
+		  AND oi.booking_id = $2
+		GROUP BY sm.item_id`, tenantID, bookingID); err != nil {
+		return err
+	}
+	refType := "booking"
+	for _, ln := range lines {
+		if ln.Qty <= 0 {
+			continue
+		}
+		m := Movement{ItemID: ln.ItemID, Delta: ln.Qty, Reason: ReasonVoidReturn, RefType: &refType, RefID: &bookingID}
+		m.SetActor(actorID)
+		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, settings.AutoOutOfStock); err != nil {
+			return err
+		}
+	}
+	return nil
+}

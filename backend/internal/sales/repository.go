@@ -16,9 +16,20 @@ import (
 	"github.com/helwiza/backend/internal/platform/audit"
 )
 
-type Repository struct {
-	db *sqlx.DB
+// StockHook = kait inventory (opsional) untuk potong/kembali stok saat order
+// lunas/batal. Diimplement oleh inventory.Repository; nil = modul tak terpasang.
+type StockHook interface {
+	ApplySaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, actorID *uuid.UUID) error
+	ReturnSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, actorID *uuid.UUID) error
 }
+
+type Repository struct {
+	db    *sqlx.DB
+	stock StockHook
+}
+
+// SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
+func (r *Repository) SetStockHook(h StockHook) { r.stock = h }
 
 // LogAudit menulis entri log aktivitas terpusat (best-effort).
 func (r *Repository) LogAudit(ctx context.Context, tenantID uuid.UUID, actorUserID *uuid.UUID, action, resourceType string, resourceID *uuid.UUID, metadata map[string]any) {
@@ -361,10 +372,10 @@ func (r *Repository) CreateItem(ctx context.Context, orderID uuid.UUID, item Ord
 
 	query := `
 		INSERT INTO sales_order_items (
-			id, sales_order_id, resource_item_id, item_name, item_type,
+			id, sales_order_id, resource_item_id, fnb_item_id, item_name, item_type,
 			quantity, unit_price, subtotal, metadata, created_at, updated_at
 		) VALUES (
-			:id, :sales_order_id, :resource_item_id, :item_name, :item_type,
+			:id, :sales_order_id, :resource_item_id, :fnb_item_id, :item_name, :item_type,
 			:quantity, :unit_price, :subtotal, :metadata, :created_at, :updated_at
 		)`
 	if _, err := tx.NamedExecContext(ctx, query, item); err != nil {
@@ -485,7 +496,12 @@ func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID
 	// keepOpen=true (prabayar bon berjalan): catat pelunasan tapi jangan tutup —
 	// status dibiarkan apa adanya (open/pending_payment) agar item masih bisa
 	// ditambah; penutupan menyusul lewat Close setelah tagihan akhir lunas.
-	_, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE sales_orders
 		SET
 			status = CASE
@@ -502,8 +518,16 @@ func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID
 			paid_amount = grand_total,
 			balance_due = 0,
 			updated_at = NOW()
-		WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, paymentMethod, notes, keepOpen)
-	return err
+		WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, paymentMethod, notes, keepOpen); err != nil {
+		return err
+	}
+	// Pembayaran diterima (settled) → potong stok item terlacak (idempoten).
+	if r.stock != nil {
+		if err := r.stock.ApplySaleTx(ctx, tx, orderID, nil); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Cancel membatalkan order yang belum terbayar (open/pending_payment) — mis.
@@ -527,11 +551,26 @@ func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) er
 // Berlaku untuk status apa pun (termasuk selesai/paid), berbeda dari Cancel yang
 // hanya untuk order belum terbayar.
 func (r *Repository) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID, reason, deletedBy string) error {
-	_, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE sales_orders
 		SET deleted_at = NOW(), deleted_by = $3, deleted_reason = $4, updated_at = NOW()
 		WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`, orderID, tenantID, deletedBy, reason)
-	return err
+	if err != nil {
+		return err
+	}
+	// Kembalikan stok yang sudah terpotong (bila order pernah settled) — idempoten,
+	// hanya item yang benar-benar terpotong yang dikembalikan.
+	if n, _ := res.RowsAffected(); n > 0 && r.stock != nil {
+		if err := r.stock.ReturnSaleTx(ctx, tx, orderID, nil); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // UpdateFulfillmentStatus menyetel progres penyiapan self-order. Guard status &
@@ -761,7 +800,12 @@ func (r *Repository) ApplyManualSettlementPayment(ctx context.Context, orderID u
 	// Sama seperti SettleCash: walk-in (menu/direct_sale) langsung 'completed'
 	// agar tidak menggantung di 'paid'; booking/public tetap 'paid'.
 	// keepOpen=true → catat pelunasan tapi biarkan bon terbuka (prabayar).
-	_, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE sales_orders
 		SET status = CASE
 				WHEN $3 THEN status
@@ -776,12 +820,24 @@ func (r *Repository) ApplyManualSettlementPayment(ctx context.Context, orderID u
 			paid_amount = grand_total,
 			balance_due = 0,
 			updated_at = NOW()
-		WHERE id = $1`, orderID, methodCode, keepOpen)
-	return err
+		WHERE id = $1`, orderID, methodCode, keepOpen); err != nil {
+		return err
+	}
+	if r.stock != nil {
+		if err := r.stock.ApplySaleTx(ctx, tx, orderID, nil); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (r *Repository) UpdateSettlementFromGateway(ctx context.Context, orderID uuid.UUID, status string, paymentMethod *string) error {
-	_, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE sales_orders
 		SET payment_status = CASE
 				WHEN $2::text IN ('paid', 'settled') THEN 'settled'
@@ -802,8 +858,16 @@ func (r *Repository) UpdateSettlementFromGateway(ctx context.Context, orderID uu
 				ELSE balance_due
 			END,
 			updated_at = NOW()
-		WHERE id = $1`, orderID, status, paymentMethod)
-	return err
+		WHERE id = $1`, orderID, status, paymentMethod); err != nil {
+		return err
+	}
+	// Hanya potong stok bila pembayaran gateway sukses (paid/settled).
+	if r.stock != nil && (status == "paid" || status == "settled") {
+		if err := r.stock.ApplySaleTx(ctx, tx, orderID, nil); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (r *Repository) ListPOSActionFeed(ctx context.Context, tenantID uuid.UUID, limit int, windowMinutes int, search string) ([]POSActionFeedItem, error) {

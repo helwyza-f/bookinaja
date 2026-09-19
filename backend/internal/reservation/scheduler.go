@@ -147,8 +147,8 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 
 		if job.Status == "pending" || job.Status == "confirmed" {
 			if startIn <= 20*time.Minute && startIn > 19*time.Minute {
-				_ = s.sendReminder(job, 20)             // WA best-effort
-				s.pushBookingReminder(ctx, job, 20)     // push in-app best-effort
+				_ = s.sendReminder(job, 20)         // WA best-effort
+				s.pushBookingReminder(ctx, job, 20) // push in-app best-effort
 				// Tandai terkirim apa pun hasil WA agar tak dobel (dedup via kolom).
 				_ = s.repo.MarkReminderSent(ctx, mustParseUUID(job.ID), mustParseUUID(job.TenantID), "reminder_20m_sent_at")
 			}
