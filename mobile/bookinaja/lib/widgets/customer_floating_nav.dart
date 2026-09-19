@@ -15,33 +15,25 @@ class CustomerFloatingNav extends StatelessWidget {
     required this.destinations,
     required this.currentIndex,
     required this.onSelect,
-    this.onHomeDoubleTap,
     this.axis = Axis.horizontal,
   });
 
   final List<CustNavDest> destinations;
   final int currentIndex;
   final ValueChanged<int> onSelect;
-  // Double-tap Home (index 0) → collapse (disediakan FloatingNavHost).
-  final VoidCallback? onHomeDoubleTap;
   // Orientasi: horizontal (dock bawah) / vertical (dock kiri/kanan).
   final Axis axis;
 
   @override
   Widget build(BuildContext context) {
-    Widget item(int i) {
-      final w = _NavItem(
-        dest: destinations[i],
-        selected: i == currentIndex,
-        onTap: () {
-          if (i != currentIndex) BkHaptic.selection();
-          onSelect(i);
-        },
-      );
-      return i == 0 && onHomeDoubleTap != null
-          ? GestureDetector(onDoubleTap: onHomeDoubleTap, child: w)
-          : w;
-    }
+    Widget item(int i) => _NavItem(
+          dest: destinations[i],
+          selected: i == currentIndex,
+          onTap: () {
+            if (i != currentIndex) BkHaptic.selection();
+            onSelect(i);
+          },
+        );
 
     if (axis == Axis.vertical) {
       return Container(

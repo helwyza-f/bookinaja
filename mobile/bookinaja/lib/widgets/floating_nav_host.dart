@@ -54,11 +54,11 @@ class FloatingNavScope extends InheritedNotifier<FloatingNavController> {
 
 /// Host gesture untuk floating nav (AssistiveTouch-style). Membungkus pill nav
 /// dan menambah:
-///  - Long-press → drag; nav mengikuti jari (bulatan) → lepas → snap ke tepi
-///    terdekat (bawah / kiri / kanan). Pill tetap mengembang di tepi itu:
-///    horizontal saat di bawah, rail vertikal saat di kiri/kanan.
-///  - Double-tap Home → collapse jadi bulatan (bebaskan layar); tap bulatan →
-///    mengembang lagi.
+///  - Long-press pill → collapse jadi bulatan (bebaskan layar; tap item tetap
+///    navigasi, tanpa delay).
+///  - Seret bulatan → pindah, lepas → snap ke tepi terdekat (bawah/kiri/kanan);
+///    pill mengembang di tepi itu (horizontal di bawah, rail vertikal di sisi).
+///  - Tap bulatan → mengembang lagi.
 /// Dock, posisi (fraksi), & status collapse dipersist per [storageKey]
 /// (mis. 'admin'/'customer') supaya bertahan lintas sesi & rotasi.
 class FloatingNavHost extends StatefulWidget {
@@ -78,8 +78,7 @@ class FloatingNavHost extends StatefulWidget {
   final FloatingNavController controller;
 
   /// Membangun pill dengan [axis] sesuai dock (horizontal=bawah, vertical=sisi).
-  /// [onHomeDoubleTap] harus dipasang ke tombol Home (index 0).
-  final Widget Function(BuildContext context, {required VoidCallback onHomeDoubleTap, required Axis axis}) pillBuilder;
+  final Widget Function(BuildContext context, {required Axis axis}) pillBuilder;
 
   final bool keyboardOpen;
 
@@ -226,7 +225,7 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         final pillShown = _restored && !_collapsed && !_dragging;
 
         // Penempatan pill mengembang sesuai dock.
-        final pill = widget.pillBuilder(context, onHomeDoubleTap: _collapse, axis: axis);
+        final pill = widget.pillBuilder(context, axis: axis);
         final bubbleAlign = switch (effDock) {
           NavDock.bottom => const Alignment(0, 1),
           NavDock.left => Alignment(-1, _along * 2 - 1),
@@ -250,7 +249,7 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 150),
                   opacity: (pillShown && !widget.keyboardOpen) ? 1 : 0,
-                  child: _dragWrap(size, pill),
+                  child: _dragWrap(pill),
                 ),
               ),
             ),
@@ -263,7 +262,7 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 150),
                 opacity: pillShown ? 1 : 0,
-                child: SafeArea(child: _dragWrap(size, pill)),
+                child: SafeArea(child: _dragWrap(pill)),
               ),
             ),
           );
@@ -282,8 +281,9 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                   padding: bubblePad,
                   child: SafeArea(
                     child: GestureDetector(
-                      // Bulatan: tap = mengembang; geser langsung = pindah (pan,
-                      // tanpa tahan-lama) supaya drag mudah ditemukan.
+                      // Bulatan: tap = mengembang; geser = pindah. opaque +
+                      // pan menang lawan scroll konten di belakang.
+                      behavior: HitTestBehavior.opaque,
                       onTap: _expand,
                       onPanStart: (d) => _beginDrag(d.globalPosition),
                       onPanUpdate: (d) => _moveDrag(d.globalPosition),
@@ -307,11 +307,11 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
     );
   }
 
-  // Pill: long-press lalu geser (agar tak bentrok dengan tap item nav).
-  Widget _dragWrap(Size size, Widget child) => GestureDetector(
-        onLongPressStart: (d) => _beginDrag(d.globalPosition),
-        onLongPressMoveUpdate: (d) => _moveDrag(d.globalPosition),
-        onLongPressEnd: (_) => _onDragEnd(size),
+  // Pill: long-press → collapse jadi bulatan (tap item tetap navigasi; tak ada
+  // delay karena long-press ≠ tap). Pindah posisi dilakukan dengan menyeret
+  // bulatan setelah collapse.
+  Widget _dragWrap(Widget child) => GestureDetector(
+        onLongPress: _collapse,
         child: child,
       );
 }

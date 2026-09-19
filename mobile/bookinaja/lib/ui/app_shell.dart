@@ -79,7 +79,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   // Speed-dial menu tombol tengah (mode reservasi+kasir, ≥2 aksi). Mengembang
   // dari tombol, tanpa overlay gelap — bukan bottom sheet.
   late final AnimationController _menuCtrl;
-  bool get _menuOpen => _menuCtrl.value > 0.5;
+  bool _menuOpen = false;
   // State floating nav (dock/collapse) — dibagi ke layar (reserve dinamis) &
   // dipakai memosisikan speed-dial mengikuti tombol +.
   final FloatingNavController _navCtrl = FloatingNavController();
@@ -87,8 +87,14 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    // Animasi speed-dial diisolasi (AnimatedBuilder), TIDAK me-rebuild seluruh
+    // shell tiap frame — dulu itu menggoyang/flash rail nav saat menu dibuka.
+    // StatusListener hanya me-rebuild sekali saat menu benar-benar tertutup
+    // (untuk melepas layer-nya).
     _menuCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 240))
-      ..addListener(() => setState(() {}));
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.dismissed && mounted) setState(() {});
+      });
     // Rebuild shell saat dock/collapse berubah → speed-dial & host selaras.
     _navCtrl.addListener(_onNavChanged);
     ShellNav.instance.jumpTo.addListener(_onJumpRequest);
@@ -128,15 +134,18 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
 
   void _toggleMenu() {
     if (_menuOpen) {
+      setState(() => _menuOpen = false);
       _menuCtrl.reverse();
     } else {
       _menuDock = _navCtrl.dock;
       _menuAlong = _navCtrl.along;
       _menuCollapsed = _navCtrl.collapsed;
+      setState(() => _menuOpen = true);
       _menuCtrl.forward();
     }
   }
   void _closeMenu() {
+    if (_menuOpen) setState(() => _menuOpen = false);
     if (_menuCtrl.value > 0) _menuCtrl.reverse();
   }
 
@@ -363,11 +372,15 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
     // Posisi (bawah-tengah) ditentukan Align di Stack — JANGAN pakai Center di
     // sini karena Center mengisi penuh & ikut memusatkan vertikal.
     // Menu ekstra hanya relevan saat ≥2 aksi. Bila berubah, pastikan tertutup.
-    if (actions.length < 2 && _menuCtrl.value > 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _menuCtrl.value = 0);
+    if (actions.length < 2 && (_menuOpen || _menuCtrl.value > 0)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _menuCtrl.value = 0;
+        if (_menuOpen) setState(() => _menuOpen = false);
+      });
     }
 
-    Widget buildPill(BuildContext ctx, {required VoidCallback onHomeDoubleTap, required Axis axis}) {
+    Widget buildPill(BuildContext ctx, {required Axis axis}) {
       Widget pill = FloatingPillNav(
         destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
         currentIndex: safeIndex,
@@ -379,7 +392,6 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
         centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
         centerExpanded: actions.length >= 2 && _menuOpen,
         onCenter: () => _onCenter(context, actions),
-        onHomeDoubleTap: onHomeDoubleTap,
         axis: axis,
       );
       // Batasi lebar hanya saat horizontal (dock bawah) di tablet.
@@ -411,8 +423,11 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
             ),
             // Speed-dial di atas konten tapi di bawah pill (pill tetap bisa
             // ditekan untuk menutup). Hanya dibangun saat sedang animasi/terbuka.
-            if (actions.length >= 2 && _menuCtrl.value > 0 && !keyboardOpen)
-              _speedDial(context, actions, MediaQuery.of(context).viewPadding.bottom + 90),
+            if (actions.length >= 2 && (_menuOpen || _menuCtrl.value > 0) && !keyboardOpen)
+              AnimatedBuilder(
+                animation: _menuCtrl,
+                builder: (_, _) => _speedDial(context, actions, MediaQuery.of(context).viewPadding.bottom + 90),
+              ),
             // Saat keyboard terbuka (mis. ketik pencarian), pill diluncurkan
             // turun & dinonaktifkan — navigasi tak relevan saat mengetik, dan
             // pill mengambang di atas keyboard menutupi konten.
