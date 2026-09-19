@@ -15,11 +15,14 @@ class CustomerFloatingNav extends StatelessWidget {
     required this.destinations,
     required this.currentIndex,
     required this.onSelect,
+    this.onHomeDoubleTap,
   });
 
   final List<CustNavDest> destinations;
   final int currentIndex;
   final ValueChanged<int> onSelect;
+  // Double-tap Home (index 0) → collapse (disediakan FloatingNavHost).
+  final VoidCallback? onHomeDoubleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -40,14 +43,26 @@ class CustomerFloatingNav extends StatelessWidget {
             children: [
               for (var i = 0; i < destinations.length; i++)
                 Expanded(
-                  child: _NavItem(
-                    dest: destinations[i],
-                    selected: i == currentIndex,
-                    onTap: () {
-                      if (i != currentIndex) BkHaptic.selection();
-                      onSelect(i);
-                    },
-                  ),
+                  child: i == 0 && onHomeDoubleTap != null
+                      ? GestureDetector(
+                          onDoubleTap: onHomeDoubleTap,
+                          child: _NavItem(
+                            dest: destinations[i],
+                            selected: i == currentIndex,
+                            onTap: () {
+                              if (i != currentIndex) BkHaptic.selection();
+                              onSelect(i);
+                            },
+                          ),
+                        )
+                      : _NavItem(
+                          dest: destinations[i],
+                          selected: i == currentIndex,
+                          onTap: () {
+                            if (i != currentIndex) BkHaptic.selection();
+                            onSelect(i);
+                          },
+                        ),
                 ),
             ],
           ),

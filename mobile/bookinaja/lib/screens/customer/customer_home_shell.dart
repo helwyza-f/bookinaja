@@ -8,6 +8,7 @@ import '../../state/customer_shell_tab.dart';
 import '../../state/my_bookings_controller.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/auth_controller.dart';
+import '../../widgets/floating_nav_host.dart';
 import '../../theme.dart';
 import '../../widgets/customer_floating_nav.dart';
 import 'customer_profile_screen.dart';
@@ -98,19 +99,26 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
         ? 0
         : (context.watch<MyBookingsController>().active.data ?? const []).where((e) => e.needsAction).length;
 
-    Widget nav = CustomerFloatingNav(
-      currentIndex: i,
-      onSelect: CustomerShellTab.go,
-      destinations: [
-        (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Jelajah', badge: 0),
-        (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: needAction),
-        (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: 0),
-      ],
-    );
-    if (tablet) {
-      nav = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: nav);
+    const activeIcons = [Icons.explore, Icons.receipt_long, Icons.person];
+
+    Widget buildNav(BuildContext ctx, {required VoidCallback onHomeDoubleTap}) {
+      Widget nav = CustomerFloatingNav(
+        currentIndex: i,
+        onSelect: CustomerShellTab.go,
+        onHomeDoubleTap: onHomeDoubleTap,
+        destinations: [
+          (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Jelajah', badge: 0),
+          (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: needAction),
+          (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: 0),
+        ],
+      );
+      if (tablet) {
+        nav = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: nav);
+      }
+      return nav;
     }
 
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
       backgroundColor: BK.bg,
       // Pill mengambang di atas konten (konten menyisakan kFloatingNavReserve
@@ -118,7 +126,14 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
       body: Stack(
         children: [
           Positioned.fill(child: IndexedStack(index: i, children: pages)),
-          Align(alignment: Alignment.bottomCenter, child: nav),
+          Positioned.fill(
+            child: FloatingNavHost(
+              storageKey: 'customer',
+              collapsedIcon: activeIcons[i.clamp(0, activeIcons.length - 1)],
+              keyboardOpen: keyboardOpen,
+              pillBuilder: buildNav,
+            ),
+          ),
         ],
       ),
     );

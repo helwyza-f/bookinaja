@@ -18,6 +18,7 @@ class FloatingPillNav extends StatelessWidget {
     required this.onCenter,
     this.centerTooltip,
     this.centerExpanded = false,
+    this.onHomeDoubleTap,
   });
 
   final List<PillDest> destinations;
@@ -28,6 +29,8 @@ class FloatingPillNav extends StatelessWidget {
   final String? centerTooltip;
   // true saat menu speed-dial terbuka → tombol tengah berputar 45° (+ jadi ×).
   final bool centerExpanded;
+  // Double-tap tombol Home (index 0) → collapse nav (disediakan FloatingNavHost).
+  final VoidCallback? onHomeDoubleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +39,7 @@ class FloatingPillNav extends StatelessWidget {
     final left = <Widget>[];
     final right = <Widget>[];
     for (var i = 0; i < destinations.length; i++) {
-      final w = _NavItem(
+      Widget w = _NavItem(
         dest: destinations[i],
         selected: i == currentIndex,
         onTap: () {
@@ -44,6 +47,10 @@ class FloatingPillNav extends StatelessWidget {
           onSelect(i);
         },
       );
+      // Home (index 0) dapat double-tap → collapse (tap biasa tetap navigasi).
+      if (i == 0 && onHomeDoubleTap != null) {
+        w = GestureDetector(onDoubleTap: onHomeDoubleTap, child: w);
+      }
       (i < half ? left : right).add(w);
     }
 

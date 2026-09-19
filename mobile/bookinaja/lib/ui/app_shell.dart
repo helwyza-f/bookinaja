@@ -8,6 +8,7 @@ import '../ui/toast.dart';
 import '../ui/responsive.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/floating_pill_nav.dart';
+import '../widgets/floating_nav_host.dart';
 import '../widgets/grace_banner.dart';
 import '../widgets/master_detail.dart';
 import '../screens/dashboard.dart';
@@ -321,20 +322,24 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
       WidgetsBinding.instance.addPostFrameCallback((_) => _menuCtrl.value = 0);
     }
 
-    Widget pill = FloatingPillNav(
-      destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
-      currentIndex: safeIndex,
-      onSelect: (v) {
-        _closeMenu();
-        setState(() => _index = v);
-      },
-      centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
-      centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
-      centerExpanded: actions.length >= 2 && _menuOpen,
-      onCenter: () => _onCenter(context, actions),
-    );
-    if (tablet) {
-      pill = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: pill);
+    Widget buildPill(BuildContext ctx, {required VoidCallback onHomeDoubleTap}) {
+      Widget pill = FloatingPillNav(
+        destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
+        currentIndex: safeIndex,
+        onSelect: (v) {
+          _closeMenu();
+          setState(() => _index = v);
+        },
+        centerIcon: actions.length == 1 ? actions.first.icon : Icons.add_rounded,
+        centerTooltip: actions.length == 1 ? actions.first.label : 'Buat baru',
+        centerExpanded: actions.length >= 2 && _menuOpen,
+        onCenter: () => _onCenter(context, actions),
+        onHomeDoubleTap: onHomeDoubleTap,
+      );
+      if (tablet) {
+        pill = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: pill);
+      }
+      return pill;
     }
 
     return Scaffold(
@@ -362,20 +367,12 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
             // Saat keyboard terbuka (mis. ketik pencarian), pill diluncurkan
             // turun & dinonaktifkan — navigasi tak relevan saat mengetik, dan
             // pill mengambang di atas keyboard menutupi konten.
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: IgnorePointer(
-                ignoring: keyboardOpen,
-                child: AnimatedSlide(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOut,
-                  offset: keyboardOpen ? const Offset(0, 2) : Offset.zero,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 150),
-                    opacity: keyboardOpen ? 0 : 1,
-                    child: pill,
-                  ),
-                ),
+            Positioned.fill(
+              child: FloatingNavHost(
+                storageKey: 'admin',
+                collapsedIcon: dests[safeIndex].activeIcon,
+                keyboardOpen: keyboardOpen,
+                pillBuilder: buildPill,
               ),
             ),
           ],
