@@ -3,287 +3,433 @@
 Status: **DRAFT / belum diimplement**
 Terakhir diperbarui: 2026-09-19
 Pemilik keputusan: owner produk
+Migrasi berikutnya tersedia: **000103** (000102 = cleanup direct_sale sudah dibuat)
 
-Dokumen ini menganalisis dan menspesifikasikan fitur **inventory (stok)** dan
-**stock opname** untuk Bookinaja, yang harus bekerja di semua mode tenant
-(`pos_only`, `booking_only`, `booking_pos`) dan beragam jenis usaha (kafe, resto,
-ritel/toko, rental jasa/waktu).
+Fitur **inventory (stok)** + **stock opname** untuk Bookinaja, bekerja di semua
+mode tenant (`pos_only`, `booking_only`, `booking_pos`) dan beragam jenis usaha
+(kafe, resto, ritel/toko, rental jasa/waktu). Roadmap bertahap **Fase 1 → 2 → 3**;
+dokumen ini merinci ketiganya agar Fase 1 tak menutup jalan Fase 2/3.
 
-Target bertahap: **Fase 1 → Fase 2 → Fase 3** (semua sudah masuk roadmap; dokumen
-ini membingkai ketiganya agar Fase 1 tak menutup jalan Fase 2/3).
+Daftar isi:
+1. Temuan verifikasi (basis desain)
+2. Konsep & prinsip inti
+3. Reframe fnb → katalog universal
+4. Keputusan desain (resolved)
+5. Model data + DDL (Fase 1)
+6. Backend: service, hook point, idempotensi
+7. API (endpoint + permission)
+8. Alur end-to-end
+9. Mobile (UI/UX)
+10. Laporan
+11. Fase 2 — Resep/Bahan Baku (BOM)
+12. Fase 3 — Valuasi & HPP
+13. Matriks per mode
+14. Edge case & test checklist
+15. Rollout / urutan implementasi
+16. Utang teknis & catatan lanjutan
 
 ---
 
-## 0. Temuan verifikasi codebase (basis desain)
+## 1. Temuan verifikasi codebase & produksi (basis desain)
 
-Sebelum mendesain, klaim arsitektur diverifikasi langsung ke kode:
+1. **Mode resource `direct_sale`/`hybrid` sudah dihapus** (migrasi `000097`):
+   `resources.operating_mode` dikunci `'timed'`. Resource = kapasitas waktu
+   (booking), **tak pernah** butuh stok.
+2. **`fnb_items` = katalog jualan TUNGGAL** (kasir mobile `MenuItem` ← fnb).
+3. **Sisa `direct_sale` sudah dibersihkan** (PR cleanup, migrasi 000102): default
+   `order_kind`→`menu`, `item_type`→`fnb`. Verifikasi produksi 2026-09-19: 0 baris
+   `direct_sale`/`hybrid` di `order_kind`/`item_type`/`operating_mode`.
 
-1. **"Direct sale" sebagai mode resource / jenis barang sudah dihapus.**
-   Migrasi `000097_resource_operating_mode_timed_only.up.sql` memaksa semua
-   `resources.operating_mode = 'timed'` dan mengunci constraint ke `'timed'` saja.
-   Komentar migrasi: *"Barang yang dijual langsung tanpa jadwal masuk lewat Menu
-   (fnb), bukan resource — mirror kasir yang cuma jual satu jenis katalog."*
-   → Resource = **kapasitas waktu (booking)**, bukan barang. Tidak pernah butuh stok.
+**Implikasi:** inventory menempel pada **satu tabel = `fnb_items`**. Resource
+dikecualikan total.
 
-2. **`fnb_items` sudah menjadi katalog jualan TUNGGAL untuk kasir.**
-   Kasir mobile (`models/menu_item.dart` → `MenuItem`) memuat item dari fnb
-   (`is_available`, kategori via `utils/fnb_category.dart`). Tidak ada katalog kedua.
+Referensi kode yang dipakai spec ini:
+- Katalog: `backend/internal/fnb/{model,handler,repository}.go`; rute `fnbGroup` di
+  `router/protected/router.go:521`.
+- Pola opt-in per-tenant: modul `cash` (`internal/cash`, setelan = kolom di tabel
+  `tenants`, mis. `cash_drawer_enabled`), migrasi 076/077.
+- Pola sesi + selisih: `cash.Session`/`cash.Movement` (`internal/cash/model.go`).
+- Titik potong pembayaran: `sales.Repository.SettleCash` (repo.go:479),
+  `ApplyManualSettlementPayment` (repo.go:760), `SetFulfillmentStatus` (dine-in/
+  takeaway → 'ready'), gate `completesOnSettleSQL` (repo.go:477).
+- Permission: `backend/internal/tenant/permissions.go`.
+- Laporan mobile: `mobile/.../screens/reports_screen.dart` (`ReportKind`),
+  `report_section_export.dart`.
 
-3. **Sisa "direct_sale" yang masih ada BUKAN katalog**, hanya label internal:
-   - `sales_orders.order_kind` default `'direct_sale'` (migrasi 000060) — label
-     pembukuan untuk sales order generik (non-menu, non-booking).
-   - `sales_order_items.item_type` default `'direct_sale'` — sisa lama.
-   Keduanya tidak memunculkan produk yang bisa dijual dari UI. Aman; jadwalkan
-   pembersihan/rename terpisah (lihat §9).
+---
 
-**Implikasi:** Inventory hanya perlu menempel pada **satu tabel katalog =
-`fnb_items`**. Resource dikecualikan total. Ini menyederhanakan seluruh desain.
+## 2. Konsep & prinsip inti
 
-### 0.1 Verifikasi data produksi (2026-09-19)
+### 2.1 Definisi
+- **Inventory / stok**: jumlah barang fisik saat ini (masuk → keluar → sisa).
+- **Stock opname**: hitung fisik berkala; bandingkan sistem vs fisik; rekam
+  **selisih (variance)**; sesuaikan sistem ke fisik. = "Rekap Kas untuk barang".
 
-Query langsung ke DB produksi (`bookinaja_db`) mengonfirmasi tak ada sisa
-`direct_sale`/`hybrid` di data — cleanup 100% aman:
+### 2.2 Opt-in dua lapis (kunci lintas-mode)
+1. **Modul per tenant** (`inventory_enabled`) — seperti modul cash. Default MATI.
+2. **Flag `track_stock` per item** — hanya item yang dicentang yang dilacak.
 
-| Kolom | Nilai ditemukan | Baris |
+Item `track_stock=false` → perilaku **persis seperti sekarang** (`is_available`
+Ready/Habis). Zero regresi untuk tenant/booking/jasa.
+
+### 2.3 Ledger-based
+Stok = `SUM(delta)` dari `stock_movements`. Kolom cache `fnb_items.stock_qty`
+di-maintain **dalam transaksi yang sama** dengan penulisan movement (bukan trigger,
+agar eksplisit & mudah diuji). Sumber kebenaran tetap ledger — cache bisa
+di-rebuild kapan saja: `stock_qty = COALESCE(SUM(delta),0)`.
+
+---
+
+## 3. Reframe `fnb_items` → Katalog Produk universal
+
+Tabel & endpoint **tetap `fnb_*`** (hindari migrasi berisiko + wiring luas). Yang
+berubah:
+- **UI label mode-aware**: F&B lihat "Menu", ritel lihat "Produk/Katalog".
+  Diturunkan dari `app_mode` + `kind` item (tanpa ubah schema kata "fnb").
+- **Tambah dimensi kolom** (lihat DDL §5).
+
+---
+
+## 4. Keputusan desain (RESOLVED)
+
+| # | Topik | Keputusan |
 |---|---|---|
-| `sales_orders.order_kind` | `menu` | 40 (satu-satunya) |
-| `sales_order_items.item_type` | `fnb` | 56 (satu-satunya) |
-| `resources.operating_mode` | `timed` | 2 (satu-satunya) |
-
-Tak ada baris `direct_sale`/`booking` di `order_kind`, tak ada `direct_sale` di
-`item_type`, tak ada `direct_sale`/`hybrid` di `operating_mode`. Cabang kompat
-`direct_sale` di kode adalah dead code. Default kolom lama (`order_kind`
-DEFAULT `direct_sale`, `item_type` DEFAULT `direct_sale`) tak pernah terpakai —
-aplikasi selalu menulis `menu`/`fnb`. Cleanup dilakukan di PR terpisah
-("cleanup direct_sale") sebelum implementasi inventory (lihat §9).
+| D1 | Tipe kuantitas | `NUMERIC(14,3)` — **mendukung pecahan** (kg/ml/timbangan & bahan baku Fase 2). UI boleh membatasi step per item lewat `unit` (mis. `pcs` → step 1). |
+| D2 | Titik potong stok (`sale`) | Saat order **menjadi `completed`/`paid`** (bukan saat dibuat). Reuse gate `completesOnSettleSQL` + `SetFulfillmentStatus`. Order gagal-bayar tak menggerus stok. |
+| D3 | Selama opname berjalan | **Tidak** mengunci penjualan. `system_qty` di-snapshot saat baris diisi; `variance` & `opname_adjust` dihitung saat **tutup** terhadap `stock_qty` live (rekonsiliasi via movement bertimestamp). |
+| D4 | Stok habis | **Opsi per tenant** `inventory_allow_negative` (default `false` = blokir jual saat ≤0; `true` = izinkan minus + peringatan). |
+| D5 | Valuasi (Fase 3) | **Rata-rata bergerak (weighted moving average)**. Hindari FIFO/lot di awal. |
+| D6 | Permission | `inventory.read` / `inventory.adjust` / `inventory.opname`. Adjust & opname **owner-only default**, bisa diberikan ke staf. Read boleh diberikan luas. |
+| D7 | Auto habis | `inventory_auto_out_of_stock` (opsional per tenant): saat `stock_qty ≤ 0` set `is_available=false` otomatis; saat restock >0 balik `true` bila sebelumnya di-auto-nol-kan. |
+| D8 | Multi-outlet | Di luar cakupan (1 tenant = 1 lokasi). Disiapkan jalur: bila perlu, tambah `location_id` ke movements + cache per lokasi. |
 
 ---
 
-## 1. Konsep: inventory vs stock opname
+## 5. Model data + DDL (Fase 1)
 
-- **Inventory / stok** = jumlah barang fisik saat ini. Sistem mencatat aliran:
-  masuk (beli/restock) → keluar (terjual/rusak) → sisa.
-- **Stock opname** = penghitungan fisik berkala. Staf menghitung barang nyata,
-  membandingkan dengan catatan sistem, merekam **selisih (variance)**, lalu
-  menyesuaikan sistem ke fisik.
-
-Analog langsung dengan **Rekap Kas** yang sudah ada (sesi kas → hitung fisik laci
-→ selisih → tutup). Stock opname = "rekap kas untuk barang". Pola, mental model,
-dan komponen UI bisa di-reuse.
-
----
-
-## 2. Prinsip inti (yang bikin cocok di semua mode)
-
-### 2.1 Opt-in dua lapis
-1. **Modul inventory opt-in per tenant** — seperti modul `cash` (migrasi 076/077).
-   Tenant jasa/booking murni tinggal matikan → UI bersih, nol beban.
-2. **Flag `track_stock` per item** — tiap item katalog bisa dilacak atau tidak.
-   "Es Teh" dilacak; "Biaya kemasan"/"Jasa antar" tidak. Satu fitur melayani
-   ritel, kafe, resto, sampai rental-yang-jual-snack, tanpa memaksa siapa pun.
-
-Item `track_stock=false` → berperilaku **persis seperti sekarang**
-(`is_available` boolean Ready/Habis). Zero regresi.
-
-### 2.2 Ledger-based (bukan kolom qty tunggal yang di-UPDATE)
-Stok = `SUM(delta)` dari tabel `stock_movements`. Alasannya sama dengan filosofi
-soft-delete & audit yang sudah dipakai: bisa diaudit, ditelusuri, dipulihkan, dan
-konsisten. Kolom `stock_qty` cache boleh ada untuk performa (di-maintain lewat
-trigger/aplikasi), tapi sumber kebenaran = ledger.
-
-### 2.3 Kebijakan stok habis per tenant
-Setelah stok 0: **default blokir jual**, tapi tenant bisa mengaktifkan "izinkan
-stok minus" (umum di kafe: jual dulu, sesuaikan saat opname). Pengaturan per
-tenant. (Keputusan diambil: **opsi per tenant**.)
-
----
-
-## 3. Reframe: `fnb_items` → Katalog Produk universal
-
-`fnb_items` secara konsep sudah katalog umum; yang kurang hanya **penamaan** dan
-**dimensi jenis + stok**. Rencana:
-
-- **Naming/positioning (UI):** "Menu" → "Katalog / Produk" (label mode-aware:
-  tenant F&B tetap boleh lihat "Menu", ritel lihat "Produk"). Tabel & endpoint
-  boleh tetap `fnb_*` untuk hindari migrasi berisiko; cukup alias di UI.
-- **Tambah dimensi (kolom baru di `fnb_items`):**
-  - `kind` VARCHAR — `food` | `drink` | `retail` | `service` | `other`
-    (default `other`; dipakai untuk label/ikon & aturan default stok, mis.
-    `service` biasanya `track_stock=false`).
-  - `sku` VARCHAR NULL — kode barang ritel (opsional, unik per tenant bila diisi).
-  - `unit` VARCHAR — satuan jual (`pcs`, `porsi`, `botol`, `cup`, …); default `pcs`.
-  - `track_stock` BOOL default false.
-  - `stock_qty` NUMERIC default 0 (cache dari ledger).
-  - `low_stock_threshold` NUMERIC NULL — ambang alert.
-  - `cost_price` NUMERIC default 0 — HPP untuk nilai stok & margin (Fase 3).
-
-> Catatan: `price` sudah ada; `is_available` tetap dipertahankan sebagai override
-> manual (mis. habis padahal stok sistem >0, atau menu dimatikan sementara).
-
----
-
-## 4. Model data (bertahap)
-
-### Fase 1 — Simple per-item stock
-```
-fnb_items  (+ kolom §3)
-
-stock_movements                      -- ledger, seperti cash movements
-  id, tenant_id, item_id,
-  delta NUMERIC,                     -- + masuk / - keluar
-  reason VARCHAR,                    -- 'restock' | 'sale' | 'void_return'
-                                     -- | 'opname_adjust' | 'waste' | 'manual'
-  ref_type VARCHAR NULL,            -- 'sales_order' | 'booking' | 'opname' | ...
-  ref_id UUID NULL,
-  unit_cost NUMERIC NULL,           -- utk valuasi (opsional Fase 1, wajib Fase 3)
-  note TEXT, actor_user_id, actor_name,
-  created_at
-
-stock_opname_sessions
-  id, tenant_id, status ('open'|'closed'),
-  started_by, started_at, closed_at, note
-
-stock_opname_lines
-  id, session_id, item_id,
-  system_qty NUMERIC,               -- snapshot saat sesi dibuka
-  counted_qty NUMERIC NULL,         -- diisi staf
-  variance NUMERIC,                 -- counted - system
-  note
+### 5.1 Setelan tenant (mirror pola cash)
+```sql
+-- migrasi 000103 (up)
+ALTER TABLE tenants
+  ADD COLUMN IF NOT EXISTS inventory_enabled            boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS inventory_allow_negative     boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS inventory_auto_out_of_stock  boolean NOT NULL DEFAULT false;
 ```
 
-### Fase 2 — Resep / Bahan Baku (BOM)
-```
-inventory_ingredients               -- bahan baku (bukan item jual)
-  id, tenant_id, name, unit ('gr','ml','pcs'),
-  stock_qty, low_stock_threshold, cost_price
+### 5.2 Kolom katalog (`fnb_items`)
+```sql
+ALTER TABLE fnb_items
+  ADD COLUMN IF NOT EXISTS kind                 varchar(16)  NOT NULL DEFAULT 'other',
+  ADD COLUMN IF NOT EXISTS sku                  varchar(64),
+  ADD COLUMN IF NOT EXISTS unit                 varchar(16)  NOT NULL DEFAULT 'pcs',
+  ADD COLUMN IF NOT EXISTS track_stock          boolean      NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS stock_qty            numeric(14,3) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS low_stock_threshold  numeric(14,3),
+  ADD COLUMN IF NOT EXISTS cost_price           numeric(14,2) NOT NULL DEFAULT 0;
 
-recipes                             -- 1 item katalog → banyak bahan
-  id, tenant_id, item_id (fnb_items),
-recipe_lines
-  recipe_id, ingredient_id, qty_per_unit  -- mis. 1 latte = 18gr kopi + 200ml susu
+-- kind: 'food' | 'drink' | 'retail' | 'service' | 'other'
+-- SKU unik per tenant BILA diisi (partial unique)
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_fnb_items_tenant_sku
+  ON fnb_items (tenant_id, sku) WHERE sku IS NOT NULL AND sku <> '';
+-- alert menipis cepat
+CREATE INDEX IF NOT EXISTS idx_fnb_items_low_stock
+  ON fnb_items (tenant_id) WHERE track_stock AND low_stock_threshold IS NOT NULL;
 ```
-Saat item bertakaran-resep terjual: kurangi **bahan baku**, bukan item jual.
-`stock_movements` diperluas agar bisa merujuk `ingredient_id` (atau tabel
-`ingredient_movements` terpisah — putuskan saat Fase 2).
 
-### Fase 3 — Valuasi & HPP
-Tak butuh tabel baru signifikan; memanfaatkan `unit_cost`/`cost_price`:
-- Nilai stok saat ini = Σ(stock_qty × cost_price).
-- HPP terjual & margin per produk → nyambung ke laporan Laba/Rugi yang ada.
-- Metode kos: mulai dari **rata-rata / harga beli terakhir** (hindari FIFO/lot
-  di awal — kompleks).
+### 5.3 Ledger mutasi stok
+```sql
+CREATE TABLE IF NOT EXISTS stock_movements (
+  id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  item_id       uuid NOT NULL REFERENCES fnb_items(id) ON DELETE CASCADE,
+  delta         numeric(14,3) NOT NULL,          -- + masuk / - keluar
+  reason        varchar(24) NOT NULL,            -- restock|sale|void_return|opname_adjust|waste|manual
+  ref_type      varchar(24),                     -- sales_order|booking|opname|null
+  ref_id        uuid,
+  unit_cost     numeric(14,2),                   -- utk valuasi (rata-rata bergerak)
+  note          text NOT NULL DEFAULT '',
+  actor_user_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  actor_name    text NOT NULL DEFAULT '',
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT stock_movements_reason_check
+    CHECK (reason IN ('restock','sale','void_return','opname_adjust','waste','manual'))
+);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_item
+  ON stock_movements (tenant_id, item_id, created_at DESC);
+
+-- IDEMPOTENSI: satu (ref_type, ref_id, item, reason) hanya boleh sekali
+-- (cegah dobel-kurang saat retry webhook/settlement). NULL ref = manual/opname.
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_stock_movements_ref
+  ON stock_movements (tenant_id, ref_type, ref_id, item_id, reason)
+  WHERE ref_id IS NOT NULL;
+```
+
+### 5.4 Sesi opname (mirror cash.Session)
+```sql
+CREATE TABLE IF NOT EXISTS stock_opname_sessions (
+  id          uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  status      varchar(12) NOT NULL DEFAULT 'open',   -- open|closed|cancelled
+  started_by  uuid REFERENCES users(id) ON DELETE SET NULL,
+  started_by_name text NOT NULL DEFAULT '',
+  started_at  timestamptz NOT NULL DEFAULT now(),
+  closed_by   uuid REFERENCES users(id) ON DELETE SET NULL,
+  closed_at   timestamptz,
+  note        text NOT NULL DEFAULT '',
+  CONSTRAINT stock_opname_status_check CHECK (status IN ('open','closed','cancelled'))
+);
+-- Maks 1 sesi opname 'open' per tenant.
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_opname_open_per_tenant
+  ON stock_opname_sessions (tenant_id) WHERE status = 'open';
+
+CREATE TABLE IF NOT EXISTS stock_opname_lines (
+  id           uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  session_id   uuid NOT NULL REFERENCES stock_opname_sessions(id) ON DELETE CASCADE,
+  item_id      uuid NOT NULL REFERENCES fnb_items(id) ON DELETE CASCADE,
+  system_qty   numeric(14,3) NOT NULL,     -- snapshot stok saat baris diinput
+  counted_qty  numeric(14,3),              -- fisik (diisi staf); NULL = belum
+  variance     numeric(14,3),             -- diisi saat tutup: counted - stok_live
+  note         text NOT NULL DEFAULT '',
+  UNIQUE (session_id, item_id)
+);
+```
+
+### 5.5 Down migration
+Drop tabel opname (lines→sessions), `stock_movements`, kolom `fnb_items`, kolom
+`tenants`. (Data stok hilang saat rollback — dokumentasikan.)
 
 ---
 
-## 5. Alur (Fase 1)
+## 6. Backend: service, hook point, idempotensi
 
-1. **Terima/Restock**: staf input "+50 Es Teh (harga beli X)" → movement
-   `restock` (+50, unit_cost=X). `stock_qty` naik.
-2. **Penjualan auto-kurang**: checkout POS → tiap item `track_stock` membuat
-   movement `sale` (−qty, ref sales_order). Berlaku untuk semua jalur keluar:
-   kasir walk-in, dine-in/takeaway, order online (fnb_published/self-order),
-   dan F&B yang ditambahkan ke booking.
-3. **Void/Hapus order → kembalikan stok**: bila order dibatalkan/di-soft-delete,
-   buat movement `void_return` (+qty). **WAJIB** — kalau tidak, opname selalu
-   selisih (isu paralel dengan variance kas pada transaksi tunai terhapus).
-4. **Stock opname**: buka sesi → sistem snapshot `system_qty` semua item terlacak
-   → staf isi `counted_qty` → selisih tampil (kelebihan/kekurangan) → tutup sesi
-   → movement `opname_adjust` menyamakan sistem ke fisik. Persis pola "selisih
-   shift" kas.
-5. **Alert menipis**: `stock_qty ≤ low_stock_threshold` → badge di katalog +
-   (opsional) notifikasi via inbox/push tenant yang sudah ada.
-6. **Auto habis (opsional per tenant)**: `stock_qty = 0` → set `is_available=false`
-   otomatis (bisa dinyalakan/dimatikan tenant).
+Modul baru `internal/inventory` (service + repository + handler), pola sama seperti
+`internal/cash`.
+
+### 6.1 Primitive: `applyMovement(tx, m)`
+Semua perubahan stok lewat satu fungsi, dalam transaksi:
+1. INSERT `stock_movements` (kena unique idempotensi bila ref diisi → `ON CONFLICT DO NOTHING`, deteksi apakah benar-benar tersisip).
+2. UPDATE `fnb_items.stock_qty = stock_qty + delta` untuk item (baris yang sama dikunci `FOR UPDATE`).
+3. Bila D7 `inventory_auto_out_of_stock`: set `is_available` sesuai `stock_qty>0`.
+4. (Fase 3) update `cost_price` rata-rata bergerak saat `reason='restock'`:
+   `cost_price = (stock_qty_lama*cost_lama + delta*unit_cost) / (stock_qty_lama+delta)`.
+
+### 6.2 Hook `sale` (kurang stok)
+Titik: transisi order → `completed`/`paid` (D2). Untuk tiap `sales_order_items`
+yang item-nya `track_stock`:
+- `applyMovement(delta=-qty, reason='sale', ref_type='sales_order', ref_id=order.id)`.
+- Idempoten via unique index (ref+item+reason) → aman saat retry.
+- **Guard stok minus (D4)**: bila `inventory_allow_negative=false`, checkout **memvalidasi lebih awal** (saat add item / sebelum settle) menolak qty > stok tersedia; validasi kedua di titik potong sebagai jaring pengaman.
+Implementasi menempel di: `SettleCash`, `ApplyManualSettlementPayment`, dan
+`SetFulfillmentStatus`→'ready' (dine-in/takeaway). Idempotensi memastikan hanya
+salah satu yang efektif mengurangi.
+
+### 6.3 Hook `void_return` (kembalikan stok)
+Saat order/booking dibatalkan **atau** di-soft-delete **setelah** pernah `sale`:
+- Untuk tiap item yang punya movement `sale` pada order itu → `applyMovement(delta=+qty, reason='void_return', ref_type='sales_order', ref_id=order.id)`.
+- Idempoten (ref+item+reason unik). WAJIB, sejalan aturan soft-delete laporan.
+
+### 6.4 Jalur keluar lain
+- **Booking add-on F&B** (`order_items` terkait booking): perlakukan sama — kurang saat booking terbayar/selesai, kembalikan saat batal.
+- **Order online / self-order**: titik potong = konfirmasi/lunas (D2), bukan saat order dibuat.
+
+### 6.5 Opname (buka → isi → tutup)
+- **Buka**: buat `stock_opname_sessions` (guard 1 open/tenant). Tak menyalin baris (item bisa banyak) — baris dibuat saat diisi.
+- **Isi baris**: untuk tiap item, simpan `system_qty = stock_qty saat itu` + `counted_qty`. Boleh diisi bertahap.
+- **Tutup**: untuk tiap baris berisi `counted_qty`, hitung `variance = counted_qty − stock_qty(live)`; bila `variance ≠ 0` → `applyMovement(delta=variance, reason='opname_adjust', ref_type='opname', ref_id=session.id)`. Set sesi `closed`. (D3: tidak mengunci penjualan; variance dihitung terhadap live saat tutup.)
+- **Batal**: sesi `cancelled`, tanpa movement.
 
 ---
 
-## 6. Matriks penerapan per mode / jenis usaha
+## 7. API (endpoint + permission)
 
-| Tenant | Contoh | Modul inventory | Item terlacak |
+Grup baru `adminArea.Group("/inventory")` (mirror `fnbGroup`/`cashGroup`).
+Semua butuh modul aktif (`inventory_enabled`) — middleware/guard kembalikan 409/404
+bila mati.
+
+| Method | Path | Permission | Fungsi |
+|---|---|---|---|
+| GET | `/inventory/settings` | `inventory.read` | baca setelan tenant |
+| PUT | `/inventory/settings` | `settings.content` / owner | ubah enable/allow_negative/auto_oos |
+| GET | `/inventory/items` | `inventory.read` | daftar item + stok + status (aman/menipis/habis) |
+| POST | `/inventory/movements` | `inventory.adjust` | restock / waste / manual (delta + reason + unit_cost + note) |
+| GET | `/inventory/items/:id/movements` | `inventory.read` | kartu stok (riwayat) |
+| GET | `/inventory/opname/current` | `inventory.read` | sesi opname terbuka + baris |
+| POST | `/inventory/opname/open` | `inventory.opname` | buka sesi |
+| PUT | `/inventory/opname/line` | `inventory.opname` | upsert baris (item + counted_qty) |
+| POST | `/inventory/opname/close` | `inventory.opname` | tutup + generate adjust |
+| POST | `/inventory/opname/cancel` | `inventory.opname` | batalkan sesi |
+| GET | `/inventory/report` | `inventory.read` | ringkasan stok + nilai (Fase 3) untuk laporan |
+
+Kolom stok juga ikut di response `GET /fnb` (agar katalog kasir tahu qty/status)
+dan diterima di `POST/PUT /fnb` (set `track_stock`, `unit`, `kind`, `sku`,
+`low_stock_threshold`, `cost_price`, restock awal opsional).
+
+### 7.1 Permission (`tenant/permissions.go`)
+Tambah:
+```go
+PermissionInventoryRead   = "inventory.read"
+PermissionInventoryAdjust = "inventory.adjust"   // restock/waste/manual
+PermissionInventoryOpname = "inventory.opname"
+```
+Preset: `read` boleh masuk preset staf yang punya `pos.read`/`fnb.read`; `adjust`
+& `opname` **default MATI** (owner-only), bisa diberikan manual. Backfill migrasi
+opsional: beri `inventory.read` ke role yang sudah punya `fnb.read`.
+
+---
+
+## 8. Alur end-to-end (Fase 1)
+
+1. **Aktifkan modul**: owner nyalakan Inventory di Setelan → pilih kebijakan stok
+   minus & auto-habis.
+2. **Tandai item**: di editor katalog, centang "Lacak stok", isi satuan, stok awal
+   (restock), ambang menipis, harga beli (opsional).
+3. **Restock**: layar "Terima stok" → +qty (+harga beli) → movement `restock`.
+4. **Jual**: checkout POS/online/booking-addon → saat lunas/selesai → movement
+   `sale` (−qty). Bila stok minus dilarang & qty > stok → checkout menolak.
+5. **Void/Hapus**: order dibatalkan/dihapus → movement `void_return` (+qty).
+6. **Opname**: buka sesi → hitung fisik → tutup → `opname_adjust` menyamakan.
+7. **Alert**: item ≤ ambang → badge di katalog + notifikasi inbox/push (opsional).
+
+---
+
+## 9. Mobile (UI/UX)
+
+Reuse komponen & pola yang ada (kartu, rekap kas, section laporan).
+
+- **Setelan Inventory** (baru, gated modul): toggle aktif, stok minus, auto-habis.
+- **Editor item katalog** (`fnb` editor): tambah field "Lacak stok" (switch) →
+  saat ON tampilkan satuan (`unit`), stok saat ini (read-only), ambang menipis,
+  harga beli; + tombol "Terima stok".
+- **Badge stok di katalog kasir**: chip qty + warna (aman/menipis/habis). Bila
+  `allow_negative=false` & stok 0 → item disable / tak bisa +.
+- **Layar "Terima stok" (Restock)**: pilih item, qty, harga beli, catatan.
+- **Layar Stock Opname** (pola Rekap Kas): daftar item terlacak, input hitungan
+  fisik per item, ringkasan selisih, tombol Tutup (konfirmasi) → hasil.
+- **Section Laporan "Stok"** (`ReportKind.stok`, muncul bila modul aktif): lihat §10.
+
+Semua layar hanya muncul bila `inventory_enabled` & user punya izin terkait.
+
+---
+
+## 10. Laporan (menyatu ke hub Laporan)
+
+`ReportKind.stok` (mode-aware, gated modul + `inventory.read`):
+- **Stok saat ini**: item, qty, satuan, status, nilai stok (Σ qty×cost, Fase 3).
+- **Kartu stok**: riwayat movement per item (masuk/keluar/penyesuaian + aktor).
+- **Hasil opname**: selisih per sesi (audit, pola seperti "Transaksi Dihapus").
+- **Waste / paling tergerus** (opsional).
+Export PDF/Excel via `report_section_export` yang ada.
+
+---
+
+## 11. Fase 2 — Resep / Bahan Baku (BOM)
+
+Untuk F&B: menu jadi mengurangi **bahan baku**, bukan stok item jual.
+
+```sql
+CREATE TABLE inventory_ingredients (
+  id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  unit varchar(16) NOT NULL DEFAULT 'gr',      -- gr|ml|pcs|...
+  stock_qty numeric(14,3) NOT NULL DEFAULT 0,
+  low_stock_threshold numeric(14,3),
+  cost_price numeric(14,2) NOT NULL DEFAULT 0
+);
+CREATE TABLE recipes (
+  id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  item_id uuid NOT NULL REFERENCES fnb_items(id) ON DELETE CASCADE,
+  UNIQUE (tenant_id, item_id)
+);
+CREATE TABLE recipe_lines (
+  recipe_id uuid NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  ingredient_id uuid NOT NULL REFERENCES inventory_ingredients(id) ON DELETE RESTRICT,
+  qty_per_unit numeric(14,3) NOT NULL,          -- 1 latte = 18gr kopi + 200ml susu
+  PRIMARY KEY (recipe_id, ingredient_id)
+);
+```
+- `stock_movements` diperluas dengan kolom opsional `ingredient_id` (atau tabel
+  `ingredient_movements` sejajar — putuskan saat implement; rekomendasi: kolom
+  nullable + `item_id` nullable, tepat satu terisi).
+- Saat item ber-resep terjual: untuk tiap `recipe_lines`, kurangi bahan
+  `delta = -qty_jual × qty_per_unit` (reason `sale`, ref sales_order).
+- Item bisa **campuran**: `track_stock` sederhana (barang jadi) ATAU punya resep
+  (bahan baku). Bila punya resep, `track_stock` item diabaikan; stok efektif =
+  min(floor(bahan/i)) — ditampilkan sebagai "cukup untuk N porsi".
+- Alert & opname berlaku untuk bahan baku juga.
+
+Kompleksitas: konversi satuan, waste bahan, resep bertingkat (sub-recipe) →
+di luar Fase 2 awal.
+
+---
+
+## 12. Fase 3 — Valuasi & HPP
+
+Tanpa tabel baru signifikan:
+- **Rata-rata bergerak** (D5) di-maintain saat `restock` (§6.1).
+- **Nilai stok** = Σ(`stock_qty` × `cost_price`) item + bahan baku.
+- **HPP terjual** = Σ(qty × cost_price saat jual) → simpan snapshot `unit_cost`
+  pada movement `sale` agar historis akurat.
+- **Margin per produk** → nyambung ke laporan Laba/Rugi yang ada.
+- Laporan: kartu "Nilai stok", "HPP & margin", "Perputaran stok" (opsional).
+
+---
+
+## 13. Matriks penerapan per mode / jenis usaha
+
+| Tenant | Contoh | Modul | Item terlacak |
 |---|---|---|---|
 | booking_only (jasa/waktu) | Rental PS, futsal, salon | Mati (default) | – |
-| booking_only + jual snack | Rental PS jual minuman | Nyala (opt-in) | Hanya snack/minuman |
-| pos_only ritel | Toko kelontong, butik | Nyala | Per-SKU (mayoritas item) |
-| pos_only F&B | Kafe, warung, resto | Nyala | Menu (Fase 1) / bahan baku (Fase 2) |
+| booking_only + snack | Rental PS jual minuman | Nyala (opt-in) | Snack/minuman saja |
+| pos_only ritel | Toko, butik | Nyala | Per-SKU (mayoritas) |
+| pos_only F&B | Kafe, warung, resto | Nyala | Menu (F1) / bahan baku (F2) |
 | booking_pos | Biliar + kafe | Nyala | F&B & barang; resource dikecualikan |
 
-Kunci: resource (waktu) **tak pernah** masuk inventory. Hanya `fnb_items`.
+Resource (waktu) **tak pernah** masuk inventory. Hanya `fnb_items`.
 
 ---
 
-## 7. Integrasi & gotcha (dari pola app yang sudah ada)
+## 14. Edge case & test checklist
 
-- **Konsistensi dengan soft-delete**: order terhapus mengembalikan stok
-  (`void_return`). Sejalan dengan aturan laporan yang menyaring transaksi
-  terhapus. (lihat memory: slot-locking-rule, cash-drawer-feature)
-- **Idempotensi**: satu order jangan mengurangi stok dua kali (mis. saat retry
-  webhook/settlement). Gunakan `ref_type+ref_id+reason` unik atau state guard.
-- **Booking add-on F&B** juga jalur keluar stok (order_items terkait booking).
-- **Order online / self-order**: pastikan jalur pembayaran otomatis (Midtrans,
-  manual verify) tetap memicu movement `sale` di titik yang benar (saat order
-  dikonfirmasi, bukan saat dibuat, agar order gagal-bayar tak menggerus stok).
-- **Stok minus**: hormati flag per tenant (§2.3). Bila blokir, checkout menolak
-  item melebihi stok dengan pesan jelas.
-- **Permission granular**: tambah izin baru selaras skema `tenant/permissions.go`:
-  `inventory.read`, `inventory.adjust` (restock/waste/manual), `inventory.opname`.
-  Default owner-only untuk adjust & opname; staf read opsional. (lihat pola
-  transaksi.delete owner-only)
-- **Multi-outlet**: di luar cakupan awal (1 tenant = 1 lokasi stok). Bila nanti
-  perlu, tambahkan `location_id` di movements.
-- **Timezone & tutup buku**: snapshot opname & laporan pakai zona tenant, konsisten
-  dengan laporan lain.
+- [ ] Item `track_stock=false` → tak ada movement, perilaku lama utuh.
+- [ ] Modul mati → endpoint inventory 404/409, UI tersembunyi, checkout normal.
+- [ ] `sale` idempoten: retry settle/webhook tak dobel-kurang (unique ref).
+- [ ] `void_return` hanya untuk order yang pernah `sale`; batal sebelum lunas → tanpa return.
+- [ ] Soft-delete order terbayar → stok kembali (`void_return`).
+- [ ] Stok minus dilarang: checkout menolak qty > stok; diizinkan: boleh minus + peringatan.
+- [ ] Order dine-in bayar sebelum 'ready' → stok dipotong saat 'ready' (bukan dobel saat settle).
+- [ ] Opname tutup saat ada penjualan berjalan → variance dihitung terhadap stok live, konsisten.
+- [ ] Auto-habis: stok 0 → is_available false; restock → true (bila di-auto sebelumnya).
+- [ ] Rebuild cache `stock_qty` dari ledger = sama dengan cache.
+- [ ] Pecahan (kg/ml) tersimpan & tampil benar (NUMERIC 14,3).
+- [ ] Permission: staf tanpa `inventory.adjust` tak bisa restock; tanpa `inventory.opname` tak bisa tutup opname.
+- [ ] Timezone: snapshot & laporan pakai zona tenant.
 
 ---
 
-## 8. Laporan (menyatu ke hub Laporan yang ada)
+## 15. Rollout / urutan implementasi (Fase 1)
 
-Tambah section (pola `ReportKind`) — hanya muncul bila modul inventory nyala:
-- **Stok saat ini**: qty, status (aman/menipis/habis), nilai stok (Fase 3).
-- **Kartu stok (movement history)** per item: masuk/keluar/penyesuaian.
-- **Hasil opname**: daftar selisih per sesi (audit, seperti "Transaksi Dihapus").
-- **Produk paling tergerus / waste** (opsional).
-Export PDF/Excel mengikuti `report_section_export` yang ada.
+1. Migrasi `000103`: kolom `tenants` + `fnb_items` + tabel `stock_movements`,
+   `stock_opname_sessions/lines` (§5).
+2. Permission keys + (opsional) backfill `inventory.read`.
+3. Modul `internal/inventory`: `applyMovement`, restock/waste/manual, opname
+   open/line/close/cancel, guard idempotensi & stok minus, auto-habis.
+4. Hook `sale`/`void_return` di `SettleCash`, `ApplyManualSettlementPayment`,
+   `SetFulfillmentStatus`, cancel/soft-delete order, booking add-on F&B.
+5. API grup `/inventory` + perluas `GET/POST/PUT /fnb` (kolom stok).
+6. Mobile: setelan, editor item (track_stock/unit/threshold/cost + restock),
+   badge katalog kasir, layar restock, layar opname, section Laporan "Stok".
+7. Reframe UI Menu→Katalog (mode-aware) — kosmetik, bisa menyusul.
 
----
-
-## 9. Pembersihan utang teknis (terpisah, non-blok)
-
-- Rename/deprecate label `direct_sale` yang tersisa (`order_kind` default,
-  `sales_order_items.item_type`) agar tak membingungkan — tidak mendesak, tidak
-  memblok fitur ini.
-- Reframe UI "Menu/F&B" → "Katalog/Produk" (mode-aware) bersamaan Fase 1.
+Fase 2 & 3 menyusul sebagai milestone terpisah (§11–§12).
 
 ---
 
-## 10. Keputusan yang sudah diambil
+## 16. Utang teknis & catatan lanjutan
 
-- Cakupan: **Fase 1 → 2 → 3** (bertahap, dokumen ini membingkai ketiganya).
-- Item terlacak: **hanya katalog `fnb_items`** (di-reframe jadi katalog universal);
-  direct-sale tak dipakai lagi; resource dikecualikan.
-- Stok habis: **opsi per tenant** (default blokir, bisa izinkan minus).
-
-## 11. Keputusan yang MASIH terbuka (untuk sebelum implement Fase 1)
-
-1. **`stock_qty` boleh pecahan?** (mis. 0.5 kg) atau integer saja di Fase 1?
-   (Pecahan penting untuk ritel timbangan & Fase 2 bahan baku.)
-2. **Titik potong stok untuk order online**: saat order dibuat (hold) atau saat
-   dibayar/dikonfirmasi? (Rekomendasi: saat dikonfirmasi/dibayar.)
-3. **Snapshot opname**: kunci penjualan item saat sesi opname terbuka, atau biarkan
-   jalan lalu rekonsiliasi via movement bertimestamp? (Rekomendasi: biarkan jalan.)
-4. **Valuasi kos** Fase 3: rata-rata bergerak vs harga beli terakhir?
-5. **Permission**: apakah staf kasir boleh restock, atau owner-only?
-
----
-
-## 12. Urutan implementasi Fase 1 (draft)
-
-1. Migrasi: kolom `fnb_items` (§3) + tabel `stock_movements`, `stock_opname_*`;
-   setting tenant `inventory_enabled`, `allow_negative_stock`, `auto_out_of_stock`.
-2. Permission keys + backfill role.
-3. Service stok: restock/waste/manual, hook `sale` di checkout + jalur bayar,
-   hook `void_return` di cancel/soft-delete, guard idempotensi & stok minus.
-4. Opname: buka/isi/tutup sesi + movement penyesuaian.
-5. API + wiring mobile: editor item (track_stock, unit, threshold, cost),
-   badge stok di katalog kasir, layar restock cepat, layar opname (pola rekap kas),
-   section Laporan stok.
-6. Reframe UI Menu→Katalog (mode-aware).
+- Rename UI "Menu/F&B" → "Katalog/Produk" mode-aware (kosmetik).
+- Multi-outlet (D8) bila dibutuhkan: `location_id` di movements + cache per lokasi.
+- Sub-recipe / konversi satuan bahan baku (Fase 2 lanjutan).
+- Integrasi supplier / PO (pembelian) — belum dicakup; movement `restock`
+  saat ini manual.
