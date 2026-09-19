@@ -18,6 +18,13 @@ const (
 	PermissionPosOrderAdd   = "pos.order.add"
 	PermissionPosCheckout   = "pos.checkout"
 	PermissionPosCashSettle = "pos.cash.settle"
+	PermissionPosCashDrawer = "pos.cash.drawer" // buka laci kas manual
+
+	// Aksi transaksi order (POS) yang sensitif — granular & terpisah dari
+	// checkout/order.add. Default MATI di semua preset (owner-only).
+	PermissionOrdersEdit   = "orders.edit"   // ubah item order setelah dibuat
+	PermissionOrdersCancel = "orders.cancel" // batalkan order
+	PermissionOrdersDelete = "orders.delete" // hapus/void order (termasuk selesai)
 
 	PermissionResourcesRead   = "resources.read"
 	PermissionResourcesCreate = "resources.create"
@@ -87,6 +94,10 @@ var AllowedPermissionKeys = map[string]struct{}{
 	PermissionPosOrderAdd:   {},
 	PermissionPosCheckout:   {},
 	PermissionPosCashSettle: {},
+	PermissionPosCashDrawer: {},
+	PermissionOrdersEdit:    {},
+	PermissionOrdersCancel:  {},
+	PermissionOrdersDelete:  {},
 
 	PermissionResourcesRead:   {},
 	PermissionResourcesCreate: {},
@@ -286,6 +297,9 @@ func defaultStaffRoles() []StaffRole {
 				PermissionPosRead,
 				PermissionPosOrderAdd,
 				PermissionPosCheckout,
+				PermissionOrdersEdit,
+				PermissionOrdersCancel,
+				PermissionPosCashDrawer,
 				PermissionFnbRead,
 				PermissionResourcesRead,
 				PermissionCustomersRead,
@@ -311,6 +325,9 @@ func defaultStaffRoles() []StaffRole {
 				PermissionPosOrderAdd,
 				PermissionPosCheckout,
 				PermissionPosCashSettle,
+				PermissionPosCashDrawer,
+				PermissionOrdersEdit,
+				PermissionOrdersCancel,
 				PermissionResourcesRead,
 				PermissionResourcesCreate,
 				PermissionResourcesUpdate,

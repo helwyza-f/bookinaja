@@ -46,6 +46,10 @@ type Order struct {
 	CompletedAt       *time.Time            `db:"completed_at" json:"completed_at,omitempty"`
 	CreatedAt         time.Time             `db:"created_at" json:"created_at"`
 	UpdatedAt         time.Time             `db:"updated_at" json:"updated_at"`
+	// Soft-delete (kolom baru; wajib dipetakan karena SELECT so.*). null = aktif.
+	DeletedAt         *time.Time            `db:"deleted_at" json:"deleted_at,omitempty"`
+	DeletedBy         *string               `db:"deleted_by" json:"deleted_by,omitempty"`
+	DeletedReason     *string               `db:"deleted_reason" json:"deleted_reason,omitempty"`
 	PaymentMethods    []OrderPaymentMethod  `db:"-" json:"payment_methods"`
 	PaymentAttempts   []OrderPaymentAttempt `db:"-" json:"payment_attempts"`
 	Items             []OrderItem           `db:"-" json:"items"`

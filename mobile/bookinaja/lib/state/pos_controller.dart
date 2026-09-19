@@ -545,6 +545,12 @@ class PosController extends ChangeNotifier {
     RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: orderId, entityType: 'pos', summary: {'status': 'cancelled'}));
   }
 
+  /// Hapus (soft-delete) order dari laporan/daftar. Alasan wajib (audit).
+  Future<void> deleteOrder(String orderId, {required String reason}) async {
+    await _repo.deleteOrder(orderId, reason: reason);
+    RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: orderId, entityType: 'pos', summary: {'status': 'deleted'}));
+  }
+
   Future<bool> _run(Future<void> Function() op) async {
     submitting = true;
     checkoutError = null;

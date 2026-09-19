@@ -151,6 +151,12 @@ class PosRepository {
     return PosOrder.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
+  /// Hapus (soft-delete) order dari laporan/daftar. Butuh permission
+  /// orders.delete (owner-only default). Alasan wajib diisi (untuk audit).
+  Future<void> deleteOrder(String orderId, {required String reason}) async {
+    await _api.delete('/sales-orders/$orderId', body: {'reason': reason});
+  }
+
   Future<void> cancelOrder(String orderId) async {
     await _api.post('/sales-orders/$orderId/cancel');
   }

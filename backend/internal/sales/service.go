@@ -998,6 +998,20 @@ func (s *Service) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error
 	return nil
 }
 
+// SoftDelete menghapus order dari laporan/daftar (soft-delete). Berlaku untuk
+// status apa pun (termasuk selesai). Mencatat event audit.
+func (s *Service) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID, reason, deletedBy string) error {
+	order, err := s.repo.GetByID(ctx, tenantID, orderID)
+	if err != nil {
+		return errors.New("sales order not found")
+	}
+	if order.DeletedAt != nil {
+		return nil // sudah terhapus
+	}
+	s.recordEvent(ctx, tenantID, orderID, "deleted", "Pesanan dihapus dari laporan", 0, reason)
+	return s.repo.SoftDelete(ctx, tenantID, orderID, reason, deletedBy)
+}
+
 // CancelForCustomer membatalkan self-order milik customer dari aplikasi.
 // Guard: order milik customer ybs, self-order (dinein/takeaway), penyiapan masih
 // "placed" (dapur belum mulai) & belum terbayar. Setelah preparing tak bisa lagi

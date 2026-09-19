@@ -271,7 +271,7 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, limit
 			COALESCE(r.name, '') AS resource_name
 		FROM sales_orders so
 		LEFT JOIN resources r ON r.id = so.resource_id
-		WHERE so.tenant_id = $1`
+		WHERE so.tenant_id = $1 AND so.deleted_at IS NULL`
 	args := []any{tenantID}
 	argIndex := 2
 
@@ -324,6 +324,7 @@ func (r *Repository) ListOpenByTenant(ctx context.Context, tenantID uuid.UUID, l
 		FROM sales_orders so
 		LEFT JOIN resources r ON r.id = so.resource_id
 		WHERE so.tenant_id = $1
+		  AND so.deleted_at IS NULL
 		  AND so.status IN ('open', 'pending_payment', 'paid')
 		ORDER BY so.updated_at DESC, so.created_at DESC
 		LIMIT $2`, tenantID, limit)
@@ -518,6 +519,18 @@ func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) er
 		WHERE id = $1
 		  AND tenant_id = $2
 		  AND status IN ('open', 'pending_payment')`, orderID, tenantID)
+	return err
+}
+
+// SoftDelete menandai order terhapus (deleted_at) — TERSARING dari semua laporan
+// & daftar, tapi baris tetap ada (rekap kas konsisten, bisa dipulihkan, audit).
+// Berlaku untuk status apa pun (termasuk selesai/paid), berbeda dari Cancel yang
+// hanya untuk order belum terbayar.
+func (r *Repository) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID, reason, deletedBy string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE sales_orders
+		SET deleted_at = NOW(), deleted_by = $3, deleted_reason = $4, updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`, orderID, tenantID, deletedBy, reason)
 	return err
 }
 
@@ -926,6 +939,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			JOIN resources r ON r.id = b.resource_id
 			JOIN customers c ON c.id = b.customer_id
 			WHERE b.tenant_id = $1
+			  AND b.deleted_at IS NULL
 			  AND COALESCE(b.status, '') NOT IN ('cancelled')
 			  AND NOT (
 				COALESCE(b.status, '') = 'completed'
@@ -987,6 +1001,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 			LEFT JOIN customers c ON c.id = so.customer_id
 			LEFT JOIN tenants t ON t.id = so.tenant_id
 			WHERE so.tenant_id = $1
+			  AND so.deleted_at IS NULL
 			  ` + orderStatusFilter + `
 		),
 		merged AS (

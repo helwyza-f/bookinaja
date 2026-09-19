@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -763,7 +764,11 @@ func (h *Handler) UpdateNote(c *gin.Context) {
 func (h *Handler) Delete(c *gin.Context) {
 	id := c.Param("id")
 	tenantID := c.MustGet("tenantID").(string)
-	if err := h.service.Delete(c.Request.Context(), id, tenantID, h.adminActor(c)); err != nil {
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	_ = c.ShouldBindJSON(&body) // alasan opsional (tapi UI meminta)
+	if err := h.service.Delete(c.Request.Context(), id, tenantID, strings.TrimSpace(body.Reason), h.adminActor(c)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

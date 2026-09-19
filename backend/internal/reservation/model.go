@@ -51,6 +51,10 @@ type Booking struct {
 	NeedsRefund           bool       `db:"needs_refund" json:"needs_refund"`
 	NeedsRefundReason     string     `db:"needs_refund_reason" json:"needs_refund_reason"`
 	HoldUntil             *time.Time `db:"hold_until" json:"hold_until,omitempty"`
+	// Soft-delete (kolom baru; wajib dipetakan karena banyak query SELECT *).
+	DeletedAt             *time.Time `db:"deleted_at" json:"deleted_at,omitempty"`
+	DeletedBy             *string    `db:"deleted_by" json:"deleted_by,omitempty"`
+	DeletedReason         *string    `db:"deleted_reason" json:"deleted_reason,omitempty"`
 }
 
 type BookingOption struct {

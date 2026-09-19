@@ -21,6 +21,10 @@ class Perm {
   static const posOrderAdd = 'pos.order.add';
   static const posCheckout = 'pos.checkout';
   static const posCashSettle = 'pos.cash.settle';
+  static const posCashDrawer = 'pos.cash.drawer';
+  static const ordersEdit = 'orders.edit';
+  static const ordersCancel = 'orders.cancel';
+  static const ordersDelete = 'orders.delete';
 
   // Beranda / ringkasan (terpisah dari Laporan)
   static const dashboardRead = 'dashboard.read';

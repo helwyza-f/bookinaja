@@ -214,6 +214,12 @@ class BookingRepository {
   }
 
   /// Tambah F&B ke sesi. POST /bookings/pos/order/:id {fnb_item_id, quantity}.
+  /// Hapus (soft-delete) booking dari laporan/daftar. Butuh permission
+  /// bookings.delete (owner-only default). Alasan wajib untuk audit.
+  Future<void> deleteBooking(String id, {required String reason}) async {
+    await _api.delete('/bookings/$id', body: {'reason': reason});
+  }
+
   Future<void> addFnb(String id, String fnbItemId, int qty) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));

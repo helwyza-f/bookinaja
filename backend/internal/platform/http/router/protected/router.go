@@ -414,8 +414,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.GET("/:id", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.GetByID)
 				salesOrders.POST("/menu", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.CreateMenuOrder)
 				salesOrders.POST("/:id/items", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.AddItem)
-				salesOrders.PUT("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.UpdateItem)
-				salesOrders.DELETE("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.DeleteItem)
+				salesOrders.PUT("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionOrdersEdit), cfg.SalesHandler.UpdateItem)
+				salesOrders.DELETE("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionOrdersEdit), cfg.SalesHandler.DeleteItem)
 				salesOrders.POST("/:id/checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Checkout)
 				salesOrders.POST("/:id/payment-checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.CheckoutPayment)
 				salesOrders.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SubmitManualPayment)
@@ -423,7 +423,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.RejectManualPayment)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
-				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Cancel)
+				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.SalesHandler.Cancel)
+				// Hapus (soft-delete) order dari laporan/daftar — owner-only default.
+				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.SalesHandler.SoftDelete)
 				// Progres penyiapan self-order (Diterima/Disiapkan/Siap) — dapur/kasir.
 				salesOrders.POST("/:id/fulfillment", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.SetFulfillment)
 			}

@@ -873,7 +873,7 @@ func (s *Service) UpdateInternalNote(ctx context.Context, id, tenantID, note str
 	return s.repo.UpdateInternalNote(ctx, bID, tID, note, actor)
 }
 
-func (s *Service) Delete(ctx context.Context, id, tenantID string, actor ActorContext) error {
+func (s *Service) Delete(ctx context.Context, id, tenantID, reason string, actor ActorContext) error {
 	bID, err := uuid.Parse(id)
 	if err != nil {
 		return errors.New("booking tidak valid")
@@ -886,7 +886,7 @@ func (s *Service) Delete(ctx context.Context, id, tenantID string, actor ActorCo
 		return errors.New("aktor admin tidak valid")
 	}
 
-	deleted, err := s.repo.Delete(ctx, bID, tID, actor)
+	deleted, err := s.repo.Delete(ctx, bID, tID, reason, actor)
 	if err != nil {
 		return err
 	}

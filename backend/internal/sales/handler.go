@@ -639,6 +639,34 @@ func (h *Handler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "sales order cancelled"})
 }
 
+// DELETE /sales-orders/:id — soft-delete order (hapus dari laporan/daftar).
+// Butuh permission orders.delete (owner-only default).
+func (h *Handler) SoftDelete(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	_ = c.ShouldBindJSON(&body)
+	deletedBy := strings.TrimSpace(c.GetString("userID"))
+	if deletedBy == "" {
+		deletedBy = "admin"
+	}
+	if err := h.service.SoftDelete(c.Request.Context(), tenantID, orderID, strings.TrimSpace(body.Reason), deletedBy); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "sales order deleted"})
+}
+
 // SetFulfillment menggeser progres penyiapan self-order (placed/preparing/ready).
 func (h *Handler) SetFulfillment(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

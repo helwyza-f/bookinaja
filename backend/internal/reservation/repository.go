@@ -1348,7 +1348,7 @@ func (r *Repository) UpdateInternalNote(ctx context.Context, id, tenantID uuid.U
 	return nil
 }
 
-func (r *Repository) Delete(ctx context.Context, id, tenantID uuid.UUID, actor ActorContext) (*Booking, error) {
+func (r *Repository) Delete(ctx context.Context, id, tenantID uuid.UUID, reason string, actor ActorContext) (*Booking, error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -1375,22 +1375,26 @@ func (r *Repository) Delete(ctx context.Context, id, tenantID uuid.UUID, actor A
 		ActorEmail:  actor.Email,
 		ActorRole:   actor.Role,
 		EventType:   "booking.deleted",
-		Title:       "Booking dihapus permanen",
-		Description: "Booking dihapus dari admin.",
+		Title:       "Booking dihapus",
+		Description: "Booking dihapus dari laporan oleh admin.",
 		Metadata: map[string]any{
 			"status":         booking.Status,
 			"payment_status": booking.PaymentStatus,
 			"grand_total":    booking.GrandTotal,
 			"deleted_by":     actor.Name,
+			"reason":         reason,
 		},
 	}); err != nil {
 		return nil, err
 	}
 
+	// Soft-delete: baris tetap ada (rekap kas konsisten, bisa dipulihkan, ada
+	// jejak audit) tapi TERSARING dari semua laporan & daftar (deleted_at IS NULL).
 	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM bookings
-		WHERE id = $1 AND tenant_id = $2
-	`, id, tenantID); err != nil {
+		UPDATE bookings
+		SET deleted_at = now(), deleted_by = $3, deleted_reason = $4
+		WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+	`, id, tenantID, actor.Name, reason); err != nil {
 		return nil, err
 	}
 
@@ -1784,7 +1788,7 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 		JOIN tenants t ON t.id = b.tenant_id
 		JOIN customers c ON b.customer_id = c.id
 		JOIN resources res ON b.resource_id = res.id
-		WHERE b.tenant_id = $1`
+		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL`
 
 	args := []any{tenantID}
 	if status != "" {
@@ -1838,6 +1842,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 		FROM bookings b
 		LEFT JOIN order_totals ot ON ot.booking_id = b.id
 		WHERE b.tenant_id = $1
+		  AND b.deleted_at IS NULL
 			AND COALESCE(b.start_time, b.created_at) >= $2
 	`, tenantID, startAt); err != nil {
 		return nil, err
@@ -1864,6 +1869,7 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 				COUNT(*) AS bookings_count
 			FROM bookings b
 			WHERE b.tenant_id = $1
+			  AND b.deleted_at IS NULL
 				AND COALESCE(b.start_time, b.created_at) >= $2
 			GROUP BY 1
 		)

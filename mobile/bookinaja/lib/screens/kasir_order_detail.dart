@@ -10,6 +10,9 @@ import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/delete_txn_dialog.dart';
+import '../models/permissions.dart';
+import '../state/auth_controller.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/responsive.dart';
 import '../widgets/fulfillment_stepper.dart';
@@ -256,8 +259,57 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
         const SizedBox(height: 18),
         ..._timelineSection(order),
+        _deleteSection(context, order),
       ],
     );
+  }
+
+  /// Hapus order dari laporan — hanya order terminal (selesai/batal) & butuh
+  /// permission orders.delete (owner-only default). Soft-delete: hilang dari
+  /// semua laporan, tak bisa dibalikkan dari app.
+  Widget _deleteSection(BuildContext context, PosOrder order) {
+    final s = order.status.toLowerCase();
+    final terminal = s == 'completed' || s == 'closed' || s == 'cancelled';
+    final canDelete = context.read<AuthController>().can(Perm.ordersDelete);
+    if (!terminal || !canDelete) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Column(children: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: BK.crit,
+            side: const BorderSide(color: BK.crit),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          onPressed: _acting ? null : () => _confirmDeleteOrder(order),
+          icon: const Icon(Icons.delete_outline, size: 18),
+          label: const Text('Hapus dari laporan'),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text('Menghapus dari laporan & riwayat permanen. Tak bisa dibalikkan.',
+              textAlign: TextAlign.center, style: BKText.smallN),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _confirmDeleteOrder(PosOrder order) async {
+    final reason = await showDeleteTxnDialog(context, label: 'order');
+    if (reason == null || !mounted) return;
+    setState(() => _acting = true);
+    try {
+      await context.read<PosController>().deleteOrder(order.id, reason: reason);
+      if (!mounted) return;
+      BkToast.success(context, 'Order dihapus dari laporan');
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _acting = false);
+        BkToast.error(context, 'Gagal menghapus', subtitle: '$e');
+      }
+    }
   }
 
   // ---------------- Riwayat / timeline ----------------

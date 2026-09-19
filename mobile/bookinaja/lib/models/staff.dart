@@ -114,6 +114,10 @@ const List<PermissionGroup> kPermissionCatalog = [
     PermissionDef('pos.order.add', 'Tambah item order'),
     PermissionDef('pos.checkout', 'Checkout / bayar'),
     PermissionDef('pos.cash.settle', 'Setor kas'),
+    PermissionDef('pos.cash.drawer', 'Buka laci kas'),
+    PermissionDef('orders.edit', 'Ubah item order'),
+    PermissionDef('orders.cancel', 'Batalkan order'),
+    PermissionDef('orders.delete', 'Hapus order (permanen)'),
   ], scope: PermScope.kasir),
   PermissionGroup('Resource', Icons.storefront_outlined, [
     PermissionDef('resources.read', 'Lihat resource'),

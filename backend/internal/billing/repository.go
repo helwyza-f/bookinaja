@@ -750,6 +750,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			LEFT JOIN resources res ON res.id = b.resource_id
 			LEFT JOIN tenant_payment_methods pmb ON pmb.tenant_id = b.tenant_id AND pmb.code = b.payment_method
 			WHERE b.tenant_id = $1
+			  AND b.deleted_at IS NULL
 			  AND LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
 			UNION ALL
 			SELECT
@@ -776,6 +777,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 			LEFT JOIN tenant_payment_methods pms ON pms.tenant_id = so.tenant_id AND pms.code = so.payment_method
 			LEFT JOIN users u ON u.id = so.created_by_user_id
 			WHERE so.tenant_id = $1
+			  AND so.deleted_at IS NULL
 			  AND LOWER(COALESCE(so.status, '')) NOT IN ('cancelled', 'canceled', 'void', 'batal')
 		)`
 }
@@ -878,7 +880,7 @@ func (r *Repository) RevenueTimeseries(ctx context.Context, tenantID uuid.UUID, 
 func (r *Repository) ResourceUtilization(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
-	where := []string{"b.tenant_id = $1", "LOWER(COALESCE(b.status,'')) NOT IN ('cancelled','canceled','void','batal')", "b.no_show_at IS NULL"}
+	where := []string{"b.tenant_id = $1", "b.deleted_at IS NULL", "LOWER(COALESCE(b.status,'')) NOT IN ('cancelled','canceled','void','batal')", "b.no_show_at IS NULL"}
 	args := []any{tenantID}
 	if q.From != "" {
 		args = append(args, q.From, reportTZ(q))
@@ -915,6 +917,7 @@ func (r *Repository) TableUtilization(ctx context.Context, tenantID uuid.UUID, q
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
 	where := []string{
 		"so.tenant_id = $1",
+		"so.deleted_at IS NULL",
 		"LOWER(COALESCE(so.status,'')) NOT IN ('cancelled','canceled','void','batal')",
 		"LOWER(COALESCE(so.channel,'')) = 'dinein'",
 	}
@@ -971,6 +974,7 @@ func (r *Repository) cancellationBaseSQL() string {
 			LEFT JOIN customers c ON c.id = b.customer_id
 			LEFT JOIN resources res ON res.id = b.resource_id
 			WHERE b.tenant_id = $1
+			  AND b.deleted_at IS NULL
 			  AND (
 					LOWER(COALESCE(b.status, '')) IN ('cancelled','canceled','void','batal')
 					OR b.no_show_at IS NOT NULL
@@ -992,6 +996,7 @@ func (r *Repository) cancellationBaseSQL() string {
 			LEFT JOIN customers c ON c.id = so.customer_id
 			LEFT JOIN resources res ON res.id = so.resource_id
 			WHERE so.tenant_id = $1
+			  AND so.deleted_at IS NULL
 			  AND LOWER(COALESCE(so.status, '')) IN ('cancelled','canceled','void','batal')
 		)`
 }
@@ -1187,7 +1192,7 @@ func (r *Repository) PaymentBreakdown(ctx context.Context, tenantID uuid.UUID, q
 func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
-	where := []string{"o.tenant_id = $1", "LOWER(COALESCE(o.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
+	where := []string{"o.tenant_id = $1", "o.deleted_at IS NULL", "LOWER(COALESCE(o.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
 	args := []any{tenantID}
 	if q.From != "" {
 		args = append(args, q.From, reportTZ(q))
@@ -1224,7 +1229,7 @@ func (r *Repository) ProductMix(ctx context.Context, tenantID uuid.UUID, q Repor
 func (r *Repository) ResourceMix(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantSeriesRes, error) {
 	q, _ = reportQueryDefaults(q)
 	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
-	where := []string{"b.tenant_id = $1", "LOWER(COALESCE(b.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
+	where := []string{"b.tenant_id = $1", "b.deleted_at IS NULL", "LOWER(COALESCE(b.status,'')) NOT IN ('cancelled','canceled','void','batal')"}
 	args := []any{tenantID}
 	if q.From != "" {
 		args = append(args, q.From, reportTZ(q))

@@ -19,6 +19,7 @@ import '../ui/detail_kit.dart';
 import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../ui/delete_txn_dialog.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../widgets/adaptive_page.dart';
@@ -410,6 +411,19 @@ class _DetailView extends StatelessWidget {
           ),
           const Padding(padding: EdgeInsets.only(top: 4), child: Text('Hanya untuk booking yang belum dimulai.', textAlign: TextAlign.center, style: BKText.smallN)),
         ],
+        // Hapus dari laporan — hanya booking terminal (selesai/batal/no-show) &
+        // butuh permission bookings.delete (owner-only default). Soft-delete:
+        // hilang dari SEMUA laporan, tak bisa dibalikkan dari app.
+        if (d.isFinal && auth.can(Perm.bookingsDelete)) ...[
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: BK.crit, side: const BorderSide(color: BK.crit), padding: const EdgeInsets.symmetric(vertical: 14)),
+            onPressed: disabled ? null : () => _confirmDelete(context),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Hapus dari laporan'),
+          ),
+          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Menghapus dari laporan & riwayat secara permanen. Tak bisa dibalikkan.', textAlign: TextAlign.center, style: BKText.smallN)),
+        ],
     ];
 
     // Layar review/aksi → satu panel lebih rapi hierarkinya (dua panel memecah
@@ -447,6 +461,20 @@ class _DetailView extends StatelessWidget {
     );
     if (reason != null && context.mounted) {
       await _run(context, () => c.cancel(reason: reason.trim()), 'Booking dibatalkan');
+    }
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final c = context.read<BookingDetailController>();
+    final reason = await showDeleteTxnDialog(context, label: 'booking');
+    if (reason == null || !context.mounted) return;
+    final ok = await c.deleteBooking(reason: reason);
+    if (!context.mounted) return;
+    if (ok) {
+      BkToast.success(context, 'Booking dihapus dari laporan');
+      Navigator.of(context).pop(); // kembali ke daftar
+    } else {
+      BkToast.error(context, 'Gagal menghapus', subtitle: c.actionError);
     }
   }
 
