@@ -48,12 +48,14 @@ func (r *Repository) InvalidateTenantCache(ctx context.Context, tenantID uuid.UU
 func (r *Repository) Create(ctx context.Context, item Item) error {
 	query := `
 		INSERT INTO fnb_items (
-			id, tenant_id, name, description, price, 
-			category, image_url, is_available
-		) 
+			id, tenant_id, name, description, price,
+			category, image_url, is_available,
+			kind, sku, unit, track_stock, low_stock_threshold, cost_price
+		)
 		VALUES (
-			:id, :tenant_id, :name, :description, :price, 
-			:category, :image_url, :is_available
+			:id, :tenant_id, :name, :description, :price,
+			:category, :image_url, :is_available,
+			:kind, :sku, :unit, :track_stock, :low_stock_threshold, :cost_price
 		)`
 
 	_, err := r.db.NamedExecContext(ctx, query, item)
@@ -118,13 +120,19 @@ func (r *Repository) GetByID(ctx context.Context, id uuid.UUID) (*Item, error) {
 func (r *Repository) Update(ctx context.Context, item Item) error {
 	query := `
 		UPDATE fnb_items 
-		SET 
-			name = :name, 
+		SET
+			name = :name,
 			description = :description,
-			price = :price, 
-			category = :category, 
-			image_url = :image_url, 
-			is_available = :is_available 
+			price = :price,
+			category = :category,
+			image_url = :image_url,
+			is_available = :is_available,
+			kind = :kind,
+			sku = :sku,
+			unit = :unit,
+			track_stock = :track_stock,
+			low_stock_threshold = :low_stock_threshold,
+			cost_price = :cost_price
 		WHERE id = :id AND tenant_id = :tenant_id`
 
 	_, err := r.db.NamedExecContext(ctx, query, item)

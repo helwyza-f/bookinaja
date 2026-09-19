@@ -18,6 +18,16 @@ type Item struct {
 	ImageURL    *string   `db:"image_url" json:"image_url"`
 	IsAvailable bool      `db:"is_available" json:"is_available"`
 	CreatedAt   time.Time `db:"created_at" json:"created_at"`
+
+	// Dimensi katalog + stok (inventory Fase 1). stock_qty read-only (dikelola
+	// lewat ledger stock_movements), sisanya konfigurasi item.
+	Kind              string   `db:"kind" json:"kind"`
+	SKU               *string  `db:"sku" json:"sku,omitempty"`
+	Unit              string   `db:"unit" json:"unit"`
+	TrackStock        bool     `db:"track_stock" json:"track_stock"`
+	StockQty          float64  `db:"stock_qty" json:"stock_qty"`
+	LowStockThreshold *float64 `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
+	CostPrice         float64  `db:"cost_price" json:"cost_price"`
 }
 
 // UpsertItemReq digunakan sebagai skema input untuk Create (POST) dan Update (PUT)
@@ -28,6 +38,14 @@ type UpsertItemReq struct {
 	Category    string  `json:"category"`     // Jika kosong, Service akan memberi "General"
 	ImageURL    *string `json:"image_url"`    // Menerima URL string hasil upload S3
 	IsAvailable bool    `json:"is_available"` // Mengontrol stok (Ready/Out of Stock)
+
+	// Konfigurasi katalog + stok (inventory). Opsional; default aman bila kosong.
+	Kind              string   `json:"kind"`
+	SKU               *string  `json:"sku"`
+	Unit              string   `json:"unit"`
+	TrackStock        bool     `json:"track_stock"`
+	LowStockThreshold *float64 `json:"low_stock_threshold"`
+	CostPrice         float64  `json:"cost_price"`
 }
 
 // ItemResponse (Opsional) jika kamu ingin mengontrol output JSON yang lebih spesifik

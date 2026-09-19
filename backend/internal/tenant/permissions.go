@@ -68,6 +68,12 @@ const (
 
 	PermissionAnalyticsRead = "analytics.read"
 	PermissionReportsRead   = "reports.read"
+
+	// Inventory (stok). Read boleh diberikan luas; adjust (restock/waste/manual)
+	// & opname sensitif → owner-only default, bisa didelegasikan.
+	PermissionInventoryRead   = "inventory.read"
+	PermissionInventoryAdjust = "inventory.adjust"
+	PermissionInventoryOpname = "inventory.opname"
 	PermissionReceiptsSend  = "receipts.send"
 	PermissionReceiptsPrint = "receipts.print"
 
@@ -143,6 +149,10 @@ var AllowedPermissionKeys = map[string]struct{}{
 	PermissionReportsRead:   {},
 	PermissionReceiptsSend:  {},
 	PermissionReceiptsPrint: {},
+
+	PermissionInventoryRead:   {},
+	PermissionInventoryAdjust: {},
+	PermissionInventoryOpname: {},
 
 	PermissionLegacyBookingsWrite:   {},
 	PermissionLegacyPosManage:       {},
@@ -247,6 +257,10 @@ var permissionImplications = map[string][]string{
 	// Yang boleh Laporan/analitik pasti boleh Home (ringkasan lebih ringan).
 	PermissionReportsRead:   {PermissionDashboardRead},
 	PermissionAnalyticsRead: {PermissionDashboardRead},
+
+	// Adjust/opname mengandaikan bisa melihat stok.
+	PermissionInventoryAdjust: {PermissionInventoryRead},
+	PermissionInventoryOpname: {PermissionInventoryRead},
 }
 
 func ExpandPermissionKeys(keys []string) []string {
@@ -305,6 +319,7 @@ func defaultStaffRoles() []StaffRole {
 				PermissionCustomersRead,
 				PermissionReceiptsSend,
 				PermissionReceiptsPrint,
+				PermissionInventoryRead,
 			},
 			IsDefault: true,
 		},
@@ -360,6 +375,9 @@ func defaultStaffRoles() []StaffRole {
 				PermissionReceiptsPrint,
 				PermissionAnalyticsRead,
 				PermissionReportsRead,
+				PermissionInventoryRead,
+				PermissionInventoryAdjust,
+				PermissionInventoryOpname,
 			},
 			IsDefault: false,
 		},

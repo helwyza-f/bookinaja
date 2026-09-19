@@ -1,0 +1,241 @@
+package inventory
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+type Handler struct {
+	service *Service
+}
+
+func NewHandler(s *Service) *Handler {
+	return &Handler{service: s}
+}
+
+func tenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
+	raw, ok := c.Get("tenantID")
+	if !ok {
+		return uuid.Nil, false
+	}
+	str, ok := raw.(string)
+	if !ok || strings.TrimSpace(str) == "" {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(str)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func actorID(c *gin.Context) *uuid.UUID {
+	raw := strings.TrimSpace(c.GetString("userID"))
+	if raw == "" {
+		return nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	return &id
+}
+
+// fail memetakan error domain ke status HTTP yang tepat.
+func fail(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, ErrModuleDisabled):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrInsufficientStock), errors.Is(err, ErrItemNotTracked):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	}
+}
+
+// GET /admin/inventory/settings
+func (h *Handler) GetSettings(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	s, err := h.service.GetSettings(c.Request.Context(), tenantID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+// PUT /admin/inventory/settings
+func (h *Handler) UpdateSettings(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req UpdateSettingsReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	s, err := h.service.UpdateSettings(c.Request.Context(), tenantID, req)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+// GET /admin/inventory/items?tracked=1&search=
+func (h *Handler) ListItems(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	onlyTracked := c.Query("tracked") == "1" || strings.EqualFold(c.Query("tracked"), "true")
+	items, err := h.service.ListItems(c.Request.Context(), tenantID, onlyTracked, c.Query("search"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// POST /admin/inventory/movements
+func (h *Handler) Adjust(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req AdjustReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	item, err := h.service.Adjust(c.Request.Context(), tenantID, actorID(c), req)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, item)
+}
+
+// GET /admin/inventory/items/:id/movements
+func (h *Handler) ItemMovements(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	itemID, err := uuid.Parse(strings.TrimSpace(c.Param("id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "item id invalid"})
+		return
+	}
+	limit := 0
+	if v := c.Query("limit"); v != "" {
+		limit, _ = strconv.Atoi(v)
+	}
+	rows, err := h.service.ItemMovements(c.Request.Context(), tenantID, itemID, limit)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"movements": rows})
+}
+
+// GET /admin/inventory/opname/current
+func (h *Handler) CurrentOpname(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	view, err := h.service.CurrentOpname(c.Request.Context(), tenantID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if view == nil {
+		c.JSON(http.StatusOK, gin.H{"session": nil})
+		return
+	}
+	c.JSON(http.StatusOK, view)
+}
+
+// POST /admin/inventory/opname/open
+func (h *Handler) OpenOpname(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var body struct {
+		Note string `json:"note"`
+	}
+	_ = c.ShouldBindJSON(&body)
+	view, err := h.service.OpenOpname(c.Request.Context(), tenantID, actorID(c), body.Note)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, view)
+}
+
+// PUT /admin/inventory/opname/line
+func (h *Handler) UpsertOpnameLine(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req OpnameLineReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	line, err := h.service.UpsertLine(c.Request.Context(), tenantID, req)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, line)
+}
+
+// POST /admin/inventory/opname/close
+func (h *Handler) CloseOpname(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	view, err := h.service.CloseOpname(c.Request.Context(), tenantID, actorID(c))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, view)
+}
+
+// POST /admin/inventory/opname/cancel
+func (h *Handler) CancelOpname(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	if err := h.service.CancelOpname(c.Request.Context(), tenantID, actorID(c)); err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}

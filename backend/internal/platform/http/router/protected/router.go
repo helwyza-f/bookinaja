@@ -450,6 +450,24 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
 			}
 
+			// Inventory & stock opname (Fase 1). Modul opt-in per tenant;
+			// endpoint mengembalikan 409 bila modul mati (dicek di service).
+			if cfg.InventoryHandler != nil {
+				invGroup := adminArea.Group("/inventory")
+				{
+					invGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.GetSettings)
+					invGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.InventoryHandler.UpdateSettings)
+					invGroup.GET("/items", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListItems)
+					invGroup.POST("/movements", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.Adjust)
+					invGroup.GET("/items/:id/movements", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ItemMovements)
+					invGroup.GET("/opname/current", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.CurrentOpname)
+					invGroup.POST("/opname/open", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.OpenOpname)
+					invGroup.PUT("/opname/line", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.UpsertOpnameLine)
+					invGroup.POST("/opname/close", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CloseOpname)
+					invGroup.POST("/opname/cancel", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CancelOpname)
+				}
+			}
+
 			reports := adminArea.Group("/reports")
 			reports.Use(middleware.RequirePermission(tenant.PermissionReportsRead))
 			{

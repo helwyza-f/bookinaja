@@ -1,0 +1,470 @@
+package inventory
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+)
+
+// ErrModuleDisabled dikembalikan bila modul inventory belum diaktifkan tenant.
+var ErrModuleDisabled = errors.New("modul inventory belum diaktifkan")
+
+// ErrInsufficientStock dikembalikan bila mutasi negatif melebihi stok & tenant
+// tak mengizinkan stok minus.
+var ErrInsufficientStock = errors.New("stok tidak mencukupi")
+
+// ErrItemNotTracked dikembalikan bila mencoba mutasi item yang tak dilacak stok.
+var ErrItemNotTracked = errors.New("item tidak dilacak stok")
+
+type Repository struct {
+	db *sqlx.DB
+}
+
+func NewRepository(db *sqlx.DB) *Repository {
+	return &Repository{db: db}
+}
+
+// ---------- Settings ----------
+
+func (r *Repository) GetSettings(ctx context.Context, tenantID uuid.UUID) (Settings, error) {
+	var s Settings
+	err := r.db.GetContext(ctx, &s, `
+		SELECT inventory_enabled, inventory_allow_negative, inventory_auto_out_of_stock
+		FROM tenants WHERE id = $1`, tenantID)
+	return s, err
+}
+
+func (r *Repository) UpdateSettings(ctx context.Context, tenantID uuid.UUID, req UpdateSettingsReq) (Settings, error) {
+	set := []string{}
+	args := []any{tenantID}
+	add := func(col string, v bool) {
+		args = append(args, v)
+		set = append(set, fmt.Sprintf("%s = $%d", col, len(args)))
+	}
+	if req.Enabled != nil {
+		add("inventory_enabled", *req.Enabled)
+	}
+	if req.AllowNegative != nil {
+		add("inventory_allow_negative", *req.AllowNegative)
+	}
+	if req.AutoOutOfStock != nil {
+		add("inventory_auto_out_of_stock", *req.AutoOutOfStock)
+	}
+	if len(set) > 0 {
+		if _, err := r.db.ExecContext(ctx,
+			`UPDATE tenants SET `+strings.Join(set, ", ")+` WHERE id = $1`, args...); err != nil {
+			return Settings{}, err
+		}
+	}
+	return r.GetSettings(ctx, tenantID)
+}
+
+// ---------- Items ----------
+
+// ListItems mengembalikan katalog dengan info stok. onlyTracked=true → hanya item
+// yang dilacak. status: untracked|ok|low|out.
+func (r *Repository) ListItems(ctx context.Context, tenantID uuid.UUID, onlyTracked bool, search string) ([]Item, error) {
+	items := []Item{}
+	q := `
+		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
+			low_stock_threshold, cost_price, is_available,
+			CASE
+				WHEN NOT track_stock THEN 'untracked'
+				WHEN stock_qty <= 0 THEN 'out'
+				WHEN low_stock_threshold IS NOT NULL AND stock_qty <= low_stock_threshold THEN 'low'
+				ELSE 'ok'
+			END AS status
+		FROM fnb_items
+		WHERE tenant_id = $1`
+	args := []any{tenantID}
+	if onlyTracked {
+		q += ` AND track_stock = true`
+	}
+	if s := strings.TrimSpace(search); s != "" {
+		args = append(args, "%"+s+"%")
+		q += fmt.Sprintf(` AND (name ILIKE $%d OR category ILIKE $%d OR sku ILIKE $%d)`, len(args), len(args), len(args))
+	}
+	q += ` ORDER BY track_stock DESC, category ASC, name ASC`
+	err := r.db.SelectContext(ctx, &items, q, args...)
+	return items, err
+}
+
+func (r *Repository) getItemByID(ctx context.Context, tenantID, itemID uuid.UUID) (Item, error) {
+	var it Item
+	err := r.db.GetContext(ctx, &it, `
+		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
+			low_stock_threshold, cost_price, is_available,
+			CASE
+				WHEN NOT track_stock THEN 'untracked'
+				WHEN stock_qty <= 0 THEN 'out'
+				WHEN low_stock_threshold IS NOT NULL AND stock_qty <= low_stock_threshold THEN 'low'
+				ELSE 'ok'
+			END AS status
+		FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID)
+	return it, err
+}
+
+// ---------- Ledger primitive ----------
+
+// applyMovementTx menerapkan satu mutasi stok dalam transaksi. Mengembalikan
+// applied=false bila dilewati (item tak dilacak atau mutasi idempoten sudah ada).
+// Mengunci baris item (FOR UPDATE), menjaga stok minus, dan menyegarkan cache
+// stock_qty + auto out-of-stock + rata-rata bergerak cost (restock).
+func (r *Repository) applyMovementTx(
+	ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID, m Movement,
+	allowNegative, autoOOS bool,
+) (bool, error) {
+	var row struct {
+		Track    bool    `db:"track_stock"`
+		StockQty float64 `db:"stock_qty"`
+		Cost     float64 `db:"cost_price"`
+	}
+	err := tx.GetContext(ctx, &row, `
+		SELECT track_stock, stock_qty, cost_price
+		FROM fnb_items WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, m.ItemID, tenantID)
+	if err == sql.ErrNoRows {
+		return false, fmt.Errorf("item tidak ditemukan")
+	}
+	if err != nil {
+		return false, err
+	}
+	if !row.Track {
+		return false, nil // item tak dilacak → tak ada efek stok
+	}
+
+	// Guard stok minus (kecuali penyesuaian opname & pengembalian void).
+	if m.Delta < 0 && !allowNegative &&
+		m.Reason != ReasonOpnameAdjust && m.Reason != ReasonVoidReturn {
+		if row.StockQty+m.Delta < 0 {
+			return false, ErrInsufficientStock
+		}
+	}
+
+	// INSERT ledger. Idempoten via unique index (tenant,ref_type,ref_id,item,reason)
+	// saat ref_id diisi → ON CONFLICT DO NOTHING.
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO stock_movements
+			(tenant_id, item_id, delta, reason, ref_type, ref_id, unit_cost, note,
+			 actor_user_id, actor_name)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,
+			COALESCE((SELECT name FROM users WHERE id = $9), ''))
+		ON CONFLICT (tenant_id, ref_type, ref_id, item_id, reason)
+			WHERE ref_id IS NOT NULL DO NOTHING`,
+		tenantID, m.ItemID, m.Delta, m.Reason, m.RefType, m.RefID, m.UnitCost, m.Note,
+		m.ActorUserID)
+	if err != nil {
+		return false, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 && m.RefID != nil {
+		return false, nil // sudah pernah diterapkan (idempoten)
+	}
+
+	// Update cache stok. Rata-rata bergerak untuk restock ber-unit_cost.
+	newQty := row.StockQty + m.Delta
+	setCost := ""
+	args := []any{m.ItemID, tenantID, m.Delta}
+	if m.Reason == ReasonRestock && m.UnitCost != nil && *m.UnitCost > 0 && newQty > 0 {
+		newCost := (row.StockQty*row.Cost + m.Delta*(*m.UnitCost)) / newQty
+		args = append(args, newCost)
+		setCost = fmt.Sprintf(", cost_price = $%d", len(args))
+	}
+	autoAvail := ""
+	if autoOOS {
+		autoAvail = ", is_available = (stock_qty + $3) > 0"
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE fnb_items SET stock_qty = stock_qty + $3`+setCost+autoAvail+
+			` WHERE id = $1 AND tenant_id = $2`, args...); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// Adjust = restock/waste/manual dari endpoint. Satu item, satu mutasi (tanpa ref).
+func (r *Repository) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID, req AdjustReq) (Item, error) {
+	itemID, err := uuid.Parse(strings.TrimSpace(req.ItemID))
+	if err != nil {
+		return Item{}, fmt.Errorf("item_id invalid")
+	}
+	reason := strings.TrimSpace(req.Reason)
+	if reason != ReasonRestock && reason != ReasonWaste && reason != ReasonManual {
+		return Item{}, fmt.Errorf("reason harus restock/waste/manual")
+	}
+	if req.Delta == 0 {
+		return Item{}, fmt.Errorf("delta tidak boleh 0")
+	}
+
+	settings, err := r.GetSettings(ctx, tenantID)
+	if err != nil {
+		return Item{}, err
+	}
+	if !settings.Enabled {
+		return Item{}, ErrModuleDisabled
+	}
+
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return Item{}, err
+	}
+	defer tx.Rollback()
+
+	// Pastikan item dilacak.
+	var track bool
+	if err := tx.GetContext(ctx, &track,
+		`SELECT track_stock FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID); err != nil {
+		if err == sql.ErrNoRows {
+			return Item{}, fmt.Errorf("item tidak ditemukan")
+		}
+		return Item{}, err
+	}
+	if !track {
+		return Item{}, ErrItemNotTracked
+	}
+
+	m := Movement{ItemID: itemID, Delta: req.Delta, Reason: reason, Note: strings.TrimSpace(req.Note)}
+	m.SetActor(actorID)
+	if reason == ReasonRestock && req.UnitCost > 0 {
+		uc := req.UnitCost
+		m.UnitCost = &uc
+	}
+	if _, err := r.applyMovementTx(ctx, tx, tenantID, m, settings.AllowNegative, settings.AutoOutOfStock); err != nil {
+		return Item{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Item{}, err
+	}
+	return r.getItemByID(ctx, tenantID, itemID)
+}
+
+// ItemMovements = riwayat mutasi (kartu stok) satu item.
+func (r *Repository) ItemMovements(ctx context.Context, tenantID, itemID uuid.UUID, limit int) ([]Movement, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	rows := []Movement{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT id, tenant_id, item_id, delta, reason, ref_type, ref_id, unit_cost,
+			note, actor_name, created_at
+		FROM stock_movements
+		WHERE tenant_id = $1 AND item_id = $2
+		ORDER BY created_at DESC
+		LIMIT $3`, tenantID, itemID, limit)
+	return rows, err
+}
+
+// ---------- Opname ----------
+
+// CurrentOpname mengembalikan sesi terbuka + barisnya (nil session bila tak ada).
+func (r *Repository) CurrentOpname(ctx context.Context, tenantID uuid.UUID) (*OpnameView, error) {
+	var s OpnameSession
+	err := r.db.GetContext(ctx, &s, `
+		SELECT id, tenant_id, status, started_by, started_by_name, started_at,
+			closed_by, closed_by_name, closed_at, note
+		FROM stock_opname_sessions
+		WHERE tenant_id = $1 AND status = 'open'
+		ORDER BY started_at DESC LIMIT 1`, tenantID)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	lines, err := r.opnameLines(ctx, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &OpnameView{Session: s, Lines: lines}, nil
+}
+
+func (r *Repository) opnameLines(ctx context.Context, sessionID uuid.UUID) ([]OpnameLine, error) {
+	lines := []OpnameLine{}
+	err := r.db.SelectContext(ctx, &lines, `
+		SELECT l.id, l.session_id, l.item_id, fi.name AS item_name, fi.unit,
+			l.system_qty, l.counted_qty, l.variance, l.note
+		FROM stock_opname_lines l
+		JOIN fnb_items fi ON fi.id = l.item_id
+		WHERE l.session_id = $1
+		ORDER BY fi.category ASC, fi.name ASC`, sessionID)
+	return lines, err
+}
+
+// OpenOpname membuka sesi baru (guard 1 open/tenant via unique index).
+func (r *Repository) OpenOpname(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID, note string) (*OpnameView, error) {
+	settings, err := r.GetSettings(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if !settings.Enabled {
+		return nil, ErrModuleDisabled
+	}
+	var id uuid.UUID
+	err = r.db.GetContext(ctx, &id, `
+		INSERT INTO stock_opname_sessions (tenant_id, started_by, started_by_name, note)
+		VALUES ($1, $2, COALESCE((SELECT name FROM users WHERE id = $2), ''), $3)
+		RETURNING id`, tenantID, actorID, strings.TrimSpace(note))
+	if err != nil {
+		if strings.Contains(err.Error(), "uniq_opname_open_per_tenant") {
+			return nil, fmt.Errorf("sudah ada sesi opname yang terbuka")
+		}
+		return nil, err
+	}
+	return r.CurrentOpname(ctx, tenantID)
+}
+
+// UpsertLine menyimpan hitungan fisik satu item. system_qty di-snapshot saat baris
+// pertama dibuat; update berikutnya hanya mengubah counted_qty & note.
+func (r *Repository) UpsertLine(ctx context.Context, tenantID uuid.UUID, req OpnameLineReq) (*OpnameLine, error) {
+	itemID, err := uuid.Parse(strings.TrimSpace(req.ItemID))
+	if err != nil {
+		return nil, fmt.Errorf("item_id invalid")
+	}
+	if req.CountedQty == nil {
+		return nil, fmt.Errorf("counted_qty wajib diisi")
+	}
+	var s OpnameSession
+	if err := r.db.GetContext(ctx, &s, `
+		SELECT id FROM stock_opname_sessions
+		WHERE tenant_id = $1 AND status = 'open' LIMIT 1`, tenantID); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("tidak ada sesi opname terbuka")
+		}
+		return nil, err
+	}
+	// Pastikan item milik tenant & dilacak.
+	var track bool
+	if err := r.db.GetContext(ctx, &track,
+		`SELECT track_stock FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("item tidak ditemukan")
+		}
+		return nil, err
+	}
+	if !track {
+		return nil, ErrItemNotTracked
+	}
+	var lineID uuid.UUID
+	if err := r.db.GetContext(ctx, &lineID, `
+		INSERT INTO stock_opname_lines (session_id, item_id, system_qty, counted_qty, note)
+		VALUES ($1, $2,
+			(SELECT stock_qty FROM fnb_items WHERE id = $2), $3, $4)
+		ON CONFLICT (session_id, item_id) DO UPDATE
+			SET counted_qty = EXCLUDED.counted_qty, note = EXCLUDED.note
+		RETURNING id`, s.ID, itemID, *req.CountedQty, strings.TrimSpace(req.Note)); err != nil {
+		return nil, err
+	}
+	var line OpnameLine
+	err = r.db.GetContext(ctx, &line, `
+		SELECT l.id, l.session_id, l.item_id, fi.name AS item_name, fi.unit,
+			l.system_qty, l.counted_qty, l.variance, l.note
+		FROM stock_opname_lines l JOIN fnb_items fi ON fi.id = l.item_id
+		WHERE l.id = $1`, lineID)
+	return &line, err
+}
+
+// CloseOpname menutup sesi: untuk tiap baris terisi, variance = counted - stok
+// live, dan bila != 0 buat movement opname_adjust agar sistem = fisik.
+func (r *Repository) CloseOpname(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID) (*OpnameView, error) {
+	settings, err := r.GetSettings(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	var s OpnameSession
+	if err := tx.GetContext(ctx, &s, `
+		SELECT id FROM stock_opname_sessions
+		WHERE tenant_id = $1 AND status = 'open' FOR UPDATE`, tenantID); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("tidak ada sesi opname terbuka")
+		}
+		return nil, err
+	}
+
+	type lineRow struct {
+		ID         uuid.UUID `db:"id"`
+		ItemID     uuid.UUID `db:"item_id"`
+		CountedQty float64   `db:"counted_qty"`
+	}
+	var lines []lineRow
+	if err := tx.SelectContext(ctx, &lines, `
+		SELECT id, item_id, counted_qty FROM stock_opname_lines
+		WHERE session_id = $1 AND counted_qty IS NOT NULL`, s.ID); err != nil {
+		return nil, err
+	}
+	for _, ln := range lines {
+		var liveQty float64
+		if err := tx.GetContext(ctx, &liveQty,
+			`SELECT stock_qty FROM fnb_items WHERE id = $1 AND tenant_id = $2`, ln.ItemID, tenantID); err != nil {
+			return nil, err
+		}
+		variance := ln.CountedQty - liveQty
+		if variance != 0 {
+			m := Movement{
+				ItemID: ln.ItemID,
+				Delta:  variance,
+				Reason: ReasonOpnameAdjust,
+				Note:   "penyesuaian stok opname",
+			}
+			m.SetActor(actorID)
+			refType := "opname"
+			m.RefType = &refType
+			sid := s.ID
+			m.RefID = &sid
+			if _, err := r.applyMovementTx(ctx, tx, tenantID, m, settings.AllowNegative, settings.AutoOutOfStock); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE stock_opname_lines SET variance = $2 WHERE id = $1`, ln.ID, variance); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE stock_opname_sessions
+		SET status = 'closed', closed_by = $2, closed_at = now(),
+			closed_by_name = COALESCE((SELECT name FROM users WHERE id = $2), '')
+		WHERE id = $1`, s.ID, actorID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	// Kembalikan sesi tertutup + baris final.
+	var closed OpnameSession
+	if err := r.db.GetContext(ctx, &closed, `
+		SELECT id, tenant_id, status, started_by, started_by_name, started_at,
+			closed_by, closed_by_name, closed_at, note
+		FROM stock_opname_sessions WHERE id = $1`, s.ID); err != nil {
+		return nil, err
+	}
+	linesOut, err := r.opnameLines(ctx, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &OpnameView{Session: closed, Lines: linesOut}, nil
+}
+
+// CancelOpname membatalkan sesi terbuka tanpa penyesuaian stok.
+func (r *Repository) CancelOpname(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE stock_opname_sessions
+		SET status = 'cancelled', closed_by = $2, closed_at = now(),
+			closed_by_name = COALESCE((SELECT name FROM users WHERE id = $2), '')
+		WHERE tenant_id = $1 AND status = 'open'`, tenantID, actorID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("tidak ada sesi opname terbuka")
+	}
+	return nil
+}
