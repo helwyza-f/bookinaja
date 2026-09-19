@@ -123,6 +123,9 @@ class AuthController extends ChangeNotifier {
   /// Fitur efektif (grace-aware) yang aktif untuk tenant.
   List<String> get planFeatures => _planFeatures;
 
+  /// Fitur [key] termasuk dalam paket efektif tenant? (mis. 'inventory').
+  bool hasFeature(String key) => _planFeatures.contains(key);
+
   /// Owner workspace aktif — hanya owner yang boleh area owner (billing, profil,
   /// pengaturan, staff, publish). Sumber utama = bootstrap (`user.role`), fallback
   /// ke role workspace dari picker sebelum bootstrap selesai.

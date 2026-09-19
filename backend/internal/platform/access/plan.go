@@ -218,6 +218,7 @@ const (
 	FeatureAdvancedAutomation        Feature = "advanced_automation_controls"
 	FeatureFranchiseVisibility       Feature = "franchise_visibility"
 	FeatureSmartDevice               Feature = "smart_device"
+	FeatureInventory                 Feature = "inventory" // stok & stock opname (Pro+)
 )
 
 var (
@@ -275,6 +276,7 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 		FeatureWhatsAppBroadcast,
 		FeatureAdvancedAnalytics,
 		FeatureSmartDevice,
+		FeatureInventory,
 	))
 	scale := merge(pro, setOf(
 		FeatureMembershipEnabled,

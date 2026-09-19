@@ -454,6 +454,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			// endpoint mengembalikan 409 bila modul mati (dicek di service).
 			if cfg.InventoryHandler != nil {
 				invGroup := adminArea.Group("/admin/inventory")
+				invGroup.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureInventory))
 				{
 					invGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.GetSettings)
 					invGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.InventoryHandler.UpdateSettings)

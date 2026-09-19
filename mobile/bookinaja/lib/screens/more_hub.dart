@@ -53,7 +53,7 @@ class MoreHubScreen extends StatelessWidget {
       if ((auth.kasirEnabled || auth.sessionFnbEnabled) && auth.can(Perm.fnbRead))
         _tile(context, Icons.ramen_dining_outlined, 'Menu', 'Kelola item & stok',
             () => go(const FnbMenuScreen())),
-      if (auth.can(Perm.inventoryRead))
+      if (auth.hasFeature('inventory') && auth.can(Perm.inventoryRead))
         _tile(context, Icons.inventory_2_outlined, 'Stok & Inventory',
             'Lacak stok, terima barang & opname', () => go(const InventoryScreen())),
     ];

@@ -189,8 +189,8 @@ class _Home extends StatelessWidget {
       // Audit transaksi dihapus — hanya untuk yang dipercaya menghapus (owner/
       // staf berizin), selaras gating endpoint /reports/deleted.
       if (auth.canAny(const ['bookings.delete', 'orders.delete'])) ReportKind.dihapus,
-      // Laporan stok — hanya bila punya izin inventory (modul dicek di section).
-      if (auth.can(Perm.inventoryRead)) ReportKind.stok,
+      // Laporan stok — hanya bila plan punya fitur inventory + izin baca.
+      if (auth.hasFeature('inventory') && auth.can(Perm.inventoryRead)) ReportKind.stok,
     ];
     final bottomPad = FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
