@@ -228,11 +228,11 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         Widget pillMorph(Widget child) => IgnorePointer(
               ignoring: !pillVisible,
               child: AnimatedScale(
-                duration: const Duration(milliseconds: 130),
+                duration: const Duration(milliseconds: 90),
                 curve: Curves.easeOut,
-                scale: pillVisible ? 1.0 : 0.94,
+                scale: pillVisible ? 1.0 : 0.98,
                 child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 130),
+                  duration: const Duration(milliseconds: 90),
                   curve: Curves.easeOut,
                   opacity: pillVisible ? 1 : 0,
                   child: child,
@@ -280,11 +280,11 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
           child: IgnorePointer(
             ignoring: !bubbleVisible && !_dragging,
             child: AnimatedScale(
-              duration: const Duration(milliseconds: 130),
+              duration: const Duration(milliseconds: 90),
               curve: Curves.easeOut,
-              scale: bubbleVisible ? 1.0 : 0.92,
+              scale: bubbleVisible ? 1.0 : 0.98,
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 130),
+                duration: const Duration(milliseconds: 90),
                 curve: Curves.easeOut,
                 opacity: bubbleVisible ? 1 : 0,
                 child: GestureDetector(
