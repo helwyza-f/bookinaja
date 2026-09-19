@@ -260,14 +260,19 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         // === BULATAN (collapsed) ===
         // Satu widget ber-AnimatedPositioned: saat drag ikut jari (tanpa jeda),
         // saat lepas MELUNCUR halus ke tepi (easeOut, tanpa overshoot).
+        // Selaraskan PUSAT bulatan tepat ke pusat pill agar collapse↔expand tak
+        // "meloncat" vertikal. Pill bawah: safeBottom + gap 14 + tebal 64/2.
+        // Rail sisi: safeEdge + margin 12 + tebal 64/2.
+        const pillThick = 64.0;
+        const pillBottomGap = 14.0;
         final vp = MediaQuery.of(context).viewPadding;
         final minY = vp.top + _margin + _bubble / 2;
         final maxY = size.height - vp.bottom - _margin - _bubble / 2;
         final alongY = maxY > minY ? (_along * size.height).clamp(minY, maxY) : size.height / 2;
         final restCenter = switch (effDock) {
-          NavDock.bottom => Offset(size.width / 2, size.height - vp.bottom - _margin - _bubble / 2),
-          NavDock.left => Offset(vp.left + _margin + _bubble / 2, alongY),
-          NavDock.right => Offset(size.width - vp.right - _margin - _bubble / 2, alongY),
+          NavDock.bottom => Offset(size.width / 2, size.height - vp.bottom - pillBottomGap - pillThick / 2),
+          NavDock.left => Offset(vp.left + _margin + pillThick / 2, alongY),
+          NavDock.right => Offset(size.width - vp.right - _margin - pillThick / 2, alongY),
         };
         final center = (_dragging && _dragLocal != null) ? _dragLocal! : restCenter;
         final bubbleVisible = _restored && _collapsed;
