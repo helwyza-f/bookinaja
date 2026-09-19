@@ -135,25 +135,32 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
 
     final isTab = context.isTablet;
 
+    // Maskot + ring menyesuaikan tinggi viewport: mengecil di tablet kecil /
+    // lanskap agar tombol utama terjangkau tanpa scroll. Ring & jarak ikut
+    // proporsional dengan maskot (helper sama seperti Mascot internal).
+    final mEff = Mascot.adaptiveSize(context, 104);
+    final ratio = mEff / 104;
+    final gapMascot = (22 * ratio).clamp(12.0, 22.0);
+
     Widget bodyContent = Column(
       mainAxisSize: isTab ? MainAxisSize.min : MainAxisSize.max,
       children: [
         if (!isTab) const Spacer(),
         // Maskot + ring lembut.
         SizedBox(
-          width: 148, height: 148,
+          width: 148 * ratio, height: 148 * ratio,
           child: Stack(alignment: Alignment.center, children: [
             ScaleTransition(
               scale: ringScale,
               child: Container(
-                width: 148, height: 148,
+                width: 148 * ratio, height: 148 * ratio,
                 decoration: BoxDecoration(color: widget.accent.withValues(alpha: .10), shape: BoxShape.circle),
               ),
             ),
             ScaleTransition(
               scale: ringScale,
               child: Container(
-                width: 112, height: 112,
+                width: 112 * ratio, height: 112 * ratio,
                 decoration: BoxDecoration(color: widget.accent.withValues(alpha: .14), shape: BoxShape.circle),
               ),
             ),
@@ -163,7 +170,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
             ),
           ]),
         ),
-        const SizedBox(height: 22),
+        SizedBox(height: gapMascot),
         FadeTransition(
           opacity: bodyFade,
           child: SlideTransition(
@@ -202,7 +209,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
             ]),
           ),
         ),
-        if (!isTab) const Spacer() else const SizedBox(height: 32),
+        if (!isTab) const Spacer() else SizedBox(height: (32 * ratio).clamp(16.0, 32.0)),
         FadeTransition(
           opacity: bodyFade,
           child: _actionBar(),

@@ -29,27 +29,46 @@ class Mascot extends StatelessWidget {
   final double size;
   final Color tint;
 
+  /// Ukuran maskot yang menyesuaikan tinggi viewport. Di layar pendek (tablet
+  /// kecil / orientasi lanskap) maskot dibatasi agar tak makan ruang vertikal &
+  /// memaksa scroll sebelum tombol utama terjangkau. Di potrait ponsel & tablet
+  /// besar tinggi cukup → ukuran asli dipakai (hanya mengecil, tak membesar).
+  ///
+  /// Dipakai bersama oleh widget ini dan pembungkusnya (mis. AuthMascot yang
+  /// mem-frame ring seukuran maskot) agar kotak & ilustrasi tetap sinkron.
+  static double adaptiveSize(BuildContext context, double base) {
+    final h = MediaQuery.sizeOf(context).height;
+    // ~19% tinggi viewport: pada 640px → 122, pada 500px (lanskap sempit) → 95.
+    final cap = h * 0.19;
+    if (cap < base) {
+      // Jangan terlalu kecil di layar sangat pendek.
+      return cap < 64 ? 64 : cap;
+    }
+    return base;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final s = adaptiveSize(context, size);
     return Image.asset(
       pose.asset,
-      width: size,
-      height: size,
+      width: s,
+      height: s,
       fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => _fallback(),
+      errorBuilder: (_, _, _) => _fallback(s),
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(double s) {
     return Container(
-      width: size,
-      height: size,
+      width: s,
+      height: s,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: tint.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(size * 0.28),
+        borderRadius: BorderRadius.circular(s * 0.28),
       ),
-      child: Icon(pose.fallbackIcon, size: size * 0.5, color: tint),
+      child: Icon(pose.fallbackIcon, size: s * 0.5, color: tint),
     );
   }
 }

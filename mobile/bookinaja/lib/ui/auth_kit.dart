@@ -179,28 +179,32 @@ class _AnimatedMascotHeaderState extends State<_AnimatedMascotHeader>
   @override
   Widget build(BuildContext context) {
     final scale = CurvedAnimation(parent: _c, curve: Curves.elasticOut);
+    // Ukuran adaptif: mengecil di layar pendek (tablet kecil / lanskap) agar
+    // hero tak makan ruang vertikal & memaksa scroll ke tombol. Sinkron dengan
+    // Mascot lewat helper yang sama.
+    final eff = Mascot.adaptiveSize(context, widget.size);
     // Ilustrasi hero khusus (customer/bisnis): tanpa ring, ukuran lebih besar
     // karena detail. Fallback ke maskot pose generik.
     if (widget.asset != null) {
       return Center(
         child: ScaleTransition(
           scale: scale,
-          child: Image.asset(widget.asset!, height: widget.size, fit: BoxFit.contain),
+          child: Image.asset(widget.asset!, height: eff, fit: BoxFit.contain),
         ),
       );
     }
     final pad = widget.ring ? 28.0 : 0.0;
     return Center(
       child: SizedBox(
-        width: widget.size + pad,
-        height: widget.size + pad,
+        width: eff + pad,
+        height: eff + pad,
         child: Stack(
           alignment: Alignment.center,
           children: [
             if (widget.ring)
               Container(
-                width: widget.size + pad,
-                height: widget.size + pad,
+                width: eff + pad,
+                height: eff + pad,
                 decoration: BoxDecoration(
                   color: BK.accent.withValues(alpha: .08),
                   shape: BoxShape.circle,
