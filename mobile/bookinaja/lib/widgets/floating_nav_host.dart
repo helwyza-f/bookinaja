@@ -220,8 +220,10 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         }
         final axis = effDock == NavDock.bottom ? Axis.horizontal : Axis.vertical;
         // Sebelum posisi tersimpan dipulihkan, sembunyikan (hindari flash di
-        // posisi default bawah lalu lompat ke sisi).
-        final showBubbleRest = _restored && _collapsed && !_dragging;
+        // posisi default bawah lalu lompat ke sisi). Bulatan tetap TER-MOUNT saat
+        // drag (dibuat transparan) supaya GestureDetector pemilik gesture pan tak
+        // terlepas di tengah drag (dulu itu membuat drag batal & nyangkut).
+        final showBubbleRest = _restored && _collapsed;
         final pillShown = _restored && !_collapsed && !_dragging;
 
         // Penempatan pill mengembang sesuai dock.
@@ -273,22 +275,28 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
           children: [
             if (!_collapsed) expandedLayer,
 
-            // Bulatan istirahat (collapsed).
+            // Bulatan istirahat (collapsed). Tetap ter-mount saat drag (opacity 0)
+            // agar recognizer pan-nya bertahan; yang terlihat = ghost yang ikut
+            // jari di bawah.
             if (showBubbleRest)
               Align(
                 alignment: bubbleAlign,
                 child: Padding(
                   padding: bubblePad,
                   child: SafeArea(
-                    child: GestureDetector(
-                      // Bulatan: tap = mengembang; geser = pindah. opaque +
-                      // pan menang lawan scroll konten di belakang.
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _expand,
-                      onPanStart: (d) => _beginDrag(d.globalPosition),
-                      onPanUpdate: (d) => _moveDrag(d.globalPosition),
-                      onPanEnd: (_) => _onDragEnd(size),
-                      child: _NavBubble(icon: widget.collapsedIcon),
+                    child: Opacity(
+                      opacity: _dragging ? 0 : 1,
+                      child: GestureDetector(
+                        // Bulatan: tap = mengembang; geser = pindah. opaque +
+                        // pan menang lawan scroll konten di belakang.
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _expand,
+                        onPanStart: (d) => _beginDrag(d.globalPosition),
+                        onPanUpdate: (d) => _moveDrag(d.globalPosition),
+                        onPanEnd: (_) => _onDragEnd(size),
+                        onPanCancel: () => _onDragEnd(size), // jaga-jaga: jangan nyangkut
+                        child: _NavBubble(icon: widget.collapsedIcon),
+                      ),
                     ),
                   ),
                 ),
