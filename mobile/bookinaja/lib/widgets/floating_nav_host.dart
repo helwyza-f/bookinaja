@@ -7,9 +7,12 @@ import '../ui/responsive.dart';
 /// Tepi tempat nav ditambatkan.
 enum NavDock { bottom, left, right }
 
-/// Lebar minimum (px) agar dock sisi (rail vertikal) diizinkan. Di bawah ini
-/// (HP/portrait sempit) nav selalu di bawah — rail vertikal butuh ruang.
-const double kSideDockMinWidth = 600;
+/// Sisi-terpendek minimum (px) agar dock sisi (rail vertikal) diizinkan =
+/// breakpoint tablet Material. Pakai shortestSide (bukan lebar) supaya HP di
+/// orientasi LANDSCAPE — yang lebarnya besar tapi TINGGINYA kecil — tetap
+/// dilarang dock sisi (rail vertikal butuh tinggi, bukan lebar). HP → selalu
+/// dock bawah; tablet → dock sisi boleh (tinggi pasti cukup untuk rail).
+const double kSideDockMinShortestSide = 600;
 
 /// State bersama floating nav: dibaca shell (posisi speed-dial) & layar
 /// (reserve bawah dinamis). Diperbarui oleh [FloatingNavHost].
@@ -182,9 +185,10 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
       final dRight = size.width - local.dx;
       final dBottom = size.height - local.dy;
       NavDock dock;
-      // Gate: dock sisi hanya di layar cukup lebar (tablet). Di layar sempit,
-      // selalu snap ke bawah — rail vertikal butuh ruang.
-      final sideAllowed = size.width >= kSideDockMinWidth;
+      // Gate: dock sisi hanya di kelas tablet (shortestSide >= 600). Di HP —
+      // termasuk landscape yang lebar tapi pendek — selalu snap ke bawah agar
+      // rail vertikal tak overflow.
+      final sideAllowed = size.shortestSide >= kSideDockMinShortestSide;
       if (!sideAllowed || (dBottom <= dLeft && dBottom <= dRight)) {
         dock = NavDock.bottom;
       } else {
@@ -210,9 +214,10 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
     return LayoutBuilder(
       builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
-        // Layar sempit → paksa dock bawah (rail sisi butuh ruang). State asli
-        // tetap tersimpan; hanya rendering & controller yang diselaraskan.
-        final effDock = (_dock != NavDock.bottom && size.width < kSideDockMinWidth) ? NavDock.bottom : _dock;
+        // Bukan kelas tablet → paksa dock bawah (rail sisi butuh tinggi; HP
+        // landscape lebar tapi pendek). State asli tetap tersimpan; hanya
+        // rendering & controller yang diselaraskan.
+        final effDock = (_dock != NavDock.bottom && size.shortestSide < kSideDockMinShortestSide) ? NavDock.bottom : _dock;
         if (widget.controller.dock != effDock || widget.controller.collapsed != _collapsed) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) widget.controller.set(dock: effDock, along: _along, collapsed: _collapsed);
