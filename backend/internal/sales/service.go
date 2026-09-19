@@ -86,7 +86,6 @@ func NewService(repo *Repository, resourceRepo *resource.Repository, billingRepo
 	}
 }
 
-
 // CreateMenuOrder membuat sales order jenis "menu" (kasir F&B standalone) tanpa
 // resource. Item diambil dari katalog fnb tenant; harga di-snapshot dari server.
 // Order ini masuk buku terpisah (source sales_order), lepas dari booking.
@@ -194,7 +193,11 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		if qty <= 0 {
 			qty = 1
 		}
+		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
+			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
+		}
 		if _, err := s.addItemInternal(ctx, tenantID, order.ID, AddItemInput{
+			FnbItemID: itemID.String(),
 			ItemName:  snap.Name,
 			ItemType:  "fnb",
 			Quantity:  qty,
@@ -287,7 +290,11 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		if qty <= 0 {
 			qty = 1
 		}
+		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
+			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
+		}
 		resolved = append(resolved, AddItemInput{
+			FnbItemID: itemID.String(),
 			ItemName:  snap.Name,
 			ItemType:  "fnb",
 			Quantity:  qty,
@@ -1253,11 +1260,24 @@ func (s *Service) prepareOrderItem(ctx context.Context, tenantID, orderID uuid.U
 		return nil, errors.New("unit_price tidak valid")
 	}
 
+	// Tautan ke katalog fnb (untuk hook stok). Diisi pada order menu.
+	var fnbItemID *uuid.UUID
+	if raw := strings.TrimSpace(input.FnbItemID); raw != "" {
+		if parsed, err := uuid.Parse(raw); err == nil {
+			fnbItemID = &parsed
+			// Pre-check stok (blokir bila tenant larang stok minus).
+			if err := s.repo.CheckStock(ctx, tenantID, parsed, float64(quantity)); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	now := time.Now()
 	return &OrderItem{
 		ID:             uuid.New(),
 		SalesOrderID:   orderID,
 		ResourceItemID: resourceItemID,
+		FnbItemID:      fnbItemID,
 		ItemName:       itemName,
 		ItemType:       itemType,
 		Quantity:       quantity,

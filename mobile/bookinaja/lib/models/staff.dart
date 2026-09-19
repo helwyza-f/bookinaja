@@ -131,6 +131,11 @@ const List<PermissionGroup> kPermissionCatalog = [
     PermissionDef('fnb.update', 'Ubah menu'),
     PermissionDef('fnb.delete', 'Hapus menu'),
   ], scope: PermScope.kasir),
+  PermissionGroup('Stok & Inventory', Icons.inventory_2_outlined, [
+    PermissionDef('inventory.read', 'Lihat stok'),
+    PermissionDef('inventory.adjust', 'Terima/sesuaikan stok'),
+    PermissionDef('inventory.opname', 'Stock opname'),
+  ], scope: PermScope.always),
   PermissionGroup('Perangkat pintar', Icons.devices_other_outlined, [
     PermissionDef('devices.read', 'Lihat perangkat'),
     PermissionDef('devices.claim', 'Klaim perangkat'),

@@ -1,0 +1,117 @@
+package inventory
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Settings = setelan modul inventory per-tenant (opt-in). Kolom di tabel tenants.
+type Settings struct {
+	Enabled        bool `db:"inventory_enabled" json:"inventory_enabled"`
+	AllowNegative  bool `db:"inventory_allow_negative" json:"inventory_allow_negative"`
+	AutoOutOfStock bool `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
+}
+
+// UpdateSettingsReq = payload PUT /inventory/settings.
+type UpdateSettingsReq struct {
+	Enabled        *bool `json:"inventory_enabled"`
+	AllowNegative  *bool `json:"inventory_allow_negative"`
+	AutoOutOfStock *bool `json:"inventory_auto_out_of_stock"`
+}
+
+// Item = baris katalog dengan info stok untuk layar Inventory (subset fnb_items).
+type Item struct {
+	ID                uuid.UUID `db:"id" json:"id"`
+	Name              string    `db:"name" json:"name"`
+	Category          string    `db:"category" json:"category"`
+	Kind              string    `db:"kind" json:"kind"`
+	SKU               *string   `db:"sku" json:"sku,omitempty"`
+	Unit              string    `db:"unit" json:"unit"`
+	TrackStock        bool      `db:"track_stock" json:"track_stock"`
+	StockQty          float64   `db:"stock_qty" json:"stock_qty"`
+	LowStockThreshold *float64  `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
+	CostPrice         float64   `db:"cost_price" json:"cost_price"`
+	IsAvailable       bool      `db:"is_available" json:"is_available"`
+	// Status turunan: 'ok' | 'low' | 'out' (dihitung di query).
+	Status string `db:"status" json:"status"`
+}
+
+// Movement = satu baris ledger mutasi stok.
+type Movement struct {
+	ID       uuid.UUID  `db:"id" json:"id"`
+	TenantID uuid.UUID  `db:"tenant_id" json:"tenant_id"`
+	ItemID   uuid.UUID  `db:"item_id" json:"item_id"`
+	Delta    float64    `db:"delta" json:"delta"`
+	Reason   string     `db:"reason" json:"reason"`
+	RefType  *string    `db:"ref_type" json:"ref_type,omitempty"`
+	RefID    *uuid.UUID `db:"ref_id" json:"ref_id,omitempty"`
+	UnitCost *float64   `db:"unit_cost" json:"unit_cost,omitempty"`
+	Note     string     `db:"note" json:"note"`
+	// ActorUserID hanya untuk INSERT (nama di-resolve dari tabel users).
+	ActorUserID *uuid.UUID `db:"-" json:"-"`
+	ActorName   string     `db:"actor_name" json:"actor_name"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+}
+
+// SetActor menandai pelaku mutasi (nil aman untuk aksi sistem).
+func (m *Movement) SetActor(id *uuid.UUID) { m.ActorUserID = id }
+
+// Reason mutasi stok yang valid.
+const (
+	ReasonRestock      = "restock"
+	ReasonSale         = "sale"
+	ReasonVoidReturn   = "void_return"
+	ReasonOpnameAdjust = "opname_adjust"
+	ReasonWaste        = "waste"
+	ReasonManual       = "manual"
+)
+
+// AdjustReq = payload POST /inventory/movements (restock/waste/manual).
+type AdjustReq struct {
+	ItemID   string  `json:"item_id" binding:"required"`
+	Delta    float64 `json:"delta"`                     // + masuk / - keluar; wajib != 0
+	Reason   string  `json:"reason" binding:"required"` // restock|waste|manual
+	UnitCost float64 `json:"unit_cost"`                 // untuk restock (opsional)
+	Note     string  `json:"note"`
+}
+
+// OpnameSession = satu sesi stock opname.
+type OpnameSession struct {
+	ID            uuid.UUID  `db:"id" json:"id"`
+	TenantID      uuid.UUID  `db:"tenant_id" json:"tenant_id"`
+	Status        string     `db:"status" json:"status"`
+	StartedBy     *uuid.UUID `db:"started_by" json:"started_by,omitempty"`
+	StartedByName string     `db:"started_by_name" json:"started_by_name"`
+	StartedAt     time.Time  `db:"started_at" json:"started_at"`
+	ClosedBy      *uuid.UUID `db:"closed_by" json:"closed_by,omitempty"`
+	ClosedByName  string     `db:"closed_by_name" json:"closed_by_name"`
+	ClosedAt      *time.Time `db:"closed_at" json:"closed_at,omitempty"`
+	Note          string     `db:"note" json:"note"`
+}
+
+// OpnameLine = baris hitungan fisik satu item dalam sesi opname.
+type OpnameLine struct {
+	ID         uuid.UUID `db:"id" json:"id"`
+	SessionID  uuid.UUID `db:"session_id" json:"session_id"`
+	ItemID     uuid.UUID `db:"item_id" json:"item_id"`
+	ItemName   string    `db:"item_name" json:"item_name"`
+	Unit       string    `db:"unit" json:"unit"`
+	SystemQty  float64   `db:"system_qty" json:"system_qty"`
+	CountedQty *float64  `db:"counted_qty" json:"counted_qty,omitempty"`
+	Variance   *float64  `db:"variance" json:"variance,omitempty"`
+	Note       string    `db:"note" json:"note"`
+}
+
+// OpnameView = sesi + baris untuk GET /inventory/opname/current.
+type OpnameView struct {
+	Session OpnameSession `json:"session"`
+	Lines   []OpnameLine  `json:"lines"`
+}
+
+// OpnameLineReq = upsert satu baris hitungan fisik.
+type OpnameLineReq struct {
+	ItemID     string   `json:"item_id" binding:"required"`
+	CountedQty *float64 `json:"counted_qty" binding:"required"`
+	Note       string   `json:"note"`
+}

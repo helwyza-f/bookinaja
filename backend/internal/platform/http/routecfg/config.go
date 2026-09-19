@@ -9,6 +9,7 @@ import (
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	midtranssvc "github.com/helwiza/backend/internal/platform/midtrans"
@@ -38,6 +39,7 @@ type Config struct {
 	FnbHandler            *fnb.Handler
 	ExpenseHandler        *expense.Handler
 	CashHandler           *cash.Handler
+	InventoryHandler      *inventory.Handler
 	SalesHandler          *sales.Handler
 	BillingHandler        *billing.Handler
 	PlatformHandler       *platformadmin.Handler

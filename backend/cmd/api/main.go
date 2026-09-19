@@ -15,6 +15,7 @@ import (
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/cash"
+	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
@@ -115,10 +116,13 @@ func main() {
 	customerRepo := customer.NewRepository(db, rdb)
 	expenseRepo := expense.NewRepository(db)
 	cashRepo := cash.NewRepository(db)
+	inventoryRepo := inventory.NewRepository(db)
 	resourceRepo := resource.NewRepository(db, rdb)
 	salesRepo := sales.NewRepository(db)
+	salesRepo.SetStockHook(inventoryRepo) // potong/kembali stok saat lunas/hapus
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
+	reservationRepo.SetStockHook(inventoryRepo) // potong/kembali stok F&B booking
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)
@@ -161,6 +165,7 @@ func main() {
 	)
 	expenseSvc := expense.NewService(expenseRepo)
 	cashSvc := cash.NewService(cashRepo)
+	inventorySvc := inventory.NewService(inventoryRepo)
 	resourceSvc := resource.NewService(resourceRepo)
 	realtimeHub := platformrealtime.NewHub()
 	salesSvc := sales.NewService(salesRepo, resourceRepo, billingRepo, customerSvc, db, realtimeHub)
@@ -192,6 +197,7 @@ func main() {
 	customerHdl.SetRefreshIssuer(refreshSvc)
 	expenseHdl := expense.NewHandler(expenseSvc)
 	cashHdl := cash.NewHandler(cashSvc)
+	inventoryHdl := inventory.NewHandler(inventorySvc)
 	tenantHdl := tenant.NewHandler(tenantSvc)
 	resourceHdl := resource.NewHandler(resourceSvc)
 	salesHdl := sales.NewHandler(salesSvc)
@@ -252,6 +258,7 @@ func main() {
 		PromoHandler:          promoHdl,
 		ExpenseHandler:        expenseHdl,
 		CashHandler:           cashHdl,
+		InventoryHandler:      inventoryHdl,
 		SalesHandler:          salesHdl,
 		BillingHandler:        billingHdl,
 		PlatformHandler:       platformHdl,

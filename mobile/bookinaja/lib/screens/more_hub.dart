@@ -11,6 +11,7 @@ import 'customers.dart';
 import 'business_profile_hub.dart';
 import 'payment_settings_hub.dart';
 import 'fnb_menu_screen.dart';
+import 'inventory_screen.dart';
 import 'tables_admin_screen.dart';
 import 'dinein_publish_screen.dart';
 import 'expenses_screen.dart';
@@ -52,6 +53,9 @@ class MoreHubScreen extends StatelessWidget {
       if ((auth.kasirEnabled || auth.sessionFnbEnabled) && auth.can(Perm.fnbRead))
         _tile(context, Icons.ramen_dining_outlined, 'Menu', 'Kelola item & stok',
             () => go(const FnbMenuScreen())),
+      if (auth.can(Perm.inventoryRead))
+        _tile(context, Icons.inventory_2_outlined, 'Stok & Inventory',
+            'Lacak stok, terima barang & opname', () => go(const InventoryScreen())),
     ];
 
     // JUALAN & LAYANAN — cara terima order (operasional) + tuas pertumbuhan.

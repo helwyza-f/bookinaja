@@ -48,6 +48,14 @@ func (s *Service) AddItem(ctx context.Context, tenantID uuid.UUID, req UpsertIte
 		ImageURL:    req.ImageURL,
 		IsAvailable: true, // Default menu baru langsung ready
 		CreatedAt:   time.Now(),
+
+		Kind:              normalizeKind(req.Kind),
+		SKU:               normalizeSKU(req.SKU),
+		Unit:              normalizeUnit(req.Unit),
+		TrackStock:        req.TrackStock,
+		LowStockThreshold: req.LowStockThreshold,
+		CostPrice:         req.CostPrice,
+		// StockQty awal 0; penerimaan stok lewat ledger inventory (restock).
 	}
 
 	if err := s.repo.Create(ctx, item); err != nil {
@@ -70,6 +78,37 @@ func (s *Service) emitMenuChanged(tenantID uuid.UUID) {
 	ev.EntityType = "fnb"
 	_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(tenantID.String()), ev)
 	_ = s.realtime.Publish(platformrealtime.TenantOrdersChannel(tenantID.String()), ev)
+}
+
+// normalizeKind membatasi jenis item ke nilai kanonik (default 'other').
+func normalizeKind(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "food", "drink", "retail", "service", "other":
+		return strings.ToLower(strings.TrimSpace(v))
+	default:
+		return "other"
+	}
+}
+
+// normalizeUnit default 'pcs' bila kosong.
+func normalizeUnit(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "pcs"
+	}
+	return v
+}
+
+// normalizeSKU: kosong → NULL (agar partial-unique SKU tak bentrok antar item kosong).
+func normalizeSKU(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*v)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
 }
 
 // GetMenu mendukung parameter Search (pencarian nama/deskripsi)
@@ -101,6 +140,13 @@ func (s *Service) UpdateItem(ctx context.Context, id, tenantID uuid.UUID, req Up
 	curr.Category = req.Category
 	curr.ImageURL = req.ImageURL
 	curr.IsAvailable = req.IsAvailable
+	curr.Kind = normalizeKind(req.Kind)
+	curr.SKU = normalizeSKU(req.SKU)
+	curr.Unit = normalizeUnit(req.Unit)
+	curr.TrackStock = req.TrackStock
+	curr.LowStockThreshold = req.LowStockThreshold
+	curr.CostPrice = req.CostPrice
+	// StockQty TIDAK diubah di sini (dikelola ledger inventory).
 
 	// 4. Eksekusi ke Repo
 	if err := s.repo.Update(ctx, *curr); err != nil {

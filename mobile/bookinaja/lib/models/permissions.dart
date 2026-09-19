@@ -48,6 +48,11 @@ class Perm {
   static const fnbUpdate = 'fnb.update';
   static const fnbDelete = 'fnb.delete';
 
+  // Inventory (stok)
+  static const inventoryRead = 'inventory.read';
+  static const inventoryAdjust = 'inventory.adjust';
+  static const inventoryOpname = 'inventory.opname';
+
   // Pelanggan
   static const customersRead = 'customers.read';
   static const customersCreate = 'customers.create';

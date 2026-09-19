@@ -532,6 +532,9 @@ class _MenuCard extends StatelessWidget {
                         bottom: 8,
                         child: qty == 0 ? _addFab(() => ctrl.add(m)) : _qtyPill(qty, () => ctrl.remove(m), () => ctrl.add(m)),
                       ),
+                      // Badge stok (hanya item dilacak): sisa/menipis/habis.
+                      if (m.trackStock)
+                        Positioned(left: 8, top: 8, child: _stockBadge(m)),
                     ],
                   ),
                 ),
@@ -560,6 +563,24 @@ class _MenuCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// Badge stok kecil di kartu katalog untuk item yang dilacak.
+  Widget _stockBadge(MenuItem m) {
+    final (Color color, String label) = switch (m.stockStatus) {
+      'out' => (BK.crit, 'Habis'),
+      'low' => (BK.pend, 'Sisa ${m.qtyLabel}'),
+      _ => (BK.live, 'Sisa ${m.qtyLabel}'),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(BK.r20),
+      ),
+      child: Text(label,
+          style: BKText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
     );
   }
 

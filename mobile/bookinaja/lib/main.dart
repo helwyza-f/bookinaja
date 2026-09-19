@@ -20,6 +20,7 @@ import 'repositories/pos_feed_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/cash_repository.dart';
+import 'repositories/inventory_repository.dart';
 import 'state/cash_controller.dart';
 import 'repositories/fnb_repository.dart';
 import 'repositories/dinein_repository.dart';
@@ -141,6 +142,7 @@ void main() async {
       catalogRepo: CatalogRepository(api),
       settingsRepo: SettingsRepository(api),
       cashRepo: CashRepository(api),
+      inventoryRepo: InventoryRepository(api),
       fnbRepo: FnbRepository(api),
       dineInRepo: DineInRepository(api),
       tablesAdminRepo: TablesAdminRepository(api),
@@ -172,6 +174,7 @@ class BookinajaAdmin extends StatelessWidget {
   final CatalogRepository catalogRepo;
   final SettingsRepository settingsRepo;
   final CashRepository cashRepo;
+  final InventoryRepository inventoryRepo;
   final FnbRepository fnbRepo;
   final DineInRepository dineInRepo;
   final TablesAdminRepository tablesAdminRepo;
@@ -200,6 +203,7 @@ class BookinajaAdmin extends StatelessWidget {
     required this.catalogRepo,
     required this.settingsRepo,
     required this.cashRepo,
+    required this.inventoryRepo,
     required this.fnbRepo,
     required this.dineInRepo,
     required this.tablesAdminRepo,
@@ -230,6 +234,7 @@ class BookinajaAdmin extends StatelessWidget {
         Provider<CustomersRepository>.value(value: customersRepo),
         Provider<SettingsRepository>.value(value: settingsRepo),
         Provider<CashRepository>.value(value: cashRepo),
+        Provider<InventoryRepository>.value(value: inventoryRepo),
         Provider<FnbRepository>.value(value: fnbRepo),
         Provider<DineInRepository>.value(value: dineInRepo),
         Provider<TablesAdminRepository>.value(value: tablesAdminRepo),

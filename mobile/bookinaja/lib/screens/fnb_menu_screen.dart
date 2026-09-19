@@ -321,6 +321,11 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   bool _available = true;
   bool _uploading = false;
   bool _saving = false;
+  // Inventory (stok).
+  bool _track = false;
+  late final TextEditingController _unit;
+  late final TextEditingController _threshold;
+  late final TextEditingController _cost;
 
   bool get _isEdit => widget.existing != null;
 
@@ -334,13 +339,24 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     _desc = TextEditingController(text: e?.description ?? '');
     _imageUrl = e?.imageUrl;
     _available = e?.isAvailable ?? true;
+    _track = e?.trackStock ?? false;
+    _unit = TextEditingController(text: e?.unit ?? 'pcs');
+    _threshold = TextEditingController(
+      text: (e?.lowStockThreshold != null) ? _fmtNum(e!.lowStockThreshold!) : '',
+    );
+    _cost = TextEditingController(text: (e != null && e.costPrice > 0) ? rupiah(e.costPrice) : '');
   }
+
+  static String _fmtNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   @override
   void dispose() {
     _name.dispose();
     _price.dispose();
     _desc.dispose();
+    _unit.dispose();
+    _threshold.dispose();
+    _cost.dispose();
     super.dispose();
   }
 
@@ -380,6 +396,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     }
     setState(() => _saving = true);
     final base = widget.existing ?? const FnbItem(id: '');
+    final unit = _unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim();
+    final threshold = double.tryParse(_threshold.text.trim().replaceAll(',', '.'));
+    final cost = int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0;
     final item = base.copyWith(
       name: name,
       price: price,
@@ -387,6 +406,11 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       description: _desc.text.trim(),
       imageUrl: _imageUrl,
       isAvailable: _available,
+      trackStock: _track,
+      unit: unit,
+      costPrice: cost,
+      lowStockThreshold: _track ? threshold : null,
+      clearThreshold: !_track || threshold == null,
     );
     Navigator.of(context).pop(_FormResult(item: item));
   }
@@ -497,6 +521,8 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat menu', maxLines: 2),
                     const SizedBox(height: 14),
                     _availabilityToggle(),
+                    const SizedBox(height: 14),
+                    _stockSection(),
                   ]),
                 ),
               ),
@@ -758,6 +784,52 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           activeThumbColor: BK.live,
           onChanged: (v) => setState(() => _available = v),
         ),
+      ]),
+    );
+  }
+
+  // Bagian inventory: aktifkan pelacakan stok + satuan, ambang menipis, harga beli.
+  // Jumlah stok TIDAK diedit di sini — via "Terima stok" di layar Inventory.
+  Widget _stockSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.inventory_2_outlined, size: 20, color: BK.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Lacak stok', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+              Text('Potong otomatis saat terjual & peringatan menipis',
+                  style: BKText.captionN.copyWith(color: BK.ink3)),
+            ]),
+          ),
+          Switch(
+            value: _track,
+            activeThumbColor: BK.accent,
+            onChanged: (v) => setState(() => _track = v),
+          ),
+        ]),
+        if (_track) ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _field('Satuan', _unit, hint: 'pcs / porsi / botol')),
+            const SizedBox(width: 12),
+            Expanded(child: _field('Stok menipis di', _threshold, hint: 'mis. 5', keyboard: TextInputType.number)),
+          ]),
+          const SizedBox(height: 12),
+          _field('Harga beli / unit (opsional)', _cost, hint: 'untuk nilai stok & HPP', keyboard: TextInputType.number),
+          if (_isEdit && (widget.existing?.trackStock ?? false)) ...[
+            const SizedBox(height: 8),
+            Text('Stok saat ini: ${_fmtNum(widget.existing!.stockQty)} ${_unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim()} · ubah lewat "Terima stok".',
+                style: BKText.captionN.copyWith(color: BK.ink3)),
+          ],
+        ],
       ]),
     );
   }
