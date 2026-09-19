@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/cash.dart';
 import '../repositories/cash_repository.dart';
 import '../state/auth_controller.dart';
+import '../models/permissions.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/app_shell.dart';
@@ -73,7 +74,9 @@ class _CashBody extends StatelessWidget {
             const SizedBox(height: 14),
           ],
 
-          if (ctrl.drawerEnabled) ...[
+          // Buka laci: butuh setelan laci aktif DAN permission pos.cash.drawer
+          // (owner-only default; owner & staf berizin bisa membukanya).
+          if (ctrl.drawerEnabled && context.watch<AuthController>().can(Perm.posCashDrawer)) ...[
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                   foregroundColor: BK.accent, side: const BorderSide(color: BK.line), minimumSize: const Size.fromHeight(46)),

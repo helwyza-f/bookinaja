@@ -189,7 +189,7 @@ func (r *Repository) SessionSales(ctx context.Context, tenantID uuid.UUID, start
 		FROM sales_order_items i JOIN sales_orders o ON o.id = i.sales_order_id
 		LEFT JOIN order_method om ON om.sales_order_id = o.id AND om.rn = 1
 		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = $1 AND pm.code = om.method_code
-		WHERE o.tenant_id = $1 AND o.created_at >= $2 AND o.created_at < $3 AND o.status <> 'cancelled'
+		WHERE o.tenant_id = $1 AND o.deleted_at IS NULL AND o.created_at >= $2 AND o.created_at < $3 AND o.status <> 'cancelled'
 		GROUP BY i.item_name, method`
 	resources := `
 		WITH booking_method AS (
@@ -204,7 +204,7 @@ func (r *Repository) SessionSales(ctx context.Context, tenantID uuid.UUID, start
 		FROM bookings b LEFT JOIN resources r ON r.id = b.resource_id
 		LEFT JOIN booking_method bm ON bm.booking_id = b.id AND bm.rn = 1
 		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = $1 AND pm.code = bm.method_code
-		WHERE b.tenant_id = $1 AND b.created_at >= $2 AND b.created_at < $3 AND b.status <> 'cancelled'
+		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL AND b.created_at >= $2 AND b.created_at < $3 AND b.status <> 'cancelled'
 		GROUP BY r.name, method`
 	return r.unionSaleLines(ctx, products, resources, tenantID, start, end)
 }
@@ -218,11 +218,13 @@ func (r *Repository) SessionPayments(ctx context.Context, tenantID uuid.UUID, st
 		WITH paid AS (
 			SELECT e.method_code AS method_code, e.amount AS amount
 			FROM sales_order_events e
+			JOIN sales_orders so ON so.id = e.sales_order_id AND so.deleted_at IS NULL
 			WHERE e.tenant_id = $1 AND e.event_type = 'payment'
 			  AND e.created_at >= $2 AND e.created_at < $3
 			UNION ALL
 			SELECT a.method_code AS method_code, a.amount AS amount
 			FROM booking_payment_attempts a
+			JOIN bookings b ON b.id = a.booking_id AND b.deleted_at IS NULL
 			WHERE a.tenant_id = $1 AND a.status = 'verified'
 			  AND COALESCE(a.verified_at, a.created_at) >= $2
 			  AND COALESCE(a.verified_at, a.created_at) < $3
@@ -327,12 +329,14 @@ func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start,
 		WITH paid AS (
 			SELECT e.method_code AS method_code, e.amount AS amount
 			FROM sales_order_events e
+			JOIN sales_orders so ON so.id = e.sales_order_id AND so.deleted_at IS NULL
 			WHERE e.tenant_id = $1
 			  AND e.event_type = 'payment'
 			  AND e.created_at >= $2 AND e.created_at < $3
 			UNION ALL
 			SELECT a.method_code AS method_code, a.amount AS amount
 			FROM booking_payment_attempts a
+			JOIN bookings b ON b.id = a.booking_id AND b.deleted_at IS NULL
 			WHERE a.tenant_id = $1
 			  AND a.status = 'verified'
 			  AND COALESCE(a.verified_at, a.created_at) >= $2
@@ -360,6 +364,7 @@ func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start,
 		FROM sales_order_items i
 		JOIN sales_orders o ON o.id = i.sales_order_id
 		WHERE o.tenant_id = $1
+		  AND o.deleted_at IS NULL
 		  AND o.created_at >= $2 AND o.created_at < $3
 		  AND o.status <> 'cancelled'
 		GROUP BY i.item_name
@@ -380,10 +385,10 @@ func (r *Repository) DailyReport(ctx context.Context, tenantID uuid.UUID, start,
 	if err := r.db.GetContext(ctx, &counts, `
 		WITH tx AS (
 			SELECT payment_status, status, created_at
-			FROM sales_orders WHERE tenant_id = $1
+			FROM sales_orders WHERE tenant_id = $1 AND deleted_at IS NULL
 			UNION ALL
 			SELECT payment_status, status, created_at
-			FROM bookings WHERE tenant_id = $1
+			FROM bookings WHERE tenant_id = $1 AND deleted_at IS NULL
 		)
 		SELECT
 			COUNT(*) FILTER (WHERE payment_status IN ('paid', 'settled')) AS done,
