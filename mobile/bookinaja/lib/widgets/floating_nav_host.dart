@@ -92,6 +92,9 @@ class FloatingNavHost extends StatefulWidget {
 class _FloatingNavHostState extends State<FloatingNavHost> {
   static const double _bubble = 56;
   static const double _margin = 12;
+  // Estimasi setengah-tinggi rail vertikal (≈ maks 5 item×66 + tombol). Dipakai
+  // meng-clamp `along` agar rail tak melewati status bar / terpotong di tepi.
+  static const double _railHalf = 220;
 
   final GlobalKey _stackKey = GlobalKey();
 
@@ -129,8 +132,11 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
   }
 
   // Dorong state terkini ke controller bersama (setelah frame agar aman notify).
+  // Cek mounted: kalau host sudah di-dispose sebelum callback jalan, controller
+  // (milik shell) bisa sudah di-dispose → set()/notifyListeners() akan throw.
   void _sync() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       widget.controller.set(dock: _dock, along: _along, collapsed: _collapsed);
     });
   }
@@ -194,8 +200,9 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
       } else {
         dock = dLeft <= dRight ? NavDock.left : NavDock.right;
       }
-      // Untuk sisi kiri/kanan: posisi vertikal dari jari (clamp aman).
-      final along = (local.dy / size.height).clamp(0.25, 0.75);
+      // Simpan posisi vertikal "niat" user (clamp longgar); build (effAlong)
+      // yang menjamin rail muat sesuai tinggi & safe-area device.
+      final along = (local.dy / size.height).clamp(0.1, 0.9);
       setState(() {
         _dragging = false;
         _dock = dock;
@@ -244,6 +251,23 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                 ),
               ),
             );
+        // Geometri untuk menyelaraskan PUSAT bulatan ↔ pusat pill (collapse tak
+        // "meloncat"). Pill bawah: safeBottom + gap 14 + tebal 64/2. Rail sisi:
+        // safeEdge + margin 12 + tebal 64/2.
+        const pillThick = 64.0;
+        const pillBottomGap = 14.0;
+        final vp = MediaQuery.of(context).viewPadding;
+
+        // effAlong: posisi vertikal rail/bulatan yang dijamin muat (rail tak
+        // melewati status bar / tepi bawah), sadar safe-area & tinggi rail.
+        // Dipakai SAMA oleh pill & bulatan → keduanya selalu sejajar. Clamp di
+        // sini (bukan hanya saat drag) supaya nilai tersimpan dari device lain
+        // tetap aman.
+        final loF = (vp.top + _railHalf) / size.height;
+        final hiF = (size.height - vp.bottom - _railHalf) / size.height;
+        final effAlong = loF < hiF ? _along.clamp(loF, hiF) : 0.5;
+        final alongY = effAlong * size.height;
+
         final Widget expandedLayer = effDock == NavDock.bottom
             ? Align(
                 alignment: Alignment.bottomCenter,
@@ -255,25 +279,21 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                 ),
               )
             : Align(
-                alignment: effDock == NavDock.left ? Alignment(-1, _along * 2 - 1) : Alignment(1, _along * 2 - 1),
+                // Pakai effAlong (bukan _along mentah) & pad safe-area horizontal
+                // → sejajar bulatan + tak kena notch samping di landscape. Tanpa
+                // SafeArea vertikal (effAlong sudah menjaga batas atas/bawah).
+                alignment: Alignment(effDock == NavDock.left ? -1 : 1, effAlong * 2 - 1),
                 child: Padding(
-                  padding: effDock == NavDock.left ? const EdgeInsets.only(left: _margin) : const EdgeInsets.only(right: _margin),
-                  child: SafeArea(child: pillMorph(_dragWrap(pill))),
+                  padding: effDock == NavDock.left
+                      ? EdgeInsets.only(left: vp.left + _margin)
+                      : EdgeInsets.only(right: vp.right + _margin),
+                  child: pillMorph(_dragWrap(pill)),
                 ),
               );
 
         // === BULATAN (collapsed) ===
         // Satu widget ber-AnimatedPositioned: saat drag ikut jari (tanpa jeda),
         // saat lepas MELUNCUR halus ke tepi (easeOut, tanpa overshoot).
-        // Selaraskan PUSAT bulatan tepat ke pusat pill agar collapse↔expand tak
-        // "meloncat" vertikal. Pill bawah: safeBottom + gap 14 + tebal 64/2.
-        // Rail sisi: safeEdge + margin 12 + tebal 64/2.
-        const pillThick = 64.0;
-        const pillBottomGap = 14.0;
-        final vp = MediaQuery.of(context).viewPadding;
-        final minY = vp.top + _margin + _bubble / 2;
-        final maxY = size.height - vp.bottom - _margin - _bubble / 2;
-        final alongY = maxY > minY ? (_along * size.height).clamp(minY, maxY) : size.height / 2;
         final restCenter = switch (effDock) {
           NavDock.bottom => Offset(size.width / 2, size.height - vp.bottom - pillBottomGap - pillThick / 2),
           NavDock.left => Offset(vp.left + _margin + pillThick / 2, alongY),
