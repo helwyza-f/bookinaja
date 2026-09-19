@@ -40,7 +40,8 @@ class CustomerFloatingNav extends StatelessWidget {
         width: 64,
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(BK.rPill),
+          // Rounded-rect (bukan kapsul) agar rail tinggi tak terlihat lonjong.
+          borderRadius: BorderRadius.circular(28),
           border: Border.all(color: BK.line),
           boxShadow: BK.elev3,
         ),

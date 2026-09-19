@@ -69,7 +69,9 @@ class FloatingPillNav extends StatelessWidget {
         width: 64,
         decoration: BoxDecoration(
           color: BK.card,
-          borderRadius: BorderRadius.circular(BK.rPill),
+          // Rounded-rect (bukan kapsul penuh) — container tinggi dgn rPill=999
+          // jadi lonjong/oval. 28 = sudut lembut tapi sisi tetap lurus.
+          borderRadius: BorderRadius.circular(28),
           border: Border.all(color: BK.line),
           boxShadow: BK.elev3,
         ),
