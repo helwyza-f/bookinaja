@@ -453,7 +453,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			// Inventory & stock opname (Fase 1). Modul opt-in per tenant;
 			// endpoint mengembalikan 409 bila modul mati (dicek di service).
 			if cfg.InventoryHandler != nil {
-				invGroup := adminArea.Group("/inventory")
+				invGroup := adminArea.Group("/admin/inventory")
 				{
 					invGroup.GET("/settings", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.GetSettings)
 					invGroup.PUT("/settings", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.InventoryHandler.UpdateSettings)
