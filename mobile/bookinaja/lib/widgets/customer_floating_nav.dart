@@ -16,6 +16,7 @@ class CustomerFloatingNav extends StatelessWidget {
     required this.currentIndex,
     required this.onSelect,
     this.onHomeDoubleTap,
+    this.axis = Axis.horizontal,
   });
 
   final List<CustNavDest> destinations;
@@ -23,9 +24,45 @@ class CustomerFloatingNav extends StatelessWidget {
   final ValueChanged<int> onSelect;
   // Double-tap Home (index 0) → collapse (disediakan FloatingNavHost).
   final VoidCallback? onHomeDoubleTap;
+  // Orientasi: horizontal (dock bawah) / vertical (dock kiri/kanan).
+  final Axis axis;
 
   @override
   Widget build(BuildContext context) {
+    Widget item(int i) {
+      final w = _NavItem(
+        dest: destinations[i],
+        selected: i == currentIndex,
+        onTap: () {
+          if (i != currentIndex) BkHaptic.selection();
+          onSelect(i);
+        },
+      );
+      return i == 0 && onHomeDoubleTap != null
+          ? GestureDetector(onDoubleTap: onHomeDoubleTap, child: w)
+          : w;
+    }
+
+    if (axis == Axis.vertical) {
+      return Container(
+        width: 64,
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.rPill),
+          border: Border.all(color: BK.line),
+          boxShadow: BK.elev3,
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < destinations.length; i++)
+              SizedBox(height: 52, width: 56, child: item(i)),
+          ],
+        ),
+      );
+    }
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -41,29 +78,7 @@ class CustomerFloatingNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
-              for (var i = 0; i < destinations.length; i++)
-                Expanded(
-                  child: i == 0 && onHomeDoubleTap != null
-                      ? GestureDetector(
-                          onDoubleTap: onHomeDoubleTap,
-                          child: _NavItem(
-                            dest: destinations[i],
-                            selected: i == currentIndex,
-                            onTap: () {
-                              if (i != currentIndex) BkHaptic.selection();
-                              onSelect(i);
-                            },
-                          ),
-                        )
-                      : _NavItem(
-                          dest: destinations[i],
-                          selected: i == currentIndex,
-                          onTap: () {
-                            if (i != currentIndex) BkHaptic.selection();
-                            onSelect(i);
-                          },
-                        ),
-                ),
+              for (var i = 0; i < destinations.length; i++) Expanded(child: item(i)),
             ],
           ),
         ),

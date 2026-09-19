@@ -101,18 +101,19 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
 
     const activeIcons = [Icons.explore, Icons.receipt_long, Icons.person];
 
-    Widget buildNav(BuildContext ctx, {required VoidCallback onHomeDoubleTap}) {
+    Widget buildNav(BuildContext ctx, {required VoidCallback onHomeDoubleTap, required Axis axis}) {
       Widget nav = CustomerFloatingNav(
         currentIndex: i,
         onSelect: CustomerShellTab.go,
         onHomeDoubleTap: onHomeDoubleTap,
+        axis: axis,
         destinations: [
           (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Jelajah', badge: 0),
           (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: needAction),
           (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: 0),
         ],
       );
-      if (tablet) {
+      if (tablet && axis == Axis.horizontal) {
         nav = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: nav);
       }
       return nav;

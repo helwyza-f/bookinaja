@@ -322,7 +322,7 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
       WidgetsBinding.instance.addPostFrameCallback((_) => _menuCtrl.value = 0);
     }
 
-    Widget buildPill(BuildContext ctx, {required VoidCallback onHomeDoubleTap}) {
+    Widget buildPill(BuildContext ctx, {required VoidCallback onHomeDoubleTap, required Axis axis}) {
       Widget pill = FloatingPillNav(
         destinations: [for (final d in dests) (icon: d.icon, activeIcon: d.activeIcon, label: d.label)],
         currentIndex: safeIndex,
@@ -335,8 +335,10 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
         centerExpanded: actions.length >= 2 && _menuOpen,
         onCenter: () => _onCenter(context, actions),
         onHomeDoubleTap: onHomeDoubleTap,
+        axis: axis,
       );
-      if (tablet) {
+      // Batasi lebar hanya saat horizontal (dock bawah) di tablet.
+      if (tablet && axis == Axis.horizontal) {
         pill = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: pill);
       }
       return pill;

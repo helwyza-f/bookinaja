@@ -19,6 +19,7 @@ class FloatingPillNav extends StatelessWidget {
     this.centerTooltip,
     this.centerExpanded = false,
     this.onHomeDoubleTap,
+    this.axis = Axis.horizontal,
   });
 
   final List<PillDest> destinations;
@@ -31,6 +32,9 @@ class FloatingPillNav extends StatelessWidget {
   final bool centerExpanded;
   // Double-tap tombol Home (index 0) → collapse nav (disediakan FloatingNavHost).
   final VoidCallback? onHomeDoubleTap;
+  // Orientasi: horizontal (dock bawah) atau vertical (dock kiri/kanan) — rail
+  // ramping ikon saja saat vertical.
+  final Axis axis;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +58,40 @@ class FloatingPillNav extends StatelessWidget {
       (i < half ? left : right).add(w);
     }
 
+    final center = _CenterButton(
+      icon: centerIcon,
+      expanded: centerExpanded,
+      onTap: () {
+        BkHaptic.light();
+        onCenter();
+      },
+      tooltip: centerTooltip,
+    );
+
+    // VERTIKAL (dock kiri/kanan) — rail ramping ikon; item tinggi tetap, center
+    // di tengah. Host yang memosisikan, jadi tanpa SafeArea/padding tepi.
+    if (axis == Axis.vertical) {
+      Widget vItem(Widget w) => SizedBox(height: 52, width: 56, child: w);
+      return Container(
+        width: 64,
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.rPill),
+          border: Border.all(color: BK.line),
+          boxShadow: BK.elev3,
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ...left.map(vItem),
+            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: center),
+            ...right.map(vItem),
+          ],
+        ),
+      );
+    }
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -70,14 +108,7 @@ class FloatingPillNav extends StatelessWidget {
           child: Row(
             children: [
               ...left.map((w) => Expanded(child: w)),
-              _CenterButton(
-                  icon: centerIcon,
-                  expanded: centerExpanded,
-                  onTap: () {
-                    BkHaptic.light();
-                    onCenter();
-                  },
-                  tooltip: centerTooltip),
+              center,
               ...right.map((w) => Expanded(child: w)),
             ],
           ),
