@@ -1,3 +1,4 @@
+import '../../widgets/floating_nav_host.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -438,7 +439,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     const pad = 16.0;
     if (!context.isTablet) {
       return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(pad, 8, pad, kFloatingNavReserve),
+        padding: EdgeInsets.fromLTRB(pad, 8, pad, FloatingNavScope.reserveOf(context)),
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: list.length,
         separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -455,7 +456,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         final cols = (avail / target).floor().clamp(1, maxCols);
         final cardW = (avail - gap * (cols - 1)) / cols;
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(pad, 8, pad, kFloatingNavReserve),
+          padding: EdgeInsets.fromLTRB(pad, 8, pad, FloatingNavScope.reserveOf(context)),
           physics: const AlwaysScrollableScrollPhysics(),
           child: Wrap(
             spacing: gap,

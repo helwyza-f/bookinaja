@@ -1,3 +1,4 @@
+import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +7,6 @@ import '../models/pos_action_item.dart';
 import '../state/auth_controller.dart';
 import '../state/pos_feed_controller.dart';
 import '../theme.dart';
-import '../ui/responsive.dart';
 import '../widgets/responsive_cards.dart';
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
@@ -513,7 +513,7 @@ class _LanePanel extends StatelessWidget {
       child: responsiveCardColumns(
         context,
         [for (final it in items) _PosActionCard(item: it, onTap: () => onOpen(it))],
-        padding: const EdgeInsets.only(bottom: kFloatingNavReserve),
+        padding: EdgeInsets.only(bottom: FloatingNavScope.reserveOf(context)),
       ),
     );
   }

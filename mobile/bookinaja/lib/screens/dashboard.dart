@@ -1,3 +1,4 @@
+import '../widgets/floating_nav_host.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -109,7 +110,7 @@ class DashboardScreen extends StatelessWidget {
             color: BK.accent,
             onRefresh: () => context.read<DashboardController>().load(),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, kFloatingNavReserve),
+              padding: EdgeInsets.fromLTRB(16, 10, 16, FloatingNavScope.reserveOf(context)),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 const _Header(),
@@ -1310,7 +1311,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
               }
             },
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, kFloatingNavReserve),
+              padding: EdgeInsets.fromLTRB(16, 10, 16, FloatingNavScope.reserveOf(context)),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 const _Header(),

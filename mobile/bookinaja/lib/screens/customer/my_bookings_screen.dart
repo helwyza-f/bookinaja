@@ -1,9 +1,9 @@
+import '../../widgets/floating_nav_host.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../theme.dart';
-import '../../ui/responsive.dart';
 import '../../ui/error_text.dart';
 import '../../models/customer_booking.dart';
 import '../../realtime/realtime_bus.dart';
@@ -141,7 +141,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           color: BK.accent,
           onRefresh: onRefresh,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, kFloatingNavReserve),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, FloatingNavScope.reserveOf(context)),
             physics: const AlwaysScrollableScrollPhysics(),
             children: children,
           ),

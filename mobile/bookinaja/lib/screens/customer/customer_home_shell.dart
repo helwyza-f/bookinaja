@@ -32,10 +32,12 @@ class CustomerHomeShell extends StatefulWidget {
 
 class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindingObserver {
   static const _rtSource = 'customer-shell';
+  final FloatingNavController _navCtrl = FloatingNavController();
 
   @override
   void initState() {
     super.initState();
+    _navCtrl.addListener(_onTabChanged); // reserve dinamis saat dock/collapse
     CustomerShellTab.index.addListener(_onTabChanged);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,6 +62,8 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
   void dispose() {
     RealtimeClient.instance.clearChannels(source: _rtSource);
     CustomerShellTab.index.removeListener(_onTabChanged);
+    _navCtrl.removeListener(_onTabChanged);
+    _navCtrl.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -122,20 +126,24 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
       backgroundColor: BK.bg,
-      // Pill mengambang di atas konten (konten menyisakan kFloatingNavReserve
-      // di bawah) — pola sama dengan shell admin.
-      body: Stack(
-        children: [
-          Positioned.fill(child: IndexedStack(index: i, children: pages)),
-          Positioned.fill(
-            child: FloatingNavHost(
-              storageKey: 'customer',
-              collapsedIcon: activeIcons[i.clamp(0, activeIcons.length - 1)],
-              keyboardOpen: keyboardOpen,
-              pillBuilder: buildNav,
+      // Pill mengambang di atas konten (konten menyisakan reserve dinamis di
+      // bawah) — pola sama dengan shell admin.
+      body: FloatingNavScope(
+        controller: _navCtrl,
+        child: Stack(
+          children: [
+            Positioned.fill(child: IndexedStack(index: i, children: pages)),
+            Positioned.fill(
+              child: FloatingNavHost(
+                storageKey: 'customer',
+                collapsedIcon: activeIcons[i.clamp(0, activeIcons.length - 1)],
+                keyboardOpen: keyboardOpen,
+                controller: _navCtrl,
+                pillBuilder: buildNav,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -156,7 +164,7 @@ class _GuestPrompt extends StatelessWidget {
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, kFloatingNavReserve),
+          padding: EdgeInsets.fromLTRB(24, 24, 24, FloatingNavScope.reserveOf(context)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: Column(

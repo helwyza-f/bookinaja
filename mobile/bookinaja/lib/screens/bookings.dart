@@ -1,10 +1,10 @@
+import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../theme.dart';
 import '../models/booking.dart';
 import '../state/bookings_controller.dart';
-import '../ui/responsive.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/responsive_cards.dart';
 import '../ui/mascot.dart';
@@ -231,7 +231,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
                     child: responsiveCardColumns(
                       context,
                       [for (final b in list) _BookingRow(b)],
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingNavReserve),
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, FloatingNavScope.reserveOf(context)),
                     ),
                   ),
                 ),
@@ -332,7 +332,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         return RefreshIndicator(
           onRefresh: ctrl.load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, kFloatingNavReserve),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, FloatingNavScope.reserveOf(context)),
             children: [
               _calendarCard(eventsFor),
               const SizedBox(height: 14),

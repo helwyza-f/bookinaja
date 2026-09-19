@@ -80,18 +80,29 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   // dari tombol, tanpa overlay gelap — bukan bottom sheet.
   late final AnimationController _menuCtrl;
   bool get _menuOpen => _menuCtrl.value > 0.5;
+  // State floating nav (dock/collapse) — dibagi ke layar (reserve dinamis) &
+  // dipakai memosisikan speed-dial mengikuti tombol +.
+  final FloatingNavController _navCtrl = FloatingNavController();
 
   @override
   void initState() {
     super.initState();
     _menuCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 240))
       ..addListener(() => setState(() {}));
+    // Rebuild shell saat dock/collapse berubah → speed-dial & host selaras.
+    _navCtrl.addListener(_onNavChanged);
     ShellNav.instance.jumpTo.addListener(_onJumpRequest);
+  }
+
+  void _onNavChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     ShellNav.instance.jumpTo.removeListener(_onJumpRequest);
+    _navCtrl.removeListener(_onNavChanged);
+    _navCtrl.dispose();
     _menuCtrl.dispose();
     super.dispose();
   }
@@ -216,28 +227,47 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   /// [bottomOffset] = ruang dari tepi bawah sampai di atas pill.
   Widget _speedDial(BuildContext context, List<_Action> actions, double bottomOffset) {
     final t = _menuCtrl.value;
+    final dock = _navCtrl.dock;
+    final along = _navCtrl.along;
+    final collapsed = _navCtrl.collapsed;
+
+    // Susunan item: menumpuk ke atas (dock bawah / collapsed), atau ke samping
+    // tombol + saat dock kiri/kanan — mengikuti posisi tombol tambah.
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: dock == NavDock.right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < actions.length; i++) ...[
+          _speedDialItem(context, actions[i], i, actions.length, t),
+          if (i != actions.length - 1) const SizedBox(height: 10),
+        ],
+      ],
+    );
+
+    // Penempatan container menu relatif ke tombol +.
+    late final Alignment align;
+    late final EdgeInsets pad;
+    if (dock == NavDock.left && !collapsed) {
+      align = Alignment(-1, along * 2 - 1);
+      pad = const EdgeInsets.only(left: 64 + 12 + 8, right: 12); // lewati rail
+    } else if (dock == NavDock.right && !collapsed) {
+      align = Alignment(1, along * 2 - 1);
+      pad = const EdgeInsets.only(right: 64 + 12 + 8, left: 12);
+    } else {
+      // Bawah / collapsed → menumpuk di atas tombol (tengah bawah).
+      align = Alignment.bottomCenter;
+      pad = EdgeInsets.only(bottom: bottomOffset, left: 24, right: 24);
+    }
+
     return Positioned.fill(
       child: Stack(
         children: [
-          // Penangkap ketukan (transparan, tanpa gelap) untuk menutup menu.
           Positioned.fill(
             child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _closeMenu),
           ),
           Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: bottomOffset, left: 24, right: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < actions.length; i++) ...[
-                    _speedDialItem(context, actions[i], i, actions.length, t),
-                    if (i != actions.length - 1) const SizedBox(height: 10),
-                  ],
-                ],
-              ),
-            ),
+            alignment: align,
+            child: Padding(padding: pad, child: SafeArea(child: column)),
           ),
         ],
       ),
@@ -346,7 +376,9 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
 
     return Scaffold(
       backgroundColor: BK.bg,
-      body: _detailScope(
+      body: FloatingNavScope(
+        controller: _navCtrl,
+        child: _detailScope(
         context,
         Stack(
           children: [
@@ -374,11 +406,13 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
                 storageKey: 'admin',
                 collapsedIcon: dests[safeIndex].activeIcon,
                 keyboardOpen: keyboardOpen,
+                controller: _navCtrl,
                 pillBuilder: buildPill,
               ),
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -176,7 +177,7 @@ class _Home extends StatelessWidget {
       ReportKind.labarugi,
       ReportKind.okupansi,
     ];
-    final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
+    final bottomPad = FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -340,7 +341,7 @@ class _DetailState extends State<_Detail> {
         if (mounted) _load();
       });
     }
-    final bottomPad = kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16;
+    final bottomPad = FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -2746,7 +2747,7 @@ class _ReportsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 6, 16, kFloatingNavReserve + MediaQuery.of(context).padding.bottom + 16),
+      padding: EdgeInsets.fromLTRB(16, 6, 16, FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         Container(

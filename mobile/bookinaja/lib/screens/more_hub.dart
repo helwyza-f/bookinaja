@@ -1,10 +1,10 @@
+import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../ui/app_version_info.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
-import '../ui/responsive.dart';
 import '../widgets/master_detail.dart';
 import '../widgets/langganan_hero.dart';
 import 'customers.dart';
@@ -116,7 +116,7 @@ class MoreHubScreen extends StatelessWidget {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, kFloatingNavReserve),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, FloatingNavScope.reserveOf(context)),
         children: [
           // Tanpa judul "Lainnya" — kartu Langganan langsung di paling atas.
           // Hero Langganan (billing) hanya untuk owner — staff tak punya akses.

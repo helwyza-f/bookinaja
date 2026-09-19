@@ -1,10 +1,10 @@
+import '../../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart';
 import '../../ui/app_version_info.dart';
-import '../../ui/responsive.dart';
 import '../../ui/toast.dart';
 import '../../state/auth_controller.dart';
 import 'customer_account_screen.dart';
@@ -27,7 +27,7 @@ class CustomerProfileScreen extends StatelessWidget {
     final c = auth.customer;
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, kFloatingNavReserve),
+        padding: EdgeInsets.fromLTRB(20, 16, 20, FloatingNavScope.reserveOf(context)),
         children: [
           // --- Header identitas ---
           Row(
