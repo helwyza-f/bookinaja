@@ -219,12 +219,8 @@ export default function NewManualBookingPage() {
             ...(addonsByResource.get(item.resource_id) || []),
           ],
         }));
-        setResources(
-          merged.filter(
-            (item) =>
-              String(item.operating_mode || "timed").toLowerCase() !== "direct_sale",
-          ),
-        );
+        // Semua resource kini "timed" (mode direct_sale/hybrid sudah dihapus).
+        setResources(merged);
       })
       .catch(() => toast.error("Gagal memuat daftar unit"))
       .finally(() => setLoading(false));

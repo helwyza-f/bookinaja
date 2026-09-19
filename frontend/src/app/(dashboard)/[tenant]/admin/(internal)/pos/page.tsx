@@ -1,18 +1,10 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import Image from "next/image";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Clock,
   MonitorPlay,
@@ -23,10 +15,7 @@ import {
   Timer,
   AlertTriangle,
   ChevronLeft,
-  Plus,
   ShoppingCart,
-  Minus,
-  Package2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -44,7 +33,6 @@ import {
 } from "@/lib/realtime/event-types";
 import {
   POSControlHub,
-  type POSCatalogResource,
   type POSControlAction,
   type POSSalesOrderDetail,
   type POSSessionDetail,
@@ -76,28 +64,7 @@ type POSFeedItem = {
   operating_mode?: string;
 };
 
-type DirectSaleDraftItem = {
-  id: string;
-  resource_id: string;
-  resource_name: string;
-  name: string;
-  price: number;
-  price_unit?: string;
-  unit_duration?: number;
-  item_type?: string;
-  is_default?: boolean;
-  metadata?: Record<string, unknown> | null;
-  quantity: number;
-};
-
 const POS_UPCOMING_WINDOW_MINUTES = 6 * 60;
-
-// Katalog produk resource direct-sale sudah dihapus (barang jual lewat Menu,
-// bukan resource) — dipertahankan kosong permanen (module scope → stabil
-// antar-render) supaya tombol "Order baru" & sub-fitur "Tambah item" di panel
-// transaksi (pos-control-hub.tsx) yang digerbangi array ini tetap sembunyi
-// otomatis, tanpa perlu bongkar JSX.
-const EMPTY_POS_CATALOG: POSCatalogResource[] = [];
 
 function POSControlSkeleton() {
   return (
@@ -616,7 +583,6 @@ export default function POSPage() {
 
   const [actions, setActions] = useState<POSFeedItem[]>([]);
   const [menuItems, setMenuItems] = useState<FnBMenuItem[]>([]);
-  const posCatalog = EMPTY_POS_CATALOG;
   const [loading, setLoading] = useState(true);
   const [selectedAction, setSelectedAction] = useState<POSControlAction | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -624,12 +590,6 @@ export default function POSPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isDesktop, setIsDesktop] = useState(false);
   const [now, setNow] = useState(new Date());
-  const [newOrderOpen, setNewOrderOpen] = useState(false);
-  const [itemPickerOpen, setItemPickerOpen] = useState(false);
-  const [creatingOrderResourceId, setCreatingOrderResourceId] = useState<string | null>(null);
-  const [draftResourceId, setDraftResourceId] = useState<string>("");
-  const [draftQuantities, setDraftQuantities] = useState<Record<string, number>>({});
-  const [directSaleSearch, setDirectSaleSearch] = useState("");
   const lastRealtimeToastRef = useRef<string>("");
 
   const canReadPos = hasPermission(adminUser, "pos.read");
@@ -649,7 +609,6 @@ export default function POSPage() {
   const canReadFnb = hasPermission(adminUser, "fnb.read");
   const canManageFnb = hasPermission(adminUser, ["fnb.create", "fnb.update", "fnb.delete"]);
   const canUseReceiptActions = hasPermission(adminUser, ["receipts.send", "receipts.print"]);
-  const canCreateDirectSale = hasPermission(adminUser, ["pos.order.add", "bookings.create"]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -912,128 +871,6 @@ export default function POSPage() {
     return { priority, active, upcoming, backlog };
   }, [filteredActions, now]);
 
-  const directSaleResources = useMemo(
-    () =>
-      posCatalog.filter((item) =>
-        ["direct_sale", "hybrid"].includes(String(item.operating_mode || "").toLowerCase()),
-      ),
-    [posCatalog],
-  );
-
-  const filteredDirectSaleResources = useMemo(() => {
-    const query = directSaleSearch.trim().toLowerCase();
-    if (!query) return directSaleResources;
-    return directSaleResources.filter((resource) => {
-      const resourceName = String(resource.resource_name || "").toLowerCase();
-      const category = String(resource.category || "").toLowerCase();
-      const itemNames = (resource.available_items || []).some((item) =>
-        String(item.name || "").toLowerCase().includes(query),
-      );
-      return (
-        resourceName.includes(query) ||
-        category.includes(query) ||
-        itemNames
-      );
-    });
-  }, [directSaleResources, directSaleSearch]);
-
-  const draftResource = useMemo(
-    () =>
-      directSaleResources.find((item) => item.resource_id === draftResourceId) || null,
-    [directSaleResources, draftResourceId],
-  );
-
-  const draftItems = draftResource?.available_items || [];
-
-  const allDraftItems = useMemo(
-    () =>
-      directSaleResources.flatMap((resource) =>
-        (resource.available_items || []).map((item) => ({
-          ...item,
-          resource_id: resource.resource_id,
-          resource_name: resource.resource_name,
-        })),
-      ),
-    [directSaleResources],
-  );
-
-  const draftSelectedItems = useMemo<DirectSaleDraftItem[]>(
-    () =>
-      allDraftItems
-        .map((item) => ({
-          ...item,
-          quantity: Number(draftQuantities[item.id] || 0),
-        }))
-        .filter((item) => item.quantity > 0)
-        .sort((a, b) => {
-          if (a.resource_name !== b.resource_name) {
-            return a.resource_name.localeCompare(b.resource_name);
-          }
-          return a.name.localeCompare(b.name);
-        }),
-    [allDraftItems, draftQuantities],
-  );
-
-  const draftResourceSelectionCount = useMemo(() => {
-    return draftSelectedItems.reduce<Record<string, number>>((acc, item) => {
-      acc[item.resource_id] = Number(acc[item.resource_id] || 0) + Number(item.quantity || 0);
-      return acc;
-    }, {});
-  }, [draftSelectedItems]);
-
-  const draftSelectedResourceIds = useMemo(
-    () => Array.from(new Set(draftSelectedItems.map((item) => item.resource_id))),
-    [draftSelectedItems],
-  );
-
-  const draftOrderResourceId = draftSelectedItems[0]?.resource_id || draftResourceId || "";
-
-  const draftOrderResource = useMemo(
-    () =>
-      directSaleResources.find((item) => item.resource_id === draftOrderResourceId) || null,
-    [directSaleResources, draftOrderResourceId],
-  );
-
-  const draftTotal = useMemo(
-    () =>
-      draftSelectedItems.reduce(
-        (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0),
-        0,
-      ),
-    [draftSelectedItems],
-  );
-
-  const draftSelectedCount = useMemo(
-    () =>
-      draftSelectedItems.reduce(
-        (sum, item) => sum + Number(item.quantity || 0),
-        0,
-      ),
-    [draftSelectedItems],
-  );
-
-  const updateDraftQuantity = useCallback((itemId: string, delta: number) => {
-    setDraftQuantities((prev) => {
-      const next = Math.max(0, Number(prev[itemId] || 0) + delta);
-      if (next === 0) {
-        const copy = { ...prev };
-        delete copy[itemId];
-        return copy;
-      }
-      return {
-        ...prev,
-        [itemId]: next,
-      };
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!newOrderOpen) return;
-    setDraftResourceId("");
-    setDraftQuantities({});
-    setDirectSaleSearch("");
-    setItemPickerOpen(false);
-  }, [newOrderOpen, directSaleResources]);
 
   const closeDetail = () => {
     setSelectedAction(null);
@@ -1071,8 +908,7 @@ export default function POSPage() {
             <POSControlHub
               action={selectedAction}
               menuItems={menuItems}
-              posCatalog={posCatalog}
-              onRefresh={refreshSelectedAction}
+                onRefresh={refreshSelectedAction}
               canWriteBookings={canOperateSession}
               canConfirmBookings={canConfirmBookings}
               canStartSessions={canStartSessions}
@@ -1127,21 +963,6 @@ export default function POSPage() {
               <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} />
               Refresh
             </Button>
-            {canCreateDirectSale && directSaleResources.length > 0 ? (
-              <Button
-                onClick={() => {
-                  setDraftResourceId("");
-                  setDraftQuantities({});
-                  setDirectSaleSearch("");
-                  setItemPickerOpen(false);
-                  setNewOrderOpen(true);
-                }}
-                className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-xs font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-              >
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Transaksi baru
-              </Button>
-            ) : null}
           </div>
         </div>
       </div>
@@ -1271,7 +1092,6 @@ export default function POSPage() {
           <POSControlHub
             action={selectedAction}
             menuItems={menuItems}
-            posCatalog={posCatalog}
             onRefresh={refreshSelectedAction}
             canWriteBookings={canOperateSession}
             canConfirmBookings={canConfirmBookings}
@@ -1289,387 +1109,6 @@ export default function POSPage() {
         )}
       </DrawerShell>
 
-      <Dialog
-        open={newOrderOpen}
-        onOpenChange={(open) => {
-          setNewOrderOpen(open);
-          if (!open) setItemPickerOpen(false);
-        }}
-      >
-        <DialogContent className="h-[100dvh] w-screen max-w-none rounded-none border-0 p-0 dark:bg-[#0f0f17] sm:h-auto sm:w-[min(1220px,calc(100vw-1rem))] sm:max-w-[1220px] sm:rounded-2xl sm:border sm:border-slate-200 sm:dark:border-white/10">
-          <DialogHeader className="sticky top-0 z-10 border-b border-slate-200 bg-white px-5 py-4 text-left dark:border-white/10 dark:bg-[#0f0f17]">
-            <div className="flex items-center gap-3">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={directSaleSearch}
-                  onChange={(event) => setDirectSaleSearch(event.target.value)}
-                  placeholder="Cari katalog atau item..."
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                />
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setNewOrderOpen(false)}
-                className="h-9 w-9 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-            </div>
-            <DialogTitle className="sr-only">Buat transaksi direct sale</DialogTitle>
-            <DialogDescription className="sr-only">
-              Pilih resource, tambahkan item, lalu buat order kasir.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid h-[calc(100dvh-81px)] overflow-y-auto sm:max-h-[85vh] sm:h-auto lg:max-h-[82vh] lg:grid-cols-[minmax(0,1fr)_380px] lg:overflow-hidden">
-            <div className="border-b border-slate-200 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.02] lg:min-h-0 lg:overflow-y-auto lg:border-b-0">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                    Katalog item
-                  </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Browse semua katalog dulu. Tap kartu item untuk pilih varian dan quantity.
-                  </div>
-                </div>
-                <Badge className="rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                  {filteredDirectSaleResources.length} katalog
-                </Badge>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {filteredDirectSaleResources.map((resource) => {
-                  const selected = draftResource?.resource_id === resource.resource_id;
-                  const itemCount = Number(resource.available_items?.length || 0);
-                  const lowestPrice = Math.min(
-                    ...(resource.available_items?.map((item) => Number(item.price || 0)) || [0]),
-                  );
-                  return (
-                    <button
-                      key={resource.resource_id}
-                      type="button"
-                      onClick={() => {
-                        setDraftResourceId(resource.resource_id);
-                        setItemPickerOpen(true);
-                      }}
-                      className={cn(
-                        "overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition-colors",
-                        selected
-                          ? "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.14)]"
-                          : "border-slate-200 hover:border-[var(--bookinaja-300)] hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]",
-                      )}
-                    >
-                      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-white/[0.04]">
-                        {resource.resource_image_url ? (
-                          <Image
-                            src={resource.resource_image_url}
-                            alt={resource.resource_name}
-                            fill
-                            sizes="(max-width: 1280px) 50vw, 25vw"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[rgba(59,130,246,0.08)] to-slate-100 text-[var(--bookinaja-600)] dark:from-[rgba(59,130,246,0.12)] dark:to-white/[0.03]">
-                            <Package2 className="h-8 w-8" />
-                          </div>
-                        )}
-                        {selected ? (
-                          <div className="absolute left-2 top-2 rounded-full bg-[var(--bookinaja-600)] px-2 py-1 text-[10px] font-semibold text-white shadow-sm">
-                            Aktif
-                          </div>
-                        ) : null}
-                        {draftResourceSelectionCount[resource.resource_id] ? (
-                          <div className="absolute right-2 top-2 rounded-full bg-slate-950/85 px-2 py-1 text-[10px] font-semibold text-white shadow-sm dark:bg-white/15">
-                            {draftResourceSelectionCount[resource.resource_id]} item
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="p-3">
-                        <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                          {resource.resource_name}
-                        </div>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span>{itemCount} varian</span>
-                          <span>mulai Rp{new Intl.NumberFormat("id-ID").format(lowestPrice)}</span>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              {filteredDirectSaleResources.length === 0 ? (
-                <div className="mt-4 rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Tidak ada katalog yang cocok dengan pencarian.
-                </div>
-              ) : null}
-            </div>
-
-            <div className="border-t border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17] lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                      Cart
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {draftSelectedItems.length > 0 ? (
-                        <Badge className="rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                          {draftSelectedItems.length} baris
-                        </Badge>
-                      ) : null}
-                      {draftSelectedItems.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => setDraftQuantities({})}
-                          className="h-8 rounded-lg px-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
-                        >
-                          Kosongkan
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-2">
-                    {draftSelectedItems.length > 0 ? (
-                      draftSelectedItems.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                              {item.name}
-                            </div>
-                            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                              Rp{new Intl.NumberFormat("id-ID").format(Number(item.price || 0))} / {item.price_unit || "pcs"}
-                            </div>
-                            {draftSelectedResourceIds.length > 1 ? (
-                              <div className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-                                {item.resource_name}
-                              </div>
-                            ) : null}
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                              Rp{new Intl.NumberFormat("id-ID").format(Number(item.price || 0) * Number(item.quantity || 0))}
-                            </div>
-                            <div className="mt-2 flex items-center justify-end gap-2">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => updateDraftQuantity(item.id, -item.quantity)}
-                                className="h-8 rounded-lg px-2 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
-                              >
-                                Hapus
-                              </Button>
-                              <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-1 py-1 dark:border-white/10 dark:bg-white/[0.03]">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => updateDraftQuantity(item.id, -1)}
-                                  disabled={item.quantity === 0}
-                                  className="h-7 w-7 rounded-full"
-                                >
-                                  <Minus className="h-3.5 w-3.5" />
-                                </Button>
-                                <div className="w-7 text-center text-sm font-semibold text-slate-950 dark:text-white">
-                                  {item.quantity}
-                                </div>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => updateDraftQuantity(item.id, 1)}
-                                  className="h-7 w-7 rounded-full"
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                        Cart masih kosong.
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="sticky bottom-0 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-white/10 dark:bg-[#0f0f17]/95">
-                  <div className="flex items-end justify-between gap-4">
-                    <div>
-                      <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-                        Total transaksi
-                      </div>
-                      <div className="mt-1 text-2xl font-semibold text-slate-950 dark:text-white sm:text-3xl">
-                        Rp{new Intl.NumberFormat("id-ID").format(draftTotal)}
-                      </div>
-                    </div>
-                    <Button
-                      onClick={async () => {
-                        if (!draftOrderResourceId) {
-                          toast.error("Pilih minimal satu item dari katalog");
-                          return;
-                        }
-                        if (draftSelectedItems.length === 0) {
-                          toast.error("Pilih minimal satu item");
-                          return;
-                        }
-                        try {
-                          setCreatingOrderResourceId(draftOrderResourceId);
-                          const res = await api.post("/sales-orders", {
-                            resource_id: draftOrderResourceId,
-                          });
-                          const orderId = res.data.id as string;
-
-                          for (const item of draftSelectedItems) {
-                            await api.post(`/sales-orders/${orderId}/items`, {
-                              resource_item_id: item.id,
-                              quantity: item.quantity,
-                            });
-                          }
-
-                          await api.post(`/sales-orders/${orderId}/checkout`, {
-                            payment_method: "cash",
-                            notes: "Draft kasir dari POS",
-                          });
-
-                          await fetchData();
-                          setNewOrderOpen(false);
-                          setDraftResourceId("");
-                          setDraftQuantities({});
-                          toast.success(
-                            draftSelectedResourceIds.length > 1
-                              ? "Transaksi direct sale siap diproses"
-                              : `Transaksi ${draftOrderResource?.resource_name || "direct sale"} siap diproses`,
-                          );
-                          await openActionDetail({
-                            kind: "sales_order",
-                            id: orderId,
-                            tenant_id: tenantId,
-                            resource_id: draftOrderResourceId,
-                            resource_name: draftOrderResource?.resource_name || "Direct sale",
-                            status: "pending_payment",
-                            payment_status: "pending",
-                            total: draftTotal,
-                            balance_due: draftTotal,
-                            operating_mode: draftOrderResource?.operating_mode,
-                          });
-                        } catch (error) {
-                          const err = error as { response?: { data?: { error?: string } } };
-                          toast.error(err.response?.data?.error || "Gagal membuat transaksi baru");
-                        } finally {
-                          setCreatingOrderResourceId(null);
-                        }
-                      }}
-                      disabled={!draftOrderResourceId || draftSelectedItems.length === 0 || creatingOrderResourceId !== null}
-                      className="h-11 shrink-0 rounded-xl bg-[var(--bookinaja-600)] px-5 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                    >
-                      {creatingOrderResourceId ? "Membuat..." : "Buat transaksi"}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={itemPickerOpen && Boolean(draftResource)} onOpenChange={setItemPickerOpen}>
-        <DialogContent className="w-[min(720px,calc(100vw-1rem))] max-w-none rounded-2xl border-slate-200 p-0 dark:border-white/10 dark:bg-[#0f0f17]">
-          <DialogHeader className="border-b border-slate-200 px-5 py-4 text-left dark:border-white/10">
-            <DialogTitle className="text-base font-semibold text-slate-950 dark:text-white">
-              {draftResource?.resource_name || "Pilih item"}
-            </DialogTitle>
-            <DialogDescription className="text-sm text-slate-500 dark:text-slate-400">
-              Pilih varian utama dan atur quantity dengan stepper.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[75vh] overflow-y-auto p-4 sm:p-5">
-            {draftItems.length > 0 ? (
-              <div className="space-y-2">
-                {draftItems.map((item) => {
-                  const quantity = Number(draftQuantities[item.id] || 0);
-                  return (
-                    <div
-                      key={item.id}
-                      className={cn(
-                        "rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]",
-                        quantity > 0 &&
-                          "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.12)]",
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                            {item.name}
-                          </div>
-                          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            Rp{new Intl.NumberFormat("id-ID").format(Number(item.price || 0))} / {item.price_unit || "pcs"}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-1 py-1 dark:border-white/10 dark:bg-white/[0.03]">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => updateDraftQuantity(item.id, -1)}
-                            disabled={quantity === 0}
-                            className="h-8 w-8 rounded-full"
-                          >
-                            <Minus className="h-4 w-4" />
-                          </Button>
-                          <div className="w-8 text-center text-sm font-semibold text-slate-950 dark:text-white">
-                            {quantity}
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => updateDraftQuantity(item.id, 1)}
-                            className="h-8 w-8 rounded-full"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                Katalog ini belum punya item direct sale yang bisa dijual.
-              </div>
-            )}
-          </div>
-          <div className="border-t border-slate-200 bg-white px-4 py-4 dark:border-white/10 dark:bg-[#0f0f17]">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-                  Item dipilih
-                </div>
-                <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                  {draftSelectedCount} item
-                </div>
-              </div>
-              <Button
-                type="button"
-                onClick={() => setItemPickerOpen(false)}
-                className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-5 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-              >
-                Simpan pilihan
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
