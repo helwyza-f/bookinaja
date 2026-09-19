@@ -35,6 +35,7 @@ const occupiedSlotSQL = `(
 type StockHook interface {
 	ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, orderItemID, fnbItemID uuid.UUID, qty float64, actorID *uuid.UUID) error
 	ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenantID, bookingID uuid.UUID, actorID *uuid.UUID) error
+	CheckAvailable(ctx context.Context, tenantID, fnbItemID uuid.UUID, qty float64) error
 }
 
 type Repository struct {
@@ -781,6 +782,17 @@ func (r *Repository) AddFnbOrder(ctx context.Context, bookingID uuid.UUID, fnbIt
 		return err
 	}
 	defer tx.Rollback()
+
+	// Pre-check stok (blokir bila tenant larang stok minus). Resolve tenant dari
+	// booking; no-op bila modul mati / item tak dilacak.
+	if r.stock != nil {
+		var tID uuid.UUID
+		if err := tx.GetContext(ctx, &tID, `SELECT tenant_id FROM bookings WHERE id = $1`, bookingID); err == nil {
+			if err := r.stock.CheckAvailable(ctx, tID, fnbItemID, float64(qty)); err != nil {
+				return fmt.Errorf("stok tidak mencukupi")
+			}
+		}
+	}
 
 	var newItemID uuid.UUID
 	if err := tx.GetContext(ctx, &newItemID, `

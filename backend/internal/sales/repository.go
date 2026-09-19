@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -21,6 +22,23 @@ import (
 type StockHook interface {
 	ApplySaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, actorID *uuid.UUID) error
 	ReturnSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, actorID *uuid.UUID) error
+	CheckAvailable(ctx context.Context, tenantID, fnbItemID uuid.UUID, qty float64) error
+}
+
+// ErrInsufficientStock diekspor ulang agar service bisa mengenali error pre-check
+// tanpa import langsung ke paket inventory.
+var ErrInsufficientStock = errors.New("stok tidak mencukupi")
+
+// CheckStock memvalidasi ketersediaan stok (no-op bila hook tak terpasang).
+// Menormalkan error inventory menjadi sales.ErrInsufficientStock.
+func (r *Repository) CheckStock(ctx context.Context, tenantID, fnbItemID uuid.UUID, qty float64) error {
+	if r.stock == nil {
+		return nil
+	}
+	if err := r.stock.CheckAvailable(ctx, tenantID, fnbItemID, qty); err != nil {
+		return ErrInsufficientStock
+	}
+	return nil
 }
 
 type Repository struct {

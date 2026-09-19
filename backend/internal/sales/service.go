@@ -193,6 +193,9 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		if qty <= 0 {
 			qty = 1
 		}
+		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
+			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
+		}
 		if _, err := s.addItemInternal(ctx, tenantID, order.ID, AddItemInput{
 			FnbItemID: itemID.String(),
 			ItemName:  snap.Name,
@@ -286,6 +289,9 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		qty := line.Quantity
 		if qty <= 0 {
 			qty = 1
+		}
+		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
+			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
 		}
 		resolved = append(resolved, AddItemInput{
 			FnbItemID: itemID.String(),
@@ -1259,6 +1265,10 @@ func (s *Service) prepareOrderItem(ctx context.Context, tenantID, orderID uuid.U
 	if raw := strings.TrimSpace(input.FnbItemID); raw != "" {
 		if parsed, err := uuid.Parse(raw); err == nil {
 			fnbItemID = &parsed
+			// Pre-check stok (blokir bila tenant larang stok minus).
+			if err := s.repo.CheckStock(ctx, tenantID, parsed, float64(quantity)); err != nil {
+				return nil, err
+			}
 		}
 	}
 

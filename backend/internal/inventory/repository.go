@@ -630,3 +630,36 @@ func (r *Repository) ReturnBookingSaleTx(ctx context.Context, tx *sqlx.Tx, tenan
 	}
 	return nil
 }
+
+// ---------- Pre-check ketersediaan (blokir stok minus di add-item) ----------
+
+// CheckAvailable memastikan penambahan `qty` item tak melewati stok bila tenant
+// melarang stok minus. Aman dipanggil untuk item apa pun: no-op bila modul mati,
+// item tak ditemukan/tak dilacak, atau tenant mengizinkan stok minus.
+func (r *Repository) CheckAvailable(ctx context.Context, tenantID, fnbItemID uuid.UUID, qty float64) error {
+	if qty <= 0 {
+		return nil
+	}
+	var s Settings
+	if err := r.db.GetContext(ctx, &s, `
+		SELECT inventory_enabled, inventory_allow_negative, inventory_auto_out_of_stock
+		FROM tenants WHERE id = $1`, tenantID); err != nil {
+		return nil // gagal baca setelan → jangan blokir operasional
+	}
+	if !s.Enabled || s.AllowNegative {
+		return nil
+	}
+	var row struct {
+		Track bool    `db:"track_stock"`
+		Qty   float64 `db:"stock_qty"`
+	}
+	if err := r.db.GetContext(ctx, &row, `
+		SELECT track_stock, stock_qty FROM fnb_items WHERE id = $1 AND tenant_id = $2`,
+		fnbItemID, tenantID); err != nil {
+		return nil
+	}
+	if row.Track && row.Qty < qty {
+		return ErrInsufficientStock
+	}
+	return nil
+}
