@@ -173,8 +173,8 @@ class _CenterButton extends StatelessWidget {
           // + berputar 45° jadi × saat menu speed-dial terbuka.
           child: AnimatedRotation(
             turns: expanded ? 0.125 : 0,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutBack,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
             child: Icon(icon, color: Colors.white, size: 26),
           ),
         ),

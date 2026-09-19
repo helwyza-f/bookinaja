@@ -219,97 +219,91 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
           });
         }
         final axis = effDock == NavDock.bottom ? Axis.horizontal : Axis.vertical;
-        // Sebelum posisi tersimpan dipulihkan, sembunyikan (hindari flash di
-        // posisi default bawah lalu lompat ke sisi). Bulatan tetap TER-MOUNT saat
-        // drag (dibuat transparan) supaya GestureDetector pemilik gesture pan tak
-        // terlepas di tengah drag (dulu itu membuat drag batal & nyangkut).
-        final showBubbleRest = _restored && _collapsed;
-        final pillShown = _restored && !_collapsed && !_dragging;
-
-        // Penempatan pill mengembang sesuai dock.
         final pill = widget.pillBuilder(context, axis: axis);
-        final bubbleAlign = switch (effDock) {
-          NavDock.bottom => const Alignment(0, 1),
-          NavDock.left => Alignment(-1, _along * 2 - 1),
-          NavDock.right => Alignment(1, _along * 2 - 1),
-        };
-        final bubblePad = switch (effDock) {
-          NavDock.bottom => const EdgeInsets.only(bottom: _margin + 4),
-          NavDock.left => const EdgeInsets.only(left: _margin),
-          NavDock.right => const EdgeInsets.only(right: _margin),
-        };
-        Widget expandedLayer;
-        if (effDock == NavDock.bottom) {
-          expandedLayer = Align(
-            alignment: Alignment.bottomCenter,
-            child: IgnorePointer(
-              ignoring: widget.keyboardOpen,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 200),
+
+        // === PILL (mengembang) ===
+        // Selalu ter-mount; disembunyikan via opacity + IgnorePointer. Morph
+        // collapse→bulatan = cross-fade + skala nyaris tak terlihat (tanpa pop).
+        final pillVisible = _restored && !_collapsed && !widget.keyboardOpen;
+        Widget pillMorph(Widget child) => IgnorePointer(
+              ignoring: !pillVisible,
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 130),
                 curve: Curves.easeOut,
-                offset: widget.keyboardOpen ? const Offset(0, 2) : Offset.zero,
+                scale: pillVisible ? 1.0 : 0.94,
                 child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 150),
-                  opacity: (pillShown && !widget.keyboardOpen) ? 1 : 0,
-                  child: _dragWrap(pill),
+                  duration: const Duration(milliseconds: 130),
+                  curve: Curves.easeOut,
+                  opacity: pillVisible ? 1 : 0,
+                  child: child,
+                ),
+              ),
+            );
+        final Widget expandedLayer = effDock == NavDock.bottom
+            ? Align(
+                alignment: Alignment.bottomCenter,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  offset: widget.keyboardOpen ? const Offset(0, 2) : Offset.zero,
+                  child: pillMorph(_dragWrap(pill)),
+                ),
+              )
+            : Align(
+                alignment: effDock == NavDock.left ? Alignment(-1, _along * 2 - 1) : Alignment(1, _along * 2 - 1),
+                child: Padding(
+                  padding: effDock == NavDock.left ? const EdgeInsets.only(left: _margin) : const EdgeInsets.only(right: _margin),
+                  child: SafeArea(child: pillMorph(_dragWrap(pill))),
+                ),
+              );
+
+        // === BULATAN (collapsed) ===
+        // Satu widget ber-AnimatedPositioned: saat drag ikut jari (tanpa jeda),
+        // saat lepas MELUNCUR halus ke tepi (easeOut, tanpa overshoot).
+        final vp = MediaQuery.of(context).viewPadding;
+        final minY = vp.top + _margin + _bubble / 2;
+        final maxY = size.height - vp.bottom - _margin - _bubble / 2;
+        final alongY = maxY > minY ? (_along * size.height).clamp(minY, maxY) : size.height / 2;
+        final restCenter = switch (effDock) {
+          NavDock.bottom => Offset(size.width / 2, size.height - vp.bottom - _margin - _bubble / 2),
+          NavDock.left => Offset(vp.left + _margin + _bubble / 2, alongY),
+          NavDock.right => Offset(size.width - vp.right - _margin - _bubble / 2, alongY),
+        };
+        final center = (_dragging && _dragLocal != null) ? _dragLocal! : restCenter;
+        final bubbleVisible = _restored && _collapsed;
+
+        final bubbleLayer = AnimatedPositioned(
+          duration: _dragging ? Duration.zero : const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          left: center.dx - _bubble / 2,
+          top: center.dy - _bubble / 2,
+          child: IgnorePointer(
+            ignoring: !bubbleVisible && !_dragging,
+            child: AnimatedScale(
+              duration: const Duration(milliseconds: 130),
+              curve: Curves.easeOut,
+              scale: bubbleVisible ? 1.0 : 0.92,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 130),
+                curve: Curves.easeOut,
+                opacity: bubbleVisible ? 1 : 0,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _expand,
+                  onPanStart: (d) => _beginDrag(d.globalPosition),
+                  onPanUpdate: (d) => _moveDrag(d.globalPosition),
+                  onPanEnd: (_) => _onDragEnd(size),
+                  onPanCancel: () => _onDragEnd(size),
+                  child: _NavBubble(icon: widget.collapsedIcon, dragging: _dragging),
                 ),
               ),
             ),
-          );
-        } else {
-          expandedLayer = Align(
-            alignment: effDock == NavDock.left ? Alignment(-1, _along * 2 - 1) : Alignment(1, _along * 2 - 1),
-            child: Padding(
-              padding: effDock == NavDock.left ? const EdgeInsets.only(left: _margin) : const EdgeInsets.only(right: _margin),
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 150),
-                opacity: pillShown ? 1 : 0,
-                child: SafeArea(child: _dragWrap(pill)),
-              ),
-            ),
-          );
-        }
+          ),
+        );
 
         return Stack(
           key: _stackKey,
-          children: [
-            if (!_collapsed) expandedLayer,
-
-            // Bulatan istirahat (collapsed). Tetap ter-mount saat drag (opacity 0)
-            // agar recognizer pan-nya bertahan; yang terlihat = ghost yang ikut
-            // jari di bawah.
-            if (showBubbleRest)
-              Align(
-                alignment: bubbleAlign,
-                child: Padding(
-                  padding: bubblePad,
-                  child: SafeArea(
-                    child: Opacity(
-                      opacity: _dragging ? 0 : 1,
-                      child: GestureDetector(
-                        // Bulatan: tap = mengembang; geser = pindah. opaque +
-                        // pan menang lawan scroll konten di belakang.
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _expand,
-                        onPanStart: (d) => _beginDrag(d.globalPosition),
-                        onPanUpdate: (d) => _moveDrag(d.globalPosition),
-                        onPanEnd: (_) => _onDragEnd(size),
-                        onPanCancel: () => _onDragEnd(size), // jaga-jaga: jangan nyangkut
-                        child: _NavBubble(icon: widget.collapsedIcon),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-            // Bulatan mengikuti jari (visual saja) selama drag.
-            if (_dragging && _dragLocal != null)
-              Positioned(
-                left: _dragLocal!.dx - _bubble / 2,
-                top: _dragLocal!.dy - _bubble / 2,
-                child: IgnorePointer(child: _NavBubble(icon: widget.collapsedIcon, dragging: true)),
-              ),
-          ],
+          children: [expandedLayer, bubbleLayer],
         );
       },
     );

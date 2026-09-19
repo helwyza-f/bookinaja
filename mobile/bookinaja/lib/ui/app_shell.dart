@@ -301,14 +301,16 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   Widget _speedDialItem(BuildContext context, _Action a, int index, int count, double t) {
     // Stagger: item terbawah (dekat tombol) muncul lebih dulu.
     final order = count - 1 - index;
-    final start = (order * 0.08).clamp(0.0, 0.6);
+    final start = (order * 0.05).clamp(0.0, 0.4);
     final local = ((t - start) / (1 - start)).clamp(0.0, 1.0);
-    final eased = Curves.easeOutBack.transform(local);
-    final scale = 0.7 + 0.3 * eased;
+    // Halus & tak menarik perhatian: easeOut (tanpa overshoot), geser & skala
+    // tipis — cukup untuk terasa mulus, tak "pop".
+    final eased = Curves.easeOut.transform(local);
+    final scale = 0.97 + 0.03 * eased;
     return Opacity(
       opacity: local.clamp(0.0, 1.0),
       child: Transform.translate(
-        offset: Offset(0, (1 - eased) * 12),
+        offset: Offset(0, (1 - eased) * 6),
         child: Transform.scale(
           scale: scale,
           alignment: Alignment.bottomCenter,
