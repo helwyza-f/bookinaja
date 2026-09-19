@@ -59,6 +59,7 @@ class FloatingPillNav extends StatelessWidget {
         onCenter();
       },
       tooltip: centerTooltip,
+      axis: axis,
     );
 
     // VERTIKAL (dock kiri/kanan) — rail ramping ikon; item tinggi tetap, center
@@ -147,16 +148,19 @@ class _NavItem extends StatelessWidget {
 }
 
 class _CenterButton extends StatelessWidget {
-  const _CenterButton({required this.icon, required this.onTap, this.tooltip, this.expanded = false});
+  const _CenterButton({required this.icon, required this.onTap, this.tooltip, this.expanded = false, this.axis = Axis.horizontal});
   final IconData icon;
   final VoidCallback onTap;
   final String? tooltip;
   final bool expanded;
+  final Axis axis;
 
   @override
   Widget build(BuildContext context) {
+    // Vertikal: TANPA padding horizontal (rail cuma 64px lebar — padding bikin
+    // tombol 50px kepepet jadi oval). Horizontal: beri jarak kiri-kanan.
     final btn = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: axis == Axis.vertical ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(BK.rPill),
         onTap: onTap,
