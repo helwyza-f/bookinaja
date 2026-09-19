@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../models/booking.dart';
 import '../models/permissions.dart';
 import '../models/report.dart';
+import '../models/inventory.dart';
 import '../repositories/reports_repository.dart';
+import '../repositories/inventory_repository.dart';
 import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
 import '../state/async_value.dart';
@@ -98,7 +100,7 @@ enum _Fmt { pdf, xlsx }
 enum _PeriodMode { range, now }
 
 /// Jenis laporan yang bisa dibuka dari Home.
-enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi, dihapus }
+enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi, dihapus, stok }
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
@@ -113,6 +115,7 @@ extension _KindMeta on ReportKind {
     ReportKind.labarugi => 'Laba & Rugi',
     ReportKind.okupansi => 'Okupansi',
     ReportKind.dihapus => 'Transaksi Dihapus',
+    ReportKind.stok => 'Stok',
   };
   String get subtitle => switch (this) {
     ReportKind.sales => 'Omzet, penerimaan & per metode',
@@ -126,6 +129,7 @@ extension _KindMeta on ReportKind {
     ReportKind.labarugi => 'Pendapatan − biaya & margin',
     ReportKind.okupansi => 'Pemakaian resource & meja',
     ReportKind.dihapus => 'Jejak audit: siapa, kapan & alasan',
+    ReportKind.stok => 'Sisa, nilai stok & status',
   };
   IconData get icon => switch (this) {
     ReportKind.sales => Icons.insights_rounded,
@@ -139,8 +143,11 @@ extension _KindMeta on ReportKind {
     ReportKind.labarugi => Icons.account_balance_wallet_rounded,
     ReportKind.okupansi => Icons.grid_view_rounded,
     ReportKind.dihapus => Icons.delete_sweep_rounded,
+    ReportKind.stok => Icons.inventory_2_outlined,
   };
-  _PeriodMode get periodMode => this == ReportKind.piutang ? _PeriodMode.now : _PeriodMode.range;
+  // Stok = posisi saat ini (bukan periode), sama seperti piutang.
+  _PeriodMode get periodMode =>
+      (this == ReportKind.piutang || this == ReportKind.stok) ? _PeriodMode.now : _PeriodMode.range;
 }
 
 // ============================ HOME ============================
@@ -182,6 +189,8 @@ class _Home extends StatelessWidget {
       // Audit transaksi dihapus — hanya untuk yang dipercaya menghapus (owner/
       // staf berizin), selaras gating endpoint /reports/deleted.
       if (auth.canAny(const ['bookings.delete', 'orders.delete'])) ReportKind.dihapus,
+      // Laporan stok — hanya bila punya izin inventory (modul dicek di section).
+      if (auth.can(Perm.inventoryRead)) ReportKind.stok,
     ];
     final bottomPad = FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
@@ -426,6 +435,8 @@ class _DetailState extends State<_Detail> {
         return [_OkupansiSection(controller: c, auth: auth)];
       case ReportKind.dihapus:
         return [_DihapusSection(controller: c)];
+      case ReportKind.stok:
+        return [const _StokSection()];
       case ReportKind.kas:
         return const [];
     }
@@ -715,6 +726,31 @@ class _DetailState extends State<_Detail> {
             ],
           ),
         ]);
+      case ReportKind.stok:
+        final items = await context.read<InventoryRepository>().items(trackedOnly: true);
+        return doc([
+          ReportTable(
+            title: 'Stok',
+            columns: const [
+              ReportColumn('Item'), ReportColumn('Kategori'), ReportColumn('Status'),
+              ReportColumn('Sisa', numeric: true), ReportColumn('Satuan'),
+              ReportColumn('Harga beli', numeric: true, money: true),
+              ReportColumn('Nilai stok', numeric: true, money: true),
+            ],
+            rows: [
+              for (final it in items)
+                [
+                  it.name,
+                  it.category,
+                  _stokStatusLabel(it.status),
+                  it.stockQty,
+                  it.unit,
+                  it.costPrice,
+                  (it.stockQty * it.costPrice).round(),
+                ],
+            ],
+          ),
+        ]);
     }
   }
 
@@ -802,6 +838,8 @@ class _DetailHero extends StatelessWidget {
       case ReportKind.dihapus:
         // Angka rinci (jumlah/nilai/perlu-refund) ditampilkan di kartu section.
         return _hero('Transaksi Dihapus', 'Audit', 'Siapa menghapus, kapan & alasannya', null);
+      case ReportKind.stok:
+        return _hero('Stok', 'Posisi kini', 'Sisa, status & nilai stok', null);
       case ReportKind.kas:
         return const SizedBox.shrink();
     }
@@ -2350,6 +2388,133 @@ void _openDeleted(BuildContext context, DeletedTxnRow r) {
       ),
     ),
   ));
+}
+
+String _stokStatusLabel(String s) => switch (s) {
+      'out' => 'Habis',
+      'low' => 'Menipis',
+      'ok' => 'Aman',
+      _ => 'Tak dilacak',
+    };
+
+/// Laporan Stok (posisi kini): ringkasan (jumlah item, menipis/habis, nilai stok)
+/// + daftar item terlacak dengan status. Data dari modul inventory.
+class _StokSection extends StatefulWidget {
+  const _StokSection();
+  @override
+  State<_StokSection> createState() => _StokSectionState();
+}
+
+class _StokSectionState extends State<_StokSection> {
+  late Future<List<InventoryItem>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<InventoryRepository>().items(trackedOnly: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<InventoryItem>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const _CardLoading(lines: 4);
+        }
+        if (snap.hasError) {
+          // Modul mati (409) atau tak berizin → pesan ramah, bukan crash.
+          return _empty('Modul stok belum aktif atau tak tersedia.');
+        }
+        final items = snap.data ?? const [];
+        final low = items.where((e) => e.status == 'low').length;
+        final out = items.where((e) => e.status == 'out').length;
+        final value = items.fold<int>(0, (s, e) => s + (e.stockQty * e.costPrice).round());
+
+        Widget stat(String label, String v, Color c) => Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(BK.r10),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                ]),
+              ),
+            );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              stat('Item dilacak', '${items.length}', BK.accent),
+              const SizedBox(width: 8),
+              stat('Menipis / Habis', '$low / $out', out > 0 ? BK.crit : BK.pend),
+              const SizedBox(width: 8),
+              stat('Nilai stok', 'Rp ${rupiah(value)}', BK.live),
+            ]),
+            const SizedBox(height: 18),
+            _sectionLabel('DAFTAR', count: items.length),
+            const SizedBox(height: 8),
+            if (items.isEmpty)
+              _empty('Belum ada item dilacak. Nyalakan "Lacak stok" di Menu.')
+            else
+              BKCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Column(children: [
+                  for (int i = 0; i < items.length; i++) ...[
+                    _stokRow(items[i]),
+                    if (i < items.length - 1) const Divider(height: 1, color: BK.line),
+                  ],
+                ]),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _stokRow(InventoryItem it) {
+    final (Color color, String label) = switch (it.status) {
+      'out' => (BK.crit, 'Habis'),
+      'low' => (BK.pend, 'Menipis'),
+      _ => (BK.live, 'Aman'),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            const SizedBox(height: 2),
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r20)),
+                child: Text(label, style: BKText.small.copyWith(color: color, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 8),
+              Text(it.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+            ]),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(it.qtyLabel, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+          if (it.costPrice > 0)
+            Text('Rp ${rupiah((it.stockQty * it.costPrice).round())}', style: BKText.hintN),
+        ]),
+      ]),
+    );
+  }
 }
 
 /// Laba & Rugi ringkas (Fase 3, mobile-only dari data overview): pendapatan
