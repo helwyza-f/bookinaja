@@ -11,6 +11,15 @@ class FnbItem {
   final String? imageUrl;
   final bool isAvailable; // Ready / Habis
 
+  // Inventory (stok). stockQty read-only (dikelola ledger); sisanya konfigurasi.
+  final String kind; // food|drink|retail|service|other
+  final String? sku;
+  final String unit; // pcs|porsi|botol|...
+  final bool trackStock;
+  final double stockQty;
+  final double? lowStockThreshold;
+  final int costPrice;
+
   const FnbItem({
     required this.id,
     this.name = '',
@@ -19,6 +28,13 @@ class FnbItem {
     this.category = '',
     this.imageUrl,
     this.isAvailable = true,
+    this.kind = 'other',
+    this.sku,
+    this.unit = 'pcs',
+    this.trackStock = false,
+    this.stockQty = 0,
+    this.lowStockThreshold,
+    this.costPrice = 0,
   });
 
   /// Kategori tampilan ternormalisasi (Bahasa Indonesia, Title Case).
@@ -26,8 +42,10 @@ class FnbItem {
 
   factory FnbItem.fromJson(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
+    double numv(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
     final img = j['image_url'];
     final imgStr = img == null ? null : '$img';
+    final skuRaw = j['sku'] == null ? null : '${j['sku']}'.trim();
     return FnbItem(
       id: '${j['id'] ?? ''}',
       name: '${j['name'] ?? ''}',
@@ -36,6 +54,13 @@ class FnbItem {
       category: '${j['category'] ?? ''}',
       imageUrl: (imgStr == null || imgStr.isEmpty) ? null : imgStr,
       isAvailable: j['is_available'] == null ? true : j['is_available'] == true,
+      kind: '${j['kind'] ?? 'other'}'.isEmpty ? 'other' : '${j['kind'] ?? 'other'}',
+      sku: (skuRaw == null || skuRaw.isEmpty) ? null : skuRaw,
+      unit: '${j['unit'] ?? 'pcs'}'.isEmpty ? 'pcs' : '${j['unit'] ?? 'pcs'}',
+      trackStock: j['track_stock'] == true,
+      stockQty: numv(j['stock_qty']),
+      lowStockThreshold: j['low_stock_threshold'] == null ? null : numv(j['low_stock_threshold']),
+      costPrice: money(j['cost_price']),
     );
   }
 
@@ -47,6 +72,12 @@ class FnbItem {
         'category': category,
         'image_url': imageUrl,
         'is_available': isAvailable,
+        'kind': kind,
+        'sku': sku,
+        'unit': unit,
+        'track_stock': trackStock,
+        'low_stock_threshold': lowStockThreshold,
+        'cost_price': costPrice,
       };
 
   FnbItem copyWith({
@@ -57,6 +88,14 @@ class FnbItem {
     String? category,
     String? imageUrl,
     bool? isAvailable,
+    String? kind,
+    String? sku,
+    String? unit,
+    bool? trackStock,
+    double? stockQty,
+    double? lowStockThreshold,
+    int? costPrice,
+    bool clearThreshold = false,
   }) {
     return FnbItem(
       id: id ?? this.id,
@@ -66,6 +105,13 @@ class FnbItem {
       category: category ?? this.category,
       imageUrl: imageUrl ?? this.imageUrl,
       isAvailable: isAvailable ?? this.isAvailable,
+      kind: kind ?? this.kind,
+      sku: sku ?? this.sku,
+      unit: unit ?? this.unit,
+      trackStock: trackStock ?? this.trackStock,
+      stockQty: stockQty ?? this.stockQty,
+      lowStockThreshold: clearThreshold ? null : (lowStockThreshold ?? this.lowStockThreshold),
+      costPrice: costPrice ?? this.costPrice,
     );
   }
 }

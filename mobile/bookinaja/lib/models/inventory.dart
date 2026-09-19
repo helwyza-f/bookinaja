@@ -1,0 +1,214 @@
+// Model modul Inventory (stok) & stock opname — sisi tenant.
+
+int _int(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
+double _num(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+String _str(dynamic v) => v == null ? '' : '$v';
+DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+
+/// Setelan modul per tenant (opt-in).
+class InventorySettings {
+  final bool enabled;
+  final bool allowNegative;
+  final bool autoOutOfStock;
+
+  const InventorySettings({
+    this.enabled = false,
+    this.allowNegative = false,
+    this.autoOutOfStock = false,
+  });
+
+  factory InventorySettings.fromJson(Map<String, dynamic> j) => InventorySettings(
+        enabled: j['inventory_enabled'] == true,
+        allowNegative: j['inventory_allow_negative'] == true,
+        autoOutOfStock: j['inventory_auto_out_of_stock'] == true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'inventory_enabled': enabled,
+        'inventory_allow_negative': allowNegative,
+        'inventory_auto_out_of_stock': autoOutOfStock,
+      };
+
+  InventorySettings copyWith({bool? enabled, bool? allowNegative, bool? autoOutOfStock}) =>
+      InventorySettings(
+        enabled: enabled ?? this.enabled,
+        allowNegative: allowNegative ?? this.allowNegative,
+        autoOutOfStock: autoOutOfStock ?? this.autoOutOfStock,
+      );
+}
+
+/// Item katalog + info stok. status: untracked|ok|low|out.
+class InventoryItem {
+  final String id;
+  final String name;
+  final String category;
+  final String kind;
+  final String? sku;
+  final String unit;
+  final bool trackStock;
+  final double stockQty;
+  final double? lowStockThreshold;
+  final int costPrice;
+  final bool isAvailable;
+  final String status;
+
+  const InventoryItem({
+    required this.id,
+    this.name = '',
+    this.category = '',
+    this.kind = 'other',
+    this.sku,
+    this.unit = 'pcs',
+    this.trackStock = false,
+    this.stockQty = 0,
+    this.lowStockThreshold,
+    this.costPrice = 0,
+    this.isAvailable = true,
+    this.status = 'untracked',
+  });
+
+  bool get isLow => status == 'low';
+  bool get isOut => status == 'out';
+
+  /// Tampilan qty ringkas (buang desimal bila bulat).
+  String get qtyLabel {
+    final q = stockQty;
+    final s = q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toStringAsFixed(2);
+    return '$s $unit';
+  }
+
+  factory InventoryItem.fromJson(Map<String, dynamic> j) => InventoryItem(
+        id: _str(j['id']),
+        name: _str(j['name']),
+        category: _str(j['category']),
+        kind: _str(j['kind']).isEmpty ? 'other' : _str(j['kind']),
+        sku: (j['sku'] == null || '${j['sku']}'.trim().isEmpty) ? null : _str(j['sku']),
+        unit: _str(j['unit']).isEmpty ? 'pcs' : _str(j['unit']),
+        trackStock: j['track_stock'] == true,
+        stockQty: _num(j['stock_qty']),
+        lowStockThreshold: j['low_stock_threshold'] == null ? null : _num(j['low_stock_threshold']),
+        costPrice: _int(j['cost_price']),
+        isAvailable: j['is_available'] != false,
+        status: _str(j['status']).isEmpty ? 'untracked' : _str(j['status']),
+      );
+}
+
+/// Satu baris ledger mutasi stok (kartu stok).
+class StockMovement {
+  final String id;
+  final double delta;
+  final String reason; // restock|sale|void_return|opname_adjust|waste|manual
+  final String? refType;
+  final int? unitCost;
+  final String note;
+  final String actorName;
+  final DateTime? createdAt;
+
+  const StockMovement({
+    required this.id,
+    this.delta = 0,
+    this.reason = 'manual',
+    this.refType,
+    this.unitCost,
+    this.note = '',
+    this.actorName = '',
+    this.createdAt,
+  });
+
+  factory StockMovement.fromJson(Map<String, dynamic> j) => StockMovement(
+        id: _str(j['id']),
+        delta: _num(j['delta']),
+        reason: _str(j['reason']),
+        refType: j['ref_type'] == null ? null : _str(j['ref_type']),
+        unitCost: j['unit_cost'] == null ? null : _int(j['unit_cost']),
+        note: _str(j['note']),
+        actorName: _str(j['actor_name']),
+        createdAt: _date(j['created_at']),
+      );
+}
+
+/// Sesi stock opname.
+class OpnameSession {
+  final String id;
+  final String status; // open|closed|cancelled
+  final String startedByName;
+  final DateTime? startedAt;
+  final String closedByName;
+  final DateTime? closedAt;
+  final String note;
+
+  const OpnameSession({
+    required this.id,
+    this.status = 'open',
+    this.startedByName = '',
+    this.startedAt,
+    this.closedByName = '',
+    this.closedAt,
+    this.note = '',
+  });
+
+  bool get isOpen => status == 'open';
+
+  factory OpnameSession.fromJson(Map<String, dynamic> j) => OpnameSession(
+        id: _str(j['id']),
+        status: _str(j['status']).isEmpty ? 'open' : _str(j['status']),
+        startedByName: _str(j['started_by_name']),
+        startedAt: _date(j['started_at']),
+        closedByName: _str(j['closed_by_name']),
+        closedAt: _date(j['closed_at']),
+        note: _str(j['note']),
+      );
+}
+
+/// Baris hitungan fisik dalam sesi opname.
+class OpnameLine {
+  final String id;
+  final String itemId;
+  final String itemName;
+  final String unit;
+  final double systemQty;
+  final double? countedQty;
+  final double? variance;
+  final String note;
+
+  const OpnameLine({
+    required this.id,
+    this.itemId = '',
+    this.itemName = '',
+    this.unit = 'pcs',
+    this.systemQty = 0,
+    this.countedQty,
+    this.variance,
+    this.note = '',
+  });
+
+  factory OpnameLine.fromJson(Map<String, dynamic> j) => OpnameLine(
+        id: _str(j['id']),
+        itemId: _str(j['item_id']),
+        itemName: _str(j['item_name']),
+        unit: _str(j['unit']).isEmpty ? 'pcs' : _str(j['unit']),
+        systemQty: _num(j['system_qty']),
+        countedQty: j['counted_qty'] == null ? null : _num(j['counted_qty']),
+        variance: j['variance'] == null ? null : _num(j['variance']),
+        note: _str(j['note']),
+      );
+}
+
+/// Sesi opname + baris (GET /inventory/opname/current).
+class OpnameView {
+  final OpnameSession? session;
+  final List<OpnameLine> lines;
+  const OpnameView({this.session, this.lines = const []});
+
+  factory OpnameView.fromJson(dynamic res) {
+    final map = res is Map ? Map<String, dynamic>.from(res) : const {};
+    final sess = map['session'];
+    return OpnameView(
+      session: sess is Map ? OpnameSession.fromJson(Map<String, dynamic>.from(sess)) : null,
+      lines: (map['lines'] is List ? map['lines'] as List : const [])
+          .whereType<Map>()
+          .map((e) => OpnameLine.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+    );
+  }
+}
