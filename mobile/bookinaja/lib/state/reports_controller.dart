@@ -54,6 +54,7 @@ class _RangeState {
   AsyncValue<CancellationData>? cancellations; // laporan pembatalan (Fase 3)
   AsyncValue<UtilizationData>? utilization; // okupansi resource/meja (Fase 3)
   AsyncValue<List<ProductLine>>? resourceMix; // layanan terlaris (booking)
+  AsyncValue<DeletedTxnData>? deleted; // transaksi dihapus (audit soft-delete)
 }
 
 /// Hub Laporan v2 — mengelola rentang aktif + cache per-rentang. Section dimuat
@@ -100,6 +101,7 @@ class ReportsController extends ChangeNotifier {
   AsyncValue<CancellationData> get cancellations => _cur.cancellations ?? const AsyncValue.loading();
   AsyncValue<UtilizationData> get utilization => _cur.utilization ?? const AsyncValue.loading();
   AsyncValue<List<ProductLine>> get resourceMix => _cur.resourceMix ?? const AsyncValue.loading();
+  AsyncValue<DeletedTxnData> get deleted => _cur.deleted ?? const AsyncValue.loading();
 
   // --- Navigasi periode ---
   void setPreset(ReportPeriod p) => _setRange(ReportRange.of(p));
@@ -304,6 +306,21 @@ class ReportsController extends ChangeNotifier {
     if (r.key == range.key) notifyListeners();
   }
 
+  Future<void> ensureDeleted() async {
+    final st = _cur;
+    if (st.deleted?.hasData == true) return;
+    final r = range;
+    st.deleted = const AsyncValue.loading();
+    notifyListeners();
+    try {
+      final data = await _repo.deletedTransactions(from: r.from, to: r.to);
+      _state(r).deleted = AsyncValue.data(data);
+    } catch (e) {
+      _state(r).deleted = AsyncValue.error(e);
+    }
+    if (r.key == range.key) notifyListeners();
+  }
+
   Future<void> ensureResourceMix() async {
     final st = _cur;
     if (st.resourceMix?.hasData == true) return;
@@ -348,6 +365,7 @@ class ReportsController extends ChangeNotifier {
       final hadUtilization = st.utilization?.hasData == true;
       final hadCustomers = st.customers?.hasData == true;
       final hadResource = st.resourceMix?.hasData == true;
+      final hadDeleted = st.deleted?.hasData == true;
       st.sales = null;
       st.breakdown = null;
       st.aging = null;
@@ -355,6 +373,7 @@ class ReportsController extends ChangeNotifier {
       st.utilization = null;
       st.customers = null;
       st.resourceMix = null;
+      st.deleted = null;
       refresh();
       if (hadSales) ensureSales();
       if (hadBreakdown) ensureBreakdown();
@@ -363,6 +382,7 @@ class ReportsController extends ChangeNotifier {
       if (hadUtilization) ensureUtilization();
       if (hadCustomers) ensureCustomers();
       if (hadResource) ensureResourceMix();
+      if (hadDeleted) ensureDeleted();
     });
   }
 

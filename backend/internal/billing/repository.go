@@ -1031,6 +1031,92 @@ func (r *Repository) CancellationReport(ctx context.Context, tenantID uuid.UUID,
 	return res, nil
 }
 
+// deletedBaseSQL — CTE transaksi TERHAPUS (soft-delete) booking & sales order:
+// kebalikan CTE lain yang justru menyaring deleted_at IS NULL. Membawa siapa yang
+// menghapus (deleted_by), alasan (deleted_reason), kapan (deleted_at), status &
+// nilai terakhir sebelum dihapus — untuk laporan audit "Transaksi Dihapus".
+func (r *Repository) deletedBaseSQL() string {
+	return `
+		WITH report AS (
+			SELECT
+				'booking'::text AS tipe,
+				b.id::text AS id,
+				b.id::text AS ref,
+				COALESCE(c.name, '-') AS customer,
+				COALESCE(res.name, '-') AS resource,
+				b.status AS status,
+				b.payment_status AS status_bayar,
+				b.payment_method,
+				'—'::text AS kasir,
+				COALESCE(b.grand_total, 0)::numeric AS total,
+				COALESCE(b.paid_amount, 0)::numeric AS paid,
+				COALESCE(b.balance_due, 0)::numeric AS sisa,
+				COALESCE(NULLIF(b.deleted_by, ''), '-') AS deleted_by,
+				COALESCE(NULLIF(b.deleted_reason, ''), '') AS deleted_reason,
+				b.deleted_at AS tanggal
+			FROM bookings b
+			LEFT JOIN customers c ON c.id = b.customer_id
+			LEFT JOIN resources res ON res.id = b.resource_id
+			WHERE b.tenant_id = $1
+			  AND b.deleted_at IS NOT NULL
+			UNION ALL
+			SELECT
+				'pos'::text AS tipe,
+				so.id::text AS id,
+				so.order_number AS ref,
+				COALESCE(c.name, '-') AS customer,
+				COALESCE(res.name, '-') AS resource,
+				so.status AS status,
+				so.payment_status AS status_bayar,
+				so.payment_method,
+				COALESCE(NULLIF(u.name, ''), 'Kasir') AS kasir,
+				COALESCE(so.grand_total, 0)::numeric AS total,
+				COALESCE(so.paid_amount, 0)::numeric AS paid,
+				COALESCE(so.balance_due, 0)::numeric AS sisa,
+				COALESCE(NULLIF(so.deleted_by, ''), '-') AS deleted_by,
+				COALESCE(NULLIF(so.deleted_reason, ''), '') AS deleted_reason,
+				so.deleted_at AS tanggal
+			FROM sales_orders so
+			LEFT JOIN customers c ON c.id = so.customer_id
+			LEFT JOIN resources res ON res.id = so.resource_id
+			LEFT JOIN users u ON u.id = so.created_by_user_id
+			WHERE so.tenant_id = $1
+			  AND so.deleted_at IS NOT NULL
+		)`
+}
+
+// DeletedTransactionsReport — daftar transaksi terhapus (soft-delete) pada rentang
+// (berdasar deleted_at) + ringkasan jumlah/nilai per kanal & total uang yang sudah
+// terbayar pada nota terhapus (indikator perlu-refund manual). Rentang mem-filter
+// KAPAN dihapus, bukan kapan transaksi terjadi.
+func (r *Repository) DeletedTransactionsReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
+	q, offset := reportQueryDefaults(q)
+	q.Timezone = r.reportTZResolve(ctx, tenantID, q.Timezone)
+	base := r.deletedBaseSQL()
+	whereSQL, args := buildReportWhere(q, reportFilterOptions{
+		DateColumn:    "tanggal",
+		SearchColumns: []string{"ref", "customer", "resource", "deleted_by", "deleted_reason"},
+		SourceColumn:  "tipe",
+	}, tenantID)
+	res, err := r.reportRows(ctx, base, "SELECT * FROM report", whereSQL, args, "ORDER BY tanggal DESC", q.PageSize, offset)
+	if err != nil {
+		return TenantReportRowsRes{}, err
+	}
+	summary := map[string]any{}
+	if err := r.db.QueryRowxContext(ctx, base+` SELECT
+			COUNT(*) AS entries,
+			COALESCE(SUM(total), 0) AS total,
+			COALESCE(SUM(paid), 0) AS paid,
+			COUNT(*) FILTER (WHERE tipe = 'booking') AS booking_count,
+			COUNT(*) FILTER (WHERE tipe = 'pos') AS pos_count,
+			COALESCE(SUM(paid) FILTER (WHERE paid > 0), 0) AS paid_value
+		FROM report`+whereSQL, args...).MapScan(summary); err != nil {
+		return TenantReportRowsRes{}, err
+	}
+	res.Summary = normalizeReportRow(summary)
+	return res, nil
+}
+
 // AgingSummary — umur piutang SELURUH tenant (bukan per periode): jumlah nota &
 // total sisa per bucket 0–7 / 8–30 / >30 hari, dihitung dari selisih NOW dan
 // tanggal nota yang masih punya sisa (sisa > 0). Status batal sudah tereksklusi

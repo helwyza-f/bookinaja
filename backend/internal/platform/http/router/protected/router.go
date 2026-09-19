@@ -474,6 +474,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				reports.GET("/cancellations", cfg.BillingHandler.GetTenantCancellationReport)
 				// Okupansi resource (booking) & meja (POS dine-in) — laporan Okupansi.
 				reports.GET("/utilization", cfg.BillingHandler.GetTenantUtilization)
+				// Transaksi dihapus (soft-delete) — audit owner: siapa/kapan/alasan.
+				// Gate ke izin hapus (bukan sekadar reports.read) agar hanya yang
+				// dipercaya menghapus bisa meninjau jejaknya.
+				reports.GET("/deleted", middleware.RequirePermission(tenant.PermissionBookingsDelete, tenant.PermissionOrdersDelete), cfg.BillingHandler.GetTenantDeletedTransactions)
 			}
 
 			// Inbox notifikasi tenant (admin/staff) — feed bersama per-tenant.

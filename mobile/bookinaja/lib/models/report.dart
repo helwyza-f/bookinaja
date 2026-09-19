@@ -370,6 +370,97 @@ class CancellationData {
   }
 }
 
+/// Satu transaksi terhapus (soft-delete) untuk laporan audit "Transaksi Dihapus".
+class DeletedTxnRow {
+  final String id;
+  final String type; // booking | pos
+  final String ref;
+  final String customer;
+  final String resource;
+  final String status;
+  final String paymentStatus;
+  final String deletedBy;
+  final String deletedReason;
+  final int total;
+  final int paid;
+  final DateTime? deletedAt;
+
+  const DeletedTxnRow({
+    required this.id,
+    this.type = 'booking',
+    this.ref = '',
+    this.customer = '',
+    this.resource = '',
+    this.status = '',
+    this.paymentStatus = '',
+    this.deletedBy = '',
+    this.deletedReason = '',
+    this.total = 0,
+    this.paid = 0,
+    this.deletedAt,
+  });
+
+  bool get isPos => type == 'pos';
+  // Uang sudah masuk pada nota terhapus → indikasi perlu refund manual.
+  bool get needsRefundAttention => paid > 0;
+
+  factory DeletedTxnRow.fromJson(Map<String, dynamic> j) => DeletedTxnRow(
+        id: '${j['id'] ?? ''}',
+        type: '${j['tipe'] ?? j['type'] ?? 'booking'}',
+        ref: '${j['ref'] ?? ''}',
+        customer: '${j['customer'] ?? ''}',
+        resource: '${j['resource'] ?? ''}',
+        status: '${j['status'] ?? ''}',
+        paymentStatus: '${j['status_bayar'] ?? ''}',
+        deletedBy: '${j['deleted_by'] ?? ''}',
+        deletedReason: '${j['deleted_reason'] ?? ''}',
+        total: _money(j['total']),
+        paid: _money(j['paid']),
+        deletedAt: _date(j['tanggal'] ?? j['deleted_at']),
+      );
+}
+
+/// Laporan Transaksi Dihapus: ringkasan (jumlah/nilai, uang terbayar) + daftar.
+class DeletedTxnData {
+  final int entries; // total transaksi terhapus di periode
+  final int totalValue; // total nilai (grand_total)
+  final int paidValue; // total sudah terbayar (indikator perlu-refund)
+  final int bookingCount, posCount;
+  final List<DeletedTxnRow> rows;
+  final int total; // total baris (COUNT server) untuk paginasi
+  final int page;
+
+  const DeletedTxnData({
+    this.entries = 0,
+    this.totalValue = 0,
+    this.paidValue = 0,
+    this.bookingCount = 0,
+    this.posCount = 0,
+    this.rows = const [],
+    this.total = 0,
+    this.page = 1,
+  });
+
+  bool get hasMore => rows.length < total;
+
+  factory DeletedTxnData.fromJson(dynamic res, {int page = 1}) {
+    final map = res is Map ? res : const {};
+    final items = (map['items'] is List) ? map['items'] as List : const [];
+    final summary = map['summary'] is Map ? map['summary'] as Map : const {};
+    int s(String k) => ReportBundle.summaryInt(summary, k);
+    return DeletedTxnData(
+      entries: s('entries'),
+      totalValue: s('total'),
+      paidValue: s('paid_value'),
+      bookingCount: s('booking_count'),
+      posCount: s('pos_count'),
+      rows: items.whereType<Map>().map((e) => DeletedTxnRow.fromJson(Map<String, dynamic>.from(e))).toList(),
+      total: _money(map['total']),
+      page: page,
+    );
+  }
+}
+
 /// Umur piutang (aging) dari server — akurat seluruh tenant, bukan per halaman.
 /// Dari `/reports/aging`: items bucket '0_7' | '8_30' | '30_plus'.
 class AgingSummary {

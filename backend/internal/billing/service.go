@@ -566,6 +566,10 @@ func (s *Service) CancellationReport(ctx context.Context, tenantID uuid.UUID, q 
 	return s.repo.CancellationReport(ctx, tenantID, q)
 }
 
+func (s *Service) DeletedTransactionsReport(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (TenantReportRowsRes, error) {
+	return s.repo.DeletedTransactionsReport(ctx, tenantID, q)
+}
+
 // Utilization menjalankan okupansi resource & meja paralel → satu respons.
 func (s *Service) Utilization(ctx context.Context, tenantID uuid.UUID, q ReportQuery) (UtilizationRes, error) {
 	var (

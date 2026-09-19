@@ -98,7 +98,7 @@ enum _Fmt { pdf, xlsx }
 enum _PeriodMode { range, now }
 
 /// Jenis laporan yang bisa dibuka dari Home.
-enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi }
+enum ReportKind { sales, terlaris, kas, transaksi, piutang, biaya, pelanggan, pembatalan, labarugi, okupansi, dihapus }
 
 extension _KindMeta on ReportKind {
   String get label => switch (this) {
@@ -112,6 +112,7 @@ extension _KindMeta on ReportKind {
     ReportKind.pembatalan => 'Pembatalan & Refund',
     ReportKind.labarugi => 'Laba & Rugi',
     ReportKind.okupansi => 'Okupansi',
+    ReportKind.dihapus => 'Transaksi Dihapus',
   };
   String get subtitle => switch (this) {
     ReportKind.sales => 'Omzet, penerimaan & per metode',
@@ -124,6 +125,7 @@ extension _KindMeta on ReportKind {
     ReportKind.pembatalan => 'Batal, no-show & perlu refund',
     ReportKind.labarugi => 'Pendapatan − biaya & margin',
     ReportKind.okupansi => 'Pemakaian resource & meja',
+    ReportKind.dihapus => 'Jejak audit: siapa, kapan & alasan',
   };
   IconData get icon => switch (this) {
     ReportKind.sales => Icons.insights_rounded,
@@ -136,6 +138,7 @@ extension _KindMeta on ReportKind {
     ReportKind.pembatalan => Icons.event_busy_rounded,
     ReportKind.labarugi => Icons.account_balance_wallet_rounded,
     ReportKind.okupansi => Icons.grid_view_rounded,
+    ReportKind.dihapus => Icons.delete_sweep_rounded,
   };
   _PeriodMode get periodMode => this == ReportKind.piutang ? _PeriodMode.now : _PeriodMode.range;
 }
@@ -176,6 +179,9 @@ class _Home extends StatelessWidget {
       ReportKind.pembatalan,
       ReportKind.labarugi,
       ReportKind.okupansi,
+      // Audit transaksi dihapus — hanya untuk yang dipercaya menghapus (owner/
+      // staf berizin), selaras gating endpoint /reports/deleted.
+      if (auth.canAny(const ['bookings.delete', 'orders.delete'])) ReportKind.dihapus,
     ];
     final bottomPad = FloatingNavScope.reserveOf(context) + MediaQuery.of(context).padding.bottom + 16;
     return TabletCentered(
@@ -326,6 +332,9 @@ class _DetailState extends State<_Detail> {
       case ReportKind.okupansi:
         c.ensureUtilization();
         break;
+      case ReportKind.dihapus:
+        c.ensureDeleted();
+        break;
       default:
         break;
     }
@@ -415,6 +424,8 @@ class _DetailState extends State<_Detail> {
         return [_LabaRugiSection(bundle: b)];
       case ReportKind.okupansi:
         return [_OkupansiSection(controller: c, auth: auth)];
+      case ReportKind.dihapus:
+        return [_DihapusSection(controller: c)];
       case ReportKind.kas:
         return const [];
     }
@@ -687,6 +698,23 @@ class _DetailState extends State<_Detail> {
             rows: [for (final e in (u?.byTable ?? const <UtilTableLine>[])) [e.label, e.orders, e.revenue]],
           ),
         ]);
+      case ReportKind.dihapus:
+        await c.ensureDeleted();
+        final dd = c.deleted.data;
+        return doc([
+          ReportTable(
+            title: 'Transaksi Dihapus',
+            columns: const [
+              ReportColumn('Dihapus'), ReportColumn('Kanal'), ReportColumn('Ref'), ReportColumn('Pelanggan'),
+              ReportColumn('Status'), ReportColumn('Dihapus oleh'), ReportColumn('Alasan'),
+              ReportColumn('Total', numeric: true, money: true), ReportColumn('Dibayar', numeric: true, money: true),
+            ],
+            rows: [
+              for (final r in (dd?.rows ?? const <DeletedTxnRow>[]))
+                [d(r.deletedAt), r.isPos ? 'Kasir' : 'Booking', r.ref, r.customer, r.status, r.deletedBy, r.deletedReason, r.total, r.paid],
+            ],
+          ),
+        ]);
     }
   }
 
@@ -771,6 +799,9 @@ class _DetailHero extends StatelessWidget {
             'Diterima Rp ${rupiah(b.diterima)} · margin $margin%', null);
       case ReportKind.okupansi:
         return _hero('Okupansi', 'Pemakaian', 'Resource & meja paling terpakai', null);
+      case ReportKind.dihapus:
+        // Angka rinci (jumlah/nilai/perlu-refund) ditampilkan di kartu section.
+        return _hero('Transaksi Dihapus', 'Audit', 'Siapa menghapus, kapan & alasannya', null);
       case ReportKind.kas:
         return const SizedBox.shrink();
     }
@@ -2160,6 +2191,162 @@ void _openCancellation(BuildContext context, CancellationRow r) {
         total: r.total,
         paid: r.paid,
         payStatus: '',
+      ),
+    ),
+  ));
+}
+
+/// Transaksi Dihapus — laporan audit soft-delete: ringkasan (jumlah, nilai, uang
+/// terbayar yang perlu ditinjau untuk refund) + daftar nota dengan siapa/kapan/
+/// alasan. Rentang mem-filter KAPAN dihapus (bukan kapan transaksi terjadi).
+class _DihapusSection extends StatelessWidget {
+  final ReportsController controller;
+  const _DihapusSection({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return controller.deleted.when(
+      loading: () => const _CardLoading(lines: 4),
+      error: (e) => _sectionError('$e'),
+      data: (d) {
+        Widget stat(String label, String value, Color color, {String? sub}) => Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(BK.r10),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN.copyWith(fontWeight: FontWeight.w700))),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                  if (sub != null) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.hintN),
+                ]),
+              ),
+            );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              stat('Dihapus', '${d.entries}', BK.crit,
+                  sub: 'Rp ${rupiah(d.totalValue)}'),
+              const SizedBox(width: 8),
+              stat('Booking / Kasir', '${d.bookingCount} / ${d.posCount}', BK.ink3),
+              const SizedBox(width: 8),
+              stat('Sudah dibayar', 'Rp ${rupiah(d.paidValue)}', BK.accent,
+                  sub: 'tinjau refund'),
+            ]),
+            if (d.paidValue > 0) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BK.accentSoft,
+                  borderRadius: BorderRadius.circular(BK.r10),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.info_outline_rounded, size: 18, color: BK.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Ada uang yang sudah masuk pada nota yang dihapus. Menghapus TIDAK me-refund otomatis — kembalikan manual bila perlu.',
+                      style: BKText.hintN,
+                    ),
+                  ),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 18),
+            _sectionLabel('DAFTAR', count: d.rows.length),
+            const SizedBox(height: 8),
+            if (d.rows.isEmpty)
+              _empty('Tak ada transaksi dihapus pada periode ini.')
+            else
+              BKCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Column(children: [
+                  for (int i = 0; i < d.rows.length; i++) ...[
+                    _DeletedRowTile(d.rows[i]),
+                    if (i < d.rows.length - 1) const Divider(height: 1, color: BK.line),
+                  ],
+                ]),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DeletedRowTile extends StatelessWidget {
+  final DeletedTxnRow r;
+  const _DeletedRowTile(this.r);
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _openDeleted(context, r),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: BK.crit.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r10)),
+            child: Icon(r.isPos ? Icons.point_of_sale_rounded : Icons.event_note_rounded, size: 18, color: BK.crit),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.customer.isEmpty || r.customer == '-' ? (r.isPos ? 'Order kasir' : 'Booking') : r.customer,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              const SizedBox(height: 2),
+              Text(
+                'oleh ${r.deletedBy.isEmpty ? '—' : r.deletedBy} · ${_fmtDate(r.deletedAt)}${r.deletedReason.isEmpty ? '' : ' · ${r.deletedReason}'}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: BKText.hintN,
+              ),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp ${rupiah(r.total)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+            if (r.paid > 0)
+              Text('dibayar Rp ${rupiah(r.paid)}', style: BKText.hintN.copyWith(color: BK.accent)),
+          ]),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+}
+
+void _openDeleted(BuildContext context, DeletedTxnRow r) {
+  if (r.id.isEmpty) return;
+  if (r.isPos) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: r.id)));
+    return;
+  }
+  Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => BookingDetailScreen(
+      booking: Booking(
+        id: r.id,
+        code: r.id.length >= 8 ? r.id.substring(0, 8).toUpperCase() : r.id,
+        customer: r.customer == '-' ? '' : r.customer,
+        resource: r.resource == '-' ? '' : r.resource,
+        time: '',
+        status: BookingStatus.pending,
+        total: r.total,
+        paid: r.paid,
+        payStatus: r.paymentStatus,
       ),
     ),
   ));

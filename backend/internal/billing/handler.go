@@ -550,6 +550,21 @@ func (h *Handler) GetTenantCancellationReport(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GET /admin/reports/deleted — transaksi terhapus (soft-delete) untuk audit owner:
+// siapa menghapus, alasan, kapan, & nilai. Rentang mem-filter kapan dihapus.
+func (h *Handler) GetTenantDeletedTransactions(c *gin.Context) {
+	tenantID, ok := parseTenantIDFromContext(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.DeletedTransactionsReport(c.Request.Context(), tenantID, parseReportQuery(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // GET /admin/reports/utilization — okupansi resource (booking) & meja (POS).
 func (h *Handler) GetTenantUtilization(c *gin.Context) {
 	tenantID, ok := parseTenantIDFromContext(c)

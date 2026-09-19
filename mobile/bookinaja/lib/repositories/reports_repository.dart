@@ -126,6 +126,18 @@ class ReportsRepository {
     return CancellationData.fromJson(res, page: page);
   }
 
+  /// Laporan Transaksi Dihapus — audit soft-delete (siapa/kapan/alasan/nilai).
+  /// Rentang mem-filter KAPAN dihapus (deleted_at), bukan kapan transaksi terjadi.
+  Future<DeletedTxnData> deletedTransactions({
+    required DateTime from,
+    required DateTime to,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    final res = await _api.get('/reports/deleted?${_range(from, to)}&page=$page&page_size=$pageSize');
+    return DeletedTxnData.fromJson(res, page: page);
+  }
+
   /// Drill transaksi terfilter (dari breakdown/okupansi): kanal/kasir/jam/
   /// resource. Ambil 1 halaman besar (cukup untuk drill; baris tap ke detail).
   Future<List<TxnRow>> drillTransactions({
