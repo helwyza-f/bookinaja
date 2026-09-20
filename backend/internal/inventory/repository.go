@@ -265,6 +265,25 @@ func (r *Repository) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uu
 	return r.getItemByID(ctx, tenantID, itemID)
 }
 
+// SetTracking menyalakan/mematikan pelacakan stok + konfigurasi ringkas (satuan,
+// ambang) satu item — dipakai dari layar Inventory. Stok qty tak diubah di sini.
+func (r *Repository) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID, req SetTrackingReq) (Item, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE fnb_items
+		SET track_stock = $3,
+			unit = COALESCE(NULLIF($4, ''), unit),
+			low_stock_threshold = $5
+		WHERE id = $1 AND tenant_id = $2`,
+		itemID, tenantID, req.TrackStock, strings.TrimSpace(req.Unit), req.LowStockThreshold)
+	if err != nil {
+		return Item{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Item{}, fmt.Errorf("item tidak ditemukan")
+	}
+	return r.getItemByID(ctx, tenantID, itemID)
+}
+
 // ItemMovements = riwayat mutasi (kartu stok) satu item.
 func (r *Repository) ItemMovements(ctx context.Context, tenantID, itemID uuid.UUID, limit int) ([]Movement, error) {
 	if limit <= 0 || limit > 200 {

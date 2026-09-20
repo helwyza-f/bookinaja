@@ -153,6 +153,31 @@ func (h *Handler) ItemMovements(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"movements": rows})
 }
 
+// PUT /admin/inventory/items/:id/track
+func (h *Handler) SetTracking(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	itemID, err := uuid.Parse(strings.TrimSpace(c.Param("id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "item id invalid"})
+		return
+	}
+	var req SetTrackingReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	item, err := h.service.SetTracking(c.Request.Context(), tenantID, itemID, req)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, item)
+}
+
 // GET /admin/inventory/opname/current
 func (h *Handler) CurrentOpname(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

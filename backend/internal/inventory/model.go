@@ -109,6 +109,14 @@ type OpnameView struct {
 	Lines   []OpnameLine  `json:"lines"`
 }
 
+// SetTrackingReq = nyalakan/matikan pelacakan stok + konfigurasi ringkas item,
+// dari layar Inventory (tanpa buka editor Menu).
+type SetTrackingReq struct {
+	TrackStock        bool     `json:"track_stock"`
+	Unit              string   `json:"unit"`
+	LowStockThreshold *float64 `json:"low_stock_threshold"`
+}
+
 // OpnameLineReq = upsert satu baris hitungan fisik.
 type OpnameLineReq struct {
 	ItemID     string   `json:"item_id" binding:"required"`

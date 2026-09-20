@@ -321,11 +321,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   bool _available = true;
   bool _uploading = false;
   bool _saving = false;
-  // Inventory (stok).
+  // Inventory (stok). Harga beli TIDAK di sini — diisi saat "Terima stok".
   bool _track = false;
   late final TextEditingController _unit;
   late final TextEditingController _threshold;
-  late final TextEditingController _cost;
 
   bool get _isEdit => widget.existing != null;
 
@@ -344,7 +343,6 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     _threshold = TextEditingController(
       text: (e?.lowStockThreshold != null) ? _fmtNum(e!.lowStockThreshold!) : '',
     );
-    _cost = TextEditingController(text: (e != null && e.costPrice > 0) ? rupiah(e.costPrice) : '');
   }
 
   static String _fmtNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
@@ -356,7 +354,6 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     _desc.dispose();
     _unit.dispose();
     _threshold.dispose();
-    _cost.dispose();
     super.dispose();
   }
 
@@ -398,7 +395,6 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     final base = widget.existing ?? const FnbItem(id: '');
     final unit = _unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim();
     final threshold = double.tryParse(_threshold.text.trim().replaceAll(',', '.'));
-    final cost = int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0;
     final item = base.copyWith(
       name: name,
       price: price,
@@ -408,7 +404,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       isAvailable: _available,
       trackStock: _track,
       unit: unit,
-      costPrice: cost,
+      // costPrice tak diubah dari editor — diperbarui saat "Terima stok".
       lowStockThreshold: _track ? threshold : null,
       clearThreshold: !_track || threshold == null,
     );
@@ -822,13 +818,13 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             const SizedBox(width: 12),
             Expanded(child: _field('Stok menipis di', _threshold, hint: 'mis. 5', keyboard: TextInputType.number)),
           ]),
-          const SizedBox(height: 12),
-          _field('Harga beli / unit (opsional)', _cost, hint: 'untuk nilai stok & HPP', keyboard: TextInputType.number),
-          if (_isEdit && (widget.existing?.trackStock ?? false)) ...[
-            const SizedBox(height: 8),
-            Text('Stok saat ini: ${_fmtNum(widget.existing!.stockQty)} ${_unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim()} · ubah lewat "Terima stok".',
-                style: BKText.captionN.copyWith(color: BK.ink3)),
-          ],
+          const SizedBox(height: 8),
+          Text(
+            _isEdit && (widget.existing?.trackStock ?? false)
+                ? 'Stok saat ini: ${_fmtNum(widget.existing!.stockQty)} ${_unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim()} · isi/ubah stok & harga beli lewat "Terima stok" di layar Stok.'
+                : 'Stok awal & harga beli diisi lewat "Terima stok" di layar Stok setelah item disimpan.',
+            style: BKText.captionN.copyWith(color: BK.ink3),
+          ),
         ],
       ]),
     );

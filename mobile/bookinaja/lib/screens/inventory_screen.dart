@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../models/inventory.dart';
 import '../repositories/inventory_repository.dart';
 import '../theme.dart';
+import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 
@@ -21,7 +22,8 @@ class InventoryScreen extends StatefulWidget {
 
 class _InventoryScreenState extends State<InventoryScreen> {
   InventoryRepository get _repo => context.read<InventoryRepository>();
-  List<InventoryItem> _items = const [];
+  List<InventoryItem> _items = const []; // dilacak
+  List<InventoryItem> _untracked = const []; // belum dilacak
   bool _loading = true;
   String? _error;
   bool _paywall = false; // plan tak mendukung (403)
@@ -39,10 +41,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
       _paywall = false;
     });
     try {
-      final items = await _repo.items(trackedOnly: true);
+      final all = await _repo.items();
       if (!mounted) return;
       setState(() {
-        _items = items;
+        _items = all.where((e) => e.trackStock).toList();
+        _untracked = all.where((e) => !e.trackStock).toList();
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -149,38 +152,82 @@ class _InventoryScreenState extends State<InventoryScreen> {
       );
 
   List<Widget> _listBody() {
+    if (_items.isEmpty) {
+      return [_emptyState()];
+    }
     return [
       Row(children: [
         Expanded(child: Text('ITEM DILACAK', style: BKText.hintN.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1))),
         Text('${_items.length}', style: BKText.hintN.copyWith(fontWeight: FontWeight.w800)),
       ]),
       const SizedBox(height: 8),
-      if (_items.isEmpty)
-        BKCard(
-          child: Column(children: [
-            const Icon(Icons.category_outlined, size: 34, color: BK.ink3),
-            const SizedBox(height: 10),
-            Text('Belum ada item dilacak', style: BKText.bodyStrong),
-            const SizedBox(height: 4),
-            Text(
-              'Buka Menu/Produk, edit item, lalu nyalakan "Lacak stok". '
-              'Item itu akan muncul di sini.',
-              textAlign: TextAlign.center,
-              style: BKText.hintN,
-            ),
-          ]),
-        )
-      else
-        BKCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: Column(children: [
-            for (int i = 0; i < _items.length; i++) ...[
-              _itemRow(_items[i]),
-              if (i < _items.length - 1) const Divider(height: 1, color: BK.line),
-            ],
-          ]),
+      BKCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        child: Column(children: [
+          for (int i = 0; i < _items.length; i++) ...[
+            _itemRow(_items[i]),
+            if (i < _items.length - 1) const Divider(height: 1, color: BK.line),
+          ],
+        ]),
+      ),
+      if (_untracked.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: BK.accent,
+            side: const BorderSide(color: BK.line),
+            minimumSize: const Size.fromHeight(46),
+          ),
+          onPressed: _openTrackPicker,
+          icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+          label: Text('Lacak item lain (${_untracked.length} belum dilacak)'),
         ),
+      ],
     ];
+  }
+
+  /// Empty state: maskot + CTA memilih item untuk dilacak (atau arahan ke Menu).
+  Widget _emptyState() {
+    final hasCandidates = _untracked.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 40, 4, 0),
+      child: Column(children: [
+        const Mascot(pose: MascotPose.empty, size: 120),
+        const SizedBox(height: 14),
+        Text('Belum ada item dilacak', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text(
+          hasCandidates
+              ? 'Pilih produk/menu yang ingin dihitung stoknya. Setelah dilacak, '
+                  'stok berkurang otomatis tiap terjual.'
+              : 'Belum ada produk/menu. Tambahkan item di Menu dulu, lalu lacak stoknya di sini.',
+          textAlign: TextAlign.center,
+          style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
+        ),
+        const SizedBox(height: 18),
+        if (hasCandidates)
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(48)),
+              onPressed: _openTrackPicker,
+              icon: const Icon(Icons.playlist_add_check_rounded, size: 18),
+              label: Text('Pilih item untuk dilacak (${_untracked.length})'),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  // Picker item belum dilacak → nyalakan lacak stok langsung dari sini.
+  Future<void> _openTrackPicker() async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _TrackPickerSheet(items: _untracked, repo: _repo),
+    );
+    if (changed == true && mounted) _load();
   }
 
   Widget _itemRow(InventoryItem it) {
@@ -749,6 +796,117 @@ class _OpnameScreenState extends State<OpnameScreen> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Sheet memilih item yang belum dilacak untuk dinyalakan pelacakan stoknya.
+class _TrackPickerSheet extends StatefulWidget {
+  final List<InventoryItem> items;
+  final InventoryRepository repo;
+  const _TrackPickerSheet({required this.items, required this.repo});
+  @override
+  State<_TrackPickerSheet> createState() => _TrackPickerSheetState();
+}
+
+class _TrackPickerSheetState extends State<_TrackPickerSheet> {
+  late final List<InventoryItem> _list = List.of(widget.items);
+  final _busy = <String>{};
+  bool _changed = false;
+
+  Future<void> _enable(InventoryItem it) async {
+    setState(() => _busy.add(it.id));
+    try {
+      await widget.repo.setTracking(itemId: it.id, track: true, unit: 'pcs');
+      _changed = true;
+      if (!mounted) return;
+      setState(() => _list.removeWhere((e) => e.id == it.id));
+      BkToast.success(context, '${it.name} kini dilacak');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _busy.remove(it.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.7,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (_, controller) => Container(
+        decoration: const BoxDecoration(color: BK.card, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 14),
+          Text('Lacak item', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+          Text('Pilih item untuk dihitung stoknya. Satuan default "pcs" — bisa diubah di Menu.',
+              style: BKText.hintN),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _list.isEmpty
+                ? Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Mascot(pose: MascotPose.success, size: 96),
+                      const SizedBox(height: 8),
+                      Text('Semua item sudah dilacak', style: BKText.bodyStrong),
+                    ]),
+                  )
+                : ListView.separated(
+                    controller: controller,
+                    itemCount: _list.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
+                    itemBuilder: (_, i) {
+                      final it = _list[i];
+                      final busy = _busy.contains(it.id);
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+                              if (it.category.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(it.category, style: BKText.hintN),
+                              ],
+                            ]),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: BK.accentSoft,
+                              foregroundColor: BK.accent,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                            ),
+                            onPressed: busy ? null : () => _enable(it),
+                            child: busy
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Text('Lacak'),
+                          ),
+                        ]),
+                      );
+                    },
+                  ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(_changed),
+                  child: const Text('Selesai'),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

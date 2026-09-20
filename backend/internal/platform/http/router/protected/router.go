@@ -469,6 +469,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						op.GET("/items", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListItems)
 						op.POST("/movements", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.Adjust)
 						op.GET("/items/:id/movements", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ItemMovements)
+						op.PUT("/items/:id/track", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.SetTracking)
 						op.GET("/opname/current", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.CurrentOpname)
 						op.POST("/opname/open", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.OpenOpname)
 						op.PUT("/opname/line", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.UpsertOpnameLine)

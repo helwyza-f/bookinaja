@@ -49,6 +49,21 @@ class InventoryRepository {
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
 
+  /// Nyalakan/matikan lacak stok + satuan/ambang satu item (dari layar Stok).
+  Future<InventoryItem> setTracking({
+    required String itemId,
+    required bool track,
+    String unit = '',
+    double? lowStockThreshold,
+  }) async {
+    final res = await _api.put('/admin/inventory/items/$itemId/track', body: {
+      'track_stock': track,
+      'unit': unit,
+      'low_stock_threshold': lowStockThreshold,
+    });
+    return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
   /// Kartu stok (riwayat mutasi) satu item.
   Future<List<StockMovement>> movements(String itemId, {int limit = 100}) async {
     final res = await _api.get('/admin/inventory/items/$itemId/movements?limit=$limit');

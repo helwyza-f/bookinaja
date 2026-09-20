@@ -35,6 +35,10 @@ func (s *Service) ItemMovements(ctx context.Context, tenantID, itemID uuid.UUID,
 	return s.repo.ItemMovements(ctx, tenantID, itemID, limit)
 }
 
+func (s *Service) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID, req SetTrackingReq) (Item, error) {
+	return s.repo.SetTracking(ctx, tenantID, itemID, req)
+}
+
 func (s *Service) CurrentOpname(ctx context.Context, tenantID uuid.UUID) (*OpnameView, error) {
 	return s.repo.CurrentOpname(ctx, tenantID)
 }
