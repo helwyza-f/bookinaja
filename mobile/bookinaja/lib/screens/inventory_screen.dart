@@ -804,6 +804,108 @@ class _OpnameScreenState extends State<OpnameScreen> {
     }
   }
 
+  int _countedCount() {
+    var n = 0;
+    for (final it in _items) {
+      final raw = _ctrls[it.id]?.text.trim() ?? '';
+      if (raw.isNotEmpty && double.tryParse(raw.replaceAll(',', '.')) != null) n++;
+    }
+    return n;
+  }
+
+  // Konfirmasi tutup: tampilkan ringkasan selisih (center dialog) sebelum eksekusi.
+  Future<void> _confirmClose() async {
+    final counted = _countedCount();
+    if (counted == 0) {
+      BkToast.warning(context, 'Isi minimal satu hitungan fisik dulu');
+      return;
+    }
+    final changes = <(String, double, String)>[]; // (nama, selisih, unit)
+    for (final it in _items) {
+      final d = _diff(it);
+      if (d != null && d != 0) changes.add((it.name, d, it.unit));
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => Dialog(
+        backgroundColor: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(dctx).size.height * 0.7),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Tutup opname?', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(
+                changes.isEmpty
+                    ? 'Semua cocok — tidak ada selisih. Stok tetap.'
+                    : '${changes.length} item disesuaikan ke hasil hitung fisik:',
+                style: BKText.hintN,
+              ),
+              if (changes.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(children: [
+                      for (final c in changes)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(children: [
+                            Expanded(child: Text(c.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyN.copyWith(color: BK.ink))),
+                            Text('${c.$2 > 0 ? '+' : '−'}${_fmt(c.$2.abs())} ${c.$3}',
+                                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: c.$2 > 0 ? BK.accent : BK.crit)),
+                          ]),
+                        ),
+                    ]),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(dctx, false),
+                    child: Text('Batal', style: BKText.bodyStrong.copyWith(color: BK.ink2)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                    onPressed: () => Navigator.pop(dctx, true),
+                    child: const Text('Ya, sesuaikan'),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok == true) _close();
+  }
+
+  Future<void> _confirmCancel() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Batalkan opname?', style: BKText.title),
+        content: Text('Hitungan yang sudah kamu masukkan akan dibuang. Stok tidak berubah.',
+            style: BKText.bodyN.copyWith(color: BK.ink2)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Kembali')),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text('Ya, batalkan', style: TextStyle(color: BK.crit)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) _cancel();
+  }
+
   Future<void> _cancel() async {
     setState(() => _busy = true);
     try {
@@ -833,7 +935,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
           actions: [
             if (open)
               TextButton(
-                onPressed: _busy ? null : _cancel,
+                onPressed: _busy ? null : _confirmCancel,
                 child: Text('Batal', style: BKText.bodyStrong.copyWith(color: BK.crit)),
               ),
           ],
@@ -847,6 +949,13 @@ class _OpnameScreenState extends State<OpnameScreen> {
                     children: [
                       Text('Hitung fisik tiap item, lalu Tutup. Selisih terhadap sistem akan disesuaikan otomatis.',
                           style: BKText.hintN),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        const Icon(Icons.checklist_rtl_rounded, size: 16, color: BK.accent),
+                        const SizedBox(width: 6),
+                        Text('${_countedCount()}/${_items.length} item dihitung',
+                            style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w700)),
+                      ]),
                       const SizedBox(height: 12),
                       BKCard(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -865,7 +974,7 @@ class _OpnameScreenState extends State<OpnameScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(50)),
-                    onPressed: _busy ? null : _close,
+                    onPressed: _busy ? null : _confirmClose,
                     child: _busy
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : const Text('Tutup opname & sesuaikan'),
@@ -915,28 +1024,69 @@ class _OpnameScreenState extends State<OpnameScreen> {
         ],
       );
 
+  // selisih (fisik − sistem) bila baris terisi valid, else null.
+  double? _diff(InventoryItem it) {
+    final raw = _ctrls[it.id]?.text.trim().replaceAll(',', '.') ?? '';
+    if (raw.isEmpty) return null;
+    final v = double.tryParse(raw);
+    if (v == null) return null;
+    return v - it.stockQty;
+  }
+
   Widget _countRow(InventoryItem it) {
     final ctrl = _ctrls[it.id]!;
+    final diff = _diff(it);
+    final (Color, String)? diffBadge = diff == null
+        ? null
+        : diff == 0
+            ? (BK.live, 'Cocok')
+            : diff > 0
+                ? (BK.accent, '+${_fmt(diff)} ${it.unit}')
+                : (BK.crit, '−${_fmt(diff.abs())} ${it.unit}');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(children: [
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
-            const SizedBox(height: 2),
-            Text('Sistem: ${it.qtyLabel}', style: BKText.hintN),
+            const SizedBox(height: 3),
+            Row(children: [
+              Text('Sistem: ${it.qtyLabel}', style: BKText.hintN),
+              if (diffBadge != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: diffBadge.$1.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r4)),
+                  child: Text(diffBadge.$2, style: BKText.micro.copyWith(color: diffBadge.$1, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ]),
           ]),
         ),
+        // Tombol samakan (fisik = sistem) untuk item tanpa selisih.
+        IconButton(
+          tooltip: 'Samakan dgn sistem',
+          onPressed: () {
+            ctrl.text = _fmt(it.stockQty);
+            _saveLine(it);
+            setState(() {});
+          },
+          icon: const Icon(Icons.check_circle_outline, size: 20, color: BK.ink3),
+          visualDensity: VisualDensity.compact,
+        ),
         SizedBox(
-          width: 96,
+          width: 88,
           child: TextField(
             controller: ctrl,
             textAlign: TextAlign.center,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            onChanged: (_) => setState(() {}),
             onEditingComplete: () => _saveLine(it),
             decoration: InputDecoration(
               hintText: 'fisik',
+              suffixText: it.unit,
+              suffixStyle: BKText.micro.copyWith(color: BK.ink3),
               isDense: true,
               filled: true,
               fillColor: BK.card2,
