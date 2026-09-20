@@ -411,7 +411,9 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   }
 }
 
-/// Bottom sheet pemilih bahan baku + "Buat bahan baru".
+/// Bottom sheet pemilih bahan baku. Membuat bahan baru ditangani sebagai
+/// DYNAMIC CONTENT di dalam sheet yang sama (mode list ⇄ form) — tidak menumpuk
+/// bottom sheet baru di atasnya.
 class _IngredientPicker extends StatefulWidget {
   final InventoryRepository repo;
   final Set<String> excludeIds;
@@ -424,11 +426,27 @@ class _IngredientPicker extends StatefulWidget {
 class _IngredientPickerState extends State<_IngredientPicker> {
   List<InventoryItem> _items = const [];
   bool _loading = true;
+  bool _createMode = false;
+
+  // Form bahan baru.
+  final _name = TextEditingController();
+  final _qty = TextEditingController();
+  final _cost = TextEditingController();
+  String _unit = 'g';
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _qty.dispose();
+    _cost.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -446,121 +464,10 @@ class _IngredientPickerState extends State<_IngredientPicker> {
     }
   }
 
-  Future<void> _createNew() async {
-    final created = await showModalBottomSheet<InventoryItem>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _NewIngredientSheet(repo: widget.repo),
-    );
-    if (created != null && mounted) Navigator.of(context).pop(created);
-  }
+  void _openCreate() => setState(() => _createMode = true);
+  void _cancelCreate() => setState(() => _createMode = false);
 
-  @override
-  Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (_, scroll) => Container(
-        decoration: BoxDecoration(
-          color: BK.bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: Text('Pilih bahan baku', style: BKText.title)),
-              TextButton.icon(
-                onPressed: _createNew,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Buat baru'),
-                style: TextButton.styleFrom(foregroundColor: BK.accent),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _items.isEmpty
-                      ? Center(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text('Belum ada bahan baku', style: BKText.bodyMd.copyWith(color: BK.ink2)),
-                            const SizedBox(height: 8),
-                            FilledButton.icon(
-                              onPressed: _createNew,
-                              icon: const Icon(Icons.add),
-                              label: const Text('Buat bahan baru'),
-                              style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                            ),
-                          ]),
-                        )
-                      : ListView.separated(
-                          controller: scroll,
-                          itemCount: _items.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (_, i) {
-                            final it = _items[i];
-                            return InkWell(
-                              onTap: () => Navigator.of(context).pop(it),
-                              borderRadius: BorderRadius.circular(BK.rSm),
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: BK.card,
-                                  borderRadius: BorderRadius.circular(BK.rSm),
-                                  border: Border.all(color: BK.line),
-                                ),
-                                child: Row(children: [
-                                  Expanded(
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Text(it.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
-                                      Text('Stok: ${it.qtyLabel}', style: BKText.micro.copyWith(color: BK.ink3)),
-                                    ]),
-                                  ),
-                                  const Icon(Icons.add_circle_outline, color: BK.accent),
-                                ]),
-                              ),
-                            );
-                          },
-                        ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Form buat bahan baku baru (nama, satuan, stok awal, harga beli).
-class _NewIngredientSheet extends StatefulWidget {
-  final InventoryRepository repo;
-  const _NewIngredientSheet({required this.repo});
-
-  @override
-  State<_NewIngredientSheet> createState() => _NewIngredientSheetState();
-}
-
-class _NewIngredientSheetState extends State<_NewIngredientSheet> {
-  final _name = TextEditingController();
-  final _qty = TextEditingController();
-  final _cost = TextEditingController();
-  String _unit = 'g';
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _qty.dispose();
-    _cost.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
+  Future<void> _saveNew() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
       BkToast.warning(context, 'Nama bahan wajib diisi');
@@ -574,7 +481,7 @@ class _NewIngredientSheetState extends State<_NewIngredientSheet> {
         initialQty: double.tryParse(_qty.text.trim().replaceAll(',', '.')) ?? 0,
         costPrice: int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0,
       );
-      if (mounted) Navigator.of(context).pop(item);
+      if (mounted) Navigator.of(context).pop(item); // langsung dipakai di resep
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal buat bahan', subtitle: '$e');
     } finally {
@@ -584,54 +491,149 @@ class _NewIngredientSheetState extends State<_NewIngredientSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final units = ['g', 'kg', 'ml', 'l', 'pcs'];
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: BK.bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4)))),
-          const SizedBox(height: 14),
-          Text('Bahan baku baru', style: BKText.title),
-          const SizedBox(height: 4),
-          Text('Simpan dalam satuan terkecil (mis. gram/ml) agar takaran resep akurat.',
-              style: BKText.captionN.copyWith(color: BK.ink3)),
-          const SizedBox(height: 14),
-          _tf('Nama bahan', _name, hint: 'mis. Biji kopi, Susu UHT'),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Satuan', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
-                const SizedBox(height: 5),
-                DropdownButtonFormField<String>(
-                  initialValue: _unit,
-                  items: units.map((u) => DropdownMenuItem(value: u, child: Text(u, style: BKText.bodyN.copyWith(color: BK.ink)))).toList(),
-                  onChanged: (v) => setState(() => _unit = v ?? 'g'),
-                  dropdownColor: BK.card,
-                  decoration: _dec(),
+    return DraggableScrollableSheet(
+      initialChildSize: 0.7,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (_, scroll) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          decoration: BoxDecoration(
+            color: BK.bg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
+              const SizedBox(height: 12),
+              _header(),
+              const SizedBox(height: 8),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: _createMode ? _createForm() : _listView(scroll),
                 ),
-              ]),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: _tf('Stok awal', _qty, hint: '0', number: true)),
-          ]),
-          const SizedBox(height: 12),
-          _tf('Harga beli / $_unit (opsional)', _cost, hint: 'mis. 120', number: true),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(50)),
-            child: _saving
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : Text('Simpan bahan', style: BKText.bodyStrong.copyWith(color: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    if (_createMode) {
+      return Row(children: [
+        IconButton(
+          onPressed: _cancelCreate,
+          icon: const Icon(Icons.arrow_back, size: 20),
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+        ),
+        const SizedBox(width: 4),
+        Expanded(child: Text('Bahan baku baru', style: BKText.title)),
+      ]);
+    }
+    return Row(children: [
+      Expanded(child: Text('Pilih bahan baku', style: BKText.title)),
+      TextButton.icon(
+        onPressed: _openCreate,
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Buat baru'),
+        style: TextButton.styleFrom(foregroundColor: BK.accent),
+      ),
+    ]);
+  }
+
+  Widget _listView(ScrollController scroll) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_items.isEmpty) {
+      return Center(
+        key: const ValueKey('empty'),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Belum ada bahan baku', style: BKText.bodyMd.copyWith(color: BK.ink2)),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _openCreate,
+            icon: const Icon(Icons.add),
+            label: const Text('Buat bahan baru'),
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
           ),
         ]),
-      ),
+      );
+    }
+    return ListView.separated(
+      key: const ValueKey('list'),
+      controller: scroll,
+      itemCount: _items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (_, i) {
+        final it = _items[i];
+        return InkWell(
+          onTap: () => Navigator.of(context).pop(it),
+          borderRadius: BorderRadius.circular(BK.rSm),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.rSm),
+              border: Border.all(color: BK.line),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(it.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Stok: ${it.qtyLabel}', style: BKText.micro.copyWith(color: BK.ink3)),
+                ]),
+              ),
+              const Icon(Icons.add_circle_outline, color: BK.accent),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _createForm() {
+    final units = ['g', 'kg', 'ml', 'l', 'pcs'];
+    return ListView(
+      key: const ValueKey('create'),
+      children: [
+        Text('Simpan dalam satuan terkecil (mis. gram/ml) agar takaran resep akurat.',
+            style: BKText.captionN.copyWith(color: BK.ink3)),
+        const SizedBox(height: 14),
+        _tf('Nama bahan', _name, hint: 'mis. Biji kopi, Susu UHT'),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Satuan', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+              const SizedBox(height: 5),
+              DropdownButtonFormField<String>(
+                initialValue: _unit,
+                items: units.map((u) => DropdownMenuItem(value: u, child: Text(u, style: BKText.bodyN.copyWith(color: BK.ink)))).toList(),
+                onChanged: (v) => setState(() => _unit = v ?? 'g'),
+                dropdownColor: BK.card,
+                decoration: _dec(),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: _tf('Stok awal', _qty, hint: '0', number: true)),
+        ]),
+        const SizedBox(height: 12),
+        _tf('Harga beli / $_unit (opsional)', _cost, hint: 'mis. 120', number: true),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _saving ? null : _saveNew,
+          style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(50)),
+          child: _saving
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : Text('Simpan bahan', style: BKText.bodyStrong.copyWith(color: Colors.white)),
+        ),
+      ],
     );
   }
 

@@ -823,25 +823,26 @@ class _TrackPickerSheetState extends State<_TrackPickerSheet> {
   bool _changed = false;
 
   // Pilih tipe stok dulu: satuan (barang jadi) atau berbasis resep (menu olahan).
+  // Center dialog (bukan sheet baru) agar tak menumpuk bottom sheet.
   Future<String?> _chooseType(InventoryItem it) {
-    return showModalBottomSheet<String>(
+    return showDialog<String>(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: const BoxDecoration(color: BK.card, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 14),
-          Text('Tipe stok — ${it.name}', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text('Barang jadi dihitung per unit; menu olahan dihitung dari bahan baku.',
-              style: BKText.hintN),
-          const SizedBox(height: 14),
-          _typeTile(Icons.inventory_2_outlined, 'Stok satuan', 'Beli jadi, jual jadi (botol, snack)', () => Navigator.pop(context, 'satuan')),
-          const SizedBox(height: 10),
-          _typeTile(Icons.receipt_long_outlined, 'Berbasis resep', 'Menu olahan (kopi, dll) — potong bahan baku', () => Navigator.pop(context, 'resep')),
-        ]),
+      builder: (_) => Dialog(
+        backgroundColor: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Tipe stok — ${it.name}', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text('Barang jadi dihitung per unit; menu olahan dihitung dari bahan baku.',
+                style: BKText.hintN),
+            const SizedBox(height: 14),
+            _typeTile(Icons.inventory_2_outlined, 'Stok satuan', 'Beli jadi, jual jadi (botol, snack)', () => Navigator.pop(context, 'satuan')),
+            const SizedBox(height: 10),
+            _typeTile(Icons.receipt_long_outlined, 'Berbasis resep', 'Menu olahan (kopi, dll) — potong bahan baku', () => Navigator.pop(context, 'resep')),
+          ]),
+        ),
       ),
     );
   }
