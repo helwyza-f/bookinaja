@@ -8,6 +8,7 @@ import '../repositories/fnb_repository.dart';
 import '../state/fnb_menu_controller.dart';
 import '../state/auth_controller.dart';
 import '../state/inventory_controller.dart';
+import '../repositories/inventory_repository.dart';
 import '../models/permissions.dart';
 import 'recipe_editor_screen.dart';
 import '../theme.dart';
@@ -324,7 +325,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   bool _uploading = false;
   bool _saving = false;
   // Inventory (stok). Harga beli TIDAK di sini — diisi saat "Terima stok".
-  bool _track = false;
+  bool _track = false; // kelola stok aktif (stok satuan ATAU berbasis resep)
+  bool _recipeMode = false; // true → tipe berbasis resep bahan baku
+  bool _hadRecipe = false; // status resep saat form dibuka (utk cleanup)
   late final TextEditingController _unit;
   late final TextEditingController _threshold;
 
@@ -340,7 +343,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     _desc = TextEditingController(text: e?.description ?? '');
     _imageUrl = e?.imageUrl;
     _available = e?.isAvailable ?? true;
-    _track = e?.trackStock ?? false;
+    _hadRecipe = e?.hasRecipe ?? false;
+    _recipeMode = _hadRecipe;
+    _track = (e?.trackStock ?? false) || _hadRecipe;
     _unit = TextEditingController(text: e?.unit ?? 'pcs');
     _threshold = TextEditingController(
       text: (e?.lowStockThreshold != null) ? _fmtNum(e!.lowStockThreshold!) : '',
@@ -382,7 +387,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
       BkToast.warning(context, 'Nama item wajib diisi');
@@ -394,6 +399,14 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       return;
     }
     setState(() => _saving = true);
+    // Tipe berbasis resep → item tak melacak stok sendiri (dikontrol resep).
+    final simpleTrack = _track && !_recipeMode;
+    // Item keluar dari mode resep (dimatikan / pindah ke stok satuan) → buang resep.
+    if (_hadRecipe && !(_track && _recipeMode)) {
+      try {
+        await context.read<InventoryRepository>().deleteRecipe(widget.existing!.id);
+      } catch (_) {/* best-effort; abaikan bila sudah tak ada */}
+    }
     final base = widget.existing ?? const FnbItem(id: '');
     final unit = _unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim();
     final threshold = double.tryParse(_threshold.text.trim().replaceAll(',', '.'));
@@ -404,12 +417,13 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       description: _desc.text.trim(),
       imageUrl: _imageUrl,
       isAvailable: _available,
-      trackStock: _track,
+      trackStock: simpleTrack,
       unit: unit,
       // costPrice tak diubah dari editor — diperbarui saat "Terima stok".
-      lowStockThreshold: _track ? threshold : null,
-      clearThreshold: !_track || threshold == null,
+      lowStockThreshold: simpleTrack ? threshold : null,
+      clearThreshold: !simpleTrack || threshold == null,
     );
+    if (!mounted) return;
     Navigator.of(context).pop(_FormResult(item: item));
   }
 
@@ -789,9 +803,6 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   // Bagian inventory: aktifkan pelacakan stok + satuan, ambang menipis, harga beli.
   // Jumlah stok TIDAK diedit di sini — via "Terima stok" di layar Inventory.
   Widget _stockSection() {
-    // Menu ber-resep: stok dihitung dari bahan baku → sembunyikan lacak-stok
-    // sendiri, cukup tampilkan pintasan kelola resep.
-    final hasRecipe = widget.existing?.hasRecipe ?? false;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -799,9 +810,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         borderRadius: BorderRadius.circular(BK.rSm),
         border: Border.all(color: BK.line),
       ),
-      child: hasRecipe
-          ? _recipeManagedNote()
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.inventory_2_outlined, size: 20, color: BK.accent),
           const SizedBox(width: 10),
@@ -819,23 +828,129 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
           ),
         ]),
         if (_track) ...[
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: _field('Satuan', _unit, hint: 'pcs / porsi / botol')),
-            const SizedBox(width: 12),
-            Expanded(child: _field('Stok menipis di', _threshold, hint: 'mis. 5', keyboard: TextInputType.number)),
-          ]),
-          const SizedBox(height: 8),
-          Text(
-            _isEdit && (widget.existing?.trackStock ?? false)
-                ? 'Stok saat ini: ${_fmtNum(widget.existing!.stockQty)} ${_unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim()} · isi/ubah stok & harga beli lewat "Terima stok" di layar Stok.'
-                : 'Stok awal & harga beli diisi lewat "Terima stok" di layar Stok setelah item disimpan.',
-            style: BKText.captionN.copyWith(color: BK.ink3),
-          ),
+          // Pemilihan tipe hanya bila modul stok aktif; jika tidak, stok satuan.
+          if (context.watch<InventoryController>().enabled) ...[
+            const SizedBox(height: 14),
+            Text('Tipe stok', style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: _typeCard(
+                  selected: !_recipeMode,
+                  icon: Icons.inventory_2_outlined,
+                  title: 'Stok satuan',
+                  subtitle: 'Barang jadi (botol, snack)',
+                  onTap: () => setState(() => _recipeMode = false),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _typeCard(
+                  selected: _recipeMode,
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Berbasis resep',
+                  subtitle: 'Menu olahan (kopi, dll)',
+                  onTap: () => setState(() => _recipeMode = true),
+                ),
+              ),
+            ]),
+          ],
+          const SizedBox(height: 14),
+          if (!_recipeMode) ..._simpleStockFields() else ..._recipeStockBlock(),
         ],
-        _recipeEntry(),
       ]),
     );
+  }
+
+  Widget _typeCard({
+    required bool selected,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(BK.rSm),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? BK.accent.withValues(alpha: 0.08) : BK.bg,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: selected ? BK.accent : BK.line, width: selected ? 1.6 : 1),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 18, color: selected ? BK.accent : BK.ink3),
+            const Spacer(),
+            if (selected) const Icon(Icons.check_circle, size: 18, color: BK.accent),
+          ]),
+          const SizedBox(height: 8),
+          Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+          Text(subtitle, style: BKText.micro.copyWith(color: BK.ink3)),
+        ]),
+      ),
+    );
+  }
+
+  List<Widget> _simpleStockFields() {
+    return [
+      Row(children: [
+        Expanded(child: _field('Satuan', _unit, hint: 'pcs / porsi / botol')),
+        const SizedBox(width: 12),
+        Expanded(child: _field('Stok menipis di', _threshold, hint: 'mis. 5', keyboard: TextInputType.number)),
+      ]),
+      const SizedBox(height: 8),
+      Text(
+        _isEdit && (widget.existing?.trackStock ?? false)
+            ? 'Stok saat ini: ${_fmtNum(widget.existing!.stockQty)} ${_unit.text.trim().isEmpty ? 'pcs' : _unit.text.trim()} · isi/ubah stok & harga beli lewat "Terima stok" di layar Stok.'
+            : 'Stok awal & harga beli diisi lewat "Terima stok" di layar Stok setelah item disimpan.',
+        style: BKText.captionN.copyWith(color: BK.ink3),
+      ),
+    ];
+  }
+
+  List<Widget> _recipeStockBlock() {
+    if (!_isEdit) {
+      return [
+        Text('Simpan menu dulu, lalu atur bahan bakunya di sini.',
+            style: BKText.captionN.copyWith(color: BK.ink3)),
+      ];
+    }
+    final e = widget.existing!;
+    final portions = e.recipePortions < 0 ? null : e.recipePortions.toStringAsFixed(0);
+    return [
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: BK.bg,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.line),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            _hadRecipe
+                ? (portions == null
+                    ? 'Menu olahan — stok dihitung dari bahan baku.'
+                    : 'Cukup untuk $portions porsi (dari stok bahan).')
+                : 'Belum ada resep. Tambahkan bahan baku & takarannya.',
+            style: BKText.captionN.copyWith(color: BK.ink3),
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: () => _openRecipe(e),
+            borderRadius: BorderRadius.circular(BK.rSm),
+            child: Row(children: [
+              Expanded(
+                child: Text(_hadRecipe ? 'Kelola resep bahan baku' : 'Atur resep bahan baku',
+                    style: BKText.bodyMd.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+              ),
+              const Icon(Icons.chevron_right, color: BK.accent),
+            ]),
+          ),
+        ]),
+      ),
+    ];
   }
 
   /// Buka editor resep; saat kembali, muat ulang menu & tutup form agar status
@@ -848,67 +963,6 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       await widget.controller.load(silent: true);
       if (mounted) Navigator.of(context).pop();
     }
-  }
-
-  /// Tampilan saat menu SUDAH ber-resep: stok dari bahan baku, plus pintasan
-  /// buka editor resep. Menggantikan blok "Lacak stok".
-  Widget _recipeManagedNote() {
-    final e = widget.existing!;
-    final portions = e.recipePortions < 0 ? null : e.recipePortions.toStringAsFixed(0);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.receipt_long_outlined, size: 20, color: BK.accent),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Stok dihitung dari resep', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
-            Text(
-              portions == null
-                  ? 'Menu olahan — ketersediaan dari stok bahan baku'
-                  : 'Cukup untuk $portions porsi (dari stok bahan)',
-              style: BKText.captionN.copyWith(color: BK.ink3),
-            ),
-          ]),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      InkWell(
-        onTap: () => _openRecipe(e),
-        borderRadius: BorderRadius.circular(BK.rSm),
-        child: Row(children: [
-          Expanded(child: Text('Kelola resep bahan baku', style: BKText.bodyMd.copyWith(color: BK.accent, fontWeight: FontWeight.w700))),
-          const Icon(Icons.chevron_right, color: BK.accent),
-        ]),
-      ),
-    ]);
-  }
-
-  /// Pintasan ke editor resep (BOM). Hanya untuk item tersimpan & modul stok
-  /// aktif — menu olahan (kopi dll) potong bahan baku, bukan stok item sendiri.
-  Widget _recipeEntry() {
-    final invOn = context.watch<InventoryController>().enabled;
-    if (!_isEdit || !invOn) return const SizedBox.shrink();
-    return Column(children: [
-      const SizedBox(height: 12),
-      const Divider(height: 1, color: BK.line),
-      const SizedBox(height: 12),
-      InkWell(
-        onTap: () => _openRecipe(widget.existing!),
-        borderRadius: BorderRadius.circular(BK.rSm),
-        child: Row(children: [
-          const Icon(Icons.receipt_long_outlined, size: 20, color: BK.accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Resep bahan baku', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
-              Text('Untuk menu olahan — potong stok bahan (kopi, susu, dll)',
-                  style: BKText.captionN.copyWith(color: BK.ink3)),
-            ]),
-          ),
-          const Icon(Icons.chevron_right, color: BK.ink3),
-        ]),
-      ),
-    ]);
   }
 
   Widget _field(String label, TextEditingController controller,
