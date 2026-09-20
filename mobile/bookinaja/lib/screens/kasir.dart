@@ -532,8 +532,8 @@ class _MenuCard extends StatelessWidget {
                         bottom: 8,
                         child: qty == 0 ? _addFab(() => ctrl.add(m)) : _qtyPill(qty, () => ctrl.remove(m), () => ctrl.add(m)),
                       ),
-                      // Badge stok (hanya item dilacak): sisa/menipis/habis.
-                      if (m.trackStock)
+                      // Badge stok (item dilacak atau ber-resep): sisa/menipis/habis.
+                      if (m.trackStock || m.hasRecipe)
                         Positioned(left: 8, top: 8, child: _stockBadge(m)),
                     ],
                   ),

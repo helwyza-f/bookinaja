@@ -7,7 +7,9 @@ import '../models/fnb_item.dart';
 import '../repositories/fnb_repository.dart';
 import '../state/fnb_menu_controller.dart';
 import '../state/auth_controller.dart';
+import '../state/inventory_controller.dart';
 import '../models/permissions.dart';
+import 'recipe_editor_screen.dart';
 import '../theme.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
@@ -826,8 +828,42 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
             style: BKText.captionN.copyWith(color: BK.ink3),
           ),
         ],
+        _recipeEntry(),
       ]),
     );
+  }
+
+  /// Pintasan ke editor resep (BOM). Hanya untuk item tersimpan & modul stok
+  /// aktif — menu olahan (kopi dll) potong bahan baku, bukan stok item sendiri.
+  Widget _recipeEntry() {
+    final invOn = context.watch<InventoryController>().enabled;
+    if (!_isEdit || !invOn) return const SizedBox.shrink();
+    return Column(children: [
+      const SizedBox(height: 12),
+      const Divider(height: 1, color: BK.line),
+      const SizedBox(height: 12),
+      InkWell(
+        onTap: () {
+          final e = widget.existing!;
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => RecipeEditorScreen(itemId: e.id, itemName: e.name, itemPrice: e.price),
+          ));
+        },
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: Row(children: [
+          const Icon(Icons.receipt_long_outlined, size: 20, color: BK.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Resep bahan baku', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+              Text('Untuk menu olahan — potong stok bahan (kopi, susu, dll)',
+                  style: BKText.captionN.copyWith(color: BK.ink3)),
+            ]),
+          ),
+          const Icon(Icons.chevron_right, color: BK.ink3),
+        ]),
+      ),
+    ]);
   }
 
   Widget _field(String label, TextEditingController controller,

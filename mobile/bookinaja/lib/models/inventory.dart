@@ -194,6 +194,92 @@ class OpnameLine {
       );
 }
 
+/// Baris resep: satu bahan + takaran per porsi.
+class RecipeLine {
+  final String ingredientId;
+  final double qty;
+  final String unit;
+  final String note;
+  final String ingredientName;
+  final String ingredientUnit;
+  final double stockQty;
+  final int costPrice;
+
+  const RecipeLine({
+    required this.ingredientId,
+    this.qty = 0,
+    this.unit = '',
+    this.note = '',
+    this.ingredientName = '',
+    this.ingredientUnit = '',
+    this.stockQty = 0,
+    this.costPrice = 0,
+  });
+
+  factory RecipeLine.fromJson(Map<String, dynamic> j) => RecipeLine(
+        ingredientId: _str(j['ingredient_id']),
+        qty: _num(j['qty']),
+        unit: _str(j['unit']),
+        note: _str(j['note']),
+        ingredientName: _str(j['ingredient_name']),
+        ingredientUnit: _str(j['ingredient_unit']),
+        stockQty: _num(j['stock_qty']),
+        costPrice: _int(j['cost_price']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'ingredient_id': ingredientId,
+        'qty': qty,
+        'unit': unit,
+        'note': note,
+      };
+
+  RecipeLine copyWith({double? qty, String? unit, String? note}) => RecipeLine(
+        ingredientId: ingredientId,
+        qty: qty ?? this.qty,
+        unit: unit ?? this.unit,
+        note: note ?? this.note,
+        ingredientName: ingredientName,
+        ingredientUnit: ingredientUnit,
+        stockQty: stockQty,
+        costPrice: costPrice,
+      );
+}
+
+/// Resep item jual: daftar bahan + info porsi & HPP.
+class Recipe {
+  final String itemId;
+  final bool isActive;
+  final double yieldQty;
+  final String note;
+  final List<RecipeLine> lines;
+  final double portions; // -1 = n/a
+  final int hppPerPortion;
+
+  const Recipe({
+    this.itemId = '',
+    this.isActive = true,
+    this.yieldQty = 1,
+    this.note = '',
+    this.lines = const [],
+    this.portions = -1,
+    this.hppPerPortion = 0,
+  });
+
+  factory Recipe.fromJson(Map<String, dynamic> j) => Recipe(
+        itemId: _str(j['item_id']),
+        isActive: j['is_active'] != false,
+        yieldQty: j['yield_qty'] == null ? 1 : _num(j['yield_qty']),
+        note: _str(j['note']),
+        lines: (j['lines'] is List ? j['lines'] as List : const [])
+            .whereType<Map>()
+            .map((e) => RecipeLine.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        portions: j['portions'] == null ? -1 : _num(j['portions']),
+        hppPerPortion: _int(j['hpp_per_portion']),
+      );
+}
+
 /// Sesi opname + baris (GET /inventory/opname/current).
 class OpnameView {
   final OpnameSession? session;

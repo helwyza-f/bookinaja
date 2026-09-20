@@ -103,4 +103,64 @@ class InventoryRepository {
   Future<void> cancelOpname() async {
     await _api.post('/admin/inventory/opname/cancel');
   }
+
+  // ---------- Resep / Bahan baku (Fase 2 / BOM) ----------
+
+  /// Resep item (null bila item tak ber-resep).
+  Future<Recipe?> getRecipe(String itemId) async {
+    final res = await _api.get('/admin/inventory/items/$itemId/recipe');
+    if (res is Map && res['recipe'] == null && !res.containsKey('lines')) {
+      return null;
+    }
+    return res is Map ? Recipe.fromJson(Map<String, dynamic>.from(res)) : null;
+  }
+
+  /// Simpan resep item (replace seluruh baris).
+  Future<Recipe> saveRecipe(
+    String itemId, {
+    required List<RecipeLine> lines,
+    double yieldQty = 1,
+    bool isActive = true,
+    String note = '',
+  }) async {
+    final res = await _api.put('/admin/inventory/items/$itemId/recipe', body: {
+      'is_active': isActive,
+      'yield_qty': yieldQty,
+      'note': note,
+      'lines': lines.map((e) => e.toJson()).toList(),
+    });
+    return Recipe.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  Future<void> deleteRecipe(String itemId) async {
+    await _api.delete('/admin/inventory/items/$itemId/recipe');
+  }
+
+  /// Daftar bahan baku + item terlacak (kandidat bahan) untuk picker resep.
+  Future<List<InventoryItem>> ingredients({String search = ''}) async {
+    final path = search.trim().isEmpty
+        ? '/admin/inventory/ingredients'
+        : '/admin/inventory/ingredients?search=${Uri.encodeComponent(search.trim())}';
+    final res = await _api.get(path);
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list.whereType<Map>().map((e) => InventoryItem.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  /// Buat bahan baku baru (fnb_item non-jual terlacak).
+  Future<InventoryItem> createIngredient({
+    required String name,
+    String unit = 'g',
+    double initialQty = 0,
+    int costPrice = 0,
+    double? lowStockThreshold,
+  }) async {
+    final res = await _api.post('/admin/inventory/ingredients', body: {
+      'name': name,
+      'unit': unit,
+      'initial_qty': initialQty,
+      'cost_price': costPrice,
+      'low_stock_threshold': lowStockThreshold,
+    });
+    return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
 }
