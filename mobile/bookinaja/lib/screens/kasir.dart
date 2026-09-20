@@ -212,8 +212,9 @@ class _KasirScreenState extends State<KasirScreen> {
           ),
         ])),
       ),
-      // Bilah cart bawah hanya di HP; di tablet cart tampil sebagai panel samping.
-      bottomNavigationBar: (context.isTablet || ctrl.cartCount == 0)
+      // Bilah cart bawah bila BUKAN mode dua-panel (HP & tablet portrait);
+      // di dua-panel (tablet landscape) cart tampil sebagai panel samping.
+      bottomNavigationBar: (context.isTwoPane || ctrl.cartCount == 0)
           ? null
           : SafeArea(
               child: Container(
@@ -305,7 +306,9 @@ class _KasirScreenState extends State<KasirScreen> {
   /// Katalog di HP; di tablet katalog + panel cart menetap di kanan (bukan
   /// bottom sheet) — layout POS tablet yang lebih efisien.
   Widget _wrap(BuildContext context, PosController ctrl, Widget catalog) {
-    if (!context.isTablet) return catalog;
+    // Dua-panel hanya di tablet + landscape; portrait (termasuk tablet kecil)
+    // 1 panel + cart via bilah bawah/sheet agar tak sempit.
+    if (!context.isTwoPane) return catalog;
     return Row(children: [
       Expanded(child: catalog),
       const VerticalDivider(width: 1, thickness: 1, color: BK.line),

@@ -34,9 +34,27 @@ FormFactor formFactorOf(BuildContext context) {
 bool isTablet(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= kTabletBreakpoint;
 
+/// Kelas device tablet, ORIENTATION-INDEPENDENT: sisi terpendek layar >= 600.
+/// Sama di portrait & landscape untuk device yang sama (mis. iPad/tablet 8").
+/// Dipakai untuk keputusan "ini tablet?" yang tak boleh berubah saat diputar.
+bool isTabletDevice(BuildContext context) =>
+    MediaQuery.sizeOf(context).shortestSide >= kTabletBreakpoint;
+
 extension FormFactorContext on BuildContext {
   FormFactor get ff => formFactorOf(this);
   bool get isTablet => MediaQuery.sizeOf(this).width >= kTabletBreakpoint;
+
+  /// Tablet berdasar kelas device (sisi terpendek), bukan lebar saat ini.
+  bool get isTabletDevice => MediaQuery.sizeOf(this).shortestSide >= kTabletBreakpoint;
+
+  /// Orientasi lanskap (lebar >= tinggi).
+  bool get isLandscape {
+    final s = MediaQuery.sizeOf(this);
+    return s.width >= s.height;
+  }
+
+  /// Layout dua-panel (master-detail / kasir split): tablet DAN landscape.
+  bool get isTwoPane => isTabletDevice && isLandscape;
 }
 
 /// Membungkus SELURUH halaman (Scaffold + AppBar) agar dibatasi lebar & di-center

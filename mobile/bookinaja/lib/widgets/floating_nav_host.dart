@@ -191,10 +191,10 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
       final dRight = size.width - local.dx;
       final dBottom = size.height - local.dy;
       NavDock dock;
-      // Gate: dock sisi hanya di kelas tablet (shortestSide >= 600). Di HP —
-      // termasuk landscape yang lebar tapi pendek — selalu snap ke bawah agar
-      // rail vertikal tak overflow.
-      final sideAllowed = size.shortestSide >= kSideDockMinShortestSide;
+      // Gate: dock sisi hanya di KELAS device tablet (sisi terpendek layar >=
+      // 600), orientation-independent — tablet boleh rail di portrait & landscape.
+      // HP (shortestSide < 600) selalu snap ke bawah.
+      final sideAllowed = MediaQuery.sizeOf(context).shortestSide >= kSideDockMinShortestSide;
       if (!sideAllowed || (dBottom <= dLeft && dBottom <= dRight)) {
         dock = NavDock.bottom;
       } else {
@@ -221,10 +221,11 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
     return LayoutBuilder(
       builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
-        // Bukan kelas tablet → paksa dock bawah (rail sisi butuh tinggi; HP
-        // landscape lebar tapi pendek). State asli tetap tersimpan; hanya
-        // rendering & controller yang diselaraskan.
-        final effDock = (_dock != NavDock.bottom && size.shortestSide < kSideDockMinShortestSide) ? NavDock.bottom : _dock;
+        // Bukan kelas device tablet → paksa dock bawah. Pakai sisi-terpendek
+        // LAYAR (bukan kotak lokal) supaya tablet landscape tetap boleh rail
+        // sisi. State asli tetap tersimpan; hanya rendering yg diselaraskan.
+        final deviceShortest = MediaQuery.sizeOf(context).shortestSide;
+        final effDock = (_dock != NavDock.bottom && deviceShortest < kSideDockMinShortestSide) ? NavDock.bottom : _dock;
         if (widget.controller.dock != effDock || widget.controller.collapsed != _collapsed) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) widget.controller.set(dock: effDock, along: _along, collapsed: _collapsed);
