@@ -134,39 +134,45 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
         .animate(CurvedAnimation(parent: _in, curve: const Interval(0.35, 1, curve: Curves.easeOutCubic)));
 
     final isTab = context.isTablet;
+    // Mode RINGKAS: tablet tinggi-pendek (mis. landscape) → maskot mengecil,
+    // ring disembunyikan, jarak & hero dipadatkan agar semua konten (termasuk
+    // "Cetak nota") muat tanpa scroll.
+    final compact = isTab && MediaQuery.sizeOf(context).height < 720;
 
     // Maskot + ring menyesuaikan tinggi viewport: mengecil di tablet kecil /
     // lanskap agar tombol utama terjangkau tanpa scroll. Ring & jarak ikut
     // proporsional dengan maskot (helper sama seperti Mascot internal).
-    final mEff = Mascot.adaptiveSize(context, 104);
+    final mEff = compact ? 60.0 : Mascot.adaptiveSize(context, 104);
     final ratio = mEff / 104;
-    final gapMascot = (22 * ratio).clamp(12.0, 22.0);
+    final gapMascot = compact ? 10.0 : (22 * ratio).clamp(12.0, 22.0);
 
     Widget bodyContent = Column(
       mainAxisSize: isTab ? MainAxisSize.min : MainAxisSize.max,
       children: [
         if (!isTab) const Spacer(),
-        // Maskot + ring lembut.
+        // Maskot + ring lembut (ring disembunyikan di mode ringkas).
         SizedBox(
-          width: 148 * ratio, height: 148 * ratio,
+          width: compact ? mEff : 148 * ratio, height: compact ? mEff : 148 * ratio,
           child: Stack(alignment: Alignment.center, children: [
-            ScaleTransition(
-              scale: ringScale,
-              child: Container(
-                width: 148 * ratio, height: 148 * ratio,
-                decoration: BoxDecoration(color: widget.accent.withValues(alpha: .10), shape: BoxShape.circle),
+            if (!compact) ...[
+              ScaleTransition(
+                scale: ringScale,
+                child: Container(
+                  width: 148 * ratio, height: 148 * ratio,
+                  decoration: BoxDecoration(color: widget.accent.withValues(alpha: .10), shape: BoxShape.circle),
+                ),
               ),
-            ),
-            ScaleTransition(
-              scale: ringScale,
-              child: Container(
-                width: 112 * ratio, height: 112 * ratio,
-                decoration: BoxDecoration(color: widget.accent.withValues(alpha: .14), shape: BoxShape.circle),
+              ScaleTransition(
+                scale: ringScale,
+                child: Container(
+                  width: 112 * ratio, height: 112 * ratio,
+                  decoration: BoxDecoration(color: widget.accent.withValues(alpha: .14), shape: BoxShape.circle),
+                ),
               ),
-            ),
+            ],
             ScaleTransition(
               scale: mascotScale,
-              child: Mascot(pose: widget.pose, size: 104, tint: widget.accent),
+              child: Mascot(pose: widget.pose, size: mEff, tint: widget.accent),
             ),
           ]),
         ),
@@ -184,10 +190,10 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
                     style: BKText.bodyLgN.copyWith(color: BK.ink3, height: 1.4)),
               ],
               if (widget.heroValue != null) ...[
-                const SizedBox(height: 22),
+                SizedBox(height: compact ? 12 : 22),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                  padding: EdgeInsets.symmetric(vertical: compact ? 10 : 18, horizontal: 20),
                   decoration: BoxDecoration(
                     color: widget.accent.withValues(alpha: .10),
                     borderRadius: BorderRadius.circular(BK.rLg),
@@ -198,7 +204,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
                           style: BKText.bodyMd.copyWith(color: widget.accent)),
                     const SizedBox(height: 4),
                     Text(widget.heroValue!,
-                        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
+                        style: TextStyle(fontSize: compact ? 26 : 34, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
                   ]),
                 ),
               ],
@@ -209,7 +215,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
             ]),
           ),
         ),
-        if (!isTab) const Spacer() else SizedBox(height: (32 * ratio).clamp(16.0, 32.0)),
+        if (!isTab) const Spacer() else SizedBox(height: compact ? 14 : (32 * ratio).clamp(16.0, 32.0)),
         FadeTransition(
           opacity: bodyFade,
           child: _actionBar(),
@@ -221,7 +227,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
       final card = ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(32, 40, 32, 32),
+          padding: EdgeInsets.fromLTRB(32, compact ? 24 : 40, 32, compact ? 24 : 32),
           decoration: BoxDecoration(
             color: BK.card,
             borderRadius: BorderRadius.circular(32),
