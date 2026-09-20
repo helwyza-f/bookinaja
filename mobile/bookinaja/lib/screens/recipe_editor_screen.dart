@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/stock_units.dart';
+import '../utils/money_input.dart';
 
 /// Editor resep (BOM) satu menu: pilih bahan baku + takaran per porsi. Menu
 /// ber-resep memotong stok bahan baku (bukan stok item jual) saat terjual.
@@ -491,7 +492,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
         name: name,
         unit: _unit,
         initialQty: double.tryParse(_qty.text.trim().replaceAll(',', '.')) ?? 0,
-        costPrice: int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0,
+        costPrice: parseThousands(_cost.text),
         lowStockThreshold: double.tryParse(_threshold.text.trim().replaceAll(',', '.')),
       );
       if (mounted) Navigator.of(context).pop(item); // langsung dipakai di resep
@@ -637,7 +638,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
           Expanded(child: _tf('Stok awal', _qty, hint: '0', number: true)),
         ]),
         const SizedBox(height: 12),
-        _tf('Harga beli / $_unit (opsional)', _cost, hint: 'mis. 120', number: true),
+        _tf('Harga beli / $_unit (opsional)', _cost, hint: 'mis. 120', money: true),
         const SizedBox(height: 12),
         _tf('Ingatkan bila stok menipis di (opsional)', _threshold, hint: 'mis. 200 $_unit', number: true),
         const SizedBox(height: 16),
@@ -661,14 +662,18 @@ class _IngredientPickerState extends State<_IngredientPicker> {
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
       );
 
-  Widget _tf(String label, TextEditingController c, {String? hint, bool number = false}) {
+  Widget _tf(String label, TextEditingController c, {String? hint, bool number = false, bool money = false}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
       const SizedBox(height: 5),
       TextField(
         controller: c,
-        keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-        inputFormatters: number ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))] : null,
+        keyboardType: (number || money) ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+        inputFormatters: money
+            ? const [ThousandsInputFormatter()]
+            : number
+                ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
+                : null,
         style: BKText.bodyN.copyWith(color: BK.ink),
         decoration: _dec().copyWith(hintText: hint, hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3)),
       ),

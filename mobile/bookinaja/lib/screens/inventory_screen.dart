@@ -11,6 +11,7 @@ import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/center_dialog.dart';
 import '../utils/stock_units.dart';
+import '../utils/money_input.dart';
 import 'recipe_editor_screen.dart';
 
 /// Hub Inventory (stok) tenant: setelan modul, daftar item terlacak + stok,
@@ -478,7 +479,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
     // restock = tambah (+), waste = kurang (−), manual = koreksi (+).
     final delta = _mode == 'waste' ? -baseQty : baseQty;
     // Harga beli diinput per satuan input → konversi ke per satuan dasar.
-    final costInput = int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0;
+    final costInput = parseThousands(_cost.text);
     final cost = costInput <= 0 ? 0 : (costInput / unitFactor(_unit)).round();
     Navigator.of(context).pop(_AdjustResult(delta, _mode, cost, _note.text.trim()));
   }
@@ -530,7 +531,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           }),
           if (_mode == 'restock') ...[
             const SizedBox(height: 10),
-            _field(_cost, 'Harga beli / $_unit (opsional)', keyboard: true),
+            _field(_cost, 'Harga beli / $_unit (opsional)', keyboard: true, money: true),
           ],
           const SizedBox(height: 10),
           _field(_note, 'Catatan (opsional)'),
@@ -577,11 +578,15 @@ class _AdjustSheetState extends State<_AdjustSheet> {
     );
   }
 
-  Widget _field(TextEditingController c, String hint, {bool keyboard = false}) {
+  Widget _field(TextEditingController c, String hint, {bool keyboard = false, bool money = false}) {
     return TextField(
       controller: c,
-      keyboardType: keyboard ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-      inputFormatters: keyboard ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))] : null,
+      keyboardType: (keyboard || money) ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+      inputFormatters: money
+          ? const [ThousandsInputFormatter()]
+          : keyboard
+              ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
+              : null,
       decoration: InputDecoration(
         hintText: hint,
         filled: true,

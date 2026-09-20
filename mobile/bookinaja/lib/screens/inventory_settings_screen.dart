@@ -20,6 +20,36 @@ class InventorySettingsScreen extends StatefulWidget {
 class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
   bool _busy = false;
 
+  // Nyalakan langsung; matikan → konfirmasi dulu (data stok/resep tetap tersimpan
+  // tapi pemotongan otomatis berhenti & menu stok disembunyikan).
+  Future<void> _onToggleEnabled(InventorySettings s, bool v) async {
+    if (v) {
+      _save(s.copyWith(enabled: true));
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Matikan Stok & Inventory?', style: BKText.title),
+        content: Text(
+          'Menu stok & badge stok akan disembunyikan, dan penjualan berhenti '
+          'memotong stok/bahan otomatis. Data stok, resep, dan bahan baku tetap '
+          'tersimpan — aktif lagi begitu dinyalakan.',
+          style: BKText.bodyN.copyWith(color: BK.ink2),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text('Ya, matikan', style: TextStyle(color: BK.crit)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) _save(s.copyWith(enabled: false));
+  }
+
   Future<void> _save(InventorySettings next) async {
     setState(() => _busy = true);
     try {
@@ -61,7 +91,7 @@ class _InventorySettingsScreenState extends State<InventorySettingsScreen> {
               child: Column(children: [
                 _switchRow('Aktifkan Stok & Inventory',
                     'Tampilkan menu stok & aktifkan pelacakan.', s.enabled,
-                    (v) => _save(s.copyWith(enabled: v))),
+                    (v) => _onToggleEnabled(s, v)),
                 if (s.enabled) ...[
                   const Divider(height: 1, color: BK.line),
                   _switchRow('Izinkan stok minus',

@@ -533,8 +533,11 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat menu', maxLines: 2),
                     const SizedBox(height: 14),
                     _availabilityToggle(),
-                    const SizedBox(height: 14),
-                    _stockSection(),
+                    // Bagian stok hanya muncul bila modul Stok & Inventory aktif.
+                    if (context.watch<InventoryController>().enabled) ...[
+                      const SizedBox(height: 14),
+                      _stockSection(),
+                    ],
                   ]),
                 ),
               ),
