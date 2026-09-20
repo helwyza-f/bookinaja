@@ -263,6 +263,7 @@ func (r *Repository) UpsertRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	r.invalidateMenuCache(ctx, tenantID)
 	return r.GetRecipe(ctx, tenantID, itemID)
 }
 
@@ -276,6 +277,7 @@ func (r *Repository) DeleteRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("resep tidak ditemukan")
 	}
+	r.invalidateMenuCache(ctx, tenantID)
 	return nil
 }
 

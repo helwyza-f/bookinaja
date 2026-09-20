@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/helwiza/backend/internal/platform/access"
 )
@@ -46,11 +47,24 @@ var ErrInsufficientStock = errors.New("stok tidak mencukupi")
 var ErrItemNotTracked = errors.New("item tidak dilacak stok")
 
 type Repository struct {
-	db *sqlx.DB
+	db  *sqlx.DB
+	rdb *redis.Client
 }
 
-func NewRepository(db *sqlx.DB) *Repository {
-	return &Repository{db: db}
+func NewRepository(db *sqlx.DB, rdb *redis.Client) *Repository {
+	return &Repository{db: db, rdb: rdb}
+}
+
+// invalidateMenuCache membuang cache katalog fnb tenant (dipakai bersama fnb
+// repo) agar editor menu & kasir langsung melihat perubahan stok/lacak/resep.
+func (r *Repository) invalidateMenuCache(ctx context.Context, tenantID uuid.UUID) {
+	if r.rdb == nil {
+		return
+	}
+	keys, err := r.rdb.Keys(ctx, fmt.Sprintf("fnb:menu:%s:*", tenantID.String())).Result()
+	if err == nil && len(keys) > 0 {
+		_ = r.rdb.Del(ctx, keys...).Err()
+	}
 }
 
 // ---------- Settings ----------
@@ -263,6 +277,7 @@ func (r *Repository) Adjust(ctx context.Context, tenantID uuid.UUID, actorID *uu
 	if err := tx.Commit(); err != nil {
 		return Item{}, err
 	}
+	r.invalidateMenuCache(ctx, tenantID)
 	return r.getItemByID(ctx, tenantID, itemID)
 }
 
@@ -282,6 +297,7 @@ func (r *Repository) SetTracking(ctx context.Context, tenantID, itemID uuid.UUID
 	if n, _ := res.RowsAffected(); n == 0 {
 		return Item{}, fmt.Errorf("item tidak ditemukan")
 	}
+	r.invalidateMenuCache(ctx, tenantID)
 	return r.getItemByID(ctx, tenantID, itemID)
 }
 
@@ -482,6 +498,7 @@ func (r *Repository) CloseOpname(ctx context.Context, tenantID uuid.UUID, actorI
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	r.invalidateMenuCache(ctx, tenantID)
 	// Kembalikan sesi tertutup + baris final.
 	var closed OpnameSession
 	if err := r.db.GetContext(ctx, &closed, `

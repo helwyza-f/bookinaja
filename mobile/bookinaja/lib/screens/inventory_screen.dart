@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import 'recipe_editor_screen.dart';
 
 /// Hub Inventory (stok) tenant: setelan modul, daftar item terlacak + stok,
 /// terima stok (restock), kartu stok, dan stock opname. Gated backend
@@ -821,7 +822,67 @@ class _TrackPickerSheetState extends State<_TrackPickerSheet> {
   final _busy = <String>{};
   bool _changed = false;
 
+  // Pilih tipe stok dulu: satuan (barang jadi) atau berbasis resep (menu olahan).
+  Future<String?> _chooseType(InventoryItem it) {
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: const BoxDecoration(color: BK.card, borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 14),
+          Text('Tipe stok — ${it.name}', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text('Barang jadi dihitung per unit; menu olahan dihitung dari bahan baku.',
+              style: BKText.hintN),
+          const SizedBox(height: 14),
+          _typeTile(Icons.inventory_2_outlined, 'Stok satuan', 'Beli jadi, jual jadi (botol, snack)', () => Navigator.pop(context, 'satuan')),
+          const SizedBox(height: 10),
+          _typeTile(Icons.receipt_long_outlined, 'Berbasis resep', 'Menu olahan (kopi, dll) — potong bahan baku', () => Navigator.pop(context, 'resep')),
+        ]),
+      ),
+    );
+  }
+
+  Widget _typeTile(IconData icon, String title, String subtitle, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(BK.rSm),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+        child: Row(children: [
+          Icon(icon, size: 22, color: BK.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: BKText.bodyStrong),
+              Text(subtitle, style: BKText.hintN),
+            ]),
+          ),
+          const Icon(Icons.chevron_right, color: BK.ink3),
+        ]),
+      ),
+    );
+  }
+
   Future<void> _enable(InventoryItem it) async {
+    final type = await _chooseType(it);
+    if (type == null || !mounted) return;
+    if (type == 'resep') {
+      // Buka editor resep item ini; item jadi berbasis resep (bukan barang jadi).
+      final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => RecipeEditorScreen(itemId: it.id, itemName: it.name),
+      ));
+      if (changed == true) {
+        _changed = true;
+        widget.onChanged?.call();
+        if (mounted) setState(() => _list.removeWhere((e) => e.id == it.id));
+      }
+      return;
+    }
     setState(() => _busy.add(it.id));
     try {
       await widget.repo.setTracking(itemId: it.id, track: true, unit: 'pcs');
@@ -851,7 +912,7 @@ class _TrackPickerSheetState extends State<_TrackPickerSheet> {
           Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 14),
           Text('Lacak item', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-          Text('Pilih item untuk dihitung stoknya. Satuan default "pcs" — bisa diubah di Menu.',
+          Text('Pilih item, lalu tentukan tipe: stok satuan atau berbasis resep.',
               style: BKText.hintN),
           const SizedBox(height: 12),
           Expanded(

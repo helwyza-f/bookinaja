@@ -116,7 +116,7 @@ func main() {
 	customerRepo := customer.NewRepository(db, rdb)
 	expenseRepo := expense.NewRepository(db)
 	cashRepo := cash.NewRepository(db)
-	inventoryRepo := inventory.NewRepository(db)
+	inventoryRepo := inventory.NewRepository(db, rdb)
 	resourceRepo := resource.NewRepository(db, rdb)
 	salesRepo := sales.NewRepository(db)
 	salesRepo.SetStockHook(inventoryRepo) // potong/kembali stok saat lunas/hapus
