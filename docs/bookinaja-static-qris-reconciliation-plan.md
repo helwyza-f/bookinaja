@@ -766,15 +766,15 @@ Gunakan transaksi nominal kecil dan label data uji yang jelas. Jangan menjalanka
 
 ### Fase 4 — Tenant dan customer
 
-- [ ] Tambahkan opsi QRIS Bookinaja di payment settings tenant.
-- [ ] Minta rekening payout hanya saat metode Bookinaja diaktifkan.
-- [ ] Tambahkan Terms & Conditions serta consent eksplisit pada aktivasi.
-- [ ] Jadikan QR Bookinaja platform-managed.
-- [ ] Tampilkan copy verifikasi oleh Bookinaja.
-- [ ] Wajibkan bukti customer.
-- [ ] Tampilkan status rekonsiliasi secara read-only di tenant.
-- [ ] Tambahkan halaman saldo payable dan pengajuan penarikan tenant.
-- [ ] Sinkronkan web dan mobile.
+- [x] Tambahkan opsi QRIS Bookinaja di payment settings tenant. (web: halaman `settings/qris-bookinaja` + kartu read-only di `payment-methods`; tile di hub Pembayaran)
+- [x] Minta rekening payout hanya saat metode Bookinaja diaktifkan. (form rekening payout di halaman QRIS Bookinaja jadi syarat aktivasi; gate backend `HasPayoutAccount`)
+- [x] Tambahkan Terms & Conditions serta consent eksplisit pada aktivasi. (tampil versi+tanggal, checkbox eksplisit, `/admin/bookinaja-qris/terms/accept`; gate aktivasi)
+- [x] Jadikan QR Bookinaja platform-managed. (QR & merchant diinjeksi server dari env `BOOKINAJA_QRIS_IMAGE_URL` di loader booking+order; tenant tak bisa unggah/hapus)
+- [x] Tampilkan copy verifikasi oleh Bookinaja. (customer: "Sedang diverifikasi Bookinaja"; tenant admin & POS hub: aksi verify/reject read-only untuk `bookinaja_qris_static`)
+- [x] Wajibkan bukti customer. (metode manual non-cash wajib bukti — berlaku untuk QRIS Bookinaja; copy "tidak instan" + kode referensi dapat disalin)
+- [x] Tampilkan status rekonsiliasi secara read-only di tenant. (kartu pending & attempt list menampilkan status tanpa tombol verifikasi)
+- [x] Tambahkan halaman saldo payable dan pengajuan penarikan tenant. (web: `settings/saldo-bookinaja` — saldo tersedia/reserved/paid-out, ajukan+batalkan penarikan)
+- [ ] Sinkronkan web dan mobile. (web selesai; mobile Flutter menyusul)
 
 ### Fase 5 — QA dan rollout
 

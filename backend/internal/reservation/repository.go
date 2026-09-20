@@ -16,6 +16,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/audit"
 	"github.com/helwiza/backend/internal/platform/bookingslot"
+	platformenv "github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/tenant"
 )
 
@@ -594,7 +595,7 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 	cacheKey := reservationTenantPaymentMethodsCacheKey(tenantID)
 	var methods []BookingPaymentMethod
 	if r.cacheGet(ctx, cacheKey, &methods) {
-		return methods, nil
+		return injectBookinajaManagedAssets(methods), nil
 	}
 
 	load := func() ([]BookingPaymentMethod, error) {
@@ -621,8 +622,39 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 		}
 	}
 
+	// Cache metadata mentah (tanpa aset platform) supaya URL QR terbaru selalu
+	// diinjeksi saat baca — jangan simpan hasil injeksi ke cache.
 	r.cacheSet(ctx, cacheKey, methods, 5*time.Minute)
-	return methods, nil
+	return injectBookinajaManagedAssets(methods), nil
+}
+
+// injectBookinajaManagedAssets menyisipkan aset QRIS Bookinaja yang dikelola
+// platform (gambar QR + nama merchant) ke metadata metode bookinaja_qris_static
+// sebelum dikirim ke customer. Idempoten; tak menimpa nilai yang sudah ada.
+func injectBookinajaManagedAssets(methods []BookingPaymentMethod) []BookingPaymentMethod {
+	qr := platformenv.BookinajaQRISImageURL()
+	if qr == "" {
+		return methods
+	}
+	for i := range methods {
+		if !strings.EqualFold(strings.TrimSpace(methods[i].Provider), "bookinaja_qris_static") {
+			continue
+		}
+		meta := map[string]any{}
+		if len(methods[i].Metadata) > 0 {
+			_ = json.Unmarshal(methods[i].Metadata, &meta)
+		}
+		if v, ok := meta["qr_image_url"].(string); !ok || strings.TrimSpace(v) == "" {
+			meta["qr_image_url"] = qr
+		}
+		if v, ok := meta["merchant_name"].(string); !ok || strings.TrimSpace(v) == "" {
+			meta["merchant_name"] = platformenv.BookinajaQRISMerchantName()
+		}
+		if b, err := json.Marshal(meta); err == nil {
+			methods[i].Metadata = b
+		}
+	}
+	return methods
 }
 
 func (r *Repository) seedDefaultTenantPaymentMethods(ctx context.Context, tenantID uuid.UUID) error {

@@ -8,6 +8,7 @@ import {
   KeyRound,
   Landmark,
   Printer,
+  QrCode,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -32,6 +33,8 @@ const SECTIONS: { label: string; items: PaymentTile[] }[] = [
     label: "Metode & transaksi",
     items: [
       { href: "/admin/settings/payment-methods", title: "Metode Bayar", sub: "Transfer, cash, QRIS & gateway", icon: Landmark },
+      { href: "/admin/settings/qris-bookinaja", title: "QRIS Bookinaja", sub: "Verifikasi manual oleh tim Bookinaja", icon: QrCode },
+      { href: "/admin/settings/saldo-bookinaja", title: "Saldo Bookinaja", sub: "Saldo payable & penarikan", icon: Wallet },
       { href: "/admin/settings/payment-gateway", title: "Payment Gateway", sub: "Midtrans & Xendit", icon: KeyRound },
       { href: "/admin/settings/cash-drawer", title: "Cash Drawer", sub: "Laci kas & sesi shift (opsional)", icon: Coins, modes: ["pos_only", "booking_pos"] },
       { href: "/admin/settings/nota", title: "Nota / struk", sub: "Struk & printer", icon: Printer },

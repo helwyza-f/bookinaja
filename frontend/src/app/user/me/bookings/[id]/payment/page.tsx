@@ -229,6 +229,18 @@ export default function BookingPaymentPage() {
   const depositLabel = isFullMode ? "Bayar penuh" : "DP";
   const depositStepLabel = isFullMode ? "Step Bayar Penuh" : "Step DP";
   const pendingAttemptStatus = String(pendingManualAttempt?.status || "").toLowerCase();
+  const pendingIsBookinaja =
+    String(pendingManualAttempt?.method_code || "").toLowerCase() === "bookinaja_qris_static";
+
+  const copyReference = async (value: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success("Kode referensi disalin");
+    } catch {
+      toast.error("Gagal menyalin");
+    }
+  };
 
   useEffect(() => {
     if (!booking || !paymentAccessError) return;
@@ -293,8 +305,15 @@ export default function BookingPaymentPage() {
     return Landmark;
   };
 
+  const isBookinajaManaged = (method: any) =>
+    String(method?.provider || "").toLowerCase() === "bookinaja_qris_static" ||
+    String(method?.code || "").toLowerCase() === "bookinaja_qris_static";
+
   const getPaymentMethodMeta = (method: any) => {
     if (!method) return "";
+    if (isBookinajaManaged(method)) {
+      return "Verifikasi manual oleh tim Bookinaja";
+    }
     const kind = manualKindOf(method);
     if (kind === "transfer" || kind === "ewallet") {
       const parts = [
@@ -318,6 +337,43 @@ export default function BookingPaymentPage() {
   const renderInstructionPanel = (method: any) => {
     if (!method) return null;
     const kind = manualKindOf(method);
+
+    if (isBookinajaManaged(method)) {
+      const qr = method.metadata?.qr_image_url;
+      return (
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] px-4 py-3 dark:border-[rgba(74,141,255,0.28)] dark:bg-[rgba(74,141,255,0.1)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
+              QRIS Bookinaja — verifikasi manual
+            </p>
+            <p className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+              Rp {amount.toLocaleString("id-ID")}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {method.metadata?.merchant_name || "Bookinaja"}
+            </p>
+          </div>
+          {qr ? (
+            <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
+              <img
+                src={qr}
+                alt="QRIS Bookinaja"
+                className="mx-auto aspect-square w-full max-w-sm rounded-2xl object-contain"
+              />
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+              QRIS Bookinaja belum tersedia. Hubungi tim Bookinaja.
+            </div>
+          )}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+            Scan QRIS, bayar tepat sesuai nominal, unggah bukti, lalu kirim.
+            Pembayaran diverifikasi manual oleh tim Bookinaja — mohon tunggu, tidak
+            instan. Kode referensi muncul setelah dikirim.
+          </div>
+        </div>
+      );
+    }
 
     if (kind === "transfer" || kind === "ewallet") {
       return (
@@ -635,7 +691,9 @@ export default function BookingPaymentPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-base font-semibold text-slate-950 dark:text-white">
-                      Pembayaran sedang direview admin
+                      {pendingIsBookinaja
+                        ? "Sedang diverifikasi Bookinaja"
+                        : "Pembayaran sedang direview admin"}
                     </p>
                     <Badge className="border-none bg-amber-500 text-white">
                       {pendingAttemptStatus === "awaiting_verification" ? "Menunggu Verifikasi" : pendingManualAttempt.status}
@@ -645,12 +703,19 @@ export default function BookingPaymentPage() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Referensi</p>
+                <button
+                  type="button"
+                  onClick={() => void copyReference(pendingManualAttempt.reference_code || "")}
+                  disabled={!pendingManualAttempt.reference_code}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left transition hover:border-slate-300 disabled:cursor-default dark:border-white/10 dark:bg-white/5 dark:hover:border-white/20"
+                >
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">
+                    Referensi {pendingManualAttempt.reference_code ? "· ketuk untuk salin" : ""}
+                  </p>
                   <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">
                     {pendingManualAttempt.reference_code || "-"}
                   </p>
-                </div>
+                </button>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5">
                   <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Metode</p>
                   <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">

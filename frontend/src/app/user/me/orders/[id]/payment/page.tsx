@@ -55,6 +55,7 @@ type PaymentMethod = {
     account_number?: string;
     account_name?: string;
     qr_image_url?: string;
+    merchant_name?: string;
   };
 };
 
@@ -341,8 +342,27 @@ export default function CustomerOrderPaymentPage() {
     return "transfer";
   };
 
+  const isBookinajaManaged = (method?: PaymentMethod) => {
+    const m = method as { code?: string; provider?: string } | undefined;
+    return (
+      String(m?.provider || "").toLowerCase() === "bookinaja_qris_static" ||
+      String(m?.code || "").toLowerCase() === "bookinaja_qris_static"
+    );
+  };
+
+  const copyReference = async (value?: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success("Kode referensi disalin");
+    } catch {
+      toast.error("Gagal menyalin");
+    }
+  };
+
   const getMeta = (method?: PaymentMethod) => {
     if (!method) return "";
+    if (isBookinajaManaged(method)) return "Verifikasi manual oleh tim Bookinaja";
     const kind = manualKindOf(method);
     if (kind === "transfer" || kind === "ewallet") {
       return [method.metadata?.bank_name, method.metadata?.account_number, method.metadata?.account_name]
@@ -481,9 +501,17 @@ export default function CustomerOrderPaymentPage() {
                 <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
                   {latestAttempt.method_label || "Pembayaran"}
                 </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {latestAttempt.reference_code || "Tanpa referensi"}
-                </div>
+                {latestAttempt.reference_code ? (
+                  <button
+                    type="button"
+                    onClick={() => void copyReference(latestAttempt.reference_code)}
+                    className="mt-1 text-xs text-slate-500 underline decoration-dotted underline-offset-2 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  >
+                    {latestAttempt.reference_code} · salin
+                  </button>
+                ) : (
+                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tanpa referensi</div>
+                )}
               </div>
               <div className="text-right text-xs text-slate-500 dark:text-slate-400">
                 <div>
@@ -624,7 +652,37 @@ export default function CustomerOrderPaymentPage() {
             })}
           </div>
 
-          {manualKindOf(selectedMethodDetail ?? undefined) === "qris" && selectedMethodDetail?.metadata?.qr_image_url ? (
+          {isBookinajaManaged(selectedMethodDetail ?? undefined) ? (
+            <Card className="rounded-[1.5rem] border border-[var(--bookinaja-200)] bg-white p-4 dark:border-[rgba(74,141,255,0.28)] dark:bg-[#0b0f19]">
+              <div className="rounded-2xl border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] px-4 py-3 dark:border-[rgba(74,141,255,0.28)] dark:bg-[rgba(74,141,255,0.1)]">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
+                  QRIS Bookinaja — verifikasi manual
+                </p>
+                <p className="mt-2 text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+                  Rp{amount.toLocaleString("id-ID")}
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {selectedMethodDetail?.metadata?.merchant_name || "Bookinaja"}
+                </p>
+              </div>
+              {selectedMethodDetail?.metadata?.qr_image_url ? (
+                <img
+                  src={selectedMethodDetail.metadata.qr_image_url}
+                  alt="QRIS Bookinaja"
+                  className="mx-auto mt-3 aspect-square w-full max-w-sm rounded-2xl object-contain"
+                />
+              ) : (
+                <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+                  QRIS Bookinaja belum tersedia. Hubungi tim Bookinaja.
+                </div>
+              )}
+              <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                Scan, bayar tepat sesuai nominal, unggah bukti, lalu kirim.
+                Diverifikasi manual oleh tim Bookinaja — tidak instan. Kode referensi
+                muncul setelah dikirim.
+              </p>
+            </Card>
+          ) : manualKindOf(selectedMethodDetail ?? undefined) === "qris" && selectedMethodDetail?.metadata?.qr_image_url ? (
             <Card className="rounded-[1.5rem] border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0b0f19]">
               <img
                 src={selectedMethodDetail.metadata.qr_image_url}

@@ -1544,10 +1544,37 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 			Instructions:     item.Instructions,
 			IsActive:         item.IsActive,
 			SortOrder:        item.SortOrder,
-			Metadata:         JSONB(item.Metadata),
+			Metadata:         injectBookinajaManagedAssetMeta(item.Provider, JSONB(item.Metadata)),
 		})
 	}
 	return result, nil
+}
+
+// injectBookinajaManagedAssetMeta menyisipkan aset QRIS Bookinaja platform-managed
+// (gambar QR + nama merchant) ke metadata metode bookinaja_qris_static sebelum
+// dikirim ke customer. Idempoten; tak menimpa nilai yang sudah ada.
+func injectBookinajaManagedAssetMeta(provider string, metadata JSONB) JSONB {
+	if !strings.EqualFold(strings.TrimSpace(provider), "bookinaja_qris_static") {
+		return metadata
+	}
+	qr := env.BookinajaQRISImageURL()
+	if qr == "" {
+		return metadata
+	}
+	meta := map[string]any{}
+	if len(metadata) > 0 {
+		_ = json.Unmarshal(metadata, &meta)
+	}
+	if v, ok := meta["qr_image_url"].(string); !ok || strings.TrimSpace(v) == "" {
+		meta["qr_image_url"] = qr
+	}
+	if v, ok := meta["merchant_name"].(string); !ok || strings.TrimSpace(v) == "" {
+		meta["merchant_name"] = env.BookinajaQRISMerchantName()
+	}
+	if b, err := json.Marshal(meta); err == nil {
+		return JSONB(b)
+	}
+	return metadata
 }
 
 func mustJSON(v any) JSONB {

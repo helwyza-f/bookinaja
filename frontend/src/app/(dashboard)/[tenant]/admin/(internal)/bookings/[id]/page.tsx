@@ -1198,23 +1198,29 @@ export default function BookingDetailPage() {
               </div>
             ) : null}
 
-            <div className="mt-3 flex gap-2">
-              <Button
-                onClick={() => handleVerifyManualAttempt(attempt.id, true)}
-                disabled={processingAttemptId === attempt.id}
-                className="h-9 flex-1 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
-              >
-                {processingAttemptId === attempt.id ? "Memproses..." : "Verifikasi"}
-              </Button>
-              <Button
-                onClick={() => handleVerifyManualAttempt(attempt.id, false)}
-                disabled={processingAttemptId === attempt.id}
-                variant="outline"
-                className="h-9 flex-1 rounded-xl border-red-200 text-red-600 hover:bg-red-50"
-              >
-                Tolak
-              </Button>
-            </div>
+            {String(attempt.method_code || "").toLowerCase() === "bookinaja_qris_static" ? (
+              <div className="mt-3 rounded-xl border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] px-3 py-2.5 text-xs leading-5 text-[var(--bookinaja-700)] dark:border-[rgba(74,141,255,0.28)] dark:bg-[rgba(74,141,255,0.1)] dark:text-[var(--bookinaja-200)]">
+                Diverifikasi oleh tim Bookinaja — verifikasi manual tidak tersedia.
+              </div>
+            ) : (
+              <div className="mt-3 flex gap-2">
+                <Button
+                  onClick={() => handleVerifyManualAttempt(attempt.id, true)}
+                  disabled={processingAttemptId === attempt.id}
+                  className="h-9 flex-1 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
+                >
+                  {processingAttemptId === attempt.id ? "Memproses..." : "Verifikasi"}
+                </Button>
+                <Button
+                  onClick={() => handleVerifyManualAttempt(attempt.id, false)}
+                  disabled={processingAttemptId === attempt.id}
+                  variant="outline"
+                  className="h-9 flex-1 rounded-xl border-red-200 text-red-600 hover:bg-red-50"
+                >
+                  Tolak
+                </Button>
+              </div>
+            )}
           </div>
         ))}
       </div>

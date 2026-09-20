@@ -491,23 +491,31 @@ export default function AdminBookingPaymentPage() {
                   </a>
                 ) : null}
               </div>
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => handleVerify(pendingAttempt.id, true)}
-                  disabled={processing}
-                  className="h-10 flex-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                >
-                  Verifikasi
-                </Button>
-                <Button
-                  onClick={() => handleVerify(pendingAttempt.id, false)}
-                  disabled={processing}
-                  variant="outline"
-                  className="h-10 flex-1 rounded-lg border-red-200 text-red-600 hover:bg-red-50"
-                >
-                  Tolak
-                </Button>
-              </div>
+              {String(pendingAttempt.method_code || "").toLowerCase() === "bookinaja_qris_static" ? (
+                <div className="rounded-lg border border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] px-3 py-3 text-xs leading-5 text-[var(--bookinaja-700)] dark:border-[rgba(74,141,255,0.28)] dark:bg-[rgba(74,141,255,0.1)] dark:text-[var(--bookinaja-200)]">
+                  Pembayaran QRIS Bookinaja diverifikasi oleh tim Bookinaja. Anda
+                  tidak perlu (dan tidak dapat) memverifikasi manual. Saldo masuk ke
+                  dompet Bookinaja setelah diverifikasi.
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => handleVerify(pendingAttempt.id, true)}
+                    disabled={processing}
+                    className="h-10 flex-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    Verifikasi
+                  </Button>
+                  <Button
+                    onClick={() => handleVerify(pendingAttempt.id, false)}
+                    disabled={processing}
+                    variant="outline"
+                    className="h-10 flex-1 rounded-lg border-red-200 text-red-600 hover:bg-red-50"
+                  >
+                    Tolak
+                  </Button>
+                </div>
+              )}
             </div>
           </Card>
         ) : null}
