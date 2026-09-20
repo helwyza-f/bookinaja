@@ -9,6 +9,7 @@ import '../widgets/adaptive_page.dart';
 import 'payment_methods_settings.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
+import 'qris_bookinaja_screen.dart';
 import 'cash_drawer_settings_screen.dart';
 import 'inventory_settings_screen.dart';
 import 'receipt_settings_screen.dart';
@@ -46,6 +47,9 @@ class PaymentSettingsHubScreen extends StatelessWidget {
           _tile(context, Icons.account_balance_wallet_outlined, 'Metode pembayaran',
               'Transfer, e-wallet, QRIS, tunai',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentMethodsSettingsScreen()))),
+          _tile(context, Icons.qr_code_2_rounded, 'QRIS Bookinaja',
+              'Saldo, penarikan & verifikasi tim Bookinaja',
+              () => Navigator.of(context).push(adaptiveRoute(const QrisBookinajaScreen()))),
           _tile(context, Icons.vpn_key_outlined, 'Payment gateway',
               'Midtrans / Xendit otomatis',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentGatewaySettingsScreen()))),

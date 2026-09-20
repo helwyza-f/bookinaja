@@ -37,6 +37,7 @@ class PosPaymentMethod {
 class PosPaymentAttempt {
   final String id;
   final String methodLabel;
+  final String methodCode;
   final String verificationType;
   final int amount;
   final String status;
@@ -48,6 +49,7 @@ class PosPaymentAttempt {
   const PosPaymentAttempt({
     this.id = '',
     required this.methodLabel,
+    this.methodCode = '',
     this.verificationType = '',
     this.amount = 0,
     this.status = '',
@@ -64,11 +66,15 @@ class PosPaymentAttempt {
     return s == 'submitted' || s == 'awaiting_verification';
   }
 
+  /// QRIS Bookinaja: diverifikasi tim Bookinaja, bukan tenant.
+  bool get isBookinajaManaged => methodCode.toLowerCase() == 'bookinaja_qris_static';
+
   factory PosPaymentAttempt.fromJson(Map<String, dynamic> j) {
     int money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
     return PosPaymentAttempt(
       id: '${j['id'] ?? ''}',
       methodLabel: '${j['method_label'] ?? j['method_code'] ?? 'Pembayaran'}',
+      methodCode: '${j['method_code'] ?? ''}',
       verificationType: '${j['verification_type'] ?? ''}',
       amount: money(j['amount']),
       status: '${j['status'] ?? ''}',

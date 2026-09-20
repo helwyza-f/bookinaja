@@ -39,6 +39,13 @@ class PaymentMethod {
   /// Default online bila backend belum mengirim channel (baris lama).
   bool get isOnline => channel.toLowerCase() != 'offline';
 
+  /// QRIS Bookinaja platform-managed: QR & identitas provider dikelola platform,
+  /// aktivasi butuh rekening payout + consent T&C, verifikasi oleh tim Bookinaja.
+  /// Tenant hanya bisa on/off-kan lewat halaman khusus, tak bisa edit/hapus.
+  bool get isBookinajaManaged =>
+      provider.toLowerCase() == 'bookinaja_qris_static' ||
+      code.toLowerCase() == 'bookinaja_qris_static';
+
   /// Metode tunai / bayar di tempat. Di backend cash memakai
   /// verification_type 'manual' + provider 'cash', jadi deteksi via code/
   /// provider agar tak disamakan dgn transfer bank.

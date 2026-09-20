@@ -774,7 +774,7 @@ Gunakan transaksi nominal kecil dan label data uji yang jelas. Jangan menjalanka
 - [x] Wajibkan bukti customer. (metode manual non-cash wajib bukti — berlaku untuk QRIS Bookinaja; copy "tidak instan" + kode referensi dapat disalin)
 - [x] Tampilkan status rekonsiliasi secara read-only di tenant. (kartu pending & attempt list menampilkan status tanpa tombol verifikasi)
 - [x] Tambahkan halaman saldo payable dan pengajuan penarikan tenant. (web: `settings/saldo-bookinaja` — saldo tersedia/reserved/paid-out, ajukan+batalkan penarikan)
-- [ ] Sinkronkan web dan mobile. (web selesai; mobile Flutter menyusul)
+- [x] Sinkronkan web dan mobile. (mobile Flutter: layar QRIS Bookinaja — payout+T&C+aktivasi+saldo+penarikan; kartu read-only di Metode Pembayaran; panel bayar customer "verifikasi manual"; gate verify/reject read-only di booking_detail & kasir_order_detail)
 
 ### Fase 5 — QA dan rollout
 

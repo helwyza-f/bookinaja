@@ -2,6 +2,7 @@
 class PaymentAttempt {
   final String id;
   final String methodLabel;
+  final String methodCode;
   final int amount;
   final String status; // submitted | awaiting_verification | verified | rejected | ...
   final String paymentScope; // deposit | settlement
@@ -16,6 +17,7 @@ class PaymentAttempt {
   const PaymentAttempt({
     required this.id,
     required this.methodLabel,
+    this.methodCode = '',
     required this.amount,
     required this.status,
     this.paymentScope = '',
@@ -29,6 +31,10 @@ class PaymentAttempt {
   });
 
   bool get isPending => status == 'submitted' || status == 'awaiting_verification';
+
+  /// QRIS Bookinaja: diverifikasi tim Bookinaja, bukan tenant. Verifikasi manual
+  /// tenant tidak tersedia untuk attempt ini.
+  bool get isBookinajaManaged => methodCode.toLowerCase() == 'bookinaja_qris_static';
   bool get hasProof => proofUrl.trim().isNotEmpty;
   bool get isVerified => status == 'verified';
   bool get isRejected => status == 'rejected' || status == 'denied' || status == 'failed';
@@ -57,6 +63,7 @@ class PaymentAttempt {
     return PaymentAttempt(
       id: '${j['id'] ?? ''}',
       methodLabel: '${j['method_label'] ?? j['method_code'] ?? 'Pembayaran'}',
+      methodCode: '${j['method_code'] ?? ''}',
       amount: money(j['amount']),
       status: '${j['status'] ?? ''}'.toLowerCase(),
       paymentScope: '${j['payment_scope'] ?? ''}'.toLowerCase(),

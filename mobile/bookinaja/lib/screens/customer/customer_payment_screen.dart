@@ -342,6 +342,60 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   }
 
   Widget _instructionPanel(PayMethod m) {
+    if (m.isBookinajaManaged) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BK.accentSoft,
+          borderRadius: BorderRadius.circular(BK.rSm),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'QRIS Bookinaja — verifikasi manual',
+              style: BKText.bodySmN.copyWith(
+                fontWeight: FontWeight.w700,
+                color: BK.accent,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              m.merchantName,
+              style: BKText.bodySmN.copyWith(color: BK.ink2),
+            ),
+            if (m.qrImageUrl.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(BK.r10),
+                  child: BkImage(
+                    m.qrImageUrl,
+                    height: 200,
+                    fit: BoxFit.contain,
+                    error: const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 10),
+              Text(
+                'QRIS Bookinaja belum tersedia. Hubungi tim Bookinaja.',
+                style: BKText.bodySmN.copyWith(color: BK.ink2),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              'Scan, bayar tepat sesuai nominal, unggah bukti, lalu kirim. '
+              'Diverifikasi manual oleh tim Bookinaja — mohon tunggu, tidak '
+              'instan. Kode referensi muncul setelah dikirim.',
+              style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
+            ),
+          ],
+        ),
+      );
+    }
+
     final lines = <String>[];
     if (m.bankName.isNotEmpty) lines.add('Bank: ${m.bankName}');
     if (m.accountNumber.isNotEmpty) {

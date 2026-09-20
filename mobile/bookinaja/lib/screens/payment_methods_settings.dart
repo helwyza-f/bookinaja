@@ -13,6 +13,7 @@ import '../ui/toast.dart';
 import 'payment_gateway_settings.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
+import 'qris_bookinaja_screen.dart';
 
 /// Layar admin: kelola metode pembayaran tenant. Dikelompokkan per jenis
 /// (tunai / transfer manual / online) dengan status yang jelas. Metode manual
@@ -43,6 +44,9 @@ _Group _groupOf(PaymentMethod m) {
 /// SATU sumber kebenaran, dipakai gate simpan & state tombol — selaras aturan
 /// backend (transfer butuh bank+pemilik+no rek; QRIS butuh gambar QR).
 String? _incompleteReason(PaymentMethod m) {
+  // QRIS Bookinaja platform-managed: QR & kelengkapan diatur di halaman khusus,
+  // tak pernah memblokir simpan metode lain.
+  if (m.isBookinajaManaged) return null;
   if (!m.isActive || !m.isManual) return null;
   final meta = m.meta;
   switch (m.manualKind) {
@@ -173,7 +177,10 @@ class _View extends StatelessWidget {
         indexed.where((e) => _groupOf(e.$2) == g).toList();
 
     final cash = pick(_Group.cash);
-    final manual = pick(_Group.manual);
+    // QRIS Bookinaja platform-managed dipisah: dikelola di halaman khusus, bukan
+    // editor manual generik.
+    final managed = indexed.where((e) => e.$2.isBookinajaManaged).toList();
+    final manual = pick(_Group.manual).where((e) => !e.$2.isBookinajaManaged).toList();
     final gateway = pick(_Group.gateway);
     final activeCount = items.where((m) => m.isActive).length;
 
@@ -193,6 +200,11 @@ class _View extends StatelessWidget {
         ...manual.map((e) => _cardFor(c, e.$1, e.$2)),
         _addMethodButton(context, c),
         const SizedBox(height: 8),
+        if (managed.isNotEmpty) ...[
+          _section('QRIS BOOKINAJA', 'Dikelola & diverifikasi tim Bookinaja'),
+          ...managed.map((e) => _managedCard(context, e.$2)),
+          const SizedBox(height: 8),
+        ],
         if (gateway.isNotEmpty) ...[
           _section('PEMBAYARAN ONLINE', 'Otomatis via payment gateway'),
           _gatewayBanner(context, c),
@@ -214,6 +226,51 @@ class _View extends StatelessWidget {
             // Hanya metode manual (transfer/e-wallet/QRIS) yang bisa dihapus;
             // cash & gateway bawaan tetap.
             onDelete: m.isManual ? () => _confirmDelete(context, c, index, m) : null,
+          ),
+        ),
+      );
+
+  /// Kartu read-only QRIS Bookinaja: platform-managed, atur di halaman khusus.
+  Widget _managedCard(BuildContext context, PaymentMethod m) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.radius),
+          onTap: () => Navigator.of(context)
+              .push(adaptiveRoute(const QrisBookinajaScreen())),
+          child: BKCard(
+            child: Row(children: [
+              Container(
+                width: 40, height: 40,
+                decoration: BoxDecoration(
+                    color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+                child: const Icon(Icons.qr_code_2_rounded, color: BK.accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text('QRIS Bookinaja',
+                          style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: m.isActive ? BK.live.withValues(alpha: 0.14) : BK.card2,
+                          borderRadius: BorderRadius.circular(BK.rSm)),
+                      child: Text(m.isActive ? 'Aktif' : 'Nonaktif',
+                          style: BKText.small.copyWith(
+                              color: m.isActive ? BK.live : BK.ink3,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  ]),
+                  const SizedBox(height: 2),
+                  Text('Dikelola platform · atur payout, T&C & saldo',
+                      style: BKText.hintN),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: BK.ink3),
+            ]),
           ),
         ),
       );

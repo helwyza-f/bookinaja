@@ -5,6 +5,7 @@ class PayMethod {
   final String category;
   final String verificationType; // 'auto' | 'manual'
   final String channel; // 'online' | 'offline'
+  final String provider;
   final String instructions;
   final Map<String, dynamic> metadata;
 
@@ -14,11 +15,23 @@ class PayMethod {
     this.category = '',
     this.verificationType = 'manual',
     this.channel = 'online',
+    this.provider = '',
     this.instructions = '',
     this.metadata = const {},
   });
 
   bool get isManual => verificationType != 'auto';
+
+  /// QRIS Bookinaja platform-managed: QR & identitas provider dikelola platform,
+  /// diverifikasi manual oleh tim Bookinaja (bukan tenant).
+  bool get isBookinajaManaged =>
+      provider.toLowerCase() == 'bookinaja_qris_static' ||
+      code.toLowerCase() == 'bookinaja_qris_static';
+
+  String get merchantName {
+    final v = '${metadata['merchant_name'] ?? ''}';
+    return v.isNotEmpty ? v : 'Bookinaja';
+  }
 
   /// Bisa dibayar customer online dari HP (transfer/QRIS static). Offline
   /// (cash, QRIS/Debit EDC) hanya di lokasi. Default online utk baris lama.
@@ -37,6 +50,7 @@ class PayMethod {
         category: '${j['category'] ?? ''}',
         verificationType: '${j['verification_type'] ?? 'manual'}',
         channel: '${j['channel'] ?? 'online'}',
+        provider: '${j['provider'] ?? ''}',
         instructions: '${j['instructions'] ?? ''}',
         metadata: (j['metadata'] is Map) ? Map<String, dynamic>.from(j['metadata'] as Map) : const {},
       );

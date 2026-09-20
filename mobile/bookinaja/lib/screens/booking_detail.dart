@@ -243,23 +243,33 @@ class _DetailView extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: BK.live, padding: const EdgeInsets.symmetric(vertical: 11)),
-                    onPressed: disabled ? null : () => _run(context, () => c.verifyAttempt(a.id), 'Pembayaran diverifikasi'),
-                    child: const Text('✓ Verifikasi', style: TextStyle(fontWeight: FontWeight.w700)))),
-                  const SizedBox(width: 9),
-                  Expanded(child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: BK.critSoft, foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(vertical: 11)),
-                    onPressed: disabled ? null : () async {
-                      final reason = await _askReason(context, 'Tolak bukti?', 'Alasan penolakan',
-                          description: 'Bukti pembayaran ditolak dan customer perlu mengunggah ulang.',
-                          hint: 'mis. nominal tidak sesuai, bukti buram',
-                          confirmLabel: 'Tolak bukti', confirmColor: BK.crit);
-                      if (reason != null && context.mounted) await _run(context, () => c.rejectAttempt(a.id, reason: reason), 'Bukti ditolak');
-                    },
-                    child: const Text('Tolak', style: TextStyle(fontWeight: FontWeight.w700)))),
-                ]),
+                if (a.isBookinajaManaged)
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r10)),
+                    child: Text(
+                      'Diverifikasi oleh tim Bookinaja — verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
+                      style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
+                    ),
+                  )
+                else
+                  Row(children: [
+                    Expanded(child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: BK.live, padding: const EdgeInsets.symmetric(vertical: 11)),
+                      onPressed: disabled ? null : () => _run(context, () => c.verifyAttempt(a.id), 'Pembayaran diverifikasi'),
+                      child: const Text('✓ Verifikasi', style: TextStyle(fontWeight: FontWeight.w700)))),
+                    const SizedBox(width: 9),
+                    Expanded(child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: BK.critSoft, foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(vertical: 11)),
+                      onPressed: disabled ? null : () async {
+                        final reason = await _askReason(context, 'Tolak bukti?', 'Alasan penolakan',
+                            description: 'Bukti pembayaran ditolak dan customer perlu mengunggah ulang.',
+                            hint: 'mis. nominal tidak sesuai, bukti buram',
+                            confirmLabel: 'Tolak bukti', confirmColor: BK.crit);
+                        if (reason != null && context.mounted) await _run(context, () => c.rejectAttempt(a.id, reason: reason), 'Bukti ditolak');
+                      },
+                      child: const Text('Tolak', style: TextStyle(fontWeight: FontWeight.w700)))),
+                  ]),
               ]),
             ),
           const SizedBox(height: 14),

@@ -840,8 +840,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             const SizedBox(height: 8),
             Text('Catatan: ${a.payerNote}', style: BKText.captionN.copyWith(color: BK.ink2)),
           ],
+          // QRIS Bookinaja diverifikasi tim Bookinaja — tenant tak bisa verifikasi manual.
+          if (a.isPending && a.isBookinajaManaged) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: Text(
+                'Diverifikasi oleh tim Bookinaja — verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
+                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
+              ),
+            ),
+          ]
           // CTA verifikasi — muncul untuk attempt yang masih menunggu keputusan.
-          if (a.isPending && a.id.isNotEmpty) ...[
+          else if (a.isPending && a.id.isNotEmpty) ...[
             const SizedBox(height: 12),
             Row(children: [
               Expanded(

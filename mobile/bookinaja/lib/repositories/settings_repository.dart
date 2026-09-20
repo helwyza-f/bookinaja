@@ -3,6 +3,7 @@ import '../config.dart';
 import '../models/cancellation_policy.dart';
 import '../models/payment_gateway.dart';
 import '../models/payment_method.dart';
+import '../models/qris_bookinaja.dart';
 import '../models/promo.dart';
 import '../models/receipt_settings.dart';
 import '../models/staff.dart';
@@ -27,6 +28,93 @@ class SettingsRepository {
     });
     final parsed = _parseMethods(res);
     return parsed.isNotEmpty ? parsed : items;
+  }
+
+  // --- QRIS Bookinaja (platform-managed) ---
+
+  Future<BookinajaBalance> getBookinajaBalance() async {
+    final res = await _api.get('/admin/bookinaja-balance');
+    return BookinajaBalance.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  Future<List<BookinajaWithdrawal>> getBookinajaWithdrawals() async {
+    final res = await _api.get('/admin/bookinaja-balance/withdrawals');
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list
+        .whereType<Map>()
+        .map((e) => BookinajaWithdrawal.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<BookinajaWithdrawal> createBookinajaWithdrawal(int amount, String note) async {
+    final res = await _api.post('/admin/bookinaja-balance/withdrawals',
+        body: {'amount': amount, 'note': note});
+    return BookinajaWithdrawal.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  Future<void> cancelBookinajaWithdrawal(String id) =>
+      _api.post('/admin/bookinaja-balance/withdrawals/$id/cancel');
+
+  Future<BookinajaPayoutAccount> getBookinajaPayoutAccount() async {
+    final res = await _api.get('/admin/bookinaja-payout-account');
+    return BookinajaPayoutAccount.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  Future<BookinajaPayoutAccount> updateBookinajaPayoutAccount({
+    required String bankName,
+    required String accountName,
+    required String accountNumber,
+  }) async {
+    final res = await _api.put('/admin/bookinaja-payout-account', body: {
+      'payout_bank_name': bankName,
+      'payout_account_name': accountName,
+      'payout_account_number': accountNumber,
+    });
+    return BookinajaPayoutAccount.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  /// Terms aktif; null bila belum diterbitkan platform (404).
+  Future<QrisServiceTerms?> getActiveQrisTerms() async {
+    try {
+      final res = await _api.get('/admin/bookinaja-qris/terms');
+      return QrisServiceTerms.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<QrisServiceTerms> acceptActiveQrisTerms(String acceptanceText) async {
+    final res = await _api.post('/admin/bookinaja-qris/terms/accept',
+        body: {'acceptance_text': acceptanceText});
+    return QrisServiceTerms.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
+
+  /// Aktivasi/deaktivasi QRIS Bookinaja: backend PUT seluruh list, jadi baca
+  /// dulu daftar terbaru lalu flip is_active pada item provider platform.
+  Future<void> setBookinajaQrisActive(bool active) async {
+    final items = await getPaymentMethods();
+    final has = items.any((m) => m.isBookinajaManaged);
+    final next = items
+        .map((m) => m.isBookinajaManaged ? m.copyWith(isActive: active) : m)
+        .toList();
+    if (!has) {
+      next.add(PaymentMethod(
+        id: '',
+        code: 'bookinaja_qris_static',
+        displayName: 'QRIS Bookinaja',
+        category: 'manual',
+        verificationType: 'manual',
+        channel: 'online',
+        provider: 'bookinaja_qris_static',
+        instructions:
+            'Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja.',
+        isActive: active,
+        sortOrder: next.length + 1,
+        meta: const PaymentMethodMeta(),
+      ));
+    }
+    await savePaymentMethods(next);
   }
 
   // --- Promo / voucher ---
