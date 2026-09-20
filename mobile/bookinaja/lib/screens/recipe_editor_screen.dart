@@ -7,6 +7,7 @@ import '../repositories/inventory_repository.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../utils/stock_units.dart';
 
 /// Editor resep (BOM) satu menu: pilih bahan baku + takaran per porsi. Menu
 /// ber-resep memotong stok bahan baku (bukan stok item jual) saat terjual.
@@ -23,25 +24,6 @@ class RecipeEditorScreen extends StatefulWidget {
 
   @override
   State<RecipeEditorScreen> createState() => _RecipeEditorScreenState();
-}
-
-// Satuan per keluarga (mirror backend units.go) untuk dropdown.
-const _unitFamilies = <String, List<String>>{
-  'g': ['g', 'kg'],
-  'ml': ['ml', 'l'],
-  'pcs': ['pcs', 'porsi', 'buah'],
-};
-
-List<String> _unitsFor(String ingredientUnit) {
-  for (final fam in _unitFamilies.values) {
-    if (fam.contains(ingredientUnit)) return fam;
-  }
-  return [ingredientUnit]; // satuan tak dikenal → dirinya sendiri
-}
-
-double _toBase(double qty, String unit) {
-  const factor = {'g': 1.0, 'kg': 1000.0, 'ml': 1.0, 'l': 1000.0, 'pcs': 1.0, 'porsi': 1.0, 'buah': 1.0};
-  return qty * (factor[unit] ?? 1.0);
 }
 
 class _LineDraft {
@@ -74,6 +56,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _active = true;
+  int _itemPrice = 0; // harga jual menu (untuk margin)
   final List<_LineDraft> _lines = [];
 
   @override
@@ -92,12 +75,14 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    _itemPrice = widget.itemPrice;
     try {
       final rec = await _repo.getRecipe(widget.itemId);
       if (!mounted) return;
       _lines.clear();
       if (rec != null) {
         _active = rec.isActive;
+        if (rec.itemPrice > 0) _itemPrice = rec.itemPrice;
         for (final ln in rec.lines) {
           _lines.add(_LineDraft(
             ingredientId: ln.ingredientId,
@@ -126,8 +111,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     for (final l in _lines) {
       final q = double.tryParse(l.qty.text.trim().replaceAll(',', '.')) ?? 0;
       if (q <= 0) continue;
-      final needBase = _toBase(q, l.unit);
-      final stockBase = _toBase(l.stockQty, l.ingredientUnit);
+      final needBase = toBaseUnit(q, l.unit);
+      final stockBase = toBaseUnit(l.stockQty, l.ingredientUnit);
       if (needBase > 0) {
         final p = (stockBase / needBase).floorToDouble();
         if (minP < 0 || p < minP) minP = p;
@@ -207,7 +192,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final (portions, hpp) = _estimate();
-    final margin = widget.itemPrice - hpp;
+    final margin = _itemPrice - hpp;
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -282,8 +267,27 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     );
   }
 
+  // ingredientId bahan yang paling membatasi porsi (untuk penanda "pembatas").
+  String? _bottleneckId() {
+    String? id;
+    double minP = -1;
+    for (final l in _lines) {
+      final q = double.tryParse(l.qty.text.trim().replaceAll(',', '.')) ?? 0;
+      if (q <= 0) continue;
+      final needBase = toBaseUnit(q, l.unit);
+      if (needBase <= 0) continue;
+      final p = toBaseUnit(l.stockQty, l.ingredientUnit) / needBase;
+      if (minP < 0 || p < minP) {
+        minP = p;
+        id = l.ingredientId;
+      }
+    }
+    return id;
+  }
+
   Widget _lineCard(int idx, _LineDraft l) {
-    final units = _unitsFor(l.ingredientUnit);
+    final units = unitsInFamily(l.ingredientUnit);
+    final isBottleneck = _lines.length > 1 && _bottleneckId() == l.ingredientId;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -299,6 +303,12 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
             Expanded(
               child: Text(l.name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
             ),
+            if (isBottleneck)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: BK.pend.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(BK.r6)),
+                child: Text('Pembatas porsi', style: BKText.micro.copyWith(color: BK.pend, fontWeight: FontWeight.w800)),
+              ),
             IconButton(
               onPressed: () => setState(() {
                 _lines.removeAt(idx).qty.dispose();
@@ -382,8 +392,8 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _summaryRow('Cukup untuk', portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi'),
         const SizedBox(height: 6),
-        _summaryRow('HPP / porsi', hpp > 0 ? 'Rp${_rupiah(hpp)}' : '—'),
-        if (widget.itemPrice > 0 && hpp > 0) ...[
+        _summaryRow('HPP / porsi (modal bahan)', hpp > 0 ? 'Rp${_rupiah(hpp)}' : '—'),
+        if (_itemPrice > 0 && hpp > 0) ...[
           const SizedBox(height: 6),
           _summaryRow('Margin / porsi', 'Rp${_rupiah(margin)}',
               color: margin >= 0 ? BK.live : BK.crit),
@@ -432,6 +442,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
   final _name = TextEditingController();
   final _qty = TextEditingController();
   final _cost = TextEditingController();
+  final _threshold = TextEditingController();
   String _unit = 'g';
   bool _saving = false;
 
@@ -446,6 +457,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
     _name.dispose();
     _qty.dispose();
     _cost.dispose();
+    _threshold.dispose();
     super.dispose();
   }
 
@@ -480,6 +492,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
         unit: _unit,
         initialQty: double.tryParse(_qty.text.trim().replaceAll(',', '.')) ?? 0,
         costPrice: int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0,
+        lowStockThreshold: double.tryParse(_threshold.text.trim().replaceAll(',', '.')),
       );
       if (mounted) Navigator.of(context).pop(item); // langsung dipakai di resep
     } catch (e) {
@@ -625,6 +638,8 @@ class _IngredientPickerState extends State<_IngredientPicker> {
         ]),
         const SizedBox(height: 12),
         _tf('Harga beli / $_unit (opsional)', _cost, hint: 'mis. 120', number: true),
+        const SizedBox(height: 12),
+        _tf('Ingatkan bila stok menipis di (opsional)', _threshold, hint: 'mis. 200 $_unit', number: true),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: _saving ? null : _saveNew,

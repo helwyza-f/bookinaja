@@ -140,6 +140,10 @@ type Recipe struct {
 	Portions float64 `db:"-" json:"portions"`
 	// HPPPerPortion = Σ qty_base × cost bahan (per porsi).
 	HPPPerPortion float64 `db:"-" json:"hpp_per_portion"`
+	// ItemPrice = harga jual menu (untuk estimasi margin di editor).
+	ItemPrice int `db:"-" json:"item_price"`
+	// BottleneckName = bahan yang membatasi jumlah porsi (paling cepat habis).
+	BottleneckName string `db:"-" json:"bottleneck_name"`
 }
 
 // RecipeLine = satu bahan dalam resep + info bahan untuk tampilan.
@@ -174,12 +178,13 @@ type RecipeLineReq struct {
 
 // RecipeMenu = ringkasan menu ber-resep untuk layar Stok (nama + porsi + HPP).
 type RecipeMenu struct {
-	ItemID        uuid.UUID `json:"item_id"`
-	Name          string    `json:"name"`
-	Category      string    `json:"category"`
-	Portions      float64   `json:"portions"`
-	HPPPerPortion float64   `json:"hpp_per_portion"`
-	LineCount     int       `json:"line_count"`
+	ItemID         uuid.UUID `json:"item_id"`
+	Name           string    `json:"name"`
+	Category       string    `json:"category"`
+	Portions       float64   `json:"portions"`
+	HPPPerPortion  float64   `json:"hpp_per_portion"`
+	LineCount      int       `json:"line_count"`
+	BottleneckName string    `json:"bottleneck_name"`
 }
 
 // CreateIngredientReq = buat bahan baku baru (fnb_item is_sellable=false).

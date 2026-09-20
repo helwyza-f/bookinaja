@@ -69,7 +69,35 @@ func (r *Repository) GetRecipe(ctx context.Context, tenantID, itemID uuid.UUID) 
 	rec.Lines = lines
 	rec.Portions = portionsFromLines(rec.YieldQty, lines)
 	rec.HPPPerPortion = hppFromLines(rec.YieldQty, lines)
+	rec.BottleneckName = bottleneckFromLines(rec.YieldQty, lines)
+	var price float64
+	if err := r.db.GetContext(ctx, &price,
+		`SELECT price FROM fnb_items WHERE id = $1 AND tenant_id = $2`, itemID, tenantID); err == nil {
+		rec.ItemPrice = int(price)
+	}
 	return &rec, nil
+}
+
+// bottleneckFromLines mengembalikan nama bahan yang paling membatasi porsi.
+func bottleneckFromLines(yield float64, lines []RecipeLine) string {
+	if yield <= 0 {
+		yield = 1
+	}
+	name := ""
+	min := -1.0
+	for _, ln := range lines {
+		needBase := convertToBase(ln.Qty, ln.Unit) / yield
+		if needBase <= 0 {
+			continue
+		}
+		stockBase := convertToBase(ln.StockQty, ln.IngredientUnit)
+		portions := stockBase / needBase
+		if min < 0 || portions < min {
+			min = portions
+			name = ln.IngredientName
+		}
+	}
+	return name
 }
 
 // recipeLines memuat baris resep + snapshot info bahan (nama/satuan/stok/cost).
@@ -285,19 +313,21 @@ func (r *Repository) DeleteRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 // untuk section "Menu berbasis resep" di layar Stok.
 func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([]RecipeMenu, error) {
 	rows := []struct {
-		ItemID   uuid.UUID `db:"item_id"`
-		Name     string    `db:"name"`
-		Category string    `db:"category"`
-		Yield    float64   `db:"yield_qty"`
-		Qty      float64   `db:"qty"`
-		Unit     string    `db:"unit"`
-		IngUnit  string    `db:"ingredient_unit"`
-		StockQty float64   `db:"stock_qty"`
-		Cost     float64   `db:"cost_price"`
+		ItemID          uuid.UUID `db:"item_id"`
+		Name            string    `db:"name"`
+		Category        string    `db:"category"`
+		Yield           float64   `db:"yield_qty"`
+		Qty             float64   `db:"qty"`
+		Unit            string    `db:"unit"`
+		IngUnit         string    `db:"ingredient_unit"`
+		StockQty        float64   `db:"stock_qty"`
+		Cost            float64   `db:"cost_price"`
+		Name2Ingredient string    `db:"ingredient_name"`
 	}{}
 	if err := r.db.SelectContext(ctx, &rows, `
 		SELECT r.item_id, fi.name, fi.category, r.yield_qty,
-			rl.qty, rl.unit, ing.unit AS ingredient_unit, ing.stock_qty, ing.cost_price
+			rl.qty, rl.unit, ing.unit AS ingredient_unit, ing.stock_qty, ing.cost_price,
+			ing.name AS ingredient_name
 		FROM recipes r
 		JOIN fnb_items fi ON fi.id = r.item_id
 		JOIN recipe_lines rl ON rl.recipe_id = r.id
@@ -310,6 +340,7 @@ func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([
 		menu   RecipeMenu
 		minP   float64
 		hasMin bool
+		bnName string
 	}
 	order := []uuid.UUID{}
 	m := map[uuid.UUID]*agg{}
@@ -329,10 +360,11 @@ func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([
 		a.menu.HPPPerPortion += needBase * row.Cost
 		if needBase > 0 {
 			stockBase := convertToBase(row.StockQty, row.IngUnit)
-			p := float64(int64(stockBase / needBase))
+			p := stockBase / needBase
 			if !a.hasMin || p < a.minP {
 				a.minP = p
 				a.hasMin = true
+				a.bnName = row.Name2Ingredient
 			}
 		}
 	}
@@ -340,7 +372,8 @@ func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([
 	for _, id := range order {
 		a := m[id]
 		if a.hasMin {
-			a.menu.Portions = a.minP
+			a.menu.Portions = float64(int64(a.minP))
+			a.menu.BottleneckName = a.bnName
 		}
 		out = append(out, a.menu)
 	}

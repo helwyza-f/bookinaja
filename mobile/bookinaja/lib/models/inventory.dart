@@ -255,6 +255,8 @@ class Recipe {
   final List<RecipeLine> lines;
   final double portions; // -1 = n/a
   final int hppPerPortion;
+  final int itemPrice;
+  final String bottleneckName;
 
   const Recipe({
     this.itemId = '',
@@ -264,6 +266,8 @@ class Recipe {
     this.lines = const [],
     this.portions = -1,
     this.hppPerPortion = 0,
+    this.itemPrice = 0,
+    this.bottleneckName = '',
   });
 
   factory Recipe.fromJson(Map<String, dynamic> j) => Recipe(
@@ -277,6 +281,8 @@ class Recipe {
             .toList(),
         portions: j['portions'] == null ? -1 : _num(j['portions']),
         hppPerPortion: _int(j['hpp_per_portion']),
+        itemPrice: _int(j['item_price']),
+        bottleneckName: _str(j['bottleneck_name']),
       );
 }
 
@@ -288,6 +294,7 @@ class RecipeMenu {
   final double portions; // -1 = n/a
   final int hppPerPortion;
   final int lineCount;
+  final String bottleneckName;
 
   const RecipeMenu({
     required this.itemId,
@@ -296,6 +303,7 @@ class RecipeMenu {
     this.portions = -1,
     this.hppPerPortion = 0,
     this.lineCount = 0,
+    this.bottleneckName = '',
   });
 
   String get portionLabel => portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi';
@@ -312,6 +320,7 @@ class RecipeMenu {
         portions: j['portions'] == null ? -1 : _num(j['portions']),
         hppPerPortion: _int(j['hpp_per_portion']),
         lineCount: _int(j['line_count']),
+        bottleneckName: _str(j['bottleneck_name']),
       );
 }
 

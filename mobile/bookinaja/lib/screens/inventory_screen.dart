@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../utils/stock_units.dart';
 import 'recipe_editor_screen.dart';
 
 /// Hub Inventory (stok) tenant: setelan modul, daftar item terlacak + stok,
@@ -159,7 +160,28 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (_items.isEmpty && _recipeMenus.isEmpty) {
       return [_emptyState()];
     }
+    final lowOut = _items.where((e) => e.status == 'low' || e.status == 'out').length +
+        _recipeMenus.where((m) => m.portions == 0).length;
     return [
+      if (lowOut > 0) ...[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: BK.pend.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: BK.pend.withValues(alpha: 0.3)),
+          ),
+          child: Row(children: [
+            const Icon(Icons.warning_amber_rounded, size: 18, color: BK.pend),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('$lowOut item perlu perhatian (menipis / habis)',
+                  style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
+      ],
       if (_items.isNotEmpty) ...[
         Row(children: [
           Expanded(child: Text('ITEM DILACAK', style: BKText.hintN.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1))),
@@ -237,7 +259,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       style: BKText.micro.copyWith(color: out ? BK.crit : BK.accent, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 8),
-                Text('${m.lineCount} bahan', style: BKText.micro.copyWith(color: BK.ink3)),
+                Flexible(
+                  child: Text(
+                    m.bottleneckName.isNotEmpty && !out ? 'dibatasi ${m.bottleneckName}' : '${m.lineCount} bahan',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.micro.copyWith(color: BK.ink3),
+                  ),
+                ),
               ]),
             ]),
           ),
@@ -306,7 +335,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+              Row(children: [
+                Flexible(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong)),
+                if (it.kind == 'ingredient') ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: BK.ink3.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(BK.r4)),
+                    child: Text('Bahan', style: BKText.micro.copyWith(color: BK.ink2, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ]),
               const SizedBox(height: 2),
               Row(children: [
                 Container(
@@ -411,6 +450,13 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   final _qty = TextEditingController();
   final _cost = TextEditingController();
   final _note = TextEditingController();
+  late String _unit; // satuan input (bisa beda dari satuan dasar, mis. kg vs g)
+
+  @override
+  void initState() {
+    super.initState();
+    _unit = widget.item.unit;
+  }
 
   @override
   void dispose() {
@@ -426,17 +472,13 @@ class _AdjustSheetState extends State<_AdjustSheet> {
       BkToast.warning(context, 'Isi jumlah dulu');
       return;
     }
-    // restock = tambah (+), waste = kurang (−), manual = koreksi (pakai tanda user).
-    double delta;
-    switch (_mode) {
-      case 'waste':
-        delta = -qty;
-      case 'manual':
-        delta = qty; // manual: user isi + / - lewat toggle? sederhana: + saja
-      default:
-        delta = qty;
-    }
-    final cost = int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0;
+    // Konversi ke satuan dasar (mis. 1 kg → 1000 g) sebelum simpan.
+    final baseQty = toBaseUnit(qty, _unit);
+    // restock = tambah (+), waste = kurang (−), manual = koreksi (+).
+    final delta = _mode == 'waste' ? -baseQty : baseQty;
+    // Harga beli diinput per satuan input → konversi ke per satuan dasar.
+    final costInput = int.tryParse(_cost.text.trim().replaceAll('.', '')) ?? 0;
+    final cost = costInput <= 0 ? 0 : (costInput / unitFactor(_unit)).round();
     Navigator.of(context).pop(_AdjustResult(delta, _mode, cost, _note.text.trim()));
   }
 
@@ -461,10 +503,33 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           const SizedBox(height: 16),
           _segmented(),
           const SizedBox(height: 14),
-          _field(_qty, _mode == 'waste' ? 'Jumlah keluar' : 'Jumlah masuk', keyboard: true),
+          Builder(builder: (_) {
+            final units = unitsInFamily(widget.item.unit);
+            final qtyField = _field(_qty, _mode == 'waste' ? 'Jumlah keluar' : 'Jumlah masuk', keyboard: true);
+            if (units.length <= 1) return qtyField;
+            return Row(children: [
+              Expanded(flex: 2, child: qtyField),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 1,
+                child: DropdownButtonFormField<String>(
+                  initialValue: units.contains(_unit) ? _unit : units.first,
+                  items: units.map((u) => DropdownMenuItem(value: u, child: Text(u, style: BKText.bodyN.copyWith(color: BK.ink)))).toList(),
+                  onChanged: (v) => setState(() => _unit = v ?? _unit),
+                  dropdownColor: BK.card,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: BK.card2,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10), borderSide: BorderSide.none),
+                  ),
+                ),
+              ),
+            ]);
+          }),
           if (_mode == 'restock') ...[
             const SizedBox(height: 10),
-            _field(_cost, 'Harga beli / unit (opsional)', keyboard: true),
+            _field(_cost, 'Harga beli / $_unit (opsional)', keyboard: true),
           ],
           const SizedBox(height: 10),
           _field(_note, 'Catatan (opsional)'),
@@ -549,6 +614,15 @@ class _MovementsSheet extends StatelessWidget {
     }
   }
 
+  static String _fmtNumU(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  static String _fmtDate(DateTime d) {
+    const bulan = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '${d.day} ${bulan[d.month]} $hh:$mm';
+  }
+
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
@@ -576,6 +650,14 @@ class _MovementsSheet extends StatelessWidget {
                 if (rows.isEmpty) {
                   return Center(child: Text('Belum ada mutasi', style: BKText.hintN));
                 }
+                // Saldo berjalan: baris terbaru (i=0) berakhir di stok saat ini;
+                // mundur dgn mengurangi delta baris yang lebih baru.
+                final balances = <double>[];
+                double run = item.stockQty;
+                for (int i = 0; i < rows.length; i++) {
+                  balances.add(run);
+                  run -= rows[i].delta;
+                }
                 return ListView.separated(
                   controller: controller,
                   itemCount: rows.length,
@@ -583,9 +665,12 @@ class _MovementsSheet extends StatelessWidget {
                   itemBuilder: (_, i) {
                     final m = rows[i];
                     final pos = m.delta >= 0;
-                    final qtyStr = (m.delta == m.delta.roundToDouble())
-                        ? m.delta.toStringAsFixed(0)
-                        : m.delta.toStringAsFixed(2);
+                    final qtyStr = _fmtNumU(m.delta.abs());
+                    final meta = [
+                      if (m.createdAt != null) _fmtDate(m.createdAt!),
+                      if (m.actorName.isNotEmpty) m.actorName,
+                      if (m.note.isNotEmpty) m.note,
+                    ].join(' · ');
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       child: Row(children: [
@@ -593,22 +678,19 @@ class _MovementsSheet extends StatelessWidget {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(_reasonLabel(m.reason), style: BKText.bodyStrong),
                             const SizedBox(height: 2),
-                            Text(
-                              [
-                                if (m.actorName.isNotEmpty) m.actorName,
-                                if (m.note.isNotEmpty) m.note,
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: BKText.hintN,
-                            ),
+                            Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: BKText.hintN),
                           ]),
                         ),
-                        Text('${pos ? '+' : ''}$qtyStr',
-                            style: BKText.bodyStrong.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: pos ? BK.live : BK.crit,
-                            )),
+                        const SizedBox(width: 8),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text('${pos ? '+' : '−'}$qtyStr ${item.unit}',
+                              style: BKText.bodyStrong.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: pos ? BK.live : BK.crit,
+                              )),
+                          const SizedBox(height: 2),
+                          Text('→ ${_fmtNumU(balances[i])} ${item.unit}', style: BKText.micro.copyWith(color: BK.ink3)),
+                        ]),
                       ]),
                     );
                   },
