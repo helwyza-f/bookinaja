@@ -1443,11 +1443,15 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   }
 
   Future<void> _openCopyPicker() async {
-    final picked = await showModalBottomSheet<AddonSuggestion>(
+    // Center dialog (bukan bottom sheet) — dibuka dari dalam sheet editor item,
+    // jadi hindari tumpukan bottom sheet.
+    final picked = await showDialog<AddonSuggestion>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddonCopySheet(suggestions: _suggestions),
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+        child: _AddonCopySheet(suggestions: _suggestions),
+      ),
     );
     if (picked != null) _applySuggestion(picked);
   }
@@ -1493,15 +1497,14 @@ class _AddonCopySheetState extends State<_AddonCopySheet> {
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
-        decoration: const BoxDecoration(color: BK.bg, borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r22))),
+        decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.r16)),
+        clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 12),
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)))),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 18),
                 child: Align(

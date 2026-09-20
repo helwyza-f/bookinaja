@@ -3,32 +3,24 @@ import 'package:image_picker/image_picker.dart';
 
 import '../theme.dart';
 
-/// Sheet pilih sumber gambar yang KONSISTEN se-app: dua kartu bersanding
-/// (kiri-kanan) — Kamera & Galeri. Dipakai di sisi admin maupun customer supaya
-/// tampilannya seragam. Mengembalikan [ImageSource] terpilih atau null bila batal.
+/// Pemilih sumber gambar yang KONSISTEN se-app: dua kartu bersanding — Kamera &
+/// Galeri. Dirender sebagai CENTER DIALOG (bukan bottom sheet) agar aman dipanggil
+/// dari dalam bottom sheet lain (mis. form pengeluaran, sheet pembayaran) tanpa
+/// menumpuk sheet. Mengembalikan [ImageSource] terpilih atau null bila batal.
 Future<ImageSource?> pickImageSource(
   BuildContext context, {
   String title = 'Tambah foto',
 }) {
-  return showModalBottomSheet<ImageSource>(
+  return showDialog<ImageSource>(
     context: context,
-    backgroundColor: BK.card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
-    ),
-    builder: (ctx) => SafeArea(
+    builder: (ctx) => Dialog(
+      backgroundColor: BK.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(
-            child: Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4)),
-            ),
-          ),
-          const SizedBox(height: 14),
           Text(title, style: BKText.t17),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(children: [
             Expanded(
               child: _SourceCard(

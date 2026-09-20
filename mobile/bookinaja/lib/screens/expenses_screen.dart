@@ -945,43 +945,46 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
       _category,
     ].map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
     if (!mounted) return;
-    final picked = await showModalBottomSheet<String>(
+    // Center dialog (bukan bottom sheet) — dipanggil dari dalam form sheet, jadi
+    // hindari tumpukan bottom sheet.
+    final picked = await showDialog<String>(
       context: context,
-      backgroundColor: BK.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(4))),
-          Padding(
-            padding: EdgeInsets.fromLTRB(20, 14, 20, 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Kategori', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+      builder: (ctx) => Dialog(
+        backgroundColor: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.6),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Kategori', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              ),
             ),
-          ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final cat in options)
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final cat in options)
+                    ListTile(
+                      title: Text(cat,
+                          style: BKText.bodyLg.copyWith(color: _category == cat ? BK.accent : BK.ink)),
+                      trailing: _category == cat ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
+                      onTap: () => Navigator.pop(ctx, cat),
+                    ),
                   ListTile(
-                    title: Text(cat,
-                        style: BKText.bodyLg.copyWith(color: _category == cat ? BK.accent : BK.ink)),
-                    trailing: _category == cat ? const Icon(Icons.check_rounded, color: BK.accent, size: 20) : null,
-                    onTap: () => Navigator.pop(ctx, cat),
+                    leading: const Icon(Icons.add_rounded, color: BK.accent, size: 20),
+                    title: Text('Kategori baru…',
+                        style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
+                    onTap: () => Navigator.pop(ctx, _kNewCategorySentinel),
                   ),
-                ListTile(
-                  leading: const Icon(Icons.add_rounded, color: BK.accent, size: 20),
-                  title: Text('Kategori baru…',
-                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
-                  onTap: () => Navigator.pop(ctx, _kNewCategorySentinel),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-        ]),
+            const SizedBox(height: 8),
+          ]),
+        ),
       ),
     );
     if (picked == null || !mounted) return;
