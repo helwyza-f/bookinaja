@@ -12,6 +12,7 @@ import '../ui/toast.dart';
 import '../ui/mascot.dart';
 import '../ui/gallery_viewer.dart';
 import '../ui/image_source_sheet.dart';
+import '../ui/center_dialog.dart';
 
 const _monthShort = [
   '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
@@ -949,12 +950,10 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
     // hindari tumpukan bottom sheet.
     final picked = await showDialog<String>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: BK.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.6),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+      builder: (ctx) => BkDialog(
+        padding: EdgeInsets.zero,
+        maxHeightFactor: 0.6,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
               child: Align(
@@ -984,7 +983,6 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
             ),
             const SizedBox(height: 8),
           ]),
-        ),
       ),
     );
     if (picked == null || !mounted) return;

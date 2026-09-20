@@ -1450,7 +1450,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       builder: (_) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-        child: _AddonCopySheet(suggestions: _suggestions),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: _AddonCopySheet(suggestions: _suggestions),
+        ),
       ),
     );
     if (picked != null) _applySuggestion(picked);

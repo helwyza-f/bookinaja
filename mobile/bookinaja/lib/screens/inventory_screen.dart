@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../ui/center_dialog.dart';
 import '../utils/stock_units.dart';
 import 'recipe_editor_screen.dart';
 
@@ -827,14 +828,9 @@ class _OpnameScreenState extends State<OpnameScreen> {
     }
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dctx) => Dialog(
-        backgroundColor: BK.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(dctx).size.height * 0.7),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      builder: (dctx) => BkDialog(
+        maxHeightFactor: 0.7,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Tutup opname?', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
               Text(
@@ -879,8 +875,6 @@ class _OpnameScreenState extends State<OpnameScreen> {
                 ),
               ]),
             ]),
-          ),
-        ),
       ),
     );
     if (ok == true) _close();
@@ -1119,12 +1113,8 @@ class _TrackPickerSheetState extends State<_TrackPickerSheet> {
   Future<String?> _chooseType(InventoryItem it) {
     return showDialog<String>(
       context: context,
-      builder: (_) => Dialog(
-        backgroundColor: BK.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      builder: (_) => BkDialog(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Tipe stok — ${it.name}', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             Text('Barang jadi dihitung per unit; menu olahan dihitung dari bahan baku.',
@@ -1134,7 +1124,6 @@ class _TrackPickerSheetState extends State<_TrackPickerSheet> {
             const SizedBox(height: 10),
             _typeTile(Icons.receipt_long_outlined, 'Berbasis resep', 'Menu olahan (kopi, dll) — potong bahan baku', () => Navigator.pop(context, 'resep')),
           ]),
-        ),
       ),
     );
   }

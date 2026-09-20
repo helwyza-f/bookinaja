@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../theme.dart';
+import 'center_dialog.dart';
 
 /// Pemilih sumber gambar yang KONSISTEN se-app: dua kartu bersanding — Kamera &
 /// Galeri. Dirender sebagai CENTER DIALOG (bukan bottom sheet) agar aman dipanggil
@@ -13,33 +14,29 @@ Future<ImageSource?> pickImageSource(
 }) {
   return showDialog<ImageSource>(
     context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: BK.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: BKText.t17),
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
-              child: _SourceCard(
-                icon: Icons.photo_camera_outlined,
-                label: 'Kamera',
-                onTap: () => Navigator.pop(ctx, ImageSource.camera),
-              ),
+    builder: (ctx) => BkDialog(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: BKText.t17),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: _SourceCard(
+              icon: Icons.photo_camera_outlined,
+              label: 'Kamera',
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _SourceCard(
-                icon: Icons.photo_library_outlined,
-                label: 'Galeri',
-                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-              ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _SourceCard(
+              icon: Icons.photo_library_outlined,
+              label: 'Galeri',
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
-          ]),
+          ),
         ]),
-      ),
+      ]),
     ),
   );
 }

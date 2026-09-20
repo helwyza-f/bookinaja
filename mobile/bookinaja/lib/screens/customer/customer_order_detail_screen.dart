@@ -531,7 +531,9 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         backgroundColor: BK.card,
         insetPadding: const EdgeInsets.all(24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r20)),
-        child: Padding(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('Tunjukkan ke kasir', style: BKText.title),
@@ -565,6 +567,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             const SizedBox(height: 8),
             TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')),
           ]),
+        ),
         ),
       ),
     );
