@@ -172,6 +172,16 @@ type RecipeLineReq struct {
 	Note         string  `json:"note"`
 }
 
+// RecipeMenu = ringkasan menu ber-resep untuk layar Stok (nama + porsi + HPP).
+type RecipeMenu struct {
+	ItemID        uuid.UUID `json:"item_id"`
+	Name          string    `json:"name"`
+	Category      string    `json:"category"`
+	Portions      float64   `json:"portions"`
+	HPPPerPortion float64   `json:"hpp_per_portion"`
+	LineCount     int       `json:"line_count"`
+}
+
 // CreateIngredientReq = buat bahan baku baru (fnb_item is_sellable=false).
 type CreateIngredientReq struct {
 	Name              string   `json:"name" binding:"required"`

@@ -80,3 +80,7 @@ func (s *Service) ListIngredients(ctx context.Context, tenantID uuid.UUID, searc
 func (s *Service) CreateIngredient(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID, req CreateIngredientReq) (Item, error) {
 	return s.repo.CreateIngredient(ctx, tenantID, actorID, req)
 }
+
+func (s *Service) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([]RecipeMenu, error) {
+	return s.repo.ListRecipeMenus(ctx, tenantID)
+}

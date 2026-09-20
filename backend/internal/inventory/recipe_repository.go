@@ -281,6 +281,72 @@ func (r *Repository) DeleteRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 	return nil
 }
 
+// ListRecipeMenus = daftar menu ber-resep aktif + porsi efektif & HPP per porsi,
+// untuk section "Menu berbasis resep" di layar Stok.
+func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([]RecipeMenu, error) {
+	rows := []struct {
+		ItemID   uuid.UUID `db:"item_id"`
+		Name     string    `db:"name"`
+		Category string    `db:"category"`
+		Yield    float64   `db:"yield_qty"`
+		Qty      float64   `db:"qty"`
+		Unit     string    `db:"unit"`
+		IngUnit  string    `db:"ingredient_unit"`
+		StockQty float64   `db:"stock_qty"`
+		Cost     float64   `db:"cost_price"`
+	}{}
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT r.item_id, fi.name, fi.category, r.yield_qty,
+			rl.qty, rl.unit, ing.unit AS ingredient_unit, ing.stock_qty, ing.cost_price
+		FROM recipes r
+		JOIN fnb_items fi ON fi.id = r.item_id
+		JOIN recipe_lines rl ON rl.recipe_id = r.id
+		JOIN fnb_items ing ON ing.id = rl.ingredient_id
+		WHERE r.tenant_id = $1 AND r.is_active
+		ORDER BY fi.name`, tenantID); err != nil {
+		return nil, err
+	}
+	type agg struct {
+		menu   RecipeMenu
+		minP   float64
+		hasMin bool
+	}
+	order := []uuid.UUID{}
+	m := map[uuid.UUID]*agg{}
+	for _, row := range rows {
+		a, ok := m[row.ItemID]
+		if !ok {
+			a = &agg{menu: RecipeMenu{ItemID: row.ItemID, Name: row.Name, Category: row.Category, Portions: -1}}
+			m[row.ItemID] = a
+			order = append(order, row.ItemID)
+		}
+		yield := row.Yield
+		if yield <= 0 {
+			yield = 1
+		}
+		needBase := convertToBase(row.Qty, row.Unit) / yield
+		a.menu.LineCount++
+		a.menu.HPPPerPortion += needBase * row.Cost
+		if needBase > 0 {
+			stockBase := convertToBase(row.StockQty, row.IngUnit)
+			p := float64(int64(stockBase / needBase))
+			if !a.hasMin || p < a.minP {
+				a.minP = p
+				a.hasMin = true
+			}
+		}
+	}
+	out := make([]RecipeMenu, 0, len(order))
+	for _, id := range order {
+		a := m[id]
+		if a.hasMin {
+			a.menu.Portions = a.minP
+		}
+		out = append(out, a.menu)
+	}
+	return out, nil
+}
+
 // ---------- Ingredient (bahan baku = fnb_items is_sellable=false) ----------
 
 // CreateIngredient membuat bahan baku baru sebagai fnb_item non-jual terlacak.

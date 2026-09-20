@@ -146,6 +146,13 @@ class InventoryRepository {
     return list.whereType<Map>().map((e) => InventoryItem.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
+  /// Daftar menu ber-resep + porsi efektif (untuk section di layar Stok).
+  Future<List<RecipeMenu>> recipeMenus() async {
+    final res = await _api.get('/admin/inventory/recipe-menus');
+    final list = (res is Map && res['menus'] is List) ? res['menus'] as List : const [];
+    return list.whereType<Map>().map((e) => RecipeMenu.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
   /// Buat bahan baku baru (fnb_item non-jual terlacak).
   Future<InventoryItem> createIngredient({
     required String name,

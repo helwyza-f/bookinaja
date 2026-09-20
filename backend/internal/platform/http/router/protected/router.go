@@ -480,6 +480,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						op.GET("/items/:id/recipe", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.GetRecipe)
 						op.PUT("/items/:id/recipe", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.UpsertRecipe)
 						op.DELETE("/items/:id/recipe", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.DeleteRecipe)
+						op.GET("/recipe-menus", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListRecipeMenus)
 						op.GET("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListIngredients)
 						op.POST("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.CreateIngredient)
 					}

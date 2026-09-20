@@ -280,6 +280,41 @@ class Recipe {
       );
 }
 
+/// Ringkasan menu ber-resep untuk section "Menu berbasis resep" di layar Stok.
+class RecipeMenu {
+  final String itemId;
+  final String name;
+  final String category;
+  final double portions; // -1 = n/a
+  final int hppPerPortion;
+  final int lineCount;
+
+  const RecipeMenu({
+    required this.itemId,
+    this.name = '',
+    this.category = '',
+    this.portions = -1,
+    this.hppPerPortion = 0,
+    this.lineCount = 0,
+  });
+
+  String get portionLabel => portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi';
+  String get status {
+    if (portions < 0) return 'ok';
+    if (portions <= 0) return 'out';
+    return 'ok';
+  }
+
+  factory RecipeMenu.fromJson(Map<String, dynamic> j) => RecipeMenu(
+        itemId: _str(j['item_id']),
+        name: _str(j['name']),
+        category: _str(j['category']),
+        portions: j['portions'] == null ? -1 : _num(j['portions']),
+        hppPerPortion: _int(j['hpp_per_portion']),
+        lineCount: _int(j['line_count']),
+      );
+}
+
 /// Sesi opname + baris (GET /inventory/opname/current).
 class OpnameView {
   final OpnameSession? session;

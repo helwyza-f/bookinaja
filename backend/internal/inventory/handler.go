@@ -178,6 +178,21 @@ func (h *Handler) SetTracking(c *gin.Context) {
 	c.JSON(http.StatusOK, item)
 }
 
+// GET /admin/inventory/recipe-menus
+func (h *Handler) ListRecipeMenus(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	menus, err := h.service.ListRecipeMenus(c.Request.Context(), tenantID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"menus": menus})
+}
+
 // GET /admin/inventory/opname/current
 func (h *Handler) CurrentOpname(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)
