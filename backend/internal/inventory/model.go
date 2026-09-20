@@ -185,6 +185,7 @@ type RecipeMenu struct {
 	HPPPerPortion  float64   `json:"hpp_per_portion"`
 	LineCount      int       `json:"line_count"`
 	BottleneckName string    `json:"bottleneck_name"`
+	ItemPrice      int       `json:"item_price"` // harga jual (untuk margin)
 }
 
 // CreateIngredientReq = buat bahan baku baru (fnb_item is_sellable=false).

@@ -104,6 +104,13 @@ class InventoryRepository {
     await _api.post('/admin/inventory/opname/cancel');
   }
 
+  /// Riwayat sesi opname tertutup (audit) + baris selisih.
+  Future<List<OpnameView>> opnameHistory({int limit = 20}) async {
+    final res = await _api.get('/admin/inventory/opname/history?limit=$limit');
+    final list = (res is Map && res['sessions'] is List) ? res['sessions'] as List : const [];
+    return list.map((e) => OpnameView.fromJson(e)).toList();
+  }
+
   // ---------- Resep / Bahan baku (Fase 2 / BOM) ----------
 
   /// Resep item (null bila item tak ber-resep).

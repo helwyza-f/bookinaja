@@ -84,3 +84,7 @@ func (s *Service) CreateIngredient(ctx context.Context, tenantID uuid.UUID, acto
 func (s *Service) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([]RecipeMenu, error) {
 	return s.repo.ListRecipeMenus(ctx, tenantID)
 }
+
+func (s *Service) OpnameHistory(ctx context.Context, tenantID uuid.UUID, limit int) ([]OpnameView, error) {
+	return s.repo.OpnameHistory(ctx, tenantID, limit)
+}

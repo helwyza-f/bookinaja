@@ -295,6 +295,7 @@ class RecipeMenu {
   final int hppPerPortion;
   final int lineCount;
   final String bottleneckName;
+  final int itemPrice;
 
   const RecipeMenu({
     required this.itemId,
@@ -304,8 +305,11 @@ class RecipeMenu {
     this.hppPerPortion = 0,
     this.lineCount = 0,
     this.bottleneckName = '',
+    this.itemPrice = 0,
   });
 
+  int get margin => itemPrice - hppPerPortion;
+  int get marginPct => itemPrice > 0 ? (margin / itemPrice * 100).round() : 0;
   String get portionLabel => portions < 0 ? '—' : '${portions.toStringAsFixed(0)} porsi';
   String get status {
     if (portions < 0) return 'ok';
@@ -321,6 +325,7 @@ class RecipeMenu {
         hppPerPortion: _int(j['hpp_per_portion']),
         lineCount: _int(j['line_count']),
         bottleneckName: _str(j['bottleneck_name']),
+        itemPrice: _int(j['item_price']),
       );
 }
 

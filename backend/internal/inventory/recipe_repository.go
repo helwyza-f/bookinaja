@@ -323,9 +323,10 @@ func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([
 		StockQty        float64   `db:"stock_qty"`
 		Cost            float64   `db:"cost_price"`
 		Name2Ingredient string    `db:"ingredient_name"`
+		Price           float64   `db:"price"`
 	}{}
 	if err := r.db.SelectContext(ctx, &rows, `
-		SELECT r.item_id, fi.name, fi.category, r.yield_qty,
+		SELECT r.item_id, fi.name, fi.category, fi.price, r.yield_qty,
 			rl.qty, rl.unit, ing.unit AS ingredient_unit, ing.stock_qty, ing.cost_price,
 			ing.name AS ingredient_name
 		FROM recipes r
@@ -347,7 +348,7 @@ func (r *Repository) ListRecipeMenus(ctx context.Context, tenantID uuid.UUID) ([
 	for _, row := range rows {
 		a, ok := m[row.ItemID]
 		if !ok {
-			a = &agg{menu: RecipeMenu{ItemID: row.ItemID, Name: row.Name, Category: row.Category, Portions: -1}}
+			a = &agg{menu: RecipeMenu{ItemID: row.ItemID, Name: row.Name, Category: row.Category, Portions: -1, ItemPrice: int(row.Price)}}
 			m[row.ItemID] = a
 			order = append(order, row.ItemID)
 		}

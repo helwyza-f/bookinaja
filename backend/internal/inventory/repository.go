@@ -514,6 +514,41 @@ func (r *Repository) CloseOpname(ctx context.Context, tenantID uuid.UUID, actorI
 	return &OpnameView{Session: closed, Lines: linesOut}, nil
 }
 
+// OpnameHistory mengembalikan sesi opname tertutup (audit) + barisnya, terbaru
+// dulu. LEFT JOIN agar baris tetap muncul walau item bahan sudah dihapus.
+func (r *Repository) OpnameHistory(ctx context.Context, tenantID uuid.UUID, limit int) ([]OpnameView, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	var sessions []OpnameSession
+	if err := r.db.SelectContext(ctx, &sessions, `
+		SELECT id, tenant_id, status, started_by, started_by_name, started_at,
+			closed_by, closed_by_name, closed_at, note
+		FROM stock_opname_sessions
+		WHERE tenant_id = $1 AND status = 'closed'
+		ORDER BY closed_at DESC NULLS LAST
+		LIMIT $2`, tenantID, limit); err != nil {
+		return nil, err
+	}
+	out := make([]OpnameView, 0, len(sessions))
+	for _, s := range sessions {
+		lines := []OpnameLine{}
+		if err := r.db.SelectContext(ctx, &lines, `
+			SELECT l.id, l.session_id, l.item_id,
+				COALESCE(fi.name, '(item dihapus)') AS item_name,
+				COALESCE(fi.unit, '') AS unit,
+				l.system_qty, l.counted_qty, l.variance, l.note
+			FROM stock_opname_lines l
+			LEFT JOIN fnb_items fi ON fi.id = l.item_id
+			WHERE l.session_id = $1
+			ORDER BY item_name ASC`, s.ID); err != nil {
+			return nil, err
+		}
+		out = append(out, OpnameView{Session: s, Lines: lines})
+	}
+	return out, nil
+}
+
 // CancelOpname membatalkan sesi terbuka tanpa penyesuaian stok.
 func (r *Repository) CancelOpname(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID) error {
 	res, err := r.db.ExecContext(ctx, `

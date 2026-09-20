@@ -193,6 +193,25 @@ func (h *Handler) ListRecipeMenus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"menus": menus})
 }
 
+// GET /admin/inventory/opname/history
+func (h *Handler) OpnameHistory(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	limit := 0
+	if v := c.Query("limit"); v != "" {
+		limit, _ = strconv.Atoi(v)
+	}
+	sessions, err := h.service.OpnameHistory(c.Request.Context(), tenantID, limit)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"sessions": sessions})
+}
+
 // GET /admin/inventory/opname/current
 func (h *Handler) CurrentOpname(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

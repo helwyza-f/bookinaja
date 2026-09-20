@@ -2407,17 +2407,32 @@ class _StokSection extends StatefulWidget {
 }
 
 class _StokSectionState extends State<_StokSection> {
-  late Future<List<InventoryItem>> _future;
+  late Future<(List<InventoryItem>, List<RecipeMenu>, List<OpnameView>)> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<InventoryRepository>().items(trackedOnly: true);
+    _future = _load();
+  }
+
+  Future<(List<InventoryItem>, List<RecipeMenu>, List<OpnameView>)> _load() async {
+    final repo = context.read<InventoryRepository>();
+    final items = await repo.items(trackedOnly: true);
+    // menus & history best-effort (jangan gagalkan section bila salah satu error).
+    List<RecipeMenu> menus = const [];
+    List<OpnameView> history = const [];
+    try {
+      menus = await repo.recipeMenus();
+    } catch (_) {}
+    try {
+      history = await repo.opnameHistory();
+    } catch (_) {}
+    return (items, menus, history);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<InventoryItem>>(
+    return FutureBuilder<(List<InventoryItem>, List<RecipeMenu>, List<OpnameView>)>(
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
@@ -2427,7 +2442,8 @@ class _StokSectionState extends State<_StokSection> {
           // Modul mati (409) atau tak berizin → pesan ramah, bukan crash.
           return _empty('Modul stok belum aktif atau tak tersedia.');
         }
-        final items = snap.data ?? const [];
+        final (items, recipeMenus, opnameHistory) =
+            snap.data ?? (<InventoryItem>[], <RecipeMenu>[], <OpnameView>[]);
         final low = items.where((e) => e.status == 'low').length;
         final out = items.where((e) => e.status == 'out').length;
         final value = items.fold<int>(0, (s, e) => s + (e.stockQty * e.costPrice).round());
@@ -2477,9 +2493,108 @@ class _StokSectionState extends State<_StokSection> {
                   ],
                 ]),
               ),
+            if (recipeMenus.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              _sectionLabel('HPP & MARGIN MENU', count: recipeMenus.length),
+              const SizedBox(height: 8),
+              BKCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Column(children: [
+                  for (int i = 0; i < recipeMenus.length; i++) ...[
+                    _marginRow(recipeMenus[i]),
+                    if (i < recipeMenus.length - 1) const Divider(height: 1, color: BK.line),
+                  ],
+                ]),
+              ),
+            ],
+            if (opnameHistory.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              _sectionLabel('RIWAYAT OPNAME', count: opnameHistory.length),
+              const SizedBox(height: 8),
+              for (final v in opnameHistory) _opnameCard(v),
+            ],
           ],
         );
       },
+    );
+  }
+
+  // Baris HPP & margin per menu ber-resep.
+  Widget _marginRow(RecipeMenu m) {
+    final marginPos = m.margin >= 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyStrong),
+            const SizedBox(height: 2),
+            Text('Jual Rp${rupiah(m.itemPrice)} · HPP Rp${rupiah(m.hppPerPortion)}', style: BKText.hintN),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('Rp${rupiah(m.margin)}',
+              style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: marginPos ? BK.live : BK.crit)),
+          if (m.itemPrice > 0)
+            Text('${m.marginPct}%', style: BKText.hintN.copyWith(color: marginPos ? BK.live : BK.crit)),
+        ]),
+      ]),
+    );
+  }
+
+  // Kartu satu sesi opname (audit): tanggal, aktor, ringkasan selisih.
+  Widget _opnameCard(OpnameView v) {
+    final s = v.session;
+    if (s == null) return const SizedBox.shrink();
+    final adjusted = v.lines.where((l) => (l.variance ?? 0) != 0).toList();
+    String fmtDate(DateTime? d) {
+      if (d == null) return '';
+      const bl = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      return '${d.day} ${bl[d.month]} ${d.year} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+
+    String fmtNum(double x) => x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(2);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: BKCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(fmtDate(s.closedAt ?? s.startedAt), style: BKText.bodyStrong)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: (adjusted.isEmpty ? BK.live : BK.pend).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(BK.r20),
+              ),
+              child: Text(adjusted.isEmpty ? 'Cocok semua' : '${adjusted.length} selisih',
+                  style: BKText.small.copyWith(color: adjusted.isEmpty ? BK.live : BK.pend, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+          if (s.closedByName.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text('oleh ${s.closedByName}', style: BKText.hintN),
+          ],
+          if (adjusted.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            for (final l in adjusted)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  Expanded(child: Text(l.itemName, maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.bodyN.copyWith(color: BK.ink))),
+                  Text('${fmtNum(l.systemQty)} → ${fmtNum(l.countedQty ?? 0)} ${l.unit}', style: BKText.hintN),
+                  const SizedBox(width: 8),
+                  Text('${(l.variance ?? 0) > 0 ? '+' : '−'}${fmtNum((l.variance ?? 0).abs())}',
+                      style: BKText.bodySm.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: (l.variance ?? 0) > 0 ? BK.accent : BK.crit,
+                      )),
+                ]),
+              ),
+          ],
+        ]),
+      ),
     );
   }
 
