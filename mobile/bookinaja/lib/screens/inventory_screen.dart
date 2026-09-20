@@ -225,7 +225,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _TrackPickerSheet(items: _untracked, repo: _repo),
+      builder: (_) => _TrackPickerSheet(
+        items: _untracked,
+        repo: _repo,
+        onChanged: () {
+          if (mounted) _load(); // refresh latar tiap kali item dilacak
+        },
+      ),
     );
     if (changed == true && mounted) _load();
   }
@@ -804,7 +810,8 @@ class _OpnameScreenState extends State<OpnameScreen> {
 class _TrackPickerSheet extends StatefulWidget {
   final List<InventoryItem> items;
   final InventoryRepository repo;
-  const _TrackPickerSheet({required this.items, required this.repo});
+  final VoidCallback? onChanged;
+  const _TrackPickerSheet({required this.items, required this.repo, this.onChanged});
   @override
   State<_TrackPickerSheet> createState() => _TrackPickerSheetState();
 }
@@ -819,6 +826,7 @@ class _TrackPickerSheetState extends State<_TrackPickerSheet> {
     try {
       await widget.repo.setTracking(itemId: it.id, track: true, unit: 'pcs');
       _changed = true;
+      widget.onChanged?.call(); // latar (layar Stok) refresh langsung
       if (!mounted) return;
       setState(() => _list.removeWhere((e) => e.id == it.id));
       BkToast.success(context, '${it.name} kini dilacak');
