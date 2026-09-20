@@ -789,6 +789,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   // Bagian inventory: aktifkan pelacakan stok + satuan, ambang menipis, harga beli.
   // Jumlah stok TIDAK diedit di sini — via "Terima stok" di layar Inventory.
   Widget _stockSection() {
+    // Menu ber-resep: stok dihitung dari bahan baku → sembunyikan lacak-stok
+    // sendiri, cukup tampilkan pintasan kelola resep.
+    final hasRecipe = widget.existing?.hasRecipe ?? false;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -796,7 +799,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         borderRadius: BorderRadius.circular(BK.rSm),
         border: Border.all(color: BK.line),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: hasRecipe
+          ? _recipeManagedNote()
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.inventory_2_outlined, size: 20, color: BK.accent),
           const SizedBox(width: 10),
@@ -833,6 +838,51 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     );
   }
 
+  /// Buka editor resep; saat kembali, muat ulang menu & tutup form agar status
+  /// resep (badge, blok stok) ikut ter-refresh.
+  Future<void> _openRecipe(FnbItem e) async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => RecipeEditorScreen(itemId: e.id, itemName: e.name, itemPrice: e.price),
+    ));
+    if (changed == true && mounted) {
+      await widget.controller.load(silent: true);
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  /// Tampilan saat menu SUDAH ber-resep: stok dari bahan baku, plus pintasan
+  /// buka editor resep. Menggantikan blok "Lacak stok".
+  Widget _recipeManagedNote() {
+    final e = widget.existing!;
+    final portions = e.recipePortions < 0 ? null : e.recipePortions.toStringAsFixed(0);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.receipt_long_outlined, size: 20, color: BK.accent),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Stok dihitung dari resep', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              portions == null
+                  ? 'Menu olahan — ketersediaan dari stok bahan baku'
+                  : 'Cukup untuk $portions porsi (dari stok bahan)',
+              style: BKText.captionN.copyWith(color: BK.ink3),
+            ),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      InkWell(
+        onTap: () => _openRecipe(e),
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: Row(children: [
+          Expanded(child: Text('Kelola resep bahan baku', style: BKText.bodyMd.copyWith(color: BK.accent, fontWeight: FontWeight.w700))),
+          const Icon(Icons.chevron_right, color: BK.accent),
+        ]),
+      ),
+    ]);
+  }
+
   /// Pintasan ke editor resep (BOM). Hanya untuk item tersimpan & modul stok
   /// aktif — menu olahan (kopi dll) potong bahan baku, bukan stok item sendiri.
   Widget _recipeEntry() {
@@ -843,12 +893,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       const Divider(height: 1, color: BK.line),
       const SizedBox(height: 12),
       InkWell(
-        onTap: () {
-          final e = widget.existing!;
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => RecipeEditorScreen(itemId: e.id, itemName: e.name, itemPrice: e.price),
-          ));
-        },
+        onTap: () => _openRecipe(widget.existing!),
         borderRadius: BorderRadius.circular(BK.rSm),
         child: Row(children: [
           const Icon(Icons.receipt_long_outlined, size: 20, color: BK.accent),

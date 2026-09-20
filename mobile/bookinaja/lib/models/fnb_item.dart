@@ -19,6 +19,10 @@ class FnbItem {
   final double stockQty;
   final double? lowStockThreshold;
   final int costPrice;
+  // Resep/BOM (Fase 2). hasRecipe=true → menu olahan; stok dihitung dari bahan
+  // baku (recipePortions = "cukup N porsi"), item tak melacak stok sendiri.
+  final bool hasRecipe;
+  final double recipePortions;
 
   const FnbItem({
     required this.id,
@@ -35,6 +39,8 @@ class FnbItem {
     this.stockQty = 0,
     this.lowStockThreshold,
     this.costPrice = 0,
+    this.hasRecipe = false,
+    this.recipePortions = -1,
   });
 
   /// Kategori tampilan ternormalisasi (Bahasa Indonesia, Title Case).
@@ -61,6 +67,8 @@ class FnbItem {
       stockQty: numv(j['stock_qty']),
       lowStockThreshold: j['low_stock_threshold'] == null ? null : numv(j['low_stock_threshold']),
       costPrice: money(j['cost_price']),
+      hasRecipe: j['has_recipe'] == true,
+      recipePortions: j['recipe_portions'] == null ? -1 : numv(j['recipe_portions']),
     );
   }
 
@@ -112,6 +120,8 @@ class FnbItem {
       stockQty: stockQty ?? this.stockQty,
       lowStockThreshold: clearThreshold ? null : (lowStockThreshold ?? this.lowStockThreshold),
       costPrice: costPrice ?? this.costPrice,
+      hasRecipe: hasRecipe,
+      recipePortions: recipePortions,
     );
   }
 }

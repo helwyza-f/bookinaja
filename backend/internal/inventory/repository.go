@@ -104,7 +104,8 @@ func (r *Repository) ListItems(ctx context.Context, tenantID uuid.UUID, onlyTrac
 				ELSE 'ok'
 			END AS status
 		FROM fnb_items
-		WHERE tenant_id = $1`
+		WHERE tenant_id = $1
+		  AND id NOT IN (SELECT item_id FROM recipes WHERE tenant_id = $1 AND is_active)`
 	args := []any{tenantID}
 	if onlyTracked {
 		q += ` AND track_stock = true`

@@ -73,8 +73,8 @@ func (s *Service) DeleteRecipe(ctx context.Context, tenantID, itemID uuid.UUID) 
 	return s.repo.DeleteRecipe(ctx, tenantID, itemID)
 }
 
-func (s *Service) ListIngredients(ctx context.Context, tenantID uuid.UUID, search string) ([]Item, error) {
-	return s.repo.ListIngredients(ctx, tenantID, search)
+func (s *Service) ListIngredients(ctx context.Context, tenantID uuid.UUID, search string, includeSellable bool) ([]Item, error) {
+	return s.repo.ListIngredients(ctx, tenantID, search, includeSellable)
 }
 
 func (s *Service) CreateIngredient(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID, req CreateIngredientReq) (Item, error) {

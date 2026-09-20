@@ -326,7 +326,8 @@ func (h *Handler) ListIngredients(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
 		return
 	}
-	items, err := h.service.ListIngredients(c.Request.Context(), tenantID, c.Query("search"))
+	includeSellable := c.Query("include_sellable") == "1" || strings.EqualFold(c.Query("include_sellable"), "true")
+	items, err := h.service.ListIngredients(c.Request.Context(), tenantID, c.Query("search"), includeSellable)
 	if err != nil {
 		fail(c, err)
 		return

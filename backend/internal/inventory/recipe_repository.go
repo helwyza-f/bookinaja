@@ -233,6 +233,16 @@ func (r *Repository) UpsertRecipe(ctx context.Context, tenantID, itemID uuid.UUI
 		RETURNING id`, tenantID, itemID, isActive, yield, strings.TrimSpace(req.Note)); err != nil {
 		return nil, err
 	}
+	// Menu ber-resep aktif tak melacak stok sendiri (stok = turunan bahan baku).
+	// Matikan track_stock item komposit agar tak muncul di layar Stok & tak
+	// terpotong ganda. Nonaktifkan resep → biarkan owner set ulang manual.
+	if isActive {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE fnb_items SET track_stock = false WHERE id = $1 AND tenant_id = $2`,
+			itemID, tenantID); err != nil {
+			return nil, err
+		}
+	}
 	// Replace lines.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_lines WHERE recipe_id = $1`, recipeID); err != nil {
 		return nil, err
@@ -320,9 +330,12 @@ func (r *Repository) CreateIngredient(ctx context.Context, tenantID uuid.UUID, a
 	return r.getItemByID(ctx, tenantID, itemID)
 }
 
-// ListIngredients = daftar bahan baku (is_sellable=false) + item jual terlacak
-// (boleh jadi bahan campuran) untuk picker resep.
-func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, search string) ([]Item, error) {
+// ListIngredients = daftar BAHAN BAKU (is_sellable=false) untuk picker resep.
+// includeSellable=true juga menyertakan item jual terlacak (kasus "campuran":
+// mis. air botol dijual sekaligus jadi bahan) — default false agar picker tidak
+// dibanjiri menu jual. Item yang sudah punya resep aktif dikecualikan (anti
+// sub-resep).
+func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, search string, includeSellable bool) ([]Item, error) {
 	items := []Item{}
 	q := `
 		SELECT id, name, category, kind, sku, unit, track_stock, stock_qty,
@@ -335,8 +348,12 @@ func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID, se
 			END AS status
 		FROM fnb_items
 		WHERE tenant_id = $1
-		  AND (is_sellable = false OR track_stock = true)
 		  AND id NOT IN (SELECT item_id FROM recipes WHERE tenant_id = $1 AND is_active)`
+	if includeSellable {
+		q += ` AND (is_sellable = false OR track_stock = true)`
+	} else {
+		q += ` AND is_sellable = false`
+	}
 	args := []any{tenantID}
 	if s := strings.TrimSpace(search); s != "" {
 		args = append(args, "%"+s+"%")
