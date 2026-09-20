@@ -4,12 +4,15 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../models/inventory.dart';
+import '../models/permissions.dart';
 import '../repositories/inventory_repository.dart';
+import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/center_dialog.dart';
+import '../ui/skeletons.dart';
 import '../utils/stock_units.dart';
 import '../utils/money_input.dart';
 import 'recipe_editor_screen.dart';
@@ -26,6 +29,8 @@ class InventoryScreen extends StatefulWidget {
 
 class _InventoryScreenState extends State<InventoryScreen> {
   InventoryRepository get _repo => context.read<InventoryRepository>();
+  bool get _canAdjust => context.read<AuthController>().can(Perm.inventoryAdjust);
+  bool get _canOpname => context.read<AuthController>().can(Perm.inventoryOpname);
   List<InventoryItem> _items = const []; // dilacak (stok satuan + bahan baku)
   List<InventoryItem> _untracked = const []; // belum dilacak
   List<RecipeMenu> _recipeMenus = const []; // menu berbasis resep
@@ -89,7 +94,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           titleSpacing: 16,
           title: Text('Stok & Inventory', style: BKText.h2.copyWith(fontWeight: FontWeight.w900)),
           actions: [
-            if (!_paywall && _error == null && !_loading)
+            if (!_paywall && _error == null && !_loading && _canOpname)
               TextButton.icon(
                 onPressed: _openOpname,
                 icon: const Icon(Icons.fact_check_outlined, size: 18, color: BK.accent),
@@ -101,7 +106,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           color: BK.accent,
           onRefresh: _load,
           child: _loading
-              ? const Center(child: CircularProgressIndicator(color: BK.accent))
+              ? const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: BKInlineListSkeleton(rows: 5))
               : _paywall
                   ? _paywallView()
                   : _error != null
@@ -217,7 +222,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ]),
         ),
       ],
-      if (_untracked.isNotEmpty) ...[
+      if (_untracked.isNotEmpty && _canAdjust) ...[
         const SizedBox(height: 14),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
@@ -237,7 +242,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Widget _recipeMenuRow(RecipeMenu m) {
     final out = m.portions == 0;
     return InkWell(
-      onTap: () async {
+      onTap: !_canAdjust
+          ? null
+          : () async {
         final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
           builder: (_) => RecipeEditorScreen(itemId: m.itemId, itemName: m.name),
         ));
@@ -272,7 +279,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ]),
             ]),
           ),
-          const Icon(Icons.chevron_right, size: 20, color: BK.ink3),
+          if (_canAdjust) const Icon(Icons.chevron_right, size: 20, color: BK.ink3),
         ]),
       ),
     );
@@ -297,7 +304,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
         ),
         const SizedBox(height: 18),
-        if (hasCandidates)
+        if (hasCandidates && _canAdjust)
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -360,17 +367,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ]),
             ]),
           ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: BK.accent,
-              side: const BorderSide(color: BK.line),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+          if (_canAdjust) ...[
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.accent,
+                side: const BorderSide(color: BK.line),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              onPressed: () => _restock(it),
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('Stok'),
             ),
-            onPressed: () => _restock(it),
-            icon: const Icon(Icons.add_rounded, size: 16),
-            label: const Text('Stok'),
-          ),
+          ],
         ]),
       ),
     );

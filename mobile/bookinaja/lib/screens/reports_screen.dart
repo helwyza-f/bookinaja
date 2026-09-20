@@ -728,7 +728,17 @@ class _DetailState extends State<_Detail> {
           ),
         ]);
       case ReportKind.stok:
-        final items = await context.read<InventoryRepository>().items(trackedOnly: true);
+        final invRepo = context.read<InventoryRepository>();
+        final items = await invRepo.items(trackedOnly: true);
+        List<RecipeMenu> menus = const [];
+        List<OpnameView> history = const [];
+        try {
+          menus = await invRepo.recipeMenus();
+        } catch (_) {}
+        try {
+          history = await invRepo.opnameHistory();
+        } catch (_) {}
+        String fnum(double x) => x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(2);
         return doc([
           ReportTable(
             title: 'Stok',
@@ -751,6 +761,39 @@ class _DetailState extends State<_Detail> {
                 ],
             ],
           ),
+          if (menus.isNotEmpty)
+            ReportTable(
+              title: 'HPP & Margin Menu',
+              columns: const [
+                ReportColumn('Menu'),
+                ReportColumn('Harga jual', numeric: true, money: true),
+                ReportColumn('HPP/porsi', numeric: true, money: true),
+                ReportColumn('Margin', numeric: true, money: true),
+                ReportColumn('Margin %', numeric: true),
+                ReportColumn('Porsi', numeric: true),
+              ],
+              rows: [
+                for (final m in menus)
+                  [m.name, m.itemPrice, m.hppPerPortion, m.margin, m.marginPct, m.portions < 0 ? 0 : m.portions],
+              ],
+            ),
+          for (final v in history)
+            if (v.session != null)
+              ReportTable(
+                title: 'Opname ${d(v.session!.closedAt ?? v.session!.startedAt)}'
+                    '${v.session!.closedByName.isNotEmpty ? ' · ${v.session!.closedByName}' : ''}',
+                columns: const [
+                  ReportColumn('Item'),
+                  ReportColumn('Sistem', numeric: true),
+                  ReportColumn('Fisik', numeric: true),
+                  ReportColumn('Selisih', numeric: true),
+                  ReportColumn('Satuan'),
+                ],
+                rows: [
+                  for (final l in v.lines.where((e) => (e.variance ?? 0) != 0))
+                    [l.itemName, fnum(l.systemQty), fnum(l.countedQty ?? 0), fnum(l.variance ?? 0), l.unit],
+                ],
+              ),
         ]);
     }
   }

@@ -9,6 +9,7 @@ import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../utils/stock_units.dart';
 import '../utils/money_input.dart';
+import '../ui/skeletons.dart';
 
 /// Editor resep (BOM) satu menu: pilih bahan baku + takaran per porsi. Menu
 /// ber-resep memotong stok bahan baku (bukan stok item jual) saat terjual.
@@ -206,7 +207,7 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
           title: Text('Resep — ${widget.itemName}', style: BKText.title, overflow: TextOverflow.ellipsis),
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: BKInlineListSkeleton(rows: 4))
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                 children: [
