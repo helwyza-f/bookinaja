@@ -465,7 +465,7 @@ func (r *Repository) GetPublicLandingData(ctx context.Context, slug string) (map
 func (r *Repository) landingMenuPreview(ctx context.Context, tenantID uuid.UUID, limit int) ([]map[string]interface{}, int, error) {
 	var total int
 	if err := r.db.GetContext(ctx, &total,
-		`SELECT COUNT(*) FROM fnb_items WHERE tenant_id = $1 AND is_available = true`, tenantID); err != nil {
+		`SELECT COUNT(*) FROM fnb_items WHERE tenant_id = $1 AND is_available = true AND is_sellable = true`, tenantID); err != nil {
 		return nil, 0, err
 	}
 	if total == 0 {
@@ -476,7 +476,7 @@ func (r *Repository) landingMenuPreview(ctx context.Context, tenantID uuid.UUID,
 		       price, COALESCE(category,'') AS category, COALESCE(image_url,'') AS image_url,
 		       is_available
 		FROM fnb_items
-		WHERE tenant_id = $1 AND is_available = true
+		WHERE tenant_id = $1 AND is_available = true AND is_sellable = true
 		ORDER BY category ASC, name ASC
 		LIMIT $2`, tenantID, limit)
 	if err != nil {
@@ -738,7 +738,7 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
 				AND EXISTS (
 					SELECT 1 FROM fnb_items fi3
-					WHERE fi3.tenant_id = tenants.id AND fi3.is_available = true
+					WHERE fi3.tenant_id = tenants.id AND fi3.is_available = true AND fi3.is_sellable = true
 				)
 			) AS offers_catalog,
 			COALESCE(price_stats.starting_price, 0) AS starting_price,
@@ -809,7 +809,7 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
 				AND EXISTS (
 					SELECT 1 FROM fnb_items fic
-					WHERE fic.tenant_id = tenants.id AND fic.is_available = true
+					WHERE fic.tenant_id = tenants.id AND fic.is_available = true AND fic.is_sellable = true
 				)
 			)
 		)
@@ -888,7 +888,7 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
 				AND EXISTS (
 					SELECT 1 FROM fnb_items fi3
-					WHERE fi3.tenant_id = tenants.id AND fi3.is_available = true
+					WHERE fi3.tenant_id = tenants.id AND fi3.is_available = true AND fi3.is_sellable = true
 				)
 			) AS offers_catalog,
 			COALESCE(price_stats.starting_price, 0) AS starting_price,
@@ -937,7 +937,7 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 				AND COALESCE(tenants.booking_form_config->>'app_mode', '') <> 'booking_only'
 				AND EXISTS (
 					SELECT 1 FROM fnb_items fic
-					WHERE fic.tenant_id = tenants.id AND fic.is_available = true
+					WHERE fic.tenant_id = tenants.id AND fic.is_available = true AND fic.is_sellable = true
 				)
 			)
 		)
@@ -1979,7 +1979,7 @@ func (r *Repository) HasAvailableFnbItems(ctx context.Context, tenantID uuid.UUI
 	err := r.db.GetContext(ctx, &ok, `
 		SELECT EXISTS (
 			SELECT 1 FROM fnb_items
-			WHERE tenant_id = $1 AND COALESCE(is_available, true) = true
+			WHERE tenant_id = $1 AND COALESCE(is_available, true) = true AND is_sellable = true
 		)`, tenantID)
 	return ok, err
 }
@@ -2205,7 +2205,7 @@ func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID u
 			(
 				SELECT COUNT(*)
 				FROM fnb_items
-				WHERE tenant_id = $1
+				WHERE tenant_id = $1 AND is_sellable = true
 			) AS fnb_items_count,
 			EXISTS (
 				SELECT 1

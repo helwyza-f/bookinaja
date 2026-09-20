@@ -28,6 +28,13 @@ type Item struct {
 	StockQty          float64  `db:"stock_qty" json:"stock_qty"`
 	LowStockThreshold *float64 `db:"low_stock_threshold" json:"low_stock_threshold,omitempty"`
 	CostPrice         float64  `db:"cost_price" json:"cost_price"`
+	// IsSellable=false → bahan baku (inventory Fase 2), disembunyikan dari katalog.
+	IsSellable bool `db:"is_sellable" json:"is_sellable"`
+
+	// Overlay resep (Fase 2, transient — bukan kolom). HasRecipe=true → item
+	// dipotong dari bahan baku; RecipePortions = "cukup untuk N porsi" (-1 = n/a).
+	HasRecipe      bool    `db:"-" json:"has_recipe"`
+	RecipePortions float64 `db:"-" json:"recipe_portions"`
 }
 
 // UpsertItemReq digunakan sebagai skema input untuk Create (POST) dan Update (PUT)

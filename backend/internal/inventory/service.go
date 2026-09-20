@@ -58,3 +58,25 @@ func (s *Service) CloseOpname(ctx context.Context, tenantID uuid.UUID, actorID *
 func (s *Service) CancelOpname(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID) error {
 	return s.repo.CancelOpname(ctx, tenantID, actorID)
 }
+
+// ---------- Fase 2: Resep / Bahan Baku ----------
+
+func (s *Service) GetRecipe(ctx context.Context, tenantID, itemID uuid.UUID) (*Recipe, error) {
+	return s.repo.GetRecipe(ctx, tenantID, itemID)
+}
+
+func (s *Service) UpsertRecipe(ctx context.Context, tenantID, itemID uuid.UUID, req UpsertRecipeReq) (*Recipe, error) {
+	return s.repo.UpsertRecipe(ctx, tenantID, itemID, req)
+}
+
+func (s *Service) DeleteRecipe(ctx context.Context, tenantID, itemID uuid.UUID) error {
+	return s.repo.DeleteRecipe(ctx, tenantID, itemID)
+}
+
+func (s *Service) ListIngredients(ctx context.Context, tenantID uuid.UUID, search string) ([]Item, error) {
+	return s.repo.ListIngredients(ctx, tenantID, search)
+}
+
+func (s *Service) CreateIngredient(ctx context.Context, tenantID uuid.UUID, actorID *uuid.UUID, req CreateIngredientReq) (Item, error) {
+	return s.repo.CreateIngredient(ctx, tenantID, actorID, req)
+}

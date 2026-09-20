@@ -251,6 +251,109 @@ func (h *Handler) CloseOpname(c *gin.Context) {
 	c.JSON(http.StatusOK, view)
 }
 
+// GET /admin/inventory/items/:id/recipe
+func (h *Handler) GetRecipe(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	itemID, err := uuid.Parse(strings.TrimSpace(c.Param("id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "item id invalid"})
+		return
+	}
+	rec, err := h.service.GetRecipe(c.Request.Context(), tenantID, itemID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if rec == nil {
+		c.JSON(http.StatusOK, gin.H{"recipe": nil})
+		return
+	}
+	c.JSON(http.StatusOK, rec)
+}
+
+// PUT /admin/inventory/items/:id/recipe
+func (h *Handler) UpsertRecipe(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	itemID, err := uuid.Parse(strings.TrimSpace(c.Param("id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "item id invalid"})
+		return
+	}
+	var req UpsertRecipeReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	rec, err := h.service.UpsertRecipe(c.Request.Context(), tenantID, itemID, req)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, rec)
+}
+
+// DELETE /admin/inventory/items/:id/recipe
+func (h *Handler) DeleteRecipe(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	itemID, err := uuid.Parse(strings.TrimSpace(c.Param("id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "item id invalid"})
+		return
+	}
+	if err := h.service.DeleteRecipe(c.Request.Context(), tenantID, itemID); err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// GET /admin/inventory/ingredients?search=
+func (h *Handler) ListIngredients(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	items, err := h.service.ListIngredients(c.Request.Context(), tenantID, c.Query("search"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// POST /admin/inventory/ingredients
+func (h *Handler) CreateIngredient(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req CreateIngredientReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	item, err := h.service.CreateIngredient(c.Request.Context(), tenantID, actorID(c), req)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, item)
+}
+
 // POST /admin/inventory/opname/cancel
 func (h *Handler) CancelOpname(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

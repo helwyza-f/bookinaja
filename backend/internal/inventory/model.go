@@ -123,3 +123,60 @@ type OpnameLineReq struct {
 	CountedQty *float64 `json:"counted_qty" binding:"required"`
 	Note       string   `json:"note"`
 }
+
+// ---------- Fase 2: Resep / Bahan Baku (BOM) ----------
+
+const KindIngredient = "ingredient"
+
+// Recipe = resep satu item jual (memotong bahan baku saat terjual).
+type Recipe struct {
+	ID       uuid.UUID    `db:"id" json:"id"`
+	ItemID   uuid.UUID    `db:"item_id" json:"item_id"`
+	IsActive bool         `db:"is_active" json:"is_active"`
+	YieldQty float64      `db:"yield_qty" json:"yield_qty"`
+	Note     string       `db:"note" json:"note"`
+	Lines    []RecipeLine `json:"lines"`
+	// Portions = stok efektif = "cukup untuk N porsi" (min bahan). -1 = tak terbatas.
+	Portions float64 `db:"-" json:"portions"`
+	// HPPPerPortion = Σ qty_base × cost bahan (per porsi).
+	HPPPerPortion float64 `db:"-" json:"hpp_per_portion"`
+}
+
+// RecipeLine = satu bahan dalam resep + info bahan untuk tampilan.
+type RecipeLine struct {
+	ID             uuid.UUID `db:"id" json:"id"`
+	RecipeID       uuid.UUID `db:"recipe_id" json:"recipe_id"`
+	IngredientID   uuid.UUID `db:"ingredient_id" json:"ingredient_id"`
+	Qty            float64   `db:"qty" json:"qty"`
+	Unit           string    `db:"unit" json:"unit"`
+	Note           string    `db:"note" json:"note"`
+	IngredientName string    `db:"ingredient_name" json:"ingredient_name"`
+	IngredientUnit string    `db:"ingredient_unit" json:"ingredient_unit"`
+	StockQty       float64   `db:"stock_qty" json:"stock_qty"`
+	CostPrice      float64   `db:"cost_price" json:"cost_price"`
+}
+
+// UpsertRecipeReq = payload PUT /admin/inventory/items/:id/recipe.
+type UpsertRecipeReq struct {
+	IsActive *bool           `json:"is_active"`
+	YieldQty *float64        `json:"yield_qty"`
+	Note     string          `json:"note"`
+	Lines    []RecipeLineReq `json:"lines"`
+}
+
+// RecipeLineReq = satu baris bahan pada payload upsert.
+type RecipeLineReq struct {
+	IngredientID string  `json:"ingredient_id" binding:"required"`
+	Qty          float64 `json:"qty" binding:"required"`
+	Unit         string  `json:"unit"`
+	Note         string  `json:"note"`
+}
+
+// CreateIngredientReq = buat bahan baku baru (fnb_item is_sellable=false).
+type CreateIngredientReq struct {
+	Name              string   `json:"name" binding:"required"`
+	Unit              string   `json:"unit"`
+	InitialQty        float64  `json:"initial_qty"`
+	CostPrice         float64  `json:"cost_price"`
+	LowStockThreshold *float64 `json:"low_stock_threshold"`
+}

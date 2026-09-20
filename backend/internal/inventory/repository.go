@@ -552,12 +552,32 @@ func (r *Repository) ApplySaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.
 		GROUP BY fnb_item_id`, orderID); err != nil {
 		return err
 	}
-	refType := "sales_order"
+	// Agregasi kebutuhan stok riil per item_id: menu ber-resep → bahan bakunya;
+	// selain itu → item jual sendiri. Agregasi WAJIB agar bahan yang dipakai
+	// beberapa menu tak ke-skip oleh idempotensi (satu movement per item/order).
+	demand := map[uuid.UUID]float64{}
 	for _, ln := range lines {
 		if ln.Qty == 0 {
 			continue
 		}
-		m := Movement{ItemID: ln.ItemID, Delta: -ln.Qty, Reason: ReasonSale, RefType: &refType, RefID: &orderID}
+		rlines, err := r.activeRecipeLinesTx(ctx, tx, tenantID, ln.ItemID)
+		if err != nil {
+			return err
+		}
+		if rlines != nil {
+			for _, rl := range rlines {
+				demand[rl.IngredientID] += rl.Qty * ln.Qty
+			}
+			continue
+		}
+		demand[ln.ItemID] += ln.Qty
+	}
+	refType := "sales_order"
+	for itemID, qty := range demand {
+		if qty <= 0 {
+			continue
+		}
+		m := Movement{ItemID: itemID, Delta: -qty, Reason: ReasonSale, RefType: &refType, RefID: &orderID}
 		m.SetActor(actorID)
 		if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
 			return err
@@ -627,6 +647,21 @@ func (r *Repository) ApplyBookingItemSaleTx(ctx context.Context, tx *sqlx.Tx, te
 		return nil
 	}
 	refType := "order_item"
+	// Menu ber-resep → potong bahan baku; selain itu → item jual sendiri.
+	rlines, err := r.activeRecipeLinesTx(ctx, tx, tenantID, fnbItemID)
+	if err != nil {
+		return err
+	}
+	if rlines != nil {
+		for _, rl := range rlines {
+			m := Movement{ItemID: rl.IngredientID, Delta: -(rl.Qty * qty), Reason: ReasonSale, RefType: &refType, RefID: &orderItemID}
+			m.SetActor(actorID)
+			if _, err := r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	m := Movement{ItemID: fnbItemID, Delta: -qty, Reason: ReasonSale, RefType: &refType, RefID: &orderItemID}
 	m.SetActor(actorID)
 	_, err = r.applyMovementTx(ctx, tx, tenantID, m, true, st.AutoOutOfStock)
@@ -689,6 +724,42 @@ func (r *Repository) CheckAvailable(ctx context.Context, tenantID, fnbItemID uui
 	if !st.active() || st.AllowNegative {
 		return nil
 	}
+	// Menu ber-resep → cek tiap bahan cukup untuk `qty` porsi.
+	var recipeID uuid.UUID
+	var yield float64
+	err := r.db.QueryRowxContext(ctx, `
+		SELECT id, yield_qty FROM recipes
+		WHERE tenant_id = $1 AND item_id = $2 AND is_active`, tenantID, fnbItemID).Scan(&recipeID, &yield)
+	if err == nil {
+		if yield <= 0 {
+			yield = 1
+		}
+		rows := []struct {
+			Qty      float64 `db:"qty"`
+			Unit     string  `db:"unit"`
+			IngUnit  string  `db:"ingredient_unit"`
+			StockQty float64 `db:"stock_qty"`
+			Name     string  `db:"name"`
+		}{}
+		if err := r.db.SelectContext(ctx, &rows, `
+			SELECT rl.qty, rl.unit, fi.unit AS ingredient_unit, fi.stock_qty, fi.name
+			FROM recipe_lines rl JOIN fnb_items fi ON fi.id = rl.ingredient_id
+			WHERE rl.recipe_id = $1`, recipeID); err != nil {
+			return nil
+		}
+		for _, rl := range rows {
+			needBase := convertToBase(rl.Qty, rl.Unit) / yield * qty
+			stockBase := convertToBase(rl.StockQty, rl.IngUnit)
+			if stockBase < needBase {
+				return fmt.Errorf("%w: bahan %s kurang", ErrInsufficientStock, rl.Name)
+			}
+		}
+		return nil
+	}
+	if err != sql.ErrNoRows {
+		return nil // gagal baca resep → jangan blokir operasional
+	}
+
 	var row struct {
 		Track bool    `db:"track_stock"`
 		Qty   float64 `db:"stock_qty"`

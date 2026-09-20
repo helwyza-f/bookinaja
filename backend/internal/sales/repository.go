@@ -95,7 +95,7 @@ func (r *Repository) GetTenantFnbItem(ctx context.Context, tenantID, itemID uuid
 	err := r.db.GetContext(ctx, &item, `
 		SELECT id, name, price, is_available
 		FROM fnb_items
-		WHERE id = $1 AND tenant_id = $2
+		WHERE id = $1 AND tenant_id = $2 AND is_sellable = true
 		LIMIT 1`, itemID, tenantID)
 	if err != nil {
 		return nil, err

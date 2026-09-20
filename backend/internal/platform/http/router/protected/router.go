@@ -475,6 +475,13 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						op.PUT("/opname/line", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.UpsertOpnameLine)
 						op.POST("/opname/close", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CloseOpname)
 						op.POST("/opname/cancel", middleware.RequirePermission(tenant.PermissionInventoryOpname), cfg.InventoryHandler.CancelOpname)
+
+						// Resep / bahan baku (BOM, Fase 2).
+						op.GET("/items/:id/recipe", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.GetRecipe)
+						op.PUT("/items/:id/recipe", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.UpsertRecipe)
+						op.DELETE("/items/:id/recipe", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.DeleteRecipe)
+						op.GET("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListIngredients)
+						op.POST("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.CreateIngredient)
 					}
 				}
 			}

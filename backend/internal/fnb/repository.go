@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/helwiza/backend/internal/inventory"
 )
 
 type Repository struct {
@@ -76,12 +78,15 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 	if r.rdb != nil {
 		if val, err := r.rdb.Get(ctx, cacheKey).Result(); err == nil {
 			if err := json.Unmarshal([]byte(val), &items); err == nil {
+				// Overlay resep dihitung fresh (stok bahan dinamis).
+				r.overlayRecipes(ctx, tenantID, items)
 				return items, nil
 			}
 		}
 	}
 
-	query := `SELECT * FROM fnb_items WHERE tenant_id = $1`
+	// Bahan baku (is_sellable=false) dikecualikan dari katalog menu/kasir/etalase.
+	query := `SELECT * FROM fnb_items WHERE tenant_id = $1 AND is_sellable = true`
 	params := []interface{}{tenantID}
 
 	// Logic Search: Cari di Nama, Kategori, atau Deskripsi (Insenstive Like)
@@ -102,7 +107,59 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID uuid.UUID, searc
 			_ = r.rdb.Set(ctx, cacheKey, raw, 30*time.Minute).Err()
 		}
 	}
+	r.overlayRecipes(ctx, tenantID, items)
 	return items, nil
+}
+
+// overlayRecipes menandai item ber-resep aktif + menghitung "cukup untuk N porsi"
+// (min bahan). Best-effort: gagal query → item dibiarkan apa adanya (no-op).
+func (r *Repository) overlayRecipes(ctx context.Context, tenantID uuid.UUID, items []Item) {
+	if len(items) == 0 {
+		return
+	}
+	rows := []struct {
+		ItemID   uuid.UUID `db:"item_id"`
+		Yield    float64   `db:"yield_qty"`
+		Qty      float64   `db:"qty"`
+		Unit     string    `db:"unit"`
+		IngUnit  string    `db:"ingredient_unit"`
+		StockQty float64   `db:"stock_qty"`
+	}{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT r.item_id, r.yield_qty, rl.qty, rl.unit,
+			fi.unit AS ingredient_unit, fi.stock_qty
+		FROM recipes r
+		JOIN recipe_lines rl ON rl.recipe_id = r.id
+		JOIN fnb_items fi ON fi.id = rl.ingredient_id
+		WHERE r.tenant_id = $1 AND r.is_active`, tenantID)
+	if err != nil {
+		return
+	}
+	// Hitung porsi minimum per item (floor).
+	portions := map[uuid.UUID]float64{}
+	for _, row := range rows {
+		yield := row.Yield
+		if yield <= 0 {
+			yield = 1
+		}
+		needBase := inventory.ConvertToBase(row.Qty, row.Unit) / yield
+		if needBase <= 0 {
+			continue
+		}
+		stockBase := inventory.ConvertToBase(row.StockQty, row.IngUnit)
+		p := float64(int64(stockBase / needBase))
+		if cur, ok := portions[row.ItemID]; !ok || p < cur {
+			portions[row.ItemID] = p
+		}
+	}
+	for i := range items {
+		if p, ok := portions[items[i].ID]; ok {
+			items[i].HasRecipe = true
+			items[i].RecipePortions = p
+		} else {
+			items[i].RecipePortions = -1
+		}
+	}
 }
 
 // GetByID mengambil detail satu item FnB
@@ -215,7 +272,7 @@ func (r *Repository) CreateOrder(ctx context.Context, tenantID uuid.UUID, create
 		if err := tx.GetContext(ctx, &item, `
 			SELECT *
 			FROM fnb_items
-			WHERE id = $1 AND tenant_id = $2 AND is_available = true
+			WHERE id = $1 AND tenant_id = $2 AND is_available = true AND is_sellable = true
 			LIMIT 1`, itemID, tenantID); err != nil {
 			return nil, fmt.Errorf("menu tidak ditemukan atau sedang habis")
 		}
