@@ -39,6 +39,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.POST("/bookings/exchange", cfg.ReservationHandler.ExchangeAccessToken)
 		public.GET("/payment-methods", cfg.BillingHandler.ListTenantPaymentMethods)
 		public.POST("/sales-orders/exchange", cfg.SalesHandler.ExchangeAccessToken)
+		// Self-order dine-in TANPA login/OTP (scan QR meja) → provisioned customer.
+		public.POST("/customer/self-order", cfg.SalesHandler.PublicCreateGuestDineInOrder)
 		public.POST("/bookings/:id/checkout", cfg.BillingHandler.BookingCheckout)
 		public.POST("/bookings/:id/manual-payment", cfg.BillingHandler.SubmitManualBookingPayment)
 		public.POST("/bookings/:id/sync", cfg.ReservationHandler.SyncSession)

@@ -492,6 +492,42 @@ func (r *Repository) FindByPhone(ctx context.Context, phone string) (*Customer, 
 	return &c, nil
 }
 
+// GetOrCreateGuest mengidentifikasi/menyiapkan customer dari nomor HP (silent
+// registration) untuk self-order dine-in tanpa OTP — pola sama dengan booking
+// (reservation.GetOrCreateCustomer). Nomor yang sudah punya akun terpakai apa
+// adanya; nomor baru dibuat sebagai 'provisioned' (bisa di-aktifkan penuh nanti).
+func (r *Repository) GetOrCreateGuest(ctx context.Context, name, phone string) (*Customer, error) {
+	var id uuid.UUID
+	query := `
+		INSERT INTO customers (
+			id, name, phone, total_visits, total_spent, tier, loyalty_points,
+			account_status, account_stage, registration_source, silent_registered_at,
+			phone_verified_at, country_code, created_at, updated_at
+		) VALUES (
+			$1, $2, $3, 0, 0, 'NEW', 0,
+			'verified', 'provisioned', 'self_order', NOW(),
+			NOW(), 'ID', NOW(), NOW()
+		)
+		ON CONFLICT (phone)
+		DO UPDATE SET
+			name = CASE
+				WHEN COALESCE(BTRIM(customers.name), '') = '' THEN EXCLUDED.name
+				ELSE customers.name
+			END,
+			silent_registered_at = COALESCE(customers.silent_registered_at, NOW()),
+			registration_source = COALESCE(NULLIF(customers.registration_source, ''), 'self_order'),
+			account_stage = CASE
+				WHEN COALESCE(customers.account_stage, '') = '' THEN 'provisioned'
+				ELSE customers.account_stage
+			END,
+			updated_at = NOW()
+		RETURNING id`
+	if err := r.db.GetContext(ctx, &id, query, uuid.New(), strings.TrimSpace(name), phone); err != nil {
+		return nil, wrapCustomerRepoErr("repo: gagal siapkan customer tamu", err)
+	}
+	return r.FindByID(ctx, id)
+}
+
 func (r *Repository) FindByEmail(ctx context.Context, email string) (*Customer, error) {
 	var c Customer
 	query := `SELECT * FROM customers WHERE LOWER(email) = LOWER($1) LIMIT 1`

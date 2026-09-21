@@ -405,6 +405,31 @@ func (s *Service) GetByIDForCustomer(ctx context.Context, tenantID *uuid.UUID, o
 	return order, nil
 }
 
+// CreateGuestDineInOrder membuat self-order dine-in TANPA login/OTP: siapkan
+// customer 'provisioned' dari nama+nomor WA (silent registration), buat order
+// bayar-di-kasir, lalu terbitkan token sesi customer agar klien bisa langsung
+// melacak pesanannya. Menghapus friksi login di alur scan QR meja.
+func (s *Service) CreateGuestDineInOrder(ctx context.Context, tenantID uuid.UUID, name, phone string, tableID *uuid.UUID, items []MenuOrderItemInput, notes string) (*Order, string, error) {
+	if s.customerSvc == nil {
+		return nil, "", errors.New("layanan pelanggan tidak tersedia")
+	}
+	cust, err := s.customerSvc.EnsureGuest(ctx, name, phone)
+	if err != nil {
+		return nil, "", err
+	}
+	order, err := s.CreateDineInOrder(ctx, tenantID, cust.ID, tableID, items, notes)
+	if err != nil {
+		return nil, "", err
+	}
+	tenantSlug, _ := s.repo.GetTenantSlug(ctx, tenantID)
+	token, err := customer.GenerateAuthToken(cust.ID.String(), tenantID.String(), tenantSlug, time.Hour*72)
+	if err != nil {
+		// Order sudah dibuat; kembalikan tanpa token (klien fallback ke access link).
+		return order, "", nil
+	}
+	return order, token, nil
+}
+
 func (s *Service) ExchangeAccessToken(ctx context.Context, accessToken string) (*Order, *customer.Customer, string, error) {
 	tokenUUID, err := uuid.Parse(strings.TrimSpace(accessToken))
 	if err != nil {

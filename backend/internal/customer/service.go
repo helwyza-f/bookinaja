@@ -150,6 +150,20 @@ func (s *Service) DeleteMyAccount(ctx context.Context, customerID string) error 
 	return nil
 }
 
+// EnsureGuest menyiapkan customer 'provisioned' dari nama+nomor WA untuk
+// self-order dine-in tanpa OTP (bayar di kasir). Nomor yang sudah punya akun
+// dipakai apa adanya. Menolak nomor milik akun bisnis tenant.
+func (s *Service) EnsureGuest(ctx context.Context, name, phone string) (*Customer, error) {
+	phone = normalizePhone(phone)
+	if len(phone) < 9 {
+		return nil, fmt.Errorf("nomor WhatsApp belum valid")
+	}
+	if err := s.ensurePhoneNotTenantBusiness(ctx, phone); err != nil {
+		return nil, err
+	}
+	return s.repo.GetOrCreateGuest(ctx, name, phone)
+}
+
 // --- AUTH & OTP LOGIC (REDIS + FONNTE) ---
 
 // RequestOTP menangani alur permintaan login: Cek user -> Gen OTP -> Redis -> WhatsApp.

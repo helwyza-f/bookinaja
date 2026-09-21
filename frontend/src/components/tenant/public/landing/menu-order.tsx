@@ -9,6 +9,7 @@ import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getCentralCustomerAuthUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
+import { setCustomerAuthCookie } from "@/lib/tenant-session";
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +110,13 @@ export function MenuOrderProvider({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Identitas tamu (tanpa login/OTP): scan QR → pesan → bayar di kasir.
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
+  useEffect(() => {
+    setLoggedIn(Boolean(getCookie("customer_auth")));
+  }, []);
 
   // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
   // belum login kami arahkan ke halaman login lalu balik ke landing — tanpa
@@ -177,19 +185,19 @@ export function MenuOrderProvider({
 
   const submit = async () => {
     if (count <= 0 || submitting) return;
-    // Wajib login customer. Tanpa token → arahkan ke login lalu balik ke landing.
     const token = String(getCookie("customer_auth") || "").trim();
+    // Tamu (belum login): butuh nama + nomor WA — TANPA OTP. Pesan langsung,
+    // bayar di kasir. Ini menghapus friksi login di alur scan QR meja.
     if (!token) {
-      // Tandai next dengan resume_order=1 → saat balik, keranjang dipulihkan &
-      // ringkasan pesanan langsung terbuka (lanjut dari tempat tadi).
-      const path = currentPath();
-      const next = `${path}${path.includes("?") ? "&" : "?"}resume_order=1`;
-      const url = getCentralCustomerAuthUrl("login", {
-        tenantSlug: config.tenantSlug || getTenantSlugFromBrowser(),
-        next,
-      });
-      window.location.href = url;
-      return;
+      const cleanedPhone = guestPhone.replace(/\D/g, "");
+      if (!guestName.trim()) {
+        toast.error("Isi nama dulu ya");
+        return;
+      }
+      if (cleanedPhone.length < 9) {
+        toast.error("Nomor WhatsApp belum valid");
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -203,13 +211,30 @@ export function MenuOrderProvider({
           /* takeaway fallback */
         }
       }
-      const orderRes = await api.post("/customer/orders", {
-        tenant_id: config.tenantId,
-        table_id: tableId,
-        notes: notes.trim(),
-        items: cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty })),
-      });
-      const orderId = orderRes.data?.id;
+      const items = cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty }));
+      let orderId: string | undefined;
+      if (token) {
+        const orderRes = await api.post("/customer/orders", {
+          tenant_id: config.tenantId,
+          table_id: tableId,
+          notes: notes.trim(),
+          items,
+        });
+        orderId = orderRes.data?.id;
+      } else {
+        // Jalur tamu (provisioned, tanpa OTP) → kembalikan order + token sesi.
+        const orderRes = await api.post("/public/customer/self-order", {
+          tenant_id: config.tenantId,
+          table_id: tableId,
+          name: guestName.trim(),
+          phone: guestPhone.replace(/\D/g, ""),
+          notes: notes.trim(),
+          items,
+        });
+        orderId = orderRes.data?.order?.id;
+        const sessionToken = String(orderRes.data?.token || "").trim();
+        if (sessionToken) setCustomerAuthCookie(sessionToken);
+      }
       toast.success("Pesanan terkirim ke kasir");
       setLines({});
       setNotes("");
@@ -223,6 +248,16 @@ export function MenuOrderProvider({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // Opsi: masuk dengan akun (bila sudah punya) — bukan syarat memesan.
+  const goLogin = () => {
+    const path = currentPath();
+    const next = `${path}${path.includes("?") ? "&" : "?"}resume_order=1`;
+    window.location.href = getCentralCustomerAuthUrl("login", {
+      tenantSlug: config.tenantSlug || getTenantSlugFromBrowser(),
+      next,
+    });
   };
 
   // Konteks dine-in: bila datang dari QR meja (?table=), tampilkan meja yang
@@ -321,6 +356,26 @@ export function MenuOrderProvider({
                 Rp{total.toLocaleString("id-ID")}
               </span>
             </div>
+            {!loggedIn ? (
+              <div className="mb-3 space-y-2">
+                <input
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Nama kamu"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 dark:border-white/15 dark:bg-white/5 dark:text-white"
+                />
+                <input
+                  value={guestPhone}
+                  onChange={(e) => setGuestPhone(e.target.value.replace(/[^\d]/g, ""))}
+                  inputMode="numeric"
+                  placeholder="Nomor WhatsApp (mis. 0812xxxx)"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 dark:border-white/15 dark:bg-white/5 dark:text-white"
+                />
+                <p className="text-[11px] leading-4 text-slate-400">
+                  Buat status pesanan & kalau ada yang perlu dikabari. Tanpa perlu daftar.
+                </p>
+              </div>
+            ) : null}
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -344,6 +399,16 @@ export function MenuOrderProvider({
                 `Kirim pesanan • Rp${total.toLocaleString("id-ID")}`
               )}
             </Button>
+            {!loggedIn ? (
+              <button
+                type="button"
+                onClick={goLogin}
+                disabled={submitting}
+                className="mt-2.5 w-full text-center text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                Sudah punya akun? Masuk
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -54,6 +54,42 @@ func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
 	c.JSON(http.StatusCreated, order)
 }
 
+// PublicCreateGuestDineInOrder membuat self-order dine-in TANPA login/OTP dari
+// halaman publik (scan QR meja). Menyiapkan customer 'provisioned' dari
+// nama+nomor WA, membuat order bayar-di-kasir, lalu mengembalikan order + token
+// sesi customer agar klien langsung bisa melacak pesanan tanpa gesekan login.
+func (h *Handler) PublicCreateGuestDineInOrder(c *gin.Context) {
+	var req CreateGuestDineInOrderInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input pesanan tidak valid: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama wajib diisi"})
+		return
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(req.TenantID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	var tableID *uuid.UUID
+	if raw := strings.TrimSpace(req.TableID); raw != "" {
+		parsed, perr := uuid.Parse(raw)
+		if perr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
+			return
+		}
+		tableID = &parsed
+	}
+	order, token, err := h.service.CreateGuestDineInOrder(c.Request.Context(), tenantID, req.Name, req.Phone, tableID, req.Items, req.Notes)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"order": order, "token": token})
+}
+
 func tenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
 	raw, ok := c.Get("tenantID")
 	if !ok {
