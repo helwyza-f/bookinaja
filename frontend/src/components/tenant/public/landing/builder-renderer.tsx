@@ -504,7 +504,7 @@ function renderSection({
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
-            id="menu"
+            id="catalog"
             className={cn(
               "mx-auto px-6 md:px-8",
               previewMode === "desktop" ? "max-w-[1180px]" : "max-w-6xl",

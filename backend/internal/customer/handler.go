@@ -66,6 +66,21 @@ func (h *Handler) RequestOTP(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Kode verifikasi sudah dikirim ke WhatsApp kamu"})
 }
 
+// Identify — cek nomor WA sudah terdaftar (untuk auto-isi nama di checkout).
+func (h *Handler) Identify(c *gin.Context) {
+	var req LoginReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor WhatsApp wajib diisi"})
+		return
+	}
+	exists, name, err := h.service.Identify(c.Request.Context(), req.Phone)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"exists": false})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"exists": exists, "name": name})
+}
+
 func (h *Handler) ResendRegistrationOTP(c *gin.Context) {
 	var req LoginReq
 	if err := c.ShouldBindJSON(&req); err != nil {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { cn } from "@/lib/utils";
 import { MenuItemCard } from "./menu-item-card";
@@ -65,6 +65,17 @@ export function MenuSectionBody({
   }, [visibleItems]);
 
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  // Auto-scroll ke item pertama saat ganti filter (biar tak "nyangkut" di
+  // posisi scroll sebelumnya). Skip render awal.
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+  const didMountRef = useRef(false);
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [activeCategory]);
   const isGrouped = variant === "grouped";
   const isList = variant === "list";
   const showCategoryChips = isGrouped && categories.length > 1;
@@ -210,7 +221,14 @@ export function MenuSectionBody({
           secondaryButtonClass={themeVisuals.secondaryButtonClass}
         />
       ) : null}
-      <div className={showCategoryChips ? "mt-4 md:mt-6" : undefined}>
+      <div
+        ref={resultsRef}
+        className={cn(
+          showCategoryChips && "mt-4 md:mt-6",
+          // Sisakan ruang utk navbar + chip sticky saat auto-scroll ke atas.
+          "scroll-mt-[140px] md:scroll-mt-0",
+        )}
+      >
         {filtered.length ? renderItems(filtered) : (
           <p className={cn("py-10 text-center text-sm", themeVisuals.bodyClass)}>
             Belum ada menu di kategori ini.
@@ -237,7 +255,7 @@ function CategoryChips({
   return (
     // Sticky kategori saat scroll di mobile — pola sama dgn katalog layanan
     // (resource). Nempel di bawah navbar (top-[82px]); desktop tetap wrap/center.
-    <div className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] max-md:sticky max-md:top-[82px] max-md:z-30 max-md:border-b max-md:border-black/10 max-md:bg-white/80 max-md:py-3 max-md:backdrop-blur-md max-md:dark:border-white/10 max-md:dark:bg-neutral-900/80 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+    <div className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] max-md:sticky max-md:top-[82px] max-md:z-30 max-md:scroll-pl-6 max-md:border-b max-md:border-black/10 max-md:bg-white/80 max-md:py-3 max-md:pl-7 max-md:backdrop-blur-md max-md:dark:border-white/10 max-md:dark:bg-neutral-900/80 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
       {[null, ...categories].map((cat) => {
         const isActive = (cat === null && active === null) || (cat !== null && active === cat);
         return (

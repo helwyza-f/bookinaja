@@ -114,9 +114,54 @@ export function MenuOrderProvider({
   const [loggedIn, setLoggedIn] = useState(false);
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
+  // Hasil cek nomor: null = belum dicek, true/false = terdaftar/tidak.
+  const [phoneKnown, setPhoneKnown] = useState<boolean | null>(null);
+  const [checkingPhone, setCheckingPhone] = useState(false);
+  const nameAutofilled = useRef(false);
   useEffect(() => {
     setLoggedIn(Boolean(getCookie("customer_auth")));
   }, []);
+
+  // Cek nomor WA ke server (debounce) → bila terdaftar, isi otomatis nama &
+  // tandai "nomor terdaftar atas nama X". Hanya saat belum login.
+  useEffect(() => {
+    if (loggedIn) return;
+    const digitsOnly = guestPhone.replace(/\D/g, "");
+    if (digitsOnly.length < 9) {
+      setPhoneKnown(null);
+      return;
+    }
+    let alive = true;
+    setCheckingPhone(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.post("/public/customer/identify", { phone: digitsOnly });
+        if (!alive) return;
+        const exists = res.data?.exists === true;
+        setPhoneKnown(exists);
+        const name = String(res.data?.name || "").trim();
+        // Isi nama otomatis bila kosong / hasil autofill sebelumnya (jangan timpa
+        // ketikan manual user).
+        if (exists && name && (!guestName.trim() || nameAutofilled.current)) {
+          nameAutofilled.current = true;
+          setGuestName(name);
+          setNameError("");
+        }
+        if (!exists) nameAutofilled.current = false;
+      } catch {
+        if (alive) setPhoneKnown(null);
+      } finally {
+        if (alive) setCheckingPhone(false);
+      }
+    }, 500);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guestPhone, loggedIn]);
 
   // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
   // belum login kami arahkan ke halaman login lalu balik ke landing — tanpa
@@ -190,14 +235,20 @@ export function MenuOrderProvider({
     // bayar di kasir. Ini menghapus friksi login di alur scan QR meja.
     if (!token) {
       const cleanedPhone = guestPhone.replace(/\D/g, "");
-      if (!guestName.trim()) {
-        toast.error("Isi nama dulu ya");
-        return;
-      }
+      let bad = false;
       if (cleanedPhone.length < 9) {
-        toast.error("Nomor WhatsApp belum valid");
-        return;
+        setPhoneError("Masukkan nomor WhatsApp yang valid");
+        bad = true;
+      } else {
+        setPhoneError("");
       }
+      if (!guestName.trim()) {
+        setNameError("Isi nama kamu dulu");
+        bad = true;
+      } else {
+        setNameError("");
+      }
+      if (bad) return;
     }
     setSubmitting(true);
     try {
@@ -357,22 +408,67 @@ export function MenuOrderProvider({
               </span>
             </div>
             {!loggedIn ? (
-              <div className="mb-3 space-y-2">
-                <input
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="Nama kamu"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 dark:border-white/15 dark:bg-white/5 dark:text-white"
-                />
-                <input
-                  value={guestPhone}
-                  onChange={(e) => setGuestPhone(e.target.value.replace(/[^\d]/g, ""))}
-                  inputMode="numeric"
-                  placeholder="Nomor WhatsApp (mis. 0812xxxx)"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 dark:border-white/15 dark:bg-white/5 dark:text-white"
-                />
+              <div className="mb-3 space-y-3">
+                {/* Nomor WA dulu: kalau terdaftar, nama terisi otomatis. */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Nomor WhatsApp <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      value={guestPhone}
+                      onChange={(e) => {
+                        setGuestPhone(e.target.value.replace(/[^\d]/g, ""));
+                        setPhoneError("");
+                      }}
+                      inputMode="numeric"
+                      placeholder="0812xxxxxxxx"
+                      className={cn(
+                        "w-full rounded-xl border bg-white px-3.5 py-3 text-[15px] outline-none focus:ring-2 dark:bg-white/5 dark:text-white",
+                        phoneError
+                          ? "border-rose-400 focus:ring-rose-200 dark:border-rose-500/50"
+                          : "border-slate-300 focus:border-slate-400 focus:ring-slate-200 dark:border-white/15",
+                      )}
+                    />
+                    {checkingPhone ? (
+                      <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
+                    ) : null}
+                  </div>
+                  {phoneError ? (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{phoneError}</p>
+                  ) : phoneKnown === true ? (
+                    <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      Nomor terdaftar{guestName.trim() ? ` atas nama ${guestName.trim()}` : ""} — nama sudah kami isi.
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Nama kamu <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    value={guestName}
+                    onChange={(e) => {
+                      setGuestName(e.target.value);
+                      nameAutofilled.current = false;
+                      setNameError("");
+                    }}
+                    placeholder="Nama untuk pesanan"
+                    className={cn(
+                      "w-full rounded-xl border bg-white px-3.5 py-3 text-[15px] outline-none focus:ring-2 dark:bg-white/5 dark:text-white",
+                      nameError
+                        ? "border-rose-400 focus:ring-rose-200 dark:border-rose-500/50"
+                        : "border-slate-300 focus:border-slate-400 focus:ring-slate-200 dark:border-white/15",
+                    )}
+                  />
+                  {nameError ? (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{nameError}</p>
+                  ) : null}
+                </div>
+
                 <p className="text-[11px] leading-4 text-slate-400">
-                  Buat status pesanan & kalau ada yang perlu dikabari. Tanpa perlu daftar.
+                  Untuk status pesanan & kalau ada yang perlu dikabari. Tanpa perlu daftar.
                 </p>
               </div>
             ) : null}

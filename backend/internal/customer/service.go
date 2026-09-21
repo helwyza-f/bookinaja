@@ -164,6 +164,27 @@ func (s *Service) EnsureGuest(ctx context.Context, name, phone string) (*Custome
 	return s.repo.GetOrCreateGuest(ctx, name, phone)
 }
 
+// Identify mengecek apakah nomor WA sudah punya akun/tercatat, dan mengembalikan
+// namanya untuk auto-isi field nama di checkout self-order. Nomor tak dikenal →
+// exists=false. Nomor milik akun bisnis tenant → diperlakukan tak dikenal.
+func (s *Service) Identify(ctx context.Context, phone string) (bool, string, error) {
+	phone = normalizePhone(phone)
+	if len(phone) < 9 {
+		return false, "", nil
+	}
+	if err := s.ensurePhoneNotTenantBusiness(ctx, phone); err != nil {
+		return false, "", nil
+	}
+	cust, err := s.repo.FindByPhone(ctx, phone)
+	if err != nil {
+		return false, "", err
+	}
+	if cust == nil {
+		return false, "", nil
+	}
+	return true, cust.Name, nil
+}
+
 // --- AUTH & OTP LOGIC (REDIS + FONNTE) ---
 
 // RequestOTP menangani alur permintaan login: Cek user -> Gen OTP -> Redis -> WhatsApp.

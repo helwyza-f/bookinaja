@@ -72,7 +72,7 @@ export function MenuItemCard({
 
   return (
     <Card className={cn("flex h-full flex-col overflow-hidden border p-0 backdrop-blur", tone.card, radiusClass, soldOut && "opacity-85")}>
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-white/5">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-white/5 sm:aspect-[4/3]">
         <MenuThumb item={item} fill radiusClass="" soldOut={soldOut} />
         {soldOut ? (
           <div className="absolute inset-0 flex items-center justify-center bg-black/45">
@@ -82,14 +82,14 @@ export function MenuItemCard({
           </div>
         ) : null}
       </div>
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         <h4 className={cn("line-clamp-2 text-sm font-semibold leading-tight", tone.title)}>{item.name}</h4>
         {item.description ? (
-          <p className={cn("mt-1.5 line-clamp-2 text-xs leading-5", tone.body)}>{item.description}</p>
+          <p className={cn("mt-1 line-clamp-1 text-xs leading-5 sm:mt-1.5 sm:line-clamp-2", tone.body)}>{item.description}</p>
         ) : null}
         {/* Kartu grid sempit di mobile (2 kolom) → harga di atas, aksi lebar
             penuh di bawah agar tombol "Tambah"/stepper rapi & tak terpotong. */}
-        <div className="mt-auto flex flex-col gap-2.5 pt-3">
+        <div className="mt-auto flex flex-col gap-2 pt-2.5 sm:gap-2.5 sm:pt-3">
           {price}
           <MenuQtyStepper item={item} block />
         </div>
