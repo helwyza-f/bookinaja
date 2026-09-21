@@ -29,6 +29,7 @@ export type PaymentMethod = {
     account_number?: string;
     account_name?: string;
     qr_image_url?: string;
+    merchant_name?: string;
   };
 };
 
@@ -111,6 +112,9 @@ export function PaymentPanel({
   const method = usable.find((m) => m.code === selected) || usable[0];
   const kind = manualKindOf(method);
   const isCustom = kind === "custom";
+  const isBookinaja =
+    String(method?.provider || "").toLowerCase() === "bookinaja_qris_static" ||
+    String(method?.code || "").toLowerCase() === "bookinaja_qris_static";
   // Metode custom (mis. mesin EDC) — bukti OPSIONAL, selaras sisi admin (QR/
   // bukti tak wajib). Backend menerima attempt manual tanpa proof_url.
   const needsProof =
@@ -216,7 +220,9 @@ export function PaymentPanel({
           Bayar {rupiah(amount)}
         </div>
         <p className="mt-0.5 text-[12px] text-[#8A93A8] dark:text-slate-500">
-          Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan — diverifikasi tenant.
+          {isBookinaja
+            ? "Scan QRIS Bookinaja, bayar sesuai nominal, unggah bukti lalu ajukan — diverifikasi tim Bookinaja."
+            : "Pilih metode. Untuk transfer/QRIS, unggah bukti lalu ajukan — diverifikasi tenant."}
         </p>
       </div>
 
@@ -291,6 +297,17 @@ export function PaymentPanel({
               </li>
             ))}
           </ol>
+        </div>
+      ) : null}
+
+      {isBookinaja ? (
+        <div className="rounded-[0.9rem] border border-[#2F6BFF]/25 bg-[#E7EFFF]/60 px-3 py-2.5 text-[12px] leading-snug text-[#1f3a8a] dark:border-[#2F6BFF]/30 dark:bg-[#2F6BFF]/10 dark:text-[#a9c2ff]">
+          <span className="font-bold">QRIS Bookinaja — verifikasi manual.</span>{" "}
+          Pembayaran diverifikasi oleh tim Bookinaja (bukan tenant), mohon tunggu —
+          tidak instan. Kode referensi muncul setelah pembayaran diajukan.
+          {method?.metadata?.merchant_name
+            ? ` Merchant: ${method.metadata.merchant_name}.`
+            : ""}
         </div>
       ) : null}
 

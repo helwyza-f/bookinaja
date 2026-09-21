@@ -85,10 +85,12 @@ class PaymentMethodOption {
   final String category;
   final String verificationType; // manual | auto
   final String channel; // 'online' | 'offline'
+  final String provider;
   final bool isActive;
   final String instructions;
   // Detail dari metadata metode (untuk ditampilkan ke customer saat bayar):
   final String qrImageUrl; // QRIS statis — gambar QR untuk di-scan
+  final String merchantName;
   final String bankName;
   final String accountNumber;
   final String accountName;
@@ -99,15 +101,21 @@ class PaymentMethodOption {
     required this.category,
     required this.verificationType,
     this.channel = 'online',
+    this.provider = '',
     required this.isActive,
     this.instructions = '',
     this.qrImageUrl = '',
+    this.merchantName = '',
     this.bankName = '',
     this.accountNumber = '',
     this.accountName = '',
   });
 
   bool get isManual => verificationType == 'manual';
+
+  /// QRIS Bookinaja platform-managed: diverifikasi tim Bookinaja, bukan tenant.
+  bool get isBookinajaManaged =>
+      provider == 'bookinaja_qris_static' || code == 'bookinaja_qris_static';
   // Bisa dibayar customer online dari HP (transfer/QRIS static/gateway). Offline
   // (cash, QRIS/Debit EDC) hanya diterima di lokasi. Default online utk baris lama.
   bool get isOnline => channel.toLowerCase() != 'offline';
@@ -127,9 +135,11 @@ class PaymentMethodOption {
       category: '${j['category'] ?? ''}'.toLowerCase(),
       verificationType: '${j['verification_type'] ?? ''}'.toLowerCase(),
       channel: '${j['channel'] ?? ''}'.toLowerCase(),
+      provider: '${j['provider'] ?? ''}'.toLowerCase(),
       isActive: j['is_active'] != false,
       instructions: '${j['instructions'] ?? ''}',
       qrImageUrl: '${m['qr_image_url'] ?? ''}',
+      merchantName: '${m['merchant_name'] ?? ''}',
       bankName: '${m['bank_name'] ?? ''}',
       accountNumber: '${m['account_number'] ?? ''}',
       accountName: '${m['account_name'] ?? ''}',

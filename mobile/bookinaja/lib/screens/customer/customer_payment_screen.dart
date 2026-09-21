@@ -137,7 +137,9 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       BkToast.success(
         context,
         'Pembayaran terkirim',
-        subtitle: 'Menunggu verifikasi admin. Cek status di "Booking Saya".',
+        subtitle: m.isBookinajaManaged
+            ? 'Sedang diverifikasi tim Bookinaja — tidak instan. Cek status di "Booking Saya".'
+            : 'Menunggu verifikasi admin. Cek status di "Booking Saya".',
       );
       // Tutup stack flow+pembayaran ke shell, buka tab "Booking Saya", lalu
       // langsung tumpuk detail booking di atasnya — back dari detail kembali ke

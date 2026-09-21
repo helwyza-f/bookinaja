@@ -59,6 +59,7 @@ type BookingDetail = {
   can_customer_cancel?: boolean;
   cancel_require_reason?: boolean;
   payment_methods?: PaymentMethod[];
+  payment_attempts?: { status?: string; method_code?: string }[];
 };
 
 export default function UserBookingDetailPage() {
@@ -393,7 +394,14 @@ function deriveBookingMeta(b: BookingDetail | null): Meta {
   if (status === "cancelled") {
     hint = undefined;
   } else if (payment === "awaiting_verification") {
-    hint = "Bukti bayarmu sedang diverifikasi tenant.";
+    const awaitingBookinaja = (b?.payment_attempts || []).some(
+      (a) =>
+        String(a.status || "").toLowerCase() === "awaiting_verification" &&
+        String(a.method_code || "").toLowerCase() === "bookinaja_qris_static",
+    );
+    hint = awaitingBookinaja
+      ? "Pembayaranmu sedang diverifikasi tim Bookinaja."
+      : "Bukti bayarmu sedang diverifikasi tenant.";
   } else if (payment === "pending" && deposit > 0) {
     hint = String(b?.payment_mode || "").toLowerCase() === "full"
       ? "Selesaikan pembayaran penuh agar sesi bisa diaktifkan tepat waktu."

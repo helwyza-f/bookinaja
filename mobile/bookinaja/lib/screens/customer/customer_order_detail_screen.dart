@@ -786,7 +786,11 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     try {
       await repo.orderManualPayment(widget.orderId, method: result.method, note: result.note, proofUrl: result.proofUrl);
       if (!mounted) return;
-      BkToast.success(context, 'Pembayaran diajukan', subtitle: 'Menunggu verifikasi tenant.');
+      final byBookinaja = result.method.toLowerCase() == 'bookinaja_qris_static';
+      BkToast.success(context, 'Pembayaran diajukan',
+          subtitle: byBookinaja
+              ? 'Sedang diverifikasi tim Bookinaja — tidak instan.'
+              : 'Menunggu verifikasi tenant.');
       await _refresh();
     } catch (e) {
       if (!mounted) return;
@@ -910,6 +914,14 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   // Langkah bayar manual yang jelas per jenis metode.
   List<String> _paySteps(PaymentMethodOption m) {
     final amt = 'Rp${rupiah(widget.amount)}';
+    if (m.isBookinajaManaged) {
+      return [
+        'Scan QRIS Bookinaja di atas (atau tekan "Simpan QR" lalu scan dari galeri).',
+        'Bayar tepat sebesar $amt.',
+        'Simpan / screenshot bukti pembayaran.',
+        'Unggah bukti, lalu tekan "Ajukan pembayaran". Diverifikasi manual oleh tim Bookinaja — mohon tunggu, tidak instan.',
+      ];
+    }
     if (m.isQris) {
       return [
         'Scan QR di atas pakai aplikasi bank / e-wallet (atau tekan "Simpan QR" lalu scan dari galeri).',
@@ -975,7 +987,10 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                 Text('Bayar Rp${rupiah(widget.amount)}',
                     style: BKText.t17),
                 const SizedBox(height: 4),
-                const Text('Pilih metode, ikuti instruksi, lalu ajukan. Pembayaran diverifikasi tenant.',
+                Text(
+                    _method?.isBookinajaManaged == true
+                        ? 'QRIS Bookinaja — diverifikasi tim Bookinaja, tidak instan. Ikuti instruksi lalu ajukan.'
+                        : 'Pilih metode, ikuti instruksi, lalu ajukan. Pembayaran diverifikasi tenant.',
                     style: BKText.bodySmN),
                 const SizedBox(height: 14),
                 _methodSelector(),
