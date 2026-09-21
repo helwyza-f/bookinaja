@@ -82,22 +82,34 @@ class _QrisBookinajaScreenState extends State<QrisBookinajaScreen> {
       });
     }
     try {
-      final methods = await _repo.getPaymentMethods();
-      final terms = await _repo.getActiveQrisTerms();
-      final account = await _repo.getBookinajaPayoutAccount();
+      // Data finansial: selalu di-refresh (berubah lewat event finance/timer).
       final balance = await _repo.getBookinajaBalance();
       final withdrawals = await _repo.getBookinajaWithdrawals();
       final transactions = await _repo.getBookinajaBalanceTransactions();
+      // Pengaturan (metode/terms/rekening) hanya diambil saat full load: tak
+      // berubah oleh event finance, dan me-reload teks rekening pada refresh
+      // diam-diam akan MENIMPA input owner yang sedang mengetik.
+      bool? active;
+      QrisServiceTerms? terms;
+      BookinajaPayoutAccount? account;
+      if (!silent) {
+        final methods = await _repo.getPaymentMethods();
+        active = methods.any((m) => m.isBookinajaManaged && m.isActive);
+        terms = await _repo.getActiveQrisTerms();
+        account = await _repo.getBookinajaPayoutAccount();
+      }
       if (!mounted) return;
       setState(() {
-        _active = methods.any((m) => m.isBookinajaManaged && m.isActive);
-        _terms = terms;
-        _bank.text = account.bankName;
-        _accName.text = account.accountName;
-        _accNumber.text = account.accountNumber;
         _balance = balance;
         _withdrawals = withdrawals;
         _transactions = transactions;
+        if (!silent) {
+          _active = active!;
+          _terms = terms;
+          _bank.text = account!.bankName;
+          _accName.text = account.accountName;
+          _accNumber.text = account.accountNumber;
+        }
         _loading = false;
       });
     } catch (e) {
