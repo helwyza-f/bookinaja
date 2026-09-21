@@ -1463,6 +1463,7 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 			DisplayName:      item.DisplayName,
 			Category:         item.Category,
 			VerificationType: item.VerificationType,
+			Channel:          item.Channel,
 			Provider:         item.Provider,
 			Instructions:     item.Instructions,
 			IsActive:         item.IsActive,

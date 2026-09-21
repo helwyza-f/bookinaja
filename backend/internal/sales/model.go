@@ -182,6 +182,7 @@ type OrderPaymentMethod struct {
 	DisplayName      string `json:"display_name" db:"display_name"`
 	Category         string `json:"category" db:"category"`
 	VerificationType string `json:"verification_type" db:"verification_type"`
+	Channel          string `json:"channel" db:"channel"` // 'online' | 'offline' — klien saring offline dari panel bayar online
 	Provider         string `json:"provider" db:"provider"`
 	Instructions     string `json:"instructions" db:"instructions"`
 	IsActive         bool   `json:"is_active" db:"is_active"`
