@@ -84,6 +84,7 @@ class QrisServiceTerms {
   final String version;
   final String title;
   final String contentUrl;
+  final String contentText;
   final String effectiveAt;
   final bool accepted;
   final String? acceptedAt;
@@ -93,6 +94,7 @@ class QrisServiceTerms {
     this.version = '',
     this.title = '',
     this.contentUrl = '',
+    this.contentText = '',
     this.effectiveAt = '',
     this.accepted = false,
     this.acceptedAt,
@@ -103,6 +105,7 @@ class QrisServiceTerms {
         version: '${j['version'] ?? ''}',
         title: '${j['title'] ?? ''}',
         contentUrl: '${j['content_url'] ?? ''}',
+        contentText: '${j['content_text'] ?? ''}',
         effectiveAt: '${j['effective_at'] ?? ''}',
         accepted: j['accepted'] == true,
         acceptedAt: j['accepted_at'] == null ? null : '${j['accepted_at']}',

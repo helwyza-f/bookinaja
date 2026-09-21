@@ -2,7 +2,9 @@ package platformadmin
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -93,6 +95,7 @@ type QRISTermsVersion struct {
 	Version     string    `db:"version" json:"version"`
 	Title       string    `db:"title" json:"title"`
 	ContentURL  string    `db:"content_url" json:"content_url"`
+	ContentText string    `db:"content_text" json:"content_text"`
 	ContentHash string    `db:"content_hash" json:"content_hash"`
 	IsActive    bool      `db:"is_active" json:"is_active"`
 	EffectiveAt time.Time `db:"effective_at" json:"effective_at"`
@@ -104,11 +107,17 @@ func (r *Repository) ListQRISTerms(ctx context.Context) ([]QRISTermsVersion, err
 	err := r.db.SelectContext(ctx, &out, `SELECT * FROM qris_service_terms ORDER BY effective_at DESC`)
 	return out, err
 }
-func (r *Repository) PublishQRISTerms(ctx context.Context, version, title, url, hash string, effectiveAt time.Time) (QRISTermsVersion, error) {
-	version, title, url, hash = strings.TrimSpace(version), strings.TrimSpace(title), strings.TrimSpace(url), strings.TrimSpace(hash)
-	if version == "" || title == "" || url == "" || hash == "" {
-		return QRISTermsVersion{}, errors.New("version, title, content_url, dan content_hash wajib diisi")
+
+// PublishQRISTerms menerbitkan versi T&C baru. Isi berupa teks (content_text)
+// yang diedit di admin; content_url opsional (dokumen pendukung). content_hash
+// diturunkan dari teks agar integritas versi terjaga.
+func (r *Repository) PublishQRISTerms(ctx context.Context, version, title, url, text string, effectiveAt time.Time) (QRISTermsVersion, error) {
+	version, title, url, text = strings.TrimSpace(version), strings.TrimSpace(title), strings.TrimSpace(url), strings.TrimSpace(text)
+	if version == "" || title == "" || text == "" {
+		return QRISTermsVersion{}, errors.New("version, title, dan isi Terms & Conditions wajib diisi")
 	}
+	sum := sha256.Sum256([]byte(text))
+	hash := hex.EncodeToString(sum[:])
 	if effectiveAt.IsZero() {
 		effectiveAt = time.Now().UTC()
 	}
@@ -120,8 +129,8 @@ func (r *Repository) PublishQRISTerms(ctx context.Context, version, title, url, 
 	if _, err = tx.ExecContext(ctx, `UPDATE qris_service_terms SET is_active=FALSE WHERE is_active=TRUE`); err != nil {
 		return QRISTermsVersion{}, err
 	}
-	item := QRISTermsVersion{ID: uuid.New(), Version: version, Title: title, ContentURL: url, ContentHash: hash, IsActive: true, EffectiveAt: effectiveAt, CreatedAt: time.Now().UTC()}
-	_, err = tx.NamedExecContext(ctx, `INSERT INTO qris_service_terms(id,version,title,content_url,content_hash,is_active,effective_at,created_at) VALUES(:id,:version,:title,:content_url,:content_hash,:is_active,:effective_at,:created_at)`, item)
+	item := QRISTermsVersion{ID: uuid.New(), Version: version, Title: title, ContentURL: url, ContentText: text, ContentHash: hash, IsActive: true, EffectiveAt: effectiveAt, CreatedAt: time.Now().UTC()}
+	_, err = tx.NamedExecContext(ctx, `INSERT INTO qris_service_terms(id,version,title,content_url,content_text,content_hash,is_active,effective_at,created_at) VALUES(:id,:version,:title,:content_url,:content_text,:content_hash,:is_active,:effective_at,:created_at)`, item)
 	if err != nil {
 		return QRISTermsVersion{}, err
 	}

@@ -44,6 +44,7 @@ type QRISServiceTerms struct {
 	Version     string     `db:"version" json:"version"`
 	Title       string     `db:"title" json:"title"`
 	ContentURL  string     `db:"content_url" json:"content_url"`
+	ContentText string     `db:"content_text" json:"content_text"`
 	ContentHash string     `db:"content_hash" json:"content_hash"`
 	EffectiveAt time.Time  `db:"effective_at" json:"effective_at"`
 	Accepted    bool       `db:"accepted" json:"accepted"`
@@ -143,7 +144,7 @@ func (r *Repository) CancelBookinajaWithdrawal(ctx context.Context, tenantID, id
 
 func (r *Repository) GetActiveQRISTerms(ctx context.Context, tenantID uuid.UUID) (*QRISServiceTerms, error) {
 	var item QRISServiceTerms
-	err := r.db.GetContext(ctx, &item, `SELECT q.id,q.version,q.title,q.content_url,q.content_hash,q.effective_at,(c.id IS NOT NULL AND c.revoked_at IS NULL) accepted,c.accepted_at FROM qris_service_terms q LEFT JOIN tenant_qris_service_consents c ON c.terms_id=q.id AND c.tenant_id=$1 WHERE q.is_active=TRUE LIMIT 1`, tenantID)
+	err := r.db.GetContext(ctx, &item, `SELECT q.id,q.version,q.title,q.content_url,q.content_text,q.content_hash,q.effective_at,(c.id IS NOT NULL AND c.revoked_at IS NULL) accepted,c.accepted_at FROM qris_service_terms q LEFT JOIN tenant_qris_service_consents c ON c.terms_id=q.id AND c.tenant_id=$1 WHERE q.is_active=TRUE LIMIT 1`, tenantID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

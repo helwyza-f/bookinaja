@@ -340,6 +340,12 @@ export default function QRISBookinajaSettingsPage() {
                   {terms.title}
                 </p>
 
+                {terms.content_text ? (
+                  <div className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+                    {terms.content_text}
+                  </div>
+                ) : null}
+
                 {terms.content_url ? (
                   <a
                     href={terms.content_url}
@@ -347,7 +353,7 @@ export default function QRISBookinajaSettingsPage() {
                     rel="noreferrer"
                     className="inline-flex items-center gap-2 text-sm font-medium text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-200)]"
                   >
-                    <ExternalLink className="h-4 w-4" /> Baca dokumen lengkap
+                    <ExternalLink className="h-4 w-4" /> Dokumen pendukung
                   </a>
                 ) : null}
 

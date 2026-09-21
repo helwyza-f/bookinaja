@@ -374,6 +374,19 @@ class _QrisBookinajaScreenState extends State<QrisBookinajaScreen> {
               child: Text('Berlaku sejak ${_fmtDate(terms.effectiveAt)}',
                   style: BKText.captionN.copyWith(color: BK.ink3)),
             ),
+          if (terms.contentText.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 220),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                  color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: SingleChildScrollView(
+                child: Text(terms.contentText,
+                    style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4)),
+              ),
+            ),
+          ],
           if (!_consented) ...[
             const SizedBox(height: 10),
             InkWell(

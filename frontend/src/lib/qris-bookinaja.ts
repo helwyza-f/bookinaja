@@ -36,6 +36,7 @@ export type QRISServiceTerms = {
   version: string;
   title: string;
   content_url: string;
+  content_text: string;
   content_hash: string;
   effective_at: string;
   accepted: boolean;

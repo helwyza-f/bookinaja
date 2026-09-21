@@ -194,7 +194,7 @@ func (h *Handler) PublishQRISTerms(c *gin.Context) {
 		Version     string     `json:"version"`
 		Title       string     `json:"title"`
 		ContentURL  string     `json:"content_url"`
-		ContentHash string     `json:"content_hash"`
+		ContentText string     `json:"content_text"`
 		EffectiveAt *time.Time `json:"effective_at"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -205,7 +205,7 @@ func (h *Handler) PublishQRISTerms(c *gin.Context) {
 	if req.EffectiveAt != nil {
 		when = *req.EffectiveAt
 	}
-	item, err := h.repo.PublishQRISTerms(c.Request.Context(), req.Version, req.Title, req.ContentURL, req.ContentHash, when)
+	item, err := h.repo.PublishQRISTerms(c.Request.Context(), req.Version, req.Title, req.ContentURL, req.ContentText, when)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

@@ -414,6 +414,37 @@ export async function updateQRISPlatformSetting(payload: QRISPlatformSetting) {
   return res.data?.data as QRISPlatformSetting;
 }
 
+export type QRISTermsVersion = {
+  id: string;
+  version: string;
+  title: string;
+  content_url: string;
+  content_text: string;
+  content_hash: string;
+  is_active: boolean;
+  effective_at: string;
+  created_at: string;
+};
+
+export async function getQRISTerms() {
+  const res = await safeGet<{ items: QRISTermsVersion[] }>(
+    "/platform/qris-service-terms",
+    { items: [] },
+  );
+  return res.items || [];
+}
+
+export async function publishQRISTerms(payload: {
+  version: string;
+  title: string;
+  content_url: string;
+  content_text: string;
+  effective_at?: string | null;
+}) {
+  const res = await api.post("/platform/qris-service-terms", payload);
+  return res.data?.data as QRISTermsVersion;
+}
+
 // Upload aset platform (mis. gambar QRIS Bookinaja) → mengembalikan URL publik.
 export async function uploadPlatformImage(file: File): Promise<string> {
   const form = new FormData();
