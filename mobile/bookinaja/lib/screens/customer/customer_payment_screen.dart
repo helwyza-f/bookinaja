@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
@@ -398,12 +399,6 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       );
     }
 
-    final lines = <String>[];
-    if (m.bankName.isNotEmpty) lines.add('Bank: ${m.bankName}');
-    if (m.accountNumber.isNotEmpty) {
-      lines.add('No. rekening: ${m.accountNumber}');
-    }
-    if (m.accountName.isNotEmpty) lines.add('a.n. ${m.accountName}');
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -427,22 +422,53 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             ),
             const SizedBox(height: 10),
           ],
-          for (final l in lines)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Text(
-                l,
-                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600),
+          // Rekening tujuan: nomor menonjol + ketuk untuk salin (mirror order).
+          if (m.accountNumber.isNotEmpty) ...[
+            InkWell(
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: m.accountNumber));
+                if (!mounted) return;
+                BkToast.success(context, 'Nomor rekening disalin');
+              },
+              borderRadius: BorderRadius.circular(BK.rSm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(m.accountNumber,
+                            style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+                        if (m.bankName.isNotEmpty || m.accountName.isNotEmpty)
+                          Text(
+                            [m.bankName, m.accountName].where((e) => e.isNotEmpty).join(' · '),
+                            style: BKText.bodySmN.copyWith(color: BK.ink2),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.copy_rounded, size: 18, color: BK.accent),
+                ],
               ),
             ),
-          if (m.instructions.isNotEmpty) ...[
-            if (lines.isNotEmpty) const SizedBox(height: 6),
+            const SizedBox(height: 6),
+          ] else if (m.bankName.isNotEmpty || m.accountName.isNotEmpty) ...[
+            Text(
+              [m.bankName, m.accountName].where((e) => e.isNotEmpty).join(' · '),
+              style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+          ],
+          if (m.instructions.isNotEmpty)
             Text(
               m.instructions,
               style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
             ),
-          ],
-          if (lines.isEmpty && m.instructions.isEmpty && m.qrImageUrl.isEmpty)
+          if (m.accountNumber.isEmpty &&
+              m.bankName.isEmpty &&
+              m.accountName.isEmpty &&
+              m.instructions.isEmpty &&
+              m.qrImageUrl.isEmpty)
             Text(
               'Ikuti arahan pembayaran dari tenant, lalu upload bukti.',
               style: BKText.bodySmN.copyWith(color: BK.ink2),

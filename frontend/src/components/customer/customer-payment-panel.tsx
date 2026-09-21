@@ -8,7 +8,7 @@
 // Endpoint di-parameter agar sama-pakai antara order & booking.
 
 import { useEffect, useMemo, useState } from "react";
-import { Download, Landmark, Loader2, QrCode, Upload, Wallet } from "lucide-react";
+import { Copy, Download, Landmark, Loader2, QrCode, Upload, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { prepareImageForUpload } from "@/lib/image-upload-prep";
@@ -263,6 +263,37 @@ export function PaymentPanel({
         })}
       </div>
 
+      {(kind === "transfer" || kind === "ewallet") &&
+      (method?.metadata?.account_number || method?.metadata?.bank_name) ? (
+        <div className="space-y-2 rounded-[0.9rem] border border-[#E2E6EE] bg-[#F7F9FC] p-3 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#8A93A8]">
+            {kind === "ewallet" ? "Tujuan e-wallet" : "Rekening tujuan"}
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[16px] font-extrabold tracking-tight text-[#0D1526] dark:text-white">
+                {method?.metadata?.account_number || "-"}
+              </div>
+              <div className="mt-0.5 truncate text-[12px] text-[#475069] dark:text-slate-400">
+                {[method?.metadata?.bank_name, method?.metadata?.account_name]
+                  .filter(Boolean)
+                  .join(" · ") || "—"}
+              </div>
+            </div>
+            {method?.metadata?.account_number ? (
+              <button
+                type="button"
+                onClick={() => void copyText(method!.metadata!.account_number!, "Nomor disalin")}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-[0.7rem] border border-[#E2E6EE] bg-white px-3 text-[12px] font-bold text-[#475069] transition hover:border-slate-300 dark:border-white/10 dark:bg-[#0b0f19] dark:text-slate-300"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Salin
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {(kind === "qris" || kind === "custom") && method?.metadata?.qr_image_url ? (
         <div className="space-y-2 rounded-[0.9rem] border border-[#E2E6EE] p-3 dark:border-white/10">
           {/* object-contain: jangan potong QR — kode harus utuh agar terpindai. */}
@@ -379,6 +410,15 @@ async function downloadQr(url: string, label: string) {
   } catch {
     // Fallback: buka di tab baru bila fetch blob gagal (CORS ketat).
     window.open(url, "_blank", "noopener");
+  }
+}
+
+async function copyText(value: string, okMessage: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(okMessage);
+  } catch {
+    toast.error("Gagal menyalin");
   }
 }
 
