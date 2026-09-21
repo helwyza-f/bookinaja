@@ -254,6 +254,142 @@ export async function listRecipeMenus(): Promise<RecipeMenu[]> {
   }));
 }
 
+// ---------- Resep / Bahan baku (Fase 2 / BOM) ----------
+
+export type RecipeLine = {
+  ingredient_id: string;
+  qty: number;
+  unit: string;
+  note: string;
+  ingredient_name: string;
+  ingredient_unit: string;
+  stock_qty: number;
+  cost_price: number;
+};
+
+export type Recipe = {
+  item_id: string;
+  is_active: boolean;
+  yield_qty: number;
+  note: string;
+  lines: RecipeLine[];
+  portions: number; // -1 = n/a
+  hpp_per_portion: number;
+  item_price: number;
+  bottleneck_name: string;
+};
+
+function toRecipeLine(j: Record<string, unknown>): RecipeLine {
+  return {
+    ingredient_id: str(j.ingredient_id),
+    qty: num(j.qty),
+    unit: str(j.unit),
+    note: str(j.note),
+    ingredient_name: str(j.ingredient_name),
+    ingredient_unit: str(j.ingredient_unit),
+    stock_qty: num(j.stock_qty),
+    cost_price: int(j.cost_price),
+  };
+}
+
+function toRecipe(j: Record<string, unknown>): Recipe {
+  const lines = Array.isArray(j.lines) ? (j.lines as Record<string, unknown>[]) : [];
+  return {
+    item_id: str(j.item_id),
+    is_active: j.is_active !== false,
+    yield_qty: j.yield_qty == null ? 1 : num(j.yield_qty),
+    note: str(j.note),
+    lines: lines.map(toRecipeLine),
+    portions: j.portions == null ? -1 : num(j.portions),
+    hpp_per_portion: int(j.hpp_per_portion),
+    item_price: int(j.item_price),
+    bottleneck_name: str(j.bottleneck_name),
+  };
+}
+
+// null bila item belum ber-resep.
+export async function getRecipe(itemId: string): Promise<Recipe | null> {
+  const { data } = await api.get(`/admin/inventory/items/${itemId}/recipe`);
+  if (!data || data.recipe === null) return null;
+  return toRecipe(data);
+}
+
+export async function upsertRecipe(
+  itemId: string,
+  body: {
+    is_active: boolean;
+    lines: { ingredient_id: string; qty: number; unit: string; note?: string }[];
+    yield_qty?: number;
+    note?: string;
+  },
+): Promise<Recipe> {
+  const { data } = await api.put(`/admin/inventory/items/${itemId}/recipe`, {
+    yield_qty: 1,
+    note: "",
+    ...body,
+  });
+  return toRecipe(data ?? {});
+}
+
+export async function deleteRecipe(itemId: string): Promise<void> {
+  await api.delete(`/admin/inventory/items/${itemId}/recipe`);
+}
+
+// Bahan baku + item terlacak (kandidat bahan) untuk picker resep.
+export async function listIngredients(search = ""): Promise<InventoryItem[]> {
+  const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+  const { data } = await api.get(`/admin/inventory/ingredients${qs}`);
+  const list = Array.isArray(data?.items) ? data.items : [];
+  return list.map(toItem);
+}
+
+export async function createIngredient(body: {
+  name: string;
+  unit?: string;
+  initial_qty?: number;
+  cost_price?: number;
+  low_stock_threshold?: number | null;
+}): Promise<InventoryItem> {
+  const { data } = await api.post("/admin/inventory/ingredients", {
+    unit: "g",
+    initial_qty: 0,
+    cost_price: 0,
+    low_stock_threshold: null,
+    ...body,
+  });
+  return toItem(data ?? {});
+}
+
+// ---------- konversi satuan (mirror mobile stock_units.dart / backend units.go) ----------
+
+const UNIT_FACTOR: Record<string, number> = {
+  g: 1, gr: 1, gram: 1, kg: 1000,
+  ml: 1, l: 1000, liter: 1000,
+  pcs: 1, porsi: 1, buah: 1,
+};
+
+const UNIT_FAMILIES: string[][] = [
+  ["g", "kg"],
+  ["ml", "l"],
+  ["pcs", "porsi", "buah"],
+];
+
+export function unitFactor(unit: string): number {
+  return UNIT_FACTOR[unit.trim().toLowerCase()] ?? 1;
+}
+
+export function toBaseUnit(qty: number, unit: string): number {
+  return qty * unitFactor(unit);
+}
+
+export function unitsInFamily(baseUnit: string): string[] {
+  const u = baseUnit.trim().toLowerCase();
+  for (const fam of UNIT_FAMILIES) {
+    if (fam.includes(u)) return fam;
+  }
+  return [u];
+}
+
 // ---------- helper tampilan ----------
 
 export function stockQtyLabel(item: Pick<InventoryItem, "stock_qty" | "unit">): string {

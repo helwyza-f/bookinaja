@@ -34,6 +34,7 @@ import { formatIDR } from "@/lib/pricing";
 import { getAdminRouteGate, hasPermission } from "@/lib/admin-access";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import { RecipeEditorDialog } from "@/components/inventory/recipe-editor-dialog";
 import {
   adjustStock,
   cancelOpname,
@@ -112,6 +113,8 @@ export default function InventoryPage() {
   const [trackTarget, setTrackTarget] = useState<InventoryItem | null>(null);
   const [cardTarget, setCardTarget] = useState<InventoryItem | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [recipeTarget, setRecipeTarget] = useState<{ id: string; name: string; price: number } | null>(null);
+  const [showMenuPicker, setShowMenuPicker] = useState(false);
 
   const enabled = settings?.inventory_enabled === true;
 
@@ -255,7 +258,9 @@ export default function InventoryPage() {
               <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
             )}
           </TabsTrigger>
-          {recipeMenus.length > 0 && <TabsTrigger value="recipe">Menu resep</TabsTrigger>}
+          {(recipeMenus.length > 0 || canAdjust) && (
+            <TabsTrigger value="recipe">Menu resep</TabsTrigger>
+          )}
         </TabsList>
 
         {/* ---------- STOK ---------- */}
@@ -364,36 +369,60 @@ export default function InventoryPage() {
           />
         </TabsContent>
 
-        {/* ---------- MENU RESEP (read-only) ---------- */}
-        {recipeMenus.length > 0 && (
+        {/* ---------- MENU RESEP (BOM) ---------- */}
+        {(recipeMenus.length > 0 || canAdjust) && (
           <TabsContent value="recipe" className="space-y-2">
-            <p className="text-xs text-muted-foreground">
-              Menu yang stoknya dihitung dari bahan baku (resep/BOM).
-            </p>
-            {recipeMenus.map((m) => (
-              <Card key={m.item_id}>
-                <CardContent className="flex items-center gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{m.name}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {m.category && <span>{m.category} · </span>}
-                      {m.line_count} bahan
-                      {m.bottleneck_name && <span> · dibatasi {m.bottleneck_name}</span>}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-sm font-semibold">
-                      {m.portions < 0 ? "—" : `${m.portions} porsi`}
-                    </div>
-                    {m.item_price > 0 && (
-                      <div className="text-[11px] text-muted-foreground">
-                        HPP {formatIDR(m.hpp_per_portion)}
-                      </div>
-                    )}
-                  </div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                Menu yang stoknya dihitung dari bahan baku (resep/BOM).
+              </p>
+              {canAdjust && (
+                <Button size="sm" variant="outline" onClick={() => setShowMenuPicker(true)}>
+                  <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> Kelola resep
+                </Button>
+              )}
+            </div>
+            {recipeMenus.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  Belum ada menu berbasis resep. Klik “Kelola resep” untuk membuat.
                 </CardContent>
               </Card>
-            ))}
+            ) : (
+              recipeMenus.map((m) => (
+                <Card
+                  key={m.item_id}
+                  className={cn(canAdjust && "cursor-pointer transition hover:bg-accent/40")}
+                  onClick={
+                    canAdjust
+                      ? () =>
+                          setRecipeTarget({ id: m.item_id, name: m.name, price: m.item_price })
+                      : undefined
+                  }
+                >
+                  <CardContent className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{m.name}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {m.category && <span>{m.category} · </span>}
+                        {m.line_count} bahan
+                        {m.bottleneck_name && <span> · dibatasi {m.bottleneck_name}</span>}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="text-sm font-semibold">
+                        {m.portions < 0 ? "—" : `${m.portions} porsi`}
+                      </div>
+                      {m.item_price > 0 && (
+                        <div className="text-[11px] text-muted-foreground">
+                          HPP {formatIDR(m.hpp_per_portion)}
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </TabsContent>
         )}
       </Tabs>
@@ -431,7 +460,81 @@ export default function InventoryPage() {
           }}
         />
       )}
+      {showMenuPicker && (
+        <MenuPickerDialog
+          items={items}
+          onClose={() => setShowMenuPicker(false)}
+          onPick={(it) => {
+            setShowMenuPicker(false);
+            setRecipeTarget({ id: it.id, name: it.name, price: 0 });
+          }}
+        />
+      )}
+      {recipeTarget && (
+        <RecipeEditorDialog
+          itemId={recipeTarget.id}
+          itemName={recipeTarget.name}
+          itemPrice={recipeTarget.price}
+          onClose={() => setRecipeTarget(null)}
+          onSaved={() => {
+            setRecipeTarget(null);
+            void loadCore();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+// Pilih menu (item non-bahan) untuk dibuatkan/diubah resepnya.
+function MenuPickerDialog({
+  items,
+  onClose,
+  onPick,
+}: {
+  items: InventoryItem[];
+  onClose: () => void;
+  onPick: (it: InventoryItem) => void;
+}) {
+  const [q, setQ] = useState("");
+  const menus = useMemo(
+    () =>
+      items
+        .filter((it) => it.kind !== "ingredient")
+        .filter((it) => it.name.toLowerCase().includes(q.trim().toLowerCase())),
+    [items, q],
+  );
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Pilih menu untuk resep</DialogTitle>
+          <DialogDescription>Menu yang dipilih akan memakai bahan baku (BOM).</DialogDescription>
+        </DialogHeader>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-9" placeholder="Cari menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div className="mt-2 max-h-[55vh] space-y-1.5 overflow-y-auto">
+          {menus.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Tidak ada menu.</p>
+          ) : (
+            menus.map((it) => (
+              <button
+                key={it.id}
+                onClick={() => onPick(it)}
+                className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left hover:bg-accent"
+              >
+                <span className="truncate text-sm font-medium">{it.name}</span>
+                {it.category && (
+                  <span className="shrink-0 text-xs text-muted-foreground">{it.category}</span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
