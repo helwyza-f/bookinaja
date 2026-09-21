@@ -88,6 +88,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.POST("/balance-withdrawals/:id/payout", cfg.PlatformHandler.PayoutBalanceWithdrawal)
 			platformProtected.GET("/qris-service-terms", cfg.PlatformHandler.ListQRISTerms)
 			platformProtected.POST("/qris-service-terms", cfg.PlatformHandler.PublishQRISTerms)
+			platformProtected.GET("/qris-settings", cfg.PlatformHandler.GetQRISPlatformSetting)
+			platformProtected.PUT("/qris-settings", cfg.PlatformHandler.UpdateQRISPlatformSetting)
+			platformProtected.POST("/upload", func(c *gin.Context) {
+				upload.HandleSingleUpload(c, "platform")
+			})
 			platformProtected.GET("/midtrans-notifications", cfg.PlatformHandler.MidtransNotifications)
 			platformProtected.GET("/referral-withdrawals", cfg.PlatformHandler.ReferralWithdrawals)
 			platformProtected.PATCH("/referral-withdrawals/:id", cfg.PlatformHandler.UpdateReferralWithdrawalStatus)

@@ -397,6 +397,33 @@ export function updatePlatformPaymentGateway(activeGateway: "midtrans" | "xendit
   });
 }
 
+export type QRISPlatformSetting = {
+  image_url: string;
+  merchant_name: string;
+};
+
+export function getQRISPlatformSetting() {
+  return safeGet<QRISPlatformSetting>("/platform/qris-settings", {
+    image_url: "",
+    merchant_name: "",
+  });
+}
+
+export async function updateQRISPlatformSetting(payload: QRISPlatformSetting) {
+  const res = await api.put("/platform/qris-settings", payload);
+  return res.data?.data as QRISPlatformSetting;
+}
+
+// Upload aset platform (mis. gambar QRIS Bookinaja) → mengembalikan URL publik.
+export async function uploadPlatformImage(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("image", file);
+  const res = await api.post("/platform/upload", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return String(res.data?.url || "");
+}
+
 export function getPlatformPlanFeatures() {
   return safeGet<PlatformPlanFeatureSettings>("/platform/plan-features", {
     plans: {

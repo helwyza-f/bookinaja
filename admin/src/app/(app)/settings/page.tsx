@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AppVersionCard } from "@/components/app-version-card";
+import { QrisBookinajaSettingsCard } from "@/components/qris-bookinaja-settings-card";
 
 const GATEWAYS: { value: "midtrans" | "xendit"; label: string }[] = [
   { value: "midtrans", label: "Midtrans" },
@@ -116,6 +117,8 @@ export default function SettingsPage() {
           Gateway terakhir diperbarui: {formatDateTime(data.updated_at)}
         </p>
       )}
+
+      <QrisBookinajaSettingsCard />
 
       <AppVersionCard />
     </div>

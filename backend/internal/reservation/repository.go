@@ -16,7 +16,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/audit"
 	"github.com/helwiza/backend/internal/platform/bookingslot"
-	platformenv "github.com/helwiza/backend/internal/platform/env"
+	"github.com/helwiza/backend/internal/platform/qrissettings"
 	"github.com/helwiza/backend/internal/tenant"
 )
 
@@ -595,7 +595,7 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 	cacheKey := reservationTenantPaymentMethodsCacheKey(tenantID)
 	var methods []BookingPaymentMethod
 	if r.cacheGet(ctx, cacheKey, &methods) {
-		return injectBookinajaManagedAssets(methods), nil
+		return r.injectBookinajaManagedAssets(ctx, methods), nil
 	}
 
 	load := func() ([]BookingPaymentMethod, error) {
@@ -625,15 +625,16 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 	// Cache metadata mentah (tanpa aset platform) supaya URL QR terbaru selalu
 	// diinjeksi saat baca — jangan simpan hasil injeksi ke cache.
 	r.cacheSet(ctx, cacheKey, methods, 5*time.Minute)
-	return injectBookinajaManagedAssets(methods), nil
+	return r.injectBookinajaManagedAssets(ctx, methods), nil
 }
 
 // injectBookinajaManagedAssets menyisipkan aset QRIS Bookinaja yang dikelola
-// platform (gambar QR + nama merchant) ke metadata metode bookinaja_qris_static
-// sebelum dikirim ke customer. Idempoten; tak menimpa nilai yang sudah ada.
-func injectBookinajaManagedAssets(methods []BookingPaymentMethod) []BookingPaymentMethod {
-	qr := platformenv.BookinajaQRISImageURL()
-	if qr == "" {
+// platform (gambar QR + nama merchant, dari platform_feature_settings) ke
+// metadata metode bookinaja_qris_static sebelum dikirim ke customer. Idempoten;
+// tak menimpa nilai yang sudah ada.
+func (r *Repository) injectBookinajaManagedAssets(ctx context.Context, methods []BookingPaymentMethod) []BookingPaymentMethod {
+	setting, err := qrissettings.Get(ctx, r.db)
+	if err != nil || setting.ImageURL == "" {
 		return methods
 	}
 	for i := range methods {
@@ -645,10 +646,10 @@ func injectBookinajaManagedAssets(methods []BookingPaymentMethod) []BookingPayme
 			_ = json.Unmarshal(methods[i].Metadata, &meta)
 		}
 		if v, ok := meta["qr_image_url"].(string); !ok || strings.TrimSpace(v) == "" {
-			meta["qr_image_url"] = qr
+			meta["qr_image_url"] = setting.ImageURL
 		}
 		if v, ok := meta["merchant_name"].(string); !ok || strings.TrimSpace(v) == "" {
-			meta["merchant_name"] = platformenv.BookinajaQRISMerchantName()
+			meta["merchant_name"] = setting.MerchantName
 		}
 		if b, err := json.Marshal(meta); err == nil {
 			methods[i].Metadata = b

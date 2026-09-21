@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	"github.com/helwiza/backend/internal/platform/qrisnotify"
+	"github.com/helwiza/backend/internal/platform/qrissettings"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/jmoiron/sqlx"
@@ -1532,6 +1533,9 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	// Aset QRIS Bookinaja platform-managed dibaca sekali dari
+	// platform_feature_settings, lalu diinjeksi ke tiap metode bookinaja.
+	setting, _ := qrissettings.Get(ctx, s.db)
 	result := make([]OrderPaymentMethod, 0, len(items))
 	for _, item := range items {
 		result = append(result, OrderPaymentMethod{
@@ -1544,7 +1548,7 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 			Instructions:     item.Instructions,
 			IsActive:         item.IsActive,
 			SortOrder:        item.SortOrder,
-			Metadata:         injectBookinajaManagedAssetMeta(item.Provider, JSONB(item.Metadata)),
+			Metadata:         injectBookinajaManagedAssetMeta(item.Provider, JSONB(item.Metadata), setting),
 		})
 	}
 	return result, nil
@@ -1553,12 +1557,11 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 // injectBookinajaManagedAssetMeta menyisipkan aset QRIS Bookinaja platform-managed
 // (gambar QR + nama merchant) ke metadata metode bookinaja_qris_static sebelum
 // dikirim ke customer. Idempoten; tak menimpa nilai yang sudah ada.
-func injectBookinajaManagedAssetMeta(provider string, metadata JSONB) JSONB {
+func injectBookinajaManagedAssetMeta(provider string, metadata JSONB, setting qrissettings.Setting) JSONB {
 	if !strings.EqualFold(strings.TrimSpace(provider), "bookinaja_qris_static") {
 		return metadata
 	}
-	qr := env.BookinajaQRISImageURL()
-	if qr == "" {
+	if setting.ImageURL == "" {
 		return metadata
 	}
 	meta := map[string]any{}
@@ -1566,10 +1569,10 @@ func injectBookinajaManagedAssetMeta(provider string, metadata JSONB) JSONB {
 		_ = json.Unmarshal(metadata, &meta)
 	}
 	if v, ok := meta["qr_image_url"].(string); !ok || strings.TrimSpace(v) == "" {
-		meta["qr_image_url"] = qr
+		meta["qr_image_url"] = setting.ImageURL
 	}
 	if v, ok := meta["merchant_name"].(string); !ok || strings.TrimSpace(v) == "" {
-		meta["merchant_name"] = env.BookinajaQRISMerchantName()
+		meta["merchant_name"] = setting.MerchantName
 	}
 	if b, err := json.Marshal(meta); err == nil {
 		return JSONB(b)

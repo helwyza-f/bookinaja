@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/access"
+	"github.com/helwiza/backend/internal/platform/qrissettings"
 	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
 )
@@ -108,6 +109,17 @@ func (r *Repository) UpdatePaymentGatewaySetting(ctx context.Context, gateway st
 		gateway,
 	)
 	return err
+}
+
+// GetQRISPlatformSetting membaca konfigurasi QRIS Bookinaja platform-managed
+// (gambar QR + nama merchant) dari platform_feature_settings.
+func (r *Repository) GetQRISPlatformSetting(ctx context.Context) (qrissettings.Setting, error) {
+	return qrissettings.Get(ctx, r.db)
+}
+
+// UpdateQRISPlatformSetting menyimpan gambar QR & nama merchant QRIS Bookinaja.
+func (r *Repository) UpdateQRISPlatformSetting(ctx context.Context, imageURL, merchantName string) (qrissettings.Setting, error) {
+	return qrissettings.Update(ctx, r.db, imageURL, merchantName)
 }
 
 type PlanFeatureSettings struct {

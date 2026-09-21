@@ -769,7 +769,7 @@ Gunakan transaksi nominal kecil dan label data uji yang jelas. Jangan menjalanka
 - [x] Tambahkan opsi QRIS Bookinaja di payment settings tenant. (web: halaman `settings/qris-bookinaja` + kartu read-only di `payment-methods`; tile di hub Pembayaran)
 - [x] Minta rekening payout hanya saat metode Bookinaja diaktifkan. (form rekening payout di halaman QRIS Bookinaja jadi syarat aktivasi; gate backend `HasPayoutAccount`)
 - [x] Tambahkan Terms & Conditions serta consent eksplisit pada aktivasi. (tampil versi+tanggal, checkbox eksplisit, `/admin/bookinaja-qris/terms/accept`; gate aktivasi)
-- [x] Jadikan QR Bookinaja platform-managed. (QR & merchant diinjeksi server dari env `BOOKINAJA_QRIS_IMAGE_URL` di loader booking+order; tenant tak bisa unggah/hapus)
+- [x] Jadikan QR Bookinaja platform-managed. (QR & merchant disimpan di `platform_feature_settings` key `qris_bookinaja`, diatur dari admin platform → Pengaturan (upload/URL + nama merchant, endpoint `/platform/qris-settings` + `/platform/upload`); diinjeksi server ke loader booking+order via `qrissettings.Get`; env `BOOKINAJA_QRIS_IMAGE_URL` hanya fallback; tenant tak bisa unggah/hapus)
 - [x] Tampilkan copy verifikasi oleh Bookinaja. (customer: "Sedang diverifikasi Bookinaja"; tenant admin & POS hub: aksi verify/reject read-only untuk `bookinaja_qris_static`)
 - [x] Wajibkan bukti customer. (metode manual non-cash wajib bukti — berlaku untuk QRIS Bookinaja; copy "tidak instan" + kode referensi dapat disalin)
 - [x] Tampilkan status rekonsiliasi secara read-only di tenant. (kartu pending & attempt list menampilkan status tanpa tombol verifikasi)

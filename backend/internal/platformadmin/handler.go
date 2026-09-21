@@ -341,6 +341,41 @@ func (h *Handler) UpdatePaymentGatewaySetting(c *gin.Context) {
 	})
 }
 
+func (h *Handler) GetQRISPlatformSetting(c *gin.Context) {
+	data, err := h.repo.GetQRISPlatformSetting(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	respondData(c, gin.H{
+		"image_url":     data.ImageURL,
+		"merchant_name": data.MerchantName,
+	})
+}
+
+func (h *Handler) UpdateQRISPlatformSetting(c *gin.Context) {
+	var req struct {
+		ImageURL     string `json:"image_url"`
+		MerchantName string `json:"merchant_name"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload QRIS Bookinaja tidak valid"})
+		return
+	}
+	data, err := h.repo.UpdateQRISPlatformSetting(c.Request.Context(), req.ImageURL, req.MerchantName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"message": "QRIS Bookinaja diperbarui",
+		"data": gin.H{
+			"image_url":     data.ImageURL,
+			"merchant_name": data.MerchantName,
+		},
+	})
+}
+
 func (h *Handler) GetDiscoveryFeedSetting(c *gin.Context) {
 	data, err := h.repo.GetDiscoveryFeedSetting(c.Request.Context())
 	if err != nil {
