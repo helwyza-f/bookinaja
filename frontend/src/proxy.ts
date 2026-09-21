@@ -273,7 +273,6 @@ function resolveRootRedirect(
     path.startsWith("/admin/dashboard/");
   const isCustomerAuthPage =
     path === "/user/login" ||
-    path === "/user/login/phone" ||
     path === "/user/register";
   const isCustomerArea = path === "/user" || path === "/user/me" || path.startsWith("/user/me/");
   const isCustomerVerify = path === "/user/verify" || path.startsWith("/user/verify/");

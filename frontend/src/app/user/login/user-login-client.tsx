@@ -39,7 +39,7 @@ import {
 } from "@/lib/tenant";
 
 type AuthMode = "wa" | "email";
-type WaStep = "phone" | "otp";
+type WaStep = "phone" | "register" | "otp";
 type ForgotMode = "wa" | "email";
 
 type ApiError = {
@@ -64,8 +64,8 @@ export default function UserLoginClient() {
   const searchParams = useSearchParams();
   const [mode, setMode] = useState<AuthMode>("wa");
   const [waStep, setWaStep] = useState<WaStep>("phone");
-  // Nomor yang ditolak "belum terdaftar" → tampilkan CTA daftar (bukan dead-end).
-  const [unregisteredPhone, setUnregisteredPhone] = useState("");
+  // Nama untuk cabang daftar (identifier-first): muncul saat nomor belum terdaftar.
+  const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -92,8 +92,6 @@ export default function UserLoginClient() {
     next: nextPath,
     reason: searchParams.get("reason"),
   });
-  const registerWithPhoneHref = (p: string) =>
-    `${registerHref}${registerHref.includes("?") ? "&" : "?"}phone=${encodeURIComponent(p)}`;
   // Pintu masuk pemilik bisnis/staf — dipindah dari navbar landing ke sini agar
   // navbar publik fokus ke customer. Membawa konteks tenant bila ada.
   const adminHref = getCentralAdminAuthUrl({ tenantSlug: tenantQuery });
@@ -136,7 +134,6 @@ export default function UserLoginClient() {
     }
 
     setLoading(true);
-    setUnregisteredPhone("");
     try {
       await api.post("/public/customer/login", { phone: cleanedPhone });
       setPhone(cleanedPhone);
@@ -144,13 +141,37 @@ export default function UserLoginClient() {
       toast.success("Kode OTP dikirim ke WhatsApp");
     } catch (error) {
       const msg = getErrorMessage(error, "Gagal mengirim OTP");
-      // Dead-end fix: nomor belum terdaftar → tawarkan daftar (bawa nomornya),
-      // bukan buntu di pesan error.
-      if (/belum terhubung|belum terdaftar|daftar dulu/i.test(msg)) {
-        setUnregisteredPhone(cleanedPhone);
+      // Identifier-first: nomor belum terdaftar/aktif → lanjut ke cabang daftar
+      // di layar yang sama (minta nama), bukan buntu di pesan error.
+      if (/belum terhubung|belum terdaftar|daftar dulu|belum aktif/i.test(msg)) {
+        setPhone(cleanedPhone);
+        setWaStep("register");
       } else {
         toast.error(msg);
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Cabang daftar (nomor baru / provisioned): buat/aktifkan akun dgn nama+nomor,
+  // backend kirim OTP aktivasi. Reuse layar OTP yang sama untuk verifikasi.
+  const handleStartRegister = async () => {
+    if (!name.trim()) {
+      toast.error("Isi nama dulu ya");
+      return;
+    }
+    const cleanedPhone = phone.replace(/\D/g, "");
+    setLoading(true);
+    try {
+      await api.post("/public/customer/register", {
+        name: name.trim(),
+        phone: cleanedPhone,
+      });
+      setWaStep("otp");
+      toast.success("Kode OTP aktivasi dikirim ke WhatsApp");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Gagal memulai pendaftaran"));
     } finally {
       setLoading(false);
     }
@@ -332,8 +353,10 @@ export default function UserLoginClient() {
                 <div className="space-y-4">
                   <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
                     {waStep === "phone"
-                      ? "Masukkan nomor WhatsApp yang terdaftar untuk menerima kode OTP."
-                      : "Masukkan kode OTP 6 digit yang dikirim ke WhatsApp kamu."}
+                      ? "Masukkan nomor WhatsApp — kami kenali otomatis, masuk atau daftar."
+                      : waStep === "register"
+                        ? "Nomor ini belum punya akun. Isi nama untuk buat akun cepat."
+                        : "Masukkan kode OTP 6 digit yang dikirim ke WhatsApp kamu."}
                   </p>
 
                   {waStep === "phone" ? (
@@ -365,29 +388,61 @@ export default function UserLoginClient() {
                         {loading ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : (
+                          <ArrowRight className="mr-2 h-4 w-4" />
+                        )}
+                        Lanjut
+                      </Button>
+                    </div>
+                  ) : waStep === "register" ? (
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
+                        <div className="min-w-0 text-slate-500 dark:text-slate-400">
+                          <span className="block text-[10px] font-semibold uppercase tracking-[0.18em]">
+                            Nomor
+                          </span>
+                          <span className="block truncate text-slate-900 dark:text-slate-100">
+                            {phone}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWaStep("phone");
+                            setName("");
+                          }}
+                          className="text-xs font-medium text-slate-600 underline-offset-4 hover:underline dark:text-slate-300"
+                        >
+                          Ganti
+                        </button>
+                      </div>
+
+                      <label className="block space-y-2">
+                        <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+                          Nama kamu
+                        </span>
+                        <div className="relative mt-2">
+                          <Input
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="mis. Budi"
+                            className="h-12 rounded-2xl border-slate-200 bg-white text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                          />
+                        </div>
+                      </label>
+
+                      <Button
+                        type="button"
+                        onClick={handleStartRegister}
+                        disabled={loading}
+                        className="h-12 w-full rounded-2xl"
+                      >
+                        {loading ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
                           <MessageSquareText className="mr-2 h-4 w-4" />
                         )}
-                        Kirim OTP
+                        Buat akun &amp; kirim OTP
                       </Button>
-
-                      {unregisteredPhone ? (
-                        <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
-                          <p className="font-medium text-amber-900 dark:text-amber-200">
-                            Nomor ini belum punya akun Bookinaja.
-                          </p>
-                          <p className="text-amber-800/80 dark:text-amber-200/70">
-                            Daftar cepat, nomornya sudah kami isi otomatis.
-                          </p>
-                          <Button
-                            asChild
-                            className="mt-1 h-11 w-full rounded-2xl bg-amber-600 hover:bg-amber-700"
-                          >
-                            <Link href={registerWithPhoneHref(unregisteredPhone)}>
-                              Daftar sekarang
-                            </Link>
-                          </Button>
-                        </div>
-                      ) : null}
                     </div>
                   ) : (
                     <div className="space-y-5">
