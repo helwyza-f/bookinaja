@@ -38,7 +38,7 @@ import {
   getTenantSlugFromBrowser,
 } from "@/lib/tenant";
 
-type AuthMode = "wa" | "email";
+type AuthView = "hub" | "wa" | "email";
 type WaStep = "phone" | "register" | "otp";
 type ForgotMode = "wa" | "email";
 
@@ -62,7 +62,8 @@ function getErrorMessage(error: unknown, fallback: string) {
 export default function UserLoginClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mode, setMode] = useState<AuthMode>("wa");
+  // Hub pemilih metode → screen fokus per metode (separation of concern).
+  const [view, setView] = useState<AuthView>("hub");
   const [waStep, setWaStep] = useState<WaStep>("phone");
   // Nama untuk cabang daftar (identifier-first): muncul saat nomor belum terdaftar.
   const [name, setName] = useState("");
@@ -313,43 +314,82 @@ export default function UserLoginClient() {
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 dark:bg-[#050505] dark:text-white sm:px-6">
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-md items-center">
         <div className="w-full space-y-4">
-          <Button
-            asChild
-            variant="ghost"
-            className="w-fit gap-2 rounded-xl px-0 text-slate-500 hover:bg-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-          >
-            <Link href="/">
+          {view === "hub" ? (
+            <Button
+              asChild
+              variant="ghost"
+              className="w-fit gap-2 rounded-xl px-0 text-slate-500 hover:bg-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              <Link href="/">
+                <ChevronLeft className="h-4 w-4" />
+                <span>Kembali</span>
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setView("hub");
+                setWaStep("phone");
+              }}
+              className="w-fit gap-2 rounded-xl px-0 text-slate-500 hover:bg-transparent hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
               <ChevronLeft className="h-4 w-4" />
-              <span>Kembali</span>
-            </Link>
-          </Button>
+              <span>Pilih cara lain</span>
+            </Button>
+          )}
 
           <Card className="rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <CardContent className="space-y-6 p-6">
               <header className="space-y-2">
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                  Masuk
+                  {view === "email" ? "Masuk dengan email" : "Masuk atau daftar"}
                 </h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Masuk cepat dengan Google atau nomor WhatsApp.
+                  {view === "hub"
+                    ? "Pilih cara yang paling gampang buat kamu."
+                    : view === "wa"
+                      ? "Lewat nomor WhatsApp — otomatis kenal kamu."
+                      : "Pakai email & password akunmu."}
                 </p>
               </header>
 
-              <CustomerGoogleAuth
-                mode="login"
-                nextPath={nextPath}
-                tenantSlug={tenantQuery}
-              />
+              {view === "hub" ? (
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    onClick={() => setView("wa")}
+                    className="h-12 w-full justify-start gap-3 rounded-2xl text-base"
+                  >
+                    <MessageSquareText className="h-5 w-5" />
+                    Lanjut dengan WhatsApp
+                  </Button>
 
-              <div className="flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-                  atau
-                </span>
-                <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-              </div>
+                  <CustomerGoogleAuth
+                    mode="login"
+                    nextPath={nextPath}
+                    tenantSlug={tenantQuery}
+                  />
 
-              {mode === "wa" ? (
+                  <div className="flex items-center gap-3 py-1">
+                    <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">
+                      atau
+                    </span>
+                    <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setView("email")}
+                    className="h-12 w-full justify-start gap-3 rounded-2xl text-base"
+                  >
+                    <Mail className="h-5 w-5" />
+                    Lanjut dengan email
+                  </Button>
+                </div>
+              ) : view === "wa" ? (
                 <div className="space-y-4">
                   <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
                     {waStep === "phone"
@@ -502,15 +542,6 @@ export default function UserLoginClient() {
                     </div>
                   )}
 
-                  {waStep === "phone" ? (
-                    <button
-                      type="button"
-                      onClick={() => setMode("email")}
-                      className="w-full text-center text-sm font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
-                    >
-                      Cara lain: masuk dengan email &amp; password
-                    </button>
-                  ) : null}
                 </div>
               ) : (
                 <form onSubmit={handleEmailLogin} className="space-y-5">
@@ -561,14 +592,7 @@ export default function UserLoginClient() {
                     Masuk
                   </Button>
 
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <button
-                      type="button"
-                      onClick={() => setMode("wa")}
-                      className="font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
-                    >
-                      Kembali ke WhatsApp
-                    </button>
+                  <div className="flex items-center justify-end gap-3 text-sm">
                     <button
                       type="button"
                       onClick={() => setForgotOpen(true)}
@@ -580,27 +604,31 @@ export default function UserLoginClient() {
                 </form>
               )}
 
-              <div className="flex items-center justify-center border-t border-slate-200 pt-4 text-sm dark:border-white/10">
-                <p className="text-slate-500 dark:text-slate-400">
-                  Belum punya akun?
-                </p>
-                <Link
-                  href={registerHref}
-                  className="ml-2 font-semibold text-blue-700 underline-offset-4 hover:underline"
-                >
-                  Daftar
-                </Link>
-              </div>
+              {view === "hub" ? (
+                <>
+                  <div className="flex items-center justify-center border-t border-slate-200 pt-4 text-sm dark:border-white/10">
+                    <p className="text-slate-500 dark:text-slate-400">
+                      Punya email tapi belum punya akun?
+                    </p>
+                    <Link
+                      href={registerHref}
+                      className="ml-2 font-semibold text-blue-700 underline-offset-4 hover:underline"
+                    >
+                      Daftar
+                    </Link>
+                  </div>
 
-              <div className="mt-3 flex items-center justify-center">
-                <Link
-                  href={adminHref}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 underline-offset-4 transition hover:text-slate-700 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Punya bisnis? Masuk sebagai admin
-                </Link>
-              </div>
+                  <div className="mt-3 flex items-center justify-center">
+                    <Link
+                      href={adminHref}
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 underline-offset-4 transition hover:text-slate-700 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      Punya bisnis? Masuk sebagai admin
+                    </Link>
+                  </div>
+                </>
+              ) : null}
             </CardContent>
           </Card>
         </div>
