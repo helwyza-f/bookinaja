@@ -277,6 +277,24 @@ export function PaymentPanel({
       ) : null}
 
       {method?.verification_type === "manual" ? (
+        <div className="rounded-[0.9rem] border border-[#E2E6EE] bg-[#F7F9FC] p-3 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="mb-2 text-[12px] font-extrabold uppercase tracking-wide text-[#8A93A8]">
+            Cara bayar
+          </div>
+          <ol className="space-y-2">
+            {payInstructions(kind, rupiah(amount)).map((step, i) => (
+              <li key={i} className="flex gap-2.5 text-[13px] leading-snug text-[#475069] dark:text-slate-300">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2F6BFF] text-[11px] font-bold text-white">
+                  {i + 1}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      {method?.verification_type === "manual" ? (
         <div className="space-y-2">
           <input
             value={note}
@@ -345,6 +363,30 @@ async function downloadQr(url: string, label: string) {
     // Fallback: buka di tab baru bila fetch blob gagal (CORS ketat).
     window.open(url, "_blank", "noopener");
   }
+}
+
+// Langkah bayar manual yang jelas per jenis metode (customer sering bingung
+// harus scan → bayar → unggah bukti). `amount` sudah diformat rupiah.
+function payInstructions(kind: string, amount: string): string[] {
+  if (kind === "qris" || kind === "custom") {
+    return [
+      "Scan QR di atas pakai aplikasi bank / e-wallet (atau tekan “Simpan QR” lalu scan dari galeri).",
+      `Bayar tepat sebesar ${amount}.`,
+      "Simpan / screenshot bukti pembayaran.",
+      "Unggah bukti di bawah, lalu tekan “Ajukan pembayaran”. Pesanan diproses setelah tenant memverifikasi.",
+    ];
+  }
+  if (kind === "transfer" || kind === "ewallet") {
+    return [
+      `Transfer tepat ${amount} ke rekening/nomor tujuan di atas.`,
+      "Simpan / screenshot bukti transfer.",
+      "Unggah bukti di bawah, lalu tekan “Ajukan pembayaran”. Pesanan diproses setelah tenant memverifikasi.",
+    ];
+  }
+  return [
+    `Bayar tepat ${amount} sesuai metode.`,
+    "Unggah bukti bila ada, lalu tekan “Ajukan pembayaran”.",
+  ];
 }
 
 function manualKindOf(m?: PaymentMethod): "transfer" | "qris" | "cash" | "gateway" | "ewallet" | "custom" {

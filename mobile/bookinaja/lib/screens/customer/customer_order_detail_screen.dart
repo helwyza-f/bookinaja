@@ -907,6 +907,56 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     }
   }
 
+  // Langkah bayar manual yang jelas per jenis metode.
+  List<String> _paySteps(PaymentMethodOption m) {
+    final amt = 'Rp${rupiah(widget.amount)}';
+    if (m.isQris) {
+      return [
+        'Scan QR di atas pakai aplikasi bank / e-wallet (atau tekan "Simpan QR" lalu scan dari galeri).',
+        'Bayar tepat sebesar $amt.',
+        'Simpan / screenshot bukti pembayaran.',
+        'Unggah bukti di bawah, lalu tekan "Ajukan pembayaran". Pesanan diproses setelah tenant memverifikasi.',
+      ];
+    }
+    if (m.bankDetail.isNotEmpty) {
+      return [
+        'Transfer tepat $amt ke rekening di atas (ketuk untuk salin nomor).',
+        'Simpan / screenshot bukti transfer.',
+        'Unggah bukti di bawah, lalu tekan "Ajukan pembayaran". Pesanan diproses setelah tenant memverifikasi.',
+      ];
+    }
+    return [
+      'Bayar tepat $amt sesuai metode.',
+      'Unggah bukti bila ada, lalu tekan "Ajukan pembayaran".',
+    ];
+  }
+
+  Widget _payStepsCard(PaymentMethodOption m) {
+    final steps = _paySteps(m);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm), border: Border.all(color: BK.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('CARA BAYAR', style: BKText.caption.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.5)),
+        const SizedBox(height: 8),
+        for (var i = 0; i < steps.length; i++)
+          Padding(
+            padding: EdgeInsets.only(bottom: i == steps.length - 1 ? 0 : 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 20, height: 20, alignment: Alignment.center,
+                decoration: const BoxDecoration(color: BK.accent, shape: BoxShape.circle),
+                child: Text('${i + 1}', style: BKText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(steps[i], style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.35))),
+            ]),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final needsProof = _method != null && _needsProof(_method!);
@@ -1002,6 +1052,10 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                 ]),
               ),
             ),
+          ],
+          if (_method != null) ...[
+            const SizedBox(height: 12),
+            _payStepsCard(_method!),
           ],
           if (needsProof) ...[
             const SizedBox(height: 12),
