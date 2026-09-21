@@ -707,6 +707,11 @@ func (r *Repository) ConfigureOnboardingPaymentMethods(ctx context.Context, work
 				"qr_image_url": req.QRISImageURL,
 			},
 		},
+		{
+			Code: "bookinaja_qris_static", DisplayName: "QRIS Bookinaja", Category: "manual", VerificationType: "manual", Provider: "bookinaja_qris_static",
+			Instructions: "Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja.", IsActive: false, SortOrder: 45,
+			Metadata: map[string]any{"source": "account_onboarding", "manual_kind": "qris", "fund_owner": "platform", "verification_owner": "platform", "managed_asset": true},
+		},
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM tenant_payment_methods WHERE tenant_id = $1`, tenantID); err != nil {

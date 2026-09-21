@@ -66,6 +66,10 @@ type BookingPaymentAttempt struct {
 	MethodLabel          string     `db:"method_label" json:"method_label"`
 	Category             string     `db:"category" json:"category"`
 	VerificationType     string     `db:"verification_type" json:"verification_type"`
+	VerificationOwner    string     `db:"verification_owner" json:"verification_owner"`
+	SettlementStatus     string     `db:"settlement_status" json:"settlement_status"`
+	PlatformVerifiedBy   string     `db:"platform_verified_by" json:"platform_verified_by,omitempty"`
+	PlatformVerifiedAt   *time.Time `db:"platform_verified_at" json:"platform_verified_at,omitempty"`
 	PaymentScope         string     `db:"payment_scope" json:"payment_scope"`
 	Amount               int64      `db:"amount" json:"amount"`
 	Status               string     `db:"status" json:"status"`

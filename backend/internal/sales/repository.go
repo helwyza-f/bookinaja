@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/platform/qrisfee"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 
@@ -678,10 +679,41 @@ func (r *Repository) CreatePaymentAttempt(ctx context.Context, item paymentAttem
 	return err
 }
 
+func (r *Repository) SetPaymentAttemptOwnership(ctx context.Context, id uuid.UUID, owner, settlementStatus string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE sales_order_payment_attempts SET verification_owner=$2, settlement_status=$3 WHERE id=$1`, id, owner, settlementStatus)
+	return err
+}
+
+func (r *Repository) CreatePlatformReconciliation(ctx context.Context, sourceType string, sourceID uuid.UUID, attempt paymentAttemptRecord) (uuid.UUID, error) {
+	fee, net := qrisfee.Calculate(attempt.Amount, qrisfee.RegularMDRBasisPoints)
+	reconID := uuid.New()
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO platform_payment_reconciliations (
+			id, tenant_id, source_type, source_id, payment_attempt_id, provider, reference_code,
+			gross_amount, provider_fee, provider_fee_rate_bps, platform_fee, net_amount,
+			status, settlement_status, proof_url, payer_note, created_at, updated_at
+		) VALUES ($1,$2,$3,$4,$5,'bookinaja_qris_static',$6,$7,$8,70,0,$9,
+			'awaiting_platform_verification','not_ready',$10,$11,$12,$12)
+		ON CONFLICT (source_type, payment_attempt_id) DO NOTHING`,
+		reconID, attempt.TenantID, sourceType, sourceID, attempt.ID, attempt.ReferenceCode,
+		attempt.Amount, fee, net, attempt.ProofURL, attempt.PayerNote, attempt.CreatedAt,
+	)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	_, err = r.db.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
+		VALUES($1,$2,'customer','','reconciliation.created','reconciliation',$3,jsonb_build_object('gross_amount',$4::bigint,'reference',$5::text))`,
+		uuid.New(), attempt.TenantID, attempt.ID, attempt.Amount, attempt.ReferenceCode)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return reconID, nil
+}
+
 func (r *Repository) ListPaymentAttempts(ctx context.Context, orderID, tenantID uuid.UUID) ([]OrderPaymentAttempt, error) {
 	var items []OrderPaymentAttempt
 	query := `
-		SELECT id, method_code, method_label, verification_type, payment_scope, amount, status, reference_code, payer_note, admin_note, proof_url, created_at, submitted_at, verified_at, rejected_at
+		SELECT id, method_code, method_label, verification_type, verification_owner, settlement_status, payment_scope, amount, status, reference_code, payer_note, admin_note, proof_url, created_at, submitted_at, verified_at, rejected_at
 		FROM sales_order_payment_attempts
 		WHERE sales_order_id = $1`
 	args := []any{orderID}
@@ -701,7 +733,7 @@ func (r *Repository) HasPendingManualPaymentAttempt(ctx context.Context, orderID
 		FROM sales_order_payment_attempts
 		WHERE sales_order_id = $1
 		  AND verification_type = 'manual'
-		  AND status IN ('submitted', 'awaiting_verification')
+		  AND status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 		LIMIT 1`, orderID)
 	return total > 0, err
 }
@@ -749,6 +781,14 @@ func (r *Repository) MarkPaymentAttemptStatus(ctx context.Context, attemptID uui
 	return err
 }
 
+func (r *Repository) MarkPaymentAttemptPlatformReviewed(ctx context.Context, id uuid.UUID, actor, settlementStatus string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE sales_order_payment_attempts
+		SET platform_verified_by=$2, platform_verified_at=NOW(), settlement_status=$3, updated_at=NOW()
+		WHERE id=$1`, id, strings.TrimSpace(actor), settlementStatus)
+	return err
+}
+
 // GetPendingManualAttempt mengambil attempt manual yang masih menunggu verifikasi
 // (submitted/awaiting_verification) untuk sebuah order. nil bila tidak ada.
 func (r *Repository) GetPendingManualAttempt(ctx context.Context, orderID uuid.UUID) (*paymentAttemptRecord, error) {
@@ -758,7 +798,7 @@ func (r *Repository) GetPendingManualAttempt(ctx context.Context, orderID uuid.U
 		FROM sales_order_payment_attempts
 		WHERE sales_order_id = $1
 		  AND verification_type = 'manual'
-		  AND status IN ('submitted', 'awaiting_verification')
+		  AND status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 		ORDER BY created_at DESC
 		LIMIT 1`, orderID)
 	if err == sql.ErrNoRows {
@@ -783,7 +823,7 @@ func (r *Repository) VoidPendingManualAttempts(ctx context.Context, orderID, exc
 			updated_at = NOW()
 		WHERE sales_order_id = $1
 		  AND verification_type = 'manual'
-		  AND status IN ('submitted', 'awaiting_verification')
+		  AND status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 		  AND id <> $2`, orderID, excludeID, note)
 	return err
 }
@@ -922,7 +962,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 						FROM sales_order_payment_attempts sopa
 						WHERE sopa.sales_order_id = so.id
 						  AND sopa.verification_type = 'manual'
-						  AND sopa.status IN ('submitted', 'awaiting_verification')
+						  AND sopa.status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 					) THEN 'Review bukti bayar'
 					WHEN COALESCE(so.status, '') = 'paid' THEN 'Tutup transaksi'
 					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 'Tuntaskan pembayaran'
@@ -935,7 +975,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 						FROM sales_order_payment_attempts sopa
 						WHERE sopa.sales_order_id = so.id
 						  AND sopa.verification_type = 'manual'
-						  AND sopa.status IN ('submitted', 'awaiting_verification')
+						  AND sopa.status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 					) THEN 5
 					WHEN COALESCE(so.status, '') = 'paid' THEN 15
 					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 25
@@ -950,7 +990,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 						FROM sales_order_payment_attempts sopa
 						WHERE sopa.sales_order_id = so.id
 						  AND sopa.verification_type = 'manual'
-						  AND sopa.status IN ('submitted', 'awaiting_verification')
+						  AND sopa.status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 					) THEN 'Review bukti bayar'
 					WHEN COALESCE(so.status, '') = 'open' THEN 'Lengkapi order'
 					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 'Tuntaskan pembayaran'
@@ -965,7 +1005,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 						FROM sales_order_payment_attempts sopa
 						WHERE sopa.sales_order_id = so.id
 						  AND sopa.verification_type = 'manual'
-						  AND sopa.status IN ('submitted', 'awaiting_verification')
+						  AND sopa.status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 					) THEN 5
 					WHEN COALESCE(so.status, '') = 'open' THEN 10
 					WHEN COALESCE(so.status, '') = 'pending_payment' THEN 15
@@ -1047,7 +1087,7 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 						FROM sales_order_payment_attempts sopa
 						WHERE sopa.sales_order_id = so.id
 						  AND sopa.verification_type = 'manual'
-						  AND sopa.status IN ('submitted', 'awaiting_verification')
+						  AND sopa.status IN ('submitted', 'awaiting_verification', 'awaiting_platform_verification')
 					) THEN 'awaiting_verification'
 					ELSE COALESCE(so.payment_status, '')
 				END AS payment_status,

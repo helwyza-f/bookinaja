@@ -17,6 +17,7 @@ import (
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
+	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/jmoiron/sqlx"
@@ -33,7 +34,12 @@ type Service struct {
 	notifier     StaffNotifier
 	custNotifier CustomerNotifier
 	tables       TableValidator
+	qrisNotifier *qrisnotify.Service
 }
+
+// SetQRISNotifier menyuntik outbox notifikasi Fonnte untuk rekonsiliasi QRIS
+// Bookinaja (opsional; nil = tanpa notifikasi).
+func (s *Service) SetQRISNotifier(n *qrisnotify.Service) { s.qrisNotifier = n }
 
 // TableValidator memvalidasi meja dine-in milik tenant & aktif, mengembalikan
 // label meja untuk snapshot order. Diimplementasi oleh tables.Service; di-set via
@@ -662,6 +668,10 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 	if method.VerificationType != "manual" {
 		return PaymentCheckoutRes{}, errors.New("metode ini tidak memakai verifikasi manual")
 	}
+	platformOwned := strings.EqualFold(strings.TrimSpace(method.Provider), "bookinaja_qris_static")
+	if platformOwned && input.AutoVerify {
+		return PaymentCheckoutRes{}, errors.New("QRIS Bookinaja hanya dapat diverifikasi oleh tim Bookinaja")
+	}
 	// Metode offline (cash, QRIS/Debit EDC) hanya diterima langsung di lokasi.
 	// Jalur customer (bukan AutoVerify kasir) tak boleh mengajukan pembayaran
 	// online untuk metode offline — pertahanan server bila klien lama masih
@@ -686,6 +696,14 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 	now := time.Now().UTC()
 	submittedAt := now
 	reference := buildReferenceCode("SOMAN")
+	verificationOwner := "tenant"
+	settlementStatus := "not_applicable"
+	attemptStatus := "awaiting_verification"
+	if platformOwned {
+		verificationOwner = "platform"
+		settlementStatus = "not_ready"
+		attemptStatus = "awaiting_platform_verification"
+	}
 	meta := map[string]any{
 		"previous_payment_status": order.PaymentStatus,
 		"previous_order_status":   order.Status,
@@ -693,27 +711,56 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		"previous_balance_due":    order.BalanceDue,
 	}
 	attempt := paymentAttemptRecord{
-		ID:               uuid.New(),
-		SalesOrderID:     orderID,
-		TenantID:         tenantID,
-		CustomerID:       order.CustomerID,
-		MethodCode:       method.Code,
-		MethodLabel:      method.DisplayName,
-		Category:         method.Category,
-		VerificationType: method.VerificationType,
-		PaymentScope:     "settlement",
-		Amount:           int64(order.BalanceDue),
-		Status:           "awaiting_verification",
-		ReferenceCode:    reference,
-		PayerNote:        strings.TrimSpace(input.Note),
-		ProofURL:         strings.TrimSpace(input.ProofURL),
-		Metadata:         mustJSON(meta),
-		SubmittedAt:      &submittedAt,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		ID:                uuid.New(),
+		SalesOrderID:      orderID,
+		TenantID:          tenantID,
+		CustomerID:        order.CustomerID,
+		MethodCode:        method.Code,
+		MethodLabel:       method.DisplayName,
+		Category:          method.Category,
+		VerificationType:  method.VerificationType,
+		VerificationOwner: verificationOwner,
+		SettlementStatus:  settlementStatus,
+		PaymentScope:      "settlement",
+		Amount:            int64(order.BalanceDue),
+		Status:            attemptStatus,
+		ReferenceCode:     reference,
+		PayerNote:         strings.TrimSpace(input.Note),
+		ProofURL:          strings.TrimSpace(input.ProofURL),
+		Metadata:          mustJSON(meta),
+		SubmittedAt:       &submittedAt,
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
 	if err := s.repo.CreatePaymentAttempt(ctx, attempt); err != nil {
 		return PaymentCheckoutRes{}, err
+	}
+	if platformOwned {
+		if err := s.repo.SetPaymentAttemptOwnership(ctx, attempt.ID, verificationOwner, settlementStatus); err != nil {
+			return PaymentCheckoutRes{}, err
+		}
+		reconID, err := s.repo.CreatePlatformReconciliation(ctx, "sales_order", orderID, attempt)
+		if err != nil {
+			return PaymentCheckoutRes{}, err
+		}
+		if s.qrisNotifier != nil && reconID != uuid.Nil {
+			if err := s.qrisNotifier.EnqueueReconciliation(ctx, s.db, qrisnotify.ReconciliationNotice{
+				ReconciliationID: reconID,
+				AttemptID:        attempt.ID,
+				TenantID:         tenantID,
+				CustomerID:       order.CustomerID,
+				Amount:           attempt.Amount,
+				Reference:        attempt.ReferenceCode,
+				SourceType:       "sales_order",
+				SourceCode:       strings.TrimSpace(order.OrderNumber),
+				SubmittedAt:      submittedAt,
+			}); err != nil {
+				return PaymentCheckoutRes{}, err
+			}
+		}
+		if s.qrisNotifier != nil {
+			go s.qrisNotifier.DispatchDue(context.Background())
+		}
 	}
 
 	// Dicatat langsung oleh staff kasir → settle seketika (auto-verified),
@@ -770,7 +817,7 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		"flow":        "direct_sale",
 	})
 	// Push staff: bukti bayar order menunggu diverifikasi.
-	if s.notifier != nil {
+	if s.notifier != nil && !platformOwned {
 		body := fmt.Sprintf("Order kirim bukti transfer Rp%.0f. Tinjau di kasir.", order.BalanceDue)
 		data := map[string]string{"type": "order.awaiting_verification", "order_id": orderID.String()}
 		go s.notifier.NotifyTenantStaff(context.Background(), tenantID.String(), "", "Perlu verifikasi", body, data)
@@ -783,7 +830,7 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		DisplayLabel: "Pelunasan",
 		MethodCode:   method.Code,
 		MethodLabel:  method.DisplayName,
-		Status:       "awaiting_verification",
+		Status:       attemptStatus,
 		Instructions: method.Instructions,
 		Reference:    reference,
 		ProofUpload:  true,
@@ -791,6 +838,14 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 }
 
 func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes string) error {
+	return s.verifyManualPayment(ctx, tenantID, attemptID, approve, notes, false, "")
+}
+
+func (s *Service) PlatformVerifyManualPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes, actor string) error {
+	return s.verifyManualPayment(ctx, tenantID, attemptID, approve, notes, true, actor)
+}
+
+func (s *Service) verifyManualPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes string, platform bool, actor string) error {
 	attempt, err := s.repo.GetPaymentAttempt(ctx, attemptID, tenantID)
 	if err != nil {
 		return err
@@ -798,8 +853,19 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 	if attempt.VerificationType != "manual" {
 		return errors.New("attempt ini bukan pembayaran manual")
 	}
+	if attempt.VerificationOwner == "platform" && !platform {
+		return errors.New("pembayaran ini diverifikasi oleh tim Bookinaja")
+	}
+	if platform && attempt.VerificationOwner != "platform" {
+		return errors.New("pembayaran ini diverifikasi oleh tenant")
+	}
+	if platform && ((approve && attempt.Status == "verified" && attempt.SettlementStatus == "available") || (!approve && attempt.Status == "rejected" && attempt.SettlementStatus == "cancelled")) {
+		return nil
+	}
 	if attempt.Status != "submitted" && attempt.Status != "awaiting_verification" {
-		return errors.New("attempt ini sudah diproses")
+		if !(platform && attempt.Status == "awaiting_platform_verification") {
+			return errors.New("attempt ini sudah diproses")
+		}
 	}
 
 	// Order terkait — dipakai untuk guard "sudah lunas" & penutupan bon menu.
@@ -837,6 +903,11 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 		if err := s.repo.MarkPaymentAttemptStatus(ctx, attempt.ID, "rejected", nil, &adminNote); err != nil {
 			return err
 		}
+		if platform {
+			if err := s.repo.MarkPaymentAttemptPlatformReviewed(ctx, attempt.ID, actor, "cancelled"); err != nil {
+				return err
+			}
+		}
 		s.recordEvent(ctx, tenantID, attempt.SalesOrderID, "payment_rejected", "Pembayaran ditolak", attempt.Amount, attempt.MethodCode)
 		s.notifyOrderChange(ctx, tenantID, attempt.SalesOrderID, "payment.rejected", map[string]any{
 			"attempt_id": attempt.ID.String(),
@@ -862,6 +933,11 @@ func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID u
 	}
 	if err := s.repo.MarkPaymentAttemptStatus(ctx, attempt.ID, "verified", nil, &adminNote); err != nil {
 		return err
+	}
+	if platform {
+		if err := s.repo.MarkPaymentAttemptPlatformReviewed(ctx, attempt.ID, actor, "available"); err != nil {
+			return err
+		}
 	}
 	s.recordEvent(ctx, tenantID, attempt.SalesOrderID, "payment", "Pembayaran terverifikasi", attempt.Amount, attempt.MethodCode)
 	s.notifyOrderChange(ctx, tenantID, attempt.SalesOrderID, "payment.manual.verified", map[string]any{

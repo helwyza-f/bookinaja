@@ -191,21 +191,23 @@ type OrderPaymentMethod struct {
 }
 
 type OrderPaymentAttempt struct {
-	ID               uuid.UUID  `json:"id" db:"id"`
-	MethodCode       string     `json:"method_code" db:"method_code"`
-	MethodLabel      string     `json:"method_label" db:"method_label"`
-	VerificationType string     `json:"verification_type" db:"verification_type"`
-	PaymentScope     string     `json:"payment_scope" db:"payment_scope"`
-	Amount           int64      `json:"amount" db:"amount"`
-	Status           string     `json:"status" db:"status"`
-	ReferenceCode    string     `json:"reference_code" db:"reference_code"`
-	PayerNote        string     `json:"payer_note" db:"payer_note"`
-	AdminNote        string     `json:"admin_note" db:"admin_note"`
-	ProofURL         string     `json:"proof_url" db:"proof_url"`
-	CreatedAt        time.Time  `json:"created_at" db:"created_at"`
-	SubmittedAt      *time.Time `json:"submitted_at" db:"submitted_at"`
-	VerifiedAt       *time.Time `json:"verified_at" db:"verified_at"`
-	RejectedAt       *time.Time `json:"rejected_at" db:"rejected_at"`
+	ID                uuid.UUID  `json:"id" db:"id"`
+	MethodCode        string     `json:"method_code" db:"method_code"`
+	MethodLabel       string     `json:"method_label" db:"method_label"`
+	VerificationType  string     `json:"verification_type" db:"verification_type"`
+	VerificationOwner string     `json:"verification_owner" db:"verification_owner"`
+	SettlementStatus  string     `json:"settlement_status" db:"settlement_status"`
+	PaymentScope      string     `json:"payment_scope" db:"payment_scope"`
+	Amount            int64      `json:"amount" db:"amount"`
+	Status            string     `json:"status" db:"status"`
+	ReferenceCode     string     `json:"reference_code" db:"reference_code"`
+	PayerNote         string     `json:"payer_note" db:"payer_note"`
+	AdminNote         string     `json:"admin_note" db:"admin_note"`
+	ProofURL          string     `json:"proof_url" db:"proof_url"`
+	CreatedAt         time.Time  `json:"created_at" db:"created_at"`
+	SubmittedAt       *time.Time `json:"submitted_at" db:"submitted_at"`
+	VerifiedAt        *time.Time `json:"verified_at" db:"verified_at"`
+	RejectedAt        *time.Time `json:"rejected_at" db:"rejected_at"`
 }
 
 type paymentAttemptRecord struct {
@@ -217,6 +219,10 @@ type paymentAttemptRecord struct {
 	MethodLabel          string     `db:"method_label"`
 	Category             string     `db:"category"`
 	VerificationType     string     `db:"verification_type"`
+	VerificationOwner    string     `db:"verification_owner"`
+	SettlementStatus     string     `db:"settlement_status"`
+	PlatformVerifiedBy   string     `db:"platform_verified_by"`
+	PlatformVerifiedAt   *time.Time `db:"platform_verified_at"`
 	PaymentScope         string     `db:"payment_scope"`
 	Amount               int64      `db:"amount"`
 	Status               string     `db:"status"`

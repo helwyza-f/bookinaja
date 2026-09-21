@@ -15,11 +15,11 @@ import (
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/cash"
-	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/expense"
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	"github.com/helwiza/backend/internal/platform/database"
@@ -28,6 +28,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/mailer"
 	midtranssvc "github.com/helwiza/backend/internal/platform/midtrans"
 	platformmqtt "github.com/helwiza/backend/internal/platform/mqtt"
+	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/promo"
@@ -178,6 +179,9 @@ func main() {
 	scheduler := reservation.NewScheduler(db, reservationRepo, smartDeviceSvc)
 	scheduler.SetRealtime(realtimeHub) // overtime → bus realtime (auto-refresh admin)
 	billingSvc := billing.NewService(db, billingRepo, realtimeHub)
+	qrisNotifier := qrisnotify.NewService(db, nil)
+	billingSvc.SetQRISNotifier(qrisNotifier)
+	salesSvc.SetQRISNotifier(qrisNotifier)
 	platformSvc := platformadmin.NewService(resendMailer, platformRepo)
 	if _, err := platformSvc.LoadPlanFeatureSettings(context.Background()); err != nil {
 		log.Printf("platform plan features bootstrap skipped: %v", err)
@@ -207,6 +211,7 @@ func main() {
 	promoHdl := promo.NewHandler(promoSvc)
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
+	platformHdl.SetPaymentVerifiers(billingSvc, salesSvc)
 	midtransSvc := midtranssvc.NewService(db, midtransRepo, realtimeHub, customerSvc)
 	midtransHdl := midtranssvc.NewHandler(midtransSvc)
 	smartDeviceHdl := smartdevice.NewHandler(smartDeviceSvc)
@@ -297,6 +302,7 @@ func main() {
 	dispatcher.Start()
 	reconciler.Start()
 	scheduler.Start()
+	qrisNotifier.Start()
 
 	port := resolvePort()
 

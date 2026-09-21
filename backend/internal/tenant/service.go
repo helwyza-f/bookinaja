@@ -3453,6 +3453,11 @@ func defaultTenantPaymentMethods() []TenantPaymentMethod {
 			SortOrder:        40,
 			Metadata:         JSONB(`{}`),
 		},
+		{
+			Code: "bookinaja_qris_static", DisplayName: "QRIS Bookinaja", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "bookinaja_qris_static",
+			Instructions: "Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja.", IsActive: false, SortOrder: 35,
+			Metadata: JSONB(`{"manual_kind":"qris","fund_owner":"platform","verification_owner":"platform","managed_asset":true}`),
+		},
 	}
 }
 
@@ -3666,6 +3671,32 @@ func (s *Service) UpdatePaymentMethods(ctx context.Context, actorUserID uuid.UUI
 	now := time.Now().UTC()
 	for index, raw := range req.Items {
 		item := normalizeTenantPaymentMethodInput(raw)
+		if item.Code == "bookinaja_qris_static" {
+			item.DisplayName = "QRIS Bookinaja"
+			item.Category = "manual"
+			item.VerificationType = "manual"
+			item.Channel = "online"
+			item.Provider = "bookinaja_qris_static"
+			item.Instructions = "Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja. Saldo tenant diterima setelah MDR provider."
+			if item.IsActive {
+				hasAccount, err := s.repo.HasPayoutAccount(ctx, id)
+				if err != nil {
+					return nil, err
+				}
+				if !hasAccount {
+					return nil, errors.New("lengkapi rekening payout sebelum mengaktifkan QRIS Bookinaja")
+				}
+				consented, err := s.repo.HasActiveQRISConsent(ctx, id)
+				if err != nil {
+					return nil, err
+				}
+				if !consented {
+					return nil, errors.New("setujui Terms & Conditions QRIS Bookinaja versi aktif sebelum aktivasi")
+				}
+			}
+		} else if item.Provider == "bookinaja_qris_static" {
+			return nil, errors.New("provider QRIS Bookinaja hanya boleh memakai kode bookinaja_qris_static")
+		}
 		if item.Code == "" {
 			return nil, errors.New("kode metode pembayaran wajib diisi")
 		}
@@ -3711,6 +3742,31 @@ func (s *Service) UpdatePaymentMethods(ctx context.Context, actorUserID uuid.UUI
 	})
 
 	return items, nil
+}
+
+func (s *Service) GetBookinajaBalance(ctx context.Context, tenantID uuid.UUID) (BookinajaBalance, error) {
+	return s.repo.GetBookinajaBalance(ctx, tenantID)
+}
+func (s *Service) ListBookinajaWithdrawals(ctx context.Context, tenantID uuid.UUID) ([]BookinajaWithdrawal, error) {
+	return s.repo.ListBookinajaWithdrawals(ctx, tenantID)
+}
+func (s *Service) CreateBookinajaWithdrawal(ctx context.Context, tenantID, actorID uuid.UUID, amount int64, note string) (BookinajaWithdrawal, error) {
+	return s.repo.CreateBookinajaWithdrawal(ctx, tenantID, actorID, amount, note)
+}
+func (s *Service) CancelBookinajaWithdrawal(ctx context.Context, tenantID, id uuid.UUID) error {
+	return s.repo.CancelBookinajaWithdrawal(ctx, tenantID, id)
+}
+func (s *Service) GetActiveQRISTerms(ctx context.Context, tenantID uuid.UUID) (*QRISServiceTerms, error) {
+	return s.repo.GetActiveQRISTerms(ctx, tenantID)
+}
+func (s *Service) AcceptActiveQRISTerms(ctx context.Context, tenantID, actorID uuid.UUID, acceptance, ip, userAgent string) (*QRISServiceTerms, error) {
+	return s.repo.AcceptActiveQRISTerms(ctx, tenantID, actorID, acceptance, ip, userAgent)
+}
+func (s *Service) GetBookinajaPayoutAccount(ctx context.Context, tenantID uuid.UUID) (TenantReferralPayoutSettings, error) {
+	return s.repo.GetBookinajaPayoutAccount(ctx, tenantID)
+}
+func (s *Service) UpdateBookinajaPayoutAccount(ctx context.Context, tenantID, actorID uuid.UUID, bank, name, number string) (TenantReferralPayoutSettings, error) {
+	return s.repo.UpdateBookinajaPayoutAccount(ctx, tenantID, actorID, bank, name, number)
 }
 
 func (s *Service) GetReferralSummary(ctx context.Context, id uuid.UUID) (map[string]any, error) {

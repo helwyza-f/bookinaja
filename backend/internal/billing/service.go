@@ -23,6 +23,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/midtrans"
+	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/jmoiron/sqlx"
 )
@@ -34,7 +35,12 @@ type Service struct {
 	realtime      realtimeBroadcaster
 	custNotifier  CustomerNotifier
 	staffNotifier StaffNotifier
+	qrisNotifier  *qrisnotify.Service
 }
+
+// SetQRISNotifier menyuntik outbox notifikasi Fonnte untuk rekonsiliasi QRIS
+// Bookinaja. Opsional; bila nil, pembayaran tetap berjalan tanpa notifikasi.
+func (s *Service) SetQRISNotifier(n *qrisnotify.Service) { s.qrisNotifier = n }
 
 // StaffNotifier menyimpan+push notifikasi ke inbox tenant + token staff
 // (diimplementasi notification.Service). Best-effort, opsional.
@@ -276,6 +282,15 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 	now := time.Now().UTC()
 	submittedAt := now
 	reference := buildReferenceCode("MANUAL")
+	platformOwned := strings.EqualFold(strings.TrimSpace(method.Provider), "bookinaja_qris_static")
+	verificationOwner := "tenant"
+	settlementStatus := "not_applicable"
+	attemptStatus := "awaiting_verification"
+	if platformOwned {
+		verificationOwner = "platform"
+		settlementStatus = "not_ready"
+		attemptStatus = "awaiting_platform_verification"
+	}
 	if err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		exists, err := s.repo.HasPendingManualPaymentAttempt(ctx, tx, bookingID, scope)
 		if err != nil {
@@ -292,27 +307,54 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 		meta["previous_balance_due"] = booking.BalanceDue
 
 		attempt := BookingPaymentAttempt{
-			ID:               uuid.New(),
-			BookingID:        bookingID,
-			TenantID:         tenantID,
-			CustomerID:       customerID,
-			MethodCode:       method.Code,
-			MethodLabel:      method.DisplayName,
-			Category:         method.Category,
-			VerificationType: method.VerificationType,
-			PaymentScope:     scope,
-			Amount:           amount,
-			Status:           "awaiting_verification",
-			ReferenceCode:    reference,
-			PayerNote:        strings.TrimSpace(note),
-			ProofURL:         strings.TrimSpace(proofURL),
-			Metadata:         mustJSON(meta),
-			SubmittedAt:      &submittedAt,
-			CreatedAt:        now,
-			UpdatedAt:        now,
+			ID:                uuid.New(),
+			BookingID:         bookingID,
+			TenantID:          tenantID,
+			CustomerID:        customerID,
+			MethodCode:        method.Code,
+			MethodLabel:       method.DisplayName,
+			Category:          method.Category,
+			VerificationType:  method.VerificationType,
+			VerificationOwner: verificationOwner,
+			SettlementStatus:  settlementStatus,
+			PaymentScope:      scope,
+			Amount:            amount,
+			Status:            attemptStatus,
+			ReferenceCode:     reference,
+			PayerNote:         strings.TrimSpace(note),
+			ProofURL:          strings.TrimSpace(proofURL),
+			Metadata:          mustJSON(meta),
+			SubmittedAt:       &submittedAt,
+			CreatedAt:         now,
+			UpdatedAt:         now,
 		}
 		if err := s.repo.CreateBookingPaymentAttempt(ctx, tx, attempt); err != nil {
 			return err
+		}
+		if platformOwned {
+			if err := s.repo.SetBookingPaymentAttemptOwnership(ctx, tx, attempt.ID, verificationOwner, settlementStatus); err != nil {
+				return err
+			}
+			reconID, err := s.repo.CreatePlatformReconciliation(ctx, tx, "booking", bookingID, attempt)
+			if err != nil {
+				return err
+			}
+			if s.qrisNotifier != nil && reconID != uuid.Nil {
+				cid := customerID
+				if err := s.qrisNotifier.EnqueueReconciliation(ctx, tx, qrisnotify.ReconciliationNotice{
+					ReconciliationID: reconID,
+					AttemptID:        attempt.ID,
+					TenantID:         tenantID,
+					CustomerID:       cid,
+					Amount:           attempt.Amount,
+					Reference:        attempt.ReferenceCode,
+					SourceType:       "booking",
+					SourceCode:       "BOOK-" + strings.ToUpper(bookingID.String()[:8]),
+					SubmittedAt:      submittedAt,
+				}); err != nil {
+					return err
+				}
+			}
 		}
 
 		return s.repo.MarkBookingAwaitingVerification(ctx, tx, bookingID)
@@ -321,10 +363,15 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 	}
 	s.repo.InvalidateReservationBookingCache(ctx, bookingID)
 
+	// Kirim notifikasi Fonnte grup operasional setelah transaksi commit.
+	if platformOwned && s.qrisNotifier != nil {
+		go s.qrisNotifier.DispatchDue(context.Background())
+	}
+
 	if info, err := s.repo.GetBookingNotificationContext(ctx, s.db, bookingID); err == nil {
 		s.emitManualPaymentRealtime("payment.awaiting_verification", info, scope, reference, method)
 		// Push ke staff: ada bukti transfer menunggu diverifikasi.
-		if s.staffNotifier != nil {
+		if s.staffNotifier != nil && !platformOwned {
 			who := info.CustomerName
 			if who == "" {
 				who = "Customer"
@@ -345,7 +392,7 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 		DisplayLabel: display,
 		MethodCode:   method.Code,
 		MethodLabel:  method.DisplayName,
-		Status:       "awaiting_verification",
+		Status:       attemptStatus,
 		Instructions: method.Instructions,
 		Reference:    reference,
 		ProofUpload:  true,
@@ -353,6 +400,14 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 }
 
 func (s *Service) VerifyManualBookingPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes string) error {
+	return s.verifyManualBookingPayment(ctx, tenantID, attemptID, approve, notes, false, "")
+}
+
+func (s *Service) PlatformVerifyManualBookingPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes, actor string) error {
+	return s.verifyManualBookingPayment(ctx, tenantID, attemptID, approve, notes, true, actor)
+}
+
+func (s *Service) verifyManualBookingPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes string, platform bool, actor string) error {
 	var eventType string
 	var info *BookingNotificationContext
 	var paymentScope string
@@ -364,8 +419,19 @@ func (s *Service) VerifyManualBookingPayment(ctx context.Context, tenantID, atte
 		if attempt.VerificationType != "manual" {
 			return errors.New("attempt ini bukan pembayaran manual")
 		}
+		if attempt.VerificationOwner == "platform" && !platform {
+			return errors.New("pembayaran ini diverifikasi oleh tim Bookinaja")
+		}
+		if platform && attempt.VerificationOwner != "platform" {
+			return errors.New("pembayaran ini diverifikasi oleh tenant")
+		}
+		if platform && ((approve && attempt.Status == "verified" && attempt.SettlementStatus == "available") || (!approve && attempt.Status == "rejected" && attempt.SettlementStatus == "cancelled")) {
+			return nil
+		}
 		if attempt.Status != "submitted" && attempt.Status != "awaiting_verification" {
-			return errors.New("attempt ini sudah diproses")
+			if !(platform && attempt.Status == "awaiting_platform_verification") {
+				return errors.New("attempt ini sudah diproses")
+			}
 		}
 
 		adminNote := strings.TrimSpace(notes)
@@ -392,6 +458,11 @@ func (s *Service) VerifyManualBookingPayment(ctx context.Context, tenantID, atte
 			if err := s.repo.MarkBookingPaymentAttemptStatus(ctx, tx, attempt.ID, status, nil, &adminNote); err != nil {
 				return err
 			}
+			if platform {
+				if err := s.repo.MarkBookingPaymentAttemptPlatformReviewed(ctx, tx, attempt.ID, actor, "cancelled"); err != nil {
+					return err
+				}
+			}
 			eventType = "payment.manual.rejected"
 			paymentScope = attempt.PaymentScope
 			if ctxData, ctxErr := s.repo.GetBookingNotificationContext(ctx, tx, attempt.BookingID); ctxErr == nil {
@@ -413,6 +484,11 @@ func (s *Service) VerifyManualBookingPayment(ctx context.Context, tenantID, atte
 		status := "verified"
 		if err := s.repo.MarkBookingPaymentAttemptStatus(ctx, tx, attempt.ID, status, nil, &adminNote); err != nil {
 			return err
+		}
+		if platform {
+			if err := s.repo.MarkBookingPaymentAttemptPlatformReviewed(ctx, tx, attempt.ID, actor, "available"); err != nil {
+				return err
+			}
 		}
 		if attempt.PaymentScope == "settlement" {
 			eventType = "payment.settlement.paid"

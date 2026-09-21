@@ -796,3 +796,131 @@ export function getAppVersion() {
 export function updateAppVersion(cfg: AppVersionConfig) {
   return api.patch("/platform/app-version", cfg);
 }
+
+// =============================================================================
+// REKONSILIASI QRIS BOOKINAJA (platform-owned) + PENARIKAN SALDO TENANT
+// Backend: /platform/payment-reconciliations*, /platform/balance-withdrawals*
+// =============================================================================
+
+export type PaymentReconciliation = {
+  id: string;
+  tenant_id: string;
+  tenant_name: string;
+  tenant_slug: string;
+  source_type: "booking" | "sales_order" | string;
+  source_id: string;
+  payment_attempt_id: string;
+  provider: string;
+  reference_code: string;
+  gross_amount: number;
+  provider_fee: number;
+  provider_fee_rate_bps: number;
+  platform_fee: number;
+  net_amount: number;
+  currency: string;
+  status:
+    | "awaiting_platform_verification"
+    | "needs_review"
+    | "verified"
+    | "rejected"
+    | string;
+  settlement_status: string;
+  proof_url: string;
+  payer_note: string;
+  review_note: string;
+  reviewed_by: string;
+  reviewed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BalanceWithdrawal = {
+  id: string;
+  tenant_id: string;
+  tenant_name: string;
+  tenant_slug: string;
+  amount: number;
+  status: "pending" | "processing" | "paid_out" | "rejected" | "cancelled" | string;
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  tenant_note: string;
+  admin_note: string;
+  payout_reference: string;
+  payout_proof_url: string;
+  requested_by?: string | null;
+  reviewed_by: string;
+  requested_at: string;
+  reviewed_at?: string | null;
+  paid_out_at?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export function getPaymentReconciliations(params?: {
+  page?: number;
+  pageSize?: number;
+  status?: string;
+  settlementStatus?: string;
+  tenantId?: string;
+}) {
+  const page = params?.page ?? 1;
+  const pageSize = params?.pageSize ?? 25;
+  const search = new URLSearchParams();
+  search.set("page", String(page));
+  search.set("page_size", String(pageSize));
+  if (params?.status && params.status !== "all") search.set("status", params.status);
+  if (params?.settlementStatus && params.settlementStatus !== "all")
+    search.set("settlement_status", params.settlementStatus);
+  if (params?.tenantId) search.set("tenant_id", params.tenantId);
+  return safeGetPage<PaymentReconciliation>(
+    `/platform/payment-reconciliations?${search.toString()}`,
+    { items: [], page, page_size: pageSize, total: 0 },
+  );
+}
+
+export function getPaymentReconciliation(id: string) {
+  return safeGet<PaymentReconciliation | null>(
+    `/platform/payment-reconciliations/${id}`,
+    null,
+  );
+}
+
+export function reviewPaymentReconciliation(
+  id: string,
+  action: "verify" | "reject" | "needs-review",
+  note?: string,
+) {
+  return api.post(`/platform/payment-reconciliations/${id}/${action}`, {
+    note: note ?? "",
+  });
+}
+
+export function getBalanceWithdrawals(params?: {
+  page?: number;
+  pageSize?: number;
+  status?: string;
+}) {
+  const page = params?.page ?? 1;
+  const pageSize = params?.pageSize ?? 25;
+  const search = new URLSearchParams();
+  search.set("page", String(page));
+  search.set("page_size", String(pageSize));
+  if (params?.status && params.status !== "all") search.set("status", params.status);
+  return safeGetPage<BalanceWithdrawal>(
+    `/platform/balance-withdrawals?${search.toString()}`,
+    { items: [], page, page_size: pageSize, total: 0 },
+  );
+}
+
+export function updateBalanceWithdrawal(
+  id: string,
+  action: "process" | "reject" | "payout",
+  payload?: { note?: string; reference?: string; proof_url?: string },
+) {
+  return api.post(`/platform/balance-withdrawals/${id}/${action}`, {
+    note: payload?.note ?? "",
+    reference: payload?.reference ?? "",
+    proof_url: payload?.proof_url ?? "",
+  });
+}

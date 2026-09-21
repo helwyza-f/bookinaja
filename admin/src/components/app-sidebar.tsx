@@ -10,6 +10,8 @@ import {
   Users,
   Compass,
   Wallet,
+  QrCode,
+  Banknote,
   Mail,
   Layers,
   ShieldCheck,
@@ -47,6 +49,8 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { title: "Pendapatan", url: "/revenue", icon: TrendingUp },
       { title: "Transaksi", url: "/transactions", icon: Receipt },
+      { title: "Rekonsiliasi QRIS", url: "/reconciliation", icon: QrCode },
+      { title: "Penarikan Saldo", url: "/balance-withdrawals", icon: Banknote },
       { title: "Penarikan Referral", url: "/referral-withdrawals", icon: Wallet },
       { title: "Harga Langganan", url: "/pricing", icon: Tag },
     ],
