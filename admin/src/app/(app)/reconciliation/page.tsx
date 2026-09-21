@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
+import { toast } from "sonner";
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   ImageIcon,
 } from "lucide-react";
 import {
+  getPaymentReconciliation,
   getPaymentReconciliations,
   type PaymentReconciliation,
 } from "@/lib/platform-admin";
@@ -133,6 +135,25 @@ export default function ReconciliationPage() {
   const [status, setStatus] = useState("awaiting_platform_verification");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<PaymentReconciliation | null>(null);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id")?.trim();
+    if (!id) return;
+
+    let active = true;
+    void getPaymentReconciliation(id).then((item) => {
+      if (!active) return;
+      if (item) {
+        setSelected(item);
+      } else {
+        toast.error("Detail rekonsiliasi tidak ditemukan atau gagal dimuat.");
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const { data, isLoading, mutate } = useSWR(
     ["recon", page, status],

@@ -201,7 +201,7 @@ func detailURL(id uuid.UUID) string {
 	if base == "" {
 		base = defaultAdminURL
 	}
-	return base + "/keuangan/rekonsiliasi-qris/" + id.String()
+	return base + "/reconciliation?id=" + id.String()
 }
 
 func resolveTarget() string { return strings.TrimSpace(os.Getenv(targetEnv)) }

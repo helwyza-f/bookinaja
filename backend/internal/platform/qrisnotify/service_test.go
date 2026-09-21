@@ -11,6 +11,15 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+func TestDetailURLUsesAdminReconciliationRoute(t *testing.T) {
+	t.Setenv(adminURLEnv, "https://admin.example.com/")
+	id := uuid.MustParse("01234567-89ab-cdef-0123-456789abcdef")
+	want := "https://admin.example.com/reconciliation?id=" + id.String()
+	if got := detailURL(id); got != want {
+		t.Fatalf("detailURL()=%q want %q", got, want)
+	}
+}
+
 func TestFormatRupiah(t *testing.T) {
 	cases := map[int64]string{0: "Rp0", 700: "Rp700", 1000: "Rp1.000", 1234567: "Rp1.234.567"}
 	for in, want := range cases {
