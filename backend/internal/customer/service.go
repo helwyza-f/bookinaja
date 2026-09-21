@@ -161,28 +161,62 @@ func (s *Service) EnsureGuest(ctx context.Context, name, phone string) (*Custome
 	if err := s.ensurePhoneNotTenantBusiness(ctx, phone); err != nil {
 		return nil, err
 	}
+	// Nomor baru (belum tercatat) → pastikan benar-benar WhatsApp aktif via Fonnte
+	// supaya status pesanan bisa sampai. Nomor yang sudah tercatat dilewati.
+	if existing, _ := s.repo.FindByPhone(ctx, phone); existing == nil {
+		if !s.waNumberActive(ctx, phone) {
+			return nil, fmt.Errorf("Nomor WhatsApp ini tidak aktif. Cek lagi ya biar status pesanan bisa kami kirim")
+		}
+	}
 	return s.repo.GetOrCreateGuest(ctx, name, phone)
 }
 
-// Identify mengecek apakah nomor WA sudah punya akun/tercatat, dan mengembalikan
-// namanya untuk auto-isi field nama di checkout self-order. Nomor tak dikenal →
-// exists=false. Nomor milik akun bisnis tenant → diperlakukan tak dikenal.
-func (s *Service) Identify(ctx context.Context, phone string) (bool, string, error) {
+// waNumberActive cek ke Fonnte apakah nomor benar-benar WhatsApp aktif. Hasil
+// di-cache Redis 24 jam (hemat kuota). Fail-open: bila Fonnte error/kunci kosong
+// → anggap aktif agar tak memblokir pemesanan saat gateway bermasalah.
+func (s *Service) waNumberActive(ctx context.Context, phone string) bool {
+	key := "wa:valid:" + phone
+	if s.redis != nil {
+		if v, err := s.redis.Get(ctx, key).Result(); err == nil {
+			return v == "1"
+		}
+	}
+	active, err := fonnte.ValidateNumber(phone)
+	if err != nil {
+		return true // fail-open
+	}
+	if s.redis != nil {
+		val := "0"
+		if active {
+			val = "1"
+		}
+		_ = s.redis.Set(ctx, key, val, 24*time.Hour).Err()
+	}
+	return active
+}
+
+// Identify mengecek apakah nomor WA sudah punya akun/tercatat (untuk auto-isi
+// field nama di checkout self-order), dan untuk nomor yang BELUM terdaftar,
+// memvalidasi keaktifan WhatsApp-nya via Fonnte. Nomor milik akun bisnis tenant
+// → diperlakukan tak dikenal.
+func (s *Service) Identify(ctx context.Context, phone string) (exists bool, name string, waActive bool, err error) {
 	phone = normalizePhone(phone)
 	if len(phone) < 9 {
-		return false, "", nil
+		return false, "", false, nil
 	}
-	if err := s.ensurePhoneNotTenantBusiness(ctx, phone); err != nil {
-		return false, "", nil
+	if e := s.ensurePhoneNotTenantBusiness(ctx, phone); e != nil {
+		return false, "", false, nil
 	}
-	cust, err := s.repo.FindByPhone(ctx, phone)
-	if err != nil {
-		return false, "", err
+	cust, e := s.repo.FindByPhone(ctx, phone)
+	if e != nil {
+		return false, "", false, e
 	}
-	if cust == nil {
-		return false, "", nil
+	if cust != nil {
+		// Nomor terdaftar → dianggap aktif (dulu sudah terima OTP).
+		return true, cust.Name, true, nil
 	}
-	return true, cust.Name, nil
+	// Belum terdaftar → cek keaktifan WhatsApp.
+	return false, "", s.waNumberActive(ctx, phone), nil
 }
 
 // --- AUTH & OTP LOGIC (REDIS + FONNTE) ---

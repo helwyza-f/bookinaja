@@ -73,12 +73,12 @@ func (h *Handler) Identify(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor WhatsApp wajib diisi"})
 		return
 	}
-	exists, name, err := h.service.Identify(c.Request.Context(), req.Phone)
+	exists, name, waActive, err := h.service.Identify(c.Request.Context(), req.Phone)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{"exists": false})
+		c.JSON(http.StatusOK, gin.H{"exists": false, "wa_active": true})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"exists": exists, "name": name})
+	c.JSON(http.StatusOK, gin.H{"exists": exists, "name": name, "wa_active": waActive})
 }
 
 func (h *Handler) ResendRegistrationOTP(c *gin.Context) {

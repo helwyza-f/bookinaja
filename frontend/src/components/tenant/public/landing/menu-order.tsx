@@ -118,6 +118,8 @@ export function MenuOrderProvider({
   const [phoneError, setPhoneError] = useState("");
   // Hasil cek nomor: null = belum dicek, true/false = terdaftar/tidak.
   const [phoneKnown, setPhoneKnown] = useState<boolean | null>(null);
+  // Nomor belum terdaftar & Fonnte bilang bukan WA aktif → blokir + pesan error.
+  const [waInactive, setWaInactive] = useState(false);
   const [checkingPhone, setCheckingPhone] = useState(false);
   const nameAutofilled = useRef(false);
   useEffect(() => {
@@ -131,6 +133,7 @@ export function MenuOrderProvider({
     const digitsOnly = guestPhone.replace(/\D/g, "");
     if (digitsOnly.length < 9) {
       setPhoneKnown(null);
+      setWaInactive(false);
       return;
     }
     let alive = true;
@@ -140,7 +143,13 @@ export function MenuOrderProvider({
         const res = await api.post("/public/customer/identify", { phone: digitsOnly });
         if (!alive) return;
         const exists = res.data?.exists === true;
+        const waActive = res.data?.wa_active !== false;
         setPhoneKnown(exists);
+        const inactive = !exists && !waActive;
+        setWaInactive(inactive);
+        if (inactive) {
+          setPhoneError("Nomor WhatsApp ini sepertinya tidak aktif. Coba cek lagi.");
+        }
         const name = String(res.data?.name || "").trim();
         // Isi nama otomatis bila kosong / hasil autofill sebelumnya (jangan timpa
         // ketikan manual user).
@@ -238,6 +247,9 @@ export function MenuOrderProvider({
       let bad = false;
       if (cleanedPhone.length < 9) {
         setPhoneError("Masukkan nomor WhatsApp yang valid");
+        bad = true;
+      } else if (waInactive) {
+        setPhoneError("Nomor WhatsApp ini sepertinya tidak aktif. Coba cek lagi.");
         bad = true;
       } else {
         setPhoneError("");
@@ -420,6 +432,7 @@ export function MenuOrderProvider({
                       onChange={(e) => {
                         setGuestPhone(e.target.value.replace(/[^\d]/g, ""));
                         setPhoneError("");
+                        setWaInactive(false);
                       }}
                       inputMode="numeric"
                       placeholder="0812xxxxxxxx"
