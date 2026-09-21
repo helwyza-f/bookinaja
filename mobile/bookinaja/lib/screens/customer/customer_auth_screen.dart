@@ -19,8 +19,11 @@ class CustomerAuthScreen extends StatefulWidget {
   State<CustomerAuthScreen> createState() => _CustomerAuthScreenState();
 }
 
+/// Hub pemilih metode → screen fokus per metode (separation of concern).
+enum _AuthView { hub, wa, email }
+
 class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
-  bool _emailMode = false;
+  _AuthView _view = _AuthView.hub;
 
   // WhatsApp OTP (identifier-first: nomor dulu → login/daftar otomatis)
   final _phone = TextEditingController();
@@ -158,87 +161,91 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     final submitting = context.watch<AuthController>().submitting;
     return BkAuthScaffold(
       heroAsset: 'assets/mascot/auth_customer.webp',
-      title: 'Masuk atau daftar',
-      subtitle: 'Pakai nomor WhatsApp — kami kenali otomatis.',
+      title: _view == _AuthView.email ? 'Masuk dengan email' : 'Masuk atau daftar',
+      subtitle: _view == _AuthView.hub
+          ? 'Pilih cara yang paling gampang buat kamu.'
+          : _view == _AuthView.wa
+              ? 'Lewat nomor WhatsApp — otomatis kenal kamu.'
+              : 'Pakai email & password akunmu.',
       showBack: true,
-      fields: [
-        BkAuthSegment(
-          leftLabel: 'WhatsApp',
-          leftIcon: Icons.chat_rounded,
-          rightLabel: 'Email',
-          rightIcon: Icons.mail_outline,
-          rightSelected: _emailMode,
-          onChanged: (v) => setState(() => _emailMode = v),
-        ),
-        const SizedBox(height: 24),
-        _animatedForm(submitting),
-        if (AppConfig.googleEnabled) ...[
-          const SizedBox(height: 16),
-          const BkAuthDivider(),
-          const SizedBox(height: 16),
-          const CustomerGoogleButton(),
-        ],
-      ],
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'Belum punya akun?',
-            style: BKText.bodyMdN.copyWith(color: BK.ink3),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CustomerRegisterScreen()),
-            ),
-            child: const Text(
-              'Daftar',
-              style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent),
-            ),
-          ),
-        ],
-      ),
+      fields: _view == _AuthView.hub
+          ? _hubButtons()
+          : [
+              _backToHub(),
+              const SizedBox(height: 8),
+              _animatedForm(submitting),
+            ],
+      footer: _view == _AuthView.hub
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Punya email tapi belum punya akun?',
+                  style: BKText.bodyMdN.copyWith(color: BK.ink3),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CustomerRegisterScreen()),
+                  ),
+                  child: const Text(
+                    'Daftar',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent),
+                  ),
+                ),
+              ],
+            )
+          : null,
     );
   }
 
-  /// Transisi halus antar mode WhatsApp/Email: slide (arah ikut pilihan) + fade,
-  /// tinggi dianimasikan supaya tak "ngeblink" saat berganti.
+  /// Tombol hub pemilih metode: WhatsApp (utama), Google, lalu email.
+  List<Widget> _hubButtons() => [
+        BkAuthButton(
+          label: 'Lanjut dengan WhatsApp',
+          icon: Icons.chat_rounded,
+          onPressed: () => setState(() => _view = _AuthView.wa),
+        ),
+        if (AppConfig.googleEnabled) ...[
+          const SizedBox(height: 12),
+          const CustomerGoogleButton(),
+        ],
+        const SizedBox(height: 16),
+        const BkAuthDivider(),
+        const SizedBox(height: 16),
+        BkAuthButton(
+          label: 'Lanjut dengan email',
+          icon: Icons.mail_outline,
+          filled: false,
+          onPressed: () => setState(() => _view = _AuthView.email),
+        ),
+      ];
+
+  /// Kembali ke hub dari screen metode (reset state WA supaya bersih).
+  Widget _backToHub() => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => setState(() {
+            _view = _AuthView.hub;
+            _otpSent = false;
+            _registerMode = false;
+            _name.clear();
+          }),
+          icon: const Icon(Icons.chevron_left, size: 20, color: BK.ink3),
+          label: const Text('Pilih cara lain', style: BKText.bodySmN),
+        ),
+      );
+
+  /// Transisi halus antar step form (fade + tinggi dianimasikan).
   Widget _animatedForm(bool submitting) {
     return AnimatedSize(
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 260),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeIn,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.topCenter,
-          children: [...previous, ?current],
-        ),
-        transitionBuilder: (child, anim) {
-          final incoming = child.key == ValueKey(_emailMode);
-          final begin = Offset(_emailMode ? 0.18 : -0.18, 0);
-          if (!incoming) {
-            return FadeTransition(opacity: anim, child: child);
-          }
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: begin,
-              end: Offset.zero,
-            ).animate(anim),
-            child: FadeTransition(opacity: anim, child: child),
-          );
-        },
-        child: ColoredBox(
-          key: ValueKey(_emailMode),
-          color: BK.bg,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _emailMode
-                ? _emailForm(submitting)
-                : _whatsappForm(submitting),
-          ),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _view == _AuthView.email
+            ? _emailForm(submitting)
+            : _whatsappForm(submitting),
       ),
     );
   }
