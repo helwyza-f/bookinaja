@@ -9,9 +9,10 @@ import '../../ui/status.dart';
 import '../../ui/toast.dart';
 import '../../state/auth_controller.dart';
 
-/// Auth pelanggan: WhatsApp OTP (utama) atau Email + Password. Daftar akun baru
-/// lewat [CustomerRegisterScreen]. Sukses → kembali ke root; AuthGate akan
-/// menampilkan CustomerHomeShell.
+/// Auth pelanggan (identifier-first): ketik nomor WhatsApp → sistem otomatis
+/// masuk (nomor terdaftar → OTP) atau daftar (nomor baru → minta nama → OTP
+/// aktivasi) di layar yang sama. Email + Password sebagai cara lain. Sukses →
+/// kembali ke root; AuthGate akan menampilkan CustomerHomeShell.
 class CustomerAuthScreen extends StatefulWidget {
   const CustomerAuthScreen({super.key});
   @override
@@ -21,10 +22,12 @@ class CustomerAuthScreen extends StatefulWidget {
 class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   bool _emailMode = false;
 
-  // WhatsApp OTP
+  // WhatsApp OTP (identifier-first: nomor dulu → login/daftar otomatis)
   final _phone = TextEditingController();
   final _otp = TextEditingController();
+  final _name = TextEditingController(); // cabang daftar (nomor baru)
   bool _otpSent = false;
+  bool _registerMode = false; // nomor belum terdaftar → minta nama di layar sama
   bool _sendingOtp = false;
   bool _resendingOtp = false;
   bool _otpError = false; // state kotak OTP merah + pesan inline
@@ -37,6 +40,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   void dispose() {
     _phone.dispose();
     _otp.dispose();
+    _name.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -67,7 +71,41 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
         BkToast.success(context, 'Kode OTP dikirim ke WhatsApp');
       }
     } catch (e) {
-      if (mounted) _err('Gagal mengirim OTP', '$e');
+      if (!mounted) return;
+      // Identifier-first: nomor belum terdaftar/aktif → lanjut ke cabang daftar
+      // di layar yang sama (minta nama), bukan buntu di pesan error.
+      final msg = '$e';
+      if (RegExp('belum terhubung|belum terdaftar|daftar dulu|belum aktif',
+              caseSensitive: false)
+          .hasMatch(msg)) {
+        setState(() => _registerMode = true);
+      } else {
+        _err('Gagal mengirim OTP', msg);
+      }
+    } finally {
+      if (mounted) setState(() => _sendingOtp = false);
+    }
+  }
+
+  // Cabang daftar (nomor baru / provisioned): buat/aktifkan akun dgn nama+nomor,
+  // backend kirim OTP aktivasi → verifikasi di layar OTP yang sama.
+  Future<void> _startRegister() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      _err('Isi nama dulu ya');
+      return;
+    }
+    setState(() => _sendingOtp = true);
+    try {
+      await context.read<AuthController>().startCustomerRegistration(
+            name: name,
+            phone: _phone.text.trim(),
+          );
+      if (!mounted) return;
+      setState(() => _otpSent = true);
+      BkToast.success(context, 'Kode OTP aktivasi dikirim ke WhatsApp');
+    } catch (e) {
+      if (mounted) _err('Gagal memulai pendaftaran', '$e');
     } finally {
       if (mounted) setState(() => _sendingOtp = false);
     }
@@ -120,8 +158,8 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     final submitting = context.watch<AuthController>().submitting;
     return BkAuthScaffold(
       heroAsset: 'assets/mascot/auth_customer.webp',
-      title: 'Masuk ke Bookinaja',
-      subtitle: 'Pakai WhatsApp untuk masuk paling cepat.',
+      title: 'Masuk atau daftar',
+      subtitle: 'Pakai nomor WhatsApp — kami kenali otomatis.',
       showBack: true,
       fields: [
         BkAuthSegment(
@@ -211,9 +249,25 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       label: 'Nomor WhatsApp',
       icon: Icons.phone_outlined,
       keyboardType: TextInputType.phone,
-      enabled: !_otpSent,
+      enabled: !_otpSent && !_registerMode,
       autofillHints: const [AutofillHints.telephoneNumber],
     ),
+    if (_registerMode && !_otpSent) ...[
+      const SizedBox(height: 12),
+      Text(
+        'Nomor ini belum punya akun. Isi nama untuk buat akun cepat.',
+        textAlign: TextAlign.center,
+        style: BKText.bodySm.copyWith(color: BK.ink3),
+      ),
+      const SizedBox(height: 12),
+      BkAuthField(
+        controller: _name,
+        label: 'Nama kamu',
+        icon: Icons.person_outline,
+        keyboardType: TextInputType.name,
+        autofillHints: const [AutofillHints.name],
+      ),
+    ],
     if (_otpSent) ...[
       const SizedBox(height: 18),
       Text(
@@ -265,13 +319,25 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     ],
     const SizedBox(height: 14),
     BkAuthButton(
-      label: _otpSent ? 'Verifikasi & masuk' : 'Kirim OTP',
+      label: _otpSent
+          ? 'Verifikasi & masuk'
+          : _registerMode
+              ? 'Buat akun & kirim OTP'
+              : 'Lanjut',
       loading: submitting || _sendingOtp,
-      onPressed: _otpSent ? _verifyOtp : _sendOtp,
+      onPressed: _otpSent
+          ? _verifyOtp
+          : _registerMode
+              ? _startRegister
+              : _sendOtp,
     ),
-    if (_otpSent)
+    if (_otpSent || _registerMode)
       TextButton(
-        onPressed: () => setState(() => _otpSent = false),
+        onPressed: () => setState(() {
+          _otpSent = false;
+          _registerMode = false;
+          _name.clear();
+        }),
         child: const Text(
           'Ganti nomor',
           style: BKText.bodySmN,
