@@ -315,6 +315,7 @@ type ReceiptContext struct {
 	ReceiptWhatsAppText string  `db:"receipt_whatsapp_text"`
 	ReceiptTemplate     string  `db:"receipt_template"`
 	ReceiptShowAddons   bool    `db:"receipt_show_addons"`
+	PaymentMethodLabel  string  `db:"payment_method_label"`
 	CustomerName        string  `db:"customer_name"`
 	CustomerPhone       string  `db:"customer_phone"`
 	ResourceName        string  `db:"resource_name"`

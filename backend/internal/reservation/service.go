@@ -117,6 +117,21 @@ func (s *Service) SendReceiptWhatsApp(ctx context.Context, bookingIDRaw, tenantI
 	}, nil
 }
 
+// receiptPaymentMethodLabel memilih nama metode bayar yang layak-tampil untuk
+// struk/WA: display_name tenant (mis. "QRIS EDC") bila ada, jangan pernah kode
+// mentah ("custom_xxxx"); "cash" dinormalkan ke "Tunai".
+func receiptPaymentMethodLabel(receipt *ReceiptContext) string {
+	code := strings.ToLower(strings.TrimSpace(receipt.PaymentMethod))
+	if code == "cash" {
+		return "Tunai"
+	}
+	label := strings.TrimSpace(receipt.PaymentMethodLabel)
+	if label != "" && strings.ToLower(label) != code {
+		return label
+	}
+	return defaultString(receipt.PaymentMethod, "Tunai")
+}
+
 func buildReceiptMessage(receipt *ReceiptContext) string {
 	intro := "Berikut struk transaksi Anda dari Bookinaja."
 	return intro + "\n\n" + renderReceiptTemplate(receipt)
@@ -167,7 +182,7 @@ func renderReceiptTemplate(receipt *ReceiptContext) string {
 		"paid_amount":      formatReceiptIDR(receipt.PaidAmount),
 		"balance_due":      formatReceiptIDR(receipt.BalanceDue),
 		"payment_status":   defaultString(receipt.PaymentStatus, "-"),
-		"payment_method":   defaultString(receipt.PaymentMethod, "Tunai"),
+		"payment_method":   receiptPaymentMethodLabel(receipt),
 	}
 
 	for key, value := range values {

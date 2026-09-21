@@ -265,6 +265,27 @@ class PosOrder {
       fulfillmentStatus: fulfillmentStatus,
     );
   }
+
+  /// Nama metode bayar yang layak-tampil (struk, WA, ringkasan) — jangan pernah
+  /// mencetak kode mentah (mis. "custom_mu9mnso6"). Lihat [resolvePaymentMethodLabel].
+  String get paymentMethodDisplay =>
+      resolvePaymentMethodLabel(paymentMethod, paymentMethodLabel);
+}
+
+/// Resolusi kanonik kode metode bayar → label tampil. Metode custom tenant
+/// (kode "custom_xxxx") memakai display_name dari backend ([label]); metode
+/// standar dipetakan ke istilah umum. Dipakai bersama oleh detail, struk cetak,
+/// dan teks WA agar konsisten.
+String resolvePaymentMethodLabel(String code, [String label = '']) {
+  final k = code.toLowerCase().trim();
+  final l = label.trim();
+  if (k.isEmpty) return l.isNotEmpty ? l : '-';
+  if (k == 'cash') return 'Tunai';
+  // Kode custom tenant → selalu pakai display_name bila ada (mis. "QRIS EDC").
+  if (l.isNotEmpty && l.toLowerCase() != k) return l;
+  if (k.contains('qris') || k.contains('qr')) return 'QRIS';
+  if (k.contains('transfer') || k.contains('bank') || k.contains('va')) return 'Transfer bank';
+  return code;
 }
 
 class PosOrderLine {

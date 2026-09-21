@@ -2047,6 +2047,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 			t.receipt_whatsapp_text,
 			t.receipt_template,
 			t.receipt_show_addons,
+			COALESCE(NULLIF(pm.display_name, ''), b.payment_method) AS payment_method_label,
 			c.name AS customer_name,
 			c.phone AS customer_phone,
 			res.name AS resource_name,
@@ -2056,6 +2057,7 @@ func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID 
 		JOIN tenants t ON t.id = b.tenant_id
 		JOIN customers c ON c.id = b.customer_id
 		JOIN resources res ON res.id = b.resource_id
+		LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = b.tenant_id AND pm.code = b.payment_method
 		WHERE b.id = $1 AND b.tenant_id = $2
 		LIMIT 1`
 	if err := r.db.GetContext(ctx, &receipt, query, bookingID, tenantID); err != nil {

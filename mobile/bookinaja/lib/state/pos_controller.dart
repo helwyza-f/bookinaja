@@ -365,7 +365,9 @@ class PosController extends ChangeNotifier {
         total: order.grandTotal,
         cashReceived: cashReceived,
         items: order.items,
-        paymentMethod: order.paymentMethod.isEmpty ? method : order.paymentMethod,
+        paymentMethod: order.paymentMethod.isEmpty
+            ? resolvePaymentMethodLabel(method)
+            : order.paymentMethodDisplay,
         createdAt: order.createdAt,
       ));
     });
@@ -389,7 +391,9 @@ class PosController extends ChangeNotifier {
         orderNumber: order.orderNumber,
         total: order.grandTotal,
         items: order.items,
-        paymentMethod: order.paymentMethod.isEmpty ? method : order.paymentMethod,
+        paymentMethod: order.paymentMethod.isEmpty
+            ? resolvePaymentMethodLabel(method)
+            : order.paymentMethodDisplay,
         createdAt: order.createdAt,
       ));
     });

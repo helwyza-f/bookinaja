@@ -562,7 +562,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         orderNumber: order.orderNumber,
         total: order.grandTotal,
         items: order.items,
-        paymentMethod: order.paymentMethod,
+        paymentMethod: order.paymentMethodDisplay,
         createdAt: order.createdAt,
       );
       presentPosSuccess(context, r, onDone: () {
@@ -632,7 +632,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         total: order.grandTotal,
         cashReceived: outcome.cashReceived,
         items: order.items,
-        paymentMethod: outcome.methodLabel.isEmpty ? order.paymentMethod : outcome.methodLabel,
+        paymentMethod: outcome.methodLabel.isEmpty ? order.paymentMethodDisplay : outcome.methodLabel,
         createdAt: order.createdAt,
       );
       presentPosSuccess(context, r, onDone: () {
