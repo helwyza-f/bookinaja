@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -887,6 +890,23 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     BkToast.success(context, 'Nomor rekening disalin');
   }
 
+  // Unduh gambar QR lalu buka share sheet (customer bisa simpan ke galeri).
+  Future<void> _saveQr(String url, String label) async {
+    if (url.isEmpty) return;
+    try {
+      final res = await http.get(Uri.parse(url));
+      if (res.statusCode != 200) throw Exception('http ${res.statusCode}');
+      final slug = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/qris-${slug.isEmpty ? 'pembayaran' : slug}.png');
+      await file.writeAsBytes(res.bodyBytes);
+      await Share.shareXFiles([XFile(file.path)], subject: 'QRIS $label');
+    } catch (_) {
+      if (!mounted) return;
+      BkToast.error(context, 'Gagal menyimpan QR');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final needsProof = _method != null && _needsProof(_method!);
@@ -937,6 +957,18 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                       width: 240, height: 240, color: BK.card2,
                       child: const Icon(Icons.qr_code_2_rounded, size: 40, color: BK.ink3),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _saveQr(_method!.qrImageUrl, _method!.displayName),
+                  icon: const Icon(Icons.download_rounded, size: 16),
+                  label: const Text('Simpan QR'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BK.ink2,
+                    side: const BorderSide(color: BK.line),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   ),
                 ),
                 const SizedBox(height: 6),

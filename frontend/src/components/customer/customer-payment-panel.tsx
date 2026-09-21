@@ -8,7 +8,7 @@
 // Endpoint di-parameter agar sama-pakai antara order & booking.
 
 import { useEffect, useMemo, useState } from "react";
-import { Landmark, Loader2, QrCode, Upload, Wallet } from "lucide-react";
+import { Download, Landmark, Loader2, QrCode, Upload, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { prepareImageForUpload } from "@/lib/image-upload-prep";
@@ -23,6 +23,7 @@ export type PaymentMethod = {
   is_active?: boolean;
   category?: string;
   provider?: string;
+  channel?: string; // 'online' | 'offline'
   metadata?: {
     bank_name?: string;
     account_number?: string;
@@ -88,10 +89,16 @@ export function PaymentPanel({
     };
   }, [tenantId]);
 
+  // Panel ini = pembayaran ONLINE (customer bayar dari HP). Metode offline
+  // (cash / EDC di tempat) tak boleh muncul di sini — bayar offline dilakukan
+  // langsung di kasir, di luar panel. Saring channel 'offline'.
   const usable = useMemo(
     () =>
       methods.filter(
-        (m) => m?.is_active !== false && (m.verification_type === "manual" || gatewayReady),
+        (m) =>
+          m?.is_active !== false &&
+          String(m.channel || "").toLowerCase() !== "offline" &&
+          (m.verification_type === "manual" || gatewayReady),
       ),
     [methods, gatewayReady],
   );
@@ -251,12 +258,21 @@ export function PaymentPanel({
       </div>
 
       {(kind === "qris" || kind === "custom") && method?.metadata?.qr_image_url ? (
-        <div className="rounded-[0.9rem] border border-[#E2E6EE] p-3 dark:border-white/10">
+        <div className="space-y-2 rounded-[0.9rem] border border-[#E2E6EE] p-3 dark:border-white/10">
+          {/* object-contain: jangan potong QR — kode harus utuh agar terpindai. */}
           <img
             src={method.metadata.qr_image_url}
             alt="QRIS pembayaran"
-            className="mx-auto aspect-square w-full max-w-[260px] rounded-xl object-cover"
+            className="mx-auto aspect-square w-full max-w-[260px] rounded-xl bg-white object-contain"
           />
+          <button
+            type="button"
+            onClick={() => void downloadQr(method!.metadata!.qr_image_url!, method!.display_name)}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#E2E6EE] text-[13px] font-bold text-[#475069] transition hover:border-slate-300 dark:border-white/10 dark:text-slate-300"
+          >
+            <Download className="h-4 w-4" />
+            Simpan QR
+          </button>
         </div>
       ) : null}
 
@@ -308,6 +324,27 @@ export function PaymentPanel({
       </button>
     </BkCard>
   );
+}
+
+// Unduh gambar QR ke perangkat. Ambil sebagai blob agar atribut `download`
+// tetap jalan walau gambar dari domain CDN berbeda (cross-origin).
+async function downloadQr(url: string, label: string) {
+  const filename = `qris-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pembayaran"}.png`;
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objectUrl);
+  } catch {
+    // Fallback: buka di tab baru bila fetch blob gagal (CORS ketat).
+    window.open(url, "_blank", "noopener");
+  }
 }
 
 function manualKindOf(m?: PaymentMethod): "transfer" | "qris" | "cash" | "gateway" | "ewallet" | "custom" {
