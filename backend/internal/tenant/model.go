@@ -711,6 +711,13 @@ type Tenant struct {
 	// WAJIB dipetakan — `SELECT *` + sqlx mode aman.
 	SelfOrderPaymentTiming string `db:"self_order_payment_timing" json:"self_order_payment_timing"`
 
+	// Modul stok/inventory (migration 000103). WAJIB dipetakan: GetByID memakai
+	// `SELECT * FROM tenants` + sqlx mode aman — kolom tanpa field tujuan
+	// menggagalkan seluruh scan sehingga /admin/profile 404.
+	InventoryEnabled        bool `db:"inventory_enabled" json:"inventory_enabled"`
+	InventoryAllowNegative  bool `db:"inventory_allow_negative" json:"inventory_allow_negative"`
+	InventoryAutoOutOfStock bool `db:"inventory_auto_out_of_stock" json:"inventory_auto_out_of_stock"`
+
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	// WAJIB dipetakan sejak migrasi 000067 menambah kolomnya — `SELECT *` +
 	// sqlx mode aman: kolom tanpa field tujuan menggagalkan seluruh scan.
@@ -736,44 +743,44 @@ type DineInFeedItem struct {
 }
 
 type PublicTenantProfile struct {
-	ID                 uuid.UUID      `db:"id" json:"id"`
-	Name               string         `db:"name" json:"name"`
-	Slug               string         `db:"slug" json:"slug"`
-	IsPublished        bool           `db:"is_published" json:"is_published"`
-	OwnerEmail         string         `db:"owner_email" json:"owner_email"`
+	ID          uuid.UUID `db:"id" json:"id"`
+	Name        string    `db:"name" json:"name"`
+	Slug        string    `db:"slug" json:"slug"`
+	IsPublished bool      `db:"is_published" json:"is_published"`
+	OwnerEmail  string    `db:"owner_email" json:"owner_email"`
 	// FnbPublished = opt-in tayang "Makan di tempat". Jadi gate landing pos_only
 	// (spec landing-menu-section §6): pos_only & !fnb_published → landing diblok.
-	FnbPublished       bool           `db:"fnb_published" json:"fnb_published"`
-	BusinessCategory   string         `db:"business_category" json:"business_category"`
-	BusinessType       string         `db:"business_type" json:"business_type"`
-	Slogan             string         `db:"slogan" json:"slogan"`
-	Tagline            string         `db:"tagline" json:"tagline"`
-	AboutUs            string         `db:"about_us" json:"about_us"`
-	Features           pq.StringArray `db:"features" json:"features"`
-	PrimaryColor       string         `db:"primary_color" json:"primary_color"`
-	LogoURL            string         `db:"logo_url" json:"logo_url"`
-	BannerURL          string         `db:"banner_url" json:"banner_url"`
-	Gallery            pq.StringArray `db:"gallery" json:"gallery"`
-	Address            string         `db:"address" json:"address"`
-	Latitude           *float64       `db:"latitude" json:"latitude"`
-	Longitude          *float64       `db:"longitude" json:"longitude"`
-	WhatsappNumber     string         `db:"whatsapp_number" json:"whatsapp_number"`
-	Phone              string         `db:"phone" json:"phone"`
-	BusinessEmail      string         `db:"business_email" json:"business_email"`
-	InstagramURL       string         `db:"instagram_url" json:"instagram_url"`
-	TiktokURL          string         `db:"tiktok_url" json:"tiktok_url"`
+	FnbPublished     bool           `db:"fnb_published" json:"fnb_published"`
+	BusinessCategory string         `db:"business_category" json:"business_category"`
+	BusinessType     string         `db:"business_type" json:"business_type"`
+	Slogan           string         `db:"slogan" json:"slogan"`
+	Tagline          string         `db:"tagline" json:"tagline"`
+	AboutUs          string         `db:"about_us" json:"about_us"`
+	Features         pq.StringArray `db:"features" json:"features"`
+	PrimaryColor     string         `db:"primary_color" json:"primary_color"`
+	LogoURL          string         `db:"logo_url" json:"logo_url"`
+	BannerURL        string         `db:"banner_url" json:"banner_url"`
+	Gallery          pq.StringArray `db:"gallery" json:"gallery"`
+	Address          string         `db:"address" json:"address"`
+	Latitude         *float64       `db:"latitude" json:"latitude"`
+	Longitude        *float64       `db:"longitude" json:"longitude"`
+	WhatsappNumber   string         `db:"whatsapp_number" json:"whatsapp_number"`
+	Phone            string         `db:"phone" json:"phone"`
+	BusinessEmail    string         `db:"business_email" json:"business_email"`
+	InstagramURL     string         `db:"instagram_url" json:"instagram_url"`
+	TiktokURL        string         `db:"tiktok_url" json:"tiktok_url"`
 	// Sosial lain [{platform,handle}] (migration 000096) — ditampilkan di footer.
-	Socials            JSONB          `db:"socials" json:"socials"`
-	MapIframeURL       string         `db:"map_iframe_url" json:"map_iframe_url"`
-	MetaTitle          string         `db:"meta_title" json:"meta_title"`
-	MetaDescription    string         `db:"meta_description" json:"meta_description"`
-	LandingPageConfig  JSONB          `db:"landing_page_config" json:"landing_page_config"`
-	LandingThemeConfig JSONB          `db:"landing_theme_config" json:"landing_theme_config"`
-	BookingFormConfig  JSONB          `db:"booking_form_config" json:"booking_form_config"`
-	OpenTime           string         `db:"open_time" json:"open_time"`
-	CloseTime          string         `db:"close_time" json:"close_time"`
-	Is24h              bool           `db:"is_24h" json:"is_24h"`
-	Timezone           string         `db:"timezone" json:"timezone"`
+	Socials            JSONB  `db:"socials" json:"socials"`
+	MapIframeURL       string `db:"map_iframe_url" json:"map_iframe_url"`
+	MetaTitle          string `db:"meta_title" json:"meta_title"`
+	MetaDescription    string `db:"meta_description" json:"meta_description"`
+	LandingPageConfig  JSONB  `db:"landing_page_config" json:"landing_page_config"`
+	LandingThemeConfig JSONB  `db:"landing_theme_config" json:"landing_theme_config"`
+	BookingFormConfig  JSONB  `db:"booking_form_config" json:"booking_form_config"`
+	OpenTime           string `db:"open_time" json:"open_time"`
+	CloseTime          string `db:"close_time" json:"close_time"`
+	Is24h              bool   `db:"is_24h" json:"is_24h"`
+	Timezone           string `db:"timezone" json:"timezone"`
 }
 
 // catalogLandingSection & menuLandingSection = blok commerce landing. catalog
@@ -1096,29 +1103,29 @@ func firstNonEmptyBuilderString(values ...string) string {
 }
 
 type TenantDirectoryItem struct {
-	ID                      uuid.UUID      `db:"id" json:"id"`
-	Name                    string         `db:"name" json:"name"`
-	Slug                    string         `db:"slug" json:"slug"`
-	BusinessCategory        string         `db:"business_category" json:"business_category"`
-	BusinessType            string         `db:"business_type" json:"business_type"`
-	Latitude                *float64       `db:"latitude" json:"latitude,omitempty"`
-	Longitude               *float64       `db:"longitude" json:"longitude,omitempty"`
-	Tagline                 string         `db:"tagline" json:"tagline"`
-	Slogan                  string         `db:"slogan" json:"slogan"`
-	AboutUs                 string         `db:"about_us" json:"about_us"`
-	PrimaryColor            string         `db:"primary_color" json:"primary_color"`
-	LogoURL                 string         `db:"logo_url" json:"logo_url"`
-	BannerURL               string         `db:"banner_url" json:"banner_url"`
-	OpenTime                string         `db:"open_time" json:"open_time"`
-	CloseTime               string         `db:"close_time" json:"close_time"`
-	Is24h                   bool           `db:"is_24h" json:"is_24h"`
-	ResourceCount           int            `db:"resource_count" json:"resource_count"`
+	ID               uuid.UUID `db:"id" json:"id"`
+	Name             string    `db:"name" json:"name"`
+	Slug             string    `db:"slug" json:"slug"`
+	BusinessCategory string    `db:"business_category" json:"business_category"`
+	BusinessType     string    `db:"business_type" json:"business_type"`
+	Latitude         *float64  `db:"latitude" json:"latitude,omitempty"`
+	Longitude        *float64  `db:"longitude" json:"longitude,omitempty"`
+	Tagline          string    `db:"tagline" json:"tagline"`
+	Slogan           string    `db:"slogan" json:"slogan"`
+	AboutUs          string    `db:"about_us" json:"about_us"`
+	PrimaryColor     string    `db:"primary_color" json:"primary_color"`
+	LogoURL          string    `db:"logo_url" json:"logo_url"`
+	BannerURL        string    `db:"banner_url" json:"banner_url"`
+	OpenTime         string    `db:"open_time" json:"open_time"`
+	CloseTime        string    `db:"close_time" json:"close_time"`
+	Is24h            bool      `db:"is_24h" json:"is_24h"`
+	ResourceCount    int       `db:"resource_count" json:"resource_count"`
 	// Segmen Discover (feed gabungan): app_mode + flag jenis penawaran agar
 	// kartu bisa ditandai (Booking / Makan / keduanya) & dirutекан ke mode benar.
-	AppMode                 string         `db:"app_mode" json:"app_mode"`
-	FnbPublished            bool           `db:"fnb_published" json:"fnb_published"`
-	OffersBooking           bool           `db:"offers_booking" json:"offers_booking"`
-	OffersDinein            bool           `db:"offers_dinein" json:"offers_dinein"`
+	AppMode       string `db:"app_mode" json:"app_mode"`
+	FnbPublished  bool   `db:"fnb_published" json:"fnb_published"`
+	OffersBooking bool   `db:"offers_booking" json:"offers_booking"`
+	OffersDinein  bool   `db:"offers_dinein" json:"offers_dinein"`
 	// Etalase katalog makan: halaman katalog tayang (is_published) + punya menu,
 	// walau self-order (fnb_published) belum aktif → tampil di Jelajah sebagai
 	// "Lihat menu" (belum bisa pesan online).
