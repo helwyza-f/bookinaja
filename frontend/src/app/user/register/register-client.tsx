@@ -102,8 +102,8 @@ export default function RegisterClient() {
 
   const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!name.trim() || !cleanedPhone || !email.trim() || !password.trim()) {
-      toast.error("Lengkapi dulu semua data pendaftaran");
+    if (!name.trim() || !cleanedPhone) {
+      toast.error("Isi nama & nomor WhatsApp dulu ya");
       return;
     }
 
@@ -112,8 +112,9 @@ export default function RegisterClient() {
       const res = await api.post("/public/customer/register", {
         name: name.trim(),
         phone: cleanedPhone,
-        email: email.trim(),
-        password,
+        // Email & password opsional (bisa dilewati) — kirim hanya bila diisi.
+        ...(email.trim() ? { email: email.trim() } : {}),
+        ...(password ? { password } : {}),
       });
       setPhone(cleanedPhone);
       setStep("otp");
@@ -234,9 +235,12 @@ export default function RegisterClient() {
               {step === "form" ? (
                 <form onSubmit={handleRegister} className="space-y-5">
                   <p className="text-sm leading-6 text-[#334155] dark:text-slate-400">
-                    Isi data akun kamu dulu. Setelah itu kami kirim OTP ke
-                    WhatsApp untuk aktivasi.
+                    Cukup nama &amp; nomor WhatsApp — kami kirim OTP untuk aktivasi.
                   </p>
+
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#1d4ed8] dark:text-sky-300">
+                    Wajib
+                  </div>
 
                   <label className="block space-y-2">
                     <span className="text-xs font-medium uppercase tracking-[0.18em] text-[#1d4ed8] dark:text-sky-300">
@@ -274,46 +278,51 @@ export default function RegisterClient() {
                     </div>
                   </label>
 
-                  <label className="block space-y-2">
-                    <span className="text-xs font-medium uppercase tracking-[0.18em] text-[#1d4ed8] dark:text-sky-300">
-                      Email
-                    </span>
-                    <div className="relative mt-2">
-                      <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1d4ed8] dark:text-sky-300" />
-                      <Input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="nama@domain.com"
-                        className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
-                        required
-                      />
+                  <div className="rounded-2xl border border-[#1d4ed812] bg-[#eff6ff]/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="mb-3 flex items-center gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
+                        Opsional
+                      </span>
+                      <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                        bisa dilewati
+                      </span>
                     </div>
-                  </label>
 
-                  <label className="block space-y-2">
-                    <span className="text-xs font-medium uppercase tracking-[0.18em] text-[#1d4ed8] dark:text-sky-300">
-                      Password
-                    </span>
-                    <div className="relative mt-2">
-                      <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1d4ed8] dark:text-sky-300" />
-                      <Input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Buat password"
-                        className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
-                        required
-                      />
-                    </div>
-                  </label>
+                    <label className="block space-y-2">
+                      <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+                        Email
+                      </span>
+                      <div className="relative mt-2">
+                        <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="nama@domain.com"
+                          className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
+                        />
+                      </div>
+                    </label>
 
-                  <div className="rounded-2xl border border-[#1d4ed812] bg-[#eff6ff]/70 px-4 py-3 text-sm text-[#334155] dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
-                    Aktivasi akun selesai lewat WhatsApp. Setelah itu kamu bisa lanjut login normal.
-                  </div>
+                    <label className="mt-3 block space-y-2">
+                      <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+                        Password
+                      </span>
+                      <div className="relative mt-2">
+                        <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          type="password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Buat password"
+                          className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
+                        />
+                      </div>
+                    </label>
 
-                  <div className="rounded-[1.5rem] border border-[#1d4ed812] bg-white/70 px-4 py-3 text-sm text-[#334155] dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400">
-                    Google untuk mulai dalam beberapa klik. Manual kalau kamu ingin set email dan password sendiri sejak awal.
+                    <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                      Tambahkan bila mau bisa login tanpa OTP nanti.
+                    </p>
                   </div>
 
                   <Button

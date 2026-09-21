@@ -480,6 +480,8 @@ class BkAuthButton extends StatelessWidget {
     required this.onPressed,
     this.loading = false,
     this.icon,
+    this.leading,
+    this.background,
     this.filled = true,
   });
 
@@ -487,6 +489,10 @@ class BkAuthButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool loading;
   final IconData? icon;
+  // Ikon leading kustom (mis. logo brand WhatsApp) — override [icon] bila diisi.
+  final Widget? leading;
+  // Warna latar khusus (mis. hijau WhatsApp) — hanya untuk varian filled.
+  final Color? background;
   final bool filled;
 
   @override
@@ -521,16 +527,16 @@ class BkAuthButton extends StatelessWidget {
         height: 52,
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: BK.accent,
+            backgroundColor: background ?? BK.accent,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(BK.r14),
             ),
           ),
           onPressed: (loading || onPressed == null) ? null : handle,
-          icon: (icon != null && !loading)
-              ? Icon(icon, size: 20)
-              : const SizedBox.shrink(),
+          icon: loading
+              ? const SizedBox.shrink()
+              : (leading ?? (icon != null ? Icon(icon, size: 20) : const SizedBox.shrink())),
           label: child,
         ),
       );

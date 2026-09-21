@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../config.dart';
 import '../../theme.dart';
@@ -202,7 +203,12 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   List<Widget> _hubButtons() => [
         BkAuthButton(
           label: 'Lanjut dengan WhatsApp',
-          icon: Icons.chat_rounded,
+          background: const Color(0xFF25D366), // design-ok: warna brand resmi WhatsApp
+          leading: SvgPicture.asset(
+            'assets/branding/whatsapp-icon.svg',
+            width: 22,
+            height: 22,
+          ),
           onPressed: () => setState(() => _view = _AuthView.wa),
         ),
         if (AppConfig.googleEnabled) ...[
