@@ -1,0 +1,276 @@
+// Klien & tipe modul Inventory (stok) sisi tenant — mirror mobile
+// lib/models/inventory.dart + lib/repositories/inventory_repository.dart.
+// Endpoint di /admin/inventory/*, gated backend via inventory.read/adjust/opname
+// dan plan Pro+. Endpoint balikan 409 bila modul mati.
+import api from "@/lib/api";
+
+const num = (v: unknown): number =>
+  typeof v === "number" ? v : Number.parseFloat(String(v ?? "")) || 0;
+const int = (v: unknown): number => Math.round(num(v));
+const str = (v: unknown): string => (v == null ? "" : String(v));
+
+export type InventorySettings = {
+  inventory_enabled: boolean;
+  inventory_allow_negative: boolean;
+  inventory_auto_out_of_stock: boolean;
+};
+
+// status turunan item: untracked | ok | low | out
+export type InventoryItem = {
+  id: string;
+  name: string;
+  category: string;
+  kind: string;
+  sku: string | null;
+  unit: string;
+  track_stock: boolean;
+  stock_qty: number;
+  low_stock_threshold: number | null;
+  cost_price: number;
+  is_available: boolean;
+  status: string;
+};
+
+export type StockMovement = {
+  id: string;
+  delta: number;
+  reason: string; // restock|sale|void_return|opname_adjust|waste|manual
+  ref_type: string | null;
+  unit_cost: number | null;
+  note: string;
+  actor_name: string;
+  created_at: string | null;
+};
+
+export type OpnameSession = {
+  id: string;
+  status: string; // open|closed|cancelled
+  started_by_name: string;
+  started_at: string | null;
+  closed_by_name: string;
+  closed_at: string | null;
+  note: string;
+};
+
+export type OpnameLine = {
+  id: string;
+  item_id: string;
+  item_name: string;
+  unit: string;
+  system_qty: number;
+  counted_qty: number | null;
+  variance: number | null;
+  note: string;
+};
+
+export type OpnameView = {
+  session: OpnameSession | null;
+  lines: OpnameLine[];
+};
+
+export type RecipeMenu = {
+  item_id: string;
+  name: string;
+  category: string;
+  portions: number; // -1 = n/a
+  hpp_per_portion: number;
+  line_count: number;
+  bottleneck_name: string;
+  item_price: number;
+};
+
+function toItem(j: Record<string, unknown>): InventoryItem {
+  return {
+    id: str(j.id),
+    name: str(j.name),
+    category: str(j.category),
+    kind: str(j.kind) || "other",
+    sku: j.sku == null || String(j.sku).trim() === "" ? null : str(j.sku),
+    unit: str(j.unit) || "pcs",
+    track_stock: j.track_stock === true,
+    stock_qty: num(j.stock_qty),
+    low_stock_threshold:
+      j.low_stock_threshold == null ? null : num(j.low_stock_threshold),
+    cost_price: int(j.cost_price),
+    is_available: j.is_available !== false,
+    status: str(j.status) || "untracked",
+  };
+}
+
+function toOpnameView(res: unknown): OpnameView {
+  const map = (res && typeof res === "object" ? res : {}) as Record<string, unknown>;
+  const sess = map.session as Record<string, unknown> | null;
+  const lines = Array.isArray(map.lines) ? (map.lines as Record<string, unknown>[]) : [];
+  return {
+    session: sess
+      ? {
+          id: str(sess.id),
+          status: str(sess.status) || "open",
+          started_by_name: str(sess.started_by_name),
+          started_at: sess.started_at ? str(sess.started_at) : null,
+          closed_by_name: str(sess.closed_by_name),
+          closed_at: sess.closed_at ? str(sess.closed_at) : null,
+          note: str(sess.note),
+        }
+      : null,
+    lines: lines.map((l) => ({
+      id: str(l.id),
+      item_id: str(l.item_id),
+      item_name: str(l.item_name),
+      unit: str(l.unit) || "pcs",
+      system_qty: num(l.system_qty),
+      counted_qty: l.counted_qty == null ? null : num(l.counted_qty),
+      variance: l.variance == null ? null : num(l.variance),
+      note: str(l.note),
+    })),
+  };
+}
+
+export async function getInventorySettings(): Promise<InventorySettings> {
+  const { data } = await api.get("/admin/inventory/settings");
+  return {
+    inventory_enabled: data?.inventory_enabled === true,
+    inventory_allow_negative: data?.inventory_allow_negative === true,
+    inventory_auto_out_of_stock: data?.inventory_auto_out_of_stock === true,
+  };
+}
+
+export async function updateInventorySettings(
+  patch: Partial<InventorySettings>,
+): Promise<InventorySettings> {
+  const { data } = await api.put("/admin/inventory/settings", patch);
+  return {
+    inventory_enabled: data?.inventory_enabled === true,
+    inventory_allow_negative: data?.inventory_allow_negative === true,
+    inventory_auto_out_of_stock: data?.inventory_auto_out_of_stock === true,
+  };
+}
+
+export async function listInventoryItems(opts?: {
+  trackedOnly?: boolean;
+  search?: string;
+}): Promise<InventoryItem[]> {
+  const params = new URLSearchParams();
+  if (opts?.trackedOnly) params.set("tracked", "1");
+  if (opts?.search?.trim()) params.set("search", opts.search.trim());
+  const qs = params.toString();
+  const { data } = await api.get(`/admin/inventory/items${qs ? `?${qs}` : ""}`);
+  const list = Array.isArray(data?.items) ? data.items : [];
+  return list.map(toItem);
+}
+
+export async function adjustStock(body: {
+  item_id: string;
+  delta: number;
+  reason: "restock" | "waste" | "manual";
+  unit_cost?: number;
+  note?: string;
+}): Promise<InventoryItem> {
+  const { data } = await api.post("/admin/inventory/movements", {
+    unit_cost: 0,
+    note: "",
+    ...body,
+  });
+  return toItem(data ?? {});
+}
+
+export async function setTracking(
+  itemId: string,
+  body: { track_stock: boolean; unit?: string; low_stock_threshold?: number | null },
+): Promise<InventoryItem> {
+  const { data } = await api.put(`/admin/inventory/items/${itemId}/track`, {
+    unit: "",
+    low_stock_threshold: null,
+    ...body,
+  });
+  return toItem(data ?? {});
+}
+
+export async function listMovements(
+  itemId: string,
+  limit = 100,
+): Promise<StockMovement[]> {
+  const { data } = await api.get(
+    `/admin/inventory/items/${itemId}/movements?limit=${limit}`,
+  );
+  const list = Array.isArray(data?.movements) ? data.movements : [];
+  return list.map((m: Record<string, unknown>) => ({
+    id: str(m.id),
+    delta: num(m.delta),
+    reason: str(m.reason),
+    ref_type: m.ref_type == null ? null : str(m.ref_type),
+    unit_cost: m.unit_cost == null ? null : int(m.unit_cost),
+    note: str(m.note),
+    actor_name: str(m.actor_name),
+    created_at: m.created_at ? str(m.created_at) : null,
+  }));
+}
+
+export async function currentOpname(): Promise<OpnameView> {
+  const { data } = await api.get("/admin/inventory/opname/current");
+  return toOpnameView(data);
+}
+
+export async function openOpname(note = ""): Promise<OpnameView> {
+  const { data } = await api.post("/admin/inventory/opname/open", { note });
+  return toOpnameView(data);
+}
+
+export async function saveOpnameLine(body: {
+  item_id: string;
+  counted_qty: number;
+  note?: string;
+}): Promise<void> {
+  await api.put("/admin/inventory/opname/line", { note: "", ...body });
+}
+
+export async function closeOpname(): Promise<OpnameView> {
+  const { data } = await api.post("/admin/inventory/opname/close");
+  return toOpnameView(data);
+}
+
+export async function cancelOpname(): Promise<void> {
+  await api.post("/admin/inventory/opname/cancel");
+}
+
+export async function opnameHistory(limit = 20): Promise<OpnameView[]> {
+  const { data } = await api.get(`/admin/inventory/opname/history?limit=${limit}`);
+  const list = Array.isArray(data?.sessions) ? data.sessions : [];
+  return list.map(toOpnameView);
+}
+
+export async function listRecipeMenus(): Promise<RecipeMenu[]> {
+  const { data } = await api.get("/admin/inventory/recipe-menus");
+  const list = Array.isArray(data?.menus) ? data.menus : [];
+  return list.map((m: Record<string, unknown>) => ({
+    item_id: str(m.item_id),
+    name: str(m.name),
+    category: str(m.category),
+    portions: m.portions == null ? -1 : num(m.portions),
+    hpp_per_portion: int(m.hpp_per_portion),
+    line_count: int(m.line_count),
+    bottleneck_name: str(m.bottleneck_name),
+    item_price: int(m.item_price),
+  }));
+}
+
+// ---------- helper tampilan ----------
+
+export function stockQtyLabel(item: Pick<InventoryItem, "stock_qty" | "unit">): string {
+  const q = item.stock_qty;
+  const s = q === Math.round(q) ? q.toFixed(0) : q.toFixed(2);
+  return `${s} ${item.unit}`;
+}
+
+export function statusMeta(status: string): { label: string; tone: "ok" | "low" | "out" | "muted" } {
+  switch (status) {
+    case "out":
+      return { label: "Habis", tone: "out" };
+    case "low":
+      return { label: "Menipis", tone: "low" };
+    case "ok":
+      return { label: "Aman", tone: "ok" };
+    default:
+      return { label: "Tak dilacak", tone: "muted" };
+  }
+}

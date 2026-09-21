@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Boxes,
   BriefcaseBusiness,
   CalendarRange,
   ClipboardList,
@@ -85,6 +86,7 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
   { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"] },
   { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"] },
+  { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"] },
   { label: "Customers", icon: Users, href: "/admin/customers", group: "manage" },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance" },
   { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance" },
@@ -100,6 +102,7 @@ export const simpleOwnerOperationalNavHrefs = [
   "/admin/resources",
   "/admin/customers",
   "/admin/fnb",
+  "/admin/inventory",
   "/admin/expenses",
   "/admin/analytics",
   "/admin/reports",

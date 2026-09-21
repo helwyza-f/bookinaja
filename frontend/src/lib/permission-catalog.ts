@@ -49,6 +49,8 @@ export const PERMISSION_IMPLICATIONS: Record<string, string[]> = {
     "expenses.update",
     "expenses.delete",
   ],
+  "inventory.adjust": ["inventory.read"],
+  "inventory.opname": ["inventory.read"],
   "bookings.create": ["bookings.read"],
   "bookings.update": ["bookings.read"],
   "bookings.confirm": ["bookings.read", "bookings.update"],
@@ -285,6 +287,28 @@ export const PERMISSION_GROUPS = [
         key: "customers.update",
         label: "Customer - ubah",
         help: "Mengubah profil customer dan menyesuaikan poin.",
+      },
+    ],
+  },
+  {
+    title: "Stok & Inventory",
+    description:
+      "Kelola pelacakan stok, restock/penyesuaian, dan stock opname. Membutuhkan plan yang mendukung modul stok.",
+    items: [
+      {
+        key: "inventory.read",
+        label: "Stok - lihat",
+        help: "Membuka layar Stok, riwayat mutasi (kartu stok), dan status opname.",
+      },
+      {
+        key: "inventory.adjust",
+        label: "Stok - restock & penyesuaian",
+        help: "Restock, catat waste, koreksi manual, aktifkan/matikan pelacakan, dan atur resep.",
+      },
+      {
+        key: "inventory.opname",
+        label: "Stok - stock opname",
+        help: "Membuka, mengisi, membatalkan, dan menutup sesi stock opname.",
       },
     ],
   },

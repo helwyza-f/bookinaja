@@ -70,6 +70,7 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/bookings", permissions: ["bookings.read"] },
   { prefix: "/admin/pos", permissions: ["pos.read"] },
   { prefix: "/admin/fnb", permissions: ["fnb.read"] },
+  { prefix: "/admin/inventory", permissions: ["inventory.read"], feature: "inventory" },
   { prefix: "/admin/customers", permissions: ["customers.read"] },
   { prefix: "/admin/dashboard", permissions: DASHBOARD_PERMISSIONS },
 ];

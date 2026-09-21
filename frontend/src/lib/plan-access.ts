@@ -30,7 +30,8 @@ export type TenantFeatureKey =
   | "multi_outlet_enabled"
   | "advanced_automation_controls"
   | "franchise_visibility"
-  | "smart_device";
+  | "smart_device"
+  | "inventory";
 
 type FeatureMeta = {
   label: string;
@@ -55,6 +56,7 @@ const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
     "advanced_analytics",
     "whatsapp_blast",
     "smart_device",
+    "inventory",
   ],
   scale: [
     "advanced_receipt_branding",
@@ -78,6 +80,7 @@ const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
     "advanced_automation_controls",
     "franchise_visibility",
     "smart_device",
+    "inventory",
   ],
 };
 
@@ -188,6 +191,11 @@ const FEATURE_META: Record<TenantFeatureKey, FeatureMeta> = {
     label: "Smart Point",
     shortLabel: "Smart Point",
     description: "Integrasi device dan kontrol Smart Point untuk otomasi unit.",
+  },
+  inventory: {
+    label: "Manajemen Stok",
+    shortLabel: "Stok",
+    description: "Lacak stok, restock, stock opname, dan resep/BOM untuk menu.",
   },
 };
 

@@ -1,0 +1,964 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { toast } from "sonner";
+import {
+  Boxes,
+  ClipboardCheck,
+  History,
+  PackagePlus,
+  RefreshCw,
+  Search,
+  Settings2,
+  SlidersHorizontal,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { formatIDR } from "@/lib/pricing";
+import { getAdminRouteGate, hasPermission } from "@/lib/admin-access";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import {
+  adjustStock,
+  cancelOpname,
+  closeOpname,
+  currentOpname,
+  getInventorySettings,
+  listInventoryItems,
+  listMovements,
+  listRecipeMenus,
+  openOpname,
+  saveOpnameLine,
+  setTracking,
+  statusMeta,
+  stockQtyLabel,
+  updateInventorySettings,
+  type InventoryItem,
+  type InventorySettings,
+  type OpnameView,
+  type RecipeMenu,
+  type StockMovement,
+} from "@/lib/inventory";
+
+const REASON_LABELS: Record<string, string> = {
+  restock: "Restock",
+  sale: "Terjual",
+  void_return: "Void / retur",
+  opname_adjust: "Opname",
+  waste: "Waste / rusak",
+  manual: "Koreksi manual",
+};
+
+function statusBadge(status: string) {
+  const meta = statusMeta(status);
+  const tone =
+    meta.tone === "out"
+      ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+      : meta.tone === "low"
+        ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+        : meta.tone === "ok"
+          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+          : "bg-slate-100 text-slate-500 dark:bg-slate-500/15 dark:text-slate-400";
+  return (
+    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", tone)}>
+      {meta.label}
+    </span>
+  );
+}
+
+export default function InventoryPage() {
+  const pathname = usePathname();
+  const { user, planFeatures, planFeatureMatrix } = useAdminSession();
+
+  const canAdjust = hasPermission(user, ["inventory.adjust"]);
+  const canOpname = hasPermission(user, ["inventory.opname"]);
+  const canSettings = hasPermission(user, ["settings.content"]);
+  const gate = useMemo(() => getAdminRouteGate(pathname, user), [pathname, user]);
+  const featureInput = useMemo(
+    () => ({
+      plan: user?.plan,
+      subscription_status: user?.subscription_status,
+      plan_features: planFeatures,
+      plan_feature_matrix: planFeatureMatrix,
+    }),
+    [user, planFeatures, planFeatureMatrix],
+  );
+
+  const [settings, setSettings] = useState<InventorySettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "tracked" | "alert">("all");
+  const [opname, setOpname] = useState<OpnameView>({ session: null, lines: [] });
+  const [recipeMenus, setRecipeMenus] = useState<RecipeMenu[]>([]);
+
+  const [adjustTarget, setAdjustTarget] = useState<InventoryItem | null>(null);
+  const [trackTarget, setTrackTarget] = useState<InventoryItem | null>(null);
+  const [cardTarget, setCardTarget] = useState<InventoryItem | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+
+  const enabled = settings?.inventory_enabled === true;
+
+  const loadCore = useCallback(async () => {
+    setLoading(true);
+    try {
+      const s = await getInventorySettings();
+      setSettings(s);
+      if (s.inventory_enabled) {
+        const [list, op, menus] = await Promise.all([
+          listInventoryItems(),
+          canOpname ? currentOpname() : Promise.resolve<OpnameView>({ session: null, lines: [] }),
+          listRecipeMenus().catch(() => [] as RecipeMenu[]),
+        ]);
+        setItems(list);
+        setOpname(op);
+        setRecipeMenus(menus);
+      }
+    } catch {
+      toast.error("Gagal memuat data stok");
+    } finally {
+      setLoading(false);
+    }
+  }, [canOpname]);
+
+  useEffect(() => {
+    void loadCore();
+  }, [loadCore]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((it) => {
+      if (filter === "tracked" && !it.track_stock) return false;
+      if (filter === "alert" && it.status !== "low" && it.status !== "out") return false;
+      if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q))
+        return false;
+      return true;
+    });
+  }, [items, search, filter]);
+
+  const alertCount = useMemo(
+    () => items.filter((it) => it.status === "low" || it.status === "out").length,
+    [items],
+  );
+
+  async function toggleEnabled(next: boolean) {
+    if (!canSettings) {
+      toast.error("Anda tidak punya izin mengubah setelan.");
+      return;
+    }
+    try {
+      const s = await updateInventorySettings({ inventory_enabled: next });
+      setSettings(s);
+      if (next) void loadCore();
+      toast.success(next ? "Modul stok diaktifkan" : "Modul stok dimatikan");
+    } catch {
+      toast.error("Gagal menyimpan setelan");
+    }
+  }
+
+  // --- Plan lock ---
+  if (gate.lockedByPlan) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <PageHeader />
+        <PlanFeatureCallout
+          input={featureInput}
+          title="Manajemen Stok"
+          description="Lacak stok bahan & menu, restock, stock opname, dan resep/BOM. Tersedia mulai plan Pro."
+          requirement={{ feature: "inventory" }}
+        />
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4 p-4">
+        <PageHeader />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  // --- Modul mati (opt-in) ---
+  if (!enabled) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 p-4">
+        <PageHeader />
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Boxes className="h-7 w-7" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">Aktifkan Manajemen Stok</h2>
+              <p className="mx-auto max-w-md text-sm text-muted-foreground">
+                Lacak sisa stok menu & bahan baku, catat restock dan waste, lakukan stock
+                opname, dan hitung porsi menu berbasis resep. Menu yang habis bisa otomatis
+                disembunyikan dari kasir.
+              </p>
+            </div>
+            <Button onClick={() => toggleEnabled(true)} disabled={!canSettings}>
+              <PackagePlus className="mr-2 h-4 w-4" /> Aktifkan sekarang
+            </Button>
+            {!canSettings && (
+              <p className="text-xs text-muted-foreground">
+                Hubungi pemilik/owner untuk mengaktifkan modul ini.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4 p-4">
+      <PageHeader
+        right={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" onClick={() => loadCore()} title="Muat ulang">
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+            {canSettings && (
+              <Button variant="outline" size="icon" onClick={() => setShowSettings(true)} title="Setelan">
+                <Settings2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      <Tabs defaultValue="stock" className="w-full">
+        <TabsList>
+          <TabsTrigger value="stock">Stok</TabsTrigger>
+          <TabsTrigger value="opname">
+            Opname
+            {opname.session?.status === "open" && (
+              <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-500" />
+            )}
+          </TabsTrigger>
+          {recipeMenus.length > 0 && <TabsTrigger value="recipe">Menu resep</TabsTrigger>}
+        </TabsList>
+
+        {/* ---------- STOK ---------- */}
+        <TabsContent value="stock" className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Cari item atau kategori…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { key: "all", label: "Semua" },
+                  { key: "tracked", label: "Dilacak" },
+                  { key: "alert", label: `Perlu perhatian${alertCount ? ` (${alertCount})` : ""}` },
+                ] as const
+              ).map((c) => (
+                <Button
+                  key={c.key}
+                  size="sm"
+                  variant={filter === c.key ? "default" : "outline"}
+                  onClick={() => setFilter(c.key)}
+                >
+                  {c.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <Card>
+              <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                Tidak ada item yang cocok.
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-2">
+              {filtered.map((it) => (
+                <Card key={it.id} className="overflow-hidden">
+                  <CardContent className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium">{it.name}</span>
+                        {statusBadge(it.track_stock ? it.status : "untracked")}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                        {it.category && <span>{it.category}</span>}
+                        {it.track_stock ? (
+                          <span className="font-medium text-foreground">
+                            {stockQtyLabel(it)}
+                          </span>
+                        ) : (
+                          <span>Stok tidak dilacak</span>
+                        )}
+                        {it.track_stock && it.low_stock_threshold != null && (
+                          <span>· min {it.low_stock_threshold}</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {it.track_stock && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Kartu stok"
+                          onClick={() => setCardTarget(it)}
+                        >
+                          <History className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {canAdjust && it.track_stock && (
+                        <Button variant="outline" size="sm" onClick={() => setAdjustTarget(it)}>
+                          <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> Sesuaikan
+                        </Button>
+                      )}
+                      {canAdjust && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Pelacakan"
+                          onClick={() => setTrackTarget(it)}
+                        >
+                          <Settings2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ---------- OPNAME ---------- */}
+        <TabsContent value="opname">
+          <OpnamePanel
+            view={opname}
+            canOpname={canOpname}
+            onChange={(v) => setOpname(v)}
+            onClosed={() => loadCore()}
+          />
+        </TabsContent>
+
+        {/* ---------- MENU RESEP (read-only) ---------- */}
+        {recipeMenus.length > 0 && (
+          <TabsContent value="recipe" className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Menu yang stoknya dihitung dari bahan baku (resep/BOM).
+            </p>
+            {recipeMenus.map((m) => (
+              <Card key={m.item_id}>
+                <CardContent className="flex items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">{m.name}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {m.category && <span>{m.category} · </span>}
+                      {m.line_count} bahan
+                      {m.bottleneck_name && <span> · dibatasi {m.bottleneck_name}</span>}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-sm font-semibold">
+                      {m.portions < 0 ? "—" : `${m.portions} porsi`}
+                    </div>
+                    {m.item_price > 0 && (
+                      <div className="text-[11px] text-muted-foreground">
+                        HPP {formatIDR(m.hpp_per_portion)}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </TabsContent>
+        )}
+      </Tabs>
+
+      {adjustTarget && (
+        <AdjustDialog
+          item={adjustTarget}
+          onClose={() => setAdjustTarget(null)}
+          onSaved={(updated) => {
+            setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+            setAdjustTarget(null);
+          }}
+        />
+      )}
+      {trackTarget && (
+        <TrackingDialog
+          item={trackTarget}
+          onClose={() => setTrackTarget(null)}
+          onSaved={(updated) => {
+            setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+            setTrackTarget(null);
+          }}
+        />
+      )}
+      {cardTarget && (
+        <MovementsDialog item={cardTarget} onClose={() => setCardTarget(null)} />
+      )}
+      {showSettings && settings && (
+        <SettingsDialog
+          settings={settings}
+          onClose={() => setShowSettings(false)}
+          onSaved={(s) => {
+            setSettings(s);
+            setShowSettings(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PageHeader({ right }: { right?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <Boxes className="h-5 w-5" />
+        </div>
+        <div>
+          <h1 className="text-lg font-semibold leading-tight">Stok</h1>
+          <p className="text-xs text-muted-foreground">Pelacakan stok & stock opname</p>
+        </div>
+      </div>
+      {right}
+    </div>
+  );
+}
+
+// ---------------- Adjust dialog (restock / waste / manual) ----------------
+
+function AdjustDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: InventoryItem;
+  onClose: () => void;
+  onSaved: (item: InventoryItem) => void;
+}) {
+  const [reason, setReason] = useState<"restock" | "waste" | "manual">("restock");
+  const [qty, setQty] = useState("");
+  const [unitCost, setUnitCost] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function submit() {
+    const n = Number(qty.replace(",", "."));
+    if (!Number.isFinite(n) || n <= 0) {
+      toast.error("Jumlah harus lebih dari 0");
+      return;
+    }
+    // manual = set nilai absolut → hitung delta dari selisih
+    const delta =
+      reason === "manual" ? n - item.stock_qty : reason === "waste" ? -n : n;
+    if (delta === 0) {
+      toast.error("Tidak ada perubahan");
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = await adjustStock({
+        item_id: item.id,
+        delta,
+        reason,
+        unit_cost: reason === "restock" ? Math.round(Number(unitCost) || 0) : 0,
+        note,
+      });
+      toast.success("Stok diperbarui");
+      onSaved(updated);
+    } catch {
+      toast.error("Gagal menyimpan perubahan");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Sesuaikan stok — {item.name}</DialogTitle>
+          <DialogDescription>
+            Stok saat ini: <b>{stockQtyLabel(item)}</b>
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-1">
+            {(
+              [
+                { key: "restock", label: "Restock" },
+                { key: "waste", label: "Waste" },
+                { key: "manual", label: "Koreksi" },
+              ] as const
+            ).map((r) => (
+              <Button
+                key={r.key}
+                size="sm"
+                variant={reason === r.key ? "default" : "outline"}
+                onClick={() => setReason(r.key)}
+              >
+                {r.label}
+              </Button>
+            ))}
+          </div>
+          <div className="space-y-1">
+            <Label>
+              {reason === "manual" ? `Hitungan fisik (${item.unit})` : `Jumlah (${item.unit})`}
+            </Label>
+            <Input
+              inputMode="decimal"
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+              placeholder={reason === "manual" ? "mis. 12" : "mis. 5"}
+            />
+            {reason === "manual" && (
+              <p className="text-xs text-muted-foreground">
+                Sistem akan mencatat selisih dari stok saat ini.
+              </p>
+            )}
+          </div>
+          {reason === "restock" && (
+            <div className="space-y-1">
+              <Label>Harga beli / unit (opsional)</Label>
+              <Input
+                inputMode="numeric"
+                value={unitCost}
+                onChange={(e) => setUnitCost(e.target.value)}
+                placeholder="mis. 2500"
+              />
+            </div>
+          )}
+          <div className="space-y-1">
+            <Label>Catatan (opsional)</Label>
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Batal
+          </Button>
+          <Button onClick={submit} disabled={saving}>
+            Simpan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------- Tracking dialog ----------------
+
+function TrackingDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: InventoryItem;
+  onClose: () => void;
+  onSaved: (item: InventoryItem) => void;
+}) {
+  const [track, setTrack] = useState(item.track_stock);
+  const [unit, setUnit] = useState(item.unit || "pcs");
+  const [threshold, setThreshold] = useState(
+    item.low_stock_threshold != null ? String(item.low_stock_threshold) : "",
+  );
+  const [saving, setSaving] = useState(false);
+
+  async function submit() {
+    setSaving(true);
+    try {
+      const updated = await setTracking(item.id, {
+        track_stock: track,
+        unit: unit.trim() || "pcs",
+        low_stock_threshold: threshold.trim() === "" ? null : Number(threshold.replace(",", ".")),
+      });
+      toast.success("Pelacakan diperbarui");
+      onSaved(updated);
+    } catch {
+      toast.error("Gagal menyimpan pelacakan");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Pelacakan stok — {item.name}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <div className="text-sm font-medium">Lacak stok</div>
+              <div className="text-xs text-muted-foreground">
+                Kurangi otomatis saat terjual, blokir bila habis.
+              </div>
+            </div>
+            <Switch checked={track} onCheckedChange={setTrack} />
+          </div>
+          {track && (
+            <>
+              <div className="space-y-1">
+                <Label>Satuan</Label>
+                <Input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="pcs" />
+              </div>
+              <div className="space-y-1">
+                <Label>Ambang menipis (opsional)</Label>
+                <Input
+                  inputMode="decimal"
+                  value={threshold}
+                  onChange={(e) => setThreshold(e.target.value)}
+                  placeholder="mis. 5"
+                />
+              </div>
+            </>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Batal
+          </Button>
+          <Button onClick={submit} disabled={saving}>
+            Simpan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------- Movements (kartu stok) ----------------
+
+function MovementsDialog({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
+  const [rows, setRows] = useState<StockMovement[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    listMovements(item.id)
+      .then((r) => alive && setRows(r))
+      .catch(() => alive && setRows([]));
+    return () => {
+      alive = false;
+    };
+  }, [item.id]);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Kartu stok — {item.name}</DialogTitle>
+          <DialogDescription>Stok saat ini: {stockQtyLabel(item)}</DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
+          {rows == null ? (
+            <Skeleton className="h-40 w-full" />
+          ) : rows.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Belum ada mutasi.</p>
+          ) : (
+            rows.map((m) => (
+              <div
+                key={m.id}
+                className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">
+                    {REASON_LABELS[m.reason] ?? m.reason}
+                  </div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {m.created_at ? new Date(m.created_at).toLocaleString("id-ID") : ""}
+                    {m.actor_name && ` · ${m.actor_name}`}
+                    {m.note && ` · ${m.note}`}
+                  </div>
+                </div>
+                <div
+                  className={cn(
+                    "shrink-0 text-sm font-semibold tabular-nums",
+                    m.delta >= 0 ? "text-emerald-600" : "text-rose-600",
+                  )}
+                >
+                  {m.delta >= 0 ? "+" : ""}
+                  {m.delta} {item.unit}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------- Settings dialog ----------------
+
+function SettingsDialog({
+  settings,
+  onClose,
+  onSaved,
+}: {
+  settings: InventorySettings;
+  onClose: () => void;
+  onSaved: (s: InventorySettings) => void;
+}) {
+  const [allowNegative, setAllowNegative] = useState(settings.inventory_allow_negative);
+  const [autoOut, setAutoOut] = useState(settings.inventory_auto_out_of_stock);
+  const [saving, setSaving] = useState(false);
+
+  async function submit() {
+    setSaving(true);
+    try {
+      const s = await updateInventorySettings({
+        inventory_allow_negative: allowNegative,
+        inventory_auto_out_of_stock: autoOut,
+      });
+      toast.success("Setelan disimpan");
+      onSaved(s);
+    } catch {
+      toast.error("Gagal menyimpan setelan");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Setelan stok</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="pr-3">
+              <div className="text-sm font-medium">Izinkan stok minus</div>
+              <div className="text-xs text-muted-foreground">
+                Tetap bisa jual walau stok tercatat habis.
+              </div>
+            </div>
+            <Switch checked={allowNegative} onCheckedChange={setAllowNegative} />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="pr-3">
+              <div className="text-sm font-medium">Auto sembunyikan saat habis</div>
+              <div className="text-xs text-muted-foreground">
+                Menu otomatis nonaktif di kasir bila stok 0.
+              </div>
+            </div>
+            <Switch checked={autoOut} onCheckedChange={setAutoOut} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Batal
+          </Button>
+          <Button onClick={submit} disabled={saving}>
+            Simpan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------- Opname panel ----------------
+
+function OpnamePanel({
+  view,
+  canOpname,
+  onChange,
+  onClosed,
+}: {
+  view: OpnameView;
+  canOpname: boolean;
+  onChange: (v: OpnameView) => void;
+  onClosed: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const session = view.session;
+  const isOpen = session?.status === "open";
+
+  const progress = useMemo(() => {
+    const total = view.lines.length;
+    const counted = view.lines.filter((l) => l.counted_qty != null).length;
+    return { total, counted };
+  }, [view.lines]);
+
+  async function start() {
+    setBusy(true);
+    try {
+      const v = await openOpname();
+      onChange(v);
+      toast.success("Sesi opname dibuka");
+    } catch {
+      toast.error("Gagal membuka sesi opname");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveLine(itemId: string, raw: string) {
+    const n = Number(raw.replace(",", "."));
+    if (!Number.isFinite(n)) return;
+    try {
+      await saveOpnameLine({ item_id: itemId, counted_qty: n });
+      const v = await currentOpname();
+      onChange(v);
+    } catch {
+      toast.error("Gagal menyimpan hitungan");
+    }
+  }
+
+  async function finish() {
+    if (!confirm("Tutup sesi opname? Selisih akan menyesuaikan stok sistem.")) return;
+    setBusy(true);
+    try {
+      await closeOpname();
+      toast.success("Opname selesai, stok disesuaikan");
+      onClosed();
+    } catch {
+      toast.error("Gagal menutup sesi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function abort() {
+    if (!confirm("Batalkan sesi opname? Hitungan tidak disimpan.")) return;
+    setBusy(true);
+    try {
+      await cancelOpname();
+      toast.success("Sesi dibatalkan");
+      onClosed();
+    } catch {
+      toast.error("Gagal membatalkan sesi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!canOpname) {
+    return (
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          Anda tidak punya izin stock opname.
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!isOpen) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <ClipboardCheck className="h-6 w-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-semibold">Stock Opname</h3>
+            <p className="mx-auto max-w-sm text-sm text-muted-foreground">
+              Hitung fisik semua item terlacak, lalu tutup sesi untuk menyesuaikan stok sistem
+              dengan hitungan nyata.
+            </p>
+          </div>
+          <Button onClick={start} disabled={busy}>
+            Mulai opname
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <Card>
+        <CardContent className="flex items-center justify-between gap-3 py-3">
+          <div>
+            <div className="text-sm font-medium">Sesi berjalan</div>
+            <div className="text-xs text-muted-foreground">
+              {progress.counted}/{progress.total} item dihitung
+              {session?.started_by_name && ` · oleh ${session.started_by_name}`}
+            </div>
+          </div>
+          <div className="flex gap-1.5">
+            <Button variant="outline" size="sm" onClick={abort} disabled={busy}>
+              Batalkan
+            </Button>
+            <Button size="sm" onClick={finish} disabled={busy}>
+              Selesai
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-2">
+        {view.lines.map((l) => {
+          const draft = drafts[l.item_id] ?? (l.counted_qty != null ? String(l.counted_qty) : "");
+          const variance =
+            draft.trim() === "" ? null : Number(draft.replace(",", ".")) - l.system_qty;
+          return (
+            <Card key={l.id}>
+              <CardContent className="flex items-center gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{l.item_name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    Sistem: {l.system_qty} {l.unit}
+                    {variance != null && variance !== 0 && (
+                      <span
+                        className={cn(
+                          "ml-1 font-medium",
+                          variance > 0 ? "text-emerald-600" : "text-rose-600",
+                        )}
+                      >
+                        ({variance > 0 ? "+" : ""}
+                        {Number(variance.toFixed(3))})
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <Input
+                  className="w-24"
+                  inputMode="decimal"
+                  placeholder="fisik"
+                  value={draft}
+                  onChange={(e) =>
+                    setDrafts((d) => ({ ...d, [l.item_id]: e.target.value }))
+                  }
+                  onBlur={(e) => {
+                    if (e.target.value.trim() !== "") saveLine(l.item_id, e.target.value);
+                  }}
+                />
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
