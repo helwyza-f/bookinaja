@@ -51,7 +51,11 @@ export default function RegisterClient() {
   const [resendLoading, setResendLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  // Prefill nomor dari CTA login "nomor belum terdaftar" (?phone=) → tak perlu
+  // ketik ulang, hilangkan friksi di titik yang biasanya bikin orang berhenti.
+  const [phone, setPhone] = useState(() =>
+    (searchParams.get("phone") || "").replace(/\D/g, ""),
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");

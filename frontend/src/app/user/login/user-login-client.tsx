@@ -64,6 +64,8 @@ export default function UserLoginClient() {
   const searchParams = useSearchParams();
   const [mode, setMode] = useState<AuthMode>("wa");
   const [waStep, setWaStep] = useState<WaStep>("phone");
+  // Nomor yang ditolak "belum terdaftar" → tampilkan CTA daftar (bukan dead-end).
+  const [unregisteredPhone, setUnregisteredPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -90,6 +92,8 @@ export default function UserLoginClient() {
     next: nextPath,
     reason: searchParams.get("reason"),
   });
+  const registerWithPhoneHref = (p: string) =>
+    `${registerHref}${registerHref.includes("?") ? "&" : "?"}phone=${encodeURIComponent(p)}`;
   // Pintu masuk pemilik bisnis/staf — dipindah dari navbar landing ke sini agar
   // navbar publik fokus ke customer. Membawa konteks tenant bila ada.
   const adminHref = getCentralAdminAuthUrl({ tenantSlug: tenantQuery });
@@ -132,13 +136,21 @@ export default function UserLoginClient() {
     }
 
     setLoading(true);
+    setUnregisteredPhone("");
     try {
       await api.post("/public/customer/login", { phone: cleanedPhone });
       setPhone(cleanedPhone);
       setWaStep("otp");
       toast.success("Kode OTP dikirim ke WhatsApp");
     } catch (error) {
-      toast.error(getErrorMessage(error, "Gagal mengirim OTP"));
+      const msg = getErrorMessage(error, "Gagal mengirim OTP");
+      // Dead-end fix: nomor belum terdaftar → tawarkan daftar (bawa nomornya),
+      // bukan buntu di pesan error.
+      if (/belum terhubung|belum terdaftar|daftar dulu/i.test(msg)) {
+        setUnregisteredPhone(cleanedPhone);
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -298,7 +310,7 @@ export default function UserLoginClient() {
                   Masuk
                 </h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Pilih Google, WhatsApp, atau email.
+                  Masuk cepat dengan Google atau nomor WhatsApp.
                 </p>
               </header>
 
@@ -314,35 +326,6 @@ export default function UserLoginClient() {
                   atau
                 </span>
                 <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 rounded-full bg-slate-100 p-1 dark:bg-white/5">
-                <button
-                  type="button"
-                  onClick={() => setMode("wa")}
-                  className={`${tabBase} ${mode === "wa" ? tabActive : tabInactive}`}
-                >
-                  <Phone className="h-4 w-4" />
-                  WhatsApp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("email")}
-                  className={`${tabBase} ${mode === "email" ? tabActive : tabInactive}`}
-                >
-                  <Mail className="h-4 w-4" />
-                  Email
-                </button>
-              </div>
-
-              <div className="-mt-1 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setForgotOpen(true)}
-                  className="text-sm font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
-                >
-                  Lupa password?
-                </button>
               </div>
 
               {mode === "wa" ? (
@@ -386,6 +369,25 @@ export default function UserLoginClient() {
                         )}
                         Kirim OTP
                       </Button>
+
+                      {unregisteredPhone ? (
+                        <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+                          <p className="font-medium text-amber-900 dark:text-amber-200">
+                            Nomor ini belum punya akun Bookinaja.
+                          </p>
+                          <p className="text-amber-800/80 dark:text-amber-200/70">
+                            Daftar cepat, nomornya sudah kami isi otomatis.
+                          </p>
+                          <Button
+                            asChild
+                            className="mt-1 h-11 w-full rounded-2xl bg-amber-600 hover:bg-amber-700"
+                          >
+                            <Link href={registerWithPhoneHref(unregisteredPhone)}>
+                              Daftar sekarang
+                            </Link>
+                          </Button>
+                        </div>
+                      ) : null}
                     </div>
                   ) : (
                     <div className="space-y-5">
@@ -444,9 +446,19 @@ export default function UserLoginClient() {
                       </Button>
                     </div>
                   )}
+
+                  {waStep === "phone" ? (
+                    <button
+                      type="button"
+                      onClick={() => setMode("email")}
+                      className="w-full text-center text-sm font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
+                    >
+                      Cara lain: masuk dengan email &amp; password
+                    </button>
+                  ) : null}
                 </div>
               ) : (
-                <form onSubmit={handleEmailLogin} className="space-y-6">
+                <form onSubmit={handleEmailLogin} className="space-y-5">
                   <label className="block space-y-2">
                     <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
                       Email
@@ -493,6 +505,23 @@ export default function UserLoginClient() {
                     )}
                     Masuk
                   </Button>
+
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <button
+                      type="button"
+                      onClick={() => setMode("wa")}
+                      className="font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
+                    >
+                      Kembali ke WhatsApp
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForgotOpen(true)}
+                      className="font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
+                    >
+                      Lupa password?
+                    </button>
+                  </div>
                 </form>
               )}
 
