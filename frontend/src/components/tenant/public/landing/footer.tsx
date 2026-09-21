@@ -226,7 +226,7 @@ export function TenantFooter({
       href: socialHref("tiktok", profile.tiktok_url),
     });
   }
-  (profile.socials || []).forEach((s, i) => {
+  (Array.isArray(profile.socials) ? profile.socials : []).forEach((s, i) => {
     const handle = (s?.handle || "").trim();
     const platform = (s?.platform || "").trim();
     if (!handle) return;
