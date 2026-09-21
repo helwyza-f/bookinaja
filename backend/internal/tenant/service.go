@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/access"
 	platformenv "github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/mailer"
+	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/lib/pq"
@@ -72,6 +73,9 @@ type Service struct {
 	redis       *redis.Client
 	mailer      mailer.Provider
 	emailAudit  *platformadmin.Repository
+	realtime    interface {
+		Publish(string, platformrealtime.Event) error
+	}
 }
 
 type serviceOption func(*Service)
@@ -100,6 +104,12 @@ func WithEmailAudit(logger *platformadmin.Repository) serviceOption {
 	return func(s *Service) {
 		s.emailAudit = logger
 	}
+}
+
+func WithRealtime(b interface {
+	Publish(string, platformrealtime.Event) error
+}) serviceOption {
+	return func(s *Service) { s.realtime = b }
 }
 
 func NewService(r *Repository, authService *auth.Service, opts ...serviceOption) *Service {
@@ -3679,6 +3689,13 @@ func (s *Service) UpdatePaymentMethods(ctx context.Context, actorUserID uuid.UUI
 			item.Provider = "bookinaja_qris_static"
 			item.Instructions = "Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja. Saldo tenant diterima setelah MDR provider."
 			if item.IsActive {
+				hasAsset, err := s.repo.HasBookinajaQRISAsset(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if !hasAsset {
+					return nil, errors.New("QRIS Bookinaja belum dikonfigurasi oleh platform")
+				}
 				hasAccount, err := s.repo.HasPayoutAccount(ctx, id)
 				if err != nil {
 					return nil, err
@@ -3750,11 +3767,32 @@ func (s *Service) GetBookinajaBalance(ctx context.Context, tenantID uuid.UUID) (
 func (s *Service) ListBookinajaWithdrawals(ctx context.Context, tenantID uuid.UUID) ([]BookinajaWithdrawal, error) {
 	return s.repo.ListBookinajaWithdrawals(ctx, tenantID)
 }
+func (s *Service) ListBookinajaBalanceTransactions(ctx context.Context, tenantID uuid.UUID) ([]BookinajaBalanceTransaction, error) {
+	return s.repo.ListBookinajaBalanceTransactions(ctx, tenantID)
+}
 func (s *Service) CreateBookinajaWithdrawal(ctx context.Context, tenantID, actorID uuid.UUID, amount int64, note string) (BookinajaWithdrawal, error) {
-	return s.repo.CreateBookinajaWithdrawal(ctx, tenantID, actorID, amount, note)
+	w, err := s.repo.CreateBookinajaWithdrawal(ctx, tenantID, actorID, amount, note)
+	if err == nil {
+		s.emitFinanceRealtime(tenantID, "finance.withdrawal.requested", w.ID, amount)
+	}
+	return w, err
 }
 func (s *Service) CancelBookinajaWithdrawal(ctx context.Context, tenantID, id uuid.UUID) error {
-	return s.repo.CancelBookinajaWithdrawal(ctx, tenantID, id)
+	err := s.repo.CancelBookinajaWithdrawal(ctx, tenantID, id)
+	if err == nil {
+		s.emitFinanceRealtime(tenantID, "finance.withdrawal.cancelled", id, 0)
+	}
+	return err
+}
+
+func (s *Service) emitFinanceRealtime(tenantID uuid.UUID, eventType string, entityID uuid.UUID, amount int64) {
+	if s.realtime == nil {
+		return
+	}
+	e := platformrealtime.NewEvent(eventType)
+	e.TenantID, e.EntityType, e.EntityID = tenantID.String(), "bookinaja_finance", entityID.String()
+	e.Summary = map[string]any{"amount": amount}
+	_ = s.realtime.Publish(platformrealtime.TenantFinanceChannel(tenantID.String()), e)
 }
 func (s *Service) GetActiveQRISTerms(ctx context.Context, tenantID uuid.UUID) (*QRISServiceTerms, error) {
 	return s.repo.GetActiveQRISTerms(ctx, tenantID)

@@ -14,14 +14,15 @@ class BookinajaBalance {
     this.totalPaidOut = 0,
   });
 
-  static int _money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
+  static int _money(dynamic v) =>
+      v is num ? v.round() : int.tryParse('$v') ?? 0;
 
   factory BookinajaBalance.fromJson(Map<String, dynamic> j) => BookinajaBalance(
-        available: _money(j['available']),
-        reserved: _money(j['reserved']),
-        ledgerBalance: _money(j['ledger_balance']),
-        totalPaidOut: _money(j['total_paid_out']),
-      );
+    available: _money(j['available']),
+    reserved: _money(j['reserved']),
+    ledgerBalance: _money(j['ledger_balance']),
+    totalPaidOut: _money(j['total_paid_out']),
+  );
 }
 
 class BookinajaWithdrawal {
@@ -54,17 +55,19 @@ class BookinajaWithdrawal {
   bool get isPending => status.toLowerCase() == 'pending';
 
   String get statusLabel => switch (status.toLowerCase()) {
-        'pending' => 'Menunggu diproses',
-        'processing' => 'Sedang diproses',
-        'paid_out' => 'Sudah dibayarkan',
-        'rejected' => 'Ditolak',
-        'cancelled' => 'Dibatalkan',
-        _ => status,
-      };
+    'pending' => 'Menunggu diproses',
+    'processing' => 'Sedang diproses',
+    'paid_out' => 'Sudah dibayarkan',
+    'rejected' => 'Ditolak',
+    'cancelled' => 'Dibatalkan',
+    _ => status,
+  };
 
-  static int _money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
+  static int _money(dynamic v) =>
+      v is num ? v.round() : int.tryParse('$v') ?? 0;
 
-  factory BookinajaWithdrawal.fromJson(Map<String, dynamic> j) => BookinajaWithdrawal(
+  factory BookinajaWithdrawal.fromJson(Map<String, dynamic> j) =>
+      BookinajaWithdrawal(
         id: '${j['id'] ?? ''}',
         amount: _money(j['amount']),
         status: '${j['status'] ?? ''}',
@@ -76,6 +79,40 @@ class BookinajaWithdrawal {
         payoutReference: '${j['payout_reference'] ?? ''}',
         requestedAt: '${j['requested_at'] ?? ''}',
         paidOutAt: j['paid_out_at'] == null ? null : '${j['paid_out_at']}',
+      );
+}
+
+class BookinajaBalanceTransaction {
+  final String id;
+  final String referenceCode;
+  final int grossAmount;
+  final int providerFee;
+  final int netAmount;
+  final int reservedAmount;
+  final int paidOutAmount;
+
+  const BookinajaBalanceTransaction({
+    required this.id,
+    this.referenceCode = '',
+    this.grossAmount = 0,
+    this.providerFee = 0,
+    this.netAmount = 0,
+    this.reservedAmount = 0,
+    this.paidOutAmount = 0,
+  });
+
+  static int _money(dynamic v) =>
+      v is num ? v.round() : int.tryParse('$v') ?? 0;
+
+  factory BookinajaBalanceTransaction.fromJson(Map<String, dynamic> j) =>
+      BookinajaBalanceTransaction(
+        id: '${j['id'] ?? ''}',
+        referenceCode: '${j['reference_code'] ?? ''}',
+        grossAmount: _money(j['gross_amount']),
+        providerFee: _money(j['provider_fee']),
+        netAmount: _money(j['net_amount']),
+        reservedAmount: _money(j['reserved_amount']),
+        paidOutAmount: _money(j['paid_out_amount']),
       );
 }
 
@@ -101,15 +138,15 @@ class QrisServiceTerms {
   });
 
   factory QrisServiceTerms.fromJson(Map<String, dynamic> j) => QrisServiceTerms(
-        id: '${j['id'] ?? ''}',
-        version: '${j['version'] ?? ''}',
-        title: '${j['title'] ?? ''}',
-        contentUrl: '${j['content_url'] ?? ''}',
-        contentText: '${j['content_text'] ?? ''}',
-        effectiveAt: '${j['effective_at'] ?? ''}',
-        accepted: j['accepted'] == true,
-        acceptedAt: j['accepted_at'] == null ? null : '${j['accepted_at']}',
-      );
+    id: '${j['id'] ?? ''}',
+    version: '${j['version'] ?? ''}',
+    title: '${j['title'] ?? ''}',
+    contentUrl: '${j['content_url'] ?? ''}',
+    contentText: '${j['content_text'] ?? ''}',
+    effectiveAt: '${j['effective_at'] ?? ''}',
+    accepted: j['accepted'] == true,
+    acceptedAt: j['accepted_at'] == null ? null : '${j['accepted_at']}',
+  );
 }
 
 class BookinajaPayoutAccount {
@@ -128,7 +165,8 @@ class BookinajaPayoutAccount {
       accountName.trim().isNotEmpty &&
       accountNumber.trim().isNotEmpty;
 
-  factory BookinajaPayoutAccount.fromJson(Map<String, dynamic> j) => BookinajaPayoutAccount(
+  factory BookinajaPayoutAccount.fromJson(Map<String, dynamic> j) =>
+      BookinajaPayoutAccount(
         bankName: '${j['payout_bank_name'] ?? ''}',
         accountName: '${j['payout_account_name'] ?? ''}',
         accountNumber: '${j['payout_account_number'] ?? ''}',

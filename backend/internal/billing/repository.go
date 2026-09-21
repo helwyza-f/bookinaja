@@ -1635,7 +1635,7 @@ func (r *Repository) GetBookingPaymentAttempt(ctx context.Context, exec sqlx.Ext
 		SELECT *
 		FROM booking_payment_attempts
 		WHERE id = $1 AND tenant_id = $2
-		LIMIT 1`,
+		LIMIT 1 FOR UPDATE`,
 		attemptID, tenantID,
 	)
 	return item, err

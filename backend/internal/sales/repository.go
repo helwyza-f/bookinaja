@@ -662,7 +662,11 @@ func (r *Repository) GetResourceItemSnapshot(ctx context.Context, tenantID uuid.
 }
 
 func (r *Repository) CreatePaymentAttempt(ctx context.Context, item paymentAttemptRecord) error {
-	_, err := r.db.ExecContext(ctx, `
+	return r.CreatePaymentAttemptTx(ctx, r.db, item)
+}
+
+func (r *Repository) CreatePaymentAttemptTx(ctx context.Context, exec sqlx.ExtContext, item paymentAttemptRecord) error {
+	_, err := exec.ExecContext(ctx, `
 		INSERT INTO sales_order_payment_attempts (
 			id, sales_order_id, tenant_id, customer_id, method_code, method_label, category, verification_type, payment_scope,
 			amount, status, reference_code, gateway_order_id, gateway_transaction_id, payer_note, admin_note, proof_url,
@@ -680,14 +684,22 @@ func (r *Repository) CreatePaymentAttempt(ctx context.Context, item paymentAttem
 }
 
 func (r *Repository) SetPaymentAttemptOwnership(ctx context.Context, id uuid.UUID, owner, settlementStatus string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE sales_order_payment_attempts SET verification_owner=$2, settlement_status=$3 WHERE id=$1`, id, owner, settlementStatus)
+	return r.SetPaymentAttemptOwnershipTx(ctx, r.db, id, owner, settlementStatus)
+}
+
+func (r *Repository) SetPaymentAttemptOwnershipTx(ctx context.Context, exec sqlx.ExtContext, id uuid.UUID, owner, settlementStatus string) error {
+	_, err := exec.ExecContext(ctx, `UPDATE sales_order_payment_attempts SET verification_owner=$2, settlement_status=$3 WHERE id=$1`, id, owner, settlementStatus)
 	return err
 }
 
 func (r *Repository) CreatePlatformReconciliation(ctx context.Context, sourceType string, sourceID uuid.UUID, attempt paymentAttemptRecord) (uuid.UUID, error) {
+	return r.CreatePlatformReconciliationTx(ctx, r.db, sourceType, sourceID, attempt)
+}
+
+func (r *Repository) CreatePlatformReconciliationTx(ctx context.Context, exec sqlx.ExtContext, sourceType string, sourceID uuid.UUID, attempt paymentAttemptRecord) (uuid.UUID, error) {
 	fee, net := qrisfee.Calculate(attempt.Amount, qrisfee.RegularMDRBasisPoints)
 	reconID := uuid.New()
-	_, err := r.db.ExecContext(ctx, `
+	_, err := exec.ExecContext(ctx, `
 		INSERT INTO platform_payment_reconciliations (
 			id, tenant_id, source_type, source_id, payment_attempt_id, provider, reference_code,
 			gross_amount, provider_fee, provider_fee_rate_bps, platform_fee, net_amount,
@@ -701,7 +713,7 @@ func (r *Repository) CreatePlatformReconciliation(ctx context.Context, sourceTyp
 	if err != nil {
 		return uuid.Nil, err
 	}
-	_, err = r.db.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
+	_, err = exec.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
 		VALUES($1,$2,'customer','','reconciliation.created','reconciliation',$3,jsonb_build_object('gross_amount',$4::bigint,'reference',$5::text))`,
 		uuid.New(), attempt.TenantID, attempt.ID, attempt.Amount, attempt.ReferenceCode)
 	if err != nil {
@@ -749,6 +761,63 @@ func (r *Repository) GetPaymentAttempt(ctx context.Context, attemptID, tenantID 
 		return nil, err
 	}
 	return &item, nil
+}
+
+func (r *Repository) GetPaymentAttemptForUpdate(ctx context.Context, tx *sqlx.Tx, attemptID, tenantID uuid.UUID) (*paymentAttemptRecord, error) {
+	var item paymentAttemptRecord
+	err := tx.GetContext(ctx, &item, `SELECT * FROM sales_order_payment_attempts
+		WHERE id=$1 AND tenant_id=$2 LIMIT 1 FOR UPDATE`, attemptID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (r *Repository) GetOrderPaymentStateForUpdate(ctx context.Context, tx *sqlx.Tx, tenantID, orderID uuid.UUID) (*Order, error) {
+	var item Order
+	err := tx.GetContext(ctx, &item, `SELECT id,tenant_id,customer_id,order_kind,status,
+		grand_total,paid_amount,balance_due,payment_status,payment_method,completed_at,created_at,updated_at
+		FROM sales_orders WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL FOR UPDATE`, orderID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (r *Repository) MarkPaymentAttemptStatusTx(ctx context.Context, tx *sqlx.Tx, attemptID uuid.UUID, status string, transactionID, adminNote *string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE sales_order_payment_attempts SET status=$2::text,
+		gateway_transaction_id=CASE WHEN $3::text IS NOT NULL THEN $3::text ELSE gateway_transaction_id END,
+		admin_note=CASE WHEN $4::text IS NOT NULL THEN $4::text ELSE admin_note END,
+		verified_at=CASE WHEN $2::text IN ('paid','verified','settled') THEN COALESCE(verified_at,NOW()) ELSE verified_at END,
+		rejected_at=CASE WHEN $2::text='rejected' THEN COALESCE(rejected_at,NOW()) ELSE rejected_at END,
+		updated_at=NOW() WHERE id=$1`, attemptID, status, transactionID, adminNote)
+	return err
+}
+
+func (r *Repository) MarkPaymentAttemptPlatformReviewedTx(ctx context.Context, tx *sqlx.Tx, id uuid.UUID, actor, settlementStatus string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE sales_order_payment_attempts SET platform_verified_by=$2,
+		platform_verified_at=NOW(),settlement_status=$3,updated_at=NOW() WHERE id=$1`, id, strings.TrimSpace(actor), settlementStatus)
+	return err
+}
+
+func (r *Repository) RestoreOrderPaymentStatusTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, paymentStatus string, paidAmount, balanceDue float64, status string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE sales_orders SET payment_status=$2,paid_amount=$3,
+		balance_due=$4,status=$5,updated_at=NOW() WHERE id=$1`, orderID, paymentStatus, paidAmount, balanceDue, status)
+	return err
+}
+
+func (r *Repository) ApplyManualSettlementPaymentTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, methodCode string, keepOpen bool) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE sales_orders SET
+		status=CASE WHEN $3 THEN status WHEN `+completesOnSettleSQL+` THEN 'completed' ELSE 'paid' END,
+		completed_at=CASE WHEN $3 THEN completed_at WHEN `+completesOnSettleSQL+` THEN COALESCE(completed_at,NOW()) ELSE completed_at END,
+		payment_status='settled',payment_method=$2,paid_amount=grand_total,balance_due=0,updated_at=NOW()
+		WHERE id=$1`, orderID, methodCode, keepOpen); err != nil {
+		return err
+	}
+	if r.stock != nil {
+		return r.stock.ApplySaleTx(ctx, tx, orderID, nil)
+	}
+	return nil
 }
 
 func (r *Repository) GetPaymentAttemptByGatewayOrderID(ctx context.Context, gatewayOrderID string) (*paymentAttemptRecord, error) {
@@ -829,7 +898,11 @@ func (r *Repository) VoidPendingManualAttempts(ctx context.Context, orderID, exc
 }
 
 func (r *Repository) MarkOrderAwaitingVerification(ctx context.Context, orderID uuid.UUID) error {
-	_, err := r.db.ExecContext(ctx, `
+	return r.MarkOrderAwaitingVerificationTx(ctx, r.db, orderID)
+}
+
+func (r *Repository) MarkOrderAwaitingVerificationTx(ctx context.Context, exec sqlx.ExtContext, orderID uuid.UUID) error {
+	_, err := exec.ExecContext(ctx, `
 		UPDATE sales_orders
 		SET payment_status = CASE
 				WHEN COALESCE(paid_amount, 0) >= COALESCE(grand_total, 0) AND COALESCE(grand_total, 0) > 0 THEN 'settled'

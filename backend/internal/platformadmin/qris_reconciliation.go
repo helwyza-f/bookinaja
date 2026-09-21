@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 )
 
 type PaymentReconciliation struct {
@@ -134,6 +135,11 @@ func (r *Repository) PublishQRISTerms(ctx context.Context, version, title, url, 
 	if err != nil {
 		return QRISTermsVersion{}, err
 	}
+	// Versi legal baru memerlukan persetujuan ulang. Nonaktifkan metode agar
+	// tidak tetap tampil kepada customer dengan consent versi lama.
+	if _, err = tx.ExecContext(ctx, `UPDATE tenant_payment_methods SET is_active=FALSE,updated_at=NOW() WHERE code='bookinaja_qris_static' AND is_active=TRUE`); err != nil {
+		return QRISTermsVersion{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return QRISTermsVersion{}, err
 	}
@@ -177,16 +183,30 @@ func (r *Repository) GetPaymentReconciliation(ctx context.Context, id uuid.UUID)
 	return item, err
 }
 
+func (r *Repository) GetPaymentReconciliationForUpdate(ctx context.Context, tx *sqlx.Tx, id uuid.UUID) (PaymentReconciliation, error) {
+	var item PaymentReconciliation
+	err := tx.GetContext(ctx, &item, `SELECT r.*, '' tenant_name, '' tenant_slug
+		FROM platform_payment_reconciliations r WHERE r.id=$1 FOR UPDATE`, id)
+	return item, err
+}
+
 func (r *Repository) FinalizePaymentReconciliation(ctx context.Context, id uuid.UUID, approve bool, actor, note string) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	var item PaymentReconciliation
-	if err := tx.GetContext(ctx, &item, `SELECT r.*, '' tenant_name, '' tenant_slug FROM platform_payment_reconciliations r WHERE id=$1 FOR UPDATE`, id); err != nil {
+	item, err := r.GetPaymentReconciliationForUpdate(ctx, tx, id)
+	if err != nil {
 		return err
 	}
+	if err = r.FinalizePaymentReconciliationTx(ctx, tx, item, approve, actor, note); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *Repository) FinalizePaymentReconciliationTx(ctx context.Context, tx *sqlx.Tx, item PaymentReconciliation, approve bool, actor, note string) error {
 	if item.Status != "awaiting_platform_verification" && item.Status != "needs_review" {
 		return errors.New("rekonsiliasi sudah diproses")
 	}
@@ -197,7 +217,7 @@ func (r *Repository) FinalizePaymentReconciliation(ctx context.Context, id uuid.
 			return err
 		}
 		var balance int64
-		if err := tx.GetContext(ctx, &balance, `SELECT COALESCE(SUM(CASE WHEN direction='credit' THEN net_amount ELSE -net_amount END),0) FROM tenant_ledger_entries WHERE tenant_id=$1 AND status='settled'`, item.TenantID); err != nil {
+		if err := tx.GetContext(ctx, &balance, `SELECT COALESCE(SUM(CASE WHEN direction='credit' THEN net_amount ELSE -net_amount END),0) FROM tenant_ledger_entries WHERE tenant_id=$1 AND status='settled' AND (payment_type='bookinaja_qris_static' OR dedupe_key LIKE 'bookinaja-qris-payout:%')`, item.TenantID); err != nil {
 			return err
 		}
 		balance += item.NetAmount
@@ -212,8 +232,8 @@ func (r *Repository) FinalizePaymentReconciliation(ctx context.Context, id uuid.
 			return err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE platform_payment_reconciliations SET status=$2, settlement_status=$3,
-		review_note=$4, reviewed_by=$5, reviewed_at=NOW(), updated_at=NOW() WHERE id=$1`, id, status, settlement, strings.TrimSpace(note), strings.TrimSpace(actor))
+	_, err := tx.ExecContext(ctx, `UPDATE platform_payment_reconciliations SET status=$2, settlement_status=$3,
+		review_note=$4, reviewed_by=$5, reviewed_at=NOW(), updated_at=NOW() WHERE id=$1`, item.ID, status, settlement, strings.TrimSpace(note), strings.TrimSpace(actor))
 	if err != nil {
 		return err
 	}
@@ -223,10 +243,10 @@ func (r *Repository) FinalizePaymentReconciliation(ctx context.Context, id uuid.
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
 		VALUES($1,$2,'platform_admin',$3,$4,'reconciliation',$5,jsonb_build_object('net_amount',$6::bigint,'note',$7::text))`,
-		uuid.New(), item.TenantID, reconciliationActor(actor), eventType, id, item.NetAmount, strings.TrimSpace(note)); err != nil {
+		uuid.New(), item.TenantID, reconciliationActor(actor), eventType, item.ID, item.NetAmount, strings.TrimSpace(note)); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (r *Repository) MarkReconciliationNeedsReview(ctx context.Context, id uuid.UUID, actor, note string) error {
@@ -271,6 +291,12 @@ func (r *Repository) ListBalanceWithdrawals(ctx context.Context, status string, 
 		return WithdrawalPage{}, err
 	}
 	return WithdrawalPage{Items: items, Page: page, PageSize: pageSize, Total: total}, nil
+}
+
+func (r *Repository) GetBalanceWithdrawal(ctx context.Context, id uuid.UUID) (BalanceWithdrawal, error) {
+	var item BalanceWithdrawal
+	err := r.db.GetContext(ctx, &item, `SELECT w.*,t.name tenant_name,t.slug tenant_slug FROM tenant_balance_withdrawals w JOIN tenants t ON t.id=w.tenant_id WHERE w.id=$1`, id)
+	return item, err
 }
 
 func (r *Repository) UpdateBalanceWithdrawal(ctx context.Context, id uuid.UUID, action, actor, note, reference, proofURL string) error {
@@ -324,6 +350,15 @@ func (r *Repository) UpdateBalanceWithdrawal(ctx context.Context, id uuid.UUID, 
 	if err != nil {
 		return err
 	}
+	if action == "reject" || action == "payout" {
+		if _, err = tx.ExecContext(ctx, `UPDATE platform_payment_reconciliations r SET settlement_status=CASE
+			WHEN EXISTS(SELECT 1 FROM tenant_balance_withdrawal_allocations a JOIN tenant_balance_withdrawals aw ON aw.id=a.withdrawal_id WHERE a.reconciliation_id=r.id AND aw.status IN ('pending','processing')) THEN 'held_for_withdrawal'
+			WHEN EXISTS(SELECT 1 FROM tenant_balance_withdrawal_allocations a JOIN tenant_balance_withdrawals aw ON aw.id=a.withdrawal_id WHERE a.reconciliation_id=r.id AND aw.status='paid_out') THEN 'paid_out'
+			ELSE 'available' END,updated_at=NOW()
+			WHERE r.id IN (SELECT reconciliation_id FROM tenant_balance_withdrawal_allocations WHERE withdrawal_id=$1)`, id); err != nil {
+			return err
+		}
+	}
 	auditEvent := map[string]string{"reject": "balance.withdrawal_rejected", "payout": "balance.withdrawal_paid_out"}[action]
 	if auditEvent != "" {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
@@ -336,10 +371,10 @@ func (r *Repository) UpdateBalanceWithdrawal(ctx context.Context, id uuid.UUID, 
 }
 
 type BookingPlatformVerifier interface {
-	PlatformVerifyManualBookingPayment(context.Context, uuid.UUID, uuid.UUID, bool, string, string) error
+	PlatformVerifyManualBookingPaymentTx(context.Context, *sqlx.Tx, uuid.UUID, uuid.UUID, bool, string, string) (func(), error)
 }
 type SalesPlatformVerifier interface {
-	PlatformVerifyManualPayment(context.Context, uuid.UUID, uuid.UUID, bool, string, string) error
+	PlatformVerifyManualPaymentTx(context.Context, *sqlx.Tx, uuid.UUID, uuid.UUID, bool, string, string) (func(), error)
 }
 
 func reconciliationActor(v string) string {

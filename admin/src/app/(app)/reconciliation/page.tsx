@@ -158,6 +158,7 @@ export default function ReconciliationPage() {
   const { data, isLoading, mutate } = useSWR(
     ["recon", page, status],
     () => getPaymentReconciliations({ page, pageSize: PAGE_SIZE, status }),
+    { refreshInterval: 5000, revalidateOnFocus: true },
   );
 
   const allItems = data?.items ?? [];

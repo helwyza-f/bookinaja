@@ -1216,6 +1216,19 @@ func (h *Handler) ListBookinajaWithdrawals(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"items": data})
 }
+func (h *Handler) ListBookinajaBalanceTransactions(c *gin.Context) {
+	tenantID, _, ok := ownerFinanceIDs(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	data, err := h.service.ListBookinajaBalanceTransactions(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": data})
+}
 func (h *Handler) CreateBookinajaWithdrawal(c *gin.Context) {
 	tenantID, actorID, ok := ownerFinanceIDs(c)
 	if !ok {

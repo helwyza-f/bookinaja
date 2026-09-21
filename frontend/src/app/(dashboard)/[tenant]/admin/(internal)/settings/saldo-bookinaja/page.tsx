@@ -23,11 +23,16 @@ import {
   WITHDRAWAL_STATUS_LABEL,
   cancelBookinajaWithdrawal,
   fetchBookinajaBalance,
+  fetchBookinajaBalanceTransactions,
   fetchBookinajaWithdrawals,
   requestBookinajaWithdrawal,
   type BookinajaBalance,
+  type BookinajaBalanceTransaction,
   type BookinajaWithdrawal,
 } from "@/lib/qris-bookinaja";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { useRealtime } from "@/lib/realtime/use-realtime";
+import { tenantFinanceChannel } from "@/lib/realtime/channels";
 
 const errMsg = (error: unknown, fallback: string) =>
   (error as AxiosError<{ error?: string }>)?.response?.data?.error || fallback;
@@ -50,33 +55,45 @@ const fmtDateTime = (iso: string) =>
   });
 
 export default function SaldoBookinajaPage() {
+	const { user } = useAdminSession();
+	const tenantId = user?.tenant_id || "";
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState<BookinajaBalance | null>(null);
   const [withdrawals, setWithdrawals] = useState<BookinajaWithdrawal[]>([]);
+  const [transactions, setTransactions] = useState<BookinajaBalanceTransaction[]>([]);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
-      const [bal, list] = await Promise.all([
+      const [bal, list, transactionList] = await Promise.all([
         fetchBookinajaBalance(),
         fetchBookinajaWithdrawals(),
+        fetchBookinajaBalanceTransactions(),
       ]);
       setBalance(bal);
       setWithdrawals(list);
+      setTransactions(transactionList);
     } catch {
       toast.error("Gagal memuat saldo Bookinaja");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useRealtime({
+    enabled: Boolean(tenantId),
+    channels: tenantId ? [tenantFinanceChannel(tenantId)] : [],
+    onEvent: () => void load(false),
+    onReconnect: () => void load(false),
+  });
 
   const available = balance?.available ?? 0;
   const parsedAmount = useMemo(() => {
@@ -231,6 +248,40 @@ export default function SaldoBookinajaPage() {
                 {submitting ? "Mengirim..." : "Ajukan penarikan"}
               </Button>
             </div>
+          </Card>
+
+          {/* Riwayat penarikan */}
+          <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="mb-3 flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-slate-500" />
+              <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+                Transaksi saldo
+              </h2>
+            </div>
+            {transactions.length === 0 ? (
+              <p className="text-sm text-slate-500">Belum ada pembayaran QRIS terverifikasi.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-white/10">
+                {transactions.map((item) => (
+                  <li key={item.id} className="flex items-start justify-between gap-3 py-3">
+                    <div>
+                      <p className="font-mono text-xs text-slate-700 dark:text-slate-200">{item.reference_code}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Bruto Rp{formatIDR(item.gross_amount)} · MDR Rp{formatIDR(item.provider_fee)}
+                      </p>
+                      {(item.reserved_amount > 0 || item.paid_out_amount > 0) && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          Ditahan Rp{formatIDR(item.reserved_amount)} · dibayar Rp{formatIDR(item.paid_out_amount)}
+                        </p>
+                      )}
+                    </div>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-300">
+                      +Rp{formatIDR(item.net_amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
 
           {/* Riwayat penarikan */}

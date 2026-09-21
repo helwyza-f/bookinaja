@@ -595,7 +595,7 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 	cacheKey := reservationTenantPaymentMethodsCacheKey(tenantID)
 	var methods []BookingPaymentMethod
 	if r.cacheGet(ctx, cacheKey, &methods) {
-		return r.injectBookinajaManagedAssets(ctx, methods), nil
+		return r.injectBookinajaManagedAssets(ctx, tenantID, methods), nil
 	}
 
 	load := func() ([]BookingPaymentMethod, error) {
@@ -625,20 +625,24 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 	// Cache metadata mentah (tanpa aset platform) supaya URL QR terbaru selalu
 	// diinjeksi saat baca — jangan simpan hasil injeksi ke cache.
 	r.cacheSet(ctx, cacheKey, methods, 5*time.Minute)
-	return r.injectBookinajaManagedAssets(ctx, methods), nil
+	return r.injectBookinajaManagedAssets(ctx, tenantID, methods), nil
 }
 
 // injectBookinajaManagedAssets menyisipkan aset QRIS Bookinaja yang dikelola
 // platform (gambar QR + nama merchant, dari platform_feature_settings) ke
 // metadata metode bookinaja_qris_static sebelum dikirim ke customer. Idempoten;
 // tak menimpa nilai yang sudah ada.
-func (r *Repository) injectBookinajaManagedAssets(ctx context.Context, methods []BookingPaymentMethod) []BookingPaymentMethod {
+func (r *Repository) injectBookinajaManagedAssets(ctx context.Context, tenantID uuid.UUID, methods []BookingPaymentMethod) []BookingPaymentMethod {
 	setting, err := qrissettings.Get(ctx, r.db)
-	if err != nil || setting.ImageURL == "" {
-		return methods
-	}
+	var consented bool
+	_ = r.db.GetContext(ctx, &consented, `SELECT EXISTS(SELECT 1 FROM qris_service_terms q JOIN tenant_qris_service_consents c ON c.terms_id=q.id AND c.tenant_id=$1 AND c.revoked_at IS NULL WHERE q.is_active=TRUE)`, tenantID)
+	result := make([]BookingPaymentMethod, 0, len(methods))
 	for i := range methods {
 		if !strings.EqualFold(strings.TrimSpace(methods[i].Provider), "bookinaja_qris_static") {
+			result = append(result, methods[i])
+			continue
+		}
+		if err != nil || setting.ImageURL == "" || !consented {
 			continue
 		}
 		meta := map[string]any{}
@@ -654,8 +658,9 @@ func (r *Repository) injectBookinajaManagedAssets(ctx context.Context, methods [
 		if b, err := json.Marshal(meta); err == nil {
 			methods[i].Metadata = b
 		}
+		result = append(result, methods[i])
 	}
-	return methods
+	return result
 }
 
 func (r *Repository) seedDefaultTenantPaymentMethods(ctx context.Context, tenantID uuid.UUID) error {

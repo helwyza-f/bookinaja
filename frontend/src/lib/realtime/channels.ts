@@ -10,6 +10,10 @@ export function tenantDashboardChannel(tenantId: string) {
   return `tenant:${tenantId}:dashboard`;
 }
 
+export function tenantFinanceChannel(tenantId: string) {
+  return `tenant:${tenantId}:finance`;
+}
+
 export function tenantOrdersChannel(tenantId: string) {
   return `tenant:${tenantId}:orders`;
 }

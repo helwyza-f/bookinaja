@@ -31,6 +31,20 @@ export type BookinajaWithdrawal = {
   updated_at: string;
 };
 
+export type BookinajaBalanceTransaction = {
+  id: string;
+  source_type: "booking" | "sales_order";
+  source_id: string;
+  reference_code: string;
+  gross_amount: number;
+  provider_fee: number;
+  net_amount: number;
+  settlement_status: string;
+  reserved_amount: number;
+  paid_out_amount: number;
+  created_at: string;
+};
+
 export type QRISServiceTerms = {
   id: string;
   version: string;
@@ -79,6 +93,13 @@ export async function fetchBookinajaBalance() {
 export async function fetchBookinajaWithdrawals() {
   const res = await api.get<{ items: BookinajaWithdrawal[] }>(
     "/admin/bookinaja-balance/withdrawals",
+  );
+  return res.data.items || [];
+}
+
+export async function fetchBookinajaBalanceTransactions() {
+  const res = await api.get<{ items: BookinajaBalanceTransaction[] }>(
+    "/admin/bookinaja-balance/transactions",
   );
   return res.data.items || [];
 }

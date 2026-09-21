@@ -151,12 +151,14 @@ func main() {
 		account.WithMailer(resendMailer),
 		account.WithEmailAudit(platformRepo),
 	)
+	realtimeHub := platformrealtime.NewHub()
 	tenantSvc := tenant.NewService(
 		tenantRepo,
 		authSvc,
 		tenant.WithRedisClient(rdb),
 		tenant.WithMailer(resendMailer),
 		tenant.WithEmailAudit(platformRepo),
+		tenant.WithRealtime(realtimeHub),
 	)
 	customerSvc := customer.NewService(
 		customerRepo,
@@ -168,7 +170,6 @@ func main() {
 	cashSvc := cash.NewService(cashRepo)
 	inventorySvc := inventory.NewService(inventoryRepo)
 	resourceSvc := resource.NewService(resourceRepo)
-	realtimeHub := platformrealtime.NewHub()
 	salesSvc := sales.NewService(salesRepo, resourceRepo, billingRepo, customerSvc, db, realtimeHub)
 	tablesSvc := tables.NewService(tablesRepo)
 	salesSvc.SetTableValidator(tablesSvc) // guard meja untuk order dine-in
@@ -212,6 +213,7 @@ func main() {
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
 	platformHdl.SetPaymentVerifiers(billingSvc, salesSvc)
+	platformHdl.SetRealtime(realtimeHub)
 	midtransSvc := midtranssvc.NewService(db, midtransRepo, realtimeHub, customerSvc)
 	midtransHdl := midtranssvc.NewHandler(midtransSvc)
 	smartDeviceHdl := smartdevice.NewHandler(smartDeviceSvc)

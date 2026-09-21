@@ -40,6 +40,10 @@ func TenantDashboardChannel(tenantID string) string {
 	return "tenant:" + tenantID + ":dashboard"
 }
 
+func TenantFinanceChannel(tenantID string) string {
+	return "tenant:" + tenantID + ":finance"
+}
+
 func TenantOrdersChannel(tenantID string) string {
 	return "tenant:" + tenantID + ":orders"
 }

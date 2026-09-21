@@ -13,6 +13,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/billing"
+	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platform/security"
 	"github.com/lib/pq"
 )
@@ -40,6 +41,9 @@ type Handler struct {
 	notifier        Notifier
 	bookingVerifier BookingPlatformVerifier
 	salesVerifier   SalesPlatformVerifier
+	realtime        interface {
+		Publish(string, platformrealtime.Event) error
+	}
 }
 
 func NewHandler(svc *Service, repo *Repository) *Handler {
@@ -52,6 +56,21 @@ func (h *Handler) SetNotifier(n Notifier) { h.notifier = n }
 
 func (h *Handler) SetPaymentVerifiers(booking BookingPlatformVerifier, sales SalesPlatformVerifier) {
 	h.bookingVerifier, h.salesVerifier = booking, sales
+}
+
+func (h *Handler) SetRealtime(b interface {
+	Publish(string, platformrealtime.Event) error
+}) {
+	h.realtime = b
+}
+
+func (h *Handler) emitFinance(tenantID uuid.UUID, eventType string, entityID uuid.UUID) {
+	if h.realtime == nil {
+		return
+	}
+	e := platformrealtime.NewEvent(eventType)
+	e.TenantID, e.EntityType, e.EntityID = tenantID.String(), "bookinaja_finance", entityID.String()
+	_ = h.realtime.Publish(platformrealtime.TenantFinanceChannel(tenantID.String()), e)
 }
 
 func (h *Handler) PaymentReconciliations(c *gin.Context) {
@@ -108,18 +127,34 @@ func (h *Handler) reviewPaymentReconciliation(c *gin.Context, action string) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "alasan penolakan wajib diisi"})
 		return
 	}
+	tx, err := h.repo.db.BeginTxx(c.Request.Context(), nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(c.Request.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`, item.TenantID.String()); err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
+	item, err = h.repo.GetPaymentReconciliationForUpdate(c.Request.Context(), tx, id)
+	if err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
+	var afterCommit func()
 	switch item.SourceType {
 	case "booking":
 		if h.bookingVerifier == nil {
 			err = errors.New("verifier booking belum tersedia")
 		} else {
-			err = h.bookingVerifier.PlatformVerifyManualBookingPayment(c.Request.Context(), item.TenantID, item.PaymentAttemptID, approve, req.Note, actor)
+			afterCommit, err = h.bookingVerifier.PlatformVerifyManualBookingPaymentTx(c.Request.Context(), tx, item.TenantID, item.PaymentAttemptID, approve, req.Note, actor)
 		}
 	case "sales_order":
 		if h.salesVerifier == nil {
 			err = errors.New("verifier order belum tersedia")
 		} else {
-			err = h.salesVerifier.PlatformVerifyManualPayment(c.Request.Context(), item.TenantID, item.PaymentAttemptID, approve, req.Note, actor)
+			afterCommit, err = h.salesVerifier.PlatformVerifyManualPaymentTx(c.Request.Context(), tx, item.TenantID, item.PaymentAttemptID, approve, req.Note, actor)
 		}
 	default:
 		err = errors.New("sumber rekonsiliasi tidak dikenal")
@@ -128,10 +163,18 @@ func (h *Handler) reviewPaymentReconciliation(c *gin.Context, action string) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
 	}
-	if err := h.repo.FinalizePaymentReconciliation(c.Request.Context(), id, approve, actor, req.Note); err != nil {
+	if err := h.repo.FinalizePaymentReconciliationTx(c.Request.Context(), tx, item, approve, actor, req.Note); err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
 	}
+	if err := tx.Commit(); err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
+	if afterCommit != nil {
+		afterCommit()
+	}
+	h.emitFinance(item.TenantID, map[bool]string{true: "finance.reconciliation.verified", false: "finance.reconciliation.rejected"}[approve], item.ID)
 	c.JSON(http.StatusOK, gin.H{"message": map[bool]string{true: "pembayaran diverifikasi", false: "pembayaran ditolak"}[approve]})
 }
 
@@ -171,10 +214,16 @@ func (h *Handler) updateBalanceWithdrawal(c *gin.Context, action string) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
 		return
 	}
+	item, lookupErr := h.repo.GetBalanceWithdrawal(c.Request.Context(), id)
+	if lookupErr != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "withdrawal tidak ditemukan"})
+		return
+	}
 	if err := h.repo.UpdateBalanceWithdrawal(c.Request.Context(), id, action, reconciliationActor(c.GetString("userID")), req.Note, req.Reference, req.ProofURL); err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
 	}
+	h.emitFinance(item.TenantID, "finance.withdrawal."+action, id)
 	c.JSON(http.StatusOK, gin.H{"message": "withdrawal diperbarui"})
 }
 func (h *Handler) ProcessBalanceWithdrawal(c *gin.Context) { h.updateBalanceWithdrawal(c, "process") }

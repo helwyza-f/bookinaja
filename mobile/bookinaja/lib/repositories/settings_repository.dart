@@ -22,10 +22,13 @@ class SettingsRepository {
     return _parseMethods(res);
   }
 
-  Future<List<PaymentMethod>> savePaymentMethods(List<PaymentMethod> items) async {
-    final res = await _api.put('/admin/payment-methods', body: {
-      'items': items.map((e) => e.toInput()).toList(),
-    });
+  Future<List<PaymentMethod>> savePaymentMethods(
+    List<PaymentMethod> items,
+  ) async {
+    final res = await _api.put(
+      '/admin/payment-methods',
+      body: {'items': items.map((e) => e.toInput()).toList()},
+    );
     final parsed = _parseMethods(res);
     return parsed.isNotEmpty ? parsed : items;
   }
@@ -34,22 +37,49 @@ class SettingsRepository {
 
   Future<BookinajaBalance> getBookinajaBalance() async {
     final res = await _api.get('/admin/bookinaja-balance');
-    return BookinajaBalance.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+    return BookinajaBalance.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
   }
 
   Future<List<BookinajaWithdrawal>> getBookinajaWithdrawals() async {
     final res = await _api.get('/admin/bookinaja-balance/withdrawals');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     return list
         .whereType<Map>()
         .map((e) => BookinajaWithdrawal.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   }
 
-  Future<BookinajaWithdrawal> createBookinajaWithdrawal(int amount, String note) async {
-    final res = await _api.post('/admin/bookinaja-balance/withdrawals',
-        body: {'amount': amount, 'note': note});
-    return BookinajaWithdrawal.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  Future<List<BookinajaBalanceTransaction>>
+  getBookinajaBalanceTransactions() async {
+    final res = await _api.get('/admin/bookinaja-balance/transactions');
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
+    return list
+        .whereType<Map>()
+        .map(
+          (e) => BookinajaBalanceTransaction.fromJson(
+            Map<String, dynamic>.from(e),
+          ),
+        )
+        .toList();
+  }
+
+  Future<BookinajaWithdrawal> createBookinajaWithdrawal(
+    int amount,
+    String note,
+  ) async {
+    final res = await _api.post(
+      '/admin/bookinaja-balance/withdrawals',
+      body: {'amount': amount, 'note': note},
+    );
+    return BookinajaWithdrawal.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
   }
 
   Future<void> cancelBookinajaWithdrawal(String id) =>
@@ -57,7 +87,9 @@ class SettingsRepository {
 
   Future<BookinajaPayoutAccount> getBookinajaPayoutAccount() async {
     final res = await _api.get('/admin/bookinaja-payout-account');
-    return BookinajaPayoutAccount.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+    return BookinajaPayoutAccount.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
   }
 
   Future<BookinajaPayoutAccount> updateBookinajaPayoutAccount({
@@ -65,19 +97,26 @@ class SettingsRepository {
     required String accountName,
     required String accountNumber,
   }) async {
-    final res = await _api.put('/admin/bookinaja-payout-account', body: {
-      'payout_bank_name': bankName,
-      'payout_account_name': accountName,
-      'payout_account_number': accountNumber,
-    });
-    return BookinajaPayoutAccount.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+    final res = await _api.put(
+      '/admin/bookinaja-payout-account',
+      body: {
+        'payout_bank_name': bankName,
+        'payout_account_name': accountName,
+        'payout_account_number': accountNumber,
+      },
+    );
+    return BookinajaPayoutAccount.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
   }
 
   /// Terms aktif; null bila belum diterbitkan platform (404).
   Future<QrisServiceTerms?> getActiveQrisTerms() async {
     try {
       final res = await _api.get('/admin/bookinaja-qris/terms');
-      return QrisServiceTerms.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+      return QrisServiceTerms.fromJson(
+        res is Map ? Map<String, dynamic>.from(res) : {},
+      );
     } on ApiException catch (e) {
       if (e.statusCode == 404) return null;
       rethrow;
@@ -85,9 +124,13 @@ class SettingsRepository {
   }
 
   Future<QrisServiceTerms> acceptActiveQrisTerms(String acceptanceText) async {
-    final res = await _api.post('/admin/bookinaja-qris/terms/accept',
-        body: {'acceptance_text': acceptanceText});
-    return QrisServiceTerms.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+    final res = await _api.post(
+      '/admin/bookinaja-qris/terms/accept',
+      body: {'acceptance_text': acceptanceText},
+    );
+    return QrisServiceTerms.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
   }
 
   /// Aktivasi/deaktivasi QRIS Bookinaja: backend PUT seluruh list, jadi baca
@@ -99,20 +142,22 @@ class SettingsRepository {
         .map((m) => m.isBookinajaManaged ? m.copyWith(isActive: active) : m)
         .toList();
     if (!has) {
-      next.add(PaymentMethod(
-        id: '',
-        code: 'bookinaja_qris_static',
-        displayName: 'QRIS Bookinaja',
-        category: 'manual',
-        verificationType: 'manual',
-        channel: 'online',
-        provider: 'bookinaja_qris_static',
-        instructions:
-            'Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja.',
-        isActive: active,
-        sortOrder: next.length + 1,
-        meta: const PaymentMethodMeta(),
-      ));
+      next.add(
+        PaymentMethod(
+          id: '',
+          code: 'bookinaja_qris_static',
+          displayName: 'QRIS Bookinaja',
+          category: 'manual',
+          verificationType: 'manual',
+          channel: 'online',
+          provider: 'bookinaja_qris_static',
+          instructions:
+              'Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja.',
+          isActive: active,
+          sortOrder: next.length + 1,
+          meta: const PaymentMethodMeta(),
+        ),
+      );
     }
     await savePaymentMethods(next);
   }
@@ -121,11 +166,15 @@ class SettingsRepository {
 
   Future<List<Promo>> getPromos({String? search, String? status}) async {
     final q = <String>[];
-    if (search != null && search.isNotEmpty) q.add('search=${Uri.encodeQueryComponent(search)}');
+    if (search != null && search.isNotEmpty) {
+      q.add('search=${Uri.encodeQueryComponent(search)}');
+    }
     if (status != null && status.isNotEmpty) q.add('status=$status');
     final path = '/admin/settings/promos${q.isEmpty ? '' : '?${q.join('&')}'}';
     final res = await _api.get(path);
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     return list
         .whereType<Map>()
         .map((e) => Promo.fromJson(Map<String, dynamic>.from(e)))
@@ -139,7 +188,9 @@ class SettingsRepository {
 
   Future<List<PromoRedemption>> getPromoRedemptions(String id) async {
     final res = await _api.get('/admin/settings/promos/$id/redemptions');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     return list
         .whereType<Map>()
         .map((e) => PromoRedemption.fromJson(Map<String, dynamic>.from(e)))
@@ -156,13 +207,17 @@ class SettingsRepository {
     return res is Map ? Promo.fromJson(Map<String, dynamic>.from(res)) : p;
   }
 
-  Future<void> setPromoStatus(String id, bool isActive) =>
-      _api.patch('/admin/settings/promos/$id/status', body: {'is_active': isActive});
+  Future<void> setPromoStatus(String id, bool isActive) => _api.patch(
+    '/admin/settings/promos/$id/status',
+    body: {'is_active': isActive},
+  );
 
   /// Ringkasan resource untuk selektor promo (`/admin/resources/summary`).
   Future<List<ResourceOption>> getResourceOptions() async {
     final res = await _api.get('/admin/resources/summary');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     return list
         .whereType<Map>()
         .map((e) => ResourceOption.fromJson(Map<String, dynamic>.from(e)))
@@ -190,13 +245,16 @@ class SettingsRepository {
     required String clientKey,
     required String callbackSecret,
   }) async {
-    final res = await _api.put('/admin/payment-gateway', body: {
-      'provider': provider,
-      'environment': environment,
-      'server_key': serverKey,
-      'client_key': clientKey,
-      'callback_secret': callbackSecret,
-    });
+    final res = await _api.put(
+      '/admin/payment-gateway',
+      body: {
+        'provider': provider,
+        'environment': environment,
+        'server_key': serverKey,
+        'client_key': clientKey,
+        'callback_secret': callbackSecret,
+      },
+    );
     final data = (res is Map && res['data'] is Map)
         ? Map<String, dynamic>.from(res['data'] as Map)
         : <String, dynamic>{};
@@ -205,9 +263,12 @@ class SettingsRepository {
 
   /// GET /admin/payment-gateway/all → {items:[AdminView], active_provider}.
   /// Semua provider tersimpan (Midtrans & Xendit berdampingan) + mana yg aktif.
-  Future<({List<PaymentGateway> items, String activeProvider})> getPaymentGateways() async {
+  Future<({List<PaymentGateway> items, String activeProvider})>
+  getPaymentGateways() async {
     final res = await _api.get('/admin/payment-gateway/all');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     final items = list
         .whereType<Map>()
         .map((e) => PaymentGateway.fromJson(Map<String, dynamic>.from(e)))
@@ -217,22 +278,28 @@ class SettingsRepository {
   }
 
   /// POST /admin/payment-gateway/activate — pilih provider aktif tanpa isi ulang.
-  Future<void> setActivePaymentGateway(String provider) =>
-      _api.post('/admin/payment-gateway/activate', body: {'provider': provider});
+  Future<void> setActivePaymentGateway(String provider) => _api.post(
+    '/admin/payment-gateway/activate',
+    body: {'provider': provider},
+  );
 
   /// POST /admin/payment-gateway/test — cek koneksi. [provider] kosong = aktif.
   Future<void> testPaymentGateway({String provider = ''}) => _api.post(
-      '/admin/payment-gateway/test${provider.isEmpty ? '' : '?provider=$provider'}');
+    '/admin/payment-gateway/test${provider.isEmpty ? '' : '?provider=$provider'}',
+  );
 
   /// DELETE /admin/payment-gateway — hapus konfigurasi. [provider] kosong = semua.
   Future<void> deletePaymentGateway({String provider = ''}) => _api.delete(
-      '/admin/payment-gateway${provider.isEmpty ? '' : '?provider=$provider'}');
+    '/admin/payment-gateway${provider.isEmpty ? '' : '?provider=$provider'}',
+  );
 
   // --- Pengaturan nota / struk ---
 
   Future<ReceiptSettings> getReceiptSettings() async {
     final res = await _api.get('/admin/receipt-settings');
-    return ReceiptSettings.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+    return ReceiptSettings.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
   }
 
   Future<ReceiptSettings> saveReceiptSettings(ReceiptSettings s) async {
@@ -247,7 +314,9 @@ class SettingsRepository {
   Future<String> uploadImage(String filePath) async {
     final res = await _api.uploadFile('/admin/upload-media', filePath);
     if (res is Map && res['url'] != null) return '${res['url']}';
-    if (res is Map && res['data'] is Map && (res['data'] as Map)['url'] != null) {
+    if (res is Map &&
+        res['data'] is Map &&
+        (res['data'] as Map)['url'] != null) {
       return '${(res['data'] as Map)['url']}';
     }
     throw ApiException(0, 'Upload gagal: URL tidak diterima.');
@@ -297,11 +366,14 @@ class SettingsRepository {
     required dynamic theme,
     required dynamic bookingForm,
   }) async {
-    await _api.put('/admin/page-builder', body: {
-      'page': page,
-      'theme': theme ?? const {},
-      'booking_form': bookingForm ?? const {},
-    });
+    await _api.put(
+      '/admin/page-builder',
+      body: {
+        'page': page,
+        'theme': theme ?? const {},
+        'booking_form': bookingForm ?? const {},
+      },
+    );
   }
 
   // Simpan sementara untuk mode demo (biar perubahan terlihat dalam sesi).
@@ -322,14 +394,23 @@ class SettingsRepository {
       _demo = p;
       return p;
     }
-    final res = await _api.put('/admin/cancellation-settings', body: p.toJson());
-    final data = (res is Map && res['data'] is Map) ? Map<String, dynamic>.from(res['data'] as Map) : null;
+    final res = await _api.put(
+      '/admin/cancellation-settings',
+      body: p.toJson(),
+    );
+    final data = (res is Map && res['data'] is Map)
+        ? Map<String, dynamic>.from(res['data'] as Map)
+        : null;
     return data != null ? CancellationPolicy.fromJson(data) : p;
   }
 
   // --- Kebijakan DP (Down Payment) ---
 
-  static dynamic _demoDpPolicy = {'dp_enabled': false, 'dp_percentage': 0, 'resource_configs': []};
+  static dynamic _demoDpPolicy = {
+    'dp_enabled': false,
+    'dp_percentage': 0,
+    'resource_configs': [],
+  };
 
   /// GET /deposit-settings → global DP policy dari backend.
   /// Response: {dp_enabled, dp_percentage, resource_configs[]}
@@ -340,7 +421,9 @@ class SettingsRepository {
     }
     try {
       final res = await _api.get('/admin/deposit-settings');
-      return res is Map ? res : {'dp_enabled': false, 'dp_percentage': 0, 'resource_configs': []};
+      return res is Map
+          ? res
+          : {'dp_enabled': false, 'dp_percentage': 0, 'resource_configs': []};
     } catch (_) {
       return {'dp_enabled': false, 'dp_percentage': 0, 'resource_configs': []};
     }
@@ -371,25 +454,34 @@ class SettingsRepository {
 
   /// POST /admin/account/password/change → ubah password (ada password lama)
   /// atau POST /admin/account/password/setup → setup password pertama kali.
-  Future<void> updateOwnerPassword({String? oldPassword, required String newPassword}) async {
+  Future<void> updateOwnerPassword({
+    String? oldPassword,
+    required String newPassword,
+  }) async {
     if (oldPassword == null || oldPassword.isEmpty) {
       // Setup pertama kali (no old password)
-      await _api.post('/admin/account/password/setup', body: {'new_password': newPassword});
+      await _api.post(
+        '/admin/account/password/setup',
+        body: {'new_password': newPassword},
+      );
     } else {
       // Change (ada old password)
-      await _api.post('/admin/account/password/change', body: {
-        'old_password': oldPassword,
-        'new_password': newPassword,
-      });
+      await _api.post(
+        '/admin/account/password/change',
+        body: {'old_password': oldPassword, 'new_password': newPassword},
+      );
     }
   }
 
   /// PUT /admin/account/identity → ubah nama & email owner.
-  Future<void> updateOwnerIdentity({required String name, required String email}) async {
-    await _api.put('/admin/account/identity', body: {
-      'name': name.trim(),
-      'email': email.trim(),
-    });
+  Future<void> updateOwnerIdentity({
+    required String name,
+    required String email,
+  }) async {
+    await _api.put(
+      '/admin/account/identity',
+      body: {'name': name.trim(), 'email': email.trim()},
+    );
   }
 
   /// POST /admin/account/google/link → hubungkan akun Google owner.
@@ -401,11 +493,18 @@ class SettingsRepository {
   /// DELETE /admin/account → hapus (soft-delete) akun owner & workspace.
   /// Backend wajib: confirm_text = slug workspace; current_password bila owner
   /// punya password. Gagal bila masih ada staff aktif.
-  Future<void> deleteOwnerAccount({required String confirmText, String? currentPassword}) async {
-    await _api.delete('/admin/account', body: {
-      'confirm_text': confirmText,
-      if (currentPassword != null && currentPassword.isNotEmpty) 'current_password': currentPassword,
-    });
+  Future<void> deleteOwnerAccount({
+    required String confirmText,
+    String? currentPassword,
+  }) async {
+    await _api.delete(
+      '/admin/account',
+      body: {
+        'confirm_text': confirmText,
+        if (currentPassword != null && currentPassword.isNotEmpty)
+          'current_password': currentPassword,
+      },
+    );
   }
 
   // --- Onboarding Progress ---
@@ -463,7 +562,9 @@ class SettingsRepository {
   /// GET /admin/settings/staff → {items:[User]}.
   Future<List<StaffMember>> getStaff() async {
     final res = await _api.get('/admin/settings/staff');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     return list
         .whereType<Map>()
         .map((e) => StaffMember.fromJson(Map<String, dynamic>.from(e)))
@@ -473,7 +574,9 @@ class SettingsRepository {
   /// GET /admin/settings/roles → {items:[StaffRole]}.
   Future<List<StaffRole>> getRoles() async {
     final res = await _api.get('/admin/settings/roles');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     return list
         .whereType<Map>()
         .map((e) => StaffRole.fromJson(Map<String, dynamic>.from(e)))
@@ -486,13 +589,15 @@ class SettingsRepository {
     required String email,
     required String password,
     required String roleId,
-  }) =>
-      _api.post('/admin/settings/staff', body: {
-        'name': name,
-        'email': email,
-        'password': password,
-        'role_id': roleId,
-      });
+  }) => _api.post(
+    '/admin/settings/staff',
+    body: {
+      'name': name,
+      'email': email,
+      'password': password,
+      'role_id': roleId,
+    },
+  );
 
   /// PUT /admin/settings/staff/:id → ubah nama/email/peran (password tak diubah di sini).
   Future<void> updateStaff({
@@ -500,46 +605,54 @@ class SettingsRepository {
     required String name,
     required String email,
     required String roleId,
-  }) =>
-      _api.put('/admin/settings/staff/$id', body: {
-        'name': name,
-        'email': email,
-        'role_id': roleId,
-      });
+  }) => _api.put(
+    '/admin/settings/staff/$id',
+    body: {'name': name, 'email': email, 'role_id': roleId},
+  );
 
   /// DELETE /admin/settings/staff/:id.
-  Future<void> deleteStaff(String id) => _api.delete('/admin/settings/staff/$id');
+  Future<void> deleteStaff(String id) =>
+      _api.delete('/admin/settings/staff/$id');
 
   /// POST /admin/settings/roles → buat peran (name, description, permission_keys, is_default).
   Future<StaffRole> createRole(StaffRole r) async {
-    final res = await _api.post('/admin/settings/roles', body: {
-      'name': r.name,
-      'description': r.description,
-      'permission_keys': r.permissionKeys,
-      'is_default': r.isDefault,
-    });
+    final res = await _api.post(
+      '/admin/settings/roles',
+      body: {
+        'name': r.name,
+        'description': r.description,
+        'permission_keys': r.permissionKeys,
+        'is_default': r.isDefault,
+      },
+    );
     return res is Map ? StaffRole.fromJson(Map<String, dynamic>.from(res)) : r;
   }
 
   /// PUT /admin/settings/roles/:id → ubah peran.
   Future<StaffRole> updateRole(StaffRole r) async {
-    final res = await _api.put('/admin/settings/roles/${r.id}', body: {
-      'name': r.name,
-      'description': r.description,
-      'permission_keys': r.permissionKeys,
-      'is_default': r.isDefault,
-    });
+    final res = await _api.put(
+      '/admin/settings/roles/${r.id}',
+      body: {
+        'name': r.name,
+        'description': r.description,
+        'permission_keys': r.permissionKeys,
+        'is_default': r.isDefault,
+      },
+    );
     return res is Map ? StaffRole.fromJson(Map<String, dynamic>.from(res)) : r;
   }
 
   /// DELETE /admin/settings/roles/:id.
-  Future<void> deleteRole(String id) => _api.delete('/admin/settings/roles/$id');
+  Future<void> deleteRole(String id) =>
+      _api.delete('/admin/settings/roles/$id');
 
   /// GET /admin/settings/activity → {items:[AuditLogEntry]} (owner-only).
   /// Log aktivitas: siapa mengubah apa (staff/role/settings/publish).
   Future<List<ActivityEntry>> getActivity() async {
     final res = await _api.get('/admin/settings/activity');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
     return list
         .whereType<Map>()
         .map((e) => ActivityEntry.fromJson(Map<String, dynamic>.from(e)))
@@ -551,7 +664,9 @@ class SettingsRepository {
   Future<Map<String, dynamic>> getPaymentSetupStatus() async {
     try {
       final res = await _api.get('/admin/payment-setup/status');
-      if (res is Map && res['data'] is Map) return Map<String, dynamic>.from(res['data'] as Map);
+      if (res is Map && res['data'] is Map) {
+        return Map<String, dynamic>.from(res['data'] as Map);
+      }
       return res is Map ? Map<String, dynamic>.from(res) : {};
     } catch (_) {
       return {};

@@ -308,6 +308,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.GET("/referral-payout-settings", cfg.TenantHandler.GetReferralPayoutSettings)
 					ownerAdmin.GET("/bookinaja-balance", cfg.TenantHandler.GetBookinajaBalance)
 					ownerAdmin.GET("/bookinaja-balance/withdrawals", cfg.TenantHandler.ListBookinajaWithdrawals)
+					ownerAdmin.GET("/bookinaja-balance/transactions", cfg.TenantHandler.ListBookinajaBalanceTransactions)
 					ownerAdmin.POST("/bookinaja-balance/withdrawals", cfg.TenantHandler.CreateBookinajaWithdrawal)
 					ownerAdmin.POST("/bookinaja-balance/withdrawals/:id/cancel", cfg.TenantHandler.CancelBookinajaWithdrawal)
 					ownerAdmin.GET("/bookinaja-payout-account", cfg.TenantHandler.GetBookinajaPayoutAccount)

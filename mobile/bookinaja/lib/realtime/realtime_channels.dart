@@ -1,6 +1,7 @@
 String tenantBookingsChannel(String tenantId) => 'tenant:$tenantId:bookings';
 String tenantOrdersChannel(String tenantId) => 'tenant:$tenantId:orders';
 String tenantDashboardChannel(String tenantId) => 'tenant:$tenantId:dashboard';
+String tenantFinanceChannel(String tenantId) => 'tenant:$tenantId:finance';
 String tenantDevicesChannel(String tenantId) => 'tenant:$tenantId:devices';
 String tenantBookingChannel(String tenantId, String bookingId) => 'tenant:$tenantId:booking:$bookingId';
 

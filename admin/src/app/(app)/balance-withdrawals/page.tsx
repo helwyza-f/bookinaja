@@ -48,8 +48,10 @@ export default function BalanceWithdrawalsPage() {
   const [status, setStatus] = useState("pending");
   const [selected, setSelected] = useState<BalanceWithdrawal | null>(null);
 
-  const { data, isLoading, mutate } = useSWR(["balance-wd", page, status], () =>
-    getBalanceWithdrawals({ page, pageSize: PAGE_SIZE, status }),
+  const { data, isLoading, mutate } = useSWR(
+    ["balance-wd", page, status],
+    () => getBalanceWithdrawals({ page, pageSize: PAGE_SIZE, status }),
+    { refreshInterval: 5000, revalidateOnFocus: true },
   );
 
   const items = data?.items ?? [];

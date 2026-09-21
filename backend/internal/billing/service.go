@@ -24,6 +24,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	"github.com/helwiza/backend/internal/platform/qrisnotify"
+	"github.com/helwiza/backend/internal/platform/qrissettings"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/jmoiron/sqlx"
 )
@@ -283,6 +284,17 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 	submittedAt := now
 	reference := buildReferenceCode("MANUAL")
 	platformOwned := strings.EqualFold(strings.TrimSpace(method.Provider), "bookinaja_qris_static")
+	if platformOwned {
+		setting, settingErr := qrissettings.Get(ctx, s.db)
+		var consented bool
+		consentErr := s.db.GetContext(ctx, &consented, `SELECT EXISTS(SELECT 1 FROM qris_service_terms q JOIN tenant_qris_service_consents c ON c.terms_id=q.id AND c.tenant_id=$1 AND c.revoked_at IS NULL WHERE q.is_active=TRUE)`, tenantID)
+		if settingErr != nil || consentErr != nil || setting.ImageURL == "" || !consented {
+			return BookingCheckoutRes{}, errors.New("QRIS Bookinaja belum siap digunakan; periksa aset QR dan persetujuan tenant")
+		}
+	}
+	if platformOwned && strings.TrimSpace(proofURL) == "" {
+		return BookingCheckoutRes{}, errors.New("bukti pembayaran QRIS Bookinaja wajib diunggah")
+	}
 	verificationOwner := "tenant"
 	settlementStatus := "not_applicable"
 	attemptStatus := "awaiting_verification"
@@ -404,7 +416,102 @@ func (s *Service) VerifyManualBookingPayment(ctx context.Context, tenantID, atte
 }
 
 func (s *Service) PlatformVerifyManualBookingPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes, actor string) error {
-	return s.verifyManualBookingPayment(ctx, tenantID, attemptID, approve, notes, true, actor)
+	var after func()
+	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
+		var err error
+		after, err = s.PlatformVerifyManualBookingPaymentTx(ctx, tx, tenantID, attemptID, approve, notes, actor)
+		return err
+	})
+	if err == nil && after != nil {
+		after()
+	}
+	return err
+}
+
+// PlatformVerifyManualBookingPaymentTx menerapkan keputusan pembayaran ke
+// booking dan attempt di dalam transaksi milik pemanggil. Efek realtime/push
+// dikembalikan sebagai callback agar hanya dijalankan setelah commit berhasil.
+func (s *Service) PlatformVerifyManualBookingPaymentTx(ctx context.Context, tx *sqlx.Tx, tenantID, attemptID uuid.UUID, approve bool, notes, actor string) (func(), error) {
+	attempt, err := s.repo.GetBookingPaymentAttempt(ctx, tx, attemptID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if attempt.VerificationType != "manual" || attempt.VerificationOwner != "platform" {
+		return nil, errors.New("pembayaran ini bukan rekonsiliasi QRIS Bookinaja")
+	}
+	if (approve && attempt.Status == "verified" && attempt.SettlementStatus == "available") || (!approve && attempt.Status == "rejected" && attempt.SettlementStatus == "cancelled") {
+		return nil, nil
+	}
+	if attempt.Status != "awaiting_platform_verification" {
+		return nil, errors.New("attempt ini sudah diproses")
+	}
+	adminNote := strings.TrimSpace(notes)
+	var eventType string
+	if !approve {
+		meta := decodePaymentMethodMetadata(attempt.Metadata)
+		previousPaymentStatus := getMetadataString(meta, "previous_payment_status", "pending")
+		previousBookingStatus := getMetadataString(meta, "previous_booking_status", "pending")
+		previousPaidAmount := getMetadataFloat(meta, "previous_paid_amount")
+		previousBalanceDue := getMetadataFloat(meta, "previous_balance_due")
+		currentBooking, err := s.repo.GetBookingForPayment(ctx, tx, attempt.BookingID, tenantID)
+		if err != nil {
+			return nil, err
+		}
+		if strings.EqualFold(strings.TrimSpace(currentBooking.PaymentStatus), "awaiting_verification") {
+			statusToKeep := previousBookingStatus
+			if !strings.EqualFold(strings.TrimSpace(currentBooking.Status), strings.TrimSpace(previousBookingStatus)) {
+				statusToKeep = currentBooking.Status
+			}
+			if err := s.repo.RestoreBookingPaymentStatus(ctx, tx, attempt.BookingID, previousPaymentStatus, previousPaidAmount, previousBalanceDue, statusToKeep); err != nil {
+				return nil, err
+			}
+		}
+		if err := s.repo.MarkBookingPaymentAttemptStatus(ctx, tx, attempt.ID, "rejected", nil, &adminNote); err != nil {
+			return nil, err
+		}
+		if err := s.repo.MarkBookingPaymentAttemptPlatformReviewed(ctx, tx, attempt.ID, actor, "cancelled"); err != nil {
+			return nil, err
+		}
+		eventType = "payment.manual.rejected"
+	} else {
+		if attempt.PaymentScope == "settlement" {
+			err = s.repo.ApplyManualSettlementPayment(ctx, tx, attempt.BookingID, attempt.MethodCode)
+			eventType = "payment.settlement.paid"
+		} else {
+			err = s.repo.ApplyManualDepositPayment(ctx, tx, attempt.BookingID, attempt.MethodCode)
+			eventType = "payment.dp.paid"
+		}
+		if err != nil {
+			return nil, err
+		}
+		if err := s.repo.MarkBookingPaymentAttemptStatus(ctx, tx, attempt.ID, "verified", nil, &adminNote); err != nil {
+			return nil, err
+		}
+		if err := s.repo.MarkBookingPaymentAttemptPlatformReviewed(ctx, tx, attempt.ID, actor, "available"); err != nil {
+			return nil, err
+		}
+	}
+	info, _ := s.repo.GetBookingNotificationContext(ctx, tx, attempt.BookingID)
+	after := func() {
+		if info.BookingID == uuid.Nil {
+			return
+		}
+		s.repo.InvalidateReservationBookingCache(context.Background(), info.BookingID)
+		s.emitManualPaymentRealtime(eventType, info, attempt.PaymentScope, "", PaymentMethodOption{})
+		if s.custNotifier != nil && info.CustomerID != uuid.Nil {
+			data := map[string]string{"booking_id": info.BookingID.String()}
+			if approve {
+				go s.custNotifier.NotifyCustomer(context.Background(), info.CustomerID, "payment_verified", "Pembayaran diverifikasi", "Pembayaranmu sudah disetujui tim Bookinaja.", data)
+			} else {
+				body := "Pembayaranmu ditolak tim Bookinaja. Silakan cek detail booking dan coba lagi."
+				if adminNote != "" {
+					body = "Pembayaran ditolak: " + adminNote
+				}
+				go s.custNotifier.NotifyCustomer(context.Background(), info.CustomerID, "payment_rejected", "Pembayaran ditolak", body, data)
+			}
+		}
+	}
+	return after, nil
 }
 
 func (s *Service) verifyManualBookingPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes string, platform bool, actor string) error {

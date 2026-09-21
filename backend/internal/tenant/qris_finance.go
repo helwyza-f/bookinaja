@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/platform/qrissettings"
 )
 
 type BookinajaBalance struct {
@@ -37,6 +38,20 @@ type BookinajaWithdrawal struct {
 	PaidOutAt       *time.Time `db:"paid_out_at" json:"paid_out_at,omitempty"`
 	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
+}
+
+type BookinajaBalanceTransaction struct {
+	ID               uuid.UUID `db:"id" json:"id"`
+	SourceType       string    `db:"source_type" json:"source_type"`
+	SourceID         uuid.UUID `db:"source_id" json:"source_id"`
+	ReferenceCode    string    `db:"reference_code" json:"reference_code"`
+	GrossAmount      int64     `db:"gross_amount" json:"gross_amount"`
+	ProviderFee      int64     `db:"provider_fee" json:"provider_fee"`
+	NetAmount        int64     `db:"net_amount" json:"net_amount"`
+	SettlementStatus string    `db:"settlement_status" json:"settlement_status"`
+	ReservedAmount   int64     `db:"reserved_amount" json:"reserved_amount"`
+	PaidOutAmount    int64     `db:"paid_out_amount" json:"paid_out_amount"`
+	CreatedAt        time.Time `db:"created_at" json:"created_at"`
 }
 
 type QRISServiceTerms struct {
@@ -75,6 +90,20 @@ func (r *Repository) ListBookinajaWithdrawals(ctx context.Context, tenantID uuid
 	return out, err
 }
 
+func (r *Repository) ListBookinajaBalanceTransactions(ctx context.Context, tenantID uuid.UUID) ([]BookinajaBalanceTransaction, error) {
+	var out []BookinajaBalanceTransaction
+	err := r.db.SelectContext(ctx, &out, `SELECT r.id,r.source_type,r.source_id,r.reference_code,
+		r.gross_amount,r.provider_fee,r.net_amount,r.settlement_status,r.created_at,
+		COALESCE(SUM(CASE WHEN w.status IN ('pending','processing') THEN a.amount ELSE 0 END),0) reserved_amount,
+		COALESCE(SUM(CASE WHEN w.status='paid_out' THEN a.amount ELSE 0 END),0) paid_out_amount
+		FROM platform_payment_reconciliations r
+		LEFT JOIN tenant_balance_withdrawal_allocations a ON a.reconciliation_id=r.id
+		LEFT JOIN tenant_balance_withdrawals w ON w.id=a.withdrawal_id
+		WHERE r.tenant_id=$1 AND r.status='verified'
+		GROUP BY r.id ORDER BY r.reviewed_at DESC,r.created_at DESC`, tenantID)
+	return out, err
+}
+
 func (r *Repository) CreateBookinajaWithdrawal(ctx context.Context, tenantID, actorID uuid.UUID, amount int64, note string) (BookinajaWithdrawal, error) {
 	if amount <= 0 {
 		return BookinajaWithdrawal{}, errors.New("nominal penarikan harus lebih besar dari nol")
@@ -109,6 +138,41 @@ func (r *Repository) CreateBookinajaWithdrawal(ctx context.Context, tenantID, ac
 	if err != nil {
 		return BookinajaWithdrawal{}, err
 	}
+	remaining := amount
+	type availableReconciliation struct {
+		ID        uuid.UUID `db:"id"`
+		Available int64     `db:"available"`
+	}
+	var credits []availableReconciliation
+	if err = tx.SelectContext(ctx, &credits, `SELECT r.id,
+		r.net_amount-COALESCE(SUM(CASE WHEN aw.status IN ('pending','processing','paid_out') THEN a.amount ELSE 0 END),0) available
+		FROM platform_payment_reconciliations r
+		LEFT JOIN tenant_balance_withdrawal_allocations a ON a.reconciliation_id=r.id
+		LEFT JOIN tenant_balance_withdrawals aw ON aw.id=a.withdrawal_id
+		WHERE r.tenant_id=$1 AND r.status='verified'
+		GROUP BY r.id,r.net_amount HAVING r.net_amount-COALESCE(SUM(CASE WHEN aw.status IN ('pending','processing','paid_out') THEN a.amount ELSE 0 END),0)>0
+		ORDER BY MIN(r.reviewed_at) ASC,MIN(r.created_at) ASC`, tenantID); err != nil {
+		return BookinajaWithdrawal{}, err
+	}
+	for _, credit := range credits {
+		if remaining == 0 {
+			break
+		}
+		allocated := credit.Available
+		if allocated > remaining {
+			allocated = remaining
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO tenant_balance_withdrawal_allocations(withdrawal_id,reconciliation_id,amount) VALUES($1,$2,$3)`, w.ID, credit.ID, allocated); err != nil {
+			return BookinajaWithdrawal{}, err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE platform_payment_reconciliations SET settlement_status='held_for_withdrawal',updated_at=NOW() WHERE id=$1`, credit.ID); err != nil {
+			return BookinajaWithdrawal{}, err
+		}
+		remaining -= allocated
+	}
+	if remaining != 0 {
+		return BookinajaWithdrawal{}, errors.New("alokasi saldo rekonsiliasi tidak mencukupi")
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
 		VALUES($1,$2,'tenant_owner',$3,'balance.withdrawal_requested','withdrawal',$4,jsonb_build_object('amount',$5::bigint))`,
 		uuid.New(), tenantID, actorID.String(), w.ID, amount); err != nil {
@@ -132,6 +196,13 @@ func (r *Repository) CancelBookinajaWithdrawal(ctx context.Context, tenantID, id
 		return errors.New("withdrawal tidak dapat dibatalkan")
 	}
 	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE platform_payment_reconciliations r SET settlement_status=CASE
+		WHEN EXISTS(SELECT 1 FROM tenant_balance_withdrawal_allocations a JOIN tenant_balance_withdrawals w ON w.id=a.withdrawal_id WHERE a.reconciliation_id=r.id AND w.status IN ('pending','processing')) THEN 'held_for_withdrawal'
+		WHEN EXISTS(SELECT 1 FROM tenant_balance_withdrawal_allocations a JOIN tenant_balance_withdrawals w ON w.id=a.withdrawal_id WHERE a.reconciliation_id=r.id AND w.status='paid_out') THEN 'paid_out'
+		ELSE 'available' END,updated_at=NOW()
+		WHERE r.id IN (SELECT reconciliation_id FROM tenant_balance_withdrawal_allocations WHERE withdrawal_id=$1)`, id); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
@@ -179,6 +250,11 @@ func (r *Repository) HasPayoutAccount(ctx context.Context, tenantID uuid.UUID) (
 	var ok bool
 	err := r.db.GetContext(ctx, &ok, `SELECT COALESCE(payout_bank_name,'')<>'' AND COALESCE(payout_account_name,'')<>'' AND COALESCE(payout_account_number,'')<>'' FROM tenants WHERE id=$1`, tenantID)
 	return ok, err
+}
+
+func (r *Repository) HasBookinajaQRISAsset(ctx context.Context) (bool, error) {
+	setting, err := qrissettings.Get(ctx, r.db)
+	return strings.TrimSpace(setting.ImageURL) != "", err
 }
 
 func (r *Repository) GetBookinajaPayoutAccount(ctx context.Context, tenantID uuid.UUID) (TenantReferralPayoutSettings, error) {

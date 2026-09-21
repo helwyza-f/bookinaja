@@ -442,6 +442,7 @@ class _HomeShellState extends State<HomeShell> {
         // layar Operations untuk menyalakan subscription ini.
         tenantOrdersChannel(workspaceSlug),
         tenantDashboardChannel(workspaceSlug),
+        tenantFinanceChannel(workspaceSlug),
         tenantDevicesChannel(workspaceSlug),
       ], source: 'shell');
     }
