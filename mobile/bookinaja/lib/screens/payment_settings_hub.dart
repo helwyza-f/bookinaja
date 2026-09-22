@@ -9,10 +9,8 @@ import '../widgets/adaptive_page.dart';
 import 'payment_methods_settings.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
-import 'qris_bookinaja_screen.dart';
-import 'saldo_bookinaja_screen.dart';
+import 'qris_bookinaja_hub.dart';
 import 'cash_drawer_settings_screen.dart';
-import 'inventory_settings_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'booking_dp_settings.dart';
 import 'cancellation_settings.dart';
@@ -49,11 +47,8 @@ class PaymentSettingsHubScreen extends StatelessWidget {
               'Transfer, e-wallet, QRIS, tunai',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentMethodsSettingsScreen()))),
           _tile(context, Icons.qr_code_2_rounded, 'QRIS Bookinaja',
-              'Verifikasi manual oleh tim Bookinaja',
-              () => Navigator.of(context).push(adaptiveRoute(const QrisBookinajaScreen()))),
-          _tile(context, Icons.account_balance_wallet_rounded, 'Saldo Bookinaja',
-              'Saldo payable & penarikan',
-              () => Navigator.of(context).push(adaptiveRoute(const SaldoBookinajaScreen()))),
+              'Verifikasi, saldo & penarikan',
+              () => Navigator.of(context).push(adaptiveRoute(const QrisBookinajaHubScreen()))),
           _tile(context, Icons.vpn_key_outlined, 'Payment gateway',
               'Midtrans / Xendit otomatis',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentGatewaySettingsScreen()))),
@@ -64,10 +59,6 @@ class PaymentSettingsHubScreen extends StatelessWidget {
           _tile(context, Icons.receipt_long_outlined, 'Nota / struk',
               'Branding, template & printer',
               () => Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen()))),
-          if (auth.can(Perm.inventoryRead))
-            _tile(context, Icons.inventory_2_outlined, 'Stok & Inventory',
-                'Lacak stok & opname (opsional)',
-                () => Navigator.of(context).push(adaptiveRoute(const InventorySettingsScreen()))),
           const SizedBox(height: 18),
 
           // KEBIJAKAN — khusus booking (DP & pembatalan). Alur bayar self-order
