@@ -30,11 +30,13 @@ class BookinajaAutoWithdraw {
   final bool enabled;
   final int intervalDays;
   final int minAmount;
+  final String nextRunAt;
 
   const BookinajaAutoWithdraw({
     this.enabled = false,
     this.intervalDays = 3,
     this.minAmount = 50000,
+    this.nextRunAt = '',
   });
 
   static int _money(dynamic v) =>
@@ -47,6 +49,7 @@ class BookinajaAutoWithdraw {
             ? 3
             : _money(j['interval_days']),
         minAmount: _money(j['min_amount']),
+        nextRunAt: '${j['next_run_at'] ?? ''}',
       );
 
   BookinajaAutoWithdraw copyWith({
@@ -57,6 +60,7 @@ class BookinajaAutoWithdraw {
     enabled: enabled ?? this.enabled,
     intervalDays: intervalDays ?? this.intervalDays,
     minAmount: minAmount ?? this.minAmount,
+    nextRunAt: nextRunAt,
   );
 }
 
@@ -70,6 +74,7 @@ class BookinajaWithdrawal {
   final String tenantNote;
   final String adminNote;
   final String payoutReference;
+  final String payoutProofUrl;
   final String requestedAt;
   final String? paidOutAt;
 
@@ -83,6 +88,7 @@ class BookinajaWithdrawal {
     this.tenantNote = '',
     this.adminNote = '',
     this.payoutReference = '',
+    this.payoutProofUrl = '',
     this.requestedAt = '',
     this.paidOutAt,
   });
@@ -112,6 +118,7 @@ class BookinajaWithdrawal {
         tenantNote: '${j['tenant_note'] ?? ''}',
         adminNote: '${j['admin_note'] ?? ''}',
         payoutReference: '${j['payout_reference'] ?? ''}',
+        payoutProofUrl: '${j['payout_proof_url'] ?? ''}',
         requestedAt: '${j['requested_at'] ?? ''}',
         paidOutAt: j['paid_out_at'] == null ? null : '${j['paid_out_at']}',
       );

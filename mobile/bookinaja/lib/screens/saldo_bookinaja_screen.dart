@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/qris_bookinaja.dart';
 import '../realtime/realtime_bus.dart';
@@ -368,6 +369,22 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                     () => _autoDraft = _autoDraft.copyWith(minAmount: v.round()),
                   ),
           ),
+          if (_auto.enabled && _auto.nextRunAt.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: Text(
+                'Pengajuan berikutnya dibuat otomatis pada ${_fmtDate(_auto.nextRunAt)}. '
+                'Transfer diproses tim Bookinaja maksimal H+1 hari kerja setelah pengajuan.',
+                style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
+              ),
+            ),
+          ],
         ],
         if (_autoDirty) ...[
           const SizedBox(height: 6),
@@ -580,8 +597,13 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                   ),
                   if (w.requestedAt.isNotEmpty)
                     Text(
-                      'Diajukan ${_fmtDate(w.requestedAt)}',
+                      'Diajukan ${_fmtDateTime(w.requestedAt)}',
                       style: BKText.captionN.copyWith(color: BK.ink3),
+                    ),
+                  if ((w.paidOutAt ?? '').isNotEmpty)
+                    Text(
+                      'Dibayar ${_fmtDateTime(w.paidOutAt!)}',
+                      style: BKText.captionN.copyWith(color: BK.live),
                     ),
                   if (w.adminNote.isNotEmpty)
                     Padding(
@@ -595,6 +617,31 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                     Text(
                       'Ref payout: ${w.payoutReference}',
                       style: BKText.captionN.copyWith(color: BK.ink3),
+                    ),
+                  if (w.payoutProofUrl.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: InkWell(
+                        onTap: () => _openUrl(w.payoutProofUrl),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.receipt_long_outlined,
+                              size: 15,
+                              color: BK.accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Lihat bukti transfer',
+                              style: BKText.bodySm.copyWith(
+                                color: BK.accent,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   if (w.isPending) ...[
                     const SizedBox(height: 8),
@@ -638,6 +685,23 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
         style: BKText.small.copyWith(color: fg, fontWeight: FontWeight.w700),
       ),
     );
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (mounted) BkToast.error(context, 'Tidak bisa membuka bukti');
+    }
+  }
+
+  String _fmtDateTime(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    final l = d.toLocal();
+    final hh = l.hour.toString().padLeft(2, '0');
+    final mm = l.minute.toString().padLeft(2, '0');
+    return '${_fmtDate(iso)} $hh:$mm';
   }
 
   String _fmtDate(String iso) {
