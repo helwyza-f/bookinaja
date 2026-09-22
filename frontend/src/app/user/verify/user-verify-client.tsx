@@ -14,8 +14,6 @@ export default function UserVerifyClient() {
   const [message, setMessage] = useState("Menyiapkan akses customer...");
   const nextStep = searchParams.get("next");
   const accessKind = searchParams.get("kind") === "order" ? "order" : "booking";
-  const paymentScope =
-    searchParams.get("scope") === "settlement" ? "settlement" : "deposit";
 
   useEffect(() => {
     const code = searchParams.get("code") || searchParams.get("token");
@@ -51,10 +49,12 @@ export default function UserVerifyClient() {
         );
 
         if (nextStep === "payment") {
+          // Tanpa halaman bayar terpisah — panel bayar sudah inline di detail
+          // (mirror mobile). Arahkan langsung ke detail booking/order.
           router.replace(
             accessKind === "order"
-              ? `/user/me/orders/${entityID}/payment`
-              : `/user/me/bookings/${entityID}/payment?scope=${paymentScope}`,
+              ? `/user/me/orders/${entityID}`
+              : `/user/me/bookings/${entityID}`,
           );
           return;
         }
@@ -89,7 +89,7 @@ export default function UserVerifyClient() {
     return () => {
       cancelled = true;
     };
-  }, [accessKind, nextStep, paymentScope, router, searchParams]);
+  }, [accessKind, nextStep, router, searchParams]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">

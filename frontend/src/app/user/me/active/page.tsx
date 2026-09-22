@@ -215,7 +215,7 @@ function ActiveOrderRow({ order }: { order: CustomerPortalItem }) {
             asChild
             className="h-10 rounded-2xl bg-emerald-600 px-3 text-white hover:bg-emerald-500"
           >
-            <Link href={`/user/me/orders/${order.id}/payment`}>
+            <Link href={`/user/me/orders/${order.id}`}>
               <Wallet className="mr-2 h-4 w-4" />
               Bayar
             </Link>

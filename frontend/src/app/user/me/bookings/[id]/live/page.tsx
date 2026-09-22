@@ -887,7 +887,7 @@ export default function CustomerBookingDetail() {
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Button
-              onClick={() => router.push(`/user/me/bookings/${booking.id}/payment?scope=deposit`)}
+              onClick={() => router.push(`/user/me/bookings/${booking.id}`)}
               disabled={depositAmount <= 0 || paymentStatus !== "pending" || searchParams.get("notice") === "deposit_methods_unavailable"}
               className="h-auto min-h-[78px] flex-col items-start justify-between rounded-2xl bg-blue-600 px-4 py-3 text-left text-white hover:bg-blue-500"
             >
@@ -895,7 +895,7 @@ export default function CustomerBookingDetail() {
               <span className="text-sm font-semibold">{depositLabel}</span>
             </Button>
             <Button
-              onClick={() => router.push(`/user/me/bookings/${booking.id}/payment?scope=settlement`)}
+              onClick={() => router.push(`/user/me/bookings/${booking.id}`)}
               disabled={sessionStatus !== "completed" || balanceDue <= 0 || searchParams.get("notice") === "settlement_methods_unavailable"}
               variant="outline"
               className="h-auto min-h-[78px] flex-col items-start justify-between rounded-2xl px-4 py-3 text-left"
