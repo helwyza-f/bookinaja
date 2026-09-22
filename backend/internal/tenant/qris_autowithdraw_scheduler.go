@@ -40,16 +40,36 @@ type AutoWithdrawScheduler struct {
 	stopChan  chan struct{}
 }
 
-func NewAutoWithdrawScheduler(repo *Repository) *AutoWithdrawScheduler {
-	target := strings.TrimSpace(os.Getenv(autoWithdrawOpsTarget))
-	if target == "" {
-		target = strings.TrimSpace(os.Getenv(reconciliationTarget))
+// resolvePayoutOpsTarget mengembalikan nomor/grup WA operasional. Utamakan env
+// khusus payout; bila kosong pakai grup rekonsiliasi QRIS yang sudah ada.
+func resolvePayoutOpsTarget() string {
+	if t := strings.TrimSpace(os.Getenv(autoWithdrawOpsTarget)); t != "" {
+		return t
 	}
+	return strings.TrimSpace(os.Getenv(reconciliationTarget))
+}
+
+func NewAutoWithdrawScheduler(repo *Repository) *AutoWithdrawScheduler {
 	return &AutoWithdrawScheduler{
 		repo:      repo,
 		sender:    fonnteWASender{},
-		opsTarget: target,
+		opsTarget: resolvePayoutOpsTarget(),
 		stopChan:  make(chan struct{}),
+	}
+}
+
+// NotifyPayoutRequest mengirim satu pesan WA ke grup ops saat ada permintaan
+// penarikan (mis. pengajuan manual tenant). Non-blocking; kegagalan diabaikan.
+func NotifyPayoutRequest(repo *Repository, w BookinajaWithdrawal) {
+	target := resolvePayoutOpsTarget()
+	if target == "" {
+		return
+	}
+	var name string
+	_ = repo.db.GetContext(context.Background(), &name, `SELECT name FROM tenants WHERE id=$1`, w.TenantID)
+	msg := buildPayoutDigest("Permintaan Payout QRIS Bookinaja", []AutoCreatedWithdrawal{{Withdrawal: w, TenantName: name}})
+	if _, err := fonnte.SendMessage(target, msg); err != nil {
+		log.Printf("autowithdraw: kirim WA permintaan payout gagal: %v", err)
 	}
 }
 
@@ -97,17 +117,17 @@ func (s *AutoWithdrawScheduler) runOnce(ctx context.Context) {
 	if len(created) == 0 || s.opsTarget == "" {
 		return
 	}
-	if _, err := s.sender.Send(s.opsTarget, buildPayoutDigest(created)); err != nil {
+	if _, err := s.sender.Send(s.opsTarget, buildPayoutDigest("Jadwal Payout QRIS Bookinaja (auto)", created)); err != nil {
 		log.Printf("autowithdraw: kirim WA ops gagal: %v", err)
 	}
 }
 
-// buildPayoutDigest menyusun pesan rekap payout terjadwal untuk grup ops.
-func buildPayoutDigest(items []AutoCreatedWithdrawal) string {
+// buildPayoutDigest menyusun pesan rekap payout untuk grup ops (auto & manual).
+func buildPayoutDigest(title string, items []AutoCreatedWithdrawal) string {
 	var b strings.Builder
-	b.WriteString("🔔 *Jadwal Payout QRIS Bookinaja*\n")
+	b.WriteString("🔔 *" + title + "*\n")
 	b.WriteString(time.Now().Format("02 Jan 2006 15:04") + "\n")
-	b.WriteString(fmt.Sprintf("%d pengajuan penarikan otomatis dibuat:\n\n", len(items)))
+	b.WriteString(fmt.Sprintf("%d permintaan penarikan:\n\n", len(items)))
 	var total int64
 	for _, it := range items {
 		w := it.Withdrawal

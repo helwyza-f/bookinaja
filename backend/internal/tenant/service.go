@@ -3786,6 +3786,8 @@ func (s *Service) CreateBookinajaWithdrawal(ctx context.Context, tenantID, actor
 	w, err := s.repo.CreateBookinajaWithdrawal(ctx, tenantID, actorID, amount, note)
 	if err == nil {
 		s.emitFinanceRealtime(tenantID, "finance.withdrawal.requested", w.ID, amount)
+		// Kabari grup ops via WA bahwa ada permintaan payout (fire-and-forget).
+		go NotifyPayoutRequest(s.repo, w)
 	}
 	return w, err
 }
