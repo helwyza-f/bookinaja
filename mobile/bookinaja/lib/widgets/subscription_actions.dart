@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/api_client.dart';
 import '../models/subscription.dart';
 import '../repositories/billing_repository.dart';
+import '../screens/manual_subscription_payment_screen.dart';
 import '../screens/payment_webview_screen.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
@@ -31,6 +32,35 @@ Future<bool> runSubscriptionCheckout(
 
   final billing = context.read<BillingRepository>();
   try {
+    // Metode bayar langganan diatur granular dari admin platform: manual QRIS,
+    // gateway, atau gateway sandbox (demo). Pilih alur sesuai konfigurasi.
+    final opts = await billing.getSubscriptionPaymentOptions();
+    if (!context.mounted) return false;
+
+    // Prioritas: manual QRIS bila aktif (jalur produksi tanpa gateway prod).
+    if (opts.manualQrisEnabled) {
+      final order = await billing.startManualSubscription(plan: planKey, interval: interval);
+      if (!context.mounted) return false;
+      final done = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => ManualSubscriptionPaymentScreen(order: order)),
+      );
+      if (done == true) await auth.refreshAppMode();
+      return done == true;
+    }
+
+    // Gateway sandbox → jangan tagih tenant asli; beri peringatan jelas.
+    if (opts.gatewayEnabled && opts.gatewayIsSandbox) {
+      BkToast.info(context, 'Pembayaran belum aktif',
+          subtitle: 'Gateway masih mode demo (sandbox). Hubungi Bookinaja untuk aktivasi.');
+      return false;
+    }
+
+    if (!opts.gatewayEnabled) {
+      BkToast.info(context, 'Metode bayar belum tersedia',
+          subtitle: 'Belum ada metode pembayaran langganan yang aktif.');
+      return false;
+    }
+
     final res = await billing.checkout(plan: planKey, interval: interval);
     if (!context.mounted) return false;
     if (!res.hasPaymentPage) {
