@@ -3582,6 +3582,12 @@ func manualMethodUsable(m TenantPaymentMethod) bool {
 		return filled("bank_name") && filled("account_name") && filled("account_number")
 	case "qris_static":
 		return filled("qr_image_url")
+	case "bookinaja_qris_static":
+		// QRIS Bookinaja dikelola platform: aktivasinya sudah di-gate saat save
+		// (asset platform + rekening payout + consent T&C aktif). Jadi metode
+		// online yang aktif ini sudah cukup jadi jalur pembayaran online →
+		// tak perlu paksa tenant setup metode lain.
+		return true
 	default:
 		return false
 	}
