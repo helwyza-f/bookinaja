@@ -68,6 +68,7 @@ type CustomerOrderDetail = {
   grand_total?: number;
   paid_amount?: number;
   balance_due?: number;
+  self_order_payment_timing?: string; // pay_first | pay_later
   items?: OrderItem[];
   payment_methods?: PaymentMethod[];
   payment_attempts?: OrderAttempt[];
@@ -289,11 +290,11 @@ export default function CustomerOrderDetailPage() {
           ) : null}
         </div>
 
-        {meta.canPay ? (
+        {meta.payHint ? (
           <div className="mt-2.5 flex items-start gap-2 rounded-[0.7rem] bg-[#FDEEDD] p-2.5 dark:bg-[#F5730A]/10">
             <Info className="mt-0.5 h-[15px] w-[15px] shrink-0 text-[#F5730A]" />
             <p className="text-[11.5px] leading-snug text-[#475069] dark:text-slate-300">
-              Bayar online sekarang lewat panel di bawah, atau langsung di kasir. Pilih salah satu — jangan keduanya.
+              {meta.payHint}
             </p>
           </div>
         ) : null}
@@ -394,6 +395,14 @@ function deriveMeta(o: CustomerOrderDetail | null) {
     (a) => a.status === "submitted" || a.status === "awaiting_verification",
   );
   const canPay = !isCancelled && !isSettled && balance > 0 && !hasPending;
+  // Kejelasan kapan bayar dari kebijakan self-order tenant:
+  // pay_first = bayar dulu agar diproses, pay_later = boleh bayar di kasir.
+  const payFirst = String(o?.self_order_payment_timing || "pay_first").toLowerCase() !== "pay_later";
+  const payHint = !canPay
+    ? undefined
+    : payFirst
+      ? `Bayar dulu ${rupiah(balance)} agar pesanan diproses.`
+      : `Bayar di kasir, atau bayar online sekarang (${rupiah(balance)}).`;
   const fIdx = fulfillmentIndex(o?.fulfillment_status);
   const showFulfillment = isSelfOrder && !isCancelled && !isCompleted;
   const readyUnsettled = fIdx === 2 && !isSettled;
@@ -436,5 +445,6 @@ function deriveMeta(o: CustomerOrderDetail | null) {
     fulfillHeadline,
     fulfillSub,
     paymentLabel,
+    payHint,
   };
 }

@@ -764,7 +764,7 @@ export default function CustomerBookingDetail() {
                 </p>
                 <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
                   {!hasPaidDp
-                    ? `${depositLabel} dulu.`
+                    ? `${depositLabel} Rp ${depositAmount.toLocaleString("id-ID")} dulu untuk mengaktifkan.`
                     : !isTimeReached
                       ? "Belum masuk jam mulai."
                       : "Siap diaktifkan."}

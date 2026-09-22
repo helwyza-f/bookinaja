@@ -389,6 +389,10 @@ function deriveBookingMeta(b: BookingDetail | null): Meta {
 
   // Scope pembayaran aktif: DP saat masih menunggu bayar; pelunasan saat sesi
   // sudah selesai tapi masih ada sisa tagihan.
+  // Kejelasan kapan & berapa bayar, diturunkan dari mode kebijakan tenant:
+  // full = bayar penuh di depan, partial = DP %, none = bayar saat datang.
+  const mode = String(b?.payment_mode || "").toLowerCase();
+  const paidUp = payment === "settled" || payment === "paid";
   let pay: Meta["pay"];
   let hint: string | undefined;
   if (status === "cancelled") {
@@ -400,25 +404,29 @@ function deriveBookingMeta(b: BookingDetail | null): Meta {
         String(a.method_code || "").toLowerCase() === "bookinaja_qris_static",
     );
     hint = awaitingBookinaja
-      ? "Pembayaranmu sedang diverifikasi tim Bookinaja."
-      : "Bukti bayarmu sedang diverifikasi tenant.";
-  } else if (payment === "pending" && deposit > 0) {
-    hint = String(b?.payment_mode || "").toLowerCase() === "full"
-      ? "Selesaikan pembayaran penuh agar sesi bisa diaktifkan tepat waktu."
-      : "Selesaikan DP agar jadwalmu terkunci.";
-    // DP: cash tak berlaku untuk DP (butuh jalur online/manual berbukti).
+      ? "Pembayaran sedang diverifikasi tim Bookinaja."
+      : "Bukti bayar sedang diverifikasi tenant.";
+  } else if (status === "completed" && balance > 0) {
+    hint = `Sesi selesai. Lunasi sisa ${rupiah(balance)} di bawah.`;
+    pay = { scope: "settlement", amount: balance, methods };
+  } else if (paidUp) {
+    hint = status === "completed" ? undefined : "Lunas. Buka Live saat jadwal untuk mengaktifkan sesi.";
+  } else if (payment === "partial_paid") {
+    hint = `DP sudah masuk. Sisa ${rupiah(balance)} dibayar saat datang.`;
+  } else if (deposit > 0) {
+    // Ada tagihan di muka → full (deposit = total) atau DP parsial.
+    hint = mode === "full"
+      ? `Bayar penuh ${rupiah(deposit)} sebelum sesi bisa diaktifkan.`
+      : `Bayar DP ${rupiah(deposit)} sekarang; sisa ${rupiah(balance)} saat datang.`;
+    // DP/penuh di muka butuh jalur online/manual berbukti — cash tak berlaku.
     pay = {
       scope: "deposit",
       amount: deposit,
       methods: methods.filter((m) => String(m.code || "").toLowerCase() !== "cash"),
     };
-  } else if (status === "completed" && balance > 0) {
-    hint = "Sesi selesai. Lunasi sisa tagihan di bawah.";
-    pay = { scope: "settlement", amount: balance, methods };
-  } else if (status === "completed") {
-    hint = "Booking selesai. Tidak ada tagihan tersisa.";
   } else {
-    hint = "Saat tiba di jadwal, buka Live controller untuk mengaktifkan sesi.";
+    // Mode "bayar nanti": tanpa uang muka.
+    hint = "Tanpa bayar di muka — bayar langsung di tempat saat datang.";
   }
 
   return { session, payment: paymentPill, hint, pay };
