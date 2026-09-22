@@ -122,3 +122,19 @@ export function KVRow({
 export const ink = "text-[#0D1526] dark:text-white";
 export const ink2 = "text-[#475069] dark:text-slate-300";
 export const ink3 = "text-[#8A93A8] dark:text-slate-500";
+
+/** Empty state seragam: kartu dashed + pesan (opsional aksi), pakai token kit. */
+export function EmptyState({
+  title,
+  action,
+}: {
+  title: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-[1.2rem] border border-dashed border-[#E2E6EE] bg-white px-4 py-7 text-center dark:border-white/10 dark:bg-[#0b0f19]">
+      <p className={cn("text-[13px] leading-6", ink2)}>{title}</p>
+      {action ? <div className="mt-3 flex justify-center">{action}</div> : null}
+    </div>
+  );
+}

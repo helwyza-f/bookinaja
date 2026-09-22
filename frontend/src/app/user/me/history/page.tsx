@@ -9,6 +9,7 @@ import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/customer/customer-kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   type CustomerPortalItem,
@@ -208,11 +209,7 @@ export default function UserHistoryPage() {
             })}
           </section>
         ) : (
-          !orders.length ? <Card className="rounded-[1.5rem] border-dashed border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-            <CardContent className="p-5 text-sm text-slate-500 dark:text-slate-400">
-              Belum ada riwayat transaksi.
-            </CardContent>
-          </Card> : null
+          !orders.length ? <EmptyState title="Belum ada riwayat transaksi." /> : null
         )}
       </div>
     </div>

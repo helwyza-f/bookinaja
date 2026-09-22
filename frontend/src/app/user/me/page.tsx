@@ -21,6 +21,7 @@ import { getTenantUrl } from "@/lib/tenant";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/customer/customer-kit";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -353,11 +354,7 @@ export default function UserDashboardPage() {
             ))}
           </div>
         ) : (
-          <Card className="rounded-[1.5rem] border-dashed border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-            <CardContent className="p-4 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Belum ada booking aktif. Bagian discovery di bawah jadi pintu tercepat untuk mulai cari tempat baru.
-            </CardContent>
-          </Card>
+          <EmptyState title="Belum ada booking aktif — mulai jelajah di bawah." />
         )}
       </section>
 

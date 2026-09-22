@@ -18,6 +18,7 @@ import { getTenantUrl } from "@/lib/tenant";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/customer/customer-kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   type CustomerPortalItem,
@@ -152,19 +153,18 @@ export default function UserActiveBookingsPage() {
         </div>
       ) : (
         !orders.length ? (
-        <Card className="rounded-[1.75rem] border-dashed border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <CardContent className="space-y-3 p-5">
-            <p className="text-sm font-medium text-slate-900 dark:text-white">
-              Belum ada transaksi aktif.
-            </p>
-            <Button
-              onClick={() => router.push("/user/me")}
-              className="h-11 rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
-            >
-              Kembali ke Home
-            </Button>
-          </CardContent>
-        </Card>
+          <EmptyState
+            title="Belum ada transaksi aktif."
+            action={
+              <Button
+                onClick={() => router.push("/user/me")}
+                variant="outline"
+                className="h-10 rounded-2xl px-4"
+              >
+                Kembali ke Home
+              </Button>
+            }
+          />
         ) : null
       )}
     </div>
