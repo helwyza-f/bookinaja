@@ -1449,6 +1449,9 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
     ),
   );
   if (outcome == null || !context.mounted) return;
+  // Pembayaran lunas memotong stok di server → segarkan grid menu agar badge
+  // "Sisa N porsi" ikut turun (senyap, tak mengedipkan daftar).
+  ctrl.load(silent: true);
   if (outcome.keptOpen) {
     BkToast.success(context, 'Pembayaran tercatat', subtitle: 'Bon tetap terbuka di Pesanan terbuka.');
   } else {
