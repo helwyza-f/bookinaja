@@ -345,7 +345,7 @@ func (r *Repository) UpdateBalanceWithdrawal(ctx context.Context, id uuid.UUID, 
 		balance -= w.Amount
 		dedupe := "bookinaja-qris-payout:" + w.ID.String()
 		_, err = tx.ExecContext(ctx, `INSERT INTO tenant_ledger_entries(id,tenant_id,source_type,source_id,source_ref,transaction_status,payment_type,direction,gross_amount,platform_fee,net_amount,balance_after,status,dedupe_key,raw_payload,created_at,updated_at)
-			VALUES($1,$2,'payout',$3,$4,'settlement','bank_transfer','debit',$5,0,$5,$6,'settled',$7,jsonb_build_object('withdrawal_id',$3::text),NOW(),NOW()) ON CONFLICT(dedupe_key) DO NOTHING`, uuid.New(), w.TenantID, w.ID, reference, w.Amount, balance, dedupe)
+			VALUES($1,$2,'payout',$3,$4,'settlement','bank_transfer','debit',$5,0,$5,$6,'settled',$7,jsonb_build_object('withdrawal_id',$8::text),NOW(),NOW()) ON CONFLICT(dedupe_key) DO NOTHING`, uuid.New(), w.TenantID, w.ID, reference, w.Amount, balance, dedupe, w.ID.String())
 		if err == nil {
 			_, err = tx.ExecContext(ctx, `UPDATE tenant_balance_withdrawals SET status='paid_out',admin_note=$2,reviewed_by=$3,payout_reference=$4,payout_proof_url=$5,reviewed_at=COALESCE(reviewed_at,NOW()),paid_out_at=NOW(),updated_at=NOW() WHERE id=$1`, id, note, actor, reference, proofURL)
 		}
