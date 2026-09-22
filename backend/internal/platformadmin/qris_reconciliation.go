@@ -324,8 +324,13 @@ func (r *Repository) UpdateBalanceWithdrawal(ctx context.Context, id uuid.UUID, 
 		if w.Status != "processing" {
 			return errors.New("withdrawal harus berstatus processing")
 		}
+		if strings.TrimSpace(proofURL) == "" {
+			return errors.New("bukti transfer wajib diunggah")
+		}
+		// Referensi opsional; bila kosong pakai referensi sistem agar ledger
+		// dan riwayat payout tetap punya penanda yang bisa dilacak.
 		if strings.TrimSpace(reference) == "" {
-			return errors.New("referensi payout wajib diisi")
+			reference = "PAYOUT-" + strings.ToUpper(w.ID.String()[:8])
 		}
 		if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, w.TenantID.String()); err != nil {
 			return err

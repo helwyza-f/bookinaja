@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, X, Banknote, Loader2, Copy } from "lucide-react";
+import { Check, X, Banknote, Loader2, Copy, Upload, Paperclip } from "lucide-react";
 import {
   updateBalanceWithdrawal,
+  uploadPlatformImage,
   type BalanceWithdrawal,
 } from "@/lib/platform-admin";
 import { formatIDR, formatDateTime } from "@/lib/format";
@@ -65,14 +66,34 @@ export function WithdrawalDetailSheet({
   const [note, setNote] = useState("");
   const [reference, setReference] = useState("");
   const [proofURL, setProofURL] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState<null | "process" | "reject" | "payout">(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setNote("");
     setReference("");
     setProofURL("");
+    setUploading(false);
     setBusy(null);
   }, [item?.id]);
+
+  async function onPickProof(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    try {
+      const url = await uploadPlatformImage(file);
+      if (!url) throw new Error("empty url");
+      setProofURL(url);
+      toast.success("Bukti transfer terunggah");
+    } catch {
+      toast.error("Gagal mengunggah bukti transfer");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function act(action: "process" | "reject" | "payout") {
     if (!item) return;
@@ -81,8 +102,8 @@ export function WithdrawalDetailSheet({
       return;
     }
     if (action === "payout") {
-      if (!reference.trim()) {
-        toast.error("Referensi transfer wajib diisi");
+      if (!proofURL.trim()) {
+        toast.error("Bukti transfer wajib diunggah");
         return;
       }
       const ok = window.confirm(
@@ -165,7 +186,10 @@ export function WithdrawalDetailSheet({
               />
             </section>
 
-            {(item.reviewed_by || item.payout_reference || item.admin_note) && (
+            {(item.reviewed_by ||
+              item.payout_reference ||
+              item.payout_proof_url ||
+              item.admin_note) && (
               <section>
                 <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
                   Riwayat
@@ -173,6 +197,24 @@ export function WithdrawalDetailSheet({
                 <Field label="Ditinjau oleh" value={item.reviewed_by || "-"} />
                 <Field label="Ref. payout" value={item.payout_reference || "-"} />
                 <Field label="Dibayar" value={formatDateTime(item.paid_out_at)} />
+                <Field
+                  label="Bukti transfer"
+                  value={
+                    item.payout_proof_url ? (
+                      <a
+                        href={item.payout_proof_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        download
+                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                      >
+                        <Paperclip className="h-3 w-3" /> Unduh bukti
+                      </a>
+                    ) : (
+                      "-"
+                    )
+                  }
+                />
                 <Field label="Catatan admin" value={item.admin_note || "-"} />
               </section>
             )}
@@ -186,13 +228,45 @@ export function WithdrawalDetailSheet({
                 <Input
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
-                  placeholder="Referensi transfer (wajib payout)"
+                  placeholder="Referensi transfer bank (opsional)"
                 />
-                <Input
-                  value={proofURL}
-                  onChange={(e) => setProofURL(e.target.value)}
-                  placeholder="URL bukti transfer (opsional)"
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={onPickProof}
                 />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-start font-normal"
+                  disabled={uploading || busy !== null}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {uploading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : proofURL ? (
+                    <Paperclip className="h-4 w-4" />
+                  ) : (
+                    <Upload className="h-4 w-4" />
+                  )}
+                  {uploading
+                    ? "Mengunggah…"
+                    : proofURL
+                      ? "Bukti transfer terunggah — ganti"
+                      : "Unggah bukti transfer (wajib)"}
+                </Button>
+                {proofURL && (
+                  <a
+                    href={proofURL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block truncate text-xs text-primary hover:underline"
+                  >
+                    Lihat bukti transfer
+                  </a>
+                )}
               </>
             )}
             <textarea
@@ -220,7 +294,7 @@ export function WithdrawalDetailSheet({
               {item.status === "processing" && (
                 <Button
                   className="flex-1"
-                  disabled={busy !== null}
+                  disabled={busy !== null || uploading}
                   onClick={() => act("payout")}
                 >
                   {busy === "payout" ? (
