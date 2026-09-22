@@ -67,7 +67,7 @@ export default function UserBookingDetailPage() {
   const router = useRouter();
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -99,7 +99,7 @@ export default function UserBookingDetailPage() {
   }, [fetchDetail, params.id]);
 
   const customerID = String(booking?.customer_id || "");
-  const { connected } = useRealtime({
+  useRealtime({
     enabled: Boolean(customerID && params.id),
     channels: customerID && params.id ? [customerBookingChannel(customerID, String(params.id))] : [],
     onEvent: (event) => {
@@ -181,16 +181,13 @@ export default function UserBookingDetailPage() {
               {b.resource_name || b.resource || "Booking"}
             </div>
             <div className="mt-1 text-[12.5px] text-[#475069] dark:text-slate-400">
-              {[b.tenant_name || "Tenant", b.tenant_slug].filter(Boolean).join(" · ")}
+              {b.tenant_name || "Tenant"}
             </div>
             <div className={`mt-1 text-[11px] ${ink3}`}>
               Ref {String(b.id || "").slice(0, 8).toUpperCase()}
             </div>
           </div>
           <StatusPill label={meta.session.label} tone={meta.session.tone} dot={meta.session.tone === "live"} />
-        </div>
-        <div className={`mt-2 text-[11px] ${ink3}`}>
-          {connected ? "Realtime aktif" : refreshing ? "Memuat ulang…" : "Auto update aktif"}
         </div>
       </BkCard>
 
