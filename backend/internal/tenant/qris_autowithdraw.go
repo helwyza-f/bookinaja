@@ -36,8 +36,10 @@ func (r *Repository) UpsertAutoWithdrawSettings(ctx context.Context, tenantID, a
 	if intervalDays < 1 {
 		intervalDays = 1
 	}
-	if minAmount < 0 {
-		minAmount = 0
+	// Lantai Rp50.000: penarikan bernominal terlalu kecil (apalagi 0) tak
+	// masuk akal dan memboroskan proses transfer manual.
+	if minAmount < 50000 {
+		minAmount = 50000
 	}
 	var nextRun *time.Time
 	if enabled {
