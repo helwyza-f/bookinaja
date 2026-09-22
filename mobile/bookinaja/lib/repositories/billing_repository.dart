@@ -72,6 +72,10 @@ class BillingRepository {
         .toList();
   }
 
+  Future<void> cancelSubscriptionOrder(String orderId) async {
+    await _api.post('/billing/subscription/$orderId/cancel', body: const {});
+  }
+
   /// Buat tagihan langganan jalur manual (QRIS Bookinaja) → instruksi bayar.
   Future<ManualSubscriptionRes> startManualSubscription({
     required String plan,

@@ -124,3 +124,21 @@ func (s *Service) SubmitManualSubscriptionProof(ctx context.Context, tenantID uu
 	}
 	return nil
 }
+
+// CancelManualSubscriptionOrder membatalkan tagihan manual milik tenant yang
+// belum diproses admin. Bukti tetap disimpan sebagai bagian dari riwayat.
+func (s *Service) CancelManualSubscriptionOrder(ctx context.Context, tenantID uuid.UUID, orderID string) error {
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE billing_orders
+		SET status = 'cancelled', updated_at = NOW()
+		WHERE order_id = $1 AND tenant_id = $2 AND payment_method = 'manual_qris'
+		  AND status IN ('pending', 'awaiting_verification')`,
+		strings.TrimSpace(orderID), tenantID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("order langganan tidak ditemukan atau sudah diproses")
+	}
+	return nil
+}

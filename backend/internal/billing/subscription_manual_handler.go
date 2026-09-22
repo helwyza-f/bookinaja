@@ -80,3 +80,17 @@ func (h *Handler) SubmitManualSubscriptionProof(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "bukti pembayaran langganan terkirim, menunggu verifikasi"})
 }
+
+// POST /billing/subscription/:orderID/cancel
+func (h *Handler) CancelManualSubscriptionOrder(c *gin.Context) {
+	tenantID, _, ok := tenantCtx(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	if err := h.svc.CancelManualSubscriptionOrder(c.Request.Context(), tenantID, c.Param("orderID")); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "pengajuan pembayaran dibatalkan"})
+}

@@ -192,6 +192,7 @@ class SubscriptionOrder {
   final String status;
   final String paymentMethod;
   final String proofUrl;
+  final String payerNote;
   final String reviewNote;
   final DateTime? createdAt;
 
@@ -204,6 +205,7 @@ class SubscriptionOrder {
     required this.status,
     required this.paymentMethod,
     required this.proofUrl,
+    required this.payerNote,
     required this.reviewNote,
     required this.createdAt,
   });
@@ -221,10 +223,15 @@ class SubscriptionOrder {
       status: value('Status', 'status'),
       paymentMethod: value('PaymentMethod', 'payment_method'),
       proofUrl: value('ProofURL', 'proof_url'),
+      payerNote: value('PayerNote', 'payer_note'),
       reviewNote: value('ReviewNote', 'review_note'),
       createdAt: DateTime.tryParse(rawDate)?.toLocal(),
     );
   }
+
+  bool get canCancel =>
+      paymentMethod.toLowerCase() == 'manual_qris' &&
+      const {'pending', 'awaiting_verification'}.contains(status.toLowerCase());
 }
 
 /// Hasil buat tagihan langganan manual (instruksi bayar QRIS).

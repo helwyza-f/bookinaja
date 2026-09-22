@@ -360,6 +360,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					billingGroup.GET("/subscription-payment-options", cfg.BillingHandler.SubscriptionPaymentOptions)
 					billingGroup.POST("/checkout/manual", cfg.BillingHandler.StartManualSubscription)
 					billingGroup.POST("/subscription/:orderID/proof", cfg.BillingHandler.SubmitManualSubscriptionProof)
+					billingGroup.POST("/subscription/:orderID/cancel", cfg.BillingHandler.CancelManualSubscriptionOrder)
 				}
 
 				settingsGroup := ownerArea.Group("/admin/settings")
