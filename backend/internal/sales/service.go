@@ -159,6 +159,38 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		}
 	}
 
+	// Validasi & resolve SEMUA item dulu (parse, snapshot, ketersediaan, stok)
+	// SEBELUM membuat header order. Kalau tidak, order kosong keburu tersimpan
+	// lalu gagal di tengah loop → orphan "SO-… Rp0 tanpa item".
+	type resolvedLine struct {
+		itemID uuid.UUID
+		name   string
+		price  float64
+		qty    int
+	}
+	resolved := make([]resolvedLine, 0, len(input.Items))
+	for _, line := range input.Items {
+		itemID, err := uuid.Parse(strings.TrimSpace(line.FnbItemID))
+		if err != nil {
+			return nil, errors.New("fnb_item_id invalid")
+		}
+		snap, err := s.repo.GetTenantFnbItem(ctx, tenantID, itemID)
+		if err != nil {
+			return nil, errors.New("item menu tidak ditemukan")
+		}
+		if !snap.IsAvailable {
+			return nil, fmt.Errorf("menu %q sedang tidak tersedia", snap.Name)
+		}
+		qty := line.Quantity
+		if qty <= 0 {
+			qty = 1
+		}
+		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
+			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
+		}
+		resolved = append(resolved, resolvedLine{itemID: itemID, name: snap.Name, price: snap.Price, qty: qty})
+	}
+
 	now := time.Now()
 	order := Order{
 		ID:              uuid.New(),
@@ -184,31 +216,13 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	s.repo.LogAudit(ctx, tenantID, createdByUserID, "pos_order_created", "sales_order", &order.ID,
 		map[string]any{"order_number": order.OrderNumber, "kind": order.OrderKind})
 
-	for _, line := range input.Items {
-		itemID, err := uuid.Parse(strings.TrimSpace(line.FnbItemID))
-		if err != nil {
-			return nil, errors.New("fnb_item_id invalid")
-		}
-		snap, err := s.repo.GetTenantFnbItem(ctx, tenantID, itemID)
-		if err != nil {
-			return nil, errors.New("item menu tidak ditemukan")
-		}
-		if !snap.IsAvailable {
-			return nil, fmt.Errorf("menu %q sedang tidak tersedia", snap.Name)
-		}
-		qty := line.Quantity
-		if qty <= 0 {
-			qty = 1
-		}
-		if err := s.repo.CheckStock(ctx, tenantID, itemID, float64(qty)); err != nil {
-			return nil, fmt.Errorf("stok %q tidak mencukupi", snap.Name)
-		}
+	for _, line := range resolved {
 		if _, err := s.addItemInternal(ctx, tenantID, order.ID, AddItemInput{
-			FnbItemID: itemID.String(),
-			ItemName:  snap.Name,
+			FnbItemID: line.itemID.String(),
+			ItemName:  line.name,
 			ItemType:  "fnb",
-			Quantity:  qty,
-			UnitPrice: snap.Price,
+			Quantity:  line.qty,
+			UnitPrice: line.price,
 		}); err != nil {
 			return nil, err
 		}
