@@ -19,6 +19,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const STATUS_META: Record<
   string,
@@ -68,6 +78,7 @@ export function WithdrawalDetailSheet({
   const [proofURL, setProofURL] = useState("");
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState<null | "process" | "reject" | "payout">(null);
+  const [confirmPayout, setConfirmPayout] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -76,6 +87,7 @@ export function WithdrawalDetailSheet({
     setProofURL("");
     setUploading(false);
     setBusy(null);
+    setConfirmPayout(false);
   }, [item?.id]);
 
   async function onPickProof(e: React.ChangeEvent<HTMLInputElement>) {
@@ -106,13 +118,16 @@ export function WithdrawalDetailSheet({
         toast.error("Bukti transfer wajib diunggah");
         return;
       }
-      const ok = window.confirm(
-        `Tandai payout ${formatIDR(item.amount)} ke ${item.account_name} (${
-          item.bank_name
-        } ${item.account_number})? Aksi ini membuat ledger debit.`,
-      );
-      if (!ok) return;
+      // Konfirmasi lewat AlertDialog (bukan window.confirm). Buka dialog di sini;
+      // eksekusi sebenarnya dijalankan lewat runAction saat pengguna menekan OK.
+      setConfirmPayout(true);
+      return;
     }
+    await runAction(action);
+  }
+
+  async function runAction(action: "process" | "reject" | "payout") {
+    if (!item) return;
     setBusy(action);
     try {
       await updateBalanceWithdrawal(item.id, action, {
@@ -140,6 +155,7 @@ export function WithdrawalDetailSheet({
   }
 
   return (
+    <>
     <Sheet open={!!item} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg">
         <SheetHeader className="border-b p-4">
@@ -323,5 +339,34 @@ export function WithdrawalDetailSheet({
         )}
       </SheetContent>
     </Sheet>
+
+    <AlertDialog open={confirmPayout} onOpenChange={setConfirmPayout}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Tandai payout?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {item && (
+              <>
+                Payout <strong>{formatIDR(item.amount)}</strong> ke{" "}
+                {item.account_name} ({item.bank_name} {item.account_number}).
+                Aksi ini membuat ledger debit dan tidak dapat dibatalkan.
+              </>
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Batal</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              setConfirmPayout(false);
+              void runAction("payout");
+            }}
+          >
+            Ya, tandai payout
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

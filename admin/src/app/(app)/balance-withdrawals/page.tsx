@@ -45,7 +45,7 @@ const STATUS_OPTIONS = [
 
 export default function BalanceWithdrawalsPage() {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("pending");
+  const [status, setStatus] = useState("all");
   const [selected, setSelected] = useState<BalanceWithdrawal | null>(null);
 
   const { data, isLoading, mutate } = useSWR(
