@@ -242,7 +242,10 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
   }
 
   void _pickAction(BuildContext context, _Action a) {
-    _menuCtrl.reverse();
+    // Tutup penuh (reset _menuOpen + animasi), bukan sekadar reverse — kalau
+    // hanya reverse, ikon FAB (centerExpanded bergantung _menuOpen) tetap "X"
+    // setelah balik dari halaman aksi.
+    _closeMenu();
     _runAction(context, a);
   }
 
