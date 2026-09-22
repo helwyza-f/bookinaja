@@ -21,10 +21,7 @@ import 'resources_screen.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
 import 'promo_settings_screen.dart';
-import 'app_mode_settings.dart';
-import 'owner_account_settings.dart';
-import 'feedback_settings_screen.dart';
-import 'activity_log_screen.dart';
+import 'advanced_settings_screen.dart';
 import 'help_support_screen.dart';
 
 class MoreHubScreen extends StatelessWidget {
@@ -101,24 +98,18 @@ class MoreHubScreen extends StatelessWidget {
             () => go(const BusinessProfileHubScreen())),
     ];
 
-    // SISTEM & AKUN — campuran item yang bisa didelegasikan (kelola tim, log)
-    // dan yang tetap owner-only (mode aplikasi, akun owner, umpan balik).
+    // SISTEM & AKUN — hanya yang sering dipakai (kelola tim). Setelan lanjutan
+    // (mode aplikasi, akun owner, umpan balik, log) diciutkan ke sub-halaman
+    // "Pengaturan lanjutan" agar hub utama tetap ringkas.
+    final hasAdvanced = owner || auth.can(Perm.staffManage);
     final sistem = <Widget>[
       if (auth.can(Perm.staffManage))
         _tile(context, Icons.group_outlined, 'Staff & akses', 'Anggota tim & peran',
             () => go(const StaffAccessScreen())),
-      if (owner)
-        _tile(context, Icons.dashboard_customize_outlined, 'Mode Aplikasi',
-            'Booking, kasir, atau keduanya', () => go(const AppModeSettingsScreen())),
-      if (owner)
-        _tile(context, Icons.person_outline, 'Akun owner',
-            'Password, email, linked accounts', () => go(const OwnerAccountSettingsScreen())),
-      if (owner)
-        _tile(context, Icons.notifications_active_outlined, 'Umpan balik & suara',
-            'Getar (haptic) & suara efek', () => go(const FeedbackSettingsScreen())),
-      if (auth.can(Perm.staffManage))
-        _tile(context, Icons.history, 'Log aktivitas',
-            'Siapa mengubah apa & kapan', () => go(const ActivityLogScreen())),
+      if (hasAdvanced)
+        _tile(context, Icons.tune, 'Pengaturan lanjutan',
+            'Mode aplikasi, akun owner, umpan balik, log',
+            () => go(const AdvancedSettingsScreen())),
     ];
 
     return SafeArea(
