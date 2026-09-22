@@ -39,13 +39,18 @@ class BillingRepository {
     required String plan,
     required BillingInterval interval,
   }) async {
-    final res = await _api.post('/billing/checkout', body: {
-      'plan': plan,
-      'interval': interval.wire,
-    });
+    final res = await _api.post(
+      '/billing/checkout',
+      body: {'plan': plan, 'interval': interval.wire},
+    );
     return res is Map
         ? CheckoutResult.fromJson(Map<String, dynamic>.from(res))
-        : const CheckoutResult(orderId: '', redirectUrl: '', snapToken: '', amount: 0);
+        : const CheckoutResult(
+            orderId: '',
+            redirectUrl: '',
+            snapToken: '',
+            amount: 0,
+          );
   }
 
   /// Opsi metode bayar langganan (manual QRIS / gateway / sandbox).
@@ -56,15 +61,26 @@ class BillingRepository {
         : const SubscriptionPaymentOptions();
   }
 
+  Future<List<SubscriptionOrder>> getSubscriptionOrders({
+    int limit = 20,
+  }) async {
+    final res = await _api.get('/billing/orders?limit=$limit');
+    if (res is! Map || res['orders'] is! List) return const [];
+    return (res['orders'] as List)
+        .whereType<Map>()
+        .map(SubscriptionOrder.fromJson)
+        .toList();
+  }
+
   /// Buat tagihan langganan jalur manual (QRIS Bookinaja) → instruksi bayar.
   Future<ManualSubscriptionRes> startManualSubscription({
     required String plan,
     required BillingInterval interval,
   }) async {
-    final res = await _api.post('/billing/checkout/manual', body: {
-      'plan': plan,
-      'interval': interval.wire,
-    });
+    final res = await _api.post(
+      '/billing/checkout/manual',
+      body: {'plan': plan, 'interval': interval.wire},
+    );
     return ManualSubscriptionRes.fromJson(res is Map ? res : {});
   }
 
@@ -80,7 +96,9 @@ class BillingRepository {
     String proofUrl, {
     String note = '',
   }) async {
-    await _api.post('/billing/subscription/$orderId/proof',
-        body: {'proof_url': proofUrl, 'note': note});
+    await _api.post(
+      '/billing/subscription/$orderId/proof',
+      body: {'proof_url': proofUrl, 'note': note},
+    );
   }
 }

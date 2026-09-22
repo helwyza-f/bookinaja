@@ -18,6 +18,7 @@ type SubscriptionPaymentOptions struct {
 	ManualQRISEnabled bool   `json:"manual_qris_enabled"`
 	GatewayEnabled    bool   `json:"gateway_enabled"`
 	GatewayIsSandbox  bool   `json:"gateway_is_sandbox"`
+	GatewayProvider   string `json:"gateway_provider"`
 	QRISImageURL      string `json:"qris_image_url"`
 	QRISMerchant      string `json:"qris_merchant"`
 }
@@ -31,6 +32,7 @@ func (s *Service) SubscriptionPaymentOptions(ctx context.Context) (SubscriptionP
 		ManualQRISEnabled: cfg.ManualQRISEnabled,
 		GatewayEnabled:    cfg.GatewayEnabled,
 		GatewayIsSandbox:  cfg.GatewayIsSandbox,
+		GatewayProvider:   ActiveGateway(ctx, s.db),
 	}
 	if cfg.ManualQRISEnabled {
 		if qs, qErr := qrissettings.Get(ctx, s.db); qErr == nil {

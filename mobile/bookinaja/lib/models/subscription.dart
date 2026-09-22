@@ -59,11 +59,11 @@ class CheckoutResult {
   });
 
   factory CheckoutResult.fromJson(Map json) => CheckoutResult(
-        orderId: '${json['order_id'] ?? ''}',
-        redirectUrl: '${json['redirect_url'] ?? ''}',
-        snapToken: '${json['snap_token'] ?? ''}',
-        amount: json['amount'] is int ? json['amount'] as int : 0,
-      );
+    orderId: '${json['order_id'] ?? ''}',
+    redirectUrl: '${json['redirect_url'] ?? ''}',
+    snapToken: '${json['snap_token'] ?? ''}',
+    amount: json['amount'] is int ? json['amount'] as int : 0,
+  );
 
   bool get hasPaymentPage => redirectUrl.isNotEmpty;
 }
@@ -104,11 +104,7 @@ const kSellablePlans = <PlanDef>[
     name: 'Starter',
     monthly: 149000,
     annual: 1490000,
-    highlights: [
-      'Booking & kasir',
-      'Laporan pendapatan',
-      'Sampai 10 unit',
-    ],
+    highlights: ['Booking & kasir', 'Laporan pendapatan', 'Sampai 10 unit'],
   ),
   PlanDef(
     key: 'pro',
@@ -136,7 +132,9 @@ int annualSavingsPercent([List<PlanDef> plans = kSellablePlans]) {
 /// Terapkan harga dari backend (GET /billing/plans, override-aware) ke katalog
 /// lokal: nama & highlights tetap lokal, harga dari server agar harga TAMPIL =
 /// harga DITAGIH. Plan yang tak ada di [pricing] pakai harga default.
-List<PlanDef> sellablePlansWith(Map<String, ({int monthly, int annual})> pricing) {
+List<PlanDef> sellablePlansWith(
+  Map<String, ({int monthly, int annual})> pricing,
+) {
   return [
     for (final p in kSellablePlans)
       if (pricing[p.key] case final pr?)
@@ -158,6 +156,7 @@ class SubscriptionPaymentOptions {
   final bool manualQrisEnabled;
   final bool gatewayEnabled;
   final bool gatewayIsSandbox;
+  final String gatewayProvider;
   final String qrisImageUrl;
   final String qrisMerchant;
 
@@ -165,17 +164,67 @@ class SubscriptionPaymentOptions {
     this.manualQrisEnabled = false,
     this.gatewayEnabled = false,
     this.gatewayIsSandbox = false,
+    this.gatewayProvider = 'midtrans',
     this.qrisImageUrl = '',
     this.qrisMerchant = '',
   });
 
-  factory SubscriptionPaymentOptions.fromJson(Map j) => SubscriptionPaymentOptions(
+  factory SubscriptionPaymentOptions.fromJson(Map j) =>
+      SubscriptionPaymentOptions(
         manualQrisEnabled: j['manual_qris_enabled'] == true,
         gatewayEnabled: j['gateway_enabled'] == true,
         gatewayIsSandbox: j['gateway_is_sandbox'] == true,
+        gatewayProvider: '${j['gateway_provider'] ?? 'midtrans'}',
         qrisImageUrl: '${j['qris_image_url'] ?? ''}',
         qrisMerchant: '${j['qris_merchant'] ?? ''}',
       );
+
+  String get gatewayDisplayName =>
+      gatewayProvider.toLowerCase() == 'xendit' ? 'Xendit' : 'Midtrans';
+}
+
+class SubscriptionOrder {
+  final String id;
+  final String orderId;
+  final String plan;
+  final String interval;
+  final int amount;
+  final String status;
+  final String paymentMethod;
+  final String proofUrl;
+  final String reviewNote;
+  final DateTime? createdAt;
+
+  const SubscriptionOrder({
+    required this.id,
+    required this.orderId,
+    required this.plan,
+    required this.interval,
+    required this.amount,
+    required this.status,
+    required this.paymentMethod,
+    required this.proofUrl,
+    required this.reviewNote,
+    required this.createdAt,
+  });
+
+  factory SubscriptionOrder.fromJson(Map j) {
+    String value(String pascal, String snake) =>
+        '${j[pascal] ?? j[snake] ?? ''}';
+    final rawDate = value('CreatedAt', 'created_at');
+    return SubscriptionOrder(
+      id: value('ID', 'id'),
+      orderId: value('OrderID', 'order_id'),
+      plan: value('Plan', 'plan'),
+      interval: value('BillingInterval', 'billing_interval'),
+      amount: ((j['Amount'] ?? j['amount']) as num?)?.toInt() ?? 0,
+      status: value('Status', 'status'),
+      paymentMethod: value('PaymentMethod', 'payment_method'),
+      proofUrl: value('ProofURL', 'proof_url'),
+      reviewNote: value('ReviewNote', 'review_note'),
+      createdAt: DateTime.tryParse(rawDate)?.toLocal(),
+    );
+  }
 }
 
 /// Hasil buat tagihan langganan manual (instruksi bayar QRIS).
@@ -199,12 +248,12 @@ class ManualSubscriptionRes {
   });
 
   factory ManualSubscriptionRes.fromJson(Map j) => ManualSubscriptionRes(
-        orderId: '${j['order_id'] ?? ''}',
-        amount: (j['amount'] as num?)?.toInt() ?? 0,
-        plan: '${j['plan'] ?? ''}',
-        interval: '${j['interval'] ?? ''}',
-        displayLabel: '${j['display_label'] ?? ''}',
-        qrisImageUrl: '${j['qris_image_url'] ?? ''}',
-        qrisMerchant: '${j['qris_merchant'] ?? ''}',
-      );
+    orderId: '${j['order_id'] ?? ''}',
+    amount: (j['amount'] as num?)?.toInt() ?? 0,
+    plan: '${j['plan'] ?? ''}',
+    interval: '${j['interval'] ?? ''}',
+    displayLabel: '${j['display_label'] ?? ''}',
+    qrisImageUrl: '${j['qris_image_url'] ?? ''}',
+    qrisMerchant: '${j['qris_merchant'] ?? ''}',
+  );
 }
