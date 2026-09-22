@@ -118,11 +118,17 @@ type BillingOrder struct {
 	Amount                int64     `db:"amount"`
 	Currency              string    `db:"currency"`
 	Status                string    `db:"status"`
-	MidtransTransactionID *string   `db:"midtrans_transaction_id"`
-	MidtransPaymentType   *string   `db:"midtrans_payment_type"`
-	MidtransRaw           []byte    `db:"midtrans_raw"`
-	CreatedAt             time.Time `db:"created_at"`
-	UpdatedAt             time.Time `db:"updated_at"`
+	MidtransTransactionID *string    `db:"midtrans_transaction_id"`
+	MidtransPaymentType   *string    `db:"midtrans_payment_type"`
+	MidtransRaw           []byte     `db:"midtrans_raw"`
+	PaymentMethod         string     `db:"payment_method"`
+	ProofURL              string     `db:"proof_url"`
+	PayerNote             string     `db:"payer_note"`
+	ReviewedBy            string     `db:"reviewed_by"`
+	ReviewNote            string     `db:"review_note"`
+	ReviewedAt            *time.Time `db:"reviewed_at"`
+	CreatedAt             time.Time  `db:"created_at"`
+	UpdatedAt             time.Time  `db:"updated_at"`
 }
 
 type BookingPaymentSnapshot struct {

@@ -86,6 +86,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.POST("/balance-withdrawals/:id/process", cfg.PlatformHandler.ProcessBalanceWithdrawal)
 			platformProtected.POST("/balance-withdrawals/:id/reject", cfg.PlatformHandler.RejectBalanceWithdrawal)
 			platformProtected.POST("/balance-withdrawals/:id/payout", cfg.PlatformHandler.PayoutBalanceWithdrawal)
+			platformProtected.GET("/subscription-payments", cfg.PlatformHandler.ListSubscriptionPayments)
+			platformProtected.PATCH("/subscription-payments/:orderID", cfg.PlatformHandler.ReviewSubscriptionPayment)
+			platformProtected.GET("/subscription-payment-config", cfg.PlatformHandler.GetSubscriptionPaymentConfig)
+			platformProtected.PUT("/subscription-payment-config", cfg.PlatformHandler.UpdateSubscriptionPaymentConfig)
 			platformProtected.GET("/qris-service-terms", cfg.PlatformHandler.ListQRISTerms)
 			platformProtected.POST("/qris-service-terms", cfg.PlatformHandler.PublishQRISTerms)
 			platformProtected.GET("/qris-settings", cfg.PlatformHandler.GetQRISPlatformSetting)
@@ -352,6 +356,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					billingGroup.GET("/orders", cfg.BillingHandler.ListOrders)
 					billingGroup.POST("/checkout", cfg.BillingHandler.Checkout)
 					billingGroup.POST("/bookings/checkout", cfg.BillingHandler.BookingCheckout)
+					// Pembayaran langganan manual (QRIS Bookinaja) saat gateway prod belum ada.
+					billingGroup.GET("/subscription-payment-options", cfg.BillingHandler.SubscriptionPaymentOptions)
+					billingGroup.POST("/checkout/manual", cfg.BillingHandler.StartManualSubscription)
+					billingGroup.POST("/subscription/:orderID/proof", cfg.BillingHandler.SubmitManualSubscriptionProof)
 				}
 
 				settingsGroup := ownerArea.Group("/admin/settings")
