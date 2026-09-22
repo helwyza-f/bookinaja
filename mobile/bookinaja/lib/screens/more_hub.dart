@@ -13,6 +13,7 @@ import 'business_profile_hub.dart';
 import 'payment_settings_hub.dart';
 import 'fnb_menu_screen.dart';
 import 'inventory_screen.dart';
+import 'inventory_settings_screen.dart';
 import 'tables_admin_screen.dart';
 import 'dinein_publish_screen.dart';
 import 'expenses_screen.dart';
@@ -40,36 +41,80 @@ class MoreHubScreen extends StatelessWidget {
       // Customer relevan di semua mode: kasir pun mengumpulkan pelanggan
       // (opsional saat order + sync CRM). Gating cukup lewat izin, bukan mode.
       if (auth.can(Perm.customersRead))
-        _tile(context, Icons.people_outline, 'Customer', 'Profil & histori pelanggan',
-            () => go(const CustomersScreen())),
+        _tile(
+          context,
+          Icons.people_outline,
+          'Customer',
+          'Profil & histori pelanggan',
+          () => go(const CustomersScreen()),
+        ),
       if (auth.bookingEnabled && auth.can(Perm.resourcesRead))
-        _tile(context, Icons.storefront_outlined, 'Resource', 'Unit yang dibooking',
-            () => go(const ResourcesScreen())),
+        _tile(
+          context,
+          Icons.storefront_outlined,
+          'Resource',
+          'Unit yang dibooking',
+          () => go(const ResourcesScreen()),
+        ),
       // Menu F&B: terjangkau bila kasir standalone ATAU F&B boleh dijual di sesi
       // (booking_pos + posOnSession) — kalau tidak, owner tak bisa mengelola item
       // yang justru boleh ditambahkan ke sesi lewat tombol "Tambah F&B".
-      if ((auth.kasirEnabled || auth.sessionFnbEnabled) && auth.can(Perm.fnbRead))
-        _tile(context, Icons.ramen_dining_outlined, 'Menu', 'Kelola item & stok',
-            () => go(const FnbMenuScreen())),
-      // Tile operasional muncul saat modul dinyalakan (opt-in), regardless plan.
-      // Gate plan berlaku saat dibuka (paywall di dalam layar).
-      if (context.watch<InventoryController>().enabled && auth.can(Perm.inventoryRead))
-        _tile(context, Icons.inventory_2_outlined, 'Stok & Inventory',
-            'Lacak stok, terima barang & opname', () => go(const InventoryScreen())),
+      if ((auth.kasirEnabled || auth.sessionFnbEnabled) &&
+          auth.can(Perm.fnbRead))
+        _tile(
+          context,
+          Icons.ramen_dining_outlined,
+          'Menu',
+          'Kelola item & stok',
+          () => go(const FnbMenuScreen()),
+        ),
+      // Jangan sembunyikan jalan masuk saat modul belum aktif: owner/staff
+      // berizin setelan harus bisa menemukan toggle untuk menyalakannya.
+      if (auth.can(Perm.inventoryRead) &&
+          (context.watch<InventoryController>().enabled ||
+              auth.can(Perm.settingsContent)))
+        _tile(
+          context,
+          Icons.inventory_2_outlined,
+          'Stok & Inventory',
+          context.watch<InventoryController>().enabled
+              ? 'Lacak stok, terima barang & opname'
+              : 'Aktifkan pelacakan stok dan bahan baku',
+          () => go(
+            context.read<InventoryController>().enabled
+                ? const InventoryScreen()
+                : const InventorySettingsScreen(),
+          ),
+        ),
     ];
 
     // JUALAN & LAYANAN — cara terima order (operasional) + tuas pertumbuhan.
     final jualan = <Widget>[
       if (auth.kasirEnabled && auth.can(Perm.fnbRead))
-        _tile(context, Icons.qr_code_2_outlined, 'Meja / Pesan di Meja', 'QR self-order dine-in',
-            () => go(const TablesAdminScreen())),
+        _tile(
+          context,
+          Icons.qr_code_2_outlined,
+          'Meja / Pesan di Meja',
+          'QR self-order dine-in',
+          () => go(const TablesAdminScreen()),
+        ),
       if (auth.can(Perm.settingsContent) && auth.kasirEnabled)
-        _tile(context, Icons.room_service_outlined, 'Terima pesanan customer',
-            'Tayang & self-order vs pure kasir', () => go(const DineInPublishScreen())),
+        _tile(
+          context,
+          Icons.room_service_outlined,
+          'Terima pesanan customer',
+          'Tayang & self-order vs pure kasir',
+          () => go(const DineInPublishScreen()),
+        ),
       // Promo di sini karena di-edit rutin & berdampak langsung ke pendapatan.
       if (auth.can(Perm.promosRead))
-        _tile(context, Icons.local_offer_outlined, 'Promo & voucher', 'Diskon & kode promo',
-            () => go(const PromoSettingsScreen())),
+        _tile(
+          context,
+          Icons.local_offer_outlined,
+          'Promo & voucher',
+          'Diskon & kode promo',
+          () => go(const PromoSettingsScreen()),
+        ),
       // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini — sudah jadi
       // tombol tengah shell di semua mode kasir, jadi tak perlu diulang.
     ];
@@ -77,25 +122,43 @@ class MoreHubScreen extends StatelessWidget {
     // KEUANGAN — laporan, biaya, dan hub pembayaran terkonsolidasi.
     final keuangan = <Widget>[
       if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
-        _tile(context, Icons.bar_chart, 'Laporan', 'Pendapatan & transaksi',
-            () => go(const ReportsScreen())),
+        _tile(
+          context,
+          Icons.bar_chart,
+          'Laporan',
+          'Pendapatan & transaksi',
+          () => go(const ReportsScreen()),
+        ),
       if (auth.can(Perm.expensesRead))
-        _tile(context, Icons.receipt_outlined, 'Biaya operasional', 'Catat pengeluaran',
-            () => go(const ExpensesScreen())),
+        _tile(
+          context,
+          Icons.receipt_outlined,
+          'Biaya operasional',
+          'Catat pengeluaran',
+          () => go(const ExpensesScreen()),
+        ),
       // Semua hal pembayaran (metode, gateway, laci, nota, DP, self-order,
       // pembatalan) disatukan di satu hub — owner atau staff ber-izin setelan.
       if (auth.canAny(const [Perm.settingsPayments, Perm.settingsReceipts]))
-        _tile(context, Icons.credit_card_outlined, 'Pembayaran & kebijakan',
-            'Metode, gateway, DP, self-order, nota',
-            () => go(const PaymentSettingsHubScreen())),
+        _tile(
+          context,
+          Icons.credit_card_outlined,
+          'Pembayaran & kebijakan',
+          'Metode, gateway, DP, self-order, nota',
+          () => go(const PaymentSettingsHubScreen()),
+        ),
     ];
 
     // TAMPILAN & HALAMAN — profil bisnis & konten landing (settings.content).
     final tampilan = <Widget>[
       if (auth.can(Perm.settingsContent))
-        _tile(context, Icons.storefront_outlined, 'Profil bisnis',
-            'Identitas, jam, branding, tema, landing',
-            () => go(const BusinessProfileHubScreen())),
+        _tile(
+          context,
+          Icons.storefront_outlined,
+          'Profil bisnis',
+          'Identitas, jam, branding, tema, landing',
+          () => go(const BusinessProfileHubScreen()),
+        ),
     ];
 
     // SISTEM & AKUN — hanya yang sering dipakai (kelola tim). Setelan lanjutan
@@ -104,24 +167,35 @@ class MoreHubScreen extends StatelessWidget {
     final hasAdvanced = owner || auth.can(Perm.staffManage);
     final sistem = <Widget>[
       if (auth.can(Perm.staffManage))
-        _tile(context, Icons.group_outlined, 'Staff & akses', 'Anggota tim & peran',
-            () => go(const StaffAccessScreen())),
+        _tile(
+          context,
+          Icons.group_outlined,
+          'Staff & akses',
+          'Anggota tim & peran',
+          () => go(const StaffAccessScreen()),
+        ),
       if (hasAdvanced)
-        _tile(context, Icons.tune, 'Pengaturan lanjutan',
-            'Mode aplikasi, akun owner, umpan balik, log',
-            () => go(const AdvancedSettingsScreen())),
+        _tile(
+          context,
+          Icons.tune,
+          'Pengaturan lanjutan',
+          'Mode aplikasi, akun owner, umpan balik, log',
+          () => go(const AdvancedSettingsScreen()),
+        ),
     ];
 
     return SafeArea(
       child: ListView(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, FloatingNavScope.reserveOf(context)),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          FloatingNavScope.reserveOf(context),
+        ),
         children: [
           // Tanpa judul "Lainnya" — kartu Langganan langsung di paling atas.
           // Hero Langganan (billing) hanya untuk owner — staff tak punya akses.
-          if (owner) ...[
-            const LanggananHero(),
-            const SizedBox(height: 18),
-          ],
+          if (owner) ...[const LanggananHero(), const SizedBox(height: 18)],
 
           if (kelola.isNotEmpty) ...[
             const _SectionLabel('KELOLA'),
@@ -144,8 +218,13 @@ class MoreHubScreen extends StatelessWidget {
           // Staff: akun sendiri (ganti password). Owner kelola akunnya di "Akun owner".
           if (!owner) ...[
             const _SectionLabel('AKUN'),
-            _tile(context, Icons.person_outline, 'Akun saya', 'Profil & ganti password',
-                () => go(const StaffAccountScreen())),
+            _tile(
+              context,
+              Icons.person_outline,
+              'Akun saya',
+              'Profil & ganti password',
+              () => go(const StaffAccountScreen()),
+            ),
             const SizedBox(height: 18),
           ],
 
@@ -162,49 +241,99 @@ class MoreHubScreen extends StatelessWidget {
             ...sistem,
             const SizedBox(height: 18),
           ],
-          _tile(context, Icons.help_outline, 'Bantuan & Dukungan',
-              'FAQ, kontak, beri rating', () => go(const HelpSupportScreen())),
+          _tile(
+            context,
+            Icons.help_outline,
+            'Bantuan & Dukungan',
+            'FAQ, kontak, beri rating',
+            () => go(const HelpSupportScreen()),
+          ),
           const SizedBox(height: 18),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: BK.ink, backgroundColor: BK.card, side: const BorderSide(color: BK.line), padding: const EdgeInsets.symmetric(vertical: 14), minimumSize: const Size.fromHeight(0)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BK.ink,
+              backgroundColor: BK.card,
+              side: const BorderSide(color: BK.line),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              minimumSize: const Size.fromHeight(0),
+            ),
             onPressed: () => context.read<AuthController>().switchWorkspace(),
             icon: const Icon(Icons.swap_horiz, size: 18),
-            label: const Text('Ganti workspace', style: TextStyle(fontWeight: FontWeight.w700)),
+            label: const Text(
+              'Ganti workspace',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
           const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: BK.critSoft, foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.critSoft,
+                foregroundColor: BK.crit,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
               onPressed: () => context.read<AuthController>().logout(),
-              child: const Text('Keluar', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: const Text(
+                'Keluar',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
           const SizedBox(height: 16),
           Center(
-            child: Text('Bookinaja · ${AppVersionInfo.display}', style: BKText.hintN),
+            child: Text(
+              'Bookinaja · ${AppVersionInfo.display}',
+              style: BKText.hintN,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _tile(BuildContext context, IconData icon, String title, String sub, VoidCallback onTap) {
+  Widget _tile(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String sub,
+    VoidCallback onTap,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(BK.radius),
         onTap: onTap,
         child: BKCard(
-          child: Row(children: [
-            Container(width: 40, height: 40, decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)), child: Icon(icon, color: BK.accent, size: 20)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
-              Text(sub, style: BKText.hintN),
-            ])),
-            const Icon(Icons.chevron_right, color: BK.ink3),
-          ]),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: BK.accentSoft,
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                ),
+                child: Icon(icon, color: BK.accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: BKText.bodyLg.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(sub, style: BKText.hintN),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: BK.ink3),
+            ],
+          ),
         ),
       ),
     );
@@ -216,8 +345,10 @@ class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 9),
-        child: Text(text,
-            style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
-      );
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Text(
+      text,
+      style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1),
+    ),
+  );
 }

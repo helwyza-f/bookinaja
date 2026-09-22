@@ -7,6 +7,8 @@ import '../models/subscription_view.dart';
 import '../models/workspace.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/customer_auth_repository.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import '../ui/google_auth_service.dart';
 import '../ui/push_service.dart';
 import 'async_value.dart';
@@ -20,9 +22,27 @@ enum AuthRole { none, tenantStaff, customer }
 /// Auth account-first untuk staff (login → pilih workspace → operasional) dan
 /// auth pelanggan (OTP WA / email → langsung masuk). Dibedakan lewat [role].
 class AuthController extends ChangeNotifier {
-  AuthController(this._repo, this._customerRepo);
+  AuthController(this._repo, this._customerRepo) {
+    _subscriptionRealtime = RealtimeBus.instance.events.listen(
+      _onRealtimeEvent,
+    );
+  }
   final AuthRepository _repo;
   final CustomerAuthRepository _customerRepo;
+  StreamSubscription<RealtimeEvent>? _subscriptionRealtime;
+  Timer? _subscriptionRefreshDebounce;
+
+  void _onRealtimeEvent(RealtimeEvent event) {
+    if (_role != AuthRole.tenantStaff ||
+        event.type.toLowerCase() != 'subscription.payment_approved') {
+      return;
+    }
+    _subscriptionRefreshDebounce?.cancel();
+    _subscriptionRefreshDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _refreshAppMode(),
+    );
+  }
 
   AuthRole _role = AuthRole.none;
   Account? _account;
@@ -94,7 +114,8 @@ class AuthController extends ChangeNotifier {
   /// dijual di sesi walau kasir standalone mati, dan (b) memberi label papan
   /// operasional "POS" hanya bila memang ada penjualan — `booking_only` murni
   /// reservasi jadi papannya "Operasi", bukan "POS".
-  bool get hasPosActivity => kasirEnabled || sessionFnbEnabled || sessionAddonEnabled;
+  bool get hasPosActivity =>
+      kasirEnabled || sessionFnbEnabled || sessionAddonEnabled;
 
   /// Langganan tenant tidak aktif (trial habis / belum bayar) → mode grace:
   /// boleh transaksi, tak boleh buat item baru. Untuk banner & disable tombol.
@@ -130,14 +151,16 @@ class AuthController extends ChangeNotifier {
   /// pengaturan, staff, publish). Sumber utama = bootstrap (`user.role`), fallback
   /// ke role workspace dari picker sebelum bootstrap selesai.
   bool get isOwner =>
-      _bootstrapRole == 'owner' || (_workspace?.role ?? '').toLowerCase() == 'owner';
+      _bootstrapRole == 'owner' ||
+      (_workspace?.role ?? '').toLowerCase() == 'owner';
 
   /// Punya izin [key]? Owner selalu true (bypass, selaras middleware backend).
   /// Untuk staff, cek daftar izin efektif (sudah di-expand backend).
   bool can(String key) => isOwner || _permissions.contains(key);
 
   /// Punya salah satu dari [keys]? Owner selalu true.
-  bool canAny(Iterable<String> keys) => isOwner || keys.any(_permissions.contains);
+  bool canAny(Iterable<String> keys) =>
+      isOwner || keys.any(_permissions.contains);
 
   /// Akhir masa berlaku langganan/trial.
   DateTime? get periodEnd => _grace.periodEnd;
@@ -152,14 +175,14 @@ class AuthController extends ChangeNotifier {
 
   /// Deskriptor state langganan — sumber kebenaran untuk hero & kartu status.
   SubView get subView => SubView.of(
-        grace: graceActive,
-        status: subscriptionStatus,
-        plan: _plan,
-        trialDaysLeft: trialDaysLeft,
-        periodEnd: _grace.periodEnd,
-        gracePhase: gracePhase,
-        daysToLock: (graceLockDay - graceDays).clamp(0, 9999),
-      );
+    grace: graceActive,
+    status: subscriptionStatus,
+    plan: _plan,
+    trialDaysLeft: trialDaysLeft,
+    periodEnd: _grace.periodEnd,
+    gracePhase: gracePhase,
+    daysToLock: (graceLockDay - graceDays).clamp(0, 9999),
+  );
 
   Future<void> _refreshAppMode({bool notify = true}) async {
     final res = await _repo.fetchBootstrap();
@@ -178,7 +201,8 @@ class AuthController extends ChangeNotifier {
 
   // Intro sekali-tampil untuk pemasangan pertama (SharedPreferences).
   static const _kIntroSeen = 'intro_seen';
-  bool _introSeen = true; // aman-default: jangan tampilkan intro sampai flag dibaca
+  bool _introSeen =
+      true; // aman-default: jangan tampilkan intro sampai flag dibaca
 
   /// True bila user sudah pernah melihat onboarding intro (atau sudah login).
   bool get introSeen => _introSeen;
@@ -190,7 +214,9 @@ class AuthController extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_kIntroSeen, true);
-    } catch (_) {/* diamkan — cukup untuk sesi ini */}
+    } catch (_) {
+      /* diamkan — cukup untuk sesi ini */
+    }
   }
 
   Future<void> bootstrap() async {
@@ -283,12 +309,20 @@ class AuthController extends ChangeNotifier {
   /// Mengembalikan true bila langsung masuk; false bila backend tak menerbitkan
   /// token (fallback: layar verifikasi). Melempar bila gagal (mis. email sudah
   /// terdaftar) agar pemanggil menampilkan error.
-  Future<bool> signupStaff({required String name, required String email, required String password}) async {
+  Future<bool> signupStaff({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
     _submitting = true;
     _error = null;
     notifyListeners();
     try {
-      final acct = await _repo.signup(name: name, email: email, password: password);
+      final acct = await _repo.signup(
+        name: name,
+        email: email,
+        password: password,
+      );
       if (acct == null) {
         _submitting = false;
         notifyListeners();
@@ -309,14 +343,18 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Kirim ulang email verifikasi akun.
-  Future<void> resendStaffEmailVerification(String email) => _repo.resendEmailVerification(email);
+  Future<void> resendStaffEmailVerification(String email) =>
+      _repo.resendEmailVerification(email);
 
   /// Minta reset password akun (owner & staff) — kirim link ke email.
-  Future<void> requestPasswordReset(String email) => _repo.requestPasswordReset(email);
+  Future<void> requestPasswordReset(String email) =>
+      _repo.requestPasswordReset(email);
 
   /// Deep-link: set password akun baru dari token link email.
-  Future<void> verifyPasswordReset({required String token, required String newPassword}) =>
-      _repo.verifyPasswordReset(token: token, newPassword: newPassword);
+  Future<void> verifyPasswordReset({
+    required String token,
+    required String newPassword,
+  }) => _repo.verifyPasswordReset(token: token, newPassword: newPassword);
 
   /// Deep-link: verifikasi email dari token link ([owner] = link admin).
   Future<void> verifyEmailToken(String token, {required bool owner}) =>
@@ -333,7 +371,9 @@ class AuthController extends ChangeNotifier {
     if (cb == null || slug.isEmpty) return;
     try {
       await cb(slug).timeout(const Duration(seconds: 6));
-    } catch (_) {/* jangan tahan transisi bila gagal */}
+    } catch (_) {
+      /* jangan tahan transisi bila gagal */
+    }
   }
 
   /// Setelah login: kalau ada last workspace & masih ada di daftar, pilih otomatis
@@ -383,8 +423,11 @@ class AuthController extends ChangeNotifier {
   /// splash). Baru setelah semua siap, `_workspace` di-set & satu notify memicu
   /// transisi tunggal ke HomeShell yang sudah benar. Bandingkan [selectWorkspace]
   /// yang flip lebih awal (untuk jalur boot/create yang memang lewat splash).
-  Future<void> enterWorkspace(Workspace w, {Future<void> Function()? onReady}) async {
-    await _repo.selectWorkspace(w);        // aktif di server (konteks app_mode & kas)
+  Future<void> enterWorkspace(
+    Workspace w, {
+    Future<void> Function()? onReady,
+  }) async {
+    await _repo.selectWorkspace(w); // aktif di server (konteks app_mode & kas)
     try {
       await _refreshAppMode(notify: false).timeout(const Duration(seconds: 6));
     } catch (_) {
@@ -404,12 +447,24 @@ class AuthController extends ChangeNotifier {
   /// Buat workspace baru lalu langsung pilih → masuk operasional (dashboard
   /// akan menuntun lengkapi setup lewat gerbang publikasi). Melempar exception
   /// dengan pesan backend bila gagal (mis. slug sudah dipakai) agar UI tampil.
-  Future<void> createWorkspace(String name, {String appMode = 'booking_pos', String? slug, String? businessCategory}) async {
-    final createdSlug = await _repo.createWorkspace(name, appMode: appMode, slug: slug, businessCategory: businessCategory);
+  Future<void> createWorkspace(
+    String name, {
+    String appMode = 'booking_pos',
+    String? slug,
+    String? businessCategory,
+  }) async {
+    final createdSlug = await _repo.createWorkspace(
+      name,
+      appMode: appMode,
+      slug: slug,
+      businessCategory: businessCategory,
+    );
     final list = await _repo.workspaces();
     _workspaces = AsyncValue.data(list);
     final match = list.where((w) => w.slug == createdSlug).toList();
-    final chosen = match.isNotEmpty ? match.first : (list.isNotEmpty ? list.last : null);
+    final chosen = match.isNotEmpty
+        ? match.first
+        : (list.isNotEmpty ? list.last : null);
     if (chosen != null) {
       await selectWorkspace(chosen); // notify + refresh app mode
     } else {
@@ -422,8 +477,13 @@ class AuthController extends ChangeNotifier {
 
   /// Ganti password akun (owner/staff). Melempar exception dgn pesan backend
   /// bila gagal (mis. password lama salah) agar UI bisa menampilkannya.
-  Future<void> changeAccountPassword({required String oldPassword, required String newPassword}) =>
-      _repo.changeAccountPassword(oldPassword: oldPassword, newPassword: newPassword);
+  Future<void> changeAccountPassword({
+    required String oldPassword,
+    required String newPassword,
+  }) => _repo.changeAccountPassword(
+    oldPassword: oldPassword,
+    newPassword: newPassword,
+  );
 
   /// Kembali ke pemilihan workspace (sesi account tetap).
   Future<void> switchWorkspace() async {
@@ -439,16 +499,27 @@ class AuthController extends ChangeNotifier {
   // ---------------- Customer (pelanggan) ----------------
 
   /// Kirim OTP login WhatsApp. Lempar exception bila gagal (mis. nomor bisnis).
-  Future<void> requestCustomerLoginOtp(String phone) => _customerRepo.requestLoginOtp(phone);
+  Future<void> requestCustomerLoginOtp(String phone) =>
+      _customerRepo.requestLoginOtp(phone);
 
   /// Verifikasi OTP login customer → masuk.
-  Future<bool> verifyCustomerOtp({required String phone, required String code}) {
-    return _runCustomerAuth(() => _customerRepo.verifyOtp(phone: phone, code: code));
+  Future<bool> verifyCustomerOtp({
+    required String phone,
+    required String code,
+  }) {
+    return _runCustomerAuth(
+      () => _customerRepo.verifyOtp(phone: phone, code: code),
+    );
   }
 
   /// Login customer via email + password.
-  Future<bool> loginCustomerEmail({required String email, required String password}) {
-    return _runCustomerAuth(() => _customerRepo.loginEmail(email: email, password: password));
+  Future<bool> loginCustomerEmail({
+    required String email,
+    required String password,
+  }) {
+    return _runCustomerAuth(
+      () => _customerRepo.loginEmail(email: email, password: password),
+    );
   }
 
   /// Mulai pendaftaran customer (kirim OTP aktivasi). Tidak langsung masuk —
@@ -459,17 +530,31 @@ class AuthController extends ChangeNotifier {
     String? email,
     String? password,
   }) {
-    return _customerRepo.startRegistration(name: name, phone: phone, email: email, password: password);
+    return _customerRepo.startRegistration(
+      name: name,
+      phone: phone,
+      email: email,
+      password: password,
+    );
   }
 
-  Future<void> resendCustomerRegistrationOtp(String phone) => _customerRepo.resendRegistrationOtp(phone);
+  Future<void> resendCustomerRegistrationOtp(String phone) =>
+      _customerRepo.resendRegistrationOtp(phone);
 
   /// Lupa password customer (WA OTP) — minta kode.
-  Future<void> requestCustomerPasswordReset(String phone) => _customerRepo.requestPasswordResetOtp(phone);
+  Future<void> requestCustomerPasswordReset(String phone) =>
+      _customerRepo.requestPasswordResetOtp(phone);
 
   /// Lupa password customer (WA OTP) — verifikasi + set password baru.
-  Future<void> verifyCustomerPasswordReset({required String phone, required String code, required String newPassword}) =>
-      _customerRepo.verifyPasswordResetOtp(phone: phone, code: code, newPassword: newPassword);
+  Future<void> verifyCustomerPasswordReset({
+    required String phone,
+    required String code,
+    required String newPassword,
+  }) => _customerRepo.verifyPasswordResetOtp(
+    phone: phone,
+    code: code,
+    newPassword: newPassword,
+  );
 
   /// Login Google (customer). Bila langsung terautentikasi, set sesi & masuk.
   /// Bila belum tertaut, kembalikan outcome `needsPhone` (claimToken) untuk UI
@@ -485,10 +570,19 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Tautkan Google ke nomor WA → backend kirim OTP. Lanjut [verifyCustomerOtp].
-  Future<void> customerGoogleClaim({required String claimToken, required String phone, String? name}) =>
-      _customerRepo.claimGoogle(claimToken: claimToken, phone: phone, name: name);
+  Future<void> customerGoogleClaim({
+    required String claimToken,
+    required String phone,
+    String? name,
+  }) => _customerRepo.claimGoogle(
+    claimToken: claimToken,
+    phone: phone,
+    name: name,
+  );
 
-  Future<bool> _runCustomerAuth(Future<CustomerAccount> Function() action) async {
+  Future<bool> _runCustomerAuth(
+    Future<CustomerAccount> Function() action,
+  ) async {
     _submitting = true;
     _error = null;
     notifyListeners();
@@ -519,8 +613,13 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Ganti password customer.
-  Future<void> updateCustomerPassword({required String current, required String next}) async {
-    applyCustomer(await _customerRepo.updatePassword(current: current, next: next));
+  Future<void> updateCustomerPassword({
+    required String current,
+    required String next,
+  }) async {
+    applyCustomer(
+      await _customerRepo.updatePassword(current: current, next: next),
+    );
   }
 
   /// Minta OTP ganti nomor WhatsApp.
@@ -528,8 +627,13 @@ class AuthController extends ChangeNotifier {
       _customerRepo.requestPhoneChange(newPhone);
 
   /// Verifikasi OTP ganti nomor WhatsApp.
-  Future<void> verifyCustomerPhoneChange({required String newPhone, required String code}) async {
-    applyCustomer(await _customerRepo.verifyPhoneChange(newPhone: newPhone, code: code));
+  Future<void> verifyCustomerPhoneChange({
+    required String newPhone,
+    required String code,
+  }) async {
+    applyCustomer(
+      await _customerRepo.verifyPhoneChange(newPhone: newPhone, code: code),
+    );
   }
 
   /// Hapus akun customer lalu keluar. Backend membebaskan nomor/email sehingga
@@ -591,5 +695,12 @@ class AuthController extends ChangeNotifier {
     _grace = GraceState.none;
     _bootstrapRole = '';
     _permissions = const {};
+  }
+
+  @override
+  void dispose() {
+    _subscriptionRefreshDebounce?.cancel();
+    _subscriptionRealtime?.cancel();
+    super.dispose();
   }
 }

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/subscription.dart';
 import '../repositories/billing_repository.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import '../theme.dart';
 import 'subscription_payment_detail_screen.dart';
 
@@ -18,11 +22,25 @@ class _SubscriptionHistoryScreenState extends State<SubscriptionHistoryScreen> {
   List<SubscriptionOrder> _orders = const [];
   bool _loading = true;
   bool _failed = false;
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+  Timer? _refreshDebounce;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _realtimeSub = RealtimeBus.instance.events.listen((event) {
+      if (!event.type.toLowerCase().startsWith('subscription.payment_')) return;
+      _refreshDebounce?.cancel();
+      _refreshDebounce = Timer(const Duration(milliseconds: 300), _load);
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshDebounce?.cancel();
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {

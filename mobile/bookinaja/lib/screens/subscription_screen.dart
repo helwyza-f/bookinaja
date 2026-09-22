@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/subscription.dart';
 import '../models/subscription_view.dart';
 import '../repositories/billing_repository.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/realtime_event.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
 import '../widgets/plan_cards.dart';
@@ -27,11 +31,25 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       kSellablePlans; // harga server (override-aware) bila ada
   bool _loading = true;
   String? _busyPlan;
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+  Timer? _refreshDebounce;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _realtimeSub = RealtimeBus.instance.events.listen((event) {
+      if (!event.type.toLowerCase().startsWith('subscription.payment_')) return;
+      _refreshDebounce?.cancel();
+      _refreshDebounce = Timer(const Duration(milliseconds: 300), _load);
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshDebounce?.cancel();
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {

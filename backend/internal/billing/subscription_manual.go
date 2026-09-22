@@ -2,13 +2,16 @@ package billing
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	"github.com/helwiza/backend/internal/platform/qrissettings"
+	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platform/subsettings"
 )
 
@@ -110,7 +113,33 @@ func (s *Service) SubmitManualSubscriptionProof(ctx context.Context, tenantID uu
 	if proofURL == "" {
 		return errors.New("bukti transfer wajib diunggah")
 	}
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var order struct {
+		Plan     string `db:"plan"`
+		Interval string `db:"billing_interval"`
+		Amount   int64  `db:"amount"`
+		Status   string `db:"status"`
+	}
+	if err = tx.GetContext(ctx, &order, `
+		SELECT plan, billing_interval, amount, status
+		FROM billing_orders
+		WHERE order_id = $1 AND tenant_id = $2 AND payment_method = 'manual_qris'
+		FOR UPDATE`, orderID, tenantID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("order langganan tidak ditemukan")
+		}
+		return err
+	}
+	if order.Status != "pending" && order.Status != "awaiting_verification" {
+		return errors.New("order langganan sudah diproses")
+	}
+
+	res, err := tx.ExecContext(ctx, `
 		UPDATE billing_orders
 		SET proof_url = $3, payer_note = $4, status = 'awaiting_verification', updated_at = NOW()
 		WHERE order_id = $1 AND tenant_id = $2 AND payment_method = 'manual_qris'
@@ -122,6 +151,22 @@ func (s *Service) SubmitManualSubscriptionProof(ctx context.Context, tenantID uu
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errors.New("order langganan tidak ditemukan atau sudah diproses")
 	}
+	if s.qrisNotifier != nil {
+		if err = s.qrisNotifier.EnqueueSubscription(ctx, tx, qrisnotify.SubscriptionNotice{
+			OrderID: orderID, TenantID: tenantID, Plan: order.Plan,
+			Interval: order.Interval, Amount: order.Amount, ProofURL: proofURL,
+			Note: strings.TrimSpace(note), SubmittedAt: time.Now().UTC(),
+		}); err != nil {
+			return err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	if s.qrisNotifier != nil {
+		go s.qrisNotifier.DispatchDue(context.Background())
+	}
+	s.emitSubscriptionPaymentRealtime(tenantID, orderID, "subscription.payment_submitted", "awaiting_verification")
 	return nil
 }
 
@@ -140,5 +185,20 @@ func (s *Service) CancelManualSubscriptionOrder(ctx context.Context, tenantID uu
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errors.New("order langganan tidak ditemukan atau sudah diproses")
 	}
+	s.emitSubscriptionPaymentRealtime(tenantID, orderID, "subscription.payment_cancelled", "cancelled")
 	return nil
+}
+
+func (s *Service) emitSubscriptionPaymentRealtime(tenantID uuid.UUID, orderID, eventType, status string) {
+	if s.realtime == nil {
+		return
+	}
+	event := platformrealtime.NewEvent(eventType)
+	event.TenantID = tenantID.String()
+	event.EntityType = "subscription_payment"
+	event.EntityID = orderID
+	event.Summary = map[string]any{"status": status}
+	event.Refs = map[string]any{"order_id": orderID}
+	_ = s.realtime.Publish(platformrealtime.TenantFinanceChannel(tenantID.String()), event)
+	_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(tenantID.String()), event)
 }

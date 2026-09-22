@@ -64,6 +64,17 @@ type ReconciliationNotice struct {
 	SubmittedAt      time.Time
 }
 
+type SubscriptionNotice struct {
+	OrderID     string
+	TenantID    uuid.UUID
+	Plan        string
+	Interval    string
+	Amount      int64
+	ProofURL    string
+	Note        string
+	SubmittedAt time.Time
+}
+
 // EnqueueReconciliation menyusun pesan dan menuliskannya ke outbox dalam exec
 // yang sama dengan pembuatan rekonsiliasi (idempoten via dedupe_key).
 func (s *Service) EnqueueReconciliation(ctx context.Context, exec sqlx.ExtContext, n ReconciliationNotice) error {
@@ -76,6 +87,20 @@ func (s *Service) EnqueueReconciliation(ctx context.Context, exec sqlx.ExtContex
 	}
 	message := buildMessage(n, tenantName, customerName)
 	dedupe := "qris-reconciliation-submitted:" + n.AttemptID.String()
+	_, err := exec.ExecContext(ctx, `
+		INSERT INTO qris_notification_outbox (id, dedupe_key, target, message, status, next_attempt_at)
+		VALUES ($1, $2, $3, $4, 'pending', NOW())
+		ON CONFLICT (dedupe_key) DO NOTHING`,
+		uuid.New(), dedupe, resolveTarget(), message)
+	return err
+}
+
+// EnqueueSubscription menyimpan notifikasi pembayaran langganan manual ke
+// outbox yang sama agar pengiriman Fonnte retryable dan idempoten.
+func (s *Service) EnqueueSubscription(ctx context.Context, exec sqlx.ExtContext, n SubscriptionNotice) error {
+	tenantName := lookupName(ctx, exec, "tenants", n.TenantID)
+	message := buildSubscriptionMessage(n, tenantName)
+	dedupe := "subscription-payment-submitted:" + strings.TrimSpace(n.OrderID)
 	_, err := exec.ExecContext(ctx, `
 		INSERT INTO qris_notification_outbox (id, dedupe_key, target, message, status, next_attempt_at)
 		VALUES ($1, $2, $3, $4, 'pending', NOW())
@@ -194,6 +219,34 @@ func buildMessage(n ReconciliationNotice, tenantName, customerName string) strin
 		"",
 		"Buka: " + detailURL(n.ReconciliationID),
 	}, "\n")
+}
+
+func buildSubscriptionMessage(n SubscriptionNotice, tenantName string) string {
+	lines := []string{
+		"🟡 LANGGANAN PERLU DIVERIFIKASI",
+		"",
+		"Tenant: " + fallback(tenantName, "-"),
+		"Paket: " + strings.ToUpper(fallback(n.Plan, "-")) + " · " + fallback(n.Interval, "-"),
+		"Nominal: " + formatRupiah(n.Amount),
+		"Order: " + fallback(n.OrderID, "-"),
+		"Waktu: " + formatWIB(n.SubmittedAt),
+	}
+	if strings.TrimSpace(n.Note) != "" {
+		lines = append(lines, "Catatan: "+strings.TrimSpace(n.Note))
+	}
+	if strings.TrimSpace(n.ProofURL) != "" {
+		lines = append(lines, "Bukti: "+strings.TrimSpace(n.ProofURL))
+	}
+	lines = append(lines, "", "Buka: "+subscriptionPaymentsURL())
+	return strings.Join(lines, "\n")
+}
+
+func subscriptionPaymentsURL() string {
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv(adminURLEnv)), "/")
+	if base == "" {
+		base = defaultAdminURL
+	}
+	return base + "/subscription-payments"
 }
 
 func detailURL(id uuid.UUID) string {

@@ -137,6 +137,7 @@ export default function SubscriptionPaymentsPage() {
   const [status, setStatus] = useState("awaiting_verification");
   const { data, isLoading, mutate } = useSWR(["sub-pay", status], () =>
     getSubscriptionPayments(status),
+    { refreshInterval: 10000, revalidateOnFocus: true },
   );
   const [busy, setBusy] = useState<string | null>(null);
 

@@ -74,6 +74,24 @@ func (h *Handler) emitFinance(tenantID uuid.UUID, eventType string, entityID uui
 	_ = h.realtime.Publish(platformrealtime.TenantFinanceChannel(tenantID.String()), e)
 }
 
+func (h *Handler) emitSubscriptionPayment(tenantID uuid.UUID, orderID, action string) {
+	if h.realtime == nil {
+		return
+	}
+	eventType := "subscription.payment_rejected"
+	status := "rejected"
+	if action == "approve" {
+		eventType = "subscription.payment_approved"
+		status = "paid"
+	}
+	e := platformrealtime.NewEvent(eventType)
+	e.TenantID, e.EntityType, e.EntityID = tenantID.String(), "subscription_payment", orderID
+	e.Summary = map[string]any{"status": status}
+	e.Refs = map[string]any{"order_id": orderID}
+	_ = h.realtime.Publish(platformrealtime.TenantFinanceChannel(tenantID.String()), e)
+	_ = h.realtime.Publish(platformrealtime.TenantDashboardChannel(tenantID.String()), e)
+}
+
 func (h *Handler) PaymentReconciliations(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "25"))
