@@ -327,7 +327,7 @@ export default function UserDashboardPage() {
             {activeBookings.slice(0, 5).map((booking) => (
               <Link
                 key={booking.id}
-                href={`/user/me/bookings/${booking.id}/live`}
+                href={`/user/me/bookings/`}
                 className="min-w-[240px] flex-none rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#10141f]"
               >
                 <div className="flex items-center justify-between gap-2">

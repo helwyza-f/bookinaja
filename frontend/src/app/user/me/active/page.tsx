@@ -281,7 +281,7 @@ function ActiveBookingRow({ booking }: { booking: CustomerPortalItem }) {
             asChild
             className="h-10 rounded-2xl bg-slate-950 px-3 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
           >
-            <Link href={`/user/me/bookings/${booking.id}/live`}>
+            <Link href={`/user/me/bookings/`}>
               <Radio className="mr-2 h-4 w-4" />
               Live
             </Link>
