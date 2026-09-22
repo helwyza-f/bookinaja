@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/qrissettings"
+	"github.com/jmoiron/sqlx"
 )
 
 type BookinajaBalance struct {
@@ -134,25 +135,38 @@ func (r *Repository) CreateBookinajaWithdrawal(ctx context.Context, tenantID, ac
 		return BookinajaWithdrawal{}, errors.New("saldo tersedia tidak mencukupi")
 	}
 	w := BookinajaWithdrawal{ID: uuid.New(), TenantID: tenantID, Amount: amount, Status: "pending", BankName: bank, AccountName: account, AccountNumber: number, TenantNote: strings.TrimSpace(note), RequestedBy: &actorID, RequestedAt: time.Now().UTC(), CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
-	_, err = tx.NamedExecContext(ctx, `INSERT INTO tenant_balance_withdrawals(id,tenant_id,amount,status,bank_name,account_name,account_number,tenant_note,requested_by,requested_at,created_at,updated_at) VALUES(:id,:tenant_id,:amount,:status,:bank_name,:account_name,:account_number,:tenant_note,:requested_by,:requested_at,:created_at,:updated_at)`, w)
-	if err != nil {
+	if err = r.insertWithdrawalWithAllocation(ctx, tx, w, "tenant_owner", actorID.String()); err != nil {
 		return BookinajaWithdrawal{}, err
 	}
-	remaining := amount
+	if err = tx.Commit(); err != nil {
+		return BookinajaWithdrawal{}, err
+	}
+	return w, nil
+}
+
+// insertWithdrawalWithAllocation menyimpan baris withdrawal, mengalokasikan
+// saldo dari rekonsiliasi terverifikasi secara FIFO (tertua dulu), lalu
+// mencatat audit. Dipakai baik oleh pengajuan manual tenant maupun auto-tarik
+// sistem. Pemanggil bertanggung jawab atas advisory-lock + cek saldo.
+func (r *Repository) insertWithdrawalWithAllocation(ctx context.Context, tx *sqlx.Tx, w BookinajaWithdrawal, auditActorType, auditActorID string) error {
+	if _, err := tx.NamedExecContext(ctx, `INSERT INTO tenant_balance_withdrawals(id,tenant_id,amount,status,bank_name,account_name,account_number,tenant_note,requested_by,requested_at,created_at,updated_at) VALUES(:id,:tenant_id,:amount,:status,:bank_name,:account_name,:account_number,:tenant_note,:requested_by,:requested_at,:created_at,:updated_at)`, w); err != nil {
+		return err
+	}
+	remaining := w.Amount
 	type availableReconciliation struct {
 		ID        uuid.UUID `db:"id"`
 		Available int64     `db:"available"`
 	}
 	var credits []availableReconciliation
-	if err = tx.SelectContext(ctx, &credits, `SELECT r.id,
+	if err := tx.SelectContext(ctx, &credits, `SELECT r.id,
 		r.net_amount-COALESCE(SUM(CASE WHEN aw.status IN ('pending','processing','paid_out') THEN a.amount ELSE 0 END),0) available
 		FROM platform_payment_reconciliations r
 		LEFT JOIN tenant_balance_withdrawal_allocations a ON a.reconciliation_id=r.id
 		LEFT JOIN tenant_balance_withdrawals aw ON aw.id=a.withdrawal_id
 		WHERE r.tenant_id=$1 AND r.status='verified'
 		GROUP BY r.id,r.net_amount HAVING r.net_amount-COALESCE(SUM(CASE WHEN aw.status IN ('pending','processing','paid_out') THEN a.amount ELSE 0 END),0)>0
-		ORDER BY MIN(r.reviewed_at) ASC,MIN(r.created_at) ASC`, tenantID); err != nil {
-		return BookinajaWithdrawal{}, err
+		ORDER BY MIN(r.reviewed_at) ASC,MIN(r.created_at) ASC`, w.TenantID); err != nil {
+		return err
 	}
 	for _, credit := range credits {
 		if remaining == 0 {
@@ -162,26 +176,23 @@ func (r *Repository) CreateBookinajaWithdrawal(ctx context.Context, tenantID, ac
 		if allocated > remaining {
 			allocated = remaining
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO tenant_balance_withdrawal_allocations(withdrawal_id,reconciliation_id,amount) VALUES($1,$2,$3)`, w.ID, credit.ID, allocated); err != nil {
-			return BookinajaWithdrawal{}, err
+		if _, err := tx.ExecContext(ctx, `INSERT INTO tenant_balance_withdrawal_allocations(withdrawal_id,reconciliation_id,amount) VALUES($1,$2,$3)`, w.ID, credit.ID, allocated); err != nil {
+			return err
 		}
-		if _, err = tx.ExecContext(ctx, `UPDATE platform_payment_reconciliations SET settlement_status='held_for_withdrawal',updated_at=NOW() WHERE id=$1`, credit.ID); err != nil {
-			return BookinajaWithdrawal{}, err
+		if _, err := tx.ExecContext(ctx, `UPDATE platform_payment_reconciliations SET settlement_status='held_for_withdrawal',updated_at=NOW() WHERE id=$1`, credit.ID); err != nil {
+			return err
 		}
 		remaining -= allocated
 	}
 	if remaining != 0 {
-		return BookinajaWithdrawal{}, errors.New("alokasi saldo rekonsiliasi tidak mencukupi")
+		return errors.New("alokasi saldo rekonsiliasi tidak mencukupi")
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
-		VALUES($1,$2,'tenant_owner',$3,'balance.withdrawal_requested','withdrawal',$4,jsonb_build_object('amount',$5::bigint))`,
-		uuid.New(), tenantID, actorID.String(), w.ID, amount); err != nil {
-		return BookinajaWithdrawal{}, err
+	if _, err := tx.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
+		VALUES($1,$2,$3,$4,'balance.withdrawal_requested','withdrawal',$5,jsonb_build_object('amount',$6::bigint))`,
+		uuid.New(), w.TenantID, auditActorType, auditActorID, w.ID, w.Amount); err != nil {
+		return err
 	}
-	if err = tx.Commit(); err != nil {
-		return BookinajaWithdrawal{}, err
-	}
-	return w, nil
+	return nil
 }
 
 func (r *Repository) CancelBookinajaWithdrawal(ctx context.Context, tenantID, id uuid.UUID) error {

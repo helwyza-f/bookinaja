@@ -305,6 +305,7 @@ func main() {
 	reconciler.Start()
 	scheduler.Start()
 	qrisNotifier.Start()
+	tenant.NewAutoWithdrawScheduler(tenantRepo).Start()
 
 	port := resolvePort()
 

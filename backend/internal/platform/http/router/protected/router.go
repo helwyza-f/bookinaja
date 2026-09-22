@@ -311,6 +311,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.GET("/bookinaja-balance/transactions", cfg.TenantHandler.ListBookinajaBalanceTransactions)
 					ownerAdmin.POST("/bookinaja-balance/withdrawals", cfg.TenantHandler.CreateBookinajaWithdrawal)
 					ownerAdmin.POST("/bookinaja-balance/withdrawals/:id/cancel", cfg.TenantHandler.CancelBookinajaWithdrawal)
+					ownerAdmin.GET("/bookinaja-balance/auto-withdraw", cfg.TenantHandler.GetAutoWithdrawSettings)
+					ownerAdmin.PUT("/bookinaja-balance/auto-withdraw", cfg.TenantHandler.UpdateAutoWithdrawSettings)
 					ownerAdmin.GET("/bookinaja-payout-account", cfg.TenantHandler.GetBookinajaPayoutAccount)
 					ownerAdmin.PUT("/bookinaja-payout-account", cfg.TenantHandler.UpdateBookinajaPayoutAccount)
 					ownerAdmin.GET("/bookinaja-qris/terms", cfg.TenantHandler.GetActiveQRISTerms)

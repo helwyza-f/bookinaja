@@ -3770,6 +3770,12 @@ func (s *Service) UpdatePaymentMethods(ctx context.Context, actorUserID uuid.UUI
 func (s *Service) GetBookinajaBalance(ctx context.Context, tenantID uuid.UUID) (BookinajaBalance, error) {
 	return s.repo.GetBookinajaBalance(ctx, tenantID)
 }
+func (s *Service) GetAutoWithdrawSettings(ctx context.Context, tenantID uuid.UUID) (AutoWithdrawSettings, error) {
+	return s.repo.GetAutoWithdrawSettings(ctx, tenantID)
+}
+func (s *Service) UpdateAutoWithdrawSettings(ctx context.Context, tenantID, actorID uuid.UUID, enabled bool, intervalDays int, minAmount int64) (AutoWithdrawSettings, error) {
+	return s.repo.UpsertAutoWithdrawSettings(ctx, tenantID, actorID, enabled, intervalDays, minAmount)
+}
 func (s *Service) ListBookinajaWithdrawals(ctx context.Context, tenantID uuid.UUID) ([]BookinajaWithdrawal, error) {
 	return s.repo.ListBookinajaWithdrawals(ctx, tenantID)
 }

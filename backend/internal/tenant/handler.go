@@ -1250,6 +1250,41 @@ func (h *Handler) CreateBookinajaWithdrawal(c *gin.Context) {
 	}
 	c.JSON(http.StatusCreated, data)
 }
+func (h *Handler) GetAutoWithdrawSettings(c *gin.Context) {
+	tenantID, _, ok := ownerFinanceIDs(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	data, err := h.service.GetAutoWithdrawSettings(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, data)
+}
+func (h *Handler) UpdateAutoWithdrawSettings(c *gin.Context) {
+	tenantID, actorID, ok := ownerFinanceIDs(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	var req struct {
+		Enabled      bool  `json:"enabled"`
+		IntervalDays int   `json:"interval_days"`
+		MinAmount    int64 `json:"min_amount"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	data, err := h.service.UpdateAutoWithdrawSettings(c.Request.Context(), tenantID, actorID, req.Enabled, req.IntervalDays, req.MinAmount)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, data)
+}
 func (h *Handler) CancelBookinajaWithdrawal(c *gin.Context) {
 	tenantID, _, ok := ownerFinanceIDs(c)
 	if !ok {
