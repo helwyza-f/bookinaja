@@ -36,6 +36,8 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
   List<BookinajaWithdrawal> _withdrawals = const [];
   List<BookinajaBalanceTransaction> _transactions = const [];
 
+  bool _showWithdraw = false; // form penarikan disembunyikan sampai diminta
+
   final _amount = TextEditingController();
   final _note = TextEditingController();
 
@@ -109,6 +111,7 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
       await _repo.createBookinajaWithdrawal(amount, _note.text.trim());
       _amount.clear();
       _note.clear();
+      if (mounted) setState(() => _showWithdraw = false);
       t.success('Pengajuan penarikan dikirim');
       await _load();
     } catch (e) {
@@ -164,11 +167,13 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                 const SizedBox(height: 12),
                 _balanceCard(),
                 const SizedBox(height: 12),
-                _transactionHistory(),
-                const SizedBox(height: 12),
-                _withdrawFormCard(),
-                const SizedBox(height: 12),
+                _withdrawSection(),
+                const SizedBox(height: 18),
+                _section('RIWAYAT PENARIKAN'),
                 _withdrawHistory(),
+                const SizedBox(height: 18),
+                _section('TRANSAKSI SALDO'),
+                _transactionHistory(),
               ],
             ),
     );
@@ -224,15 +229,63 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
     ),
   );
 
+  Widget _section(String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 9, top: 2),
+    child: Text(
+      label,
+      style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1),
+    ),
+  );
+
+  /// Penarikan: hanya tombol sampai owner memang ingin menarik, lalu form
+  /// muncul. Menjaga layar tetap ringkas — kebanyakan kunjungan hanya melihat
+  /// saldo, bukan menarik.
+  Widget _withdrawSection() {
+    if (!_showWithdraw) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: BK.accent,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          onPressed: _balance.available <= 0
+              ? null
+              : () => setState(() => _showWithdraw = true),
+          icon: const Icon(Icons.account_balance_outlined, size: 20),
+          label: Text(
+            _balance.available <= 0
+                ? 'Belum ada saldo untuk ditarik'
+                : 'Ajukan penarikan saldo',
+          ),
+        ),
+      );
+    }
+    return _withdrawFormCard();
+  }
+
   Widget _withdrawFormCard() => BKCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Ajukan penarikan',
-          style: BKText.bodyN.copyWith(fontWeight: FontWeight.w700),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Ajukan penarikan',
+                style: BKText.bodyN.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: _busy
+                  ? null
+                  : () => setState(() => _showWithdraw = false),
+              icon: const Icon(Icons.close_rounded, size: 20, color: BK.ink3),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 4),
         _field(
           'Nominal (Rp)',
           _amount,
@@ -273,62 +326,87 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
     ),
   );
 
-  Widget _transactionHistory() => BKCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Transaksi saldo',
-          style: BKText.bodyN.copyWith(fontWeight: FontWeight.w700),
+  Widget _transactionHistory() {
+    if (_transactions.isEmpty) {
+      return BKCard(
+        child: Text(
+          'Belum ada pembayaran QRIS masuk.',
+          style: BKText.bodySmN.copyWith(color: BK.ink3),
         ),
-        const SizedBox(height: 8),
-        if (_transactions.isEmpty)
-          Text(
-            'Belum ada pembayaran QRIS terverifikasi.',
-            style: BKText.bodySmN.copyWith(color: BK.ink3),
-          )
-        else
-          for (final item in _transactions)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.referenceCode,
-                          style: BKText.bodySm.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'Bruto Rp${rupiah(item.grossAmount)} · MDR Rp${rupiah(item.providerFee)}',
-                          style: BKText.captionN.copyWith(color: BK.ink3),
-                        ),
-                        if (item.reservedAmount > 0 || item.paidOutAmount > 0)
-                          Text(
-                            'Ditahan Rp${rupiah(item.reservedAmount)} · dibayar Rp${rupiah(item.paidOutAmount)}',
-                            style: BKText.captionN.copyWith(color: BK.ink3),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '+Rp${rupiah(item.netAmount)}',
-                    style: BKText.bodySm.copyWith(
-                      color: BK.live,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
+      );
+    }
+    return BKCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Column(
+        children: [
+          for (int i = 0; i < _transactions.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: BK.line),
+            _transactionRow(_transactions[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _transactionRow(BookinajaBalanceTransaction item) {
+    final date = item.createdAt.isNotEmpty ? _fmtDate(item.createdAt) : '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.sourceLabel,
+                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (date.isNotEmpty) date,
+                    'biaya Rp${rupiah(item.providerFee)}',
+                  ].join(' · '),
+                  style: BKText.captionN.copyWith(color: BK.ink3),
+                ),
+                const SizedBox(height: 4),
+                _fundChip(item.fundStatusLabel),
+              ],
             ),
-      ],
-    ),
-  );
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '+Rp${rupiah(item.netAmount)}',
+            style: BKText.bodySm.copyWith(
+              color: BK.live,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fundChip(String label) {
+    final (Color fg, Color bg) = switch (label) {
+      'Sudah ditarik' => (BK.ink3, BK.card2),
+      'Sedang ditarik' => (BK.pend, BK.pend.withValues(alpha: 0.12)),
+      _ => (BK.live, BK.live.withValues(alpha: 0.12)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(BK.rSm),
+      ),
+      child: Text(
+        label,
+        style: BKText.small.copyWith(color: fg, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
 
   Widget _withdrawHistory() {
     if (_withdrawals.isEmpty) {
@@ -358,13 +436,7 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                           ),
                         ),
                       ),
-                      Text(
-                        w.statusLabel,
-                        style: BKText.small.copyWith(
-                          color: w.isPending ? BK.pend : BK.ink3,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      _withdrawStatusChip(w.status, w.statusLabel),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -409,6 +481,28 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _withdrawStatusChip(String status, String label) {
+    final (Color fg, Color bg) = switch (status.toLowerCase()) {
+      'pending' => (BK.pend, BK.pend.withValues(alpha: 0.14)),
+      'processing' => (BK.accent, BK.accentSoft),
+      'paid_out' => (BK.live, BK.live.withValues(alpha: 0.14)),
+      'rejected' => (BK.crit, BK.crit.withValues(alpha: 0.12)),
+      'cancelled' => (BK.ink3, BK.card2),
+      _ => (BK.ink3, BK.card2),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(BK.rSm),
+      ),
+      child: Text(
+        label,
+        style: BKText.small.copyWith(color: fg, fontWeight: FontWeight.w700),
+      ),
     );
   }
 

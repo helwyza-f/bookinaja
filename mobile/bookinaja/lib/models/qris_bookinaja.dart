@@ -84,35 +84,58 @@ class BookinajaWithdrawal {
 
 class BookinajaBalanceTransaction {
   final String id;
+  final String sourceType; // booking | sales_order
   final String referenceCode;
   final int grossAmount;
   final int providerFee;
   final int netAmount;
   final int reservedAmount;
   final int paidOutAmount;
+  final String settlementStatus; // available | held_for_withdrawal | paid_out
+  final String createdAt;
 
   const BookinajaBalanceTransaction({
     required this.id,
+    this.sourceType = '',
     this.referenceCode = '',
     this.grossAmount = 0,
     this.providerFee = 0,
     this.netAmount = 0,
     this.reservedAmount = 0,
     this.paidOutAmount = 0,
+    this.settlementStatus = '',
+    this.createdAt = '',
   });
 
   static int _money(dynamic v) =>
       v is num ? v.round() : int.tryParse('$v') ?? 0;
 
+  /// Label sumber yang manusiawi (bukan kode mentah).
+  String get sourceLabel => switch (sourceType.toLowerCase()) {
+    'booking' => 'Pembayaran booking',
+    'sales_order' => 'Pembayaran pesanan',
+    _ => 'Pembayaran QRIS',
+  };
+
+  /// Status dana per transaksi untuk ditampilkan sebagai chip.
+  String get fundStatusLabel {
+    if (paidOutAmount >= netAmount && netAmount > 0) return 'Sudah ditarik';
+    if (reservedAmount > 0) return 'Sedang ditarik';
+    return 'Tersedia';
+  }
+
   factory BookinajaBalanceTransaction.fromJson(Map<String, dynamic> j) =>
       BookinajaBalanceTransaction(
         id: '${j['id'] ?? ''}',
+        sourceType: '${j['source_type'] ?? ''}',
         referenceCode: '${j['reference_code'] ?? ''}',
         grossAmount: _money(j['gross_amount']),
         providerFee: _money(j['provider_fee']),
         netAmount: _money(j['net_amount']),
         reservedAmount: _money(j['reserved_amount']),
         paidOutAmount: _money(j['paid_out_amount']),
+        settlementStatus: '${j['settlement_status'] ?? ''}',
+        createdAt: '${j['created_at'] ?? ''}',
       );
 }
 
