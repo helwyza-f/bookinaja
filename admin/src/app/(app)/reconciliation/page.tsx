@@ -132,7 +132,7 @@ function toCSV(rows: PaymentReconciliation[]): string {
 
 export default function ReconciliationPage() {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("awaiting_platform_verification");
+  const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<PaymentReconciliation | null>(null);
 

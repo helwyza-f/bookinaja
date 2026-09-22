@@ -3,6 +3,7 @@ package platformadmin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strconv"
@@ -224,7 +225,55 @@ func (h *Handler) updateBalanceWithdrawal(c *gin.Context, action string) {
 		return
 	}
 	h.emitFinance(item.TenantID, "finance.withdrawal."+action, id)
+	// Kabari tenant bahwa status penarikan berubah (inbox + push). Non-blocking
+	// terhadap respons; kegagalan notif tak menggagalkan aksi.
+	if h.notifier != nil {
+		if title, body := withdrawalNotice(action, item.Amount); title != "" {
+			h.notifier.NotifyTenantStaff(c.Request.Context(), item.TenantID.String(), "", title, body, map[string]string{
+				"type":          "finance",
+				"withdrawal_id": id.String(),
+			})
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"message": "withdrawal diperbarui"})
+}
+
+// withdrawalNotice menyusun judul & isi notifikasi tenant per aksi payout.
+func withdrawalNotice(action string, amount int64) (string, string) {
+	nominal := "Rp" + formatThousands(amount)
+	switch action {
+	case "process":
+		return "Penarikan saldo diproses",
+			"Pengajuan penarikan " + nominal + " sedang diproses tim Bookinaja."
+	case "reject":
+		return "Penarikan saldo ditolak",
+			"Pengajuan penarikan " + nominal + " ditolak. Cek catatan admin di menu Saldo Bookinaja."
+	case "payout":
+		return "Penarikan saldo berhasil",
+			"Penarikan " + nominal + " sudah ditransfer ke rekening payout Anda."
+	default:
+		return "", ""
+	}
+}
+
+// formatThousands memformat angka rupiah dengan pemisah ribuan titik.
+func formatThousands(v int64) string {
+	neg := v < 0
+	if neg {
+		v = -v
+	}
+	digits := fmt.Sprintf("%d", v)
+	var b strings.Builder
+	for i, c := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteRune(c)
+	}
+	if neg {
+		return "-" + b.String()
+	}
+	return b.String()
 }
 func (h *Handler) ProcessBalanceWithdrawal(c *gin.Context) { h.updateBalanceWithdrawal(c, "process") }
 func (h *Handler) RejectBalanceWithdrawal(c *gin.Context)  { h.updateBalanceWithdrawal(c, "reject") }
