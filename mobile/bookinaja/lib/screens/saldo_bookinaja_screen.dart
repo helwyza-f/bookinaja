@@ -3,13 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../models/qris_bookinaja.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
+import '../ui/gallery_viewer.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
 
@@ -622,7 +621,7 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: InkWell(
-                        onTap: () => _openUrl(w.payoutProofUrl),
+                        onTap: () => _openProof(w.payoutProofUrl),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -687,12 +686,9 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
     );
   }
 
-  Future<void> _openUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      if (mounted) BkToast.error(context, 'Tidak bisa membuka bukti');
-    }
+  void _openProof(String url) {
+    if (url.trim().isEmpty) return;
+    GalleryViewer.open(context, [url]);
   }
 
   String _fmtDateTime(String iso) {
