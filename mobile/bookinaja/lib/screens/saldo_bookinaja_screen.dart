@@ -371,8 +371,6 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                   ].join(' · '),
                   style: BKText.captionN.copyWith(color: BK.ink3),
                 ),
-                const SizedBox(height: 4),
-                _fundChip(item.fundStatusLabel),
               ],
             ),
           ),
@@ -385,25 +383,6 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _fundChip(String label) {
-    final (Color fg, Color bg) = switch (label) {
-      'Sudah ditarik' => (BK.ink3, BK.card2),
-      'Sedang ditarik' => (BK.pend, BK.pend.withValues(alpha: 0.12)),
-      _ => (BK.live, BK.live.withValues(alpha: 0.12)),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(BK.rSm),
-      ),
-      child: Text(
-        label,
-        style: BKText.small.copyWith(color: fg, fontWeight: FontWeight.w700),
       ),
     );
   }
