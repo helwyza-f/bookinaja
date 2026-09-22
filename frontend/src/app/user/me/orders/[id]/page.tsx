@@ -27,6 +27,12 @@ import {
   PaymentPanel,
   type PaymentMethod,
 } from "@/components/customer/customer-payment-panel";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { FulfillmentStepper, fulfillmentIndex } from "@/components/customer/fulfillment-stepper";
 
 const REALTIME_REFRESH_THROTTLE_MS = 1200;
@@ -313,23 +319,9 @@ export default function CustomerOrderDetailPage() {
         ) : null}
       </BkCard>
 
-      {/* PANEL BAYAR (menyatu) — tersembunyi di balik CTA sampai ditekan */}
+      {/* CTA bayar → buka metode di sheet (mirror layar bayar mobile). */}
       {meta.canPay ? (
-        showPay ? (
-          <PaymentPanel
-            amount={Number(o.balance_due || 0)}
-            methods={o.payment_methods || []}
-            tenantId={String(o.tenant_id || "")}
-            accent="#F5730A"
-            endpoints={{
-              uploadProof: `/user/me/orders/${params.id}/upload-proof`,
-              manualPay: `/user/me/orders/${params.id}/manual-payment`,
-              checkout: `/user/me/orders/${params.id}/payment-checkout`,
-              detail: `/user/me/orders/${params.id}`,
-            }}
-            onPaid={() => void fetchDetail("background")}
-          />
-        ) : (
+        <>
           <button
             type="button"
             onClick={() => setShowPay(true)}
@@ -338,7 +330,35 @@ export default function CustomerOrderDetailPage() {
             <Wallet className="h-4 w-4" /> Lanjutkan pembayaran · Rp
             {Number(o.balance_due || 0).toLocaleString("id-ID")}
           </button>
-        )
+          <Sheet open={showPay} onOpenChange={setShowPay}>
+            <SheetContent
+              side="bottom"
+              className="max-h-[92vh] overflow-y-auto rounded-t-[1.5rem] p-4"
+            >
+              <SheetHeader className="text-left">
+                <SheetTitle>Pembayaran</SheetTitle>
+              </SheetHeader>
+              <div className="mt-3">
+                <PaymentPanel
+                  amount={Number(o.balance_due || 0)}
+                  methods={o.payment_methods || []}
+                  tenantId={String(o.tenant_id || "")}
+                  accent="#F5730A"
+                  endpoints={{
+                    uploadProof: `/user/me/orders/${params.id}/upload-proof`,
+                    manualPay: `/user/me/orders/${params.id}/manual-payment`,
+                    checkout: `/user/me/orders/${params.id}/payment-checkout`,
+                    detail: `/user/me/orders/${params.id}`,
+                  }}
+                  onPaid={() => {
+                    setShowPay(false);
+                    void fetchDetail("background");
+                  }}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        </>
       ) : null}
 
       {/* RIWAYAT PEMBAYARAN */}

@@ -29,6 +29,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import api from "@/lib/api";
 import { PaymentPanel } from "@/components/customer/customer-payment-panel";
 import { cn } from "@/lib/utils";
@@ -903,8 +909,31 @@ export default function CustomerBookingDetail() {
           ) : null}
 
           {paySurface ? (
-            showPay ? (
-              <div className="mt-4">
+            <Button
+              onClick={() => setShowPay(true)}
+              className="mt-4 h-12 w-full rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500"
+            >
+              <Wallet className="mr-2 h-4 w-4" />
+              {paySurface.scope === "settlement"
+                ? `Lunasi sisa · Rp ${paySurface.amount.toLocaleString("id-ID")}`
+                : "Lanjutkan pembayaran"}
+            </Button>
+          ) : null}
+        </Card>
+
+        {/* Metode bayar dibuka sebagai sheet (mirror layar bayar mobile). */}
+        {paySurface ? (
+          <Sheet open={showPay} onOpenChange={setShowPay}>
+            <SheetContent
+              side="bottom"
+              className="max-h-[92vh] overflow-y-auto rounded-t-[1.5rem] p-4"
+            >
+              <SheetHeader className="text-left">
+                <SheetTitle>
+                  {paySurface.scope === "settlement" ? "Pelunasan" : "Pembayaran"}
+                </SheetTitle>
+              </SheetHeader>
+              <div className="mt-3">
                 <PaymentPanel
                   amount={paySurface.amount}
                   methods={paySurface.methods}
@@ -923,22 +952,15 @@ export default function CustomerBookingDetail() {
                     checkout: "",
                     detail: `/user/me/bookings/${params.id}`,
                   }}
-                  onPaid={() => void fetchDetail("background")}
+                  onPaid={() => {
+                    setShowPay(false);
+                    void fetchDetail("background");
+                  }}
                 />
               </div>
-            ) : (
-              <Button
-                onClick={() => setShowPay(true)}
-                className="mt-4 h-12 w-full rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500"
-              >
-                <Wallet className="mr-2 h-4 w-4" />
-                {paySurface.scope === "settlement"
-                  ? `Lunasi sisa · Rp ${paySurface.amount.toLocaleString("id-ID")}`
-                  : "Lanjutkan pembayaran"}
-              </Button>
-            )
-          ) : null}
-        </Card>
+            </SheetContent>
+          </Sheet>
+        ) : null}
 
         <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
           <div className="flex items-start justify-between gap-3">
