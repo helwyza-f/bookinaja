@@ -341,10 +341,10 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
             style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800),
           ),
           Slider(
-            value: _auto.minAmount.clamp(0, 500000).toDouble(),
-            min: 0,
+            value: _auto.minAmount.clamp(50000, 500000).toDouble(),
+            min: 50000,
             max: 500000,
-            divisions: 20,
+            divisions: 9,
             activeColor: BK.accent,
             label: 'Rp${rupiah(_auto.minAmount)}',
             onChanged: _busy
