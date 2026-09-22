@@ -37,9 +37,12 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
   List<BookinajaBalanceTransaction> _transactions = const [];
 
   bool _showWithdraw = false; // form penarikan disembunyikan sampai diminta
+  BookinajaAutoWithdraw _auto = const BookinajaAutoWithdraw();
 
   final _amount = TextEditingController();
   final _note = TextEditingController();
+
+  static const List<int> _intervalOptions = [1, 3, 7, 14, 30];
 
   @override
   void initState() {
@@ -77,11 +80,18 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
       final balance = await _repo.getBookinajaBalance();
       final withdrawals = await _repo.getBookinajaWithdrawals();
       final transactions = await _repo.getBookinajaBalanceTransactions();
+      // Setelan auto-tarik hanya diambil saat full load (tak berubah oleh event
+      // finance) agar refresh senyap tak menimpa pilihan yang sedang diubah.
+      BookinajaAutoWithdraw? auto;
+      if (!silent) {
+        auto = await _repo.getAutoWithdrawSettings();
+      }
       if (!mounted) return;
       setState(() {
         _balance = balance;
         _withdrawals = withdrawals;
         _transactions = transactions;
+        if (auto != null) _auto = auto;
         _loading = false;
       });
     } catch (e) {
@@ -167,6 +177,8 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
                 const SizedBox(height: 12),
                 _balanceCard(),
                 const SizedBox(height: 12),
+                _autoWithdrawCard(),
+                const SizedBox(height: 12),
                 _withdrawSection(),
                 const SizedBox(height: 18),
                 _section('RIWAYAT PENARIKAN'),
@@ -225,6 +237,124 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
             color: color,
           ),
         ),
+      ],
+    ),
+  );
+
+  Future<void> _saveAuto(BookinajaAutoWithdraw next) async {
+    setState(() => _busy = true);
+    final t = BkToast.loading(context, 'Menyimpan…');
+    try {
+      final saved = await _repo.updateAutoWithdrawSettings(
+        enabled: next.enabled,
+        intervalDays: next.intervalDays,
+        minAmount: next.minAmount,
+      );
+      if (!mounted) return;
+      setState(() => _auto = saved);
+      t.success(
+        saved.enabled ? 'Auto-tarik aktif' : 'Auto-tarik dinonaktifkan',
+      );
+    } catch (e) {
+      t.error('Gagal menyimpan', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _autoWithdrawCard() => BKCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tarik saldo otomatis',
+                    style: BKText.bodyN.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Sistem membuat pengajuan penarikan terjadwal secara otomatis; '
+                    'transfer diproses tim Bookinaja.',
+                    style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Switch.adaptive(
+              value: _auto.enabled,
+              activeThumbColor: BK.accent,
+              onChanged: _busy
+                  ? null
+                  : (v) => _saveAuto(_auto.copyWith(enabled: v)),
+            ),
+          ],
+        ),
+        if (_auto.enabled) ...[
+          const Divider(height: 20, color: BK.line),
+          Text(
+            'Setiap',
+            style: BKText.hint.copyWith(
+              fontWeight: FontWeight.w700,
+              color: BK.ink2,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final d in _intervalOptions)
+                ChoiceChip(
+                  label: Text(d == 1 ? 'Tiap hari' : '$d hari'),
+                  selected: _auto.intervalDays == d,
+                  onSelected: _busy
+                      ? null
+                      : (_) => _saveAuto(_auto.copyWith(intervalDays: d)),
+                  selectedColor: BK.accentSoft,
+                  labelStyle: BKText.bodySm.copyWith(
+                    color: _auto.intervalDays == d ? BK.accent : BK.ink2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  backgroundColor: BK.card2,
+                  side: BorderSide(
+                    color: _auto.intervalDays == d ? BK.accent : BK.line,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Hanya tarik bila saldo minimal',
+            style: BKText.hint.copyWith(
+              fontWeight: FontWeight.w700,
+              color: BK.ink2,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Rp${rupiah(_auto.minAmount)}',
+            style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800),
+          ),
+          Slider(
+            value: _auto.minAmount.clamp(0, 500000).toDouble(),
+            min: 0,
+            max: 500000,
+            divisions: 20,
+            activeColor: BK.accent,
+            label: 'Rp${rupiah(_auto.minAmount)}',
+            onChanged: _busy
+                ? null
+                : (v) => setState(
+                    () => _auto = _auto.copyWith(minAmount: v.round()),
+                  ),
+            onChangeEnd: _busy ? null : (v) => _saveAuto(_auto),
+          ),
+        ],
       ],
     ),
   );

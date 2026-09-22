@@ -85,6 +85,31 @@ class SettingsRepository {
   Future<void> cancelBookinajaWithdrawal(String id) =>
       _api.post('/admin/bookinaja-balance/withdrawals/$id/cancel');
 
+  Future<BookinajaAutoWithdraw> getAutoWithdrawSettings() async {
+    final res = await _api.get('/admin/bookinaja-balance/auto-withdraw');
+    return BookinajaAutoWithdraw.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
+  }
+
+  Future<BookinajaAutoWithdraw> updateAutoWithdrawSettings({
+    required bool enabled,
+    required int intervalDays,
+    required int minAmount,
+  }) async {
+    final res = await _api.put(
+      '/admin/bookinaja-balance/auto-withdraw',
+      body: {
+        'enabled': enabled,
+        'interval_days': intervalDays,
+        'min_amount': minAmount,
+      },
+    );
+    return BookinajaAutoWithdraw.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : {},
+    );
+  }
+
   Future<BookinajaPayoutAccount> getBookinajaPayoutAccount() async {
     final res = await _api.get('/admin/bookinaja-payout-account');
     return BookinajaPayoutAccount.fromJson(

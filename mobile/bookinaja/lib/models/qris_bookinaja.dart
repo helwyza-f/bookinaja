@@ -25,6 +25,41 @@ class BookinajaBalance {
   );
 }
 
+/// Setelan auto-tarik saldo terjadwal (cron membuat pengajuan; transfer manual).
+class BookinajaAutoWithdraw {
+  final bool enabled;
+  final int intervalDays;
+  final int minAmount;
+
+  const BookinajaAutoWithdraw({
+    this.enabled = false,
+    this.intervalDays = 3,
+    this.minAmount = 50000,
+  });
+
+  static int _money(dynamic v) =>
+      v is num ? v.round() : int.tryParse('$v') ?? 0;
+
+  factory BookinajaAutoWithdraw.fromJson(Map<String, dynamic> j) =>
+      BookinajaAutoWithdraw(
+        enabled: j['enabled'] == true,
+        intervalDays: _money(j['interval_days']) == 0
+            ? 3
+            : _money(j['interval_days']),
+        minAmount: _money(j['min_amount']),
+      );
+
+  BookinajaAutoWithdraw copyWith({
+    bool? enabled,
+    int? intervalDays,
+    int? minAmount,
+  }) => BookinajaAutoWithdraw(
+    enabled: enabled ?? this.enabled,
+    intervalDays: intervalDays ?? this.intervalDays,
+    minAmount: minAmount ?? this.minAmount,
+  );
+}
+
 class BookinajaWithdrawal {
   final String id;
   final int amount;
