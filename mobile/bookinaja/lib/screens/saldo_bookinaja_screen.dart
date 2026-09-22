@@ -37,7 +37,8 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
   List<BookinajaBalanceTransaction> _transactions = const [];
 
   bool _showWithdraw = false; // form penarikan disembunyikan sampai diminta
-  BookinajaAutoWithdraw _auto = const BookinajaAutoWithdraw();
+  BookinajaAutoWithdraw _auto = const BookinajaAutoWithdraw(); // tersimpan
+  BookinajaAutoWithdraw _autoDraft = const BookinajaAutoWithdraw(); // diedit
 
   final _amount = TextEditingController();
   final _note = TextEditingController();
@@ -91,7 +92,10 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
         _balance = balance;
         _withdrawals = withdrawals;
         _transactions = transactions;
-        if (auto != null) _auto = auto;
+        if (auto != null) {
+          _auto = auto;
+          _autoDraft = auto;
+        }
         _loading = false;
       });
     } catch (e) {
@@ -241,17 +245,25 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
     ),
   );
 
-  Future<void> _saveAuto(BookinajaAutoWithdraw next) async {
+  bool get _autoDirty =>
+      _autoDraft.enabled != _auto.enabled ||
+      _autoDraft.intervalDays != _auto.intervalDays ||
+      _autoDraft.minAmount != _auto.minAmount;
+
+  Future<void> _saveAuto() async {
     setState(() => _busy = true);
     final t = BkToast.loading(context, 'Menyimpan…');
     try {
       final saved = await _repo.updateAutoWithdrawSettings(
-        enabled: next.enabled,
-        intervalDays: next.intervalDays,
-        minAmount: next.minAmount,
+        enabled: _autoDraft.enabled,
+        intervalDays: _autoDraft.intervalDays,
+        minAmount: _autoDraft.minAmount,
       );
       if (!mounted) return;
-      setState(() => _auto = saved);
+      setState(() {
+        _auto = saved;
+        _autoDraft = saved;
+      });
       t.success(
         saved.enabled ? 'Auto-tarik aktif' : 'Auto-tarik dinonaktifkan',
       );
@@ -287,15 +299,16 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
             ),
             const SizedBox(width: 10),
             Switch.adaptive(
-              value: _auto.enabled,
+              value: _autoDraft.enabled,
               activeThumbColor: BK.accent,
               onChanged: _busy
                   ? null
-                  : (v) => _saveAuto(_auto.copyWith(enabled: v)),
+                  : (v) =>
+                        setState(() => _autoDraft = _autoDraft.copyWith(enabled: v)),
             ),
           ],
         ),
-        if (_auto.enabled) ...[
+        if (_autoDraft.enabled) ...[
           const Divider(height: 20, color: BK.line),
           Text(
             'Setiap',
@@ -311,18 +324,20 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
               for (final d in _intervalOptions)
                 ChoiceChip(
                   label: Text(d == 1 ? 'Tiap hari' : '$d hari'),
-                  selected: _auto.intervalDays == d,
+                  selected: _autoDraft.intervalDays == d,
                   onSelected: _busy
                       ? null
-                      : (_) => _saveAuto(_auto.copyWith(intervalDays: d)),
+                      : (_) => setState(
+                          () => _autoDraft = _autoDraft.copyWith(intervalDays: d),
+                        ),
                   selectedColor: BK.accentSoft,
                   labelStyle: BKText.bodySm.copyWith(
-                    color: _auto.intervalDays == d ? BK.accent : BK.ink2,
+                    color: _autoDraft.intervalDays == d ? BK.accent : BK.ink2,
                     fontWeight: FontWeight.w700,
                   ),
                   backgroundColor: BK.card2,
                   side: BorderSide(
-                    color: _auto.intervalDays == d ? BK.accent : BK.line,
+                    color: _autoDraft.intervalDays == d ? BK.accent : BK.line,
                   ),
                 ),
             ],
@@ -337,22 +352,32 @@ class _SaldoBookinajaScreenState extends State<SaldoBookinajaScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Rp${rupiah(_auto.minAmount)}',
+            'Rp${rupiah(_autoDraft.minAmount)}',
             style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800),
           ),
           Slider(
-            value: _auto.minAmount.clamp(50000, 500000).toDouble(),
+            value: _autoDraft.minAmount.clamp(50000, 500000).toDouble(),
             min: 50000,
             max: 500000,
             divisions: 9,
             activeColor: BK.accent,
-            label: 'Rp${rupiah(_auto.minAmount)}',
+            label: 'Rp${rupiah(_autoDraft.minAmount)}',
             onChanged: _busy
                 ? null
                 : (v) => setState(
-                    () => _auto = _auto.copyWith(minAmount: v.round()),
+                    () => _autoDraft = _autoDraft.copyWith(minAmount: v.round()),
                   ),
-            onChangeEnd: _busy ? null : (v) => _saveAuto(_auto),
+          ),
+        ],
+        if (_autoDirty) ...[
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: _busy ? null : _saveAuto,
+              child: const Text('Simpan pengaturan'),
+            ),
           ),
         ],
       ],
