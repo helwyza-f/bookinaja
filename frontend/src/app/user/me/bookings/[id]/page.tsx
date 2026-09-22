@@ -14,7 +14,7 @@ import {
   Clock3,
   Copy,
   CreditCard,
-  MapPin,
+  Lock,
   ReceiptText,
   UtensilsCrossed,
   Wallet,
@@ -45,7 +45,6 @@ import {
   BOOKING_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
-import { RealtimePill } from "@/components/dashboard/realtime-pill";
 
 export default function CustomerBookingDetail() {
   const params = useParams();
@@ -60,7 +59,7 @@ export default function CustomerBookingDetail() {
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [activating, setActivating] = useState(false);
   const [customerId, setCustomerId] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -278,7 +277,7 @@ export default function CustomerBookingDetail() {
     };
   }, [fetchDetail, fetchLiveContext, fetchMenuItems, params.id]);
 
-  const { connected: realtimeConnected, status: realtimeStatus } = useRealtime({
+  useRealtime({
     enabled: Boolean(customerId && params.id),
     channels:
       customerId && params.id
@@ -398,15 +397,6 @@ export default function CustomerBookingDetail() {
           : paymentStatus === "expired" || paymentStatus === "failed"
             ? "bg-red-500 text-white"
             : "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-200";
-
-  const sessionTone =
-    sessionStatus === "active" || sessionStatus === "ongoing"
-      ? "bg-emerald-500 text-white"
-      : sessionStatus === "completed"
-        ? "bg-slate-950 text-white dark:bg-white/15"
-        : sessionStatus === "confirmed"
-          ? "bg-blue-600 text-white"
-          : "bg-amber-500 text-white";
 
   const countdownData = useMemo(() => {
     if (!booking) return null;
@@ -611,8 +601,10 @@ export default function CustomerBookingDetail() {
     depositAmount === 0;
   const isTimeReached = now >= new Date(booking?.start_time || "");
   const bookingReference = String(booking?.id || "").slice(0, 8).toUpperCase();
+  // Aktivasi hanya relevan setelah bayar — sebelum itu screen fokus pembayaran
+  // (mirror mobile: tanpa kartu aktivasi "Tertahan").
   const shouldShowActivation =
-    !isActiveStatus && sessionStatus !== "completed" && sessionStatus !== "cancelled";
+    hasPaidDp && !isActiveStatus && sessionStatus !== "completed" && sessionStatus !== "cancelled";
 
   const isFullMode = String(booking?.payment_mode || "").toLowerCase() === "full";
   const depositLabel = isFullMode ? "Bayar Penuh" : "Bayar DP";
@@ -672,71 +664,69 @@ export default function CustomerBookingDetail() {
       </div>
 
       <div className="space-y-4">
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <div className="space-y-4 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600 dark:text-blue-300">
-                  <MapPin className="h-3.5 w-3.5" />
-                  Booking
-                </div>
-                <h1 className="mt-1 line-clamp-2 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                  {booking.resource_name}
-                </h1>
-                <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
-                  {booking.tenant_name || "Bookinaja"}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-                  Ref {bookingReference}
-                </p>
+        {/* Hero gelap ala mobile: chip status di atas, tanggal/jam translucent. */}
+        <div className="rounded-[1.75rem] bg-gradient-to-br from-[#1e50c8] to-[#17347f] p-4 text-white shadow-sm">
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
+              <span className={cn("h-1.5 w-1.5 rounded-full", isActiveStatus ? "bg-emerald-300" : "bg-amber-300")} />
+              {sessionLabel}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
+              <span className={cn("h-1.5 w-1.5 rounded-full", hasPaidDp && balanceDue <= 0 ? "bg-emerald-300" : "bg-amber-300")} />
+              {paymentLabel}
+            </span>
+          </div>
+          <h1 className="mt-3 line-clamp-2 text-xl font-semibold tracking-tight">
+            {booking.resource_name}
+          </h1>
+          <p className="mt-1 truncate text-[13px] text-white/70">
+            {booking.tenant_name || "Bookinaja"} · Ref {bookingReference}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-white/12 px-3 py-2.5">
+              <div className="flex items-center gap-1.5 text-[11px] text-white/70">
+                <CalendarDays className="h-3.5 w-3.5" /> Tanggal
               </div>
-              <RealtimePill
-                connected={realtimeConnected}
-                status={realtimeStatus}
-                className="normal-case tracking-normal"
-              />
+              <p className="mt-1 text-sm font-semibold">
+                {format(parseISO(booking.start_time), "EEE, dd MMM yyyy", { locale: idLocale })}
+              </p>
             </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Badge className={cn("border-none", sessionTone)}>
-                Sesi: {sessionLabel}
-              </Badge>
-              <Badge className={cn("border-none", paymentStateTone)}>
-                Bayar: {paymentLabel}
-              </Badge>
-              {refreshing ? (
-                <Badge className="border-none bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                  Refreshing
-                </Badge>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <MiniStat
-                icon={CalendarDays}
-                label="Tanggal"
-                value={format(parseISO(booking.start_time), "dd MMM yyyy", { locale: idLocale })}
-              />
-              <MiniStat
-                icon={Clock3}
-                label="Jam"
-                value={`${format(parseISO(booking.start_time), "HH:mm")} - ${format(parseISO(booking.end_time), "HH:mm")}`}
-              />
-              <MiniStat
-                icon={Wallet}
-                label="Total"
-                value={`Rp ${Number(booking.grand_total || 0).toLocaleString("id-ID")}`}
-              />
-              <MiniStat
-                icon={CreditCard}
-                label="Sisa"
-                value={`Rp ${balanceDue.toLocaleString("id-ID")}`}
-              />
+            <div className="rounded-2xl bg-white/12 px-3 py-2.5">
+              <div className="flex items-center gap-1.5 text-[11px] text-white/70">
+                <Clock3 className="h-3.5 w-3.5" /> Jam
+              </div>
+              <p className="mt-1 text-sm font-semibold">
+                {format(parseISO(booking.start_time), "HH:mm")} - {format(parseISO(booking.end_time), "HH:mm")}
+              </p>
             </div>
           </div>
-        </Card>
+        </div>
 
-        {countdownData ? (
+        {!hasPaidDp && sessionStatus !== "cancelled" && balanceDue > 0 ? (
+          // Belum bayar → fokus pembayaran (mirror mobile): notice slot dikunci,
+          // tanpa countdown sesi & aktivasi.
+          <div className="rounded-[1.75rem] border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">
+              <Lock className="h-3.5 w-3.5" />
+              Slot dikunci sementara
+            </div>
+            <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-100">
+              Selesaikan pembayaran sebelum{" "}
+              <span className="font-semibold">
+                {format(parseISO(booking.start_time), "HH:mm")}
+              </span>
+              {(() => {
+                const mins = Math.round(
+                  (new Date(booking.start_time).getTime() - now.getTime()) / 60000,
+                );
+                return mins > 0 ? ` (±${mins} menit lagi)` : "";
+              })()}
+              , atau slot dilepas otomatis untuk orang lain.
+            </p>
+          </div>
+        ) : null}
+
+        {hasPaidDp && countdownData ? (
           <div
             className={cn(
               "rounded-[1.75rem] border p-4 shadow-sm",
