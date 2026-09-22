@@ -12,8 +12,11 @@ import (
 )
 
 const (
-	autoWithdrawTick      = 1 * time.Hour
+	autoWithdrawTick = 1 * time.Hour
+	// Target WA grup ops. Utamakan env khusus payout; bila kosong, pakai grup
+	// rekonsiliasi QRIS yang sudah dipakai (satu grup operasional).
 	autoWithdrawOpsTarget = "FONNTE_QRIS_PAYOUT_OPS_TARGET"
+	reconciliationTarget  = "FONNTE_PAYMENT_RECONCILIATION_TARGET"
 )
 
 // waSender mengabstraksi pengiriman WhatsApp agar scheduler mudah diuji.
@@ -38,10 +41,14 @@ type AutoWithdrawScheduler struct {
 }
 
 func NewAutoWithdrawScheduler(repo *Repository) *AutoWithdrawScheduler {
+	target := strings.TrimSpace(os.Getenv(autoWithdrawOpsTarget))
+	if target == "" {
+		target = strings.TrimSpace(os.Getenv(reconciliationTarget))
+	}
 	return &AutoWithdrawScheduler{
 		repo:      repo,
 		sender:    fonnteWASender{},
-		opsTarget: strings.TrimSpace(os.Getenv(autoWithdrawOpsTarget)),
+		opsTarget: target,
 		stopChan:  make(chan struct{}),
 	}
 }
