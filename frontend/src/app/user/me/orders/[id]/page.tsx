@@ -97,6 +97,8 @@ export default function CustomerOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Metode bayar disembunyikan sampai user menekan CTA (mirror mobile).
+  const [showPay, setShowPay] = useState(false);
   const lastBg = useRef(0);
 
   const fetchDetail = useCallback(
@@ -311,21 +313,32 @@ export default function CustomerOrderDetailPage() {
         ) : null}
       </BkCard>
 
-      {/* PANEL BAYAR (menyatu) */}
+      {/* PANEL BAYAR (menyatu) — tersembunyi di balik CTA sampai ditekan */}
       {meta.canPay ? (
-        <PaymentPanel
-          amount={Number(o.balance_due || 0)}
-          methods={o.payment_methods || []}
-          tenantId={String(o.tenant_id || "")}
-          accent="#F5730A"
-          endpoints={{
-            uploadProof: `/user/me/orders/${params.id}/upload-proof`,
-            manualPay: `/user/me/orders/${params.id}/manual-payment`,
-            checkout: `/user/me/orders/${params.id}/payment-checkout`,
-            detail: `/user/me/orders/${params.id}`,
-          }}
-          onPaid={() => void fetchDetail("background")}
-        />
+        showPay ? (
+          <PaymentPanel
+            amount={Number(o.balance_due || 0)}
+            methods={o.payment_methods || []}
+            tenantId={String(o.tenant_id || "")}
+            accent="#F5730A"
+            endpoints={{
+              uploadProof: `/user/me/orders/${params.id}/upload-proof`,
+              manualPay: `/user/me/orders/${params.id}/manual-payment`,
+              checkout: `/user/me/orders/${params.id}/payment-checkout`,
+              detail: `/user/me/orders/${params.id}`,
+            }}
+            onPaid={() => void fetchDetail("background")}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowPay(true)}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#F5730A] text-[15px] font-extrabold text-white"
+          >
+            <Wallet className="h-4 w-4" /> Lanjutkan pembayaran · Rp
+            {Number(o.balance_due || 0).toLocaleString("id-ID")}
+          </button>
+        )
       ) : null}
 
       {/* RIWAYAT PEMBAYARAN */}

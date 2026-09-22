@@ -63,6 +63,9 @@ export default function CustomerBookingDetail() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
+  // Metode bayar disembunyikan sampai user menekan CTA (mirror mobile:
+  // ringkasan + "Lanjutkan pembayaran" → langkah pilih metode).
+  const [showPay, setShowPay] = useState(false);
   const lastRealtimeToastRef = useRef("");
   const hasLoadedRef = useRef(false);
   const detailRefreshTimerRef = useRef<number | null>(null);
@@ -900,28 +903,40 @@ export default function CustomerBookingDetail() {
           ) : null}
 
           {paySurface ? (
-            <div className="mt-4">
-              <PaymentPanel
-                amount={paySurface.amount}
-                methods={paySurface.methods}
-                tenantId={String(booking?.tenant_id || "")}
-                manualExtra={{ scope: paySurface.scope }}
-                onCheckout={async (methodCode) => {
-                  const mode = paySurface.scope === "deposit" ? "dp" : "settlement";
-                  const res = await api.post(
-                    `/public/bookings/${params.id}/checkout?mode=${mode}&method=${methodCode}`,
-                  );
-                  return res.data;
-                }}
-                endpoints={{
-                  uploadProof: `/user/me/bookings/${params.id}/upload-proof`,
-                  manualPay: `/user/me/bookings/${params.id}/manual-payment`,
-                  checkout: "",
-                  detail: `/user/me/bookings/${params.id}`,
-                }}
-                onPaid={() => void fetchDetail("background")}
-              />
-            </div>
+            showPay ? (
+              <div className="mt-4">
+                <PaymentPanel
+                  amount={paySurface.amount}
+                  methods={paySurface.methods}
+                  tenantId={String(booking?.tenant_id || "")}
+                  manualExtra={{ scope: paySurface.scope }}
+                  onCheckout={async (methodCode) => {
+                    const mode = paySurface.scope === "deposit" ? "dp" : "settlement";
+                    const res = await api.post(
+                      `/public/bookings/${params.id}/checkout?mode=${mode}&method=${methodCode}`,
+                    );
+                    return res.data;
+                  }}
+                  endpoints={{
+                    uploadProof: `/user/me/bookings/${params.id}/upload-proof`,
+                    manualPay: `/user/me/bookings/${params.id}/manual-payment`,
+                    checkout: "",
+                    detail: `/user/me/bookings/${params.id}`,
+                  }}
+                  onPaid={() => void fetchDetail("background")}
+                />
+              </div>
+            ) : (
+              <Button
+                onClick={() => setShowPay(true)}
+                className="mt-4 h-12 w-full rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500"
+              >
+                <Wallet className="mr-2 h-4 w-4" />
+                {paySurface.scope === "settlement"
+                  ? `Lunasi sisa · Rp ${paySurface.amount.toLocaleString("id-ID")}`
+                  : "Lanjutkan pembayaran"}
+              </Button>
+            )
           ) : null}
         </Card>
 
