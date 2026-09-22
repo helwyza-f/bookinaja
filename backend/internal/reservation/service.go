@@ -2,6 +2,7 @@ package reservation
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1723,6 +1724,14 @@ func (s *Service) GetDetailForCustomer(ctx context.Context, id, tenantID, custom
 	}
 
 	detail, err := s.repo.FindByIDForCustomer(ctx, bID, tID, cID)
+	// Fallback: token sesi customer meng-embed tenant tertentu (mis. dari sesi
+	// login sebelumnya untuk tenant lain), tapi booking ini milik customer yang
+	// sama di tenant berbeda. Lookup ber-tenant bisa 404 keliru padahal booking
+	// itu miliknya. Coba lookup global (cek customer saja) sebelum menyerah —
+	// kepemilikan tetap dijaga lewat customer_id.
+	if errors.Is(err, sql.ErrNoRows) {
+		detail, err = s.repo.FindByIDForCustomerGlobal(ctx, bID, cID)
+	}
 	if err == nil {
 		s.annotateCustomerCancel(ctx, detail)
 	}
