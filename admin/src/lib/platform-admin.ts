@@ -982,3 +982,65 @@ export function updateBalanceWithdrawal(
     proof_url: payload?.proof_url ?? "",
   });
 }
+
+// --- Pembayaran langganan (subscription) ---
+
+export type SubscriptionPaymentConfig = {
+  manual_qris_enabled: boolean;
+  gateway_enabled: boolean;
+  gateway_is_sandbox: boolean;
+};
+
+export type SubscriptionPayment = {
+  id: string;
+  tenant_id: string;
+  tenant_name: string;
+  tenant_slug: string;
+  order_id: string;
+  plan: string;
+  billing_interval: string;
+  amount: number;
+  status: string;
+  proof_url: string;
+  payer_note: string;
+  review_note: string;
+  reviewed_by: string;
+  reviewed_at?: string | null;
+  created_at: string;
+};
+
+export async function getSubscriptionPaymentConfig() {
+  const res = await api.get<SubscriptionPaymentConfig>(
+    "/platform/subscription-payment-config",
+  );
+  return res.data;
+}
+
+export async function updateSubscriptionPaymentConfig(
+  cfg: SubscriptionPaymentConfig,
+) {
+  const res = await api.put<SubscriptionPaymentConfig>(
+    "/platform/subscription-payment-config",
+    cfg,
+  );
+  return res.data;
+}
+
+export async function getSubscriptionPayments(status?: string) {
+  const res = await api.get<{ items: SubscriptionPayment[] }>(
+    "/platform/subscription-payments",
+    { params: status ? { status } : {} },
+  );
+  return res.data.items || [];
+}
+
+export function reviewSubscriptionPayment(
+  orderID: string,
+  action: "approve" | "reject",
+  note?: string,
+) {
+  return api.patch(`/platform/subscription-payments/${orderID}`, {
+    action,
+    note: note ?? "",
+  });
+}

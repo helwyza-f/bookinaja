@@ -24,6 +24,7 @@ const TITLES: Record<string, string> = {
   "/reconciliation": "Rekonsiliasi QRIS",
   "/balance-withdrawals": "Penarikan Saldo Tenant",
   "/referral-withdrawals": "Penarikan Referral",
+  "/subscription-payments": "Bayar Langganan",
   "/discovery": "Discovery",
   "/emails": "Email",
   "/plans": "Matriks Paket",
