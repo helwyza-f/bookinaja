@@ -135,55 +135,58 @@ export default function DiscoveryPageClient({
         "relative min-h-screen bg-slate-50 pb-16 pt-6 text-slate-950 md:pt-8",
       )}
     >
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 md:px-6">
-        <section className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-          <div className="max-w-3xl space-y-3">
-            <div className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-              Jelajah
-            </div>
-            <h1 className="text-3xl font-semibold tracking-[-0.04em] text-slate-950 md:text-5xl">
-              Lihat tenant yang sudah terdaftar.
-            </h1>
-            <p className="max-w-2xl text-sm leading-6 text-slate-600 md:text-base">
-              Cari bisnis, buka halamannya, lalu lanjut booking atau lihat detail
-              layanan.
-            </p>
-          </div>
-        </section>
-
-        <section
-          id="daftar-bisnis"
-          className="rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-sm"
-        >
-          <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Cari bisnis atau kategori"
-                className="h-11 rounded-2xl border-slate-200 bg-white pl-11 text-sm shadow-none"
-              />
-            </div>
-            <Button
-              asChild
-              variant="outline"
-              className="h-11 rounded-2xl px-5 text-sm font-semibold"
-            >
-              <Link href="/user/login">Masuk customer</Link>
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 md:px-6">
+        {/* Top bar homepage */}
+        <header className="flex items-center justify-between">
+          <Link href="/" className="text-lg font-bold tracking-[-0.02em] text-slate-950">
+            Book<span className="text-blue-600">inaja</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" className="h-9 rounded-full px-4 text-sm font-semibold text-slate-600">
+              <Link href="/bisnis">Untuk bisnis</Link>
+            </Button>
+            <Button asChild className="h-9 rounded-full bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800">
+              <Link href="/user/login">Masuk</Link>
             </Button>
           </div>
+        </header>
 
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+        {/* HERO — band gradient + search menonjol */}
+        <section
+          id="daftar-bisnis"
+          className="overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-blue-600 to-blue-500 px-6 py-10 text-center shadow-[0_24px_60px_-24px_rgba(37,99,235,0.55)] md:px-10 md:py-14"
+        >
+          <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/90">
+            Jelajah Bookinaja
+          </span>
+          <h1 className="mx-auto mt-4 max-w-2xl text-3xl font-semibold leading-[1.1] tracking-[-0.03em] text-white md:text-5xl">
+            Temukan tempat, booking &amp; pesan online.
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-blue-50 md:text-base">
+            Jelajah cafe, tempat, dan jasa di sekitarmu — lihat, booking, atau
+            pesan langsung tanpa perlu login dulu.
+          </p>
+
+          <div className="relative mx-auto mt-7 max-w-2xl">
+            <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Cari tempat atau kategori…"
+              className="h-14 rounded-full border-0 bg-white pl-14 pr-5 text-base text-slate-900 shadow-xl shadow-blue-950/20 focus-visible:ring-2 focus-visible:ring-white"
+            />
+          </div>
+
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
             {categories.map((category) => (
               <button
                 key={category}
                 onClick={() => setActiveCategory(category)}
                 className={cn(
-                  "whitespace-nowrap rounded-full px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] transition-all",
+                  "whitespace-nowrap rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] transition-all",
                   activeCategory === category
-                    ? "bg-blue-600 text-white shadow-[0_10px_22px_rgba(37,99,235,0.2)]"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                    ? "bg-white text-blue-700 shadow-sm"
+                    : "bg-white/15 text-white hover:bg-white/25",
                 )}
               >
                 {formatCategoryLabel(category)}
@@ -203,10 +206,10 @@ export default function DiscoveryPageClient({
             <div className="flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-600">
-                  Hasil
+                  Populer
                 </p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-[-0.035em] text-slate-950 md:text-3xl">
-                  Pilih tenant yang kamu cari.
+                  Tempat di sekitarmu.
                 </h2>
               </div>
               <p className="text-sm font-medium text-slate-500">
