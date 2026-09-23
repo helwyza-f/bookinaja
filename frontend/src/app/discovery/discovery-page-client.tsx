@@ -173,7 +173,7 @@ export default function DiscoveryPageClient({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Cari tempat atau kategori…"
-              className="h-14 rounded-full border-0 bg-white pl-14 pr-5 text-base text-slate-900 shadow-xl shadow-blue-950/20 focus-visible:ring-2 focus-visible:ring-white"
+              className="h-14 rounded-full border-0 bg-white pl-14 pr-5 text-base text-slate-900 placeholder:text-slate-400 shadow-xl shadow-blue-950/20 focus-visible:ring-2 focus-visible:ring-white dark:border-0 dark:bg-white dark:text-slate-900 dark:placeholder:text-slate-400"
             />
           </div>
 
