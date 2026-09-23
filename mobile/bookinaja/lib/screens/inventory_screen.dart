@@ -406,7 +406,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       padding: const EdgeInsets.fromLTRB(4, 40, 4, 0),
       child: Column(
         children: [
-          const Mascot(pose: MascotPose.empty, size: 120),
+          const Mascot(pose: MascotPose.inventoryEmpty, size: 120),
           const SizedBox(height: 14),
           Text(
             'Belum ada item dilacak',

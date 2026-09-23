@@ -48,8 +48,17 @@ class GoogleAuthService {
       debugPrint('GoogleAuthService: idToken received, len=${idToken.length}');
       return idToken;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) return null;
-      rethrow;
+      debugPrint('GoogleAuthService: GoogleSignInException code=${e.code} desc=${e.description}');
+      // Batal MURNI oleh pengguna (tanpa detail) → diam. Error konfigurasi di
+      // v7 (Credential Manager) kadang menyamar sebagai `canceled` TAPI membawa
+      // description (mis. DEVELOPER_ERROR / SHA-1 salah / no credential) → itu
+      // harus DIMUNCULKAN, bukan ditelan, agar bisa didiagnosis di build rilis.
+      final desc = e.description?.trim() ?? '';
+      if (e.code == GoogleSignInExceptionCode.canceled && desc.isEmpty) {
+        return null;
+      }
+      throw Exception('Google Sign-In gagal [${e.code.name}]: '
+          '${desc.isEmpty ? "tanpa detail" : desc}');
     }
   }
 

@@ -71,6 +71,11 @@ class TenantDirectoryItem {
       ? featuredImageUrl
       : (bannerUrl.isNotEmpty ? bannerUrl : logoUrl);
 
+  /// Punya foto layak dijadikan hero full-bleed (featured/banner). Bila false,
+  /// kartu jatuh ke fallback logo-di-tengah agar tak ter-crop jelek.
+  bool get hasHeroPhoto =>
+      featuredImageUrl.isNotEmpty || bannerUrl.isNotEmpty;
+
   /// Thumbnail kotak kecil (kartu Jelajah): utamakan LOGO (proporsi kotak, tak
   /// ter-crop jelek), baru jatuh ke featured/banner bila logo kosong.
   String get thumbImage => logoUrl.isNotEmpty
