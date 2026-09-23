@@ -3,7 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Search } from "lucide-react";
+import {
+  Search,
+  LayoutGrid,
+  Coffee,
+  UtensilsCrossed,
+  Utensils,
+  Sandwich,
+  Croissant,
+  CupSoda,
+  Gamepad2,
+  Dumbbell,
+  Palette,
+  Sofa,
+  Store,
+} from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -171,7 +185,7 @@ export default function DiscoveryPageClient({
         {/* HERO — band gradient kaya + search menonjol */}
         <section
           id="daftar-bisnis"
-          className="relative overflow-hidden rounded-[1.75rem] bg-[radial-gradient(120%_120%_at_15%_0%,#3B82F6_0%,#2563EB_45%,#1E40AF_100%)] px-6 py-10 text-center shadow-[0_28px_70px_-28px_rgba(30,64,175,0.7)] md:px-10 md:py-14"
+          className="relative overflow-hidden rounded-[1.75rem] bg-[radial-gradient(120%_120%_at_15%_0%,#3B82F6_0%,#2563EB_45%,#1E40AF_100%)] px-6 py-8 text-center shadow-[0_28px_70px_-28px_rgba(30,64,175,0.7)] md:px-10 md:py-11"
         >
           {/* Glow halus di sudut untuk kedalaman (di belakang konten) */}
           <span className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
@@ -187,7 +201,7 @@ export default function DiscoveryPageClient({
             pesan langsung tanpa perlu login dulu.
           </p>
 
-          <div className="relative mx-auto mt-7 max-w-2xl">
+          <div className="relative mx-auto mt-6 max-w-2xl">
             <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <Input
               value={query}
@@ -196,24 +210,43 @@ export default function DiscoveryPageClient({
               className="h-14 rounded-full border-0 bg-white pl-14 pr-5 text-base text-slate-900 placeholder:text-slate-400 shadow-xl shadow-blue-950/20 focus-visible:ring-2 focus-visible:ring-white dark:border-0 dark:bg-white dark:text-slate-900 dark:placeholder:text-slate-400"
             />
           </div>
-
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
-                className={cn(
-                  "whitespace-nowrap rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] transition-all",
-                  activeCategory === category
-                    ? "bg-white text-blue-700 shadow-sm"
-                    : "bg-white/15 text-white hover:bg-white/25",
-                )}
-              >
-                {formatCategoryLabel(category)}
-              </button>
-            ))}
-          </div>
         </section>
+
+        {/* Tile kategori (ala mobile) */}
+        {categories.length > 1 ? (
+          <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none">
+            {categories.map((category) => {
+              const Icon = categoryIcon(category);
+              const active = activeCategory === category;
+              return (
+                <button
+                  key={category}
+                  onClick={() => setActiveCategory(category)}
+                  className="group/tile flex shrink-0 flex-col items-center gap-2"
+                >
+                  <span
+                    className={cn(
+                      "flex h-14 w-14 items-center justify-center rounded-2xl transition-all",
+                      active
+                        ? "bg-blue-600 text-white shadow-[0_10px_22px_-8px_rgba(37,99,235,0.6)]"
+                        : "border border-slate-200 bg-white text-blue-600 group-hover/tile:border-blue-300 group-hover/tile:shadow-sm",
+                    )}
+                  >
+                    <Icon className="h-6 w-6" />
+                  </span>
+                  <span
+                    className={cn(
+                      "max-w-[4.5rem] truncate text-xs font-semibold",
+                      active ? "text-blue-700" : "text-slate-600",
+                    )}
+                  >
+                    {formatCategoryLabel(category)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
         {loading ? (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -280,9 +313,59 @@ export default function DiscoveryPageClient({
             )}
           </section>
         )}
+
+        {/* Footer ringkas */}
+        <footer className="mt-8 border-t border-slate-200 pt-8">
+          <div className="flex flex-col items-center gap-4 text-center md:flex-row md:justify-between md:text-left">
+            <Link href="/" className="flex items-center gap-2" aria-label="Bookinaja">
+              <Image src="/branding/logo_b.png" alt="Bookinaja" width={28} height={36} className="h-6 w-auto" />
+              <span className="text-base font-[850] italic uppercase tracking-tighter text-slate-900">
+                <span className="text-blue-600">book</span>inaja
+              </span>
+            </Link>
+            <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-slate-500">
+              <Link href="/bisnis" className="hover:text-slate-900">Untuk bisnis</Link>
+              <Link href="/faq" className="hover:text-slate-900">Bantuan</Link>
+              <Link href="/documentation" className="hover:text-slate-900">Dokumentasi</Link>
+              <a href="https://instagram.com/bookinajacom" target="_blank" rel="noreferrer" className="hover:text-slate-900">Instagram</a>
+            </nav>
+          </div>
+          <p className="mt-6 text-center text-xs text-slate-400">
+            © {new Date().getFullYear()} Bookinaja. Semua hak dilindungi.
+          </p>
+        </footer>
       </div>
     </div>
   );
+}
+
+function categoryIcon(category: string) {
+  switch (category) {
+    case FILTER_ALL:
+      return LayoutGrid;
+    case "cafe":
+      return Coffee;
+    case "restaurant":
+      return UtensilsCrossed;
+    case "rumah_makan":
+      return Utensils;
+    case "fast_food":
+      return Sandwich;
+    case "bakery":
+      return Croissant;
+    case "kedai_minuman":
+      return CupSoda;
+    case "gaming_hub":
+      return Gamepad2;
+    case "sport_center":
+      return Dumbbell;
+    case "creative_space":
+      return Palette;
+    case "social_space":
+      return Sofa;
+    default:
+      return Store;
+  }
 }
 
 function getDiscoverHref(tenant: DiscoveryTenant) {
