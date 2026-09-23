@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import LandingPage from "./page.client";
+import LandingPage from "../page.client";
 
+// Landing produk untuk PEMILIK BISNIS. Dulu di root `/`; dipindah ke `/bisnis`
+// karena root kini jadi feed jelajah (customer-first). Lihat roadmap IA/SEO.
 export const metadata: Metadata = {
-  title: "Bookinaja | Sistem Operasional Bisnis Rental",
+  title: "Bookinaja untuk Bisnis | Sistem Operasional Bisnis Rental",
   description:
     "Berhenti jalankan bisnis secara manual. Bookinaja membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
   keywords: [
@@ -12,38 +14,29 @@ export const metadata: Metadata = {
     "aplikasi booking bisnis rental",
     "booking bisnis persewaan",
   ],
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/bisnis" },
   openGraph: {
-    title: "Bookinaja | Sistem Operasional Bisnis Rental",
+    title: "Bookinaja untuk Bisnis | Sistem Operasional Bisnis Rental",
     description:
       "Berhenti jalankan bisnis secara manual. Bookinaja membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
-    url: "https://bookinaja.com/",
+    url: "https://bookinaja.com/bisnis",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Bookinaja | Sistem Operasional Bisnis Rental",
+    title: "Bookinaja untuk Bisnis | Sistem Operasional Bisnis Rental",
     description:
       "Berhenti jalankan bisnis secara manual. Bookinaja membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
   },
 };
 
-export default function Page() {
+export default function BisnisLandingPage() {
   const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "Bookinaja",
-      url: "https://bookinaja.com/",
-      inLanguage: "id-ID",
-      description:
-        "Bookinaja membantu bisnis rental membuat booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
-    },
     {
       "@context": "https://schema.org",
       "@type": "Organization",
       name: "Bookinaja",
-      url: "https://bookinaja.com/",
+      url: "https://bookinaja.com/bisnis",
       logo: "https://bookinaja.com/logo/logo_bookinaja_frameless.webp",
       email: "support@bookinaja.com",
       address: {
@@ -60,7 +53,7 @@ export default function Page() {
       name: "Bookinaja",
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
-      url: "https://bookinaja.com/",
+      url: "https://bookinaja.com/bisnis",
       inLanguage: "id-ID",
       description:
         "Sistem operasional untuk bisnis rental yang membantu booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
@@ -68,10 +61,7 @@ export default function Page() {
         "@type": "Audience",
         audienceType: "Pemilik bisnis rental dan bisnis persewaan",
       },
-      areaServed: {
-        "@type": "Country",
-        name: "Indonesia",
-      },
+      areaServed: { "@type": "Country", name: "Indonesia" },
     },
   ];
 

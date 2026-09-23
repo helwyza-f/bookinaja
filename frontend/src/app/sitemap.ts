@@ -74,10 +74,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.4,
     },
     {
-      url: "https://bookinaja.com/discovery",
+      url: "https://bookinaja.com/bisnis",
       lastModified,
-      changeFrequency: "daily",
-      priority: 0.7,
+      changeFrequency: "weekly",
+      priority: 0.9,
     },
   ];
 }

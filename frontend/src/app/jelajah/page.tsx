@@ -1,7 +1,6 @@
-import { notFound, redirect } from "next/navigation";
-import { DISCOVERY_PUBLIC_ENABLED } from "@/lib/feature-flags";
+import { redirect } from "next/navigation";
 
-export default function JelajahAliasPage() {
-  if (!DISCOVERY_PUBLIC_ENABLED) notFound();
-  redirect("/discovery");
+// Alias lama → root feed.
+export default function JelajahRedirect() {
+  redirect("/");
 }

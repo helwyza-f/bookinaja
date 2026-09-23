@@ -199,9 +199,9 @@ export default function MarketingLayout({
                 : "border-border/55 bg-background/82 shadow-[0_12px_34px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-[#07070d]/72",
             )}
           >
-            {/* Logo */}
+            {/* Logo → landing bisnis (root kini feed customer). */}
             <Link
-              href="/"
+              href="/bisnis"
               className="group flex items-center gap-3 md:gap-4 shrink-0"
             >
               <div className="relative flex h-10 w-10 md:h-12 md:w-12 items-center justify-center overflow-hidden rounded-xl bg-[#05070f] p-2 shadow-[0_12px_28px_rgba(15,31,74,0.22)] ring-1 ring-white/10 transition-transform group-hover:rotate-3 dark:bg-[#101827] dark:ring-blue-400/20">
