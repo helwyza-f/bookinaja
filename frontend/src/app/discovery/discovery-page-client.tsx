@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Search } from "lucide-react";
 import api from "@/lib/api";
+import { BOOKINAJA_LOGO_NORMAL_SRC } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -137,25 +139,46 @@ export default function DiscoveryPageClient({
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 md:px-6">
         {/* Top bar homepage */}
-        <header className="flex items-center justify-between">
-          <Link href="/" className="text-lg font-bold tracking-[-0.02em] text-slate-950">
-            Book<span className="text-blue-600">inaja</span>
+        <header className="flex items-center justify-between gap-3">
+          <Link href="/" className="group flex items-center gap-2.5 shrink-0" aria-label="Bookinaja">
+            <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[#05070f] p-1.5 shadow-[0_10px_24px_rgba(15,31,74,0.22)] ring-1 ring-white/10 transition-transform group-hover:rotate-3">
+              <Image
+                src={BOOKINAJA_LOGO_NORMAL_SRC}
+                alt="Bookinaja"
+                fill
+                sizes="40px"
+                priority
+                className="scale-[0.78] object-contain"
+              />
+            </span>
+            <span className="text-xl font-[850] italic uppercase tracking-tighter text-slate-950">
+              <span className="text-blue-600">book</span>inaja
+            </span>
           </Link>
-          <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" className="h-9 rounded-full px-4 text-sm font-semibold text-slate-600">
-              <Link href="/bisnis">Untuk bisnis</Link>
-            </Button>
-            <Button asChild className="h-9 rounded-full bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800">
+          <nav className="flex items-center gap-1.5 sm:gap-2">
+            <Link
+              href="/bisnis"
+              className="hidden rounded-full px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 sm:inline-flex"
+            >
+              Untuk bisnis
+            </Link>
+            <Button
+              asChild
+              className="h-10 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white shadow-[0_10px_22px_-8px_rgba(37,99,235,0.6)] hover:bg-blue-700"
+            >
               <Link href="/user/login">Masuk</Link>
             </Button>
-          </div>
+          </nav>
         </header>
 
-        {/* HERO — band gradient + search menonjol */}
+        {/* HERO — band gradient kaya + search menonjol */}
         <section
           id="daftar-bisnis"
-          className="overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-blue-600 to-blue-500 px-6 py-10 text-center shadow-[0_24px_60px_-24px_rgba(37,99,235,0.55)] md:px-10 md:py-14"
+          className="relative overflow-hidden rounded-[1.75rem] bg-[radial-gradient(120%_120%_at_15%_0%,#3B82F6_0%,#2563EB_45%,#1E40AF_100%)] px-6 py-10 text-center shadow-[0_28px_70px_-28px_rgba(30,64,175,0.7)] md:px-10 md:py-14"
         >
+          {/* Glow halus di sudut untuk kedalaman (di belakang konten) */}
+          <span className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+          <span className="pointer-events-none absolute -bottom-24 -left-10 -z-10 h-64 w-64 rounded-full bg-cyan-300/10 blur-3xl" />
           <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/90">
             Jelajah Bookinaja
           </span>
