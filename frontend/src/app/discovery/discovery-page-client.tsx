@@ -282,7 +282,7 @@ export default function DiscoveryPageClient({
                     footer={
                       tenant.item_kind === "post"
                         ? `${getDiscoveryItemTitle(tenant)} • ${tenant.post_detail_views_7d || 0} dilihat`
-                        : `${tenant.resource_count || 0} layanan tersedia`
+                        : businessFooter(tenant)
                     }
                     onVisible={() => markImpression(tenant, index)}
                     onClick={() =>
@@ -337,6 +337,26 @@ export default function DiscoveryPageClient({
       </div>
     </div>
   );
+}
+
+const FNB_CATEGORIES = new Set([
+  "cafe",
+  "restaurant",
+  "rumah_makan",
+  "fast_food",
+  "bakery",
+  "kedai_minuman",
+]);
+
+// Footer kartu mode-aware: tenant booking → "N layanan"; F&B tanpa layanan →
+// "Menu tersedia"; selain itu disembunyikan (hindari "0 layanan" menyesatkan).
+function businessFooter(tenant: DiscoveryTenant): string {
+  const count = tenant.resource_count || 0;
+  if (count > 0) return `${count} layanan tersedia`;
+  if (tenant.business_category && FNB_CATEGORIES.has(tenant.business_category)) {
+    return "Menu tersedia";
+  }
+  return "";
 }
 
 function categoryIcon(category: string) {
