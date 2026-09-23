@@ -394,6 +394,14 @@ export function DiscoveryCompactCard({
   }, [onVisible]);
 
   const price = formatStartingPrice(tenant.starting_price);
+  // Nama tenant = judul utama (di-highlight). Post tetap pakai judul post.
+  const isPost = tenant.item_kind === "post";
+  const displayTitle = isPost
+    ? getDiscoveryItemTitle(tenant)
+    : tenant.name || getDiscoveryItemTitle(tenant);
+  // Tagline/headline sebagai baris sekunder halus (bila beda dari nama).
+  const tagline = isPost ? "" : getDiscoveryItemTitle(tenant);
+  const showTagline = Boolean(tagline) && tagline !== displayTitle;
   return (
     <Card className="group overflow-hidden rounded-[1.5rem] border border-slate-200 !bg-white !py-0 !text-slate-950 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_18px_40px_-20px_rgba(15,31,74,0.35)] dark:!bg-white dark:!text-slate-950">
       <CardContent className="p-0">
@@ -429,9 +437,12 @@ export function DiscoveryCompactCard({
                 <span className="shrink-0 text-sm font-bold text-slate-900">{price}</span>
               ) : null}
             </div>
-            <h3 className="line-clamp-1 text-[15px] font-semibold tracking-tight text-slate-950">
-              {getDiscoveryItemTitle(tenant)}
+            <h3 className="line-clamp-1 text-base font-bold tracking-tight text-slate-950">
+              {displayTitle}
             </h3>
+            {showTagline ? (
+              <p className="line-clamp-1 text-[13px] font-medium text-slate-500">{tagline}</p>
+            ) : null}
             <p className="line-clamp-2 text-sm leading-6 text-slate-500">{summary}</p>
             <div className="flex items-center gap-1 pt-1.5 text-sm font-semibold text-blue-600">
               {ctaLabel}
