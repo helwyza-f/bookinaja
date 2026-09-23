@@ -89,7 +89,9 @@ type BookingPaymentAttempt struct {
 }
 
 type BookingPaymentManualSubmitReq struct {
-	BookingID string `json:"booking_id" binding:"required"`
+	// Opsional di body: handler mengisi dari path param (:id) bila kosong.
+	// Jangan `required` — customer web hanya mengirim {method,note,proof_url,scope}.
+	BookingID string `json:"booking_id"`
 	Scope     string `json:"scope"`
 	Method    string `json:"method" binding:"required"`
 	Note      string `json:"note"`
