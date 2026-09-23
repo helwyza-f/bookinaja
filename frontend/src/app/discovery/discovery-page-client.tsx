@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { Search } from "lucide-react";
 import api from "@/lib/api";
-import { BOOKINAJA_LOGO_NORMAL_SRC } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -141,16 +140,14 @@ export default function DiscoveryPageClient({
         {/* Top bar homepage */}
         <header className="flex items-center justify-between gap-3">
           <Link href="/" className="group flex items-center gap-2.5 shrink-0" aria-label="Bookinaja">
-            <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[#05070f] p-1.5 shadow-[0_10px_24px_rgba(15,31,74,0.22)] ring-1 ring-white/10 transition-transform group-hover:rotate-3">
-              <Image
-                src={BOOKINAJA_LOGO_NORMAL_SRC}
-                alt="Bookinaja"
-                fill
-                sizes="40px"
-                priority
-                className="scale-[0.78] object-contain"
-              />
-            </span>
+            <Image
+              src="/branding/logo_b.png"
+              alt="Bookinaja"
+              width={40}
+              height={52}
+              priority
+              className="h-9 w-auto transition-transform group-hover:scale-105"
+            />
             <span className="text-xl font-[850] italic uppercase tracking-tighter text-slate-950">
               <span className="text-blue-600">book</span>inaja
             </span>
