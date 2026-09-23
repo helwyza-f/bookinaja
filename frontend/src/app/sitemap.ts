@@ -1,10 +1,42 @@
 import type { MetadataRoute } from "next";
 import { demoSectors } from "./(marketing)/demos/demo-data";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
+
+// Halaman tenant publik kanonik (`/t/<slug>`) diambil dari direktori publik
+// backend agar terindeks. Gagal fetch → sitemap tetap terbit (marketing saja).
+async function tenantEntries(
+  lastModified: Date,
+): Promise<MetadataRoute.Sitemap> {
+  try {
+    const res = await fetch(`${API_BASE}/public/tenants`, {
+      next: { revalidate: 3600 },
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { items?: { slug?: string }[] };
+    const items = Array.isArray(data?.items) ? data.items : [];
+    return items
+      .map((t) => (t?.slug ? String(t.slug).trim() : ""))
+      .filter((s) => /^[a-z0-9-]+$/.test(s))
+      .map((slug) => ({
+        url: `https://bookinaja.com/t/${slug}`,
+        lastModified,
+        changeFrequency: "daily" as const,
+        priority: 0.8,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
+  const tenants = await tenantEntries(lastModified);
 
   return [
+    ...tenants,
     {
       url: "https://bookinaja.com/",
       lastModified,

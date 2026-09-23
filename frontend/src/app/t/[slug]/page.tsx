@@ -1,40 +1,172 @@
-"use client";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { LandingBuilderRenderer } from "@/components/tenant/public/landing/builder-renderer";
+import {
+  appModeFromConfig,
+  extractBuilderMenuPayload,
+  extractBuilderResourcesPayload,
+  type BuilderProfile,
+} from "@/lib/page-builder";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+// Halaman tenant publik KANONIK untuk SEO: SSR di apex `bookinaja.com/t/<slug>`
+// (subdomain `<slug>.bookinaja.com` tetap hidup sbg link cantik + rel=canonical
+// ke sini). Konten di-render server-side (bukan CSR spt jalur subdomain) agar
+// terindeks: metadata + JSON-LD + kanonik. Data dari backend publik via header
+// X-Tenant-Slug.
 
-/// Fallback web tenant landing (apex): `bookinaja.com/t/<slug>`.
-/// App terpasang + App/Universal Links → OS buka app (TenantProfileScreen).
-/// Tanpa app → browser mendarat di sini → redirect ke landing tenant kanonik
-/// `<slug>.bookinaja.com/`. Pintu utama share B2B2C dalam bentuk apek yang
-/// bisa ditangkap App Links (subdomain wildcard tak didukung autoVerify).
-export default function TenantApexLanding() {
-  const { slug } = useParams<{ slug: string }>();
-  const [failed, setFailed] = useState(false);
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
+const SITE_ORIGIN = "https://bookinaja.com";
 
-  useEffect(() => {
-    const s = String(slug || "").trim().toLowerCase();
-    if (!s || !/^[a-z0-9-]+$/.test(s)) {
-      setFailed(true);
-      return;
-    }
-    const host = window.location.host; // mis. bookinaja.com
-    window.location.replace(`${window.location.protocol}//${s}.${host}/`);
-  }, [slug]);
+type SiteProfile = BuilderProfile & {
+  id?: string;
+  is_published?: boolean;
+  fnb_published?: boolean;
+};
+
+async function publicGet(path: string, slug: string): Promise<unknown> {
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: { "X-Tenant-Slug": slug, Accept: "application/json" },
+      // ISR ringan — landing jarang berubah; revalidate 5 menit.
+      next: { revalidate: 300 },
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function getSite(slug: string): Promise<SiteProfile | null> {
+  const data = await publicGet("/public/site", slug);
+  if (!data || typeof data !== "object") return null;
+  return data as SiteProfile;
+}
+
+function isLive(p: SiteProfile): boolean {
+  return p.is_published === true || p.fnb_published === true;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const p = await getSite(slug);
+  if (!p || !isLive(p)) {
+    return { title: "Bookinaja", robots: { index: false, follow: false } };
+  }
+  const title = p.meta_title?.trim() || `${p.name} | Bookinaja`;
+  const description =
+    p.meta_description?.trim() ||
+    p.tagline?.trim() ||
+    p.slogan?.trim() ||
+    p.description?.trim() ||
+    `Booking & pesan online di ${p.name} lewat Bookinaja.`;
+  const canonical = `${SITE_ORIGIN}/t/${slug}`;
+  const image = p.banner_url || p.logo_url || undefined;
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: "Bookinaja",
+      type: "website",
+      images: image ? [{ url: image }] : undefined,
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title,
+      description,
+      images: image ? [image] : undefined,
+    },
+    robots: { index: true, follow: true },
+  };
+}
+
+// JSON-LD LocalBusiness — bantu Google tampilkan rich result (nama, alamat,
+// jam, geo). Tipe menyesuaikan kategori F&B bila relevan.
+function buildJsonLd(p: SiteProfile, slug: string) {
+  const type =
+    p.business_category === "cafe"
+      ? "CafeOrCoffeeShop"
+      : p.business_category === "restaurant" || p.business_category === "rumah_makan"
+        ? "Restaurant"
+        : "LocalBusiness";
+  const ld: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": type,
+    name: p.name,
+    url: `${SITE_ORIGIN}/t/${slug}`,
+    description: p.meta_description || p.tagline || p.slogan || p.description,
+  };
+  const image = p.banner_url || p.logo_url;
+  if (image) ld.image = image;
+  if (p.phone || p.whatsapp_number) ld.telephone = p.phone || p.whatsapp_number;
+  if (p.address) ld.address = { "@type": "PostalAddress", streetAddress: p.address };
+  if (typeof p.latitude === "number" && typeof p.longitude === "number") {
+    ld.geo = { "@type": "GeoCoordinates", latitude: p.latitude, longitude: p.longitude };
+  }
+  if (p.open_time && p.close_time) {
+    ld.openingHours = `Mo-Su ${p.open_time}-${p.close_time}`;
+  }
+  return ld;
+}
+
+export default async function TenantPublicPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const profile = await getSite(slug);
+  if (!profile || !isLive(profile)) notFound();
+
+  const appMode = appModeFromConfig(
+    (profile.booking_form_config as { app_mode?: unknown } | undefined) ?? null,
+  );
+  const wantsMenu = appMode === "pos_only" || appMode === "booking_pos";
+  const fnbPublished = profile.fnb_published === true;
+
+  const [resourceData, menuData] = await Promise.all([
+    profile.id ? publicGet("/public/resources", slug) : Promise.resolve(null),
+    wantsMenu && profile.id
+      ? publicGet(`/public/tenants/${profile.id}/menu`, slug)
+      : Promise.resolve(null),
+  ]);
+  const resources = extractBuilderResourcesPayload(resourceData);
+  const menuItems = extractBuilderMenuPayload(menuData);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-white p-6 text-center text-slate-500 dark:bg-[#050505] dark:text-slate-400">
-      {failed ? (
-        <div className="max-w-sm space-y-2">
-          <div className="text-2xl">🏪</div>
-          <p className="text-sm">Alamat tempat tidak dikenal.</p>
-        </div>
-      ) : (
-        <div className="flex items-center gap-3 text-sm">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-500" />
-          Membuka halaman tempat…
-        </div>
-      )}
+    <div className="min-h-screen bg-white font-plus-jakarta transition-colors duration-500 dark:bg-[#050505]">
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(profile, slug)) }}
+      />
+      <LandingBuilderRenderer
+        profile={profile}
+        resources={resources}
+        menuItems={menuItems}
+        menuOrdering={
+          wantsMenu && fnbPublished
+            ? {
+                enabled: true,
+                tenantId: String(profile.id),
+                tenantSlug: slug,
+              }
+            : null
+        }
+        acceptsOrders={fnbPublished}
+        scannedFromTable={false}
+        pageConfig={profile.landing_page_config}
+        themeConfig={profile.landing_theme_config}
+      />
     </div>
   );
 }
