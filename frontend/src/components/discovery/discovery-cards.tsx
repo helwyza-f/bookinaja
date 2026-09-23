@@ -28,6 +28,7 @@ import {
   getDiscoveryItemSummary,
   getDiscoveryItemTitle,
   getDiscoverySurfaceLabel,
+  discoveryTypeLabel,
 } from "@/lib/discovery";
 
 export function DiscoverySectionHeading({
@@ -418,7 +419,9 @@ export function DiscoveryCompactCard({
             />
             <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/45 to-transparent" />
             <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-white backdrop-blur-sm">
-              {formatDiscoveryDisplayLabel(getDiscoverySurfaceLabel(tenant))}
+              {isPost
+                ? formatDiscoveryDisplayLabel(getDiscoverySurfaceLabel(tenant))
+                : discoveryTypeLabel(tenant)}
             </span>
             {footer ? (
               <span className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">

@@ -17,6 +17,12 @@ export type DiscoveryTenant = {
   open_time?: string;
   close_time?: string;
   resource_count?: number;
+  // Segmen mode (dikirim backend: embed TenantDirectoryItem di feed).
+  app_mode?: string; // booking_pos | booking_only | pos_only
+  fnb_published?: boolean;
+  offers_booking?: boolean;
+  offers_dinein?: boolean; // bisa pesan online (self-order aktif)
+  offers_catalog?: boolean; // etalase menu tayang, belum bisa pesan online
   starting_price?: number;
   top_resource_name?: string;
   top_resource_type?: string;
@@ -118,6 +124,34 @@ export const getDiscoveryCategoryLabel = (tenant: DiscoveryTenant) =>
 
 export const getDiscoveryItemTitle = (item: DiscoveryTenant) =>
   item.feed_title || item.discovery_headline || item.name;
+
+// --- Mode-aware (segmen Booking / Makan) ---
+
+export const discoveryOffersMakan = (t: DiscoveryTenant) =>
+  Boolean(t.offers_dinein || t.offers_catalog);
+
+// Badge jenis kartu: Booking / Makan / keduanya.
+export const discoveryTypeLabel = (t: DiscoveryTenant): string => {
+  const makan = discoveryOffersMakan(t);
+  const booking = Boolean(t.offers_booking);
+  if (booking && makan) return "Booking · Makan";
+  if (makan) return "Makan";
+  return "Booking";
+};
+
+// Footer mode-aware & akurat (pakai flag backend):
+//   booking + ada layanan → "N layanan tersedia"
+//   bisa pesan online (dine-in) → "Bisa pesan online"
+//   etalase menu (katalog) → "Lihat menu"
+//   selain itu → "" (disembunyikan)
+export const discoveryFooterLabel = (t: DiscoveryTenant): string => {
+  const count = t.resource_count || 0;
+  if (t.offers_booking && count > 0) return `${count} layanan tersedia`;
+  if (t.offers_dinein) return "Bisa pesan online";
+  if (t.offers_catalog) return "Lihat menu";
+  if (count > 0) return `${count} layanan tersedia`;
+  return "";
+};
 
 export const getDiscoveryItemSummary = (item: DiscoveryTenant) =>
   item.feed_summary ||
