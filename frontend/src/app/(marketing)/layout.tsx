@@ -169,11 +169,13 @@ export default function MarketingLayout({
   }));
 
   const navLinks = [
-    { name: "Home", href: "/" },
+    // Home = landing bisnis (konteks marketing); root `/` kini feed customer.
+    { name: "Home", href: "/bisnis" },
     { name: "Demo", href: "/demos", children: demoNavLinks },
     { name: "Pricing", href: "/pricing" },
+    // Jelajah = feed customer di root (langsung, tanpa hop redirect).
     ...(DISCOVERY_PUBLIC_ENABLED
-      ? [{ name: "Jelajah", href: "/jelajah" }]
+      ? [{ name: "Jelajah", href: "/" }]
       : []),
   ];
 
