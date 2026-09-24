@@ -24,7 +24,12 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DISCOVERY_PUBLIC_ENABLED } from "@/lib/feature-flags";
 import { demoSectors } from "./demos/demo-data";
-import { BOOKINAJA_LOGO_NORMAL_SRC } from "@/lib/brand";
+import {
+  BOOKINAJA_LEGAL_NAME,
+  BOOKINAJA_LOGO_NORMAL_SRC,
+  BOOKINAJA_WA_DISPLAY,
+  bookinajaWaLink,
+} from "@/lib/brand";
 import { clearAccountSession, clearAdminSession } from "@/lib/tenant-session";
 import { getRootPortalUrl } from "@/lib/tenant";
 
@@ -566,17 +571,24 @@ export default function MarketingLayout({
           <div className="rounded-[1.5rem] border border-border/70 bg-card/70 p-6 shadow-[0_18px_55px_rgba(15,23,42,0.05)] md:p-8">
             <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4 text-sm">
               <div className="space-y-8">
-                <div className="flex items-center gap-3 text-2xl font-[850] text-foreground tracking-tighter uppercase italic">
-                <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-[#05070f] p-2 ring-1 ring-white/10 dark:bg-[#101827] dark:ring-blue-400/20">
-                  <Image
-                    src={BOOKINAJA_LOGO_NORMAL_SRC}
-                    alt="Bookinaja"
-                    fill
-                    sizes="36px"
-                    className="scale-[0.78] object-contain"
-                  />
-                </span>
-                  <span className="text-blue-500">book</span>inaja
+                <div>
+                  <div className="flex items-center gap-2.5 text-2xl font-[850] text-foreground tracking-tighter uppercase italic">
+                    <span className="relative h-8 w-8 shrink-0">
+                      <Image
+                        src={BOOKINAJA_LOGO_NORMAL_SRC}
+                        alt="Bookinaja"
+                        fill
+                        sizes="32px"
+                        className="object-contain"
+                      />
+                    </span>
+                    <span>
+                      <span className="text-blue-500">book</span>inaja
+                    </span>
+                  </div>
+                  <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-foreground/45">
+                    {BOOKINAJA_LEGAL_NAME}
+                  </p>
                 </div>
                 <div className="space-y-4 text-foreground/75 font-semibold">
                   <p className="flex items-start gap-4">
@@ -589,15 +601,23 @@ export default function MarketingLayout({
                   </p>
                   <p className="flex items-center gap-4">
                     <Mail className="h-5 w-5 text-blue-500" />
-                    <span className="text-[11px] font-bold uppercase tracking-[0.08em]">
+                    <a
+                      href="mailto:support@bookinaja.com"
+                      className="text-[11px] font-bold uppercase tracking-[0.08em] hover:text-blue-500 transition-colors"
+                    >
                       support@bookinaja.com
-                    </span>
+                    </a>
                   </p>
                   <p className="flex items-center gap-4">
                     <Phone className="h-5 w-5 text-blue-500" />
-                    <span className="text-[11px] font-bold uppercase tracking-[0.08em]">
-                      +62 812-xxxx-xxxx
-                    </span>
+                    <a
+                      href={bookinajaWaLink("Halo Bookinaja, saya mau tanya soal produk.")}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-bold uppercase tracking-[0.08em] hover:text-blue-500 transition-colors"
+                    >
+                      {BOOKINAJA_WA_DISPLAY}
+                    </a>
                   </p>
                 </div>
               </div>
@@ -728,7 +748,7 @@ export default function MarketingLayout({
 
             <div className="mt-10 border-t border-border/60 pt-6 flex flex-col md:flex-row justify-between items-center gap-5 text-center md:text-left">
               <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/55 italic">
-                © 2026 bookinaja.com · Indonesia 🇮🇩
+                © 2026 {BOOKINAJA_LEGAL_NAME} · Indonesia 🇮🇩
               </div>
               <div className="flex items-center gap-8 text-[9px] font-bold uppercase tracking-[0.14em] text-foreground/45 italic">
                 <span>Security Verified</span>

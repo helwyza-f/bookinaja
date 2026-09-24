@@ -22,7 +22,6 @@ import {
   LockKeyhole,
   MonitorPlay,
   MousePointer2,
-  Play,
   ReceiptText,
   ScanLine,
   ShieldCheck,
@@ -38,6 +37,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { bookinajaWaLink } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -120,30 +120,32 @@ function SectionHeader({
   );
 }
 
-function PrimaryCta({
-  children = "Coba Gratis 30 Hari",
-}: {
-  children?: string;
-}) {
+// CTA utama high-touch: buka WhatsApp dgn pesan siap-kirim (jadwalkan demo).
+function DemoCta({ children = "Jadwalkan Demo" }: { children?: string }) {
   return (
-    <Link href="/signup" className="w-full sm:w-auto">
+    <a
+      href={bookinajaWaLink()}
+      target="_blank"
+      rel="noreferrer"
+      className="w-full sm:w-auto"
+    >
       <Button className="h-14 w-full rounded-2xl bg-blue-600 px-8 text-[12px] font-black uppercase tracking-[0.16em] text-white shadow-2xl shadow-blue-600/25 transition-all hover:-translate-y-0.5 hover:bg-blue-500 sm:w-auto">
         {children}
         <ArrowUpRight className="ml-2 h-4 w-4" />
       </Button>
-    </Link>
+    </a>
   );
 }
 
-function SecondaryCta() {
+// CTA sekunder low-commitment: mulai trial gratis 30 hari (self-serve).
+function TrialCta({ children = "Coba Gratis 30 Hari" }: { children?: string }) {
   return (
-    <Link href="/demos" className="w-full sm:w-auto">
+    <Link href="/signup?trial=1" className="w-full sm:w-auto">
       <Button
         variant="outline"
         className="h-14 w-full rounded-2xl border-slate-300 bg-white/70 px-7 text-[12px] font-black uppercase tracking-[0.16em] text-slate-900 backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-white dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 sm:w-auto"
       >
-        <Play className="mr-2 h-4 w-4 fill-current" />
-        Lihat Demo Produk
+        {children}
       </Button>
     </Link>
   );
@@ -2509,20 +2511,20 @@ function FinalCta() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-[0.22em] text-blue-200">
               <Zap className="h-3.5 w-3.5" />
-              Mulai gratis
+              Ngobrol dulu, gratis
             </div>
             <h2 className="mt-5 text-3xl font-black leading-[1.02] tracking-[-0.045em] sm:text-4xl md:text-5xl">
-              Coba dulu. Rasakan operasional yang lebih rapi.
+              Lihat langsung untuk bisnismu.
             </h2>
             <p className="mt-4 max-w-xl text-sm font-medium leading-6 text-blue-50/70 sm:text-base">
-              Pakai Bookinaja gratis 30 hari untuk melihat apakah booking,
-              pembayaran, dan kontrol staff benar-benar lebih mudah di bisnis
-              kamu.
+              Jadwalkan demo singkat lewat WhatsApp — kami tunjukkan cara
+              Bookinaja jalan untuk mode bisnismu (booking, kasir/POS, atau
+              keduanya). Atau langsung coba gratis 30 hari.
             </p>
           </div>
           <div className="flex flex-col gap-3 md:w-72">
-            <PrimaryCta />
-            <SecondaryCta />
+            <DemoCta />
+            <TrialCta />
           </div>
         </div>
       </div>
@@ -2617,8 +2619,8 @@ export default function LandingPage() {
             <HeroModeChips />
 
             <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <PrimaryCta />
-              <SecondaryCta />
+              <DemoCta />
+              <TrialCta />
             </div>
 
             <TrustMicrocopy />
