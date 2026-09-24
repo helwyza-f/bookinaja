@@ -169,6 +169,9 @@ export default function ResourceBookingDetail() {
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [promoCode, setPromoCode] = useState("");
   const [promoPreview, setPromoPreview] = useState<any | null>(null);
+  // Preview harga server-authoritative (aturan harga fleksibel diterapkan pada
+  // harga baris DASAR). null = belum ada / tak berlaku → fallback hitung klien.
+  const [rulePreview, setRulePreview] = useState<any | null>(null);
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -568,6 +571,12 @@ export default function ResourceBookingDetail() {
 
   const calculateTotal = () => {
     if (!selectedItem) return 0;
+    // Utamakan harga efektif dari server (sudah menerapkan aturan harga fleksibel
+    // pada harga baris dasar). Ini juga jadi subtotal yang dikirim ke promo agar
+    // promo dihitung SETELAH aturan. Fallback hitung klien bila preview belum ada.
+    if (rulePreview && typeof rulePreview.grand_total === "number") {
+      return Number(rulePreview.grand_total);
+    }
     const mainPrice = (selectedItem.price || 0) * durationValue;
     const addonsPrice =
       resource?.items
@@ -575,6 +584,12 @@ export default function ResourceBookingDetail() {
         .reduce((acc: number, curr: any) => acc + (curr.price || 0), 0) || 0;
     return mainPrice + addonsPrice;
   };
+
+  // Efek aturan harga (dari preview server). ruleDiscount negatif = harga turun.
+  const ruleDiscount = rulePreview ? Number(rulePreview.pricing_rule_discount || 0) : 0;
+  const appliedRules: { name: string; delta: number }[] =
+    rulePreview?.applied_pricing_rules || [];
+  const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
 
   const totalAfterPromo = () =>
     promoPreview?.valid ? Number(promoPreview.final_amount || 0) : calculateTotal();
@@ -593,8 +608,31 @@ export default function ResourceBookingDetail() {
   const payNowLabel = isFullMode ? "Bayar penuh" : "Bayar sekarang (DP)";
 
   useEffect(() => {
+    // Selection berubah → promo & preview harga lama tak valid lagi.
     setPromoPreview(null);
-  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue]);
+    setRulePreview(null);
+    if (!resource?.id || !selectedMainId || !selectedTime || !date || !durationValue) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const fullDate = buildTenantDateTime(date, selectedTime, tenantTimezone);
+        const res = await api.post("/public/bookings/preview", {
+          resource_id: resource.id,
+          item_ids: [selectedMainId, ...selectedAddons],
+          start_time: fullDate.toISOString(),
+          duration: durationValue,
+        });
+        if (!cancelled) setRulePreview(res.data);
+      } catch {
+        if (!cancelled) setRulePreview(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue, resource?.id, tenantTimezone]);
 
   const buildCustomerAccessRedirect = (
     accessToken: string,
@@ -1334,7 +1372,27 @@ export default function ResourceBookingDetail() {
                         Diskon Rp{Number(promoPreview.discount_amount || 0).toLocaleString("id-ID")}
                       </Badge>
                     )}
+                    {hasRuleEffect && (
+                      <Badge
+                        className={cn(
+                          "rounded-full border-none px-3 py-1 text-[9px] font-semibold uppercase text-white",
+                          ruleDiscount < 0 ? "bg-amber-500" : "bg-slate-500",
+                        )}
+                      >
+                        {appliedRules.map((r) => r.name).join(" • ")}{" "}
+                        {ruleDiscount < 0 ? "−" : "+"}Rp
+                        {Math.abs(ruleDiscount).toLocaleString("id-ID")}
+                      </Badge>
+                    )}
                   </div>
+                  {hasRuleEffect && (
+                    <p className={cn("text-[11px] font-medium", themeVisuals.mutedClass)}>
+                      Harga normal{" "}
+                      <span className="line-through">
+                        Rp{(calculateTotal() - ruleDiscount).toLocaleString("id-ID")}
+                      </span>
+                    </p>
+                  )}
                   {depositAmount > 0 ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium">
                       <span className={themeVisuals.mutedClass}>
