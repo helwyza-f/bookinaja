@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { Save, Loader2 } from "lucide-react";
@@ -9,48 +9,59 @@ import {
   updatePlatformPlanFeatures,
 } from "@/lib/platform-admin";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  buildMatrixFromUnlock,
+  deriveUnlockTiers,
+  FEATURE_CATALOG,
+  TIER_LABEL,
+  TIER_ORDER,
+  type UnlockTier,
+} from "@/lib/plan-catalog";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-const PLAN_ORDER = ["trial", "starter", "pro", "scale"];
+const UNLOCK_OPTIONS: { value: UnlockTier; label: string }[] = [
+  { value: "off", label: "Nonaktif" },
+  { value: "free", label: "Free ke atas" },
+  { value: "starter", label: "Starter ke atas" },
+  { value: "pro", label: "Pro ke atas" },
+  { value: "scale", label: "Scale saja" },
+];
 
 export default function PlansPage() {
   const { data, isLoading, mutate } = useSWR(
     "plan-features",
     getPlatformPlanFeatures,
   );
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [unlock, setUnlock] = useState<Record<string, UnlockTier>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!data?.plans) return;
-    const next: Record<string, string> = {};
-    for (const [plan, features] of Object.entries(data.plans)) {
-      next[plan] = (features || []).join("\n");
-    }
-    setDraft(next);
+    setUnlock(deriveUnlockTiers(data.plans));
   }, [data]);
 
-  const plans = Array.from(
-    new Set([...PLAN_ORDER, ...Object.keys(data?.plans ?? {})]),
-  );
+  // Ringkasan jumlah fitur per plan (diturunkan dari pilihan unlock).
+  const counts = useMemo(() => {
+    const matrix = buildMatrixFromUnlock(unlock);
+    return {
+      free: matrix.free.length,
+      starter: matrix.starter.length,
+      pro: matrix.pro.length,
+      scale: matrix.scale.length,
+      trial: matrix.trial.length,
+    };
+  }, [unlock]);
 
   async function save() {
     setSaving(true);
     try {
-      const payload: Record<string, string[]> = {};
-      for (const [plan, text] of Object.entries(draft)) {
-        payload[plan] = text
-          .split("\n")
-          .map((s) => s.trim())
-          .filter(Boolean);
-      }
-      await updatePlatformPlanFeatures(payload);
+      await updatePlatformPlanFeatures(buildMatrixFromUnlock(unlock));
       toast.success("Matriks paket disimpan");
       mutate();
     } catch {
@@ -61,11 +72,15 @@ export default function PlansPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          Satu fitur per baris. Perubahan aktif setelah disimpan.
-        </p>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            Pilih mulai tier mana tiap fitur aktif. Tangga otomatis: fitur di
+            tier bawah ikut aktif di tier atasnya.{" "}
+            <span className="font-medium text-foreground">Trial = Pro.</span>
+          </p>
+        </div>
         <Button onClick={save} disabled={saving || isLoading}>
           {saving ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -76,29 +91,76 @@ export default function PlansPage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {plans.map((plan) => (
-          <Card key={plan}>
-            <CardHeader>
-              <CardTitle className="capitalize">{plan}</CardTitle>
-              <CardDescription>
-                {(draft[plan]?.split("\n").filter(Boolean).length ?? 0)} fitur
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <textarea
-                className="min-h-64 w-full resize-y rounded-md border border-input bg-transparent p-3 font-mono text-xs shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                value={draft[plan] ?? ""}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, [plan]: e.target.value }))
-                }
-                placeholder="feature_key_1&#10;feature_key_2"
-                spellCheck={false}
-              />
-            </CardContent>
-          </Card>
+      {/* Ringkasan jumlah fitur per plan */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {(["free", "starter", "pro", "scale"] as const).map((tier) => (
+          <div
+            key={tier}
+            className="rounded-lg border bg-card px-3 py-2 text-center"
+          >
+            <div className="text-lg font-semibold">{counts[tier]}</div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+              {TIER_LABEL[tier]}
+            </div>
+          </div>
+        ))}
+        <div className="rounded-lg border bg-card px-3 py-2 text-center">
+          <div className="text-lg font-semibold">{counts.trial}</div>
+          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            Trial (=Pro)
+          </div>
+        </div>
+      </div>
+
+      {/* Editor per kategori */}
+      <div className="flex flex-col gap-6">
+        {FEATURE_CATALOG.map((group) => (
+          <div key={group.category} className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {group.category}
+            </h3>
+            <div className="divide-y rounded-lg border bg-card">
+              {group.features.map((feat) => (
+                <div
+                  key={feat.key}
+                  className="flex items-center gap-4 px-4 py-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium">{feat.label}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {feat.description}
+                    </div>
+                    <code className="text-[10px] text-muted-foreground/60">
+                      {feat.key}
+                    </code>
+                  </div>
+                  <Select
+                    value={unlock[feat.key] ?? "off"}
+                    onValueChange={(v) =>
+                      setUnlock((u) => ({ ...u, [feat.key]: v as UnlockTier }))
+                    }
+                  >
+                    <SelectTrigger className="w-40 shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {UNLOCK_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
+
+      <p className="text-xs text-muted-foreground">
+        Perubahan aktif setelah disimpan. Tier: {TIER_ORDER.map((t) => TIER_LABEL[t]).join(" → ")}.
+      </p>
     </div>
   );
 }
