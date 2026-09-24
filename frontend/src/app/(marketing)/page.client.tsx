@@ -14,15 +14,19 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock3,
+  Coffee,
   CreditCard,
   Gamepad2,
   Globe2,
+  Layers,
   LockKeyhole,
   MonitorPlay,
   MousePointer2,
   Play,
   ReceiptText,
+  ScanLine,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Star,
   TimerReset,
@@ -37,8 +41,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
-type DemoTab = "monitor" | "booking" | "payment" | "staff" | "report";
+type DemoTab = "monitor" | "booking" | "kasir" | "payment" | "staff" | "report";
 type UseCaseKey =
+  | "cafe"
+  | "retail"
   | "gaming"
   | "studio"
   | "sport"
@@ -156,6 +162,178 @@ function TrustMicrocopy() {
   );
 }
 
+// --- 3 mode operasional (booking / kasir-POS / keduanya) ---------------------
+type ModeDef = {
+  id: "booking_only" | "pos_only" | "booking_pos";
+  icon: LucideIcon;
+  eyebrow: string;
+  title: string;
+  desc: string;
+  examples: string;
+  features: string[];
+  accent: string; // ring/gradient accent
+  featured?: boolean;
+};
+
+const OPERATING_MODES: ModeDef[] = [
+  {
+    id: "booking_only",
+    icon: CalendarClock,
+    eyebrow: "Booking saja",
+    title: "Kelola jadwal & reservasi",
+    desc: "Slot, DP, sesi, dan pelunasan rapi tanpa double booking.",
+    examples: "Rental PS, studio, lapangan, salon, klinik janji temu",
+    features: ["Kalender & slot", "DP + pelunasan", "Reminder otomatis", "Website booking"],
+    accent: "blue",
+  },
+  {
+    id: "booking_pos",
+    icon: Layers,
+    eyebrow: "Booking + Kasir",
+    title: "Satu alur, dari booking ke kasir",
+    desc: "Reservasi dan kasir jalan bersamaan dalam satu laporan.",
+    examples: "Cafe yang sewa ruang, venue + F&B, studio + retail",
+    features: ["Semua fitur Booking", "Kasir/POS", "Pesan di Meja", "Laporan gabungan"],
+    accent: "indigo",
+    featured: true,
+  },
+  {
+    id: "pos_only",
+    icon: ScanLine,
+    eyebrow: "Kasir/POS saja",
+    title: "Kasir cepat & pesan di meja",
+    desc: "Menu/etalase, kasir, dan laporan shift tanpa reservasi.",
+    examples: "Cafe, resto, kedai, bakery, toko & retail",
+    features: ["Kasir cepat", "Menu & etalase", "Pesan di Meja (QR)", "Laporan shift"],
+    accent: "emerald",
+  },
+];
+
+const MODE_ACCENT: Record<
+  string,
+  { chip: string; ring: string; icon: string; dot: string }
+> = {
+  blue: {
+    chip: "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300",
+    ring: "hover:border-blue-300 dark:hover:border-blue-500/40",
+    icon: "bg-blue-600",
+    dot: "text-blue-500",
+  },
+  indigo: {
+    chip: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300",
+    ring: "border-indigo-300 dark:border-indigo-500/40",
+    icon: "bg-indigo-600",
+    dot: "text-indigo-500",
+  },
+  emerald: {
+    chip: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
+    ring: "hover:border-emerald-300 dark:hover:border-emerald-500/40",
+    icon: "bg-emerald-600",
+    dot: "text-emerald-500",
+  },
+};
+
+function HeroModeChips() {
+  const items: Array<{ id: string; icon: LucideIcon; label: string }> = [
+    { id: "booking_only", icon: CalendarClock, label: "Booking" },
+    { id: "pos_only", icon: ScanLine, label: "Kasir/POS" },
+    { id: "booking_pos", icon: Layers, label: "Keduanya" },
+  ];
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      {items.map((item) => (
+        <a
+          key={item.id}
+          href="#cara-pakai"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/70 px-3.5 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-slate-700 backdrop-blur transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+        >
+          <item.icon className="h-3.5 w-3.5" />
+          {item.label}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function ModePicker() {
+  const [ref, visible] = useReveal(0.08);
+  return (
+    <section
+      id="cara-pakai"
+      ref={ref}
+      className="relative z-10 w-full scroll-mt-28 px-4 py-16 sm:px-6"
+    >
+      <div className="mx-auto w-full max-w-7xl" style={revealStyle(visible)}>
+        <SectionHeader
+          eyebrow="Pilih cara pakai"
+          title={<>Satu produk, <Mark>tiga cara pakai</Mark></>}
+          description="Bookinaja menyesuaikan diri dengan model bisnismu — mau booking, kasir/POS, atau keduanya. Pilih modenya saat daftar, ganti kapan saja."
+        />
+
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {OPERATING_MODES.map((mode) => {
+            const accent = MODE_ACCENT[mode.accent];
+            return (
+              <div
+                key={mode.id}
+                className={`group relative flex flex-col rounded-3xl border bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl dark:bg-white/[0.03] ${
+                  mode.featured
+                    ? `${accent.ring} shadow-lg ring-1 ring-indigo-200 dark:ring-indigo-500/30`
+                    : `border-slate-200 dark:border-white/10 ${accent.ring}`
+                }`}
+              >
+                {mode.featured ? (
+                  <span className="absolute -top-3 left-6 rounded-full bg-indigo-600 px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white shadow-md">
+                    Paling populer
+                  </span>
+                ) : null}
+                <div className={`grid h-12 w-12 place-items-center rounded-2xl ${accent.icon} text-white shadow-lg`}>
+                  <mode.icon className="h-6 w-6" />
+                </div>
+                <div className={`mt-4 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] ${accent.chip}`}>
+                  {mode.eyebrow}
+                </div>
+                <h3 className="mt-3 text-xl font-black tracking-tight text-slate-950 dark:text-white">
+                  {mode.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {mode.desc}
+                </p>
+                <ul className="mt-4 space-y-2">
+                  {mode.features.map((feat) => (
+                    <li key={feat} className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                      <CheckCircle2 className={`h-4 w-4 shrink-0 ${accent.dot}`} />
+                      {feat}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-[12px] font-medium leading-5 text-slate-500 dark:bg-white/5 dark:text-slate-400">
+                  Contoh: {mode.examples}
+                </p>
+                <Link href={`/signup?mode=${mode.id}`} className="mt-5">
+                  <Button
+                    className={`h-11 w-full rounded-xl text-[12px] font-black uppercase tracking-[0.14em] text-white ${
+                      mode.featured
+                        ? "bg-indigo-600 hover:bg-indigo-500"
+                        : "bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
+                    }`}
+                  >
+                    Mulai mode ini
+                    <ArrowUpRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-6 text-center text-[12px] font-medium text-slate-500 dark:text-slate-400">
+          Belum yakin? Mulai gratis 30 hari — modenya bisa diubah kapan saja di pengaturan.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function AvatarStack() {
   const avatars = [
     "bg-blue-500",
@@ -180,7 +358,7 @@ function AvatarStack() {
       <div className="text-center text-sm font-bold text-slate-700 dark:text-slate-200 sm:text-left">
         Dibangun untuk operasional bisnis Indonesia
         <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          rental, studio, venue, sport, dan appointment
+          cafe, resto, toko, rental, studio, venue, sport & appointment
         </div>
       </div>
     </div>
@@ -198,6 +376,7 @@ const demoTabs: Array<{ key: DemoTab; label: string; icon: ReactNode }> = [
     label: "Booking",
     icon: <CalendarClock className="h-4 w-4" />,
   },
+  { key: "kasir", label: "Kasir", icon: <ScanLine className="h-4 w-4" /> },
   { key: "payment", label: "Bayar", icon: <WalletCards className="h-4 w-4" /> },
   { key: "staff", label: "Staff", icon: <UsersRound className="h-4 w-4" /> },
   { key: "report", label: "Laporan", icon: <BarChart3 className="h-4 w-4" /> },
@@ -408,6 +587,85 @@ function PaymentPanel() {
   );
 }
 
+function KasirPanel() {
+  const menu: Array<[string, string, number]> = [
+    ["Kopi Susu Gula Aren", "Rp22.000", 2],
+    ["Croissant Butter", "Rp28.000", 1],
+    ["Americano", "Rp18.000", 1],
+  ];
+  const subtotal = 22000 * 2 + 28000 + 18000;
+  const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_0.9fr]">
+      <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-5">
+        <div className="mb-5 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-200">
+              Kasir · Meja 04
+            </div>
+            <div className="mt-1 text-2xl font-black text-white">Pesanan aktif</div>
+          </div>
+          <ScanLine className="h-9 w-9 text-blue-300" />
+        </div>
+        <div className="space-y-2">
+          {menu.map((item, index) => (
+            <div
+              key={item[0]}
+              className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-2xl bg-slate-950/35 px-4 py-3 text-sm font-bold text-white"
+              style={{ animation: `slide-in-right 620ms ease ${index * 130}ms both` }}
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-500/25 text-[11px] font-black text-blue-200">
+                {item[2]}×
+              </span>
+              <span>{item[0]}</span>
+              <span className="text-right font-black text-blue-200">{item[1]}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex items-center justify-between rounded-2xl bg-blue-500/10 px-4 py-3 text-sm font-black text-white">
+          <span>Subtotal</span>
+          <span className="text-blue-200">{rupiah(subtotal)}</span>
+        </div>
+      </div>
+      <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-5">
+        <div className="text-[10px] font-black uppercase tracking-[0.22em] text-white/45">
+          Pesan di Meja aktif
+        </div>
+        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/[0.04] p-4">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-slate-900">
+            <ScanLine className="h-6 w-6" />
+          </div>
+          <div className="text-sm font-bold text-white">
+            Customer scan QR meja
+            <div className="mt-0.5 text-[11px] font-medium text-white/50">
+              Pesan sendiri tanpa antre — langsung masuk kasir
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          {["Kopi", "Makanan", "Snack", "Dessert"].map((cat) => (
+            <div
+              key={cat}
+              className="rounded-2xl border border-blue-400/25 bg-blue-400/10 px-4 py-4 text-center text-xs font-black uppercase tracking-[0.16em] text-blue-200"
+            >
+              {cat}
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 rounded-2xl bg-blue-400/10 p-4">
+          <div className="flex items-center justify-between text-sm font-black text-white">
+            <span>Laporan shift</span>
+            <span className="text-blue-200">Otomatis</span>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full w-full rounded-full bg-blue-400 animate-fill" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StaffPanel() {
   return (
     <div className="grid gap-4 lg:grid-cols-[0.95fr_1fr]">
@@ -544,6 +802,7 @@ function AnimatedDashboard() {
     const order: DemoTab[] = [
       "monitor",
       "booking",
+      "kasir",
       "payment",
       "staff",
       "report",
@@ -622,6 +881,7 @@ function AnimatedDashboard() {
             {[
               ["monitor", "Live"],
               ["booking", "Booking"],
+              ["kasir", "Kasir"],
               ["payment", "Bayar"],
               ["staff", "Staff"],
               ["report", "Laporan"],
@@ -650,7 +910,7 @@ function AnimatedDashboard() {
                   Booking, POS, pembayaran, dan laporan dalam satu alur.
                 </h3>
               </div>
-              <div className="grid grid-cols-5 gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+              <div className="grid grid-cols-6 gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
                 {demoTabs.map((tab) => (
                   <button
                     key={tab.key}
@@ -670,6 +930,7 @@ function AnimatedDashboard() {
             <div key={activeTab} className="demo-panel min-h-[360px]">
               {activeTab === "monitor" && <MonitorPanel />}
               {activeTab === "booking" && <BookingPanel />}
+              {activeTab === "kasir" && <KasirPanel />}
               {activeTab === "payment" && <PaymentPanel />}
               {activeTab === "staff" && <StaffPanel />}
               {activeTab === "report" && <ReportPanel />}
@@ -744,8 +1005,8 @@ function SocialProof() {
 function ProblemSolution() {
   const [ref, visible] = useReveal();
   const problems = [
-    ["Booking tercecer", "Chat dan walk-in tidak sinkron."],
-    ["Owner stand-by", "Cek slot masih tanya tim."],
+    ["Order & booking tercecer", "Chat, kasir, dan walk-in tidak sinkron."],
+    ["Owner stand-by", "Cek slot & penjualan masih tanya tim."],
     ["Akses terlalu bebas", "Staff tanpa batas kontrol."],
   ];
 
@@ -773,7 +1034,7 @@ function ProblemSolution() {
               </div>
             </div>
             {[
-              ["Booking", "nyebar di chat dan walk-in"],
+              ["Order/Booking", "nyebar di chat, kasir, dan walk-in"],
               ["Pembayaran", "harus dicek manual"],
               ["Owner", "tetap bergantung ke update staff"],
             ].map(([label, value]) => (
@@ -1353,6 +1614,48 @@ const useCases: Record<
     };
   }
 > = {
+  cafe: {
+    label: "Cafe & Resto",
+    title: "Kasir cepat, menu digital, dan pesan di meja lewat QR.",
+    desc: "Untuk cafe, resto, kedai, dan bakery — kasir, menu, dan laporan shift tanpa reservasi.",
+    features: ["Kasir cepat", "Menu digital", "Pesan di Meja", "Laporan shift"],
+    icon: <Coffee className="h-4 w-4" />,
+    mockup: {
+      unitLabel: "Order aktif",
+      price: "Rp88.000",
+      progress: "78%",
+      accent: "bg-blue-400",
+      items: [
+        { name: "Meja 04", status: "Diproses", note: "3 item", tone: "blue" },
+        { name: "Meja 02", status: "Bayar", note: "QRIS", tone: "emerald" },
+        { name: "Takeaway", status: "Antre", note: "#A21", tone: "amber" },
+        { name: "Meja 07", status: "Selesai", note: "Clear", tone: "cyan" },
+        { name: "Bar", status: "Racik", note: "2 kopi", tone: "violet" },
+        { name: "Meja 01", status: "Kosong", note: "Siap", tone: "emerald" },
+      ],
+    },
+  },
+  retail: {
+    label: "Toko & Retail",
+    title: "POS toko dengan stok, varian, dan laporan penjualan.",
+    desc: "Untuk toko, minimarket, dan retail — kasir, kelola stok, dan pantau penjualan harian.",
+    features: ["Kasir barcode", "Kelola stok", "Varian produk", "Laporan harian"],
+    icon: <ShoppingBag className="h-4 w-4" />,
+    mockup: {
+      unitLabel: "Transaksi",
+      price: "Rp154.000",
+      progress: "66%",
+      accent: "bg-emerald-400",
+      items: [
+        { name: "Struk #1204", status: "Bayar", note: "Cash", tone: "emerald" },
+        { name: "Kaos Hitam", status: "Stok", note: "12 pcs", tone: "blue" },
+        { name: "Sepatu 42", status: "Habis", note: "Restok", tone: "rose" },
+        { name: "Topi", status: "Terjual", note: "3 pcs", tone: "cyan" },
+        { name: "Diskon", status: "Aktif", note: "-10%", tone: "amber" },
+        { name: "Struk #1205", status: "QRIS", note: "Masuk", tone: "violet" },
+      ],
+    },
+  },
   gaming: {
     label: "Gaming Hub",
     title: "Kontrol PS, PC, billing waktu, dan sesi walk-in.",
@@ -2291,7 +2594,7 @@ export default function LandingPage() {
           <div className="space-y-6">
             <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-white/70 px-4 py-2 text-[10px] font-black uppercase tracking-[0.22em] text-blue-600 shadow-sm backdrop-blur dark:bg-white/5 dark:text-blue-300">
               <Sparkles className="h-3.5 w-3.5 fill-current" />
-              Sistem booking dan operasional untuk bisnis Indonesia
+              Booking · Kasir/POS · atau keduanya
             </div>
 
             <h1
@@ -2305,10 +2608,13 @@ export default function LandingPage() {
             </h1>
 
             <p className="mx-auto max-w-2xl text-base font-medium leading-8 text-slate-600 dark:text-slate-300 sm:text-lg">
-              Bookinaja menyambungkan booking, sesi/POS, pembayaran, dan
-              laporan supaya owner bisa melihat operasional tanpa mengejar
-              update manual.
+              Satu sistem untuk <strong className="font-bold text-slate-900 dark:text-white">booking</strong>,{" "}
+              <strong className="font-bold text-slate-900 dark:text-white">kasir/POS</strong>, atau keduanya —
+              untuk cafe, resto, rental, studio, salon, toko, dan jasa. Booking,
+              pembayaran, dan laporan tersambung tanpa update manual.
             </p>
+
+            <HeroModeChips />
 
             <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
               <PrimaryCta />
@@ -2329,6 +2635,7 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <ModePicker />
         <SocialProof />
         <ProblemSolution />
         <FeatureBento />

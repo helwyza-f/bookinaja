@@ -1,5 +1,8 @@
 export type SignupPlanKey = "starter" | "pro";
 export type SignupBillingInterval = "monthly" | "annual";
+// Mode operasional yang dipilih di landing (booking, kasir/POS, atau keduanya).
+// Sekadar intent — pemilihan final tetap di create-workspace.
+export type SignupMode = "booking_only" | "pos_only" | "booking_pos";
 
 export type SignupIntent = {
   plan?: SignupPlanKey;
@@ -7,6 +10,7 @@ export type SignupIntent = {
   trial?: boolean;
   category?: string;
   ref?: string;
+  mode?: SignupMode;
 };
 
 export const SIGNUP_INTENT_STORAGE_KEY = "bookinaja_signup_intent";
@@ -21,6 +25,15 @@ function normalizeInterval(value?: string | null): SignupBillingInterval | undef
   return normalized === "monthly" || normalized === "annual" ? normalized : undefined;
 }
 
+function normalizeMode(value?: string | null): SignupMode | undefined {
+  const normalized = String(value || "").trim().toLowerCase();
+  return normalized === "booking_only" ||
+    normalized === "pos_only" ||
+    normalized === "booking_pos"
+    ? normalized
+    : undefined;
+}
+
 function normalizeBoolean(value?: string | null) {
   const normalized = String(value || "").trim().toLowerCase();
   return normalized === "1" || normalized === "true" || normalized === "yes";
@@ -33,6 +46,7 @@ function cleanIntent(intent: SignupIntent): SignupIntent {
     ...(intent.trial ? { trial: true } : {}),
     ...(intent.category?.trim() ? { category: intent.category.trim() } : {}),
     ...(intent.ref?.trim() ? { ref: intent.ref.trim().toUpperCase() } : {}),
+    ...(normalizeMode(intent.mode) ? { mode: normalizeMode(intent.mode) } : {}),
   };
 }
 
@@ -43,11 +57,19 @@ export function readSignupIntentFromParams(params: { get: (name: string) => stri
     trial: normalizeBoolean(params.get("trial")),
     category: params.get("category") || "",
     ref: params.get("ref") || "",
+    mode: normalizeMode(params.get("mode")),
   });
 }
 
 export function hasSignupIntent(intent: SignupIntent) {
-  return Boolean(intent.plan || intent.interval || intent.trial || intent.category || intent.ref);
+  return Boolean(
+    intent.plan ||
+      intent.interval ||
+      intent.trial ||
+      intent.category ||
+      intent.ref ||
+      intent.mode,
+  );
 }
 
 export function mergeSignupIntent(base: SignupIntent, next: SignupIntent) {
@@ -84,6 +106,7 @@ export function signupIntentToQuery(intent: SignupIntent) {
   if (cleaned.trial) params.set("trial", "1");
   if (cleaned.category) params.set("category", cleaned.category);
   if (cleaned.ref) params.set("ref", cleaned.ref);
+  if (cleaned.mode) params.set("mode", cleaned.mode);
   return params;
 }
 

@@ -94,6 +94,12 @@ function NewWorkspaceContent() {
     setStoredIntentLoaded(true);
   }, [urlIntent]);
 
+  // Mode dari landing (intent) → set default pilihan mode.
+  useEffect(() => {
+    if (!storedIntentLoaded) return;
+    if (signupIntent.mode) setMode(signupIntent.mode);
+  }, [signupIntent.mode, storedIntentLoaded]);
+
   useEffect(() => {
     if (!storedIntentLoaded) return;
     const desiredCategory = (signupIntent.category || "").trim();

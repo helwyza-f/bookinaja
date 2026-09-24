@@ -5,10 +5,13 @@ import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
+  CalendarClock,
   Check,
   ChevronRight,
   Clock3,
+  Layers,
   Rocket,
+  ScanLine,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -41,9 +44,10 @@ type Plan = {
 };
 
 const trialFeatures = [
-  "Trial 30 hari",
+  "Trial 30 hari (fitur Pro)",
   "Tanpa kartu kredit",
-  "Setup tenant dulu",
+  "Lanjut ke Free bila tak upgrade",
+  "Bisa untuk semua mode",
 ];
 
 const plans: Plan[] = [
@@ -77,13 +81,13 @@ const plans: Plan[] = [
 
 const comparisonRows = [
   {
-    label: "Website booking dan customer portal",
+    label: "Website booking/menu dan customer portal",
     starter: true,
     pro: true,
     scale: true,
   },
   {
-    label: "Booking dan jadwal terpusat",
+    label: "Booking/order dan jadwal terpusat",
     starter: true,
     pro: true,
     scale: true,
@@ -95,8 +99,8 @@ const comparisonRows = [
     scale: true,
   },
   {
-    label: "Kasir, payment, dan checkout",
-    starter: false,
+    label: "Kasir/POS, payment, dan checkout",
+    starter: true,
     pro: true,
     scale: true,
   },
@@ -161,6 +165,31 @@ export default function PricingPage() {
               <Pill text="Upgrade kapan saja" />
           </div>
 
+          <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-blue-500/15 bg-blue-500/[0.04] px-5 py-4">
+            <p className="text-sm font-medium text-foreground/80">
+              Semua paket bisa dipakai untuk{" "}
+              <strong className="font-semibold text-foreground">Booking</strong>,{" "}
+              <strong className="font-semibold text-foreground">Kasir/POS</strong>,
+              atau keduanya. Harga mengikuti kebutuhan tim & fitur — bukan modenya.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {[
+                { id: "booking_only", icon: CalendarClock, label: "Booking" },
+                { id: "pos_only", icon: ScanLine, label: "Kasir/POS" },
+                { id: "booking_pos", icon: Layers, label: "Keduanya" },
+              ].map((mode) => (
+                <Link
+                  key={mode.id}
+                  href={`/signup?mode=${mode.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/20 bg-background/70 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-blue-600 transition-all hover:-translate-y-0.5 hover:bg-blue-600 hover:text-white"
+                >
+                  <mode.icon className="h-3.5 w-3.5" />
+                  {mode.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
         </div>
 
         <div className="mx-auto mt-10 max-w-6xl">
@@ -177,11 +206,13 @@ export default function PricingPage() {
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:leading-7">
                     <span className="sm:hidden">
-                      Coba dulu. Kalau cocok, baru lanjut ke paket berbayar.
+                      Coba fitur Pro 30 hari. Tak upgrade? Otomatis lanjut ke Free.
                     </span>
                     <span className="hidden sm:inline">
-                      Coba website booking dan dashboard. Kalau alurnya cocok,
-                      baru lanjut berlangganan.
+                      Trial membuka fitur Pro selama 30 hari. Kalau belum upgrade,
+                      akunmu otomatis lanjut ke paket{" "}
+                      <strong className="font-semibold text-foreground">Free</strong>{" "}
+                      — gratis selamanya, batas 2 unit — jadi datamu tetap aman.
                     </span>
                   </p>
                 </div>
