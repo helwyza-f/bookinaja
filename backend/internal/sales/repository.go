@@ -1236,15 +1236,15 @@ func (r *Repository) recalculateOrderTotalsTx(ctx context.Context, tx *sqlx.Tx, 
 	_, err = tx.ExecContext(ctx, `
 		UPDATE sales_orders so
 		SET
-			subtotal = $2,
-			base_subtotal = $2,
-			pricing_rule_discount = $3,
+			subtotal = $2::numeric,
+			base_subtotal = $2::numeric,
+			pricing_rule_discount = $3::numeric,
 			pricing_rule_snapshot = $4,
-			grand_total = GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0),
-			balance_due = GREATEST(GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0) - COALESCE(so.paid_amount, 0), 0),
+			grand_total = GREATEST($2::numeric + $3::numeric - COALESCE(so.discount_amount, 0), 0),
+			balance_due = GREATEST(GREATEST($2::numeric + $3::numeric - COALESCE(so.discount_amount, 0), 0) - COALESCE(so.paid_amount, 0), 0),
 			payment_status = CASE
-				WHEN COALESCE(so.paid_amount, 0) >= GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0)
-					AND GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0) > 0 THEN 'settled'
+				WHEN COALESCE(so.paid_amount, 0) >= GREATEST($2::numeric + $3::numeric - COALESCE(so.discount_amount, 0), 0)
+					AND GREATEST($2::numeric + $3::numeric - COALESCE(so.discount_amount, 0), 0) > 0 THEN 'settled'
 				WHEN COALESCE(so.paid_amount, 0) > 0 THEN 'partial_paid'
 				ELSE 'unpaid'
 			END,
