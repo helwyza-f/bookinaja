@@ -385,7 +385,7 @@ export function resolvePlanState(input: {
 
   const short =
     effectivePlan === "free"
-      ? "Booking inti gratis selamanya. Upgrade saat bisnis tumbuh."
+      ? "Akun nonaktif — data aman, fitur otomatis mati. Berlangganan untuk mengaktifkan."
       : trialActive
       ? "Sedang mencicipi semua fitur Pro tanpa komitmen."
       : rawPlan === "pro"

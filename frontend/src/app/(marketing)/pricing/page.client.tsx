@@ -48,7 +48,7 @@ type Plan = {
 const trialFeatures = [
   "Trial 60 hari (fitur Pro)",
   "Tanpa kartu kredit",
-  "Lanjut ke Free bila tak upgrade",
+  "Data aman walau belum berlangganan",
   "Bisa untuk semua mode",
 ];
 
@@ -218,13 +218,14 @@ export default function PricingPage({
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:leading-7">
                     <span className="sm:hidden">
-                      Coba fitur Pro 60 hari. Tak upgrade? Otomatis lanjut ke Free.
+                      Coba fitur Pro 60 hari. Lanjut berlangganan untuk tetap
+                      pakai semua fitur.
                     </span>
                     <span className="hidden sm:inline">
-                      Trial membuka fitur Pro selama 60 hari. Kalau belum upgrade,
-                      akunmu otomatis lanjut ke paket{" "}
-                      <strong className="font-semibold text-foreground">Free</strong>{" "}
-                      — gratis selamanya, batas 2 unit — jadi datamu tetap aman.
+                      Trial membuka fitur Pro selama 60 hari. Kalau belum
+                      berlangganan, data & booking berjalan tetap aman — tapi
+                      fitur otomatis (kasir, pembayaran online, laporan)
+                      nonaktif sampai kamu memilih paket.
                     </span>
                   </p>
                 </div>

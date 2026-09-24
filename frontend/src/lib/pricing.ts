@@ -22,27 +22,24 @@ export type BillingPlanDefinition = {
 // plan_features (admin) — base capability + fitur gated per tier.
 export const BILLING_PLANS: BillingPlanDefinition[] = [
   {
+    // Bukan paket yang dijual — ini STATE akun setelah trial habis / belum
+    // berlangganan. Tidak ditampilkan sebagai kartu di pricing/landing.
     key: "free",
-    name: "Free",
-    label: "Gratis selamanya",
-    headline: "Jalankan operasional inti tanpa biaya. Upgrade saat tumbuh.",
-    note: "Cocok untuk mulai. Batas 2 unit, tanpa akun staff.",
+    name: "Nonaktif",
+    label: "Setelah masa berlangganan",
+    headline: "Data & booking berjalan tetap aman walau belum berlangganan.",
+    note: "Fitur otomatis nonaktif sampai memilih paket. Bukan paket berbayar.",
     monthly: 0,
     annualTotal: 0,
     monthlyBefore: 0,
     annualBefore: 0,
     publicFeatures: [
-      "Booking & kasir inti",
-      "Website + portal pelanggan",
-      "Dashboard dasar",
-      "Verifikasi pembayaran manual",
-      "Sampai 2 unit · tanpa staff",
+      "Data tetap tersimpan aman",
+      "Booking berjalan bisa dirampungkan",
+      "Terima pembayaran manual",
+      "Fitur otomatis nonaktif",
     ],
-    adminFeatures: [
-      "Booking & kasir inti",
-      "Dashboard dasar",
-      "Website + portal pelanggan",
-    ],
+    adminFeatures: ["Terima pembayaran manual", "Data aman"],
   },
   {
     key: "trial",
@@ -58,7 +55,7 @@ export const BILLING_PLANS: BillingPlanDefinition[] = [
       "Semua fitur Pro selama 60 hari",
       "Tanpa kartu kredit",
       "Semua mode (booking/kasir/keduanya)",
-      "Lanjut ke Free bila tak upgrade",
+      "Data aman walau belum berlangganan",
     ],
     adminFeatures: [
       "Semua fitur Pro (60 hari)",
