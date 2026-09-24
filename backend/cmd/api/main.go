@@ -260,6 +260,7 @@ func main() {
 	waSvc := whatsapp.NewService(waRepo)
 	leadsRepo := leads.NewRepository(db)
 	waSvc.SetNewContactHook(leadsRepo.ContactHook())
+	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada
 	waAdminHdl := whatsapp.NewAdminHandler(waRepo, waSvc)
 	leadsHdl := leads.NewHandler(leadsRepo)
 
