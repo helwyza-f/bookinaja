@@ -262,8 +262,6 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 	starter := merge(free, setOf(
 		FeaturePosWorkflow,
 		FeaturePricingRulesFlexible,
-		FeatureAdvancedReceiptBranding,
-		FeatureCustomerImport,
 		FeatureCrmBasic,
 		// Gateway pembayaran otomatis (BYO — pakai gateway tenant sendiri) turun
 		// ke Starter: inti nilai "customer booking + bayar online" harus
@@ -273,11 +271,14 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 	pro := merge(starter, setOf(
 		FeatureStaffAccounts,
 		FeatureRolePermissions,
-		FeatureWhatsAppBroadcast,
+		FeatureAdvancedReceiptBranding, // branding nota = pembeda Pro
 		FeatureAdvancedAnalytics,
-		FeatureSmartDevice,
 		FeatureInventory,
 	))
+	// DEPRECATED (di-hold, tak dijual): FeatureWhatsAppBroadcast, FeatureSmartDevice,
+	// FeatureCustomerImport — dikeluarkan dari semua tier. Benefit belum tersedia
+	// utuh di mobile; jangan di-gate+jual. Konstanta dipertahankan agar route yg
+	// masih mereferensikannya tetap kompilasi (efektif selalu 403 = terkunci).
 	scale := merge(pro, setOf(
 		FeatureMembershipEnabled,
 		FeatureMembershipAutoJoin,

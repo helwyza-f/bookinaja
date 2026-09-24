@@ -901,7 +901,10 @@ func (s *Service) ImportCustomers(ctx context.Context, actorUserID uuid.UUID, te
 	if err != nil {
 		return nil, fmt.Errorf("service: gagal membaca status subscription: %w", err)
 	}
-	if !access.HasFeature(plan, status, access.FeatureWhatsAppBroadcast, periodEnd) {
+	// customer_import saat ini di-hold (deprecated) — tak ada plan yang punya,
+	// jadi efektif selalu terkunci. Gate yang benar = FeatureCustomerImport
+	// (bukan WhatsAppBroadcast) bila kelak diaktifkan kembali.
+	if !access.HasFeature(plan, status, access.FeatureCustomerImport, periodEnd) {
 		return nil, fmt.Errorf("fitur import pelanggan belum aktif di plan tenant ini")
 	}
 	if len(rows) == 0 {

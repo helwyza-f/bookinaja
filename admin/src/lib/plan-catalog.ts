@@ -34,7 +34,6 @@ export const FEATURE_CATALOG: FeatureCategory[] = [
       { key: "inventory", label: "Stok / Inventory", description: "Kelola stok & stock opname." },
       { key: "pricing_rules_flexible", label: "Aturan harga fleksibel", description: "Harga dinamis, diskon, aturan per kondisi." },
       { key: "advanced_receipt_branding", label: "Branding nota/struk", description: "Template & branding struk, kontrol printer." },
-      { key: "smart_device", label: "Smart device", description: "Integrasi perangkat pintar (printer/scanner/IoT)." },
       { key: "advanced_automation_controls", label: "Automasi lanjutan", description: "Kontrol automasi operasional lanjutan." },
     ],
   },
@@ -56,8 +55,6 @@ export const FEATURE_CATALOG: FeatureCategory[] = [
     category: "Pelanggan & CRM",
     features: [
       { key: "crm_basic", label: "CRM dasar", description: "Data & profil pelanggan dasar." },
-      { key: "customer_import", label: "Impor pelanggan", description: "Impor massal data pelanggan." },
-      { key: "whatsapp_blast", label: "Broadcast WhatsApp", description: "Kirim pesan/reminder massal via WA." },
     ],
   },
   {
