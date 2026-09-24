@@ -297,11 +297,12 @@ func (r *Repository) GetPlanFeatureSettings(ctx context.Context) (*PlanFeatureSe
 	}
 	payload.Plans = access.NormalizePlanFeatureMatrix(payload.Plans)
 
-	// Rekonsiliasi aditif: fitur yang ADA di default kode tapi HILANG di matriks
-	// tersimpan (mis. fitur baru ditambah setelah seeding) di-merge masuk & di-
-	// persist sekali. Mencegah fitur baru "mati senyap" karena matriks DB beku.
-	// Hanya menambah, tak menghapus kustomisasi admin.
-	if merged, changed := mergeMissingDefaultFeatures(payload.Plans); changed {
+	// Rekonsiliasi: hanya menambah fitur default yang BENAR-BENAR BARU (belum
+	// pernah tercatat di ledger 'plan_features_known'), lalu mencatatnya. Fitur
+	// yang sudah dikenal TIDAK dikembalikan bila admin menghapusnya → admin bisa
+	// mengetatkan plan lewat UI (bukan cuma melonggarkan). Fitur baru tetap
+	// muncul otomatis agar tak "mati senyap" saat deploy.
+	if merged, changed := r.reconcilePlanFeatures(ctx, payload.Plans); changed {
 		payload.Plans = merged
 		_ = r.UpdatePlanFeatureSettings(ctx, merged)
 	}
@@ -318,29 +319,103 @@ func (r *Repository) GetPlanFeatureSettings(ctx context.Context) (*PlanFeatureSe
 	}, nil
 }
 
-// mergeMissingDefaultFeatures menggabungkan fitur default (kode) yang belum ada
-// di matriks tersimpan, per plan. Aditif saja. Mengembalikan (hasil, berubah?).
-func mergeMissingDefaultFeatures(stored map[string][]string) (map[string][]string, bool) {
+// reconcilePlanFeatures menambah HANYA fitur default yang belum pernah tercatat
+// di ledger 'plan_features_known'. Fitur yang sudah dikenal dihormati apa adanya
+// (termasuk bila admin menghapusnya dari suatu tier). Pada run pertama (ledger
+// kosong) seluruh key default dianggap sudah dikenal → stored tak diubah,
+// sehingga kustomisasi admin saat ini tetap otoritatif.
+func (r *Repository) reconcilePlanFeatures(ctx context.Context, stored map[string][]string) (map[string][]string, bool) {
 	defaults := access.GetPlanFeatureMatrix()
+	defaultKeys := map[string]struct{}{}
+	for _, feats := range defaults {
+		for _, f := range feats {
+			defaultKeys[f] = struct{}{}
+		}
+	}
+
+	known, knownExists := r.loadKnownFeatureKeys(ctx)
+	if !knownExists {
+		// Bootstrap: catat semua key default sebagai "dikenal", jangan sentuh stored.
+		keys := make([]string, 0, len(defaultKeys))
+		for k := range defaultKeys {
+			keys = append(keys, k)
+		}
+		_ = r.saveKnownFeatureKeys(ctx, keys)
+		return stored, false
+	}
+
 	out := map[string][]string{}
 	for plan, feats := range stored {
 		out[plan] = append([]string{}, feats...)
 	}
 	changed := false
-	for plan, defFeats := range defaults {
-		existing := map[string]struct{}{}
-		for _, f := range out[plan] {
-			existing[f] = struct{}{}
+	var newlyKnown []string
+	for f := range defaultKeys {
+		if _, ok := known[f]; ok {
+			continue // sudah dikenal → hormati stored (jangan auto-add)
 		}
-		for _, f := range defFeats {
-			if _, ok := existing[f]; !ok {
-				out[plan] = append(out[plan], f)
-				existing[f] = struct{}{}
-				changed = true
+		newlyKnown = append(newlyKnown, f)
+		// Fitur baru → tambahkan ke tier default-nya.
+		for plan, defFeats := range defaults {
+			for _, df := range defFeats {
+				if df != f {
+					continue
+				}
+				exists := false
+				for _, cur := range out[plan] {
+					if cur == f {
+						exists = true
+						break
+					}
+				}
+				if !exists {
+					out[plan] = append(out[plan], f)
+					changed = true
+				}
 			}
 		}
 	}
+	if len(newlyKnown) > 0 {
+		merged := make([]string, 0, len(known)+len(newlyKnown))
+		for k := range known {
+			merged = append(merged, k)
+		}
+		merged = append(merged, newlyKnown...)
+		_ = r.saveKnownFeatureKeys(ctx, merged)
+	}
 	return out, changed
+}
+
+// loadKnownFeatureKeys membaca ledger key fitur yang pernah dikenal platform.
+// Return (set, false) bila baris belum ada.
+func (r *Repository) loadKnownFeatureKeys(ctx context.Context) (map[string]struct{}, bool) {
+	var raw json.RawMessage
+	if err := r.db.GetContext(ctx, &raw,
+		`SELECT value_json FROM platform_feature_settings WHERE key = 'plan_features_known' LIMIT 1`); err != nil {
+		return nil, false
+	}
+	var payload struct {
+		Keys []string `json:"keys"`
+	}
+	if json.Unmarshal(raw, &payload) != nil {
+		return nil, false
+	}
+	set := make(map[string]struct{}, len(payload.Keys))
+	for _, k := range payload.Keys {
+		set[k] = struct{}{}
+	}
+	return set, true
+}
+
+func (r *Repository) saveKnownFeatureKeys(ctx context.Context, keys []string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('plan_features_known', jsonb_build_object('keys', $1::jsonb), NOW())
+		ON CONFLICT (key)
+		DO UPDATE SET value_json = jsonb_build_object('keys', $1::jsonb), updated_at = NOW()`,
+		mustJSON(keys),
+	)
+	return err
 }
 
 func (r *Repository) UpdatePlanFeatureSettings(ctx context.Context, plans map[string][]string) error {
