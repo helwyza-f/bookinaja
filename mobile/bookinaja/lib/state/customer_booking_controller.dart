@@ -16,7 +16,11 @@ class CustomerBookingController extends ChangeNotifier {
     DateTime? initialDate,
     int? initialStartMin,
   }) {
-    final window = operatingWindow(tenant.openTime, tenant.closeTime, is24h: tenant.is24h);
+    final window = operatingWindow(
+      tenant.openTime,
+      tenant.closeTime,
+      is24h: tenant.is24h,
+    );
     _openMin = window.open;
     _closeMin = window.close;
     if (initialDate != null) date = _dateOnly(initialDate);
@@ -57,6 +61,9 @@ class CustomerBookingController extends ChangeNotifier {
   BookingPreview? preview;
   bool previewing = false;
   Timer? _previewDebounce;
+  int _previewVersion = 0;
+  bool previewFailed = false;
+  bool pricingRuleSeen = false;
 
   /// Total yang ditampilkan: pakai server bila tersedia, else estimasi client.
   int get displayTotal => preview?.grandTotal ?? grandTotal;
@@ -96,11 +103,12 @@ class CustomerBookingController extends ChangeNotifier {
 
   /// item_ids untuk booking: paket utama dulu, lalu add-on terpilih (urutan
   /// penting — backend menganggap indeks 0 sebagai paket utama).
-  List<String> get _itemIds =>
-      [if (pkg != null) pkg!.id, ...addons.where((a) => selectedAddonIds.contains(a.id)).map((a) => a.id)];
+  List<String> get _itemIds => [
+    if (pkg != null) pkg!.id,
+    ...addons.where((a) => selectedAddonIds.contains(a.id)).map((a) => a.id),
+  ];
 
-  int get total =>
-      (pkg == null ? 0 : pkg!.price * duration) + addonTotal;
+  int get total => (pkg == null ? 0 : pkg!.price * duration) + addonTotal;
   int get grandTotal => (promo?.valid ?? false) ? promo!.finalAmount : total;
 
   bool get isToday =>
@@ -124,7 +132,12 @@ class CustomerBookingController extends ChangeNotifier {
     if (pkg == null || slot == null) return 'none';
     final startMin = _selStartMin();
     final closeRoom = _closeMin - startMin;
-    final nextBusy = _busy.where((b) => b.startMin > startMin).fold<int?>(null, (m, b) => m == null || b.startMin < m ? b.startMin : m);
+    final nextBusy = _busy
+        .where((b) => b.startMin > startMin)
+        .fold<int?>(
+          null,
+          (m, b) => m == null || b.startMin < m ? b.startMin : m,
+        );
     final busyRoom = nextBusy == null ? null : nextBusy - startMin;
     if (busyRoom != null && busyRoom <= closeRoom) return 'busy';
     return 'close';
@@ -145,7 +158,8 @@ class CustomerBookingController extends ChangeNotifier {
       openMin: _openMin,
       closeMin: _closeMin,
       stepMin: unitMinutes,
-      startStepMin: _slotIntervalMin, // granularitas jam-mulai terpisah dari durasi
+      startStepMin:
+          _slotIntervalMin, // granularitas jam-mulai terpisah dari durasi
       date: date,
       busy: _busy,
     );
@@ -153,8 +167,11 @@ class CustomerBookingController extends ChangeNotifier {
 
   DateTime _startLocal() {
     // Menit-mentah + Duration → slot dini hari (≥24j) jatuh ke tanggal berikutnya.
-    return DateTime(date.year, date.month, date.day)
-        .add(Duration(minutes: _selStartMin()));
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).add(Duration(minutes: _selStartMin()));
   }
 
   DateTime? get startAt => (pkg == null || slot == null) ? null : _startLocal();
@@ -164,21 +181,27 @@ class CustomerBookingController extends ChangeNotifier {
   bool get canSubmit => pkg != null && slot != null && !submitting;
 
   Future<void> selectPackage(TenantPackage p) async {
+    _previewVersion++;
     pkg = p;
     slot = null;
     duration = 1;
     _resetPromo();
     preview = null;
+    previewing = false;
+    previewFailed = false;
     _previewDebounce?.cancel();
     notifyListeners();
     await _loadAvailability();
   }
 
   Future<void> setDate(DateTime d) async {
+    _previewVersion++;
     date = d;
     slot = null;
     _resetPromo();
     preview = null;
+    previewing = false;
+    previewFailed = false;
     _previewDebounce?.cancel();
     notifyListeners();
     if (pkg != null) await _loadAvailability();
@@ -186,6 +209,7 @@ class CustomerBookingController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _previewVersion++;
     _previewDebounce?.cancel();
     super.dispose();
   }
@@ -207,17 +231,23 @@ class CustomerBookingController extends ChangeNotifier {
 
   /// Jadwalkan refresh preview (debounce) setelah pilihan berubah.
   void _schedulePreview() {
+    final version = ++_previewVersion;
     _previewDebounce?.cancel();
+    preview = null;
+    previewFailed = false;
     if (pkg == null || slot == null) {
-      preview = null;
+      previewing = false;
       return;
     }
-    _previewDebounce = Timer(const Duration(milliseconds: 300), _refreshPreview);
+    previewing = true;
+    _previewDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _refreshPreview(version),
+    );
   }
 
-  Future<void> _refreshPreview() async {
+  Future<void> _refreshPreview(int version) async {
     if (pkg == null || slot == null) return;
-    previewing = true;
     notifyListeners();
     try {
       final res = await _repo.preview(
@@ -227,11 +257,14 @@ class CustomerBookingController extends ChangeNotifier {
         durationUnits: duration,
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
       );
-      preview = res;
+      if (version == _previewVersion) {
+        preview = res;
+        if (res.hasRuleEffect) pricingRuleSeen = true;
+      }
     } catch (_) {
-      // Preview gagal → tetap pakai estimasi client, jangan blokir alur.
-      preview = null;
+      if (version == _previewVersion) previewFailed = true;
     }
+    if (version != _previewVersion) return;
     previewing = false;
     notifyListeners();
   }

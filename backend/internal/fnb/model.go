@@ -118,6 +118,7 @@ type CreateOrderReq struct {
 	BookingID     string               `json:"booking_id"`
 	PaymentMethod string               `json:"payment_method"`
 	Notes         string               `json:"notes"`
+	ExpectedTotal *float64             `json:"expected_total"`
 	Items         []CreateOrderItemReq `json:"items" binding:"required"`
 }
 

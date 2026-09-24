@@ -294,7 +294,15 @@ export default function FnbManagementPage() {
     }
     setCreatingOrder(true);
     try {
+      const freshPrice = await api.post("/sales-orders/pricing-preview", { subtotal: cartTotal });
+      const currentTotal = Number(freshPrice.data?.grand_total ?? cartTotal);
+      if (currentTotal !== effectiveTotal) {
+        setRulePreview(freshPrice.data);
+        toast.error("Harga berubah. Periksa total terbaru lalu simpan transaksi lagi.");
+        return;
+      }
       await api.post("/fnb/orders", {
+        expected_total: currentTotal,
         booking_id: attachMode === "booking" ? selectedBookingId : "",
         payment_method: paymentMethod,
         notes: orderNotes,

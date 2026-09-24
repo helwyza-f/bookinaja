@@ -97,21 +97,43 @@ class _KasirScreenState extends State<KasirScreen> {
                   child: Container(
                     width: double.infinity,
                     color: BK.crit.withValues(alpha: 0.10),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                    child: Row(children: [
-                      const Icon(Icons.warning_amber_rounded, size: 16, color: BK.crit),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Sesi kas kemarin belum ditutup${session!.openedClock.isEmpty ? '' : ' (buka ${session.openedClock})'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.crit),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 9,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          size: 16,
+                          color: BK.crit,
                         ),
-                      ),
-                      Text('Tutup buku', style: BKText.caption.copyWith(fontWeight: FontWeight.w800, color: BK.crit)),
-                      const Icon(Icons.chevron_right_rounded, size: 16, color: BK.crit),
-                    ]),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Sesi kas kemarin belum ditutup${session!.openedClock.isEmpty ? '' : ' (buka ${session.openedClock})'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: BK.crit,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'Tutup buku',
+                          style: BKText.caption.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: BK.crit,
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: BK.crit,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )
@@ -126,11 +148,19 @@ class _KasirScreenState extends State<KasirScreen> {
               style: TextButton.styleFrom(
                 foregroundColor: BK.accent,
                 backgroundColor: BK.accentSoft,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BK.r14),
+                ),
               ),
               icon: const Icon(Icons.receipt_long_rounded, size: 18),
-              label: Text('Pesanan', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+              label: Text(
+                'Pesanan',
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800),
+              ),
             ),
           ),
         ],
@@ -150,67 +180,84 @@ class _KasirScreenState extends State<KasirScreen> {
             child: const Text('Coba lagi'),
           ),
         ),
-        data: (_) => _wrap(context, ctrl, Stack(children: [
-          // Katalog menu — layer bawah, full. Header mengambang di atasnya jadi
-          // hide/show header tidak mengubah layout grid.
-          Positioned.fill(
-            child: NotificationListener<UserScrollNotification>(
-              onNotification: _onUserScroll,
-              child: ctrl.visibleMenu.isEmpty
-                  ? StateView(
-                      icon: Icons.restaurant_menu_rounded,
-                      mascot: ctrl.query.isEmpty ? MascotPose.working : MascotPose.noResult,
-                      color: BK.ink3,
-                      title: ctrl.query.isEmpty ? 'Menu kosong' : 'Tidak ada hasil',
-                      hint: ctrl.query.isEmpty ? 'Tambahkan item menu lewat pengaturan.' : 'Coba kata kunci lain.',
-                    )
-                  : GridView.builder(
-                      padding: EdgeInsets.fromLTRB(16, _kGridTop(context), 16, 16),
-                      // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
-                      // (maxCrossAxisExtent ~160) supaya katalog lebih padat —
-                      // ±4 kolom di tablet standar, lebih di layar besar (setara
-                      // POS lain spt Nutapos). Kartu fleksibel (gambar Expanded),
-                      // jadi aman menyusut tanpa clip teks.
-                      gridDelegate: context.isTablet
-                          ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 160,
-                              childAspectRatio: 0.80,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                            )
-                          : const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              childAspectRatio: 0.80,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                            ),
-                      itemCount: ctrl.visibleMenu.length,
-                      itemBuilder: (_, i) => _MenuCard(ctrl.visibleMenu[i]),
+        data: (_) => _wrap(
+          context,
+          ctrl,
+          Stack(
+            children: [
+              // Katalog menu — layer bawah, full. Header mengambang di atasnya jadi
+              // hide/show header tidak mengubah layout grid.
+              Positioned.fill(
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onUserScroll,
+                  child: ctrl.visibleMenu.isEmpty
+                      ? StateView(
+                          icon: Icons.restaurant_menu_rounded,
+                          mascot: ctrl.query.isEmpty
+                              ? MascotPose.working
+                              : MascotPose.noResult,
+                          color: BK.ink3,
+                          title: ctrl.query.isEmpty
+                              ? 'Menu kosong'
+                              : 'Tidak ada hasil',
+                          hint: ctrl.query.isEmpty
+                              ? 'Tambahkan item menu lewat pengaturan.'
+                              : 'Coba kata kunci lain.',
+                        )
+                      : GridView.builder(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            _kGridTop(context),
+                            16,
+                            16,
+                          ),
+                          // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
+                          // (maxCrossAxisExtent ~160) supaya katalog lebih padat —
+                          // ±4 kolom di tablet standar, lebih di layar besar (setara
+                          // POS lain spt Nutapos). Kartu fleksibel (gambar Expanded),
+                          // jadi aman menyusut tanpa clip teks.
+                          gridDelegate: context.isTablet
+                              ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 160,
+                                  childAspectRatio: 0.80,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                )
+                              : const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  childAspectRatio: 0.80,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                ),
+                          itemCount: ctrl.visibleMenu.length,
+                          itemBuilder: (_, i) => _MenuCard(ctrl.visibleMenu[i]),
+                        ),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  ignoring: !_headerVisible,
+                  child: AnimatedSlide(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    offset: _headerVisible ? Offset.zero : const Offset(0, -1),
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 160),
+                      opacity: _headerVisible ? 1 : 0,
+                      child: Container(
+                        color: BK.bg,
+                        child: _headerContent(context, ctrl),
+                      ),
                     ),
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: !_headerVisible,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                offset: _headerVisible ? Offset.zero : const Offset(0, -1),
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 160),
-                  opacity: _headerVisible ? 1 : 0,
-                  child: Container(
-                    color: BK.bg,
-                    child: _headerContent(context, ctrl),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ])),
+        ),
       ),
       // Bilah cart bawah bila BUKAN mode dua-panel (HP & tablet portrait);
       // di dua-panel (tablet landscape) cart tampil sebagai panel samping.
@@ -219,30 +266,63 @@ class _KasirScreenState extends State<KasirScreen> {
           : SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                decoration: const BoxDecoration(color: BK.card, border: Border(top: BorderSide(color: BK.line))),
-                child: Row(children: [
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('${ctrl.cartCount} item', style: BKText.captionN.copyWith(color: BK.ink2)),
-                    Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text('Rp${rupiah(ctrl.effectiveTotal)}', style: BKText.h2),
-                      if (ctrl.hasRuleEffect) ...[
-                        const SizedBox(width: 6),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text('Rp${rupiah(ctrl.cartTotal)}',
-                              style: BKText.captionN.copyWith(color: BK.ink2, decoration: TextDecoration.lineThrough)),
+                decoration: const BoxDecoration(
+                  color: BK.card,
+                  border: Border(top: BorderSide(color: BK.line)),
+                ),
+                child: Row(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${ctrl.cartCount} item',
+                          style: BKText.captionN.copyWith(color: BK.ink2),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'Rp${rupiah(ctrl.effectiveTotal)}',
+                              style: BKText.h2,
+                            ),
+                            if (ctrl.hasRuleEffect) ...[
+                              const SizedBox(width: 6),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 3),
+                                child: Text(
+                                  'Rp${rupiah(ctrl.cartTotal)}',
+                                  style: BKText.captionN.copyWith(
+                                    color: BK.ink2,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ],
-                    ]),
-                  ]),
-                  const Spacer(),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
-                    onPressed: () => _openCart(context),
-                    icon: const Icon(Icons.shopping_cart_rounded, size: 18),
-                    label: const Text('Lihat & bayar', style: TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                ]),
+                    ),
+                    const Spacer(),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: BK.accent,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                      ),
+                      onPressed: () => _openCart(context),
+                      icon: const Icon(Icons.shopping_cart_rounded, size: 18),
+                      label: const Text(
+                        'Lihat & bayar',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
     );
@@ -257,61 +337,69 @@ class _KasirScreenState extends State<KasirScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         // Search jarang dipakai di kasir → dibuat ringkas (lebar tetap), chip
         // kategori dapat sisa ruang.
-        child: Row(children: [
-          SizedBox(
-            width: 240,
-            child: _SearchBar(
-              value: ctrl.query,
-              onChanged: ctrl.setQuery,
-              padding: EdgeInsets.zero,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 240,
+              child: _SearchBar(
+                value: ctrl.query,
+                onChanged: ctrl.setQuery,
+                padding: EdgeInsets.zero,
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: _chips(ctrl)),
-        ]),
+            const SizedBox(width: 12),
+            Expanded(child: _chips(ctrl)),
+          ],
+        ),
       );
     }
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      _SearchBar(value: ctrl.query, onChanged: ctrl.setQuery),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-        child: _chips(ctrl),
-      ),
-    ]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _SearchBar(value: ctrl.query, onChanged: ctrl.setQuery),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: _chips(ctrl),
+        ),
+      ],
+    );
   }
 
   Widget _chips(PosController ctrl) => SizedBox(
-        height: 38,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: ctrl.categories.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final cat = ctrl.categories[i];
-            final on = ctrl.category == cat;
-            return Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => ctrl.setCategory(cat),
+    height: 38,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: ctrl.categories.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
+      itemBuilder: (_, i) {
+        final cat = ctrl.categories[i];
+        final on = ctrl.category == cat;
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => ctrl.setCategory(cat),
+            borderRadius: BorderRadius.circular(BK.rPill),
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: on ? BK.ink : BK.card,
                 borderRadius: BorderRadius.circular(BK.rPill),
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: on ? BK.ink : BK.card,
-                    borderRadius: BorderRadius.circular(BK.rPill),
-                    border: Border.all(color: on ? BK.ink : BK.line),
-                  ),
-                  child: Text(
-                    cat,
-                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: on ? Colors.white : BK.ink2),
-                  ),
+                border: Border.all(color: on ? BK.ink : BK.line),
+              ),
+              child: Text(
+                cat,
+                style: BKText.bodySm.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: on ? Colors.white : BK.ink2,
                 ),
               ),
-            );
-          },
-        ),
-      );
+            ),
+          ),
+        );
+      },
+    ),
+  );
 
   /// Katalog di HP; di tablet katalog + panel cart menetap di kanan (bukan
   /// bottom sheet) — layout POS tablet yang lebih efisien.
@@ -319,17 +407,19 @@ class _KasirScreenState extends State<KasirScreen> {
     // Dua-panel hanya di tablet + landscape; portrait (termasuk tablet kecil)
     // 1 panel + cart via bilah bawah/sheet agar tak sempit.
     if (!context.isTwoPane) return catalog;
-    return Row(children: [
-      Expanded(child: catalog),
-      const VerticalDivider(width: 1, thickness: 1, color: BK.line),
-      SizedBox(
-        width: 340,
-        child: _CartBody(
-          onPay: () => _openPayment(context, ctrl),
-          onOpenBon: () => _openBon(context, ctrl),
+    return Row(
+      children: [
+        Expanded(child: catalog),
+        const VerticalDivider(width: 1, thickness: 1, color: BK.line),
+        SizedBox(
+          width: 340,
+          child: _CartBody(
+            onPay: () => _openPayment(context, ctrl),
+            onOpenBon: () => _openBon(context, ctrl),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Future<void> _openCart(BuildContext context) async {
@@ -339,8 +429,13 @@ class _KasirScreenState extends State<KasirScreen> {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (_) => ChangeNotifierProvider<PosController>.value(value: ctrl, child: const _CartSheet()),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+      ),
+      builder: (_) => ChangeNotifierProvider<PosController>.value(
+        value: ctrl,
+        child: const _CartSheet(),
+      ),
     );
     if (!context.mounted) return;
     if (action == 'pay') {
@@ -355,14 +450,18 @@ class _KasirScreenState extends State<KasirScreen> {
     final ok = await ctrl.openOrder();
     if (!context.mounted) return;
     ok
-        ? BkToast.success(context, 'Pesanan dibuka', subtitle: 'Tersimpan di Pesanan terbuka.')
+        ? BkToast.success(
+            context,
+            'Pesanan dibuka',
+            subtitle: 'Tersimpan di Pesanan terbuka.',
+          )
         : BkToast.error(context, ctrl.checkoutError ?? 'Gagal membuka pesanan');
   }
 
   Future<void> _openOpenOrders(BuildContext context) async {
-    await Navigator.of(context).push(
-      adaptiveRoute(const KasirOpenOrdersScreen(),),
-    );
+    await Navigator.of(
+      context,
+    ).push(adaptiveRoute(const KasirOpenOrdersScreen()));
   }
 }
 
@@ -388,13 +487,26 @@ class _SearchBar extends StatelessWidget {
           isDense: true,
           hintText: 'Cari menu…',
           hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
-          prefixIcon: const Icon(Icons.search_rounded, color: BK.ink3, size: 20),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: BK.ink3,
+            size: 20,
+          ),
           filled: true,
           fillColor: BK.bg,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            borderSide: const BorderSide(color: BK.line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            borderSide: const BorderSide(color: BK.line),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            borderSide: const BorderSide(color: BK.accent),
+          ),
         ),
       ),
     );
@@ -411,7 +523,8 @@ class _MenuGridSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final delegate = context.isTablet
         ? const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 160, // seragam dgn grid katalog (±4 kolom di tablet)
+            maxCrossAxisExtent:
+                160, // seragam dgn grid katalog (±4 kolom di tablet)
             childAspectRatio: 0.80,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
@@ -439,8 +552,11 @@ class _MenuGridSkeleton extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               itemCount: 4,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, i) =>
-                  BKSkeleton(width: i == 0 ? 68 : 84, height: 34, radius: BK.rPill),
+              itemBuilder: (_, i) => BKSkeleton(
+                width: i == 0 ? 68 : 84,
+                height: 34,
+                radius: BK.rPill,
+              ),
             ),
           ),
         ),
@@ -472,8 +588,14 @@ class _MenuCardSkeleton extends StatelessWidget {
           // Selaras _MenuCard: gambar fleksibel (Expanded) + teks tinggi natural.
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(BK.radius)),
-              child: BKSkeleton(width: double.infinity, height: double.infinity, radius: 0),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(BK.radius),
+              ),
+              child: BKSkeleton(
+                width: double.infinity,
+                height: double.infinity,
+                radius: 0,
+              ),
             ),
           ),
           Padding(
@@ -526,15 +648,23 @@ class _MenuCard extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       ClipRRect(
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(BK.radius),
+                        ),
                         child: m.hasImage
                             ? CachedNetworkImage(
                                 // cache disk → tak re-download tiap scroll/rebuild.
                                 imageUrl: cdnImage(m.imageUrl, width: 320),
                                 fit: BoxFit.cover,
-                                fadeInDuration: const Duration(milliseconds: 150),
-                                placeholder: (ctx, _) => _MenuThumbPlaceholder(loading: true, label: m.name),
-                                errorWidget: (ctx, _, _) => _MenuThumbPlaceholder(label: m.name),
+                                fadeInDuration: const Duration(
+                                  milliseconds: 150,
+                                ),
+                                placeholder: (ctx, _) => _MenuThumbPlaceholder(
+                                  loading: true,
+                                  label: m.name,
+                                ),
+                                errorWidget: (ctx, _, _) =>
+                                    _MenuThumbPlaceholder(label: m.name),
                               )
                             : _MenuThumbPlaceholder(label: m.name),
                       ),
@@ -543,7 +673,13 @@ class _MenuCard extends StatelessWidget {
                       Positioned(
                         right: 8,
                         bottom: 8,
-                        child: qty == 0 ? _addFab(() => ctrl.add(m)) : _qtyPill(qty, () => ctrl.remove(m), () => ctrl.add(m)),
+                        child: qty == 0
+                            ? _addFab(() => ctrl.add(m))
+                            : _qtyPill(
+                                qty,
+                                () => ctrl.remove(m),
+                                () => ctrl.add(m),
+                              ),
                       ),
                       // Badge stok (item dilacak atau ber-resep): sisa/menipis/habis.
                       if (m.trackStock || m.hasRecipe)
@@ -561,12 +697,18 @@ class _MenuCard extends StatelessWidget {
                         m.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                        style: BKText.bodyMd.copyWith(
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Rp${rupiah(m.price)}',
-                        style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
+                        style: BKText.bodySm.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: BK.accent,
+                        ),
                       ),
                     ],
                   ),
@@ -592,31 +734,39 @@ class _MenuCard extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(BK.r20),
       ),
-      child: Text(label,
-          style: BKText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+      child: Text(
+        label,
+        style: BKText.micro.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 
   /// "+" bulat mengambang — penanda kartu bisa diketuk untuk menambah.
   Widget _addFab(VoidCallback onTap) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: BK.accent,
-            borderRadius: BorderRadius.circular(BK.rSm),
-            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
-          ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
-        ),
-      );
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: BK.accent,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        boxShadow: const [
+          BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3)),
+        ],
+      ),
+      child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
+    ),
+  );
 
   /// Stepper pil [− n +] mengambang saat item sudah di keranjang. Dibungkus
   /// GestureDetector opaque agar ketukan di sela tombol TIDAK tembus ke tap
   /// "tambah" kartu di belakangnya (dulu bikin pencet kurang malah nambah).
-  Widget _qtyPill(int qty, VoidCallback onRemove, VoidCallback onAdd) => GestureDetector(
+  Widget _qtyPill(int qty, VoidCallback onRemove, VoidCallback onAdd) =>
+      GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {},
         child: Container(
@@ -625,31 +775,45 @@ class _MenuCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(BK.rSm),
-            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
+            boxShadow: const [
+              BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3)),
+            ],
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, onRemove),
-            Container(
-              constraints: const BoxConstraints(minWidth: 30),
-              alignment: Alignment.center,
-              child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
-            ),
-            _stepBtn(Icons.add, onAdd),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _stepBtn(
+                qty > 1 ? Icons.remove : Icons.delete_outline_rounded,
+                onRemove,
+              ),
+              Container(
+                constraints: const BoxConstraints(minWidth: 30),
+                alignment: Alignment.center,
+                child: Text(
+                  '$qty',
+                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900),
+                ),
+              ),
+              _stepBtn(Icons.add, onAdd),
+            ],
+          ),
         ),
       );
 
   Widget _stepBtn(IconData i, VoidCallback onTap) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.r10)),
-          child: Icon(i, color: Colors.white, size: 20),
-        ),
-      );
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: BK.accent,
+        borderRadius: BorderRadius.circular(BK.r10),
+      ),
+      child: Icon(i, color: Colors.white, size: 20),
+    ),
+  );
 }
 
 class _MenuThumbPlaceholder extends StatelessWidget {
@@ -661,7 +825,11 @@ class _MenuThumbPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     // Saat memuat gambar → shimmer (bukan spinner) — lebih halus & konsisten.
     if (loading) {
-      return const BKSkeleton(width: double.infinity, height: double.infinity, radius: 0);
+      return const BKSkeleton(
+        width: double.infinity,
+        height: double.infinity,
+        radius: 0,
+      );
     }
     final initials = _placeholderInitials(label);
     return Container(
@@ -677,7 +845,11 @@ class _MenuThumbPlaceholder extends StatelessWidget {
       child: Center(
         child: Text(
           initials,
-          style: BKText.h1.copyWith(fontWeight: FontWeight.w900, color: BK.accent, letterSpacing: 1),
+          style: BKText.h1.copyWith(
+            fontWeight: FontWeight.w900,
+            color: BK.accent,
+            letterSpacing: 1,
+          ),
         ),
       ),
     );
@@ -710,7 +882,9 @@ class _CartSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: _CartBody(
         sheet: true,
         onPay: () => Navigator.of(context).pop('pay'),
@@ -724,7 +898,11 @@ class _CartSheet extends StatelessWidget {
 /// menampilkan handle & menumpuk tinggi minimal; panel mengisi tinggi penuh
 /// dengan daftar yang menggulir.
 class _CartBody extends StatelessWidget {
-  const _CartBody({this.sheet = false, required this.onPay, required this.onOpenBon});
+  const _CartBody({
+    this.sheet = false,
+    required this.onPay,
+    required this.onOpenBon,
+  });
   final bool sheet;
   final VoidCallback onPay;
   final VoidCallback onOpenBon;
@@ -739,14 +917,26 @@ class _CartBody extends StatelessWidget {
         ? const Center(
             child: Padding(
               padding: EdgeInsets.all(28),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.shopping_cart_outlined, size: 34, color: BK.ink3),
-                SizedBox(height: 10),
-                Text('Keranjang kosong', style: TextStyle(color: BK.ink3, fontWeight: FontWeight.w600)),
-                SizedBox(height: 4),
-                Text('Ketuk “Tambah” di menu untuk mulai.',
-                    textAlign: TextAlign.center, style: BKText.captionN),
-              ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.shopping_cart_outlined, size: 34, color: BK.ink3),
+                  SizedBox(height: 10),
+                  Text(
+                    'Keranjang kosong',
+                    style: TextStyle(
+                      color: BK.ink3,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Ketuk “Tambah” di menu untuk mulai.',
+                    textAlign: TextAlign.center,
+                    style: BKText.captionN,
+                  ),
+                ],
+              ),
             ),
           )
         : ListView.separated(
@@ -754,28 +944,55 @@ class _CartBody extends StatelessWidget {
             physics: sheet ? null : const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             itemCount: lines.length,
-            separatorBuilder: (_, _) => const Divider(height: 1, color: BK.line),
+            separatorBuilder: (_, _) =>
+                const Divider(height: 1, color: BK.line),
             itemBuilder: (_, i) {
               final l = lines[i];
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(l.item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: BKText.bodyStrong),
-                      const SizedBox(height: 2),
-                      Text('${l.qty} × Rp${rupiah(l.item.price)}', style: BKText.captionN),
-                    ]),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('Rp${rupiah(l.subtotal)}',
-                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 10),
-                  _miniStep(Icons.remove, () => ctrl.remove(l.item)),
-                  SizedBox(width: 24, child: Text('${l.qty}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: BK.ink))),
-                  _miniStep(Icons.add, () => ctrl.add(l.item)),
-                ]),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l.item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.bodyStrong,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${l.qty} × Rp${rupiah(l.item.price)}',
+                            style: BKText.captionN,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Rp${rupiah(l.subtotal)}',
+                      style: BKText.bodyMd.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _miniStep(Icons.remove, () => ctrl.remove(l.item)),
+                    SizedBox(
+                      width: 24,
+                      child: Text(
+                        '${l.qty}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: BK.ink,
+                        ),
+                      ),
+                    ),
+                    _miniStep(Icons.add, () => ctrl.add(l.item)),
+                  ],
+                ),
               );
             },
           );
@@ -787,102 +1004,157 @@ class _CartBody extends StatelessWidget {
         children: [
           if (sheet) ...[
             const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: BK.line,
+                borderRadius: BorderRadius.circular(BK.r4),
+              ),
+            ),
           ],
           Padding(
             padding: EdgeInsets.fromLTRB(18, sheet ? 12 : 16, 12, 4),
-            child: Row(children: [
-              const Text('Keranjang', style: BKText.title),
-              if (!empty) ...[
-                const SizedBox(width: 8),
-                Text('${ctrl.cartCount} item', style: BKText.captionN),
+            child: Row(
+              children: [
+                const Text('Keranjang', style: BKText.title),
+                if (!empty) ...[
+                  const SizedBox(width: 8),
+                  Text('${ctrl.cartCount} item', style: BKText.captionN),
+                ],
+                const Spacer(),
+                if (!empty)
+                  TextButton(
+                    onPressed: () => ctrl.clearCart(),
+                    child: const Text(
+                      'Kosongkan',
+                      style: TextStyle(color: BK.crit),
+                    ),
+                  ),
               ],
-              const Spacer(),
-              if (!empty)
-                TextButton(onPressed: () => ctrl.clearCart(), child: const Text('Kosongkan', style: TextStyle(color: BK.crit))),
-            ]),
+            ),
           ),
           sheet ? Flexible(child: list) : Expanded(child: list),
           const Divider(height: 1, color: BK.line),
           if (!empty) _CustomerRow(ctrl: ctrl),
           if (!empty) _TableRow(ctrl: ctrl),
+          if (!empty && (ctrl.priceChecking || ctrl.priceCheckFailed))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              child: Text(
+                ctrl.priceChecking
+                    ? 'Memeriksa harga akhir…'
+                    : 'Harga akhir akan dikonfirmasi saat pesanan dibuat.',
+                style: BKText.captionN.copyWith(color: BK.ink2),
+              ),
+            ),
           if (ctrl.hasRuleEffect)
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Row(children: [
-                Expanded(
-                  child: Text(
-                    ctrl.pricePreview!.appliedRules.map((r) => r.name).join(' • '),
-                    style: BKText.captionN.copyWith(color: BK.ink2),
-                    overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      ctrl.pricePreview!.appliedRules
+                          .map((r) => r.name)
+                          .join(' • '),
+                      style: BKText.captionN.copyWith(color: BK.ink2),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                Text(
-                  '${ctrl.pricePreview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(ctrl.pricePreview!.ruleDiscount.abs())}',
-                  style: BKText.captionN.copyWith(
-                    color: ctrl.pricePreview!.ruleDiscount < 0 ? BK.live : BK.ink2,
-                    fontWeight: FontWeight.w700,
+                  Text(
+                    '${ctrl.pricePreview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(ctrl.pricePreview!.ruleDiscount.abs())}',
+                    style: BKText.captionN.copyWith(
+                      color: ctrl.pricePreview!.ruleDiscount < 0
+                          ? BK.live
+                          : BK.ink2,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
-            child: Row(children: [
-              const Text('Total', style: BKText.bodyMdN),
-              const Spacer(),
-              if (ctrl.hasRuleEffect) ...[
-                Text('Rp${rupiah(ctrl.cartTotal)}',
-                    style: BKText.bodyMdN.copyWith(color: BK.ink2, decoration: TextDecoration.lineThrough)),
-                const SizedBox(width: 8),
+            child: Row(
+              children: [
+                const Text('Total', style: BKText.bodyMdN),
+                const Spacer(),
+                if (ctrl.hasRuleEffect) ...[
+                  Text(
+                    'Rp${rupiah(ctrl.cartTotal)}',
+                    style: BKText.bodyMdN.copyWith(
+                      color: BK.ink2,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Text('Rp${rupiah(ctrl.effectiveTotal)}', style: BKText.h2),
               ],
-              Text('Rp${rupiah(ctrl.effectiveTotal)}', style: BKText.h2),
-            ]),
+            ),
           ),
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-              child: Row(children: [
-                Expanded(
-                  flex: 2,
-                  child: SizedBox(
-                    height: 50,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: BK.ink,
-                        padding: EdgeInsets.zero,
-                        side: const BorderSide(color: BK.line),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
-                      ),
-                      onPressed: empty ? null : onOpenBon,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Buka bon', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 3,
-                  child: SizedBox(
-                    height: 50,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BK.accent,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
-                      ),
-                      onPressed: empty ? null : onPay,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Ke pembayaran', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      height: 50,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: BK.ink,
+                          padding: EdgeInsets.zero,
+                          side: const BorderSide(color: BK.line),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(BK.r14),
+                          ),
+                        ),
+                        onPressed: empty ? null : onOpenBon,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Buka bon',
+                            style: BKText.titleSm.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ]),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 3,
+                    child: SizedBox(
+                      height: 50,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: BK.accent,
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(BK.r14),
+                          ),
+                        ),
+                        onPressed: empty ? null : onPay,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Ke pembayaran',
+                            style: BKText.titleSm.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -891,15 +1163,19 @@ class _CartBody extends StatelessWidget {
   }
 
   Widget _miniStep(IconData i, VoidCallback onTap) => InkWell(
-        onTap: onTap,
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(BK.r8),
+    child: Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: BK.bg,
         borderRadius: BorderRadius.circular(BK.r8),
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(color: BK.bg, borderRadius: BorderRadius.circular(BK.r8), border: Border.all(color: BK.line)),
-          child: Icon(i, size: 18, color: BK.ink),
-        ),
-      );
+        border: Border.all(color: BK.line),
+      ),
+      child: Icon(i, size: 18, color: BK.ink),
+    ),
+  );
 }
 
 /// Baris pelanggan opsional di keranjang kasir. Kosong → tombol "Tambah
@@ -912,7 +1188,9 @@ class _CustomerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final has = ctrl.hasCustomer;
     final label = has
-        ? (ctrl.customerName?.isNotEmpty == true ? ctrl.customerName! : (ctrl.customerPhone ?? 'Pelanggan'))
+        ? (ctrl.customerName?.isNotEmpty == true
+              ? ctrl.customerName!
+              : (ctrl.customerPhone ?? 'Pelanggan'))
         : 'Tambah pelanggan (opsional)';
     return InkWell(
       onTap: () => _openCustomerPicker(context, ctrl),
@@ -920,30 +1198,44 @@ class _CustomerRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 52),
         padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
         alignment: Alignment.centerLeft,
-        child: Row(children: [
-          Icon(has ? Icons.person_rounded : Icons.person_add_alt_1_outlined,
-              size: 18, color: has ? BK.accent : BK.ink3),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong.copyWith(color: has ? BK.ink : BK.ink2)),
-              if (has && ctrl.customerPhone?.isNotEmpty == true && ctrl.customerName?.isNotEmpty == true)
-                Text(ctrl.customerPhone!, style: BKText.hintN),
-            ]),
-          ),
-          if (has)
-            IconButton(
-              tooltip: 'Hapus pelanggan',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
-              onPressed: ctrl.clearCustomer,
-            )
-          else
-            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
-        ]),
+        child: Row(
+          children: [
+            Icon(
+              has ? Icons.person_rounded : Icons.person_add_alt_1_outlined,
+              size: 18,
+              color: has ? BK.accent : BK.ink3,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(
+                      color: has ? BK.ink : BK.ink2,
+                    ),
+                  ),
+                  if (has &&
+                      ctrl.customerPhone?.isNotEmpty == true &&
+                      ctrl.customerName?.isNotEmpty == true)
+                    Text(ctrl.customerPhone!, style: BKText.hintN),
+                ],
+              ),
+            ),
+            if (has)
+              IconButton(
+                tooltip: 'Hapus pelanggan',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                onPressed: ctrl.clearCustomer,
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+          ],
+        ),
       ),
     );
   }
@@ -972,7 +1264,8 @@ class _TableRowState extends State<_TableRow> {
   Future<void> _fetch() async {
     try {
       final list = await context.read<TablesAdminRepository>().list();
-      if (mounted) setState(() => _tables = list.where((t) => t.isActive).toList());
+      if (mounted)
+        setState(() => _tables = list.where((t) => t.isActive).toList());
     } catch (_) {
       // Gagal muat (mis. tak berizin fnb) → baris tak ditampilkan, senyap.
       if (mounted) setState(() => _tables = const []);
@@ -988,39 +1281,62 @@ class _TableRowState extends State<_TableRow> {
     final ctrl = context.watch<PosController>();
     final has = ctrl.hasTable;
     final label = has
-        ? 'Meja ${ctrl.tableLabel?.isNotEmpty == true ? ctrl.tableLabel! : ''}'.trim()
+        ? 'Meja ${ctrl.tableLabel?.isNotEmpty == true ? ctrl.tableLabel! : ''}'
+              .trim()
         : 'Tambah meja (opsional)';
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      const Divider(height: 1, indent: 46, color: BK.line),
-      InkWell(
-      onTap: () => _openTablePicker(context, ctrl, tables),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-        alignment: Alignment.centerLeft,
-        child: Row(children: [
-          Icon(has ? Icons.table_restaurant_rounded : Icons.table_restaurant_outlined,
-              size: 18, color: has ? BK.accent : BK.ink3),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BKText.bodyStrong.copyWith(color: has ? BK.ink : BK.ink2)),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Divider(height: 1, indent: 46, color: BK.line),
+        InkWell(
+          onTap: () => _openTablePicker(context, ctrl, tables),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+            alignment: Alignment.centerLeft,
+            child: Row(
+              children: [
+                Icon(
+                  has
+                      ? Icons.table_restaurant_rounded
+                      : Icons.table_restaurant_outlined,
+                  size: 18,
+                  color: has ? BK.accent : BK.ink3,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(
+                      color: has ? BK.ink : BK.ink2,
+                    ),
+                  ),
+                ),
+                if (has)
+                  IconButton(
+                    tooltip: 'Hapus meja',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: BK.ink3,
+                    ),
+                    onPressed: ctrl.clearTable,
+                  )
+                else
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: BK.ink3,
+                  ),
+              ],
+            ),
           ),
-          if (has)
-            IconButton(
-              tooltip: 'Hapus meja',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
-              onPressed: ctrl.clearTable,
-            )
-          else
-            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
-        ]),
-      ),
-    ),
-    ]);
+        ),
+      ],
+    );
   }
 }
 
@@ -1028,7 +1344,10 @@ class _TableRowState extends State<_TableRow> {
 /// terpusat & sempit (bottom sheet full-width terlihat kosong/janggal di layar
 /// lebar); di HP tetap bottom sheet. [builder] menerima `dialog` agar konten
 /// menyesuaikan chrome (handle & sudut membulat).
-Future<T?> _showPosPicker<T>(BuildContext context, {required Widget Function(bool dialog) builder}) {
+Future<T?> _showPosPicker<T>(
+  BuildContext context, {
+  required Widget Function(bool dialog) builder,
+}) {
   if (context.isTablet) {
     return showDialog<T>(
       context: context,
@@ -1052,10 +1371,15 @@ Future<T?> _showPosPicker<T>(BuildContext context, {required Widget Function(boo
   );
 }
 
-Future<void> _openTablePicker(BuildContext context, PosController ctrl, List<TenantTable> tables) async {
+Future<void> _openTablePicker(
+  BuildContext context,
+  PosController ctrl,
+  List<TenantTable> tables,
+) async {
   await _showPosPicker<void>(
     context,
-    builder: (dialog) => _PosTableSheet(ctrl: ctrl, tables: tables, dialog: dialog),
+    builder: (dialog) =>
+        _PosTableSheet(ctrl: ctrl, tables: tables, dialog: dialog),
   );
 }
 
@@ -1065,7 +1389,11 @@ Future<void> _openTablePicker(BuildContext context, PosController ctrl, List<Ten
 /// menyesuaikan isi (tak melompong saat meja sedikit) & scroll bila banyak.
 /// Baris terpilih ter-highlight aksen. Ketuk = pilih & tutup.
 class _PosTableSheet extends StatelessWidget {
-  const _PosTableSheet({required this.ctrl, required this.tables, this.dialog = false});
+  const _PosTableSheet({
+    required this.ctrl,
+    required this.tables,
+    this.dialog = false,
+  });
   final PosController ctrl;
   final List<TenantTable> tables;
   final bool dialog;
@@ -1088,18 +1416,34 @@ class _PosTableSheet extends StatelessWidget {
           children: [
             if (!dialog) ...[
               const SizedBox(height: 10),
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: BK.line,
+                  borderRadius: BorderRadius.circular(BK.r4),
+                ),
+              ),
             ] else
               const SizedBox(height: 18),
             Padding(
               padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Pilih meja', style: BKText.t17.copyWith(fontWeight: FontWeight.w900)),
-                  SizedBox(height: 2),
-                  Text('Lampirkan ke pesanan — opsional', style: BKText.bodySmN),
-                ]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pilih meja',
+                      style: BKText.t17.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Lampirkan ke pesanan — opsional',
+                      style: BKText.bodySmN,
+                    ),
+                  ],
+                ),
               ),
             ),
             Flexible(
@@ -1108,7 +1452,10 @@ class _PosTableSheet extends StatelessWidget {
                 constraints: BoxConstraints(maxHeight: maxList),
                 child: GridView.builder(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 2,
+                  ),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 108,
                     mainAxisExtent: 60,
@@ -1141,14 +1488,19 @@ class _PosTableSheet extends StatelessWidget {
                           foregroundColor: BK.crit,
                           side: const BorderSide(color: BK.line),
                           minimumSize: const Size.fromHeight(50),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(BK.r14),
+                          ),
                         ),
                         onPressed: () {
                           ctrl.clearTable();
                           Navigator.of(context).pop();
                         },
                         icon: const Icon(Icons.link_off_rounded, size: 18),
-                        label: const Text('Lepas meja', style: TextStyle(fontWeight: FontWeight.w800)),
+                        label: const Text(
+                          'Lepas meja',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       )
                     : TextButton(
                         style: TextButton.styleFrom(
@@ -1156,7 +1508,10 @@ class _PosTableSheet extends StatelessWidget {
                           minimumSize: const Size.fromHeight(46),
                         ),
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Nanti saja', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: const Text(
+                          'Nanti saja',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
               ),
             ),
@@ -1171,7 +1526,11 @@ class _PosTableSheet extends StatelessWidget {
 /// Grid dipilih (bukan list satu-kolom) agar banyak meja terlihat sekaligus &
 /// cepat di-tap di POS.
 class _TableChipTile extends StatelessWidget {
-  const _TableChipTile({required this.label, required this.selected, required this.onTap});
+  const _TableChipTile({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -1193,17 +1552,22 @@ class _TableChipTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.table_restaurant_rounded,
-                  size: 18, color: selected ? Colors.white : BK.accent),
+              Icon(
+                Icons.table_restaurant_rounded,
+                size: 18,
+                color: selected ? Colors.white : BK.accent,
+              ),
               const SizedBox(height: 3),
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: BKText.bodyMd.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: selected ? Colors.white : BK.ink,
-                  )),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: BKText.bodyMd.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: selected ? Colors.white : BK.ink,
+                ),
+              ),
             ],
           ),
         ),
@@ -1212,18 +1576,26 @@ class _TableChipTile extends StatelessWidget {
   }
 }
 
-Future<void> _openCustomerPicker(BuildContext context, PosController ctrl) async {
+Future<void> _openCustomerPicker(
+  BuildContext context,
+  PosController ctrl,
+) async {
   final repo = context.read<CustomersRepository>();
   await _showPosPicker<void>(
     context,
-    builder: (dialog) => _PosCustomerSheet(ctrl: ctrl, repo: repo, dialog: dialog),
+    builder: (dialog) =>
+        _PosCustomerSheet(ctrl: ctrl, repo: repo, dialog: dialog),
   );
 }
 
 /// Sheet pilih/tambah pelanggan untuk order kasir. Daftar existing (cari
 /// nama/HP) + form pelanggan baru (nama+HP → find-or-create by phone di server).
 class _PosCustomerSheet extends StatefulWidget {
-  const _PosCustomerSheet({required this.ctrl, required this.repo, this.dialog = false});
+  const _PosCustomerSheet({
+    required this.ctrl,
+    required this.repo,
+    this.dialog = false,
+  });
   final PosController ctrl;
   final CustomersRepository repo;
   final bool dialog;
@@ -1257,7 +1629,8 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
       final list = await widget.repo.list();
       if (mounted) setState(() => _all = list);
     } catch (e) {
-      if (mounted) setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
     }
   }
 
@@ -1270,7 +1643,11 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
     final name = _nameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
     if (phone.isEmpty) {
-      BkToast.info(context, 'Nomor HP wajib', subtitle: 'Isi nomor HP pelanggan baru.');
+      BkToast.info(
+        context,
+        'Nomor HP wajib',
+        subtitle: 'Isi nomor HP pelanggan baru.',
+      );
       return;
     }
     widget.ctrl.setCustomer(name: name, phone: phone);
@@ -1280,42 +1657,64 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
   bool _newOpen = false; // form pelanggan baru (sekunder) terbuka?
 
   InputDecoration _dec(String hint, IconData icon) => InputDecoration(
-        hintText: hint,
-        hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-        isDense: true,
-        filled: true,
-        fillColor: BK.card2,
-        prefixIcon: Icon(icon, size: 18, color: BK.ink3),
-        contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.4)),
-      );
+    hintText: hint,
+    hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+    isDense: true,
+    filled: true,
+    fillColor: BK.card2,
+    prefixIcon: Icon(icon, size: 18, color: BK.ink3),
+    contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(BK.rSm),
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(BK.rSm),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(BK.rSm),
+      borderSide: const BorderSide(color: BK.accent, width: 1.4),
+    ),
+  );
 
   Widget _emptyState(IconData icon, String title, {String? hint}) => Padding(
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: BK.ink3),
-            const SizedBox(height: 12),
-            Text(title, textAlign: TextAlign.center, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
-            if (hint != null) ...[
-              const SizedBox(height: 4),
-              Text(hint, textAlign: TextAlign.center, style: BKText.captionN),
-            ],
-          ],
+    padding: const EdgeInsets.fromLTRB(28, 24, 28, 32),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 40, color: BK.ink3),
+        const SizedBox(height: 12),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: BKText.bodyStrong.copyWith(
+            fontWeight: FontWeight.w600,
+            color: BK.ink2,
+          ),
         ),
-      );
+        if (hint != null) ...[
+          const SizedBox(height: 4),
+          Text(hint, textAlign: TextAlign.center, style: BKText.captionN),
+        ],
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final q = _q.trim().toLowerCase();
     final items = (_all ?? [])
-        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q))
+        .where(
+          (c) =>
+              q.isEmpty ||
+              c.name.toLowerCase().contains(q) ||
+              c.phone.contains(q),
+        )
         .toList();
     final phoneOk = _phoneCtrl.text.trim().isNotEmpty;
-    final maxSheet = MediaQuery.of(context).size.height * (widget.dialog ? 0.8 : 0.88);
+    final maxSheet =
+        MediaQuery.of(context).size.height * (widget.dialog ? 0.8 : 0.88);
     return Container(
       decoration: BoxDecoration(
         color: BK.bg,
@@ -1324,143 +1723,228 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
             : const BorderRadius.vertical(top: Radius.circular(BK.r20)),
       ),
       clipBehavior: Clip.antiAlias,
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxSheet),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!widget.dialog) ...[
-            const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
-          ] else
-            const SizedBox(height: 16),
-          Padding(
-            padding: EdgeInsets.fromLTRB(18, 12, 18, 2),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Pelanggan', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-                SizedBox(height: 1),
-                Text('Lampirkan ke pesanan — opsional', style: BKText.captionN),
-              ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!widget.dialog) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: BK.line,
+                  borderRadius: BorderRadius.circular(BK.r4),
+                ),
+              ),
+            ] else
+              const SizedBox(height: 16),
+            Padding(
+              padding: EdgeInsets.fromLTRB(18, 12, 18, 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pelanggan',
+                      style: BKText.title.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                    SizedBox(height: 1),
+                    Text(
+                      'Lampirkan ke pesanan — opsional',
+                      style: BKText.captionN,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          // Aksi utama: cari & pilih pelanggan tersimpan.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => _q = v),
-              decoration: _dec('Cari nama atau No. HP', Icons.search_rounded),
+            // Aksi utama: cari & pilih pelanggan tersimpan.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                onChanged: (v) => setState(() => _q = v),
+                decoration: _dec('Cari nama atau No. HP', Icons.search_rounded),
+              ),
             ),
-          ),
-          Flexible(
-            child: _error != null
-                ? _emptyState(Icons.error_outline_rounded, _error!)
-                : _all == null
-                    ? const SizedBox(height: 140, child: Center(child: CircularProgressIndicator(color: BK.accent)))
-                    : items.isEmpty
-                        ? _emptyState(
-                            q.isEmpty ? Icons.people_outline_rounded : Icons.search_off_rounded,
-                            q.isEmpty ? 'Belum ada pelanggan tersimpan.' : 'Tak ada pelanggan cocok.',
-                            hint: q.isEmpty ? 'Tambahkan lewat "Pelanggan baru" di bawah.' : null,
-                          )
-                        : Container(
-                            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                            decoration: BoxDecoration(
-                              color: BK.card,
-                              borderRadius: BorderRadius.circular(BK.r16),
-                              border: Border.all(color: BK.line),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: ListView.separated(
-                              shrinkWrap: true,
-                              padding: EdgeInsets.zero,
-                              itemCount: items.length,
-                              separatorBuilder: (_, _) => const Divider(height: 1, indent: 60, color: BK.line),
-                              itemBuilder: (_, i) {
-                                final c = items[i];
-                                return ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                                  leading: CircleAvatar(
-                                    backgroundColor: BK.accentSoft,
-                                    child: Text(
-                                      (c.name.isNotEmpty ? c.name[0] : '?').toUpperCase(),
-                                      style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w800),
-                                    ),
-                                  ),
-                                  title: Text(c.name.isEmpty ? 'Tanpa nama' : c.name,
-                                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
-                                  subtitle: c.phone.isEmpty ? null : Text(c.phone, style: BKText.captionN),
-                                  trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-                                  onTap: () => _pickExisting(c),
-                                );
-                              },
-                            ),
-                          ),
-          ),
-          // Aksi sekunder: tambah pelanggan baru (tersembunyi sampai diketuk agar
-          // daftar tersimpan tetap jadi fokus utama).
-          const Divider(height: 1, color: BK.line),
-          SafeArea(
-            top: false,
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              child: _newOpen
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Row(children: [
-                          Expanded(
-                            child: Text('Pelanggan baru',
-                                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-                          ),
-                          GestureDetector(
-                            onTap: () => setState(() => _newOpen = false),
-                            child: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
-                          ),
-                        ]),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _nameCtrl,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: _dec('Nama (opsional)', Icons.badge_outlined),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _phoneCtrl,
-                          keyboardType: TextInputType.phone,
-                          onChanged: (_) => setState(() {}),
-                          decoration: _dec('No. HP (wajib)', Icons.phone_outlined),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(backgroundColor: BK.accent, minimumSize: const Size.fromHeight(46)),
-                            onPressed: phoneOk ? _useNew : null,
-                            icon: const Icon(Icons.check_rounded, size: 18),
-                            label: const Text('Gunakan pelanggan ini', style: TextStyle(fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                      ]),
+            Flexible(
+              child: _error != null
+                  ? _emptyState(Icons.error_outline_rounded, _error!)
+                  : _all == null
+                  ? const SizedBox(
+                      height: 140,
+                      child: Center(
+                        child: CircularProgressIndicator(color: BK.accent),
+                      ),
                     )
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: BK.accent,
-                          side: const BorderSide(color: BK.line),
-                          minimumSize: const Size.fromHeight(46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                  : items.isEmpty
+                  ? _emptyState(
+                      q.isEmpty
+                          ? Icons.people_outline_rounded
+                          : Icons.search_off_rounded,
+                      q.isEmpty
+                          ? 'Belum ada pelanggan tersimpan.'
+                          : 'Tak ada pelanggan cocok.',
+                      hint: q.isEmpty
+                          ? 'Tambahkan lewat "Pelanggan baru" di bawah.'
+                          : null,
+                    )
+                  : Container(
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      decoration: BoxDecoration(
+                        color: BK.card,
+                        borderRadius: BorderRadius.circular(BK.r16),
+                        border: Border.all(color: BK.line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const Divider(
+                          height: 1,
+                          indent: 60,
+                          color: BK.line,
                         ),
-                        onPressed: () => setState(() => _newOpen = true),
-                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                        label: const Text('Pelanggan baru', style: TextStyle(fontWeight: FontWeight.w800)),
+                        itemBuilder: (_, i) {
+                          final c = items[i];
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 2,
+                            ),
+                            leading: CircleAvatar(
+                              backgroundColor: BK.accentSoft,
+                              child: Text(
+                                (c.name.isNotEmpty ? c.name[0] : '?')
+                                    .toUpperCase(),
+                                style: const TextStyle(
+                                  color: BK.accent,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              c.name.isEmpty ? 'Tanpa nama' : c.name,
+                              style: BKText.bodyLg.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: c.phone.isEmpty
+                                ? null
+                                : Text(c.phone, style: BKText.captionN),
+                            trailing: const Icon(
+                              Icons.chevron_right_rounded,
+                              color: BK.ink3,
+                            ),
+                            onTap: () => _pickExisting(c),
+                          );
+                        },
                       ),
                     ),
             ),
-          ),
-        ]),
+            // Aksi sekunder: tambah pelanggan baru (tersembunyi sampai diketuk agar
+            // daftar tersimpan tetap jadi fokus utama).
+            const Divider(height: 1, color: BK.line),
+            SafeArea(
+              top: false,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                child: _newOpen
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Pelanggan baru',
+                                    style: BKText.bodyMd.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () => setState(() => _newOpen = false),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: BK.ink3,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _nameCtrl,
+                              textCapitalization: TextCapitalization.words,
+                              decoration: _dec(
+                                'Nama (opsional)',
+                                Icons.badge_outlined,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _phoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              onChanged: (_) => setState(() {}),
+                              decoration: _dec(
+                                'No. HP (wajib)',
+                                Icons.phone_outlined,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: BK.accent,
+                                  minimumSize: const Size.fromHeight(46),
+                                ),
+                                onPressed: phoneOk ? _useNew : null,
+                                icon: const Icon(Icons.check_rounded, size: 18),
+                                label: const Text(
+                                  'Gunakan pelanggan ini',
+                                  style: TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: BK.accent,
+                            side: const BorderSide(color: BK.line),
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(BK.rSm),
+                            ),
+                          ),
+                          onPressed: () => setState(() => _newOpen = true),
+                          icon: const Icon(
+                            Icons.person_add_alt_1_rounded,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'Pelanggan baru',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1477,10 +1961,15 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
     // Batasi lebar di layar lebar (tablet) → sheet ter-center, tak melar penuh.
     // Di HP lebar layar < 520 jadi tak berpengaruh.
     constraints: const BoxConstraints(maxWidth: 520),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+    ),
     builder: (_) => ChangeNotifierProvider<PosController>.value(
       value: ctrl,
-      child: PosPaymentSheet(total: ctrl.effectiveTotal, methods: ctrl.paymentMethods),
+      child: PosPaymentSheet(
+        total: ctrl.effectiveTotal,
+        methods: ctrl.paymentMethods,
+      ),
     ),
   );
   if (outcome == null || !context.mounted) return;
@@ -1488,7 +1977,11 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
   // "Sisa N porsi" ikut turun (senyap, tak mengedipkan daftar).
   ctrl.load(silent: true);
   if (outcome.keptOpen) {
-    BkToast.success(context, 'Pembayaran tercatat', subtitle: 'Bon tetap terbuka di Pesanan terbuka.');
+    BkToast.success(
+      context,
+      'Pembayaran tercatat',
+      subtitle: 'Bon tetap terbuka di Pesanan terbuka.',
+    );
   } else {
     // Struk ditampilkan dari context KasirScreen yang stabil setelah sheet tertutup.
     final result = ctrl.lastResult;
@@ -1503,15 +1996,17 @@ void _showResult(BuildContext context, PosController ctrl, PosResult r) {
   // Kartu rincian dipakai di sheet (pending) maupun success screen (lunas).
   final detail = BKCard(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-    child: Column(children: [
-      _resultRow('Total belanja', 'Rp${rupiah(r.total)}'),
-      if (isCash) ...[
-        const Divider(height: 1, color: BK.line),
-        _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
-        const Divider(height: 1, color: BK.line),
-        _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
+    child: Column(
+      children: [
+        _resultRow('Total belanja', 'Rp${rupiah(r.total)}'),
+        if (isCash) ...[
+          const Divider(height: 1, color: BK.line),
+          _resultRow('Tunai diterima', 'Rp${rupiah(r.cashReceived!)}'),
+          const Divider(height: 1, color: BK.line),
+          _resultRow('Kembalian', 'Rp${rupiah(r.change)}', strong: true),
+        ],
       ],
-    ]),
+    ),
   );
 
   if (pending) {
@@ -1522,22 +2017,41 @@ void _showResult(BuildContext context, PosController ctrl, PosResult r) {
       title: 'Menunggu verifikasi',
       message: 'Order ${r.orderNumber} · menunggu konfirmasi pembayaran',
       primaryLabel: 'Selesai',
-      content: Column(children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
-          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rLg)),
-          child: Column(children: [
-            Text('Total dibayar',
-                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
-            const SizedBox(height: 4),
-            Text('Rp${rupiah(r.total)}',
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: BK.accent, height: 1.1)),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        detail,
-      ]),
+      content: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+            decoration: BoxDecoration(
+              color: BK.accentSoft,
+              borderRadius: BorderRadius.circular(BK.rLg),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'Total dibayar',
+                  style: BKText.bodySm.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: BK.accent,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Rp${rupiah(r.total)}',
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w900,
+                    color: BK.accent,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          detail,
+        ],
+      ),
     ).whenComplete(() => ctrl.clearResult());
     return;
   }
@@ -1560,34 +2074,55 @@ class _CashAction extends StatelessWidget {
     final stale = session?.stale == true;
     final dotColor = stale ? BK.crit : (open ? BK.live : null);
     return IconButton(
-      tooltip: stale ? 'Sesi kas belum ditutup' : (open ? 'Kas — sesi terbuka' : 'Kas'),
+      tooltip: stale
+          ? 'Sesi kas belum ditutup'
+          : (open ? 'Kas — sesi terbuka' : 'Kas'),
       onPressed: onTap,
-      icon: Stack(clipBehavior: Clip.none, children: [
-        const Icon(Icons.account_balance_wallet_outlined, color: BK.ink),
-        if (dotColor != null)
-          Positioned(
-            right: -2,
-            top: -2,
-            child: Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
-                border: Border.all(color: BK.bg, width: 1.5),
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Icon(Icons.account_balance_wallet_outlined, color: BK.ink),
+          if (dotColor != null)
+            Positioned(
+              right: -2,
+              top: -2,
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: BK.bg, width: 1.5),
+                ),
               ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }
 
 Widget _resultRow(String k, String v, {bool strong = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(children: [
-        Text(k, style: TextStyle(fontSize: 13, color: strong ? BK.ink : BK.ink2, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
-        const Spacer(),
-        Text(v, style: TextStyle(fontSize: strong ? 15.5 : 13.5, fontWeight: strong ? FontWeight.w900 : FontWeight.w700, color: BK.ink)),
-      ]),
-    );
+  padding: const EdgeInsets.symmetric(vertical: 9),
+  child: Row(
+    children: [
+      Text(
+        k,
+        style: TextStyle(
+          fontSize: 13,
+          color: strong ? BK.ink : BK.ink2,
+          fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+      const Spacer(),
+      Text(
+        v,
+        style: TextStyle(
+          fontSize: strong ? 15.5 : 13.5,
+          fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
+          color: BK.ink,
+        ),
+      ),
+    ],
+  ),
+);

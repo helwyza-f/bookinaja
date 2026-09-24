@@ -28,33 +28,33 @@ class PricingRule {
   });
 
   factory PricingRule.fromJson(Map<String, dynamic> j) => PricingRule(
-        id: '${j['id'] ?? ''}',
-        name: '${j['name'] ?? ''}',
-        active: j['active'] != false,
-        priority: (j['priority'] as num?)?.toInt() ?? 0,
-        scope: '${j['scope'] ?? 'all'}',
-        resourceId: j['resource_id']?.toString(),
-        days: (j['days'] is List)
-            ? (j['days'] as List).map((e) => (e as num).toInt()).toList()
-            : const [],
-        startMinute: (j['start_minute'] as num?)?.toInt() ?? 0,
-        endMinute: (j['end_minute'] as num?)?.toInt() ?? 1440,
-        effectType: '${j['effect_type'] ?? 'percent'}',
-        effectValue: (j['effect_value'] as num?)?.toDouble() ?? 0,
-      );
+    id: '${j['id'] ?? ''}',
+    name: '${j['name'] ?? ''}',
+    active: j['active'] != false,
+    priority: (j['priority'] as num?)?.toInt() ?? 0,
+    scope: '${j['scope'] ?? 'all'}',
+    resourceId: j['resource_id']?.toString(),
+    days: (j['days'] is List)
+        ? (j['days'] as List).map((e) => (e as num).toInt()).toList()
+        : const [],
+    startMinute: (j['start_minute'] as num?)?.toInt() ?? 0,
+    endMinute: (j['end_minute'] as num?)?.toInt() ?? 1440,
+    effectType: '${j['effect_type'] ?? 'percent'}',
+    effectValue: (j['effect_value'] as num?)?.toDouble() ?? 0,
+  );
 
   Map<String, dynamic> toInput() => {
-        'name': name,
-        'active': active,
-        'priority': priority,
-        'scope': scope,
-        'resource_id': scope == 'resource' ? resourceId : null,
-        'days': days,
-        'start_minute': startMinute,
-        'end_minute': endMinute,
-        'effect_type': effectType,
-        'effect_value': effectValue,
-      };
+    'name': name,
+    'active': active,
+    'priority': priority,
+    'scope': scope,
+    'resource_id': scope == 'resource' ? resourceId : null,
+    'days': days,
+    'start_minute': startMinute,
+    'end_minute': endMinute,
+    'effect_type': effectType,
+    'effect_value': effectValue,
+  };
 
   PricingRule copyWith({
     String? name,
@@ -66,20 +66,19 @@ class PricingRule {
     int? endMinute,
     String? effectType,
     double? effectValue,
-  }) =>
-      PricingRule(
-        id: id,
-        name: name ?? this.name,
-        active: active ?? this.active,
-        priority: priority,
-        scope: scope ?? this.scope,
-        resourceId: resourceId ?? this.resourceId,
-        days: days ?? this.days,
-        startMinute: startMinute ?? this.startMinute,
-        endMinute: endMinute ?? this.endMinute,
-        effectType: effectType ?? this.effectType,
-        effectValue: effectValue ?? this.effectValue,
-      );
+  }) => PricingRule(
+    id: id,
+    name: name ?? this.name,
+    active: active ?? this.active,
+    priority: priority,
+    scope: scope ?? this.scope,
+    resourceId: resourceId ?? this.resourceId,
+    days: days ?? this.days,
+    startMinute: startMinute ?? this.startMinute,
+    endMinute: endMinute ?? this.endMinute,
+    effectType: effectType ?? this.effectType,
+    effectValue: effectValue ?? this.effectValue,
+  );
 
   /// Ringkasan efek utk kartu, mis. "-20%" atau "+Rp10.000".
   String get effectLabel {
@@ -102,7 +101,7 @@ class PricingRule {
         : (days.toList()..sort()).map((e) => names[e % 7]).join(', ');
     final time = (startMinute == 0 && endMinute >= 1440)
         ? 'sepanjang hari'
-        : '${_hhmm(startMinute)}–${_hhmm(endMinute)}';
+        : '${_hhmm(startMinute)}–${_hhmm(endMinute)}${endMinute < startMinute ? ' (+1 hari)' : ''}';
     return '$d · $time';
   }
 }

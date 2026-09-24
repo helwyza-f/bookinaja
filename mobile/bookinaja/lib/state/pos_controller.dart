@@ -14,7 +14,8 @@ import 'pos_feed_controller.dart';
 class PosResult {
   final String orderNumber;
   final int total;
-  final bool awaitingVerification; // true untuk pembayaran manual (menunggu verifikasi)
+  final bool
+  awaitingVerification; // true untuk pembayaran manual (menunggu verifikasi)
   final int? cashReceived; // untuk cash
   final List<PosOrderLine> items; // rincian item untuk struk
   final String paymentMethod; // label metode bayar untuk struk
@@ -29,19 +30,23 @@ class PosResult {
     this.createdAt,
   });
 
-  int get change => cashReceived == null ? 0 : (cashReceived! - total).clamp(0, cashReceived!);
+  int get change => cashReceived == null
+      ? 0
+      : (cashReceived! - total).clamp(0, cashReceived!);
 }
 
 /// Kasir/POS: memuat menu, kelola keranjang, buat order, dan bayar
 /// (tunai atau non-tunai dengan bukti). Order dibuat sekali lalu dipakai
 /// ulang saat retry agar tidak menumpuk order duplikat.
 class PosController extends ChangeNotifier {
-  PosController(this._repo) {
+  PosController(this._repo, {required bool Function() pricingFeatureEnabled})
+    : _pricingFeatureEnabled = pricingFeatureEnabled {
     // Menu kasir ikut ter-refresh realtime saat katalog F&B berubah di layar/
     // perangkat lain (event `fnb.changed` dari backend).
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
   }
   final PosRepository _repo;
+  final bool Function() _pricingFeatureEnabled;
 
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _menuRefreshDebounce;
@@ -88,6 +93,7 @@ class PosController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _priceVersion++;
     _realtimeSub?.cancel();
     _menuRefreshDebounce?.cancel();
     _ordersRefreshDebounce?.cancel();
@@ -165,8 +171,12 @@ class PosController extends ChangeNotifier {
   /// pelanggan baru cukup [name]+[phone].
   void setCustomer({String? id, String? name, String? phone}) {
     customerId = (id != null && id.trim().isNotEmpty) ? id.trim() : null;
-    customerName = (name != null && name.trim().isNotEmpty) ? name.trim() : null;
-    customerPhone = (phone != null && phone.trim().isNotEmpty) ? phone.trim() : null;
+    customerName = (name != null && name.trim().isNotEmpty)
+        ? name.trim()
+        : null;
+    customerPhone = (phone != null && phone.trim().isNotEmpty)
+        ? phone.trim()
+        : null;
     notifyListeners();
   }
 
@@ -189,7 +199,9 @@ class PosController extends ChangeNotifier {
   /// tampil di chip). Kosongkan lewat [clearTable].
   void setTable({required String id, String? label}) {
     tableId = id.trim().isNotEmpty ? id.trim() : null;
-    tableLabel = (label != null && label.trim().isNotEmpty) ? label.trim() : null;
+    tableLabel = (label != null && label.trim().isNotEmpty)
+        ? label.trim()
+        : null;
     notifyListeners();
   }
 
@@ -211,7 +223,10 @@ class PosController extends ChangeNotifier {
   PosResult? lastResult;
 
   List<String> get categories {
-    final set = {'Semua', ...(_menu.data ?? const []).map((m) => m.categoryLabel)};
+    final set = {
+      'Semua',
+      ...(_menu.data ?? const []).map((m) => m.categoryLabel),
+    };
     return set.toList();
   }
 
@@ -221,7 +236,8 @@ class PosController extends ChangeNotifier {
     return all.where((m) {
       if (category != 'Semua' && m.categoryLabel != category) return false;
       if (q.isEmpty) return true;
-      return m.name.toLowerCase().contains(q) || m.categoryLabel.toLowerCase().contains(q);
+      return m.name.toLowerCase().contains(q) ||
+          m.categoryLabel.toLowerCase().contains(q);
     }).toList();
   }
 
@@ -234,6 +250,9 @@ class PosController extends ChangeNotifier {
   // null = belum ada / tak berlaku → pakai cartTotal apa adanya.
   CartPricingPreview? pricePreview;
   Timer? _priceDebounce;
+  int _priceVersion = 0;
+  bool priceChecking = false;
+  bool priceCheckFailed = false;
 
   /// Total yang benar-benar ditagih (aturan harga diterapkan bila ada).
   int get effectiveTotal => pricePreview?.grandTotal ?? cartTotal;
@@ -242,20 +261,29 @@ class PosController extends ChangeNotifier {
   /// Jadwalkan refresh harga efektif setelah keranjang berubah (debounce). Preview
   /// lama langsung dibuang agar UI tak menampilkan angka basi selama menunggu.
   void _schedulePricePreview() {
+    final version = ++_priceVersion;
     _priceDebounce?.cancel();
     pricePreview = null;
+    priceChecking = false;
+    priceCheckFailed = false;
     final subtotal = cartTotal;
-    if (subtotal <= 0) return;
+    if (subtotal <= 0 || !_pricingFeatureEnabled()) return;
+    priceChecking = true;
     _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
         final res = await _repo.pricingPreview(subtotal);
         // Abaikan bila keranjang sudah berubah lagi sejak request dikirim.
-        if (subtotal == cartTotal) {
+        if (version == _priceVersion) {
           pricePreview = res;
+          priceChecking = false;
           notifyListeners();
         }
       } catch (_) {
-        // Gagal → biarkan pakai cartTotal, jangan blokir kasir.
+        if (version == _priceVersion) {
+          priceChecking = false;
+          priceCheckFailed = true;
+          notifyListeners();
+        }
       }
     });
   }
@@ -296,9 +324,12 @@ class PosController extends ChangeNotifier {
   }
 
   void clearCart() {
+    _priceVersion++;
     _cart.clear();
     _priceDebounce?.cancel();
     pricePreview = null;
+    priceChecking = false;
+    priceCheckFailed = false;
     _discardPendingOrder();
     _resetCustomer();
     notifyListeners();
@@ -328,6 +359,31 @@ class PosController extends ChangeNotifier {
     );
     _pendingOrderId = id;
     return id;
+  }
+
+  void _confirmOrderPrice(PosOrder order) {
+    final shown = pricePreview?.grandTotal ?? cartTotal;
+    if (shown == order.grandTotal) return;
+    _priceVersion++;
+    _priceDebounce?.cancel();
+    pricePreview = CartPricingPreview(
+      baseSubtotal: cartTotal,
+      grandTotal: order.grandTotal,
+      ruleDiscount: order.ruleDiscount,
+      appliedRules: order.ruleDiscount != 0 && order.ruleNames.isNotEmpty
+          ? [
+              AppliedPricingRule(
+                name: order.ruleNames,
+                delta: order.ruleDiscount,
+              ),
+            ]
+          : const [],
+    );
+    priceChecking = false;
+    priceCheckFailed = false;
+    throw StateError(
+      'Harga berubah menjadi Rp${order.grandTotal}. Periksa total lalu konfirmasi pembayaran lagi.',
+    );
   }
 
   /// Batalkan order pending (best-effort) tanpa memblokir UI.
@@ -393,45 +449,67 @@ class PosController extends ChangeNotifier {
     return _run(() async {
       final id = await _ensureOrder();
       final order = await _repo.getOrder(id);
+      _confirmOrderPrice(order);
       await _repo.settleCash(id, method: method);
       // Order baru lunas → refresh daftar Pesanan (Terbuka/Riwayat) live.
-      RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: id, refs: {'order_id': id}));
-      _finalize(PosResult(
-        orderNumber: order.orderNumber,
-        total: order.grandTotal,
-        cashReceived: cashReceived,
-        items: order.items,
-        paymentMethod: order.paymentMethod.isEmpty
-            ? resolvePaymentMethodLabel(method)
-            : order.paymentMethodDisplay,
-        createdAt: order.createdAt,
-      ));
+      RealtimeBus.instance.publish(
+        RealtimeEvent(
+          type: 'order.updated',
+          entityId: id,
+          refs: {'order_id': id},
+        ),
+      );
+      _finalize(
+        PosResult(
+          orderNumber: order.orderNumber,
+          total: order.grandTotal,
+          cashReceived: cashReceived,
+          items: order.items,
+          paymentMethod: order.paymentMethod.isEmpty
+              ? resolvePaymentMethodLabel(method)
+              : order.paymentMethodDisplay,
+          createdAt: order.createdAt,
+        ),
+      );
     });
   }
 
   /// Bayar non-tunai: buat order, (opsional) unggah bukti, lalu kirim sebagai
   /// pembayaran manual — semuanya dalam satu aksi konfirmasi.
-  Future<bool> payManual({required String method, String? proofPath, String? note}) async {
+  Future<bool> payManual({
+    required String method,
+    String? proofPath,
+    String? note,
+  }) async {
     if (_cart.isEmpty) return false;
     return _run(() async {
       final id = await _ensureOrder();
       final order = await _repo.getOrder(id);
+      _confirmOrderPrice(order);
       String? url;
       if (proofPath != null && proofPath.trim().isNotEmpty) {
         url = await _repo.uploadProof(proofPath);
       }
       await _repo.submitManual(id, method: method, proofUrl: url, note: note);
       // Dicatat staff kasir → backend auto-verify, langsung dianggap lunas.
-      RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: id, refs: {'order_id': id}));
-      _finalize(PosResult(
-        orderNumber: order.orderNumber,
-        total: order.grandTotal,
-        items: order.items,
-        paymentMethod: order.paymentMethod.isEmpty
-            ? resolvePaymentMethodLabel(method)
-            : order.paymentMethodDisplay,
-        createdAt: order.createdAt,
-      ));
+      RealtimeBus.instance.publish(
+        RealtimeEvent(
+          type: 'order.updated',
+          entityId: id,
+          refs: {'order_id': id},
+        ),
+      );
+      _finalize(
+        PosResult(
+          orderNumber: order.orderNumber,
+          total: order.grandTotal,
+          items: order.items,
+          paymentMethod: order.paymentMethod.isEmpty
+              ? resolvePaymentMethodLabel(method)
+              : order.paymentMethodDisplay,
+          createdAt: order.createdAt,
+        ),
+      );
     });
   }
 
@@ -450,7 +528,8 @@ class PosController extends ChangeNotifier {
       if (_pendingOrderId != null && !hasNotes) {
         id = _pendingOrderId!;
       } else {
-        if (_pendingOrderId != null) _repo.cancelOrder(_pendingOrderId!).catchError((_) {});
+        if (_pendingOrderId != null)
+          _repo.cancelOrder(_pendingOrderId!).catchError((_) {});
         id = await _repo.createMenuOrder(
           cart,
           notes: notes,
@@ -460,14 +539,17 @@ class PosController extends ChangeNotifier {
           tableId: tableId,
         );
       }
-      _pendingOrderId = null; // jangan dibatalkan — ini pesanan terbuka yang sah
+      _pendingOrderId =
+          null; // jangan dibatalkan — ini pesanan terbuka yang sah
       _cart.clear();
       _resetCustomer();
-      RealtimeBus.instance.publish(RealtimeEvent(
-        type: 'order.updated',
-        entityId: id,
-        refs: {'order_id': id},
-      ));
+      RealtimeBus.instance.publish(
+        RealtimeEvent(
+          type: 'order.updated',
+          entityId: id,
+          refs: {'order_id': id},
+        ),
+      );
     });
   }
 
@@ -478,37 +560,53 @@ class PosController extends ChangeNotifier {
     if (_cart.isEmpty) return false;
     return _run(() async {
       final id = await _ensureOrder();
+      _confirmOrderPrice(await _repo.getOrder(id));
       await _repo.settleCash(id, method: method, keepOpen: true);
       _pendingOrderId = null; // bon sah — jangan dibatalkan
       _cart.clear();
       _resetCustomer();
-      RealtimeBus.instance.publish(RealtimeEvent(
-        type: 'order.updated',
-        entityId: id,
-        refs: {'order_id': id},
-      ));
+      RealtimeBus.instance.publish(
+        RealtimeEvent(
+          type: 'order.updated',
+          entityId: id,
+          refs: {'order_id': id},
+        ),
+      );
     });
   }
 
   /// Prabayar non-tunai (transfer/QRIS, dicatat kasir → auto-verified) lalu
   /// biarkan bon tetap terbuka.
-  Future<bool> prepayManual({required String method, String? proofPath, String? note}) async {
+  Future<bool> prepayManual({
+    required String method,
+    String? proofPath,
+    String? note,
+  }) async {
     if (_cart.isEmpty) return false;
     return _run(() async {
       final id = await _ensureOrder();
+      _confirmOrderPrice(await _repo.getOrder(id));
       String? url;
       if (proofPath != null && proofPath.trim().isNotEmpty) {
         url = await _repo.uploadProof(proofPath);
       }
-      await _repo.submitManual(id, method: method, proofUrl: url, note: note, keepOpen: true);
+      await _repo.submitManual(
+        id,
+        method: method,
+        proofUrl: url,
+        note: note,
+        keepOpen: true,
+      );
       _pendingOrderId = null;
       _cart.clear();
       _resetCustomer();
-      RealtimeBus.instance.publish(RealtimeEvent(
-        type: 'order.updated',
-        entityId: id,
-        refs: {'order_id': id},
-      ));
+      RealtimeBus.instance.publish(
+        RealtimeEvent(
+          type: 'order.updated',
+          entityId: id,
+          refs: {'order_id': id},
+        ),
+      );
     });
   }
 
@@ -518,14 +616,21 @@ class PosController extends ChangeNotifier {
   /// Tambah beberapa item ke pesanan terbuka.
   Future<void> addItemsToOrder(String orderId, List<CartLine> lines) async {
     for (final l in lines) {
-      await _repo.addItem(orderId, name: l.item.name, qty: l.qty, unitPrice: l.item.price);
+      await _repo.addItem(
+        orderId,
+        name: l.item.name,
+        qty: l.qty,
+        unitPrice: l.item.price,
+      );
     }
     PosFeedController.muteIncomingSound();
-    RealtimeBus.instance.publish(RealtimeEvent(
-      type: 'order.updated',
-      entityId: orderId,
-      refs: {'order_id': orderId},
-    ));
+    RealtimeBus.instance.publish(
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        refs: {'order_id': orderId},
+      ),
+    );
   }
 
   /// Bayar tunai pesanan terbuka. [keepOpen]=true → prabayar: catat pelunasan
@@ -533,39 +638,56 @@ class PosController extends ChangeNotifier {
   Future<void> settleOpenCash(String orderId, {bool keepOpen = false}) async {
     await _repo.settleCash(orderId, keepOpen: keepOpen);
     PosFeedController.muteIncomingSound();
-    RealtimeBus.instance.publish(RealtimeEvent(
-      type: 'order.updated',
-      entityId: orderId,
-      refs: {'order_id': orderId},
-    ));
+    RealtimeBus.instance.publish(
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        refs: {'order_id': orderId},
+      ),
+    );
   }
 
   /// Bayar non-tunai (dicatat kasir → auto-verified) pesanan terbuka. Bisa
   /// membawa bukti (foto transfer/QRIS). [keepOpen] sama seperti [settleOpenCash].
-  Future<void> settleOpenManual(String orderId,
-      {required String method, String? proofPath, String? note, bool keepOpen = false}) async {
+  Future<void> settleOpenManual(
+    String orderId, {
+    required String method,
+    String? proofPath,
+    String? note,
+    bool keepOpen = false,
+  }) async {
     String? url;
     if (proofPath != null && proofPath.trim().isNotEmpty) {
       url = await _repo.uploadProof(proofPath);
     }
-    await _repo.submitManual(orderId, method: method, proofUrl: url, note: note, keepOpen: keepOpen);
+    await _repo.submitManual(
+      orderId,
+      method: method,
+      proofUrl: url,
+      note: note,
+      keepOpen: keepOpen,
+    );
     PosFeedController.muteIncomingSound();
-    RealtimeBus.instance.publish(RealtimeEvent(
-      type: 'order.updated',
-      entityId: orderId,
-      refs: {'order_id': orderId},
-    ));
+    RealtimeBus.instance.publish(
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        refs: {'order_id': orderId},
+      ),
+    );
   }
 
   /// Tutup pesanan terbuka yang tagihannya sudah lunas (mis. prabayar).
   Future<void> closeOpenOrder(String orderId) async {
     await _repo.closeOrder(orderId);
     PosFeedController.muteIncomingSound();
-    RealtimeBus.instance.publish(RealtimeEvent(
-      type: 'order.updated',
-      entityId: orderId,
-      refs: {'order_id': orderId},
-    ));
+    RealtimeBus.instance.publish(
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        refs: {'order_id': orderId},
+      ),
+    );
   }
 
   /// Riwayat transaksi kasir (untuk sheet riwayat).
@@ -582,13 +704,27 @@ class PosController extends ChangeNotifier {
   Future<void> cancelOrder(String orderId) async {
     await _repo.cancelOrder(orderId);
     PosFeedController.muteIncomingSound();
-    RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: orderId, entityType: 'pos', summary: {'status': 'cancelled'}));
+    RealtimeBus.instance.publish(
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        entityType: 'pos',
+        summary: {'status': 'cancelled'},
+      ),
+    );
   }
 
   /// Hapus (soft-delete) order dari laporan/daftar. Alasan wajib (audit).
   Future<void> deleteOrder(String orderId, {required String reason}) async {
     await _repo.deleteOrder(orderId, reason: reason);
-    RealtimeBus.instance.publish(RealtimeEvent(type: 'order.updated', entityId: orderId, entityType: 'pos', summary: {'status': 'deleted'}));
+    RealtimeBus.instance.publish(
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        entityType: 'pos',
+        summary: {'status': 'deleted'},
+      ),
+    );
   }
 
   Future<bool> _run(Future<void> Function() op) async {

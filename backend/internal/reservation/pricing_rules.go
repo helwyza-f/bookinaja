@@ -2,6 +2,10 @@ package reservation
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +44,70 @@ type UpsertPricingRuleReq struct {
 	EndMinute   int     `json:"end_minute"`
 	EffectType  string  `json:"effect_type"`
 	EffectValue float64 `json:"effect_value"`
+}
+
+var ErrInvalidPricingRule = errors.New("aturan harga tidak valid")
+
+func validatePricingRule(req UpsertPricingRuleReq) error {
+	if name := strings.TrimSpace(req.Name); name == "" || len(name) > 120 {
+		return fmt.Errorf("%w: nama wajib diisi (maksimal 120 karakter)", ErrInvalidPricingRule)
+	}
+	if req.Scope != "all" && req.Scope != "resource" {
+		return fmt.Errorf("%w: scope harus all atau resource", ErrInvalidPricingRule)
+	}
+	if req.Scope == "resource" {
+		if req.ResourceID == nil {
+			return fmt.Errorf("%w: resource_id wajib diisi", ErrInvalidPricingRule)
+		}
+		if _, err := uuid.Parse(*req.ResourceID); err != nil {
+			return fmt.Errorf("%w: resource_id tidak valid", ErrInvalidPricingRule)
+		}
+	} else if req.ResourceID != nil && strings.TrimSpace(*req.ResourceID) != "" {
+		return fmt.Errorf("%w: resource_id hanya untuk scope resource", ErrInvalidPricingRule)
+	}
+	if req.StartMinute < 0 || req.StartMinute >= 1440 || req.EndMinute <= 0 || req.EndMinute > 1440 || req.EndMinute == req.StartMinute {
+		return fmt.Errorf("%w: rentang jam tidak valid", ErrInvalidPricingRule)
+	}
+	for _, day := range req.Days {
+		if day < 0 || day > 6 {
+			return fmt.Errorf("%w: hari harus 0 sampai 6", ErrInvalidPricingRule)
+		}
+	}
+	if req.EffectType != "percent" && req.EffectType != "amount" {
+		return fmt.Errorf("%w: effect_type tidak valid", ErrInvalidPricingRule)
+	}
+	if math.IsNaN(req.EffectValue) || math.IsInf(req.EffectValue, 0) || req.EffectValue == 0 || math.Abs(req.EffectValue) > 9999999999.99 {
+		return fmt.Errorf("%w: nilai efek tidak valid", ErrInvalidPricingRule)
+	}
+	return nil
+}
+
+func defaultPricingRuleFields(req UpsertPricingRuleReq) UpsertPricingRuleReq {
+	if req.Scope == "" {
+		req.Scope = "all"
+	}
+	if req.EffectType == "" {
+		req.EffectType = "percent"
+	}
+	if req.EndMinute == 0 {
+		req.EndMinute = 1440
+	}
+	return req
+}
+
+func (r *Repository) validatePricingRuleResource(ctx context.Context, tenantID uuid.UUID, req UpsertPricingRuleReq) error {
+	if req.Scope != "resource" {
+		return nil
+	}
+	id, _ := uuid.Parse(*req.ResourceID)
+	var exists bool
+	if err := r.db.GetContext(ctx, &exists, `SELECT EXISTS(SELECT 1 FROM resources WHERE id = $1 AND tenant_id = $2 AND COALESCE(status, '') <> 'deleted')`, id, tenantID); err != nil {
+		return err
+	}
+	if !exists {
+		return fmt.Errorf("%w: unit tidak ditemukan pada tenant ini", ErrInvalidPricingRule)
+	}
+	return nil
 }
 
 // applyTenantPricingRules — helper terpakai di Preview/Create: delegasi ke engine
@@ -155,20 +223,34 @@ func (s *Service) ListPricingRules(ctx context.Context, tenantID string) ([]Pric
 }
 
 func (s *Service) CreatePricingRule(ctx context.Context, tenantID string, req UpsertPricingRuleReq) (*PricingRule, error) {
+	req = defaultPricingRuleFields(req)
+	if err := validatePricingRule(req); err != nil {
+		return nil, err
+	}
 	tID, err := uuid.Parse(tenantID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.validatePricingRuleResource(ctx, tID, req); err != nil {
 		return nil, err
 	}
 	return s.repo.CreatePricingRule(ctx, tID, req)
 }
 
 func (s *Service) UpdatePricingRule(ctx context.Context, id, tenantID string, req UpsertPricingRuleReq) (*PricingRule, error) {
+	req = defaultPricingRuleFields(req)
+	if err := validatePricingRule(req); err != nil {
+		return nil, err
+	}
 	rID, err := uuid.Parse(id)
 	if err != nil {
 		return nil, err
 	}
 	tID, err := uuid.Parse(tenantID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.validatePricingRuleResource(ctx, tID, req); err != nil {
 		return nil, err
 	}
 	return s.repo.UpdatePricingRule(ctx, rID, tID, req)

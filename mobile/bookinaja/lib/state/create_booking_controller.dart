@@ -4,7 +4,8 @@ import '../models/booking.dart';
 import '../models/catalog.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
-import '../repositories/customer_reservation_repository.dart' show BookingPreview;
+import '../repositories/customer_reservation_repository.dart'
+    show BookingPreview;
 import '../repositories/customers_repository.dart';
 import '../utils/slot_engine.dart';
 import 'async_value.dart';
@@ -14,10 +15,17 @@ enum PhoneStatus { idle, validating, valid, invalid }
 
 /// Flow buat booking: resource → paket → tanggal → slot → durasi → addon → submit.
 class CreateBookingController extends ChangeNotifier {
-  CreateBookingController(this._catalog, this._bookings, this._customers, {this.initialResourceId = ''});
+  CreateBookingController(
+    this._catalog,
+    this._bookings,
+    this._customers, {
+    this.initialResourceId = '',
+    required bool Function() pricingFeatureEnabled,
+  }) : _pricingFeatureEnabled = pricingFeatureEnabled;
   final CatalogRepository _catalog;
   final BookingRepository _bookings;
   final CustomersRepository _customers;
+  final bool Function() _pricingFeatureEnabled;
 
   /// Resource yang langsung dipilih (dari Ops "Mulai"). Kosong = pilih manual.
   final String initialResourceId;
@@ -35,7 +43,8 @@ class CreateBookingController extends ChangeNotifier {
   bool isReturning = false;
 
   // Promo (opsional). Di-preview sebelum submit.
-  ({bool valid, int discount, int finalAmount, String label, String message})? promo;
+  ({bool valid, int discount, int finalAmount, String label, String message})?
+  promo;
   bool checkingPromo = false;
   String promoCodeApplied = ''; // kode (uppercase) yang tervalidasi valid
 
@@ -60,13 +69,16 @@ class CreateBookingController extends ChangeNotifier {
   int get unitMinutes => pkg?.unitDuration ?? 60;
   String get unitLabel => pkg?.unitLabel ?? 'unit';
 
-  List<Addon> get addons =>
-      resource == null ? const [] : _allAddons.where((a) => a.resourceId == resource!.resourceId).toList();
+  List<Addon> get addons => resource == null
+      ? const []
+      : _allAddons.where((a) => a.resourceId == resource!.resourceId).toList();
 
   int get total {
     if (pkg == null) return 0;
     final base = pkg!.price * duration;
-    final add = addons.where((a) => selectedAddonIds.contains(a.itemId)).fold(0, (s, a) => s + a.price);
+    final add = addons
+        .where((a) => selectedAddonIds.contains(a.itemId))
+        .fold(0, (s, a) => s + a.price);
     return base + add;
   }
 
@@ -74,18 +86,23 @@ class CreateBookingController extends ChangeNotifier {
   // harga baris dasar). null = belum ada / tak berlaku → fallback hitung klien.
   BookingPreview? preview;
   Timer? _previewDebounce;
+  int _previewVersion = 0;
+  bool previewingPrice = false;
+  bool previewPriceFailed = false;
 
   /// Harga efektif sebelum promo (aturan harga sudah diterapkan bila ada).
   int get effectiveBase => preview?.grandTotal ?? total;
 
   /// Total setelah promo (kalau ada & valid). Dipakai di ringkasan & submit bar.
-  int get grandTotal => (promo?.valid ?? false) ? promo!.finalAmount : effectiveBase;
+  int get grandTotal =>
+      (promo?.valid ?? false) ? promo!.finalAmount : effectiveBase;
 
   /// Ada efek aturan harga pada pilihan ini?
   bool get hasRuleEffect => preview?.hasRuleEffect ?? false;
 
   @override
   void dispose() {
+    _previewVersion++;
     _previewDebounce?.cancel();
     super.dispose();
   }
@@ -99,8 +116,16 @@ class CreateBookingController extends ChangeNotifier {
     final startMin = _selStartMin(); // menit-mentah (bisa ≥24j utk overnight)
     final step = unitMinutes;
     int availableMin = _closeMin - startMin;
-    final nextBusy = _busy.where((b) => b.startMin > startMin).fold<int?>(null, (m, b) => m == null || b.startMin < m ? b.startMin : m);
-    if (nextBusy != null) availableMin = availableMin < (nextBusy - startMin) ? availableMin : (nextBusy - startMin);
+    final nextBusy = _busy
+        .where((b) => b.startMin > startMin)
+        .fold<int?>(
+          null,
+          (m, b) => m == null || b.startMin < m ? b.startMin : m,
+        );
+    if (nextBusy != null)
+      availableMin = availableMin < (nextBusy - startMin)
+          ? availableMin
+          : (nextBusy - startMin);
     final max = availableMin ~/ step;
     return max > 0 ? max : 1;
   }
@@ -113,7 +138,12 @@ class CreateBookingController extends ChangeNotifier {
     if (pkg == null || isInterday || slot == null) return 'none';
     final startMin = _selStartMin();
     final closeRoom = _closeMin - startMin;
-    final nextBusy = _busy.where((b) => b.startMin > startMin).fold<int?>(null, (m, b) => m == null || b.startMin < m ? b.startMin : m);
+    final nextBusy = _busy
+        .where((b) => b.startMin > startMin)
+        .fold<int?>(
+          null,
+          (m, b) => m == null || b.startMin < m ? b.startMin : m,
+        );
     final busyRoom = nextBusy == null ? null : nextBusy - startMin;
     if (busyRoom != null && busyRoom <= closeRoom) return 'busy';
     return 'close';
@@ -130,10 +160,21 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   DateTime _startLocal() {
-    if (isInterday) return DateTime(date.year, date.month, date.day, _openMin ~/ 60, _openMin % 60);
+    if (isInterday)
+      return DateTime(
+        date.year,
+        date.month,
+        date.day,
+        _openMin ~/ 60,
+        _openMin % 60,
+      );
     // Pakai menit-mentah + Duration → slot dini hari (mis. 1470 = 00:30) otomatis
     // jatuh ke tanggal berikutnya, bukan tanggal yang sama.
-    return DateTime(date.year, date.month, date.day).add(Duration(minutes: _selStartMin()));
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).add(Duration(minutes: _selStartMin()));
   }
 
   /// Waktu mulai/selesai booking (untuk kartu Rangkuman Jadwal).
@@ -148,7 +189,10 @@ class CreateBookingController extends ChangeNotifier {
     return s?.add(Duration(minutes: unitMinutes * duration));
   }
 
-  bool get isToday => date.year == DateTime.now().year && date.month == DateTime.now().month && date.day == DateTime.now().day;
+  bool get isToday =>
+      date.year == DateTime.now().year &&
+      date.month == DateTime.now().month &&
+      date.day == DateTime.now().day;
 
   /// Slot mulai (HH:mm) + status — hanya untuk paket non-interday.
   /// Ketersediaan dihitung per 1 unit (bukan durasi penuh) supaya slot tidak
@@ -168,7 +212,12 @@ class CreateBookingController extends ChangeNotifier {
       final end = s + window;
       final overlaps = _busy.any((b) => s < b.endMin && end > b.startMin);
       final past = isToday && s < nowMin;
-      out.add((label: _fmt(s), startMin: s, available: !overlaps && !past, past: past));
+      out.add((
+        label: _fmt(s),
+        startMin: s,
+        available: !overlaps && !past,
+        past: past,
+      ));
     }
     return out;
   }
@@ -192,7 +241,9 @@ class CreateBookingController extends ChangeNotifier {
       notifyListeners();
       // Pre-select resource kalau datang dari Ops "Mulai".
       if (initialResourceId.isNotEmpty) {
-        final match = list.where((e) => e.resourceId == initialResourceId).toList();
+        final match = list
+            .where((e) => e.resourceId == initialResourceId)
+            .toList();
         if (match.isNotEmpty) await selectResource(match.first);
       }
     } catch (e) {
@@ -237,7 +288,10 @@ class CreateBookingController extends ChangeNotifier {
   /// Preview kode promo. Butuh paket & slot (untuk non-interday) sudah dipilih.
   Future<void> applyPromo(String code) async {
     final trimmed = code.trim();
-    if (trimmed.isEmpty || pkg == null || (!isInterday && slot == null) || resource == null) {
+    if (trimmed.isEmpty ||
+        pkg == null ||
+        (!isInterday && slot == null) ||
+        resource == null) {
       promo = null;
       notifyListeners();
       return;
@@ -255,7 +309,13 @@ class CreateBookingController extends ChangeNotifier {
       promo = res;
       promoCodeApplied = res.valid ? trimmed.toUpperCase() : '';
     } catch (_) {
-      promo = (valid: false, discount: 0, finalAmount: total, label: '', message: 'Gagal memvalidasi promo.');
+      promo = (
+        valid: false,
+        discount: 0,
+        finalAmount: total,
+        label: '',
+        message: 'Gagal memvalidasi promo.',
+      );
       promoCodeApplied = '';
     }
     checkingPromo = false;
@@ -272,14 +332,19 @@ class CreateBookingController extends ChangeNotifier {
   /// Jadwalkan refresh harga efektif (aturan harga fleksibel) setelah pilihan
   /// berubah. Preview lama langsung dibuang agar UI tak menampilkan angka basi.
   void _schedulePreview() {
+    final version = ++_previewVersion;
     _previewDebounce?.cancel();
     preview = null;
+    previewingPrice = false;
+    previewPriceFailed = false;
+    if (!_pricingFeatureEnabled()) return;
     if (pkg == null || (!isInterday && slot == null)) return;
     final resourceId = resource?.resourceId ?? '';
     if (resourceId.isEmpty) return;
     final itemIds = [pkg!.itemId, ...selectedAddonIds];
     final startLocal = _startLocal();
     final dur = duration;
+    previewingPrice = true;
     _previewDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
         final res = await _bookings.previewBooking(
@@ -289,18 +354,28 @@ class CreateBookingController extends ChangeNotifier {
           durationUnits: dur,
         );
         // Abaikan hasil basi bila pilihan sudah berubah sejak request dikirim.
-        if (duration == dur && _startLocal().millisecondsSinceEpoch == startLocal.millisecondsSinceEpoch) {
+        if (version == _previewVersion) {
           preview = res;
+          previewingPrice = false;
           notifyListeners();
         }
       } catch (_) {
-        // Preview gagal (mis. tenant belum publish) → pakai hitung klien.
+        if (version == _previewVersion) {
+          previewingPrice = false;
+          previewPriceFailed = true;
+          notifyListeners();
+        }
       }
     });
   }
 
   /// Langkah 1: pilih resource → masuk builder.
   Future<void> selectResource(ResourceEntry r) async {
+    _previewVersion++;
+    _previewDebounce?.cancel();
+    preview = null;
+    previewingPrice = false;
+    previewPriceFailed = false;
     resource = r;
     pkg = null;
     slot = null;
@@ -372,13 +447,18 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   /// Isi customer langsung dari daftar (picker) — nomor + nama sekaligus.
-  void pickCustomer({required String name, required String phone, String tier = ''}) {
+  void pickCustomer({
+    required String name,
+    required String phone,
+    String tier = '',
+  }) {
     foundCustomer = name.isNotEmpty ? (name: name, tier: tier) : null;
     notifyListeners();
   }
 
   /// Muat daftar pelanggan (untuk picker "pilih dari daftar").
-  Future<List<({String id, String name, String phone, String tier})>> customerList() async {
+  Future<List<({String id, String name, String phone, String tier})>>
+  customerList() async {
     final list = await _customers.list();
     return list
         .map((c) => (id: c.id, name: c.name, phone: c.phone, tier: c.tier))
@@ -391,7 +471,8 @@ class CreateBookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get canSubmit => pkg != null && (isInterday || slot != null) && !submitting;
+  bool get canSubmit =>
+      pkg != null && (isInterday || slot != null) && !submitting;
 
   /// Submit → kembalikan Booking untuk daftar (null kalau gagal).
   Future<Booking?> submit({required String name, required String phone}) async {
@@ -419,7 +500,9 @@ class CreateBookingController extends ChangeNotifier {
           ? '${_dmy(date)} · $duration ${pkg!.unitLabel}'
           : '$slot · $duration ${pkg!.unitLabel}';
       // Pakai UUID asli dari server agar detail langsung bisa dibuka.
-      final id = created.id.isNotEmpty ? created.id : 'BKN-${DateTime.now().millisecondsSinceEpoch % 10000}';
+      final id = created.id.isNotEmpty
+          ? created.id
+          : 'BKN-${DateTime.now().millisecondsSinceEpoch % 10000}';
       final code = created.code.isNotEmpty
           ? created.code
           : (id.length > 8 ? id.substring(0, 8).toUpperCase() : id);
@@ -446,5 +529,6 @@ class CreateBookingController extends ChangeNotifier {
     final m = min % (24 * 60);
     return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
   }
+
   String _dmy(DateTime d) => '${d.day}/${d.month}';
 }

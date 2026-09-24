@@ -51,7 +51,12 @@ class DineInMenuScreen extends StatefulWidget {
     required String tenantId,
     String? tenantName,
     bool readOnly = false,
-  }) : this(key: key, tenantId: tenantId, tenantName: tenantName, readOnly: readOnly);
+  }) : this(
+         key: key,
+         tenantId: tenantId,
+         tenantName: tenantName,
+         readOnly: readOnly,
+       );
 
   @override
   State<DineInMenuScreen> createState() => _DineInMenuScreenState();
@@ -139,7 +144,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       if (!_fromScan) {
         try {
           tablesEnabled = (await _repo.tables(_tenantId)).isNotEmpty;
-        } catch (_) {/* abaikan */}
+        } catch (_) {
+          /* abaikan */
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -220,15 +227,20 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   /// Buka scanner (mode kembalikan token), resolve, ikat meja bila cocok tenant.
   Future<void> _scanTableFromCart() async {
     final token = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const TableScanScreen(returnToken: true)),
+      MaterialPageRoute(
+        builder: (_) => const TableScanScreen(returnToken: true),
+      ),
     );
     if (token == null || token.isEmpty || !mounted) return;
     try {
       final resolved = await _repo.resolveTable(token);
       if (!mounted) return;
       if (resolved.tenantId != _tenantId) {
-        BkToast.error(context, 'QR meja ini dari tempat lain',
-            subtitle: 'Scan QR di meja tempat ini, ya.');
+        BkToast.error(
+          context,
+          'QR meja ini dari tempat lain',
+          subtitle: 'Scan QR di meja tempat ini, ya.',
+        );
         return;
       }
       setState(() {
@@ -237,7 +249,8 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         _tableLabel = resolved.tableLabel;
       });
     } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal membaca QR meja', subtitle: 'Coba lagi.');
+      if (mounted)
+        BkToast.error(context, 'Gagal membaca QR meja', subtitle: 'Coba lagi.');
     }
   }
 
@@ -339,7 +352,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                   if (_categories.isNotEmpty) _categoryBar(),
                 ],
               ),
-              child: _buildBody(topPadding: 54 + (_categories.isNotEmpty ? 44.0 : 0.0) + 8),
+              child: _buildBody(
+                topPadding: 54 + (_categories.isNotEmpty ? 44.0 : 0.0) + 8,
+              ),
             )
           : _buildBody(),
       bottomNavigationBar: _buildBottomBar(),
@@ -360,13 +375,26 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
             isDense: true,
             hintText: 'Cari menu…',
             hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-            prefixIcon: const Icon(Icons.search_rounded, color: BK.ink3, size: 20),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: BK.ink3,
+              size: 20,
+            ),
             filled: true,
             fillColor: BK.bg,
             contentPadding: EdgeInsets.zero,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.makan)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              borderSide: const BorderSide(color: BK.line),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              borderSide: const BorderSide(color: BK.line),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              borderSide: const BorderSide(color: BK.makan),
+            ),
           ),
         ),
       ),
@@ -388,7 +416,10 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
           ),
           child: Text(
             label,
-            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: sel ? Colors.white : BK.ink2),
+            style: BKText.bodySm.copyWith(
+              fontWeight: FontWeight.w700,
+              color: sel ? Colors.white : BK.ink2,
+            ),
           ),
         ),
       ),
@@ -467,7 +498,10 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
               padding: const EdgeInsets.only(top: 6, bottom: 8),
               child: Text(
                 entry.key.toUpperCase(),
-                style: BKText.hint.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4),
+                style: BKText.hint.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                ),
               ),
             ),
           // Katalog grid ala kasir (2 kolom): gambar persegi + kontrol qty
@@ -501,35 +535,68 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
         ),
         child: SafeArea(
           top: false,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2))),
-            Flexible(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-                shrinkWrap: true,
-                children: [
-                  if ((item.imageUrl ?? '').isNotEmpty)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(BK.radius),
-                      child: AspectRatio(
-                        aspectRatio: 16 / 10,
-                        child: BkImage(item.imageUrl, cdnWidth: 640, fit: BoxFit.cover,
-                            error: Container(color: BK.card2, alignment: Alignment.center, child: const Icon(Icons.restaurant, color: BK.ink3))),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: BK.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                  shrinkWrap: true,
+                  children: [
+                    if ((item.imageUrl ?? '').isNotEmpty)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(BK.radius),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 10,
+                          child: BkImage(
+                            item.imageUrl,
+                            cdnWidth: 640,
+                            fit: BoxFit.cover,
+                            error: Container(
+                              color: BK.card2,
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.restaurant,
+                                color: BK.ink3,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 14),
+                    Text(item.name, style: BKText.t20),
+                    const SizedBox(height: 6),
+                    Text(
+                      _rupiah(item.price),
+                      style: BKText.bodyLg.copyWith(
+                        fontWeight: FontWeight.w900,
+                        color: BK.makan,
                       ),
                     ),
-                  const SizedBox(height: 14),
-                  Text(item.name, style: BKText.t20),
-                  const SizedBox(height: 6),
-                  Text(_rupiah(item.price), style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900, color: BK.makan)),
-                  if (item.description.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(item.description, style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.5)),
+                    if (item.description.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        item.description,
+                        style: BKText.bodySmN.copyWith(
+                          color: BK.ink2,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
@@ -540,7 +607,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
   Widget _menuCard(FnbItem item) {
     final qty = _cart[item.id] ?? 0;
     return InkWell(
-      onTap: widget.readOnly ? () => _showItemDetail(item) : () => _setQty(item, qty + 1),
+      onTap: widget.readOnly
+          ? () => _showItemDetail(item)
+          : () => _setQty(item, qty + 1),
       borderRadius: BorderRadius.circular(BK.radius),
       child: Container(
         decoration: BoxDecoration(
@@ -554,7 +623,9 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
             Stack(
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(BK.radius),
+                  ),
                   child: AspectRatio(
                     aspectRatio: 1,
                     child: BkImage(
@@ -563,7 +634,11 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                       error: Container(
                         color: BK.card2,
                         alignment: Alignment.center,
-                        child: const Icon(Icons.restaurant, color: BK.ink3, size: 26),
+                        child: const Icon(
+                          Icons.restaurant,
+                          color: BK.ink3,
+                          size: 26,
+                        ),
                       ),
                     ),
                   ),
@@ -587,12 +662,18 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                       item.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                      style: BKText.bodyMd.copyWith(
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       _rupiah(item.price),
-                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.makan),
+                      style: BKText.bodySm.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: BK.makan,
+                      ),
                     ),
                   ],
                 ),
@@ -606,56 +687,69 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
 
   /// "+" bulat mengambang saat qty 0 (ukuran setara kasir admin).
   Widget _addFab(FnbItem item) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _setQty(item, 1),
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: BK.makan,
-            borderRadius: BorderRadius.circular(BK.rSm),
-            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
-          ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
-        ),
-      );
+    behavior: HitTestBehavior.opaque,
+    onTap: () => _setQty(item, 1),
+    child: Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: BK.makan,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        boxShadow: const [
+          BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3)),
+        ],
+      ),
+      child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
+    ),
+  );
 
   /// Stepper pil [− n +] mengambang saat item sudah dipilih (setara kasir).
   /// Dibungkus GestureDetector opaque agar ketukan di sela tombol tak tembus ke
   /// tap "tambah" kartu di belakangnya.
   Widget _qtyPill(FnbItem item, int qty) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {},
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(BK.rSm),
-            boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
+    behavior: HitTestBehavior.opaque,
+    onTap: () {},
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        boxShadow: const [
+          BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3)),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _stepBtn(
+            qty > 1 ? Icons.remove : Icons.delete_outline_rounded,
+            () => _setQty(item, qty - 1),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _stepBtn(qty > 1 ? Icons.remove : Icons.delete_outline_rounded, () => _setQty(item, qty - 1)),
-            Container(
-              constraints: const BoxConstraints(minWidth: 30),
-              alignment: Alignment.center,
-              child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
+          Container(
+            constraints: const BoxConstraints(minWidth: 30),
+            alignment: Alignment.center,
+            child: Text(
+              '$qty',
+              style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900),
             ),
-            _stepBtn(Icons.add, () => _setQty(item, qty + 1)),
-          ]),
-        ),
-      );
+          ),
+          _stepBtn(Icons.add, () => _setQty(item, qty + 1)),
+        ],
+      ),
+    ),
+  );
 
   Widget _stepBtn(IconData icon, VoidCallback onTap) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          child: Icon(icon, size: 20, color: BK.makan),
-        ),
-      );
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      child: Icon(icon, size: 20, color: BK.makan),
+    ),
+  );
 
   Widget? _buildBottomBar() {
     if (widget.readOnly) return null;
@@ -685,7 +779,10 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                       SizedBox(width: 12),
                       Text(
                         'Mengirim pesanan…',
-                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white),
+                        style: BKText.titleSm.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ],
                   )
@@ -702,19 +799,28 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
                         ),
                         child: Text(
                           '$_itemCount',
-                          style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900, color: Colors.white),
+                          style: BKText.bodyLg.copyWith(
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Lihat keranjang',
-                          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white),
+                          style: BKText.titleSm.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                       Text(
                         _rupiah(_total),
-                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: Colors.white),
+                        style: BKText.titleSm.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       const Icon(
@@ -764,6 +870,7 @@ class _CartReviewSheet extends StatefulWidget {
   final Map<String, int> initialCart;
   final String tenantId;
   final String fixedTableLabel;
+
   /// Tenant punya QR meja aktif (non-scan) → tampilkan ajakan scan agar pesanan
   /// diantar ke meja, sbg alternatif "Ambil di kasir".
   final bool tablesEnabled;
@@ -779,6 +886,10 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   // Harga efektif keranjang (aturan harga fleksibel) — server-authoritative.
   CartPricingPreview? _preview;
   Timer? _priceDebounce;
+  int _priceVersion = 0;
+  bool _priceChecking = false;
+  bool _priceCheckFailed = false;
+  bool _pricingRuleSeen = false;
 
   bool get _isScan => widget.fixedTableLabel.isNotEmpty;
 
@@ -790,6 +901,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
 
   @override
   void dispose() {
+    _priceVersion++;
     _notesCtrl.dispose();
     _priceDebounce?.cancel();
     super.dispose();
@@ -800,21 +912,34 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   bool get _hasRuleEffect => _preview?.hasRuleEffect ?? false;
 
   void _refreshPrice() {
+    final version = ++_priceVersion;
     _priceDebounce?.cancel();
     _preview = null;
+    _priceChecking = false;
+    _priceCheckFailed = false;
     final subtotal = _total;
     if (subtotal <= 0 || widget.tenantId.isEmpty) return;
+    _priceChecking = true;
     _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
         final res = await context.read<DineInRepository>().pricingPreview(
-              tenantId: widget.tenantId,
-              subtotal: subtotal,
-            );
-        if (mounted && subtotal == _total) {
-          setState(() => _preview = res);
+          tenantId: widget.tenantId,
+          subtotal: subtotal,
+        );
+        if (mounted && version == _priceVersion) {
+          setState(() {
+            _preview = res;
+            if (res.hasRuleEffect) _pricingRuleSeen = true;
+            _priceChecking = false;
+          });
         }
       } catch (_) {
-        // Gagal → pakai _total apa adanya, jangan blokir checkout.
+        if (mounted && version == _priceVersion) {
+          setState(() {
+            _priceChecking = false;
+            _priceCheckFailed = true;
+          });
+        }
       }
     });
   }
@@ -835,14 +960,13 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   bool get _canSubmit => _lines.isNotEmpty;
 
   void _setQty(FnbItem m, int qty) {
-    setState(() {
-      if (qty <= 0) {
-        _cart.remove(m.id);
-      } else {
-        _cart[m.id] = qty;
-      }
-    });
+    if (qty <= 0) {
+      _cart.remove(m.id);
+    } else {
+      _cart[m.id] = qty;
+    }
     _refreshPrice();
+    setState(() {});
   }
 
   void _submit() {
@@ -890,14 +1014,14 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Text(
-                'Ringkasan pesanan',
-                style: BKText.t17,
-              ),
+              const Text('Ringkasan pesanan', style: BKText.t17),
               const Spacer(),
               Text(
                 '${lines.fold<int>(0, (a, m) => a + (_cart[m.id] ?? 0))} item',
-                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink3),
+                style: BKText.bodySm.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: BK.ink3,
+                ),
               ),
             ],
           ),
@@ -939,7 +1063,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                                   m.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700),
+                                  style: BKText.bodyLg.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
@@ -958,7 +1084,10 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                               const SizedBox(height: 5),
                               Text(
                                 _rupiah(m.price * (_cart[m.id] ?? 0)),
-                                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.makan),
+                                style: BKText.bodySm.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: BK.makan,
+                                ),
                               ),
                             ],
                           ),
@@ -977,7 +1106,10 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
             children: [
               Text(
                 _hasRuleEffect ? 'Subtotal' : 'Total',
-                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2),
+                style: BKText.bodyStrong.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: BK.ink2,
+                ),
               ),
               const Spacer(),
               Text(
@@ -985,7 +1117,9 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                 style: BKText.titleSm.copyWith(
                   fontWeight: FontWeight.w900,
                   color: _hasRuleEffect ? BK.ink2 : BK.ink,
-                  decoration: _hasRuleEffect ? TextDecoration.lineThrough : TextDecoration.none,
+                  decoration: _hasRuleEffect
+                      ? TextDecoration.lineThrough
+                      : TextDecoration.none,
                 ),
               ),
             ],
@@ -997,7 +1131,10 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
                 Expanded(
                   child: Text(
                     _preview!.appliedRules.map((r) => r.name).join(' • '),
-                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2),
+                    style: BKText.bodyStrong.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: BK.ink2,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1013,10 +1150,28 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text('Total', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
+                Text(
+                  'Total',
+                  style: BKText.bodyStrong.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: BK.ink2,
+                  ),
+                ),
                 const Spacer(),
-                Text(_rupiah(_effectiveTotal), style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900)),
+                Text(
+                  _rupiah(_effectiveTotal),
+                  style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
+                ),
               ],
+            ),
+          ],
+          if (_pricingRuleSeen && (_priceChecking || _priceCheckFailed)) ...[
+            const SizedBox(height: 8),
+            Text(
+              _priceChecking
+                  ? 'Memeriksa harga akhir…'
+                  : 'Harga akhir akan dikonfirmasi saat pesanan dibuat.',
+              style: BKText.captionN,
             ),
           ],
           const SizedBox(height: 12),
@@ -1075,21 +1230,36 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.qr_code_scanner_rounded, size: 20, color: BK.accent),
+                  const Icon(
+                    Icons.qr_code_scanner_rounded,
+                    size: 20,
+                    color: BK.accent,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Duduk di sini? Scan QR meja',
-                            style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+                        Text(
+                          'Duduk di sini? Scan QR meja',
+                          style: BKText.bodyMd.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: BK.accent,
+                          ),
+                        ),
                         const SizedBox(height: 1),
-                        Text('Pesanan diantar langsung ke mejamu',
-                            style: BKText.captionN.copyWith(color: BK.ink2)),
+                        Text(
+                          'Pesanan diantar langsung ke mejamu',
+                          style: BKText.captionN.copyWith(color: BK.ink2),
+                        ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, size: 20, color: BK.accent),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: BK.accent,
+                  ),
                 ],
               ),
             ),
@@ -1148,12 +1318,18 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
               const SizedBox(width: 10),
               Text(
                 label,
-                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: enabled ? Colors.white : BK.ink3),
+                style: BKText.titleSm.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: enabled ? Colors.white : BK.ink3,
+                ),
               ),
               const Spacer(),
               Text(
                 _rupiah(_effectiveTotal),
-                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: enabled ? Colors.white : BK.ink3),
+                style: BKText.titleSm.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: enabled ? Colors.white : BK.ink3,
+                ),
               ),
             ],
           ),
@@ -1182,10 +1358,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
         btn(Icons.remove, () => _setQty(m, qty - 1)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text(
-            '$qty',
-            style: BKText.t145,
-          ),
+          child: Text('$qty', style: BKText.t145),
         ),
         btn(Icons.add, () => _setQty(m, qty + 1)),
       ],

@@ -74,13 +74,15 @@ void main() async {
   // system bar. Buat kedua bar transparan dengan ikon gelap (tema terang) —
   // inset bawah ditangani global di MaterialApp.builder agar tak ada konten
   // ketutup nav bawah di layar mana pun.
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarIconBrightness: Brightness.dark,
-    systemNavigationBarContrastEnforced: false,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
+    ),
+  );
   await BkFeedbackSettings.instance.load(); // preferensi haptic/suara lokal
   await AppVersionInfo.ensureLoaded(); // versi+build utk ditampilkan di layar (dari pubspec)
   final api = ApiClient();
@@ -106,7 +108,8 @@ void main() async {
   // customer, guard mencegah refresh realtime menembak endpoint AdminOnly (403).
   final adminNotificationsController = AdminNotificationsController(
     adminNotificationsRepo,
-    isAdminSession: () => authController.isLoggedIn && !authController.isCustomer,
+    isAdminSession: () =>
+        authController.isLoggedIn && !authController.isCustomer,
   );
 
   // Push notification (FCM) — best-effort; gagal init tak menghentikan app.
@@ -246,28 +249,49 @@ class BookinajaAdmin extends StatelessWidget {
         Provider<ResourceAdminRepository>.value(value: resourceAdminRepo),
         Provider<DiscoveryRepository>.value(value: discoveryRepo),
         Provider<CustomerBookingRepository>.value(value: customerBookingRepo),
-        Provider<CustomerReservationRepository>.value(value: customerReservationRepo),
+        Provider<CustomerReservationRepository>.value(
+          value: customerReservationRepo,
+        ),
         Provider<CustomerPaymentRepository>.value(value: customerPaymentRepo),
         Provider<FavoritesRepository>.value(value: favoritesRepo),
         Provider<NotificationsRepository>.value(value: notificationsRepo),
-        Provider<AdminNotificationsRepository>.value(value: adminNotificationsRepo),
+        Provider<AdminNotificationsRepository>.value(
+          value: adminNotificationsRepo,
+        ),
         Provider<ReviewsRepository>.value(value: reviewsRepo),
         Provider<LoyaltyRepository>.value(value: loyaltyRepo),
         ChangeNotifierProvider.value(value: notificationsController),
         ChangeNotifierProvider.value(value: adminNotificationsController),
         ChangeNotifierProvider.value(value: authController),
-        ChangeNotifierProvider(create: (_) => DiscoveryController(discoveryRepo)),
-        ChangeNotifierProvider(create: (_) => MyBookingsController(customerBookingRepo)),
+        ChangeNotifierProvider(
+          create: (_) => DiscoveryController(discoveryRepo),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => MyBookingsController(customerBookingRepo),
+        ),
         ChangeNotifierProvider(create: (_) => BookingsController(bookingRepo)),
         ChangeNotifierProvider(
-            create: (_) => DashboardController(bookingRepo, posRepo: posRepo, reportsRepo: reportsRepo)),
-        ChangeNotifierProvider(create: (_) => PosController(posRepo)),
+          create: (_) => DashboardController(
+            bookingRepo,
+            posRepo: posRepo,
+            reportsRepo: reportsRepo,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => PosController(
+            posRepo,
+            pricingFeatureEnabled: () =>
+                authController.hasFeature('pricing_rules_flexible'),
+          ),
+        ),
         ChangeNotifierProvider(
           create: (_) => CustomersController(customersRepo),
         ),
         ChangeNotifierProvider(create: (_) => PosFeedController(posFeedRepo)),
         ChangeNotifierProvider(create: (_) => CashController(cashRepo)),
-        ChangeNotifierProvider(create: (_) => InventoryController(inventoryRepo)),
+        ChangeNotifierProvider(
+          create: (_) => InventoryController(inventoryRepo),
+        ),
       ],
       child: MaterialApp(
         title: 'Bookinaja',
@@ -326,7 +350,9 @@ class _AuthGateState extends State<_AuthGate> {
     super.initState();
     // Frame pertama _AuthGate = SplashScreen (booting=true) yang identik native.
     // Lepas native splash begitu tergambar → handoff mulus, splash app terlihat.
-    WidgetsBinding.instance.addPostFrameCallback((_) => FlutterNativeSplash.remove());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => FlutterNativeSplash.remove(),
+    );
     Future<void>.delayed(_minSplash, () {
       if (mounted) setState(() => _minSplashDone = true);
     });
@@ -410,7 +436,9 @@ class _HomeShellState extends State<HomeShell> {
         context.read<BookingsController>().load();
       }
       context.read<DashboardController>().load();
-      context.read<AdminNotificationsController>().refresh(); // badge lonceng staff
+      context
+          .read<AdminNotificationsController>()
+          .refresh(); // badge lonceng staff
       PushService.instance.syncToken(); // daftarkan token FCM staff
     });
   }

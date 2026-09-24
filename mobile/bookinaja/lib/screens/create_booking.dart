@@ -14,6 +14,7 @@ import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
 import '../state/create_booking_controller.dart';
+import '../state/auth_controller.dart';
 import '../state/bookings_controller.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
@@ -35,6 +36,8 @@ class CreateBookingScreen extends StatelessWidget with FullWidthPage {
         ctx.read<BookingRepository>(),
         ctx.read<CustomersRepository>(),
         initialResourceId: initialResourceId,
+        pricingFeatureEnabled: () =>
+            ctx.read<AuthController>().hasFeature('pricing_rules_flexible'),
       )..load(),
       child: const _Flow(),
     );
@@ -231,8 +234,9 @@ class _FlowState extends State<_Flow> {
             : _wrap(context, c, _builderStep(c)),
         // Submit di bottom bar untuk HP & tablet portrait; di landscape (dua-
         // panel) submit pindah ke panel kanan.
-        bottomNavigationBar:
-            (onResourceStep || _twoPanel(context)) ? null : _submitBar(c),
+        bottomNavigationBar: (onResourceStep || _twoPanel(context))
+            ? null
+            : _submitBar(c),
       ),
     );
   }
@@ -260,11 +264,14 @@ class _FlowState extends State<_Flow> {
             icon: Icons.inventory_2_outlined,
             color: BK.ink3,
             title: 'Belum ada resource',
-            hint: 'Buat dulu resource yang bisa dibooking — mis. ruangan, lapangan, atau konsol.',
+            hint:
+                'Buat dulu resource yang bisa dibooking — mis. ruangan, lapangan, atau konsol.',
             action: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: BK.accent),
               onPressed: () async {
-                await Navigator.of(context).push(adaptiveRoute(const ResourcesScreen()));
+                await Navigator.of(
+                  context,
+                ).push(adaptiveRoute(const ResourcesScreen()));
                 if (context.mounted) c.load();
               },
               icon: const Icon(Icons.add),
@@ -276,16 +283,17 @@ class _FlowState extends State<_Flow> {
         final cats = <String>{
           for (final r in list)
             if (r.category.trim().isNotEmpty) r.category.trim(),
-        }.toList()
-          ..sort();
+        }.toList()..sort();
         final categories = ['Semua', ...cats];
         // Kategori aktif bisa hilang bila data berubah — jatuhkan ke "Semua".
         final activeCat = categories.contains(_resCat) ? _resCat : 'Semua';
 
         final q = _resQuery.trim().toLowerCase();
         final filtered = list.where((r) {
-          final matchCat = activeCat == 'Semua' || r.category.trim() == activeCat;
-          final matchQ = q.isEmpty ||
+          final matchCat =
+              activeCat == 'Semua' || r.category.trim() == activeCat;
+          final matchQ =
+              q.isEmpty ||
               r.resourceName.toLowerCase().contains(q) ||
               r.category.toLowerCase().contains(q);
           return matchCat && matchQ;
@@ -299,7 +307,11 @@ class _FlowState extends State<_Flow> {
                 onChanged: (v) => setState(() => _resQuery = v),
                 decoration: InputDecoration(
                   hintText: 'Cari resource / kategori…',
-                  prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    size: 20,
+                    color: BK.ink3,
+                  ),
                   isDense: true,
                   filled: true,
                   fillColor: BK.card,
@@ -440,7 +452,9 @@ class _FlowState extends State<_Flow> {
                     child: TextField(
                       controller: _phone,
                       keyboardType: TextInputType.phone,
-                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
+                      style: BKText.titleSm.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                       decoration: const InputDecoration(
                         hintText: 'Nomor WhatsApp',
                         border: InputBorder.none,
@@ -462,7 +476,9 @@ class _FlowState extends State<_Flow> {
                     child: TextField(
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
-                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w600),
+                      style: BKText.titleSm.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                       decoration: const InputDecoration(
                         hintText: 'Nama customer',
                         border: InputBorder.none,
@@ -505,10 +521,7 @@ class _FlowState extends State<_Flow> {
           _dateRow(c),
           Padding(
             padding: const EdgeInsets.only(top: 8, left: 2, bottom: 14),
-            child: Text(
-              _fullDate(c.date),
-              style: BKText.bodySm,
-            ),
+            child: Text(_fullDate(c.date), style: BKText.bodySm),
           ),
 
           // Urutan mengikuti web: pilih SLOT dulu, baru DURASI (paket interday
@@ -529,7 +542,10 @@ class _FlowState extends State<_Flow> {
                     Expanded(
                       child: Text(
                         'Paket ${c.unitLabel} mulai otomatis di jam buka tenant — tanpa pilih slot jam.',
-                        style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.accent),
+                        style: BKText.caption.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: BK.accent,
+                        ),
                       ),
                     ),
                   ],
@@ -539,10 +555,7 @@ class _FlowState extends State<_Flow> {
             Container(key: _durationKey),
             _durationBlock(c),
           ] else ...[
-            if (c.busyLoading)
-              _slotSkeleton()
-            else
-              _slotSection(c),
+            if (c.busyLoading) _slotSkeleton() else _slotSection(c),
             AnimatedSize(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
@@ -569,85 +582,122 @@ class _FlowState extends State<_Flow> {
                     children: [
                       if (c.startAt != null) _scheduleSummary(c),
 
-          if (c.addons.isNotEmpty && (c.isInterday || c.slot != null)) ...[
-            _label('ADD-ON'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final a in c.addons)
-                  _choice(
-                    '${a.name} · Rp${rupiah(a.price)}',
-                    c.selectedAddonIds.contains(a.itemId),
-                    () => c.toggleAddon(a.itemId),
-                  ),
-              ],
-            ),
-          ],
+                      if (c.addons.isNotEmpty &&
+                          (c.isInterday || c.slot != null)) ...[
+                        _label('ADD-ON'),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final a in c.addons)
+                              _choice(
+                                '${a.name} · Rp${rupiah(a.price)}',
+                                c.selectedAddonIds.contains(a.itemId),
+                                () => c.toggleAddon(a.itemId),
+                              ),
+                          ],
+                        ),
+                      ],
 
-          // Promo + rincian ada di panel kanan saat landscape (dua-panel) →
-          // jangan duplikat di kiri. Portrait/HP tetap tampil di sini.
-          if ((c.isInterday || c.slot != null) && !_twoPanel(context)) ...[
-            _label('PROMO (OPSIONAL)'),
-            _promoRow(c),
+                      // Promo + rincian ada di panel kanan saat landscape (dua-panel) →
+                      // jangan duplikat di kiri. Portrait/HP tetap tampil di sini.
+                      if ((c.isInterday || c.slot != null) &&
+                          !_twoPanel(context)) ...[
+                        _label('PROMO (OPSIONAL)'),
+                        _promoRow(c),
 
-            _label('RINGKASAN'),
-            BKCard(
-              // Ringkasan lengkap (sejajar panel landscape): identitas + jadwal
-              // dulu, baru rincian harga & total.
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _sumRow(
-                    'Customer',
-                    _name.text.trim().isEmpty ? 'Belum diisi' : _name.text.trim(),
-                    sub: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
-                    muted: _name.text.trim().isEmpty,
-                  ),
-                  if (c.resource != null)
-                    _sumRow('Resource', c.resource!.resourceName,
-                        sub: c.resource!.category.trim().isEmpty
-                            ? null
-                            : c.resource!.category),
-                  _sumRow('Paket', c.pkg!.name,
-                      trailing: 'Rp${rupiah(c.pkg!.price)}/${c.pkg!.unitLabel}'),
-                  if (c.startAt != null && c.endAt != null) ...[
-                    _sumRow('Tanggal', _fullDate(c.startAt!)),
-                    _sumRow('Waktu', '${_hm(c.startAt!)} – ${_hm(c.endAt!)}'),
-                  ],
-                  const Divider(height: 20, color: BK.line),
-                  _lineItem(
-                    c.pkg!.name,
-                    'Rp${rupiah(c.pkg!.price * c.duration)}',
-                    sub: '${c.duration} ${c.unitLabel} × Rp${rupiah(c.pkg!.price)}',
-                  ),
-                  for (final a in c.addons.where(
-                    (a) => c.selectedAddonIds.contains(a.itemId),
-                  ))
-                    _lineItem(a.name, 'Rp${rupiah(a.price)}'),
-                  if (c.hasRuleEffect)
-                    _lineItem(
-                      c.preview!.appliedRules.map((r) => r.name).join(' • '),
-                      '${c.preview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(c.preview!.ruleDiscount.abs())}',
-                      valueColor: c.preview!.ruleDiscount < 0 ? BK.live : BK.ink2,
-                    ),
-                  if (c.promo?.valid ?? false)
-                    _lineItem('Promo ${c.promo!.label}',
-                        '− Rp${rupiah(c.promo!.discount)}', valueColor: BK.live),
-                  const Divider(height: 20, color: BK.line),
-                  Row(
-                    children: [
-                      Text('Total',
-                          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
-                      const Spacer(),
-                      Text('Rp${rupiah(c.grandTotal)}',
-                          style: BKText.h2.copyWith(color: BK.accent)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+                        _label('RINGKASAN'),
+                        BKCard(
+                          // Ringkasan lengkap (sejajar panel landscape): identitas + jadwal
+                          // dulu, baru rincian harga & total.
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _sumRow(
+                                'Customer',
+                                _name.text.trim().isEmpty
+                                    ? 'Belum diisi'
+                                    : _name.text.trim(),
+                                sub: _phone.text.trim().isEmpty
+                                    ? null
+                                    : _phone.text.trim(),
+                                muted: _name.text.trim().isEmpty,
+                              ),
+                              if (c.resource != null)
+                                _sumRow(
+                                  'Resource',
+                                  c.resource!.resourceName,
+                                  sub: c.resource!.category.trim().isEmpty
+                                      ? null
+                                      : c.resource!.category,
+                                ),
+                              _sumRow(
+                                'Paket',
+                                c.pkg!.name,
+                                trailing:
+                                    'Rp${rupiah(c.pkg!.price)}/${c.pkg!.unitLabel}',
+                              ),
+                              if (c.startAt != null && c.endAt != null) ...[
+                                _sumRow('Tanggal', _fullDate(c.startAt!)),
+                                _sumRow(
+                                  'Waktu',
+                                  '${_hm(c.startAt!)} – ${_hm(c.endAt!)}',
+                                ),
+                              ],
+                              const Divider(height: 20, color: BK.line),
+                              _lineItem(
+                                c.pkg!.name,
+                                'Rp${rupiah(c.pkg!.price * c.duration)}',
+                                sub:
+                                    '${c.duration} ${c.unitLabel} × Rp${rupiah(c.pkg!.price)}',
+                              ),
+                              for (final a in c.addons.where(
+                                (a) => c.selectedAddonIds.contains(a.itemId),
+                              ))
+                                _lineItem(a.name, 'Rp${rupiah(a.price)}'),
+                              if (c.hasRuleEffect)
+                                _lineItem(
+                                  c.preview!.appliedRules
+                                      .map((r) => r.name)
+                                      .join(' • '),
+                                  '${c.preview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(c.preview!.ruleDiscount.abs())}',
+                                  valueColor: c.preview!.ruleDiscount < 0
+                                      ? BK.live
+                                      : BK.ink2,
+                                ),
+                              if (c.previewingPrice || c.previewPriceFailed)
+                                _lineItem(
+                                  'Harga',
+                                  c.previewingPrice
+                                      ? 'Memeriksa harga akhir…'
+                                      : 'Dikonfirmasi saat booking dibuat',
+                                ),
+                              if (c.promo?.valid ?? false)
+                                _lineItem(
+                                  'Promo ${c.promo!.label}',
+                                  '− Rp${rupiah(c.promo!.discount)}',
+                                  valueColor: BK.live,
+                                ),
+                              const Divider(height: 20, color: BK.line),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Total',
+                                    style: BKText.titleSm.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    'Rp${rupiah(c.grandTotal)}',
+                                    style: BKText.h2.copyWith(color: BK.accent),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   )
                 : const SizedBox(width: double.infinity),
@@ -718,7 +768,10 @@ class _FlowState extends State<_Flow> {
           Expanded(
             child: Text(
               text,
-              style: BKText.hint.copyWith(fontWeight: FontWeight.w500, color: color),
+              style: BKText.hint.copyWith(
+                fontWeight: FontWeight.w500,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -775,14 +828,23 @@ class _FlowState extends State<_Flow> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          i == 0 ? 'Hari ini' : i == 1 ? 'Besok' : _dow(d.weekday),
-                          style: BKText.small.copyWith(fontWeight: FontWeight.w600, color: on ? Colors.white70 : BK.ink3),
+                          i == 0
+                              ? 'Hari ini'
+                              : i == 1
+                              ? 'Besok'
+                              : _dow(d.weekday),
+                          style: BKText.small.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: on ? Colors.white70 : BK.ink3,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${d.day}',
-                        style: BKText.t17.copyWith(color: on ? Colors.white : BK.ink),
+                        style: BKText.t17.copyWith(
+                          color: on ? Colors.white : BK.ink,
+                        ),
                       ),
                     ],
                   ),
@@ -915,17 +977,17 @@ class _FlowState extends State<_Flow> {
           padding: const EdgeInsets.only(top: 6, left: 2),
           child: Text(
             'Promo ${c.promo!.label} aktif · potongan Rp${rupiah(c.promo!.discount)}',
-            style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.live),
+            style: BKText.caption.copyWith(
+              fontWeight: FontWeight.w600,
+              color: BK.live,
+            ),
           ),
         ),
     ],
   );
 
   Widget _submitBar(CreateBookingController c) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: _submitButton(c),
-    ),
+    child: Padding(padding: const EdgeInsets.all(16), child: _submitButton(c)),
   );
 
   // Tombol submit dipakai bersama: bottom bar (HP) & panel ringkasan (tablet).
@@ -985,10 +1047,12 @@ class _FlowState extends State<_Flow> {
 
   Widget _wrap(BuildContext context, CreateBookingController c, Widget form) {
     if (_twoPanel(context)) {
-      return Row(children: [
-        Expanded(child: form),
-        _summaryPanel(c),
-      ]);
+      return Row(
+        children: [
+          Expanded(child: form),
+          _summaryPanel(c),
+        ],
+      );
     }
     if (context.isTablet) {
       // Portrait tablet: center + batasi lebar (Row+Spacer jaga tinggi tetap
@@ -1034,16 +1098,24 @@ class _FlowState extends State<_Flow> {
                 children: [
                   _sumRow(
                     'Customer',
-                    _name.text.trim().isEmpty ? 'Belum diisi' : _name.text.trim(),
+                    _name.text.trim().isEmpty
+                        ? 'Belum diisi'
+                        : _name.text.trim(),
                     sub: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
                     muted: _name.text.trim().isEmpty,
                   ),
                   if (r != null)
-                    _sumRow('Resource', r.resourceName,
-                        sub: r.category.trim().isEmpty ? null : r.category),
+                    _sumRow(
+                      'Resource',
+                      r.resourceName,
+                      sub: r.category.trim().isEmpty ? null : r.category,
+                    ),
                   if (c.pkg != null)
-                    _sumRow('Paket', c.pkg!.name,
-                        trailing: 'Rp${rupiah(c.pkg!.price)}/${c.pkg!.unitLabel}'),
+                    _sumRow(
+                      'Paket',
+                      c.pkg!.name,
+                      trailing: 'Rp${rupiah(c.pkg!.price)}/${c.pkg!.unitLabel}',
+                    ),
                   const Divider(height: 22, color: BK.line),
                   if (hasSchedule) ...[
                     _sumRow('Tanggal', _fullDate(c.startAt!)),
@@ -1051,13 +1123,21 @@ class _FlowState extends State<_Flow> {
                   ] else
                     Text(
                       'Pilih paket & jadwal dulu untuk melihat ringkasan waktu.',
-                      style: BKText.captionN.copyWith(color: BK.ink3, height: 1.4),
+                      style: BKText.captionN.copyWith(
+                        color: BK.ink3,
+                        height: 1.4,
+                      ),
                     ),
                   // Promo + status customer hanya relevan setelah jadwal jelas.
                   if (canMoney) ...[
                     const SizedBox(height: 18),
-                    Text('PROMO (OPSIONAL)',
-                        style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+                    Text(
+                      'PROMO (OPSIONAL)',
+                      style: BKText.small.copyWith(
+                        color: BK.ink3,
+                        letterSpacing: 1,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     _promoRow(c),
                   ],
@@ -1083,16 +1163,26 @@ class _FlowState extends State<_Flow> {
                     ))
                       _row(a.name, 'Rp${rupiah(a.price)}'),
                     if (c.promo?.valid ?? false)
-                      _row('Promo ${c.promo!.label}',
-                          '− Rp${rupiah(c.promo!.discount)}', valueColor: BK.live),
+                      _row(
+                        'Promo ${c.promo!.label}',
+                        '− Rp${rupiah(c.promo!.discount)}',
+                        valueColor: BK.live,
+                      ),
                     const Divider(height: 18, color: BK.line),
                   ],
-                  Row(children: [
-                    Text('Total', style: BKText.bodyN.copyWith(color: BK.ink2)),
-                    const Spacer(),
-                    Text('Rp${rupiah(c.grandTotal)}',
-                        style: BKText.h2.copyWith(color: BK.accent)),
-                  ]),
+                  Row(
+                    children: [
+                      Text(
+                        'Total',
+                        style: BKText.bodyN.copyWith(color: BK.ink2),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'Rp${rupiah(c.grandTotal)}',
+                        style: BKText.h2.copyWith(color: BK.accent),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   _submitButton(c),
                 ],
@@ -1104,30 +1194,52 @@ class _FlowState extends State<_Flow> {
     );
   }
 
-  Widget _sumRow(String label, String value, {String? sub, String? trailing, bool muted = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _sumRow(
+    String label,
+    String value, {
+    String? sub,
+    String? trailing,
+    bool muted = false,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(label, style: BKText.captionN.copyWith(color: BK.ink3)),
               const SizedBox(height: 2),
-              Text(value,
-                  style: muted
-                      ? BKText.bodyStrong.copyWith(color: BK.ink3, fontWeight: FontWeight.w600)
-                      : BKText.bodyStrong),
+              Text(
+                value,
+                style: muted
+                    ? BKText.bodyStrong.copyWith(
+                        color: BK.ink3,
+                        fontWeight: FontWeight.w600,
+                      )
+                    : BKText.bodyStrong,
+              ),
               if (sub != null && sub.isNotEmpty) ...[
                 const SizedBox(height: 1),
                 Text(sub, style: BKText.captionN.copyWith(color: BK.ink3)),
               ],
-            ]),
+            ],
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 10),
-            Text(trailing,
-                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
-          ],
-        ]),
-      );
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 10),
+          Text(
+            trailing,
+            style: BKText.bodySm.copyWith(
+              fontWeight: FontWeight.w800,
+              color: BK.accent,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 
   Widget _label(String t) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
@@ -1150,15 +1262,16 @@ class _FlowState extends State<_Flow> {
             color: BK.accent,
             borderRadius: BorderRadius.circular(BK.r6),
           ),
-          child: Text(
-            num,
-            style: BKText.micro.copyWith(color: Colors.white),
-          ),
+          child: Text(num, style: BKText.micro.copyWith(color: Colors.white)),
         ),
         const SizedBox(width: 8),
         Text(
           title.toUpperCase(),
-          style: BKText.caption.copyWith(fontWeight: FontWeight.w800, color: BK.ink, letterSpacing: 0.8),
+          style: BKText.caption.copyWith(
+            fontWeight: FontWeight.w800,
+            color: BK.ink,
+            letterSpacing: 0.8,
+          ),
         ),
       ],
     ),
@@ -1205,8 +1318,8 @@ class _FlowState extends State<_Flow> {
     final capHint = reason == 'busy'
         ? 'Maks $maxDur ${c.unitLabel} — dibatasi jadwal yang sudah terisi setelahnya.'
         : (reason == 'close' && maxDur <= 3)
-            ? 'Maks $maxDur ${c.unitLabel} — sampai jam tutup.'
-            : null;
+        ? 'Maks $maxDur ${c.unitLabel} — sampai jam tutup.'
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1262,7 +1375,10 @@ class _FlowState extends State<_Flow> {
                     children: [
                       Text(
                         '$val',
-                        style: BKText.h2.copyWith(color: on ? Colors.white : BK.ink, height: 1),
+                        style: BKText.h2.copyWith(
+                          color: on ? Colors.white : BK.ink,
+                          height: 1,
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -1293,11 +1409,19 @@ class _FlowState extends State<_Flow> {
             padding: const EdgeInsets.only(top: 8, left: 2),
             child: Row(
               children: [
-                Icon(reason == 'busy' ? Icons.block_flipped : Icons.nightlight_round,
-                    size: 13, color: BK.ink3),
+                Icon(
+                  reason == 'busy'
+                      ? Icons.block_flipped
+                      : Icons.nightlight_round,
+                  size: 13,
+                  color: BK.ink3,
+                ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: Text(capHint, style: BKText.captionN.copyWith(color: BK.ink3)),
+                  child: Text(
+                    capHint,
+                    style: BKText.captionN.copyWith(color: BK.ink3),
+                  ),
                 ),
               ],
             ),
@@ -1348,7 +1472,11 @@ class _FlowState extends State<_Flow> {
                 SizedBox(width: 7),
                 Text(
                   'RANGKUMAN JADWAL',
-                  style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent, letterSpacing: 0.8),
+                  style: BKText.small.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: BK.accent,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ],
             ),
@@ -1370,10 +1498,7 @@ class _FlowState extends State<_Flow> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        hm(s),
-                        style: BKText.h1.copyWith(height: 1),
-                      ),
+                      Text(hm(s), style: BKText.h1.copyWith(height: 1)),
                       const SizedBox(height: 3),
                       Text(
                         _fullDate(s),
@@ -1422,12 +1547,19 @@ class _FlowState extends State<_Flow> {
             const Divider(height: 22, color: BK.line),
             Row(
               children: [
-                const Icon(Icons.check_circle_outline, size: 15, color: BK.live),
+                const Icon(
+                  Icons.check_circle_outline,
+                  size: 15,
+                  color: BK.live,
+                ),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
                     'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
-                    style: BKText.captionN.copyWith(fontWeight: FontWeight.w700, color: BK.ink2),
+                    style: BKText.captionN.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: BK.ink2,
+                    ),
                   ),
                 ),
               ],
@@ -1441,10 +1573,14 @@ class _FlowState extends State<_Flow> {
   // Skeleton saat memuat ketersediaan — tinggi mirip picker (tab + label + grid)
   // supaya ganti tanggal tak menyentak layout (dulu spinner tengah bikin melompat).
   Widget _slotSkeleton() {
-    Widget box(double h, {double w = double.infinity, double r = BK.rSm}) => Container(
+    Widget box(double h, {double w = double.infinity, double r = BK.rSm}) =>
+        Container(
           width: w,
           height: h,
-          decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(r)),
+          decoration: BoxDecoration(
+            color: BK.card2,
+            borderRadius: BorderRadius.circular(r),
+          ),
         );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1453,7 +1589,10 @@ class _FlowState extends State<_Flow> {
         const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [box(12, w: 120, r: BK.r6), box(20, w: 70, r: BK.r20)],
+          children: [
+            box(12, w: 120, r: BK.r6),
+            box(20, w: 70, r: BK.r20),
+          ],
         ),
         const SizedBox(height: 10),
         GridView.builder(
@@ -1508,13 +1647,8 @@ class _FlowState extends State<_Flow> {
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
       children: [
-        Expanded(
-          child: Text(k, style: BKText.bodyMdN),
-        ),
-        Text(
-          v,
-          style: BKText.bodyMd.copyWith(color: valueColor),
-        ),
+        Expanded(child: Text(k, style: BKText.bodyMdN)),
+        Text(v, style: BKText.bodyMd.copyWith(color: valueColor)),
       ],
     ),
   );
@@ -1524,7 +1658,12 @@ class _FlowState extends State<_Flow> {
 
   // Baris item ringkasan: nama (+ sub kecil opsional) kiri, nominal tebal kanan.
   // Ritme vertikal konsisten antar item → kartu RINGKASAN terbaca rapi.
-  Widget _lineItem(String name, String amount, {String? sub, Color? valueColor}) => Padding(
+  Widget _lineItem(
+    String name,
+    String amount, {
+    String? sub,
+    Color? valueColor,
+  }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1533,7 +1672,10 @@ class _FlowState extends State<_Flow> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+              Text(
+                name,
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700),
+              ),
               if (sub != null && sub.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(sub, style: BKText.captionN.copyWith(color: BK.ink3)),
@@ -1542,9 +1684,13 @@ class _FlowState extends State<_Flow> {
           ),
         ),
         const SizedBox(width: 12),
-        Text(amount,
-            style: BKText.bodyMd.copyWith(
-                fontWeight: FontWeight.w800, color: valueColor ?? BK.ink)),
+        Text(
+          amount,
+          style: BKText.bodyMd.copyWith(
+            fontWeight: FontWeight.w800,
+            color: valueColor ?? BK.ink,
+          ),
+        ),
       ],
     ),
   );
@@ -1705,8 +1851,8 @@ class _ResourceCard extends StatelessWidget {
     final priceLabel = prices.isEmpty
         ? '-'
         : prices.length == 1
-            ? 'Rp${rupiah(prices.first)}'
-            : 'mulai Rp${rupiah(prices.first)}';
+        ? 'Rp${rupiah(prices.first)}'
+        : 'mulai Rp${rupiah(prices.first)}';
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(BK.radius),
@@ -1718,7 +1864,9 @@ class _ResourceCard extends StatelessWidget {
             Stack(
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(BK.radius)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(BK.radius),
+                  ),
                   child: AspectRatio(
                     aspectRatio: 1,
                     child: r.hasImage
@@ -1726,8 +1874,10 @@ class _ResourceCard extends StatelessWidget {
                             imageUrl: cdnImage(r.imageUrl, width: 320),
                             fit: BoxFit.cover,
                             fadeInDuration: const Duration(milliseconds: 150),
-                            placeholder: (ctx, _) => _ResThumb(label: r.resourceName, loading: true),
-                            errorWidget: (ctx, _, _) => _ResThumb(label: r.resourceName),
+                            placeholder: (ctx, _) =>
+                                _ResThumb(label: r.resourceName, loading: true),
+                            errorWidget: (ctx, _, _) =>
+                                _ResThumb(label: r.resourceName),
                           )
                         : _ResThumb(label: r.resourceName),
                   ),
@@ -1737,14 +1887,20 @@ class _ResourceCard extends StatelessWidget {
                     left: 8,
                     top: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: BK.scrimStrong,
                         borderRadius: BorderRadius.circular(BK.rPill),
                       ),
                       child: Text(
                         r.category.trim(),
-                        style: BKText.label.copyWith(color: Colors.white, letterSpacing: .2),
+                        style: BKText.label.copyWith(
+                          color: Colors.white,
+                          letterSpacing: .2,
+                        ),
                       ),
                     ),
                   ),
@@ -1761,14 +1917,20 @@ class _ResourceCard extends StatelessWidget {
                       r.resourceName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                      style: BKText.bodyMd.copyWith(
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       '$priceLabel · ${r.packages.length} paket',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
+                      style: BKText.bodySm.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: BK.accent,
+                      ),
                     ),
                   ],
                 ),
@@ -1793,13 +1955,22 @@ class _ResThumb extends StatelessWidget {
     // Saat memuat gambar → shimmer (bukan spinner) agar selaras bahasa skeleton
     // app & terasa lebih halus.
     if (loading) {
-      return const BKSkeleton(width: double.infinity, height: double.infinity, radius: 0);
+      return const BKSkeleton(
+        width: double.infinity,
+        height: double.infinity,
+        radius: 0,
+      );
     }
-    final initial = label.trim().isNotEmpty ? label.trim()[0].toUpperCase() : '?';
+    final initial = label.trim().isNotEmpty
+        ? label.trim()[0].toUpperCase()
+        : '?';
     return Container(
       color: BK.accentSoft,
       alignment: Alignment.center,
-      child: Text(initial, style: BKText.h1.copyWith(fontSize: 34, color: BK.accent)),
+      child: Text(
+        initial,
+        style: BKText.h1.copyWith(fontSize: 34, color: BK.accent),
+      ),
     );
   }
 }

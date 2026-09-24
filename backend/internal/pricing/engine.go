@@ -7,6 +7,7 @@ package pricing
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,16 +20,16 @@ import (
 // Rule — representasi murni satu aturan harga (tanpa tag DB). reservation &
 // sales memetakan baris pricing_rules mereka ke tipe ini sebelum Apply.
 type Rule struct {
-	Name        string
-	Active      bool
-	Priority    int
-	Scope       string // all | resource
-	ResourceID  *uuid.UUID
-	Days        []int64 // 0=Min..6=Sab; kosong = semua hari
-	StartMinute int
-	EndMinute   int
-	EffectType  string // percent | amount
-	EffectValue float64
+	Name        string     `json:"name"`
+	Active      bool       `json:"active"`
+	Priority    int        `json:"priority"`
+	Scope       string     `json:"scope"` // all | resource
+	ResourceID  *uuid.UUID `json:"resource_id,omitempty"`
+	Days        []int64    `json:"days"` // 0=Min..6=Sab; kosong = semua hari
+	StartMinute int        `json:"start_minute"`
+	EndMinute   int        `json:"end_minute"`
+	EffectType  string     `json:"effect_type"` // percent | amount
+	EffectValue float64    `json:"effect_value"`
 }
 
 // Applied — jejak satu aturan yang benar-benar terpakai (untuk snapshot & nota).
@@ -67,10 +68,7 @@ func Apply(rules []Rule, resourceID uuid.UUID, localStart time.Time, base float6
 		if r.Scope == "resource" && (r.ResourceID == nil || *r.ResourceID != resourceID) {
 			continue
 		}
-		if !matchesDay(r.Days, dow) {
-			continue
-		}
-		if minuteOfDay < r.StartMinute || minuteOfDay >= r.EndMinute {
+		if !matchesWindow(r, dow, minuteOfDay) {
 			continue
 		}
 		var delta float64
@@ -82,18 +80,32 @@ func Apply(rules []Rule, resourceID uuid.UUID, localStart time.Time, base float6
 		if delta == 0 {
 			continue
 		}
+		if total+delta < 0 {
+			delta = -total
+		}
+		if delta == 0 {
+			continue
+		}
 		total += delta
 		applied = append(applied, Applied{Name: r.Name, Delta: delta})
 	}
 	if len(applied) == 0 {
 		return base, nil
 	}
-	if total < 0 {
-		// harga tak boleh negatif; koreksi delta terakhir agar snapshot konsisten.
-		applied[len(applied)-1].Delta -= total
-		total = 0
-	}
+	// Rupiah pada booking, POS, dan nota harus memakai pembulatan yang sama.
+	rounded := math.Round(total)
+	applied[len(applied)-1].Delta += rounded - total
+	total = rounded
 	return total, applied
+}
+
+func matchesWindow(r Rule, dow, minute int) bool {
+	if r.EndMinute > r.StartMinute {
+		return matchesDay(r.Days, dow) && minute >= r.StartMinute && minute < r.EndMinute
+	}
+	// Rentang lintas tengah malam memakai hari ketika aturan DIMULAI.
+	return (minute >= r.StartMinute && matchesDay(r.Days, dow)) ||
+		(minute < r.EndMinute && matchesDay(r.Days, (dow+6)%7))
 }
 
 func matchesDay(days []int64, dow int) bool {
@@ -142,6 +154,15 @@ func (e *Engine) Enabled(ctx context.Context, tenantID uuid.UUID) bool {
 		return false
 	}
 	return e.active(ctx, tenantID)
+}
+
+// ActiveRules mengambil definisi rule saat order dibuat. Hasilnya dapat disimpan
+// sebagai snapshot agar perubahan plan atau rule tidak mengubah bon terbuka.
+func (e *Engine) ActiveRules(ctx context.Context, tenantID uuid.UUID) ([]Rule, error) {
+	if e == nil || !e.active(ctx, tenantID) {
+		return []Rule{}, nil
+	}
+	return e.loadActive(ctx, tenantID)
 }
 
 func (e *Engine) active(ctx context.Context, tenantID uuid.UUID) bool {

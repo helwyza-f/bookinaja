@@ -65,21 +65,36 @@ func (r *Repository) CreateOrder(ctx context.Context, order Order) (*Order, erro
 	if strings.TrimSpace(order.Channel) == "" {
 		order.Channel = "kasir"
 	}
+	// Snapshot dilakukan sebelum item ditambahkan. [] membekukan kondisi tanpa
+	// aturan, sehingga perubahan rule/plan sesudah bon dibuat tidak mengubah bon.
+	rules, err := r.pricing.ActiveRules(ctx, order.TenantID)
+	if err != nil {
+		return nil, fmt.Errorf("memuat aturan harga saat membuat order: %w", err)
+	}
+	rawRules, err := json.Marshal(rules)
+	if err != nil {
+		return nil, fmt.Errorf("snapshot aturan harga: %w", err)
+	}
+	order.PricingRuleConfigSnapshot = pricing.JSONB(rawRules)
+	tz := r.resolveTenantLocation(ctx, order.TenantID).String()
+	order.PricingRuleTimezone = &tz
 	query := `
 		INSERT INTO sales_orders (
 			id, tenant_id, customer_id, resource_id, order_kind, access_token, order_number,
 			status, subtotal, discount_amount, grand_total, paid_amount,
+			pricing_rule_config_snapshot, pricing_rule_timezone,
 			balance_due, payment_status, payment_method, notes,
 			channel, table_id, table_label,
 			created_by_user_id, completed_at, created_at, updated_at
 		) VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :order_kind, :access_token, :order_number,
 			:status, :subtotal, :discount_amount, :grand_total, :paid_amount,
+			:pricing_rule_config_snapshot, :pricing_rule_timezone,
 			:balance_due, :payment_status, :payment_method, :notes,
 			:channel, :table_id, :table_label,
 			:created_by_user_id, :completed_at, :created_at, :updated_at
 		)`
-	_, err := r.db.NamedExecContext(ctx, query, order)
+	_, err = r.db.NamedExecContext(ctx, query, order)
 	return &order, err
 }
 
@@ -1229,7 +1244,7 @@ func (r *Repository) recalculateOrderTotalsTx(ctx context.Context, tx *sqlx.Tx, 
 	// Hitung ulang aturan harga fleksibel atas subtotal terkini. Delta disimpan di
 	// pricing_rule_discount (negatif = turun) agar konsumsi SQL total konsisten &
 	// tersnapshot untuk nota/laporan/audit. Idempoten: dipanggil tiap item berubah.
-	pricingDelta, ruleSnapshot, baseSubtotal, err := r.computeOrderPricingTx(ctx, tx, orderID)
+	pricingDelta, ruleSnapshot, configSnapshot, baseSubtotal, err := r.computeOrderPricingTx(ctx, tx, orderID)
 	if err != nil {
 		return err
 	}
@@ -1240,6 +1255,7 @@ func (r *Repository) recalculateOrderTotalsTx(ctx context.Context, tx *sqlx.Tx, 
 			base_subtotal = $2::numeric,
 			pricing_rule_discount = $3::numeric,
 			pricing_rule_snapshot = $4,
+			pricing_rule_config_snapshot = COALESCE(so.pricing_rule_config_snapshot, $5::jsonb),
 			grand_total = GREATEST($2::numeric + $3::numeric - COALESCE(so.discount_amount, 0), 0),
 			balance_due = GREATEST(GREATEST($2::numeric + $3::numeric - COALESCE(so.discount_amount, 0), 0) - COALESCE(so.paid_amount, 0), 0),
 			payment_status = CASE
@@ -1249,44 +1265,101 @@ func (r *Repository) recalculateOrderTotalsTx(ctx context.Context, tx *sqlx.Tx, 
 				ELSE 'unpaid'
 			END,
 			updated_at = NOW()
-		WHERE so.id = $1`, orderID, baseSubtotal, pricingDelta, ruleSnapshot)
+		WHERE so.id = $1`, orderID, baseSubtotal, pricingDelta, ruleSnapshot, configSnapshot)
 	return err
 }
 
 // computeOrderPricingTx menjumlah baris order (dalam tx) lalu menerapkan aturan
-// harga fleksibel tenant (scope 'all' saja untuk POS) pada jam saat ini di zona
+// harga fleksibel tenant (scope 'all' saja untuk POS) pada jam pembuatan order di zona
 // waktu tenant. Mengembalikan delta aturan (negatif = turun), snapshot JSON aturan
 // terpakai (NULL bila tak ada), dan base subtotal. Aman saat engine nil/dorman.
-func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) (float64, interface{}, float64, error) {
+func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) (float64, interface{}, interface{}, float64, error) {
 	var head struct {
-		TenantID uuid.UUID `db:"tenant_id"`
-		Subtotal float64   `db:"subtotal"`
+		TenantID     uuid.UUID     `db:"tenant_id"`
+		CreatedAt    time.Time     `db:"created_at"`
+		Subtotal     float64       `db:"subtotal"`
+		RuleConfig   pricing.JSONB `db:"pricing_rule_config_snapshot"`
+		RuleApplied  pricing.JSONB `db:"pricing_rule_snapshot"`
+		RuleDiscount float64       `db:"pricing_rule_discount"`
+		RuleTimezone *string       `db:"pricing_rule_timezone"`
 	}
 	err := tx.GetContext(ctx, &head, `
-		SELECT so.tenant_id AS tenant_id,
+		SELECT so.tenant_id AS tenant_id, so.created_at AS created_at,
+		       so.pricing_rule_config_snapshot, so.pricing_rule_snapshot,
+		       so.pricing_rule_discount, so.pricing_rule_timezone,
 		       COALESCE((SELECT SUM(subtotal) FROM sales_order_items WHERE sales_order_id = so.id), 0) AS subtotal
 		FROM sales_orders so WHERE so.id = $1`, orderID)
 	if err != nil {
-		return 0, nil, 0, err
+		return 0, nil, nil, 0, err
 	}
 	base := head.Subtotal
-	// Dorman-aware: lewati resolusi tz + pemuatan aturan bila fitur tak aktif.
-	if r.pricing == nil || base <= 0 || !r.pricing.Enabled(ctx, head.TenantID) {
-		return 0, nil, base, nil
+	configSnapshot := head.RuleConfig
+	if len(configSnapshot) == 0 {
+		// Bon sebelum migration 000115: bekukan efek lama sebagai nominal tetap.
+		// Definisi historis tidak ada, jadi jangan mengambil rule/plan hari ini.
+		rules, err := legacyOrderRules(head.RuleApplied, head.RuleDiscount)
+		if err != nil {
+			return 0, nil, nil, 0, err
+		}
+		raw, err := json.Marshal(rules)
+		if err != nil {
+			return 0, nil, nil, 0, err
+		}
+		configSnapshot = pricing.JSONB(raw)
 	}
-	loc := r.resolveTenantLocation(ctx, head.TenantID)
-	localNow := time.Now().In(loc)
+	if base <= 0 {
+		return 0, nil, configSnapshot, base, nil
+	}
+	var rules []pricing.Rule
+	if err := json.Unmarshal(configSnapshot, &rules); err != nil {
+		return 0, nil, nil, 0, fmt.Errorf("snapshot aturan harga order rusak: %w", err)
+	}
+	var loc *time.Location
+	if head.RuleTimezone != nil {
+		loc, _ = time.LoadLocation(*head.RuleTimezone)
+	}
+	if loc == nil {
+		loc = r.resolveTenantLocation(ctx, head.TenantID)
+	}
+	localStart := head.CreatedAt.In(loc)
 	// resourceID nil → hanya aturan scope 'all' yang berlaku untuk item menu POS.
-	eff, applied := r.pricing.EffectiveBase(ctx, head.TenantID, uuid.Nil, localNow, base)
+	eff, applied := pricing.Apply(rules, uuid.Nil, localStart, base)
 	delta := eff - base
 	if len(applied) == 0 || delta == 0 {
-		return 0, nil, base, nil
+		return 0, nil, configSnapshot, base, nil
 	}
 	snapshot, mErr := json.Marshal(applied)
 	if mErr != nil {
-		return delta, nil, base, nil
+		return 0, nil, nil, 0, mErr
 	}
-	return delta, pricing.JSONB(snapshot), base, nil
+	return delta, pricing.JSONB(snapshot), configSnapshot, base, nil
+}
+
+func legacyOrderRules(snapshot pricing.JSONB, recordedDelta float64) ([]pricing.Rule, error) {
+	rules := []pricing.Rule{}
+	if recordedDelta == 0 {
+		return rules, nil
+	}
+	var applied []pricing.Applied
+	if len(snapshot) > 0 {
+		if err := json.Unmarshal(snapshot, &applied); err != nil {
+			return nil, fmt.Errorf("snapshot aturan harga lama rusak: %w", err)
+		}
+	}
+	if len(applied) == 0 {
+		applied = []pricing.Applied{{Name: "Aturan harga lama", Delta: recordedDelta}}
+	}
+	applied[len(applied)-1].Delta += recordedDelta - pricing.TotalDelta(applied)
+	for _, a := range applied {
+		if a.Delta == 0 {
+			continue
+		}
+		rules = append(rules, pricing.Rule{
+			Name: a.Name, Active: true, Scope: "all", StartMinute: 0,
+			EndMinute: 1440, EffectType: "amount", EffectValue: a.Delta,
+		})
+	}
+	return rules, nil
 }
 
 // PreviewPricing menerapkan aturan harga fleksibel (scope 'all') pada subtotal

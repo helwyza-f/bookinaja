@@ -99,3 +99,53 @@ func TestApply_PercentFromBaseNotCompounded(t *testing.T) {
 		t.Fatalf("persen harus dari base awal, dapat %v", got)
 	}
 }
+
+func TestApply_OvernightUsesStartDay(t *testing.T) {
+	rules := []Rule{{Name: "Senin malam", Active: true, Scope: "all", Days: []int64{1},
+		StartMinute: 22 * 60, EndMinute: 2 * 60, EffectType: "percent", EffectValue: -10}}
+	for _, tc := range []struct {
+		at   time.Time
+		want float64
+	}{
+		{mondayAt(23, 0), 9000},
+		{mondayAt(0, 30).Add(24 * time.Hour), 9000}, // Selasa dini hari masih milik Senin
+		{mondayAt(2, 0).Add(24 * time.Hour), 10000},
+		{mondayAt(0, 30), 10000}, // Senin dini hari milik Minggu
+	} {
+		got, _ := Apply(rules, uuid.Nil, tc.at, 10000)
+		if got != tc.want {
+			t.Errorf("at %v: got %v, want %v", tc.at, got, tc.want)
+		}
+	}
+}
+
+func TestApply_RoundsRupiahAndKeepsSnapshotBalanced(t *testing.T) {
+	rules := []Rule{{Name: "Diskon", Active: true, Scope: "all", EndMinute: 1440,
+		EffectType: "percent", EffectValue: -12.5}}
+	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 101)
+	if eff != 88 || 101+TotalDelta(applied) != eff {
+		t.Fatalf("effective=%v applied=%+v", eff, applied)
+	}
+}
+
+func TestApply_StackingIsAdditiveAndCapped(t *testing.T) {
+	rules := []Rule{
+		{Name: "A", Active: true, Scope: "all", EndMinute: 1440, EffectType: "percent", EffectValue: -60},
+		{Name: "B", Active: true, Scope: "all", EndMinute: 1440, EffectType: "percent", EffectValue: -60},
+	}
+	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 100)
+	if eff != 0 || TotalDelta(applied) != -100 {
+		t.Fatalf("effective=%v applied=%+v", eff, applied)
+	}
+}
+
+func TestApply_PriorityOrderMattersAtZero(t *testing.T) {
+	rules := []Rule{
+		{Name: "Diskon", Active: true, Scope: "all", EndMinute: 1440, EffectType: "amount", EffectValue: -200},
+		{Name: "Biaya", Active: true, Scope: "all", EndMinute: 1440, EffectType: "amount", EffectValue: 10},
+	}
+	eff, applied := Apply(rules, uuid.Nil, mondayAt(12, 0), 100)
+	if eff != 10 || len(applied) != 2 || applied[0].Delta != -100 || applied[1].Delta != 10 {
+		t.Fatalf("effective=%v applied=%+v", eff, applied)
+	}
+}

@@ -275,6 +275,10 @@ func (h *Handler) CreatePricingRule(c *gin.Context) {
 	}
 	rule, err := h.service.CreatePricingRule(c.Request.Context(), tenantID, req)
 	if err != nil {
+		if errors.Is(err, ErrInvalidPricingRule) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MEMBUAT ATURAN HARGA"})
 		return
 	}
@@ -291,6 +295,10 @@ func (h *Handler) UpdatePricingRule(c *gin.Context) {
 	}
 	rule, err := h.service.UpdatePricingRule(c.Request.Context(), id, tenantID, req)
 	if err != nil {
+		if errors.Is(err, ErrInvalidPricingRule) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MEMPERBARUI ATURAN HARGA"})
 		return
 	}

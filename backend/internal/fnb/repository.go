@@ -318,6 +318,9 @@ func (r *Repository) CreateOrder(ctx context.Context, tenantID uuid.UUID, create
 		}
 	}
 	grandTotal := base + ruleDelta
+	if err := confirmExpectedTotal(req.ExpectedTotal, grandTotal); err != nil {
+		return nil, err
+	}
 
 	order := Order{
 		ID:                  orderID,
@@ -391,6 +394,13 @@ func (r *Repository) CreateOrder(ctx context.Context, tenantID uuid.UUID, create
 		return nil, err
 	}
 	return r.GetOrderByID(ctx, tenantID, orderID)
+}
+
+func confirmExpectedTotal(expected *float64, actual float64) error {
+	if expected != nil && *expected != actual {
+		return fmt.Errorf("harga berubah menjadi Rp%.0f; periksa total dan konfirmasi ulang", actual)
+	}
+	return nil
 }
 
 func (r *Repository) ListOrders(ctx context.Context, tenantID uuid.UUID, source string, limit int) ([]Order, error) {
