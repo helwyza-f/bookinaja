@@ -76,7 +76,6 @@ export const BILLING_PLANS: BillingPlanDefinition[] = [
       "Semua fitur Free",
       "Kasir/POS lengkap",
       "Kelola metode pembayaran",
-      "Aturan harga fleksibel",
       "CRM dasar",
     ],
     adminFeatures: [

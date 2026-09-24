@@ -32,7 +32,6 @@ export const FEATURE_CATALOG: FeatureCategory[] = [
     features: [
       { key: "pos_workflow", label: "Kasir / POS", description: "Alur kasir lengkap untuk transaksi harian." },
       { key: "inventory", label: "Stok / Inventory", description: "Kelola stok & stock opname." },
-      { key: "pricing_rules_flexible", label: "Aturan harga fleksibel", description: "Harga dinamis, diskon, aturan per kondisi." },
       { key: "advanced_receipt_branding", label: "Branding nota/struk", description: "Template & branding struk, kontrol printer." },
       { key: "advanced_automation_controls", label: "Automasi lanjutan", description: "Kontrol automasi operasional lanjutan." },
     ],

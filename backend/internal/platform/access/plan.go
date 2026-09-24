@@ -261,7 +261,6 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 	)
 	starter := merge(free, setOf(
 		FeaturePosWorkflow,
-		FeaturePricingRulesFlexible,
 		FeatureCrmBasic,
 		// Gateway pembayaran otomatis (BYO — pakai gateway tenant sendiri) turun
 		// ke Starter: inti nilai "customer booking + bayar online" harus
@@ -279,6 +278,9 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 	// FeatureCustomerImport — dikeluarkan dari semua tier. Benefit belum tersedia
 	// utuh di mobile; jangan di-gate+jual. Konstanta dipertahankan agar route yg
 	// masih mereferensikannya tetap kompilasi (efektif selalu 403 = terkunci).
+	// BELUM DIIMPLEMENTASI: FeaturePricingRulesFlexible — sengaja TIDAK di tier
+	// manapun sampai fiturnya jadi. Rencana: masuk PRO (bundel dgn analytics),
+	// enforce di engine harga (dorman saat downgrade, data aman).
 	scale := merge(pro, setOf(
 		FeatureMembershipEnabled,
 		FeatureMembershipAutoJoin,
