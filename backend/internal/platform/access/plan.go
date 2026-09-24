@@ -273,14 +273,12 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 		FeatureAdvancedReceiptBranding, // branding nota = pembeda Pro
 		FeatureAdvancedAnalytics,
 		FeatureInventory,
+		FeaturePricingRulesFlexible, // aturan harga fleksibel (bundel dgn analytics)
 	))
 	// DEPRECATED (di-hold, tak dijual): FeatureWhatsAppBroadcast, FeatureSmartDevice,
 	// FeatureCustomerImport — dikeluarkan dari semua tier. Benefit belum tersedia
 	// utuh di mobile; jangan di-gate+jual. Konstanta dipertahankan agar route yg
 	// masih mereferensikannya tetap kompilasi (efektif selalu 403 = terkunci).
-	// BELUM DIIMPLEMENTASI: FeaturePricingRulesFlexible — sengaja TIDAK di tier
-	// manapun sampai fiturnya jadi. Rencana: masuk PRO (bundel dgn analytics),
-	// enforce di engine harga (dorman saat downgrade, data aman).
 	scale := merge(pro, setOf(
 		FeatureMembershipEnabled,
 		FeatureMembershipAutoJoin,

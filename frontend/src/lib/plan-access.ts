@@ -44,6 +44,7 @@ const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
   trial: [],
   starter: [],
   pro: [
+    "pricing_rules_flexible",
     "advanced_receipt_branding",
     "staff_accounts",
     "role_permissions",
@@ -55,6 +56,7 @@ const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
     "inventory",
   ],
   scale: [
+    "pricing_rules_flexible",
     "advanced_receipt_branding",
     "staff_accounts",
     "role_permissions",

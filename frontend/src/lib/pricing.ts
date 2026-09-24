@@ -100,6 +100,7 @@ export const BILLING_PLANS: BillingPlanDefinition[] = [
       "Akun staff + role & akses",
       "Manajemen stok / inventory",
       "Analitik lanjutan",
+      "Aturan harga fleksibel",
       "Branding nota/struk",
     ],
     adminFeatures: [

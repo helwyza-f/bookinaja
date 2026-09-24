@@ -23,6 +23,7 @@ import 'reports_screen.dart';
 import 'resources_screen.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
+import 'pricing_rules_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
 import 'help_support_screen.dart';
@@ -117,6 +118,15 @@ class MoreHubScreen extends StatelessWidget {
           'Promo & voucher',
           'Diskon & kode promo',
           () => go(const PromoSettingsScreen()),
+        ),
+      if (auth.bookingEnabled && auth.can(Perm.settingsContent))
+        _tile(
+          context,
+          Icons.schedule_outlined,
+          'Aturan harga',
+          'Happy hour / peak per jam & hari',
+          () => go(const PricingRulesScreen()),
+          proFeatures: const ['pricing_rules_flexible'],
         ),
       // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini — sudah jadi
       // tombol tengah shell di semua mode kasir, jadi tak perlu diulang.
