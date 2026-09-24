@@ -49,6 +49,9 @@ jobs:
       - name: Build Frontend Standalone
         env:
           NEXT_PUBLIC_API_URL: https://bookinaja.com/api/v1
+          # Transformations aktif di zona Cloudflare → resize+webp/avif di edge
+          # (loader custom membungkus cdn.bookinaja.com lewat /cdn-cgi/image/).
+          NEXT_PUBLIC_CF_IMAGES: "1"
         run: |
           cd frontend
           npm ci --prefer-offline --no-audit --no-fund

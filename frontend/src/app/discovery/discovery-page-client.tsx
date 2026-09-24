@@ -333,7 +333,8 @@ export default function DiscoveryPageClient({
             </nav>
           </div>
           <p className="mt-6 text-center text-xs text-slate-400">
-            © {new Date().getFullYear()} Bookinaja. Semua hak dilindungi.
+            © {new Date().getFullYear()} Bookinaja — HELWIZA TEKNOLOGI NUSANTARA.
+            Semua hak dilindungi.
           </p>
         </footer>
       </div>

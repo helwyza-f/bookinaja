@@ -56,9 +56,18 @@ const structuredData = [
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Bookinaja",
+    legalName: "HELWIZA TEKNOLOGI NUSANTARA",
     url: "https://bookinaja.com/",
     logo: "https://bookinaja.com/logo/logo_bookinaja_frameless.webp",
     email: "support@bookinaja.com",
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: "Mangsang Permai Block J No 95",
+      addressLocality: "Batam",
+      addressRegion: "Kepulauan Riau",
+      postalCode: "29437",
+      addressCountry: "ID",
+    },
     sameAs: ["https://instagram.com/bookinajacom"],
   },
 ];
