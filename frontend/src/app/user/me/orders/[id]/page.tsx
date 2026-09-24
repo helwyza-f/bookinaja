@@ -72,6 +72,8 @@ type CustomerOrderDetail = {
   subtotal?: number;
   discount_amount?: number;
   grand_total?: number;
+  pricing_rule_discount?: number;
+  pricing_rule_snapshot?: { name?: string; delta?: number }[] | null;
   paid_amount?: number;
   balance_due?: number;
   self_order_payment_timing?: string; // pay_first | pay_later
@@ -287,7 +289,15 @@ export default function CustomerOrderDetailPage() {
           )}
         </div>
         <div className="mt-2.5">
-          {(o.discount_amount || 0) > 0 ? <KVRow label="Subtotal" value={rupiah(o.subtotal)} /> : null}
+          {(o.discount_amount || 0) > 0 || (o.pricing_rule_discount || 0) !== 0 ? (
+            <KVRow label="Subtotal" value={rupiah(o.subtotal)} />
+          ) : null}
+          {(o.pricing_rule_discount || 0) !== 0 ? (
+            <KVRow
+              label={(o.pricing_rule_snapshot || []).map((r) => r?.name).filter(Boolean).join(" • ") || "Aturan harga"}
+              value={`${(o.pricing_rule_discount || 0) < 0 ? "- " : "+ "}${rupiah(Math.abs(o.pricing_rule_discount || 0))}`}
+            />
+          ) : null}
           {(o.discount_amount || 0) > 0 ? (
             <KVRow label="Diskon" value={`- ${rupiah(o.discount_amount)}`} />
           ) : null}

@@ -403,6 +403,18 @@ class _DetailView extends StatelessWidget {
           }),
         ],
 
+        // Aturan harga fleksibel (happy hour/peak) — snapshot saat booking dibuat.
+        if (d.ruleDiscount != 0 && d.ruleNames.isNotEmpty) ...[
+          _sectionLabel('Aturan harga'),
+          BKCard(child: Row(children: [
+            Expanded(child: Text(d.ruleNames, style: BKText.bodyMdN)),
+            Text(
+              '${d.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(d.ruleDiscount.abs())}',
+              style: BKText.bodyMd.copyWith(color: d.ruleDiscount < 0 ? BK.live : BK.ink),
+            ),
+          ])),
+        ],
+
         // Timeline audit — komponen bersama (per-event ikon/warna + collapse).
         if (d.events.isNotEmpty) ...[
           _sectionLabel('Timeline'),

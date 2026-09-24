@@ -196,6 +196,16 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               ? SummaryTile('Sisa', 'Rp${rupiah(order.balanceDue)}', BK.crit)
               : const SummaryTile('Status', 'Lunas', BK.live),
         ]),
+        if (order.ruleDiscount != 0 && order.ruleNames.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          BKCard(child: Row(children: [
+            Expanded(child: Text(order.ruleNames, style: BKText.bodyMdN)),
+            Text(
+              '${order.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(order.ruleDiscount.abs())}',
+              style: BKText.bodyMd.copyWith(color: order.ruleDiscount < 0 ? BK.live : BK.ink),
+            ),
+          ])),
+        ],
         const SizedBox(height: 14),
         ..._orderContext(order),
         if (order.isPrepaidSettled && _isOpen) ...[

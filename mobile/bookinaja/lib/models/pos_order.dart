@@ -119,6 +119,8 @@ class PosOrder {
   final String id;
   final String orderNumber;
   final int grandTotal;
+  final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
+  final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
   final int paidAmount;
   final int balanceDue;
   final String status;
@@ -143,6 +145,8 @@ class PosOrder {
     required this.id,
     required this.orderNumber,
     required this.grandTotal,
+    this.ruleDiscount = 0,
+    this.ruleNames = '',
     this.paidAmount = 0,
     this.balanceDue = 0,
     required this.status,
@@ -219,6 +223,14 @@ class PosOrder {
       id: id,
       orderNumber: '${j['order_number'] ?? id}',
       grandTotal: money(j['grand_total']),
+      ruleDiscount: money(j['pricing_rule_discount']),
+      ruleNames: (j['pricing_rule_snapshot'] is List)
+          ? (j['pricing_rule_snapshot'] as List)
+              .whereType<Map>()
+              .map((e) => '${e['name'] ?? ''}')
+              .where((s) => s.isNotEmpty)
+              .join(' • ')
+          : '',
       paidAmount: money(j['paid_amount']),
       balanceDue: money(j['balance_due']),
       status: '${j['status'] ?? ''}',

@@ -902,6 +902,28 @@ export default function CustomerBookingDetail() {
             </div>
           ) : null}
 
+          {Number(booking.pricing_rule_discount || 0) !== 0 ? (
+            <div className="mt-3 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-500/10">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-200">
+                    Aturan harga
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
+                    {((booking.pricing_rule_snapshot as { name?: string }[] | null) || [])
+                      .map((r) => r?.name)
+                      .filter(Boolean)
+                      .join(" • ") || "Happy hour"}
+                  </p>
+                </div>
+                <Badge className="border-none bg-amber-600 text-white">
+                  {Number(booking.pricing_rule_discount || 0) < 0 ? "-" : "+"}Rp{" "}
+                  {Math.abs(Number(booking.pricing_rule_discount || 0)).toLocaleString("id-ID")}
+                </Badge>
+              </div>
+            </div>
+          ) : null}
+
           {paymentStatus === "awaiting_verification" && pendingManualSettlementAttempt ? (
             <div className="mt-3 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
               Pelunasan menunggu verifikasi. Ref {pendingManualSettlementAttempt.reference_code}.

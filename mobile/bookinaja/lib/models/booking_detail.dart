@@ -223,6 +223,8 @@ class BookingDetail {
   final int paidAmount;
   final int balanceDue;
   final int depositAmount;
+  final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
+  final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
   final int unitPrice; // harga per unit paket utama (untuk hitung perpanjangan)
   final int unitDurationMin; // menit per unit
   final bool depositOverrideActive;
@@ -271,6 +273,8 @@ class BookingDetail {
     required this.paidAmount,
     required this.balanceDue,
     required this.depositAmount,
+    this.ruleDiscount = 0,
+    this.ruleNames = '',
     this.unitPrice = 0,
     this.unitDurationMin = 60,
     required this.depositOverrideActive,
@@ -405,6 +409,14 @@ class BookingDetail {
       paidAmount: paid,
       balanceDue: j['balance_due'] != null ? money(j['balance_due']) : (total - paid).clamp(0, total),
       depositAmount: money(j['deposit_amount']),
+      ruleDiscount: money(j['pricing_rule_discount']),
+      ruleNames: (j['pricing_rule_snapshot'] is List)
+          ? (j['pricing_rule_snapshot'] as List)
+              .whereType<Map>()
+              .map((e) => '${e['name'] ?? ''}')
+              .where((s) => s.isNotEmpty)
+              .join(' • ')
+          : '',
       unitPrice: money(j['unit_price']),
       unitDurationMin: (j['unit_duration'] is num) ? (j['unit_duration'] as num).toInt() : 60,
       depositOverrideActive: j['deposit_override_active'] == true,
