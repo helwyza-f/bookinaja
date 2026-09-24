@@ -18,6 +18,7 @@ import 'inventory_settings_screen.dart';
 import 'tables_admin_screen.dart';
 import 'dinein_publish_screen.dart';
 import 'expenses_screen.dart';
+import 'advanced_analytics_screen.dart';
 import 'reports_screen.dart';
 import 'resources_screen.dart';
 import 'staff_access_screen.dart';
@@ -130,6 +131,15 @@ class MoreHubScreen extends StatelessWidget {
           'Laporan',
           'Pendapatan & transaksi',
           () => go(const ReportsScreen()),
+        ),
+      if (auth.canAny(const [Perm.reportsRead, Perm.analyticsRead]))
+        _tile(
+          context,
+          Icons.insights_outlined,
+          'Analitik lanjutan',
+          'Jam & hari sibuk, retensi pelanggan',
+          () => go(const AdvancedAnalyticsScreen()),
+          proFeatures: const ['advanced_analytics'],
         ),
       if (auth.can(Perm.expensesRead))
         _tile(

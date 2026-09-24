@@ -2054,6 +2054,102 @@ func (r *Repository) GetAnalyticsSummary(ctx context.Context, tenantID uuid.UUID
 	}, nil
 }
 
+// GetAdvancedAnalytics — metrik lanjutan (fitur Pro): jam sibuk, hari sibuk,
+// retensi (baru vs kembali). Mode-agnostik: pakai bookings sebagai sumber
+// (booking + addon F&B tercatat di grand_total). Semua dalam timezone tenant.
+func (r *Repository) GetAdvancedAnalytics(ctx context.Context, tenantID uuid.UUID, days int) (*BookingAnalyticsAdvanced, error) {
+	startAt := bookingAnalyticsWindowStart(time.Now().UTC(), days)
+
+	hours := make([]BookingAnalyticsBucket, 0, 24)
+	if err := r.db.SelectContext(ctx, &hours, `
+		WITH tz AS (
+			SELECT COALESCE(NULLIF(BTRIM(timezone), ''), 'Asia/Jakarta') AS z
+			FROM tenants WHERE id = $1 LIMIT 1
+		)
+		SELECT
+			LPAD(EXTRACT(HOUR FROM COALESCE(b.start_time, b.created_at) AT TIME ZONE (SELECT z FROM tz))::int::text, 2, '0') AS key,
+			LPAD(EXTRACT(HOUR FROM COALESCE(b.start_time, b.created_at) AT TIME ZONE (SELECT z FROM tz))::int::text, 2, '0') || ':00' AS label,
+			COUNT(*) AS bookings_count,
+			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue
+		FROM bookings b
+		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL
+			AND COALESCE(b.start_time, b.created_at) >= $2
+		GROUP BY 1, 2
+		ORDER BY 1
+	`, tenantID, startAt); err != nil {
+		return nil, err
+	}
+
+	type dowRow struct {
+		Dow           int     `db:"dow"`
+		BookingsCount int     `db:"bookings_count"`
+		Revenue       float64 `db:"revenue"`
+	}
+	dowRows := make([]dowRow, 0, 7)
+	if err := r.db.SelectContext(ctx, &dowRows, `
+		WITH tz AS (
+			SELECT COALESCE(NULLIF(BTRIM(timezone), ''), 'Asia/Jakarta') AS z
+			FROM tenants WHERE id = $1 LIMIT 1
+		)
+		SELECT
+			EXTRACT(DOW FROM COALESCE(b.start_time, b.created_at) AT TIME ZONE (SELECT z FROM tz))::int AS dow,
+			COUNT(*) AS bookings_count,
+			COALESCE(SUM(COALESCE(b.grand_total, 0)), 0) AS revenue
+		FROM bookings b
+		WHERE b.tenant_id = $1 AND b.deleted_at IS NULL
+			AND COALESCE(b.start_time, b.created_at) >= $2
+		GROUP BY 1
+	`, tenantID, startAt); err != nil {
+		return nil, err
+	}
+	// Susun 7 hari (Sen..Min) dgn label Indonesia, isi 0 bila kosong.
+	dayLabel := map[int]string{0: "Min", 1: "Sen", 2: "Sel", 3: "Rab", 4: "Kam", 5: "Jum", 6: "Sab"}
+	byDow := map[int]dowRow{}
+	for _, d := range dowRows {
+		byDow[d.Dow] = d
+	}
+	order := []int{1, 2, 3, 4, 5, 6, 0}
+	days7 := make([]BookingAnalyticsBucket, 0, 7)
+	for _, dw := range order {
+		d := byDow[dw]
+		days7 = append(days7, BookingAnalyticsBucket{
+			Key:           dayLabel[dw],
+			Label:         dayLabel[dw],
+			BookingsCount: d.BookingsCount,
+			Revenue:       d.Revenue,
+		})
+	}
+
+	var ret BookingAnalyticsRetention
+	if err := r.db.GetContext(ctx, &ret, `
+		WITH win AS (
+			SELECT DISTINCT customer_id FROM bookings
+			WHERE tenant_id = $1 AND deleted_at IS NULL AND customer_id IS NOT NULL
+				AND COALESCE(start_time, created_at) >= $2
+		)
+		SELECT
+			(SELECT COUNT(*) FROM win) AS total_customers,
+			(SELECT COUNT(*) FROM win w WHERE EXISTS (
+				SELECT 1 FROM bookings p
+				WHERE p.tenant_id = $1 AND p.deleted_at IS NULL
+					AND p.customer_id = w.customer_id
+					AND COALESCE(p.start_time, p.created_at) < $2
+			)) AS returning_customers
+	`, tenantID, startAt); err != nil {
+		return nil, err
+	}
+	ret.NewCustomers = ret.TotalCustomers - ret.ReturningCustomers
+	if ret.TotalCustomers > 0 {
+		ret.RepeatRate = float64(ret.ReturningCustomers) / float64(ret.TotalCustomers)
+	}
+
+	return &BookingAnalyticsAdvanced{
+		PeakHours: hours,
+		PeakDays:  days7,
+		Retention: ret,
+	}, nil
+}
+
 func (r *Repository) GetReceiptContext(ctx context.Context, bookingID, tenantID uuid.UUID) (*ReceiptContext, error) {
 	var receipt ReceiptContext
 	query := `

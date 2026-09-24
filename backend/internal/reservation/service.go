@@ -1936,6 +1936,17 @@ func (s *Service) GetAnalyticsSummary(ctx context.Context, tenantID string, days
 	return s.repo.GetAnalyticsSummary(ctx, tID, days)
 }
 
+func (s *Service) GetAdvancedAnalytics(ctx context.Context, tenantID string, days int) (*BookingAnalyticsAdvanced, error) {
+	tID, _ := uuid.Parse(tenantID)
+	if days <= 0 {
+		days = 30
+	}
+	if days > 90 {
+		days = 90
+	}
+	return s.repo.GetAdvancedAnalytics(ctx, tID, days)
+}
+
 func (s *Service) GetDetailForAdmin(ctx context.Context, id, tenantID string) (*BookingDetail, error) {
 	bID, _ := uuid.Parse(id)
 	tID, _ := uuid.Parse(tenantID)

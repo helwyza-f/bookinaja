@@ -233,6 +233,28 @@ func (h *Handler) GetAnalyticsSummary(c *gin.Context) {
 	c.JSON(http.StatusOK, summary)
 }
 
+// GetAdvancedAnalytics — analitik lanjutan (fitur Pro, di-gate di router):
+// jam sibuk, hari sibuk, retensi (baru vs kembali).
+func (h *Handler) GetAdvancedAnalytics(c *gin.Context) {
+	tenantID := c.MustGet("tenantID").(string)
+	days := 30
+	if raw := c.Query("days"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "PARAMETER days TIDAK VALID"})
+			return
+		}
+		days = parsed
+	}
+
+	data, err := h.service.GetAdvancedAnalytics(c.Request.Context(), tenantID, days)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MENGAMBIL ANALITIK LANJUTAN"})
+		return
+	}
+	c.JSON(http.StatusOK, data)
+}
+
 // GetActiveSessions menarik grid sesi Ongoing untuk POS
 func (h *Handler) GetActiveSessions(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)

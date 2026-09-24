@@ -13,6 +13,14 @@ class ReportsRepository {
 
   String _range(DateTime from, DateTime to) => 'from=${_fmt(from)}&to=${_fmt(to)}';
 
+  /// Analitik lanjutan (fitur Pro): jam sibuk, hari sibuk, retensi.
+  /// Melempar ApiException(403) bila plan tenant belum mendukung → caller
+  /// menampilkan paywall.
+  Future<Map<String, dynamic>> advancedAnalytics({int days = 30}) async {
+    final res = await _api.get('/bookings/analytics-advanced?days=$days');
+    return res is Map<String, dynamic> ? res : <String, dynamic>{};
+  }
+
   /// Ambil laporan gabungan (ringkasan + halaman transaksi pertama + biaya).
   /// Bila [prevFrom]/[prevTo] diisi, revenue menyertakan prev_summary → Δ% tanpa
   /// request kedua. Mengembalikan (current, prev?).

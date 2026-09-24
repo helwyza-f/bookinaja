@@ -382,3 +382,25 @@ type BookingAnalyticsRecentBooking struct {
 	GrandTotal    float64    `db:"grand_total" json:"grand_total"`
 	TotalFnb      float64    `db:"total_fnb" json:"total_fnb"`
 }
+
+// ── Analitik lanjutan (fitur Pro: advanced_analytics) ───────────────────────
+// Metrik tambahan di atas ringkasan dasar: jam sibuk, hari sibuk, retensi.
+type BookingAnalyticsAdvanced struct {
+	PeakHours []BookingAnalyticsBucket  `json:"peak_hours"`
+	PeakDays  []BookingAnalyticsBucket  `json:"peak_days"`
+	Retention BookingAnalyticsRetention `json:"retention"`
+}
+
+type BookingAnalyticsBucket struct {
+	Key           string  `db:"key" json:"key"`
+	Label         string  `db:"label" json:"label"`
+	BookingsCount int     `db:"bookings_count" json:"bookings_count"`
+	Revenue       float64 `db:"revenue" json:"revenue"`
+}
+
+type BookingAnalyticsRetention struct {
+	TotalCustomers     int     `db:"total_customers" json:"total_customers"`
+	ReturningCustomers int     `db:"returning_customers" json:"returning_customers"`
+	NewCustomers       int     `json:"new_customers"`
+	RepeatRate         float64 `json:"repeat_rate"` // 0..1
+}
