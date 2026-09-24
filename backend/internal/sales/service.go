@@ -20,6 +20,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	"github.com/helwiza/backend/internal/platform/qrissettings"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/jmoiron/sqlx"
 )
@@ -82,6 +83,9 @@ func NewService(repo *Repository, resourceRepo *resource.Repository, billingRepo
 	if len(realtime) > 0 {
 		broadcaster = realtime[0]
 	}
+	// Engine aturan harga fleksibel bersama (dipakai juga oleh booking). POS
+	// menerapkan hanya aturan ber-scope 'all' (item menu tak punya resource).
+	repo.pricing = pricing.New(db)
 	return &Service{
 		repo:         repo,
 		resourceRepo: resourceRepo,

@@ -380,12 +380,14 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 		INSERT INTO bookings (
 			id, tenant_id, customer_id, resource_id, start_time, end_time, access_token,
 			status, promo_id, promo_code, original_grand_total, discount_amount, promo_snapshot,
+			base_subtotal, pricing_rule_discount, pricing_rule_snapshot,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
 			session_activated_at, last_status_changed_at, hold_until, created_at
 		)
 		VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
 			:status, :promo_id, :promo_code, :original_grand_total, :discount_amount, :promo_snapshot,
+			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
 			:session_activated_at, :last_status_changed_at, :hold_until, :created_at
 		)`

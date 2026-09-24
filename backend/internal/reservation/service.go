@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/tenant"
@@ -33,6 +34,7 @@ type Service struct {
 	realtime        realtimeBroadcaster
 	custNotifier    customerNotifier
 	staffNotifier   staffNotifier
+	pricing         *pricing.Engine
 }
 
 // customerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
@@ -330,6 +332,7 @@ func NewService(r *Repository, resRepo *resource.Repository, custSvc *customer.S
 		promoService:    promoSvc,
 		deviceService:   deviceSvc,
 		realtime:        realtime,
+		pricing:         pricing.New(r.db),
 	}
 }
 
@@ -367,11 +370,11 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 
 	mainItemID, _ := uuid.Parse(req.ItemIDs[0])
 	unitMinutes := 60
-	var grandTotal float64
+	var baseLine, addOnTotal float64
 	for _, item := range resDetail.Items {
 		if item.ID == mainItemID {
 			unitMinutes = item.UnitDuration
-			grandTotal += item.Price * float64(req.Duration)
+			baseLine += item.Price * float64(req.Duration)
 			break
 		}
 	}
@@ -382,7 +385,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		}
 		for _, item := range resDetail.Items {
 			if item.ID == itemID && item.ItemType == "add_on" {
-				grandTotal += item.Price
+				addOnTotal += item.Price
 				break
 			}
 		}
@@ -391,9 +394,11 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	end := start.Add(time.Duration(req.Duration*unitMinutes) * time.Minute)
 	localStart, _ := bookingWindowInLocation(start, end, tenantLocation)
 
-	// Aturan harga fleksibel (Pro): sesuaikan subtotal SEBELUM promo. Dorman bila
-	// plan tenant tak berhak (harga kembali base, aturan tetap tersimpan).
-	grandTotal, _ = s.applyTenantPricingRules(ctx, tID, rID, localStart, grandTotal)
+	// Aturan harga fleksibel (Pro): hanya pada harga baris DASAR (bukan add-on),
+	// SEBELUM promo. Dorman bila plan tak berhak (harga kembali base).
+	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine)
+	pricingRuleDiscount := effBase - baseLine
+	grandTotal := effBase + addOnTotal
 
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0
@@ -426,14 +431,17 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	amountDueNow := depositAmount
 
 	return &BookingPreviewResult{
-		GrandTotal:         grandTotal,
-		OriginalGrandTotal: originalGrandTotal,
-		DiscountAmount:     discountAmount,
-		DepositAmount:      depositAmount,
-		BalanceDue:         balanceDue,
-		AmountDueNow:       amountDueNow,
-		PaymentMode:        paymentMode,
-		Timezone:           tenantLocation.String(),
+		GrandTotal:          grandTotal,
+		OriginalGrandTotal:  originalGrandTotal,
+		DiscountAmount:      discountAmount,
+		DepositAmount:       depositAmount,
+		BalanceDue:          balanceDue,
+		AmountDueNow:        amountDueNow,
+		PaymentMode:         paymentMode,
+		Timezone:            tenantLocation.String(),
+		BaseSubtotal:        baseLine,
+		PricingRuleDiscount: pricingRuleDiscount,
+		AppliedPricingRules: appliedRules,
 	}, nil
 }
 
@@ -465,7 +473,9 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 
 	mainItemID, _ := uuid.Parse(req.ItemIDs[0])
 	var unitMinutes int = 60 // Default fallback
-	var grandTotal float64
+	// baseLine = harga baris paket DASAR (kena aturan harga); addOnTotal = add-on
+	// (tidak kena aturan). Dipisah agar efek % hanya menyentuh harga dasar.
+	var baseLine, addOnTotal float64
 	mainPriceUnit := "hour"
 	var mainItemMetadata *json.RawMessage
 
@@ -473,7 +483,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		if item.ID == mainItemID {
 			unitMinutes = item.UnitDuration
 			mainPriceUnit = strings.ToLower(strings.TrimSpace(item.PriceUnit))
-			grandTotal += item.Price * float64(req.Duration)
+			baseLine += item.Price * float64(req.Duration)
 			mainItemMetadata = item.Metadata
 			break
 		}
@@ -486,7 +496,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 		for _, item := range resDetail.Items {
 			if item.ID == itemID && item.ItemType == "add_on" {
-				grandTotal += item.Price
+				addOnTotal += item.Price
 				break
 			}
 		}
@@ -539,9 +549,18 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
-	// Aturan harga fleksibel (Pro) — samakan dgn PreviewBooking: sesuaikan subtotal
-	// SEBELUM promo. Dorman bila plan tak berhak.
-	grandTotal, _ = s.applyTenantPricingRules(ctx, tID, rID, localStart, grandTotal)
+	// Aturan harga fleksibel (Pro) — hanya pada harga baris DASAR (bukan add-on),
+	// SEBELUM promo. Dorman bila plan tak berhak. Snapshot disimpan agar nota/
+	// laporan/refund konsisten walau aturan diubah kemudian.
+	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine)
+	pricingRuleDiscount := effBase - baseLine
+	grandTotal := effBase + addOnTotal
+	var pricingRuleSnapshot JSONB
+	if len(appliedRules) > 0 {
+		if raw, mErr := json.Marshal(appliedRules); mErr == nil {
+			pricingRuleSnapshot = JSONB(raw)
+		}
+	}
 
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0
@@ -625,6 +644,9 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		OriginalGrandTotal:  originalGrandTotalValue,
 		DiscountAmount:      discountAmount,
 		PromoSnapshot:       promoSnapshot,
+		BaseSubtotal:        baseLine,
+		PricingRuleDiscount: pricingRuleDiscount,
+		PricingRuleSnapshot: pricingRuleSnapshot,
 		GrandTotal:          grandTotal,
 		DepositAmount:       depositAmount,
 		PaidAmount:          paidAmount,

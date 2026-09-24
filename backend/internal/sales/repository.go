@@ -16,6 +16,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/access"
 	"github.com/helwiza/backend/internal/platform/audit"
+	"github.com/helwiza/backend/internal/pricing"
 )
 
 // StockHook = kait inventory (opsional) untuk potong/kembali stok saat order
@@ -43,8 +44,9 @@ func (r *Repository) CheckStock(ctx context.Context, tenantID, fnbItemID uuid.UU
 }
 
 type Repository struct {
-	db    *sqlx.DB
-	stock StockHook
+	db      *sqlx.DB
+	stock   StockHook
+	pricing *pricing.Engine // aturan harga fleksibel (di-set di NewService)
 }
 
 // SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
@@ -1224,26 +1226,80 @@ func (r *Repository) listPOSActionFeed(ctx context.Context, tenantID uuid.UUID, 
 }
 
 func (r *Repository) recalculateOrderTotalsTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
-	_, err := tx.ExecContext(ctx, `
+	// Hitung ulang aturan harga fleksibel atas subtotal terkini. Delta disimpan di
+	// pricing_rule_discount (negatif = turun) agar konsumsi SQL total konsisten &
+	// tersnapshot untuk nota/laporan/audit. Idempoten: dipanggil tiap item berubah.
+	pricingDelta, ruleSnapshot, baseSubtotal, err := r.computeOrderPricingTx(ctx, tx, orderID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
 		UPDATE sales_orders so
 		SET
-			subtotal = agg.subtotal,
-			grand_total = GREATEST(agg.subtotal - COALESCE(so.discount_amount, 0), 0),
-			balance_due = GREATEST(GREATEST(agg.subtotal - COALESCE(so.discount_amount, 0), 0) - COALESCE(so.paid_amount, 0), 0),
+			subtotal = $2,
+			base_subtotal = $2,
+			pricing_rule_discount = $3,
+			pricing_rule_snapshot = $4,
+			grand_total = GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0),
+			balance_due = GREATEST(GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0) - COALESCE(so.paid_amount, 0), 0),
 			payment_status = CASE
-				WHEN COALESCE(so.paid_amount, 0) >= GREATEST(agg.subtotal - COALESCE(so.discount_amount, 0), 0)
-					AND GREATEST(agg.subtotal - COALESCE(so.discount_amount, 0), 0) > 0 THEN 'settled'
+				WHEN COALESCE(so.paid_amount, 0) >= GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0)
+					AND GREATEST($2 + $3 - COALESCE(so.discount_amount, 0), 0) > 0 THEN 'settled'
 				WHEN COALESCE(so.paid_amount, 0) > 0 THEN 'partial_paid'
 				ELSE 'unpaid'
 			END,
 			updated_at = NOW()
-		FROM (
-			SELECT COALESCE(SUM(subtotal), 0) AS subtotal
-			FROM sales_order_items
-			WHERE sales_order_id = $1
-		) agg
-		WHERE so.id = $1`, orderID)
+		WHERE so.id = $1`, orderID, baseSubtotal, pricingDelta, ruleSnapshot)
 	return err
+}
+
+// computeOrderPricingTx menjumlah baris order (dalam tx) lalu menerapkan aturan
+// harga fleksibel tenant (scope 'all' saja untuk POS) pada jam saat ini di zona
+// waktu tenant. Mengembalikan delta aturan (negatif = turun), snapshot JSON aturan
+// terpakai (NULL bila tak ada), dan base subtotal. Aman saat engine nil/dorman.
+func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) (float64, interface{}, float64, error) {
+	var head struct {
+		TenantID uuid.UUID `db:"tenant_id"`
+		Subtotal float64   `db:"subtotal"`
+	}
+	err := tx.GetContext(ctx, &head, `
+		SELECT so.tenant_id AS tenant_id,
+		       COALESCE((SELECT SUM(subtotal) FROM sales_order_items WHERE sales_order_id = so.id), 0) AS subtotal
+		FROM sales_orders so WHERE so.id = $1`, orderID)
+	if err != nil {
+		return 0, nil, 0, err
+	}
+	base := head.Subtotal
+	// Dorman-aware: lewati resolusi tz + pemuatan aturan bila fitur tak aktif.
+	if r.pricing == nil || base <= 0 || !r.pricing.Enabled(ctx, head.TenantID) {
+		return 0, nil, base, nil
+	}
+	loc := r.resolveTenantLocation(ctx, head.TenantID)
+	localNow := time.Now().In(loc)
+	// resourceID nil → hanya aturan scope 'all' yang berlaku untuk item menu POS.
+	eff, applied := r.pricing.EffectiveBase(ctx, head.TenantID, uuid.Nil, localNow, base)
+	delta := eff - base
+	if len(applied) == 0 || delta == 0 {
+		return 0, nil, base, nil
+	}
+	snapshot, mErr := json.Marshal(applied)
+	if mErr != nil {
+		return delta, nil, base, nil
+	}
+	return delta, json.RawMessage(snapshot), base, nil
+}
+
+// resolveTenantLocation memuat zona waktu tenant untuk evaluasi jam aturan harga.
+// Fallback ke waktu lokal server bila tak diset / tak valid.
+func (r *Repository) resolveTenantLocation(ctx context.Context, tenantID uuid.UUID) *time.Location {
+	var tz string
+	if err := r.db.GetContext(ctx, &tz,
+		`SELECT COALESCE(timezone, '') FROM tenants WHERE id = $1 LIMIT 1`, tenantID); err == nil {
+		if loc, lErr := time.LoadLocation(strings.TrimSpace(tz)); lErr == nil {
+			return loc
+		}
+	}
+	return time.Local
 }
 
 func hasAwaitingManualReview(items []OrderPaymentAttempt) bool {
