@@ -30,6 +30,7 @@ import (
 	platformmqtt "github.com/helwiza/backend/internal/platform/mqtt"
 	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/platform/whatsapp"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/push"
@@ -270,6 +271,7 @@ func main() {
 		BillingHandler:        billingHdl,
 		PlatformHandler:       platformHdl,
 		MidtransHandler:       midtransHdl,
+		WhatsAppHandler:       whatsapp.New(),
 		SmartDeviceHandler:    smartDeviceHdl,
 		TablesHandler:         tablesHdl,
 		PushHandler:           pushHdl,

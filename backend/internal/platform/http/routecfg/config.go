@@ -14,6 +14,7 @@ import (
 	"github.com/helwiza/backend/internal/paymentgateway"
 	midtranssvc "github.com/helwiza/backend/internal/platform/midtrans"
 	"github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/platform/whatsapp"
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/push"
@@ -44,6 +45,7 @@ type Config struct {
 	BillingHandler        *billing.Handler
 	PlatformHandler       *platformadmin.Handler
 	MidtransHandler       *midtranssvc.Handler
+	WhatsAppHandler       *whatsapp.Handler
 	SmartDeviceHandler    *smartdevice.Handler
 	TablesHandler         *tables.Handler
 	PushHandler           *push.Handler
