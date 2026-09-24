@@ -12,7 +12,8 @@ enum MascotPose {
   working('working', Icons.storefront_outlined),
   locked('locked', Icons.lock_outline_rounded),
   explore('explore', Icons.travel_explore_rounded),
-  inventoryEmpty('inventory_empty', Icons.inventory_2_outlined);
+  inventoryEmpty('inventory_empty', Icons.inventory_2_outlined),
+  upgrade('upgrade', Icons.workspace_premium_outlined);
 
   const MascotPose(this.file, this.fallbackIcon);
   final String file;

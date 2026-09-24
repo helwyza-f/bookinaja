@@ -16,6 +16,7 @@ import '../ui/center_dialog.dart';
 import '../ui/skeletons.dart';
 import '../utils/stock_units.dart';
 import '../utils/money_input.dart';
+import '../widgets/feature_gate_wall.dart';
 import 'inventory_settings_screen.dart';
 import 'recipe_editor_screen.dart';
 
@@ -155,38 +156,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  Widget _paywallView() => ListView(
-    padding: const EdgeInsets.all(24),
-    children: [
-      const SizedBox(height: 60),
-      Container(
-        width: 56,
-        height: 56,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: BK.accentSoft,
-          borderRadius: BorderRadius.circular(BK.r14),
-        ),
-        child: const Icon(
-          Icons.workspace_premium_outlined,
-          color: BK.accent,
-          size: 28,
-        ),
-      ),
-      const SizedBox(height: 14),
-      Text(
-        'Fitur paket Pro',
-        textAlign: TextAlign.center,
-        style: BKText.title.copyWith(fontWeight: FontWeight.w900),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        'Kelola stok & stock opname tersedia mulai paket Pro. Upgrade untuk '
-        'mengaktifkan pelacakan stok penuh.',
-        textAlign: TextAlign.center,
-        style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
-      ),
-    ],
+  Widget _paywallView() => const FeatureGateWall(
+    title: 'Kelola stok & inventory',
+    description:
+        'Lacak stok, terima barang, dan stock opname. Aktif mulai paket Pro.',
+    planLabel: 'Pro',
   );
 
   Widget _errorView() => ListView(

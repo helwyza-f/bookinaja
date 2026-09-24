@@ -8,6 +8,7 @@ import '../state/staff_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/feature_gate_wall.dart';
 
 /// Staff & akses — kelola anggota tim dan peran (kumpulan izin). Desain native
 /// mobile: satu layar dengan dua segmen (Tim / Peran), FAB kontekstual, form
@@ -285,23 +286,11 @@ class _StaffViewState extends State<_StaffView> {
         ),
       );
 
-  Widget _locked() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 64, height: 64,
-              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r20)),
-              child: const Icon(Icons.lock_outline_rounded, color: BK.pend, size: 30),
-            ),
-            const SizedBox(height: 14),
-            const Text('Fitur paket lebih tinggi',
-                style: BKText.h3),
-            const SizedBox(height: 4),
-            Text('Staff & akses (multi-user + peran) tersedia di paket berbayar. Upgrade untuk mengelola tim.',
-                textAlign: TextAlign.center, style: BKText.bodySmN.copyWith(height: 1.4)),
-          ]),
-        ),
+  Widget _locked() => const FeatureGateWall(
+        title: 'Kelola tim & akses',
+        description:
+            'Tambah akun staff dengan peran & hak akses masing-masing. Aktif mulai paket Pro.',
+        planLabel: 'Pro',
       );
 }
 
