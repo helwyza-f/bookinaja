@@ -391,6 +391,10 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	end := start.Add(time.Duration(req.Duration*unitMinutes) * time.Minute)
 	localStart, _ := bookingWindowInLocation(start, end, tenantLocation)
 
+	// Aturan harga fleksibel (Pro): sesuaikan subtotal SEBELUM promo. Dorman bila
+	// plan tenant tak berhak (harga kembali base, aturan tetap tersimpan).
+	grandTotal, _ = s.applyTenantPricingRules(ctx, tID, rID, localStart, grandTotal)
+
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0
 	if s.promoService != nil && strings.TrimSpace(req.PromoCode) != "" {
@@ -534,6 +538,10 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 			itemUUIDs = append(itemUUIDs, uID)
 		}
 	}
+
+	// Aturan harga fleksibel (Pro) — samakan dgn PreviewBooking: sesuaikan subtotal
+	// SEBELUM promo. Dorman bila plan tak berhak.
+	grandTotal, _ = s.applyTenantPricingRules(ctx, tID, rID, localStart, grandTotal)
 
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0

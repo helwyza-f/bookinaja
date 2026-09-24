@@ -256,6 +256,15 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.PUT("/deposit-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePaymentMethodManagement, access.FeatureManualPaymentVerification), cfg.TenantHandler.UpdateDepositSettings)
 					delegAdmin.GET("/cancellation-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetCancellationSettings)
 					delegAdmin.PUT("/cancellation-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.UpdateCancellationSettings)
+
+					// Aturan harga fleksibel (fitur Pro: pricing_rules_flexible).
+					pricingRules := delegAdmin.Group("/pricing-rules", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
+					{
+						pricingRules.GET("", cfg.ReservationHandler.ListPricingRules)
+						pricingRules.POST("", cfg.ReservationHandler.CreatePricingRule)
+						pricingRules.PUT("/:id", cfg.ReservationHandler.UpdatePricingRule)
+						pricingRules.DELETE("/:id", cfg.ReservationHandler.DeletePricingRule)
+					}
 					delegAdmin.GET("/payment-setup/status", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetPaymentSetupStatus)
 					delegAdmin.POST("/payment-setup/snooze", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SnoozePaymentSetup)
 					delegAdmin.GET("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetSelfOrderPaymentTiming)
