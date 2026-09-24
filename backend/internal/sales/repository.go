@@ -1286,7 +1286,7 @@ func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, ord
 	if mErr != nil {
 		return delta, nil, base, nil
 	}
-	return delta, json.RawMessage(snapshot), base, nil
+	return delta, pricing.JSONB(snapshot), base, nil
 }
 
 // PreviewPricing menerapkan aturan harga fleksibel (scope 'all') pada subtotal

@@ -306,14 +306,14 @@ func (r *Repository) CreateOrder(ctx context.Context, tenantID uuid.UUID, create
 	// tenant). Dorman/aman → delta 0. Snapshot disimpan utk nota/laporan/audit.
 	base := subtotal
 	ruleDelta := 0.0
-	var ruleSnapshot json.RawMessage
+	var ruleSnapshot pricing.JSONB
 	if r.pricing != nil && base > 0 {
 		loc := r.resolveTenantLocation(ctx, tenantID)
 		eff, applied := r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base)
 		if len(applied) > 0 && eff != base {
 			ruleDelta = eff - base
 			if raw, mErr := json.Marshal(applied); mErr == nil {
-				ruleSnapshot = raw
+				ruleSnapshot = pricing.JSONB(raw)
 			}
 		}
 	}
