@@ -156,13 +156,27 @@ func (h *AdminHandler) GetThread(c *gin.Context) {
 	})
 }
 
+// ListTemplates mengembalikan template WABA (untuk picker di inbox).
+func (h *AdminHandler) ListTemplates(c *gin.Context) {
+	accID, ok := h.resolveAccountID(c)
+	if !ok {
+		return
+	}
+	tpls, err := h.svc.ListTemplates(c.Request.Context(), accID)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"templates": tpls})
+}
+
 type replyReq struct {
-	Kind       string              `json:"kind"` // "text" | "template"
-	Body       string              `json:"body"`
-	Template   string              `json:"template"`
-	Lang       string              `json:"lang"`
-	Category   string              `json:"category"`
-	Components []TemplateComponent `json:"components"`
+	Kind     string   `json:"kind"` // "text" | "template"
+	Body     string   `json:"body"`
+	Template string   `json:"template"`
+	Lang     string   `json:"lang"`
+	Category string   `json:"category"`
+	Params   []string `json:"params"` // isi {{1}}, {{2}}, … untuk body template
 }
 
 // Reply mengirim balasan ke kontak (teks dalam window, atau template).
@@ -184,7 +198,7 @@ func (h *AdminHandler) Reply(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "nama template wajib"})
 			return
 		}
-		msg, err = h.svc.SendTemplate(c.Request.Context(), contactID, req.Template, req.Lang, req.Components, req.Category)
+		msg, err = h.svc.SendTemplate(c.Request.Context(), contactID, req.Template, req.Lang, bodyComponents(req.Params), req.Category)
 	} else {
 		if strings.TrimSpace(req.Body) == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "isi pesan wajib"})

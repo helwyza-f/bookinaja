@@ -33,6 +33,84 @@ func graphURL(phoneNumberID string) string {
 	return fmt.Sprintf("https://graph.facebook.com/%s/%s/messages", graphVersion, phoneNumberID)
 }
 
+// Template = ringkasan template dari Meta (untuk dipilih di UI admin).
+type Template struct {
+	Name         string   `json:"name"`
+	Language     string   `json:"language"`
+	Status       string   `json:"status"`   // APPROVED/PENDING/REJECTED
+	Category     string   `json:"category"` // UTILITY/MARKETING/AUTHENTICATION
+	BodyText     string   `json:"body_text"`
+	ParamCount   int      `json:"param_count"`   // jumlah {{n}} di body
+	ParamSamples []string `json:"param_samples"` // contoh dari Meta bila ada
+}
+
+// listTemplates mengambil message_templates milik WABA dari Graph API.
+func listTemplates(ctx context.Context, wabaID, token string) ([]Template, error) {
+	if strings.TrimSpace(wabaID) == "" {
+		return nil, fmt.Errorf("WABA ID belum diset (env WHATSAPP_WABA_ID atau via UI)")
+	}
+	u := fmt.Sprintf(
+		"https://graph.facebook.com/%s/%s/message_templates?fields=name,status,category,language,components&limit=200",
+		graphVersion, wabaID,
+	)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var ge graphError
+		_ = json.Unmarshal(raw, &ge)
+		msg := ge.Error.Message
+		if msg == "" {
+			msg = strings.TrimSpace(string(raw))
+		}
+		return nil, fmt.Errorf("meta graph %d: %s", resp.StatusCode, msg)
+	}
+
+	var parsed struct {
+		Data []struct {
+			Name       string `json:"name"`
+			Status     string `json:"status"`
+			Category   string `json:"category"`
+			Language   string `json:"language"`
+			Components []struct {
+				Type    string `json:"type"`
+				Text    string `json:"text"`
+				Example struct {
+					BodyText [][]string `json:"body_text"`
+				} `json:"example"`
+			} `json:"components"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, err
+	}
+
+	out := make([]Template, 0, len(parsed.Data))
+	for _, t := range parsed.Data {
+		tpl := Template{Name: t.Name, Status: t.Status, Category: t.Category, Language: t.Language}
+		for _, comp := range t.Components {
+			if strings.EqualFold(comp.Type, "BODY") {
+				tpl.BodyText = comp.Text
+				tpl.ParamCount = strings.Count(comp.Text, "{{")
+				if len(comp.Example.BodyText) > 0 {
+					tpl.ParamSamples = comp.Example.BodyText[0]
+				}
+			}
+		}
+		out = append(out, tpl)
+	}
+	return out, nil
+}
+
 // postMessages mengirim payload ke endpoint /messages & mem-parse message id.
 func postMessages(ctx context.Context, phoneNumberID, token string, payload any) (*sendResult, error) {
 	body, err := json.Marshal(payload)

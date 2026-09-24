@@ -222,6 +222,31 @@ func (s *Service) SendTemplate(ctx context.Context, contactID uuid.UUID, name, l
 	return msg, sendErr
 }
 
+// ListTemplates mengambil daftar template milik akun dari Meta.
+func (s *Service) ListTemplates(ctx context.Context, accountID uuid.UUID) ([]Template, error) {
+	acc, err := s.repo.AccountByID(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	token, err := decrypt(acc.AccessTokenEnc)
+	if err != nil || token == "" {
+		return nil, errors.New("whatsapp: akun belum punya access token")
+	}
+	return listTemplates(ctx, acc.WABAID, token)
+}
+
+// bodyComponents membangun komponen "body" dari daftar parameter teks ({{1}}…).
+func bodyComponents(params []string) []TemplateComponent {
+	if len(params) == 0 {
+		return nil
+	}
+	ps := make([]map[string]any, 0, len(params))
+	for _, p := range params {
+		ps = append(ps, map[string]any{"type": "text", "text": p})
+	}
+	return []TemplateComponent{{"type": "body", "parameters": ps}}
+}
+
 func orDefault(v, def string) string {
 	if v == "" {
 		return def

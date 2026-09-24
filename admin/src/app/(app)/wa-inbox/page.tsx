@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Send, Loader2, Settings2, MessageSquare } from "lucide-react";
+import { Send, Loader2, Settings2, MessageSquare, FileText } from "lucide-react";
 import {
   listWAThreads,
   listWAAccounts,
   saveWAAccount,
   getWAThread,
   replyWA,
+  listWATemplates,
   type WAThread,
+  type WATemplate,
 } from "@/lib/wa-crm";
 import {
   Card,
@@ -255,7 +257,7 @@ function Conversation({
         {!windowOpen && (
           <p className="mb-2 text-xs text-amber-600">
             Di luar 24 jam window — kirim teks bebas akan ditolak. Gunakan
-            template (fitur menyusul) atau tunggu pelanggan membalas.
+            template untuk memulai/melanjutkan percakapan.
           </p>
         )}
         <div className="flex items-end gap-2">
@@ -272,16 +274,174 @@ function Conversation({
             placeholder="Tulis balasan…"
             className="flex-1 resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
-          <Button onClick={send} disabled={sending || !body.trim()}>
-            {sending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-          </Button>
+          <div className="flex flex-col gap-2">
+            <TemplateDialog
+              contactId={contactId!}
+              onSent={async () => {
+                await mutate();
+                onSent();
+              }}
+            />
+            <Button onClick={send} disabled={sending || !body.trim()}>
+              {sending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
         </div>
       </div>
     </Card>
+  );
+}
+
+function TemplateDialog({
+  contactId,
+  onSent,
+}: {
+  contactId: string;
+  onSent: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { data: templates, isLoading, error } = useSWR(
+    open ? "wa-templates" : null,
+    listWATemplates,
+  );
+  const [picked, setPicked] = useState<WATemplate | null>(null);
+  const [params, setParams] = useState<string[]>([]);
+  const [sending, setSending] = useState(false);
+
+  const approved = (templates ?? []).filter((t) => t.status === "APPROVED");
+
+  function choose(t: WATemplate) {
+    setPicked(t);
+    setParams(Array.from({ length: t.param_count }, () => ""));
+  }
+
+  async function send() {
+    if (!picked) return;
+    if (params.some((p) => !p.trim())) {
+      toast.error("Isi semua parameter template");
+      return;
+    }
+    setSending(true);
+    try {
+      await replyWA(contactId, {
+        kind: "template",
+        template: picked.name,
+        lang: picked.language,
+        category: picked.category?.toLowerCase(),
+        params,
+      });
+      toast.success("Template terkirim");
+      setOpen(false);
+      setPicked(null);
+      onSent();
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { error?: string } } };
+      toast.error(err?.response?.data?.error || "Gagal mengirim template");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setPicked(null);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="outline" size="icon" title="Kirim template">
+          <FileText className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Kirim template</DialogTitle>
+          <DialogDescription>
+            Template yang sudah di-approve Meta. Wajib untuk memulai/melanjutkan
+            chat di luar 24 jam window.
+          </DialogDescription>
+        </DialogHeader>
+
+        {isLoading ? (
+          <div className="text-sm text-muted-foreground">Memuat template…</div>
+        ) : error ? (
+          <div className="text-sm text-red-600">
+            Gagal memuat template. Pastikan WABA ID terisi (env
+            WHATSAPP_WABA_ID).
+          </div>
+        ) : !picked ? (
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {approved.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                Belum ada template approved. Buat dulu di WhatsApp Manager.
+              </div>
+            ) : (
+              approved.map((t) => (
+                <button
+                  key={`${t.name}_${t.language}`}
+                  onClick={() => choose(t)}
+                  className="flex w-full flex-col gap-1 rounded-md border p-3 text-left hover:bg-muted/60"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">{t.name}</span>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {t.category} · {t.language}
+                    </Badge>
+                  </div>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">
+                    {t.body_text}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="rounded-md border bg-muted/40 p-3 text-sm">
+              {picked.body_text}
+            </div>
+            {params.map((val, i) => (
+              <div key={i} className="grid gap-1">
+                <Label className="text-xs">
+                  Parameter {`{{${i + 1}}}`}
+                  {picked.param_samples?.[i]
+                    ? ` (contoh: ${picked.param_samples[i]})`
+                    : ""}
+                </Label>
+                <Input
+                  value={val}
+                  onChange={(e) =>
+                    setParams((p) =>
+                      p.map((x, idx) => (idx === i ? e.target.value : x)),
+                    )
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        <DialogFooter>
+          {picked && (
+            <Button variant="ghost" onClick={() => setPicked(null)}>
+              Kembali
+            </Button>
+          )}
+          {picked && (
+            <Button onClick={send} disabled={sending}>
+              {sending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Kirim
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

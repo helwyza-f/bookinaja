@@ -42,6 +42,16 @@ export type WAMessage = {
   created_at: string;
 };
 
+export type WATemplate = {
+  name: string;
+  language: string;
+  status: string;
+  category: string;
+  body_text: string;
+  param_count: number;
+  param_samples?: string[];
+};
+
 export type Lead = {
   id: string;
   contact_id?: string;
@@ -105,13 +115,24 @@ export async function replyWA(
   contactId: string,
   payload:
     | { kind?: "text"; body: string }
-    | { kind: "template"; template: string; lang?: string; category?: string },
+    | {
+        kind: "template";
+        template: string;
+        lang?: string;
+        category?: string;
+        params?: string[];
+      },
 ): Promise<{ message: WAMessage }> {
   const { data } = await api.post(
     `/platform/wa/threads/${contactId}/reply`,
     payload,
   );
   return data;
+}
+
+export async function listWATemplates(): Promise<WATemplate[]> {
+  const { data } = await api.get("/platform/wa/templates");
+  return data.templates ?? [];
 }
 
 // --- Leads ---

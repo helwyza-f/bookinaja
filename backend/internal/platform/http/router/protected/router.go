@@ -105,6 +105,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.WhatsAppAdminHandler != nil {
 				platformProtected.GET("/wa/accounts", cfg.WhatsAppAdminHandler.ListAccounts)
 				platformProtected.POST("/wa/accounts", cfg.WhatsAppAdminHandler.SaveAccount)
+				platformProtected.GET("/wa/templates", cfg.WhatsAppAdminHandler.ListTemplates)
 				platformProtected.GET("/wa/threads", cfg.WhatsAppAdminHandler.ListThreads)
 				platformProtected.GET("/wa/threads/:contactId", cfg.WhatsAppAdminHandler.GetThread)
 				platformProtected.POST("/wa/threads/:contactId/reply", cfg.WhatsAppAdminHandler.Reply)
