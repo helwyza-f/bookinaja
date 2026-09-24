@@ -36,7 +36,12 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { bookinajaWaLink } from "@/lib/brand";
-import { useEffect, useState } from "react";
+import {
+  applyPlanPricing,
+  getBillingPlan,
+  type PlanPricingOverrides,
+} from "@/lib/pricing";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 type DemoTab = "monitor" | "booking" | "kasir" | "payment" | "staff" | "report";
@@ -1825,74 +1830,55 @@ function UseCases() {
   );
 }
 
-function Pricing() {
+function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
   const [annual, setAnnual] = useState(true);
   const [ref, visible] = useReveal();
-  const plans = [
+  // Sumber tunggal: BILLING_PLANS (harga default) + overlay harga live admin.
+  // Copy tampilan (desc/note/cta) lokal; harga & fitur dari katalog.
+  const catalog = useMemo(() => applyPlanPricing(overrides), [overrides]);
+  const meta: Record<
+    string,
     {
-      name: "Starter",
-      monthly: 149000,
-      annual: 1490000,
+      desc: string;
+      cta: string;
+      note: string;
+      href: string;
+      popular?: boolean;
+      comingSoon?: boolean;
+    }
+  > = {
+    starter: {
       desc: "Untuk owner solo atau bisnis kecil yang ingin keluar dari catatan manual.",
       cta: "Pilih Starter",
-      note: "Booking Inti",
-      href: "/signup",
-      features: [
-        "Dashboard admin dasar",
-        "Kalender booking",
-        "Kelola unit/resource",
-        "Website booking + subdomain",
-        "Portal pelanggan & detail booking",
-        "Tracking pembayaran dasar",
-        "Promo code dasar",
-        "Laporan pendapatan dasar",
-        "1 akun owner",
-      ],
+      note: "Booking + Kasir",
+      href: "/signup?plan=starter",
     },
-    {
-      name: "Pro",
-      monthly: 349000,
-      annual: 3490000,
+    pro: {
       desc: "Untuk bisnis dengan staff, kasir, dan operasional pembayaran yang lebih disiplin.",
       cta: "Pilih Pro",
-      popular: true,
       note: "Operasional Tim",
-      href: "/signup",
-      features: [
-        "Semua fitur Starter",
-        "Multi staff account",
-        "Hak akses staff",
-        "Alur POS / kasir lengkap",
-        "Kelola metode pembayaran",
-        "Verifikasi pembayaran manual",
-        "Impor & data pelanggan tanpa batas",
-        "WhatsApp reminder dasar",
-        "Aturan harga fleksibel",
-        "Visibilitas pelanggan dasar",
-      ],
+      href: "/signup?plan=pro",
+      popular: true,
     },
-    {
-      name: "Scale",
-      monthly: 499000,
-      annual: 4990000,
+    scale: {
       desc: "Untuk growth, repeat order, membership, loyalty, dan kontrol bisnis lebih dalam.",
       cta: "Masuk Waitlist",
-      comingSoon: true,
       note: "Segera Hadir",
-      href: "/demos",
-      features: [
-        "Semua fitur Pro",
-        "Membership otomatis",
-        "Wallet loyalty & reward",
-        "Reward pembelian berulang",
-        "Segmentasi pelanggan lanjutan",
-        "Analitik retention & growth",
-        "Siap multi-outlet",
-        "Kontrol automasi lanjutan",
-        "Visibilitas group bisnis",
-      ],
+      href: bookinajaWaLink("Halo Bookinaja, saya mau masuk waitlist paket Scale."),
+      comingSoon: true,
     },
-  ];
+  };
+  const plans = (["starter", "pro", "scale"] as const).map((key) => {
+    const p = getBillingPlan(key, catalog)!;
+    const m = meta[key];
+    return {
+      name: p.name,
+      monthly: p.monthly,
+      annual: p.annualTotal,
+      features: p.publicFeatures,
+      ...m,
+    };
+  });
 
   return (
     <section
@@ -1989,12 +1975,14 @@ function Pricing() {
                   {plan.desc}
                 </p>
                 <div className="mt-6">
-                  <span className="text-4xl font-black tracking-tight">
-                    {price === 0
-                      ? "Gratis"
-                      : `Rp${price.toLocaleString("id-ID")}`}
+                  <span className={`font-black tracking-tight ${plan.comingSoon ? "text-3xl" : "text-4xl"}`}>
+                    {plan.comingSoon
+                      ? "Segera hadir"
+                      : price === 0
+                        ? "Gratis"
+                        : `Rp${price.toLocaleString("id-ID")}`}
                   </span>
-                  {price > 0 && (
+                  {!plan.comingSoon && price > 0 && (
                     <span
                       className={`ml-2 text-sm font-bold ${
                         plan.popular
@@ -2006,7 +1994,7 @@ function Pricing() {
                     </span>
                   )}
                 </div>
-                {annual && plan.monthly > 0 && (
+                {!plan.comingSoon && annual && plan.monthly > 0 && (
                   <div
                     className={`mt-2 text-xs font-bold ${
                       plan.popular
@@ -2201,7 +2189,11 @@ function FinalCta() {
   );
 }
 
-export default function LandingPage() {
+export default function LandingPage({
+  pricingOverrides,
+}: {
+  pricingOverrides?: PlanPricingOverrides;
+}) {
   const [demoRef, demoVisible] = useReveal(0.08);
 
   return (
@@ -2310,7 +2302,7 @@ export default function LandingPage() {
         <ProblemSolution />
         <FeatureBento />
         <UseCases />
-        <Pricing />
+        <Pricing overrides={pricingOverrides} />
         <Faq />
         <FinalCta />
       </main>

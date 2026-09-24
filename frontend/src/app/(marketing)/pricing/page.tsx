@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fetchPlanPricing } from "@/lib/pricing";
 import PricingPage from "./page.client";
 
 export const metadata: Metadata = {
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
 };
 
-export default function Page() {
-  return <PricingPage />;
+export default async function Page() {
+  const pricingOverrides = await fetchPlanPricing();
+  return <PricingPage pricingOverrides={pricingOverrides} />;
 }

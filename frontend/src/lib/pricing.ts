@@ -16,102 +16,105 @@ export type BillingPlanDefinition = {
   comingSoon?: boolean;
 };
 
+// Harga default = fallback bila fetch /public/plan-catalog gagal. Sumber
+// kebenaran harga = admin (platform_feature_settings 'plan_pricing'), di-overlay
+// via applyPlanPricing(). Fitur per plan dirapikan agar selaras dgn matriks
+// plan_features (admin) — base capability + fitur gated per tier.
 export const BILLING_PLANS: BillingPlanDefinition[] = [
   {
     key: "free",
     name: "Free",
     label: "Gratis selamanya",
-    headline: "Jalankan booking inti tanpa biaya. Upgrade saat bisnis tumbuh.",
-    note: "Cocok untuk owner solo. Batas 2 unit, tanpa staff.",
+    headline: "Jalankan operasional inti tanpa biaya. Upgrade saat tumbuh.",
+    note: "Cocok untuk mulai. Batas 2 unit, tanpa akun staff.",
     monthly: 0,
     annualTotal: 0,
     monthlyBefore: 0,
     annualBefore: 0,
     publicFeatures: [
-      "Booking inti (booking, DP, sesi, pelunasan)",
-      "Landing tenant + customer portal",
+      "Booking & kasir inti",
+      "Website + portal pelanggan",
       "Dashboard dasar",
-      "Sampai 2 unit",
+      "Verifikasi pembayaran manual",
+      "Sampai 2 unit · tanpa staff",
     ],
     adminFeatures: [
-      "Booking inti",
+      "Booking & kasir inti",
       "Dashboard dasar",
-      "Landing tenant",
-      "Customer portal",
+      "Website + portal pelanggan",
     ],
   },
   {
     key: "trial",
     name: "Free Trial",
     label: "Untuk coba dulu",
-    headline: "Coba Bookinaja 60 hari sebelum berlangganan.",
+    headline: "Coba semua fitur Pro 60 hari sebelum berlangganan.",
     note: "Tanpa kartu kredit. Lanjut hanya kalau alurnya cocok untuk bisnismu.",
     monthly: 0,
     annualTotal: 0,
     monthlyBefore: 0,
     annualBefore: 0,
     publicFeatures: [
-      "Trial 60 hari",
-      "Landing tenant aktif",
-      "Dashboard dasar",
-      "Flow booking bisa dicoba",
+      "Semua fitur Pro selama 60 hari",
+      "Tanpa kartu kredit",
+      "Semua mode (booking/kasir/keduanya)",
+      "Lanjut ke Free bila tak upgrade",
     ],
     adminFeatures: [
-      "Landing tenant",
-      "Dashboard dasar",
-      "Booking flow dasar",
-      "Validasi operasional awal",
+      "Semua fitur Pro (60 hari)",
+      "Validasi operasional penuh",
     ],
   },
   {
     key: "starter",
     name: "Starter",
     label: "Untuk owner solo",
-    headline: "Booking, jadwal, dan pembayaran online jadi lebih rapi.",
+    headline: "Booking, kasir/POS, dan pembayaran online jadi lebih rapi.",
     note: "Cocok untuk owner yang ingin mulai rapi tanpa tim besar.",
-    monthly: 99000,
-    annualTotal: 900000,
-    monthlyBefore: 199000,
-    annualBefore: 1800000,
+    monthly: 75999,
+    annualTotal: 759999,
+    monthlyBefore: 0,
+    annualBefore: 0,
     publicFeatures: [
-      "Dashboard admin",
-      "Kalender booking",
-      "Kelola unit/resource",
-      "Website booking",
-      "Pembayaran online (gateway sendiri)",
-      "Kasir/POS & laporan pendapatan",
+      "Semua fitur Free",
+      "Kasir/POS lengkap",
+      "Kelola metode pembayaran",
+      "Aturan harga fleksibel",
+      "CRM dasar & impor pelanggan",
+      "Branding nota/struk",
     ],
     adminFeatures: [
-      "Booking inti",
-      "Dashboard dasar",
-      "Landing tenant",
-      "Customer portal",
+      "Semua fitur Free",
+      "POS workflow",
+      "Payment method management",
+      "CRM basic + import",
+      "Receipt branding",
     ],
   },
   {
     key: "pro",
     name: "Pro",
     label: "Paling masuk akal",
-    headline: "Kontrol staff, broadcast, analitik, dan smart device.",
+    headline: "Tambah tim, stok, analitik, broadcast, dan smart device.",
     note: "Cocok untuk bisnis yang sudah punya tim operasional.",
-    monthly: 199000,
-    annualTotal: 2100000,
-    monthlyBefore: 399000,
-    annualBefore: 4200000,
+    monthly: 125999,
+    annualTotal: 1259999,
+    monthlyBefore: 0,
+    annualBefore: 0,
     publicFeatures: [
       "Semua fitur Starter",
-      "Akun staff",
-      "Role dan akses staff",
-      "Broadcast WhatsApp",
+      "Akun staff + role & akses",
+      "Manajemen stok / inventory",
       "Analitik lanjutan",
+      "Broadcast WhatsApp",
       "Smart device",
     ],
     adminFeatures: [
-      "Semua Starter",
-      "Akun staff",
-      "Receipt Pro",
-      "Analytics lebih lengkap",
-      "Broadcast & Menu report",
+      "Semua fitur Starter",
+      "Staff accounts + RBAC",
+      "Inventory",
+      "Advanced analytics",
+      "WhatsApp blast + smart device",
     ],
     recommended: true,
   },
@@ -121,23 +124,22 @@ export const BILLING_PLANS: BillingPlanDefinition[] = [
     label: "Untuk growth berikutnya",
     headline: "Membership, loyalty, repeat order, dan growth analytics.",
     note: "Untuk bisnis yang ingin customer balik lebih sering.",
-    monthly: 499000,
-    annualTotal: 4990000,
-    monthlyBefore: 649000,
-    annualBefore: 7788000,
+    monthly: 0,
+    annualTotal: 0,
+    monthlyBefore: 0,
+    annualBefore: 0,
     publicFeatures: [
       "Semua fitur Pro",
-      "Membership auto-join",
-      "Reward wallet",
-      "Repeat purchase reward",
-      "Redemption checkout",
-      "Retention analytics",
+      "Membership & loyalty",
+      "Reward & repeat order",
+      "Analitik retensi & growth",
+      "Multi-outlet & franchise",
     ],
     adminFeatures: [
-      "Semua Pro",
-      "Membership",
-      "Retention tools",
-      "CRM segmentation",
+      "Semua fitur Pro",
+      "Membership + loyalty",
+      "Retention & growth analytics",
+      "Franchise visibility",
     ],
     comingSoon: true,
   },
@@ -189,6 +191,27 @@ export function applyPlanPricing(
     if (monthly === plan.monthly && annualTotal === plan.annualTotal) return plan;
     return { ...plan, monthly, annualTotal };
   });
+}
+
+/**
+ * Fetch harga plan dari endpoint publik (override-aware = harga checkout).
+ * Dipanggil dari server component (SSR/ISR). Kosong bila gagal → fallback ke
+ * BILLING_PLANS default.
+ */
+export async function fetchPlanPricing(): Promise<PlanPricingOverrides> {
+  const base =
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://api.bookinaja.local:8080/api/v1";
+  try {
+    const res = await fetch(`${base}/public/plan-catalog`, {
+      next: { revalidate: 300 },
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return {};
+    return parsePlanPricing(await res.json());
+  } catch {
+    return {};
+  }
 }
 
 /** Ambil & normalisasi harga paket dari backend. Kosong bila gagal. */

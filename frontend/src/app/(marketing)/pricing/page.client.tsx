@@ -20,8 +20,10 @@ import { Button } from "@/components/ui/button";
 import {
   annualMonthlyEquivalent,
   annualSavingsPercent,
+  applyPlanPricing,
   BILLING_PLANS,
   formatIDR,
+  type PlanPricingOverrides,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import {
@@ -71,7 +73,7 @@ const plans: Plan[] = [
   },
   {
     key: "scale",
-    cta: "Segera hadir",
+    cta: "Masuk waitlist",
     icon: BarChart3,
     detailHref: "/pricing/scale",
     kicker: "Growth",
@@ -112,18 +114,28 @@ const comparisonRows = [
   },
 ];
 
-export default function PricingPage() {
+export default function PricingPage({
+  pricingOverrides,
+}: {
+  pricingOverrides?: PlanPricingOverrides;
+}) {
   const [isAnnual, setIsAnnual] = useState(true);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, []);
 
+  // Harga live dari admin (override-aware) di-overlay ke katalog default.
+  const billingPlans = useMemo(
+    () => applyPlanPricing(pricingOverrides),
+    [pricingOverrides],
+  );
+
   const priceLabel = useMemo(
     () => (isAnnual ? "Tahunan" : "Bulanan"),
     [isAnnual],
   );
-  const starterPlan = BILLING_PLANS.find((plan) => plan.key === "starter");
+  const starterPlan = billingPlans.find((plan) => plan.key === "starter");
   const annualDiscount =
     starterPlan
       ? annualSavingsPercent(starterPlan.monthly, starterPlan.annualTotal)
@@ -296,14 +308,15 @@ export default function PricingPage() {
         <div className="mx-auto mt-8 grid max-w-6xl gap-5 lg:grid-cols-3">
           {plans.map((plan) => {
             const Icon = plan.icon;
-            const billingPlan = BILLING_PLANS.find((item) => item.key === plan.key);
+            const billingPlan = billingPlans.find((item) => item.key === plan.key);
             if (!billingPlan) return null;
             const displayMainPrice = isAnnual
               ? formatIDR(billingPlan.annualTotal)
               : formatIDR(billingPlan.monthly);
-            const displayBefore = isAnnual
-              ? formatIDR(billingPlan.annualBefore)
-              : formatIDR(billingPlan.monthlyBefore);
+            const beforeValue = isAnnual
+              ? billingPlan.annualBefore
+              : billingPlan.monthlyBefore;
+            const displayBefore = beforeValue > 0 ? formatIDR(beforeValue) : "";
             const annualEquivalent = annualMonthlyEquivalent(billingPlan.annualTotal);
 
             return (
@@ -345,29 +358,44 @@ export default function PricingPage() {
                 </div>
 
                 <div className="mt-7 border-t border-border/70 pt-6">
-                  {displayBefore ? (
-                    <div className="text-sm font-semibold italic text-muted-foreground/45 line-through">
-                      IDR {displayBefore}
-                    </div>
-                  ) : null}
+                  {billingPlan.comingSoon ? (
+                    <>
+                      <div className="flex items-end gap-2">
+                        <span className="text-[2.4rem] font-semibold leading-none tracking-[-0.05em] text-foreground">
+                          Segera hadir
+                        </span>
+                      </div>
+                      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                        Masuk waitlist — kami kabari begitu Scale siap.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      {displayBefore ? (
+                        <div className="text-sm font-semibold italic text-muted-foreground/45 line-through">
+                          IDR {displayBefore}
+                        </div>
+                      ) : null}
 
-                  <div className="mt-2 flex items-end gap-2">
-                    <span className="text-sm font-semibold uppercase text-muted-foreground">
-                      IDR
-                    </span>
-                    <span className="text-[2.85rem] font-semibold leading-none tracking-[-0.075em] text-foreground">
-                      {displayMainPrice}
-                    </span>
-                    <span className="pb-1.5 text-sm font-semibold text-muted-foreground">
-                      /{isAnnual ? "tahun" : "bln"}
-                    </span>
-                  </div>
+                      <div className="mt-2 flex items-end gap-2">
+                        <span className="text-sm font-semibold uppercase text-muted-foreground">
+                          IDR
+                        </span>
+                        <span className="text-[2.85rem] font-semibold leading-none tracking-[-0.075em] text-foreground">
+                          {displayMainPrice}
+                        </span>
+                        <span className="pb-1.5 text-sm font-semibold text-muted-foreground">
+                          /{isAnnual ? "tahun" : "bln"}
+                        </span>
+                      </div>
 
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                    {priceLabel === "Tahunan"
-                      ? `Setara ${formatIDR(annualEquivalent)}/bln, dibayar sekali untuk 1 tahun.`
-                      : "Fleksibel untuk mulai sekarang lalu evaluasi sambil jalan."}
-                  </p>
+                      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                        {priceLabel === "Tahunan"
+                          ? `Setara ${formatIDR(annualEquivalent)}/bln, dibayar sekali untuk 1 tahun.`
+                          : "Fleksibel untuk mulai sekarang lalu evaluasi sambil jalan."}
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 <div className="mt-7 flex-1 border-t border-border/70 pt-6">

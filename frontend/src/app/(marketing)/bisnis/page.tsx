@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fetchPlanPricing } from "@/lib/pricing";
 import LandingPage from "../page.client";
 
 // Landing produk untuk PEMILIK BISNIS. Dulu di root `/`; dipindah ke `/bisnis`
@@ -30,7 +31,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function BisnisLandingPage() {
+export default async function BisnisLandingPage() {
+  const pricingOverrides = await fetchPlanPricing();
   const structuredData = [
     {
       "@context": "https://schema.org",
@@ -71,7 +73,7 @@ export default function BisnisLandingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <LandingPage />
+      <LandingPage pricingOverrides={pricingOverrides} />
     </>
   );
 }

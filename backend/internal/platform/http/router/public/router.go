@@ -38,6 +38,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		}
 		public.POST("/bookings/exchange", cfg.ReservationHandler.ExchangeAccessToken)
 		public.GET("/payment-methods", cfg.BillingHandler.ListTenantPaymentMethods)
+		// Katalog harga plan (override-aware, = harga checkout) untuk landing/pricing
+		// publik agar harga TAMPIL selalu = harga DITAGIH. starter/pro saja; scale
+		// = waitlist (tanpa harga) di sisi FE.
+		public.GET("/plan-catalog", cfg.BillingHandler.ListPlans)
 		public.POST("/sales-orders/exchange", cfg.SalesHandler.ExchangeAccessToken)
 		// Self-order dine-in TANPA login/OTP (scan QR meja) → provisioned customer.
 		public.POST("/customer/self-order", cfg.SalesHandler.PublicCreateGuestDineInOrder)
