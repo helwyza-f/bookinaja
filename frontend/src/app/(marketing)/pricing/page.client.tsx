@@ -44,7 +44,7 @@ type Plan = {
 };
 
 const trialFeatures = [
-  "Trial 30 hari (fitur Pro)",
+  "Trial 60 hari (fitur Pro)",
   "Tanpa kartu kredit",
   "Lanjut ke Free bila tak upgrade",
   "Bisa untuk semua mode",
@@ -154,13 +154,13 @@ export default function PricingPage() {
               Mulai gratis. Lanjut saat sudah cocok.
             </span>
             <span className="hidden sm:inline">
-              Coba 30 hari tanpa kartu kredit. Setelah cocok, pilih paket yang
+              Coba 60 hari tanpa kartu kredit. Setelah cocok, pilih paket yang
               sesuai dengan cara bisnismu berjalan.
             </span>
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              <Pill text="Trial 30 hari" />
+              <Pill text="Trial 60 hari" />
               <Pill text="Tanpa kartu kredit" />
               <Pill text="Upgrade kapan saja" />
           </div>
@@ -202,14 +202,14 @@ export default function PricingPage() {
                 </div>
                 <div>
                   <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                    Mulai gratis 30 hari
+                    Mulai gratis 60 hari
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:leading-7">
                     <span className="sm:hidden">
-                      Coba fitur Pro 30 hari. Tak upgrade? Otomatis lanjut ke Free.
+                      Coba fitur Pro 60 hari. Tak upgrade? Otomatis lanjut ke Free.
                     </span>
                     <span className="hidden sm:inline">
-                      Trial membuka fitur Pro selama 30 hari. Kalau belum upgrade,
+                      Trial membuka fitur Pro selama 60 hari. Kalau belum upgrade,
                       akunmu otomatis lanjut ke paket{" "}
                       <strong className="font-semibold text-foreground">Free</strong>{" "}
                       — gratis selamanya, batas 2 unit — jadi datamu tetap aman.

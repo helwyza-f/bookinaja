@@ -8,7 +8,6 @@ import {
   BadgeCheck,
   BarChart3,
   Bell,
-  BriefcaseBusiness,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -27,7 +26,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
-  Star,
   TimerReset,
   TrendingUp,
   UsersRound,
@@ -137,8 +135,8 @@ function DemoCta({ children = "Jadwalkan Demo" }: { children?: string }) {
   );
 }
 
-// CTA sekunder low-commitment: mulai trial gratis 30 hari (self-serve).
-function TrialCta({ children = "Coba Gratis 30 Hari" }: { children?: string }) {
+// CTA sekunder low-commitment: mulai trial gratis 60 hari (self-serve).
+function TrialCta({ children = "Coba Gratis 60 Hari" }: { children?: string }) {
   return (
     <Link href="/signup?trial=1" className="w-full sm:w-auto">
       <Button
@@ -154,7 +152,7 @@ function TrialCta({ children = "Coba Gratis 30 Hari" }: { children?: string }) {
 function TrustMicrocopy() {
   return (
     <div className="flex flex-wrap justify-center gap-3 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 sm:gap-5">
-      {["Tanpa kartu kredit", "Gratis 30 hari", "Setup cepat"].map((item) => (
+      {["Tanpa kartu kredit", "Gratis 60 hari", "Setup cepat"].map((item) => (
         <span key={item} className="inline-flex items-center gap-1.5">
           <CheckCircle2 className="h-3.5 w-3.5 text-blue-500" />
           {item}
@@ -329,7 +327,7 @@ function ModePicker() {
           })}
         </div>
         <p className="mt-6 text-center text-[12px] font-medium text-slate-500 dark:text-slate-400">
-          Belum yakin? Mulai gratis 30 hari — modenya bisa diubah kapan saja di pengaturan.
+          Belum yakin? Mulai gratis 60 hari — modenya bisa diubah kapan saja di pengaturan.
         </p>
       </div>
     </section>
@@ -929,7 +927,12 @@ function AnimatedDashboard() {
                 ))}
               </div>
             </div>
-            <div key={activeTab} className="demo-panel min-h-[360px]">
+            {/* Tinggi dikunci per breakpoint agar layout tidak naik-turun saat
+                tab auto-rotate (konten tiap tab beda tinggi). */}
+            <div
+              key={activeTab}
+              className="demo-panel min-h-[760px] lg:min-h-[384px]"
+            >
               {activeTab === "monitor" && <MonitorPanel />}
               {activeTab === "booking" && <BookingPanel />}
               {activeTab === "kasir" && <KasirPanel />}
@@ -941,66 +944,6 @@ function AnimatedDashboard() {
         </div>
       </div>
     </div>
-  );
-}
-
-function SocialProof() {
-  const logos: Array<[string, LucideIcon]> = [
-    ["Gaming Hub", Gamepad2],
-    ["Creative Studio", Video],
-    ["Sport Arena", TimerReset],
-    ["Office Space", Building2],
-    ["Barbershop", UsersRound],
-    ["Pool Club", Activity],
-    ["VR Arena", MonitorPlay],
-    ["Rental Gear", BriefcaseBusiness],
-  ];
-
-  return (
-    <section id="proof" className="relative z-10 w-full px-4 py-12 sm:px-6">
-      <div className="mx-auto max-w-7xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white/80 p-4 shadow-xl shadow-slate-950/[0.03] backdrop-blur dark:border-white/10 dark:bg-white/[0.035]">
-        <div className="marquee-mask overflow-hidden">
-          <div className="marquee-track">
-            {[...logos, ...logos].map(([label, LogoIcon], index) => {
-              return (
-                <div
-                  key={`${label}-${index}`}
-                  className="flex min-w-max items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 dark:border-white/10 dark:bg-white/[0.04]"
-                >
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-white">
-                    <LogoIcon className="h-5 w-5" />
-                  </div>
-                  <span className="text-sm font-black uppercase tracking-[0.16em] text-slate-700 dark:text-white/70">
-                    {label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-4">
-          {[
-            ["7", "jenis bisnis siap demo"],
-            ["Realtime", "update dashboard"],
-            ["POS", "booking & checkout"],
-            ["30 hari", "trial tanpa kartu"],
-          ].map(([value, label]) => (
-            <div
-              key={label}
-              className="rounded-3xl border border-slate-200 bg-white px-5 py-6 text-center dark:border-white/10 dark:bg-slate-950/50"
-            >
-              <div className="text-3xl font-black tracking-tight text-slate-950 dark:text-white">
-                {value}
-              </div>
-              <div className="mt-1 text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 dark:text-white/40">
-                {label}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -1486,106 +1429,6 @@ function FeatureBento() {
   );
 }
 
-function Testimonials() {
-  const [ref, visible] = useReveal();
-  const testimonials = [
-    {
-      name: "Raka Pradana",
-      role: "Owner Gaming Hub",
-      quote: (
-        <>
-          Slot aktif jadi <Mark>lebih gampang dipantau</Mark>. Kasir tidak perlu
-          bolak-balik konfirmasi ke owner.
-        </>
-      ),
-      color: "from-blue-500 to-cyan-400",
-      initials: "RP",
-    },
-    {
-      name: "Maya Lestari",
-      role: "Studio Foto",
-      quote: (
-        <>
-          Jadwal dan DP customer sekarang <Mark>langsung tercatat</Mark>. Tidak
-          perlu rekap manual dari chat.
-        </>
-      ),
-      color: "from-rose-500 to-orange-400",
-      initials: "ML",
-    },
-    {
-      name: "Bimo Aditya",
-      role: "Arena Olahraga",
-      quote: (
-        <>
-          Laporan harian lebih jelas. Owner bisa cek performa
-          <Mark> tanpa harus ada di lokasi</Mark>.
-        </>
-      ),
-      color: "from-emerald-500 to-lime-400",
-      initials: "BA",
-    },
-  ];
-
-  return (
-    <section ref={ref} className="relative z-10 w-full px-4 py-16 sm:px-6">
-      <div className="mx-auto max-w-7xl">
-        <div style={revealStyle(visible)}>
-          <SectionHeader
-            eyebrow="Cerita Pengguna"
-            title={
-              <>
-                Dipakai untuk
-                <br />
-                operasional harian.
-              </>
-            }
-            description="Cerita singkat dari bisnis yang ingin booking lebih rapi, pembayaran lebih jelas, dan owner lebih mudah memantau."
-          />
-        </div>
-        <div
-          className="mt-12 grid gap-4 md:grid-cols-3"
-          style={revealStyle(visible, 0.12)}
-        >
-          {testimonials.map((item) => (
-            <div
-              key={item.name}
-              className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
-            >
-              <div className="mb-5 flex gap-1">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Star
-                    key={index}
-                    className="h-4 w-4 fill-amber-400 text-amber-400"
-                  />
-                ))}
-              </div>
-              <p className="text-lg font-bold leading-8 text-slate-800 dark:text-white">
-                &quot;{item.quote}&quot;
-              </p>
-              <div className="mt-8 flex items-center gap-3 border-t border-slate-200 pt-5 dark:border-white/10">
-                <div
-                  className={`grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${item.color} text-sm font-black text-white`}
-                >
-                  {item.initials}
-                </div>
-                <div>
-                  <div className="font-black text-slate-950 dark:text-white">
-                    {item.name}
-                  </div>
-                  <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                    {item.role}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Mark({ children }: { children: ReactNode }) {
   return (
     <span className="rounded-md bg-blue-500/15 px-1.5 py-0.5 text-blue-600 dark:text-blue-300">
@@ -1982,180 +1825,6 @@ function UseCases() {
   );
 }
 
-function HowItWorks() {
-  const [ref, visible] = useReveal();
-  const steps = [
-    {
-      step: "01",
-      title: "Pelanggan buka halaman booking",
-      outcome: "Link publik siap dibagikan",
-      desc: "Mereka pilih unit, tanggal, jam, dan paket tanpa harus chat admin dulu.",
-      icon: <Globe2 className="h-5 w-5" />,
-      visual: "booking",
-    },
-    {
-      step: "02",
-      title: "Bookinaja kunci slot & catat pembayaran",
-      outcome: "Tidak ada jadwal tabrakan",
-      desc: "DP, pelunasan, status booking, dan ketersediaan unit langsung sinkron.",
-      icon: <LockKeyhole className="h-5 w-5" />,
-      visual: "system",
-    },
-    {
-      step: "03",
-      title: "Tim menjalankan dari dashboard",
-      outcome: "Owner tetap pegang kontrol",
-      desc: "Kasir melihat sesi aktif. Owner melihat revenue, laporan, dan aktivitas staff.",
-      icon: <MonitorPlay className="h-5 w-5" />,
-      visual: "dashboard",
-    },
-  ];
-
-  return (
-    <section
-      id="demo"
-      ref={ref}
-      className="relative z-10 w-full px-4 py-16 sm:px-6"
-    >
-      <div className="mx-auto max-w-7xl">
-        <div style={revealStyle(visible)}>
-          <SectionHeader
-            eyebrow="Cara Kerja"
-            title={
-              <>
-                Cara Bookinaja
-                <br />
-                menjalankan flow.
-              </>
-            }
-            description="Pelanggan booking dari link bisnis kamu, Bookinaja mengunci jadwal dan mencatat pembayaran, lalu tim memantau semuanya dari dashboard."
-          />
-        </div>
-
-        <div
-          className="relative mt-14 grid gap-5 lg:grid-cols-3"
-          style={revealStyle(visible, 0.12)}
-        >
-          <div className="absolute left-0 right-0 top-20 hidden h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent lg:block" />
-          {steps.map((item, index) => (
-            <div
-              key={item.step}
-              className="relative overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
-            >
-              <div className="pointer-events-none absolute -right-16 -top-16 h-36 w-36 rounded-full bg-blue-500/10 blur-3xl" />
-              <div className="mb-8 flex items-center justify-between">
-                <div className="grid h-16 w-16 place-items-center rounded-3xl bg-blue-600 text-xl font-black text-white shadow-xl shadow-blue-600/20">
-                  {item.step}
-                </div>
-                <div
-                  className="grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-blue-600 dark:bg-white/10 dark:text-blue-300"
-                  style={{
-                    animation: `demo-bob 2.8s ease-in-out ${index * 0.2}s infinite`,
-                  }}
-                >
-                  {item.icon}
-                </div>
-              </div>
-              <h3 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">
-                {item.title}
-              </h3>
-              <p className="mt-3 text-sm font-medium leading-6 text-slate-600 dark:text-slate-300">
-                {item.desc}
-              </p>
-              <div className="mt-6 rounded-[1.4rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-slate-950/50">
-                {item.visual === "booking" && (
-                  <div>
-                    <div className="mb-3 flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-yellow-400" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                      <span className="ml-2 rounded-full bg-white px-3 py-1 text-[9px] font-bold text-slate-500 dark:bg-white/10 dark:text-white/50">
-                        tenant.bookinaja.com
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {["14:00", "15:00", "16:00"].map((slot, slotIndex) => (
-                        <div
-                          key={slot}
-                          className={`rounded-xl px-2 py-3 text-center text-[10px] font-black ${
-                            slotIndex === 1
-                              ? "bg-blue-600 text-white"
-                              : "bg-white text-slate-500 dark:bg-white/10 dark:text-white/50"
-                          }`}
-                        >
-                          {slot}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {item.visual === "system" && (
-                  <div className="space-y-3">
-                    {[
-                      ["Slot locked", "PS-01 / 15:00"],
-                      ["DP tercatat", "Rp50.000"],
-                      ["Status berubah", "Terkonfirmasi"],
-                    ].map(([label, value], rowIndex) => (
-                      <div
-                        key={label}
-                        className="flex items-center justify-between rounded-2xl bg-white px-3 py-3 text-xs font-black dark:bg-white/10"
-                        style={{
-                          animation: `slide-in-right 520ms ease ${rowIndex * 100}ms both`,
-                        }}
-                      >
-                        <span className="text-slate-500 dark:text-white/50">
-                          {label}
-                        </span>
-                        <span className="text-blue-600 dark:text-blue-300">
-                          {value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {item.visual === "dashboard" && (
-                  <div>
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-white/45">
-                        Live dashboard
-                      </span>
-                      <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.14em] text-emerald-500">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Sync
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        ["Pendapatan", "Rp847k"],
-                        ["Occupancy", "67%"],
-                      ].map(([label, value]) => (
-                        <div
-                          key={label}
-                          className="rounded-2xl bg-white p-3 dark:bg-white/10"
-                        >
-                          <div className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-400">
-                            {label}
-                          </div>
-                          <div className="mt-1 text-sm font-black text-slate-950 dark:text-white">
-                            {value}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="mt-6 rounded-2xl bg-blue-500/10 px-4 py-3 text-sm font-black text-blue-600 dark:text-blue-300">
-                {item.outcome}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Pricing() {
   const [annual, setAnnual] = useState(true);
   const [ref, visible] = useReveal();
@@ -2397,7 +2066,7 @@ function Pricing() {
               Mulai gratis
             </div>
             <div className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white">
-              Coba Bookinaja 30 hari sebelum pilih plan.
+              Coba Bookinaja 60 hari sebelum pilih plan.
             </div>
             <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
               Tanpa kartu kredit. Coba flow booking, setup workspace, dan lihat
@@ -2421,7 +2090,7 @@ function Faq() {
   const items = [
     [
       "Apakah bisa coba tanpa kartu kredit?",
-      "Bisa. Trial 30 hari dibuat supaya owner bisa melihat value sebelum memilih plan berbayar.",
+      "Bisa. Trial 60 hari dibuat supaya owner bisa melihat value sebelum memilih plan berbayar.",
     ],
     [
       "Bookinaja cocok untuk bisnis apa saja?",
@@ -2519,7 +2188,7 @@ function FinalCta() {
             <p className="mt-4 max-w-xl text-sm font-medium leading-6 text-blue-50/70 sm:text-base">
               Jadwalkan demo singkat lewat WhatsApp — kami tunjukkan cara
               Bookinaja jalan untuk mode bisnismu (booking, kasir/POS, atau
-              keduanya). Atau langsung coba gratis 30 hari.
+              keduanya). Atau langsung coba gratis 60 hari.
             </p>
           </div>
           <div className="flex flex-col gap-3 md:w-72">
@@ -2638,12 +2307,9 @@ export default function LandingPage() {
         </section>
 
         <ModePicker />
-        <SocialProof />
         <ProblemSolution />
         <FeatureBento />
-        <Testimonials />
         <UseCases />
-        <HowItWorks />
         <Pricing />
         <Faq />
         <FinalCta />
