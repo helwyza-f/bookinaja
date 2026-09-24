@@ -9,6 +9,7 @@ import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../widgets/adaptive_page.dart';
 import '../widgets/feature_gate_wall.dart';
 
 /// Aturan harga fleksibel (Pro): happy hour / peak berbasis waktu. 403 → wall.
@@ -66,7 +67,7 @@ class _PricingRulesState extends State<PricingRulesScreen> {
 
   Future<void> _openForm([PricingRule? existing]) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => _RuleForm(existing: existing)),
+      adaptiveRoute(_RuleForm(existing: existing)),
     );
     if (saved == true) _load();
   }
