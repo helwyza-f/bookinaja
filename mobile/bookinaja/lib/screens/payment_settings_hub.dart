@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../models/permissions.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/pro_badge.dart';
 import 'payment_methods_settings.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
@@ -51,14 +52,16 @@ class PaymentSettingsHubScreen extends StatelessWidget {
               () => Navigator.of(context).push(adaptiveRoute(const QrisBookinajaHubScreen()))),
           _tile(context, Icons.vpn_key_outlined, 'Payment gateway',
               'Midtrans / Xendit otomatis',
-              () => Navigator.of(context).push(adaptiveRoute(const PaymentGatewaySettingsScreen()))),
+              () => Navigator.of(context).push(adaptiveRoute(const PaymentGatewaySettingsScreen())),
+              proFeatures: const ['payment_method_management']),
           if (auth.can(Perm.posCashSettle))
             _tile(context, Icons.point_of_sale_outlined, 'Cash drawer',
                 'Laci kas & sesi shift (opsional)',
                 () => Navigator.of(context).push(adaptiveRoute(const CashDrawerSettingsScreen()))),
           _tile(context, Icons.receipt_long_outlined, 'Nota / struk',
               'Branding, template & printer',
-              () => Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen()))),
+              () => Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen())),
+              proFeatures: const ['advanced_receipt_branding']),
           const SizedBox(height: 18),
 
           // KEBIJAKAN — khusus booking (DP & pembatalan). Alur bayar self-order
@@ -84,7 +87,9 @@ class PaymentSettingsHubScreen extends StatelessWidget {
         child: Text(label, style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
       );
 
-  Widget _tile(BuildContext context, IconData icon, String title, String sub, VoidCallback onTap) {
+  Widget _tile(BuildContext context, IconData icon, String title, String sub, VoidCallback onTap,
+      {List<String> proFeatures = const []}) {
+    final locked = featureLocked(context, proFeatures);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
@@ -100,11 +105,15 @@ class PaymentSettingsHubScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
+                Row(children: [
+                  Flexible(child: Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700))),
+                  if (locked) ...[const SizedBox(width: 8), const ProBadge()],
+                ]),
                 Text(sub, style: BKText.hintN),
               ]),
             ),
-            const Icon(Icons.chevron_right, color: BK.ink3),
+            Icon(locked ? Icons.lock_outline : Icons.chevron_right,
+                color: BK.ink3, size: locked ? 18 : 24),
           ]),
         ),
       ),

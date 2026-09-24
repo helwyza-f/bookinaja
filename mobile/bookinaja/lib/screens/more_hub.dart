@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../ui/app_version_info.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
+import '../widgets/pro_badge.dart';
 import '../state/inventory_controller.dart';
 import '../widgets/master_detail.dart';
 import '../widgets/langganan_hero.dart';
@@ -85,6 +86,7 @@ class MoreHubScreen extends StatelessWidget {
                 ? const InventoryScreen()
                 : const InventorySettingsScreen(),
           ),
+          proFeatures: const ['inventory'],
         ),
     ];
 
@@ -173,6 +175,7 @@ class MoreHubScreen extends StatelessWidget {
           'Staff & akses',
           'Anggota tim & peran',
           () => go(const StaffAccessScreen()),
+          proFeatures: const ['staff_accounts', 'role_permissions'],
         ),
       if (hasAdvanced)
         _tile(
@@ -297,8 +300,13 @@ class MoreHubScreen extends StatelessWidget {
     IconData icon,
     String title,
     String sub,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    // Fitur berbayar: bila tenant belum punya salah satu key ini, tampilkan
+    // badge PRO (pre-gate). Navigasi tetap jalan → layar tujuan menampilkan
+    // paywall inline (server 403 tetap pengaman utama).
+    List<String> proFeatures = const [],
+  }) {
+    final locked = featureLocked(context, proFeatures);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
@@ -321,17 +329,28 @@ class MoreHubScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: BKText.bodyLg.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: BKText.bodyLg.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (locked) ...[
+                          const SizedBox(width: 8),
+                          const ProBadge(),
+                        ],
+                      ],
                     ),
                     Text(sub, style: BKText.hintN),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: BK.ink3),
+              Icon(locked ? Icons.lock_outline : Icons.chevron_right,
+                  color: BK.ink3, size: locked ? 18 : 24),
             ],
           ),
         ),
@@ -339,6 +358,7 @@ class MoreHubScreen extends StatelessWidget {
     );
   }
 }
+
 
 class _SectionLabel extends StatelessWidget {
   final String text;
