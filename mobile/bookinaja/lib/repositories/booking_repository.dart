@@ -3,11 +3,37 @@ import '../config.dart';
 import '../data/sample_data.dart';
 import '../models/booking.dart';
 import '../models/booking_detail.dart';
+import 'customer_reservation_repository.dart' show BookingPreview;
 
 /// Akses data booking. Endpoint admin: GET /bookings (bearer + permission).
 class BookingRepository {
   BookingRepository(this._api);
   final ApiClient _api;
+
+  /// Total server-authoritative (aturan harga fleksibel + DP) untuk sebuah pilihan,
+  /// sebelum booking dibuat. Wall-clock naif → backend tafsir di tz tenant
+  /// (lihat konvensi booking-walltime). Gagal → controller fallback hitung klien.
+  Future<BookingPreview> previewBooking({
+    required String resourceId,
+    required List<String> itemIds,
+    required DateTime startLocal,
+    required int durationUnits,
+    String promoCode = '',
+  }) async {
+    if (AppConfig.useDemoData) return const BookingPreview();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final iso =
+        '${startLocal.year.toString().padLeft(4, '0')}-${two(startLocal.month)}-${two(startLocal.day)}'
+        'T${two(startLocal.hour)}:${two(startLocal.minute)}:${two(startLocal.second)}';
+    final res = await _api.post('/public/bookings/preview', body: {
+      'resource_id': resourceId,
+      'item_ids': itemIds,
+      'start_time': iso,
+      'duration': durationUnits,
+      if (promoCode.isNotEmpty) 'promo_code': promoCode,
+    });
+    return BookingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
 
   /// GET /bookings — daftar booking. [from]/[to] opsional (YYYY-MM-DD) untuk
   /// mempersempit ke rentang tanggal di server (dipakai filter kalender/rentang);

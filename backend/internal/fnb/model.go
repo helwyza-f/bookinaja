@@ -1,6 +1,7 @@
 package fnb
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,25 +68,31 @@ type ItemResponse struct {
 }
 
 type Order struct {
-	ID              uuid.UUID   `db:"id" json:"id"`
-	TenantID        uuid.UUID   `db:"tenant_id" json:"tenant_id"`
-	BookingID       *uuid.UUID  `db:"booking_id" json:"booking_id,omitempty"`
-	CustomerID      *uuid.UUID  `db:"customer_id" json:"customer_id,omitempty"`
-	OrderNumber     string      `db:"order_number" json:"order_number"`
-	Source          string      `db:"source" json:"source"`
-	Status          string      `db:"status" json:"status"`
-	PaymentStatus   string      `db:"payment_status" json:"payment_status"`
-	PaymentMethod   string      `db:"payment_method" json:"payment_method"`
-	Subtotal        float64     `db:"subtotal" json:"subtotal"`
-	DiscountAmount  float64     `db:"discount_amount" json:"discount_amount"`
-	GrandTotal      float64     `db:"grand_total" json:"grand_total"`
-	Notes           string      `db:"notes" json:"notes"`
-	CreatedByUserID *uuid.UUID  `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
-	CompletedAt     *time.Time  `db:"completed_at" json:"completed_at,omitempty"`
-	CreatedAt       time.Time   `db:"created_at" json:"created_at"`
-	UpdatedAt       time.Time   `db:"updated_at" json:"updated_at"`
-	BookingLabel    string      `db:"booking_label" json:"booking_label,omitempty"`
-	Items           []OrderItem `db:"-" json:"items"`
+	ID             uuid.UUID  `db:"id" json:"id"`
+	TenantID       uuid.UUID  `db:"tenant_id" json:"tenant_id"`
+	BookingID      *uuid.UUID `db:"booking_id" json:"booking_id,omitempty"`
+	CustomerID     *uuid.UUID `db:"customer_id" json:"customer_id,omitempty"`
+	OrderNumber    string     `db:"order_number" json:"order_number"`
+	Source         string     `db:"source" json:"source"`
+	Status         string     `db:"status" json:"status"`
+	PaymentStatus  string     `db:"payment_status" json:"payment_status"`
+	PaymentMethod  string     `db:"payment_method" json:"payment_method"`
+	Subtotal       float64    `db:"subtotal" json:"subtotal"`
+	DiscountAmount float64    `db:"discount_amount" json:"discount_amount"`
+	GrandTotal     float64    `db:"grand_total" json:"grand_total"`
+	// Snapshot aturan harga fleksibel (kolom baru; wajib dipetakan krn SELECT *
+	// fnb_orders). BaseSubtotal = sebelum aturan; PricingRuleDiscount = delta
+	// (negatif = turun); PricingRuleSnapshot = jejak ([{name,delta}]).
+	BaseSubtotal        float64         `db:"base_subtotal" json:"base_subtotal"`
+	PricingRuleDiscount float64         `db:"pricing_rule_discount" json:"pricing_rule_discount"`
+	PricingRuleSnapshot json.RawMessage `db:"pricing_rule_snapshot" json:"pricing_rule_snapshot,omitempty"`
+	Notes               string          `db:"notes" json:"notes"`
+	CreatedByUserID     *uuid.UUID      `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
+	CompletedAt         *time.Time      `db:"completed_at" json:"completed_at,omitempty"`
+	CreatedAt           time.Time       `db:"created_at" json:"created_at"`
+	UpdatedAt           time.Time       `db:"updated_at" json:"updated_at"`
+	BookingLabel        string          `db:"booking_label" json:"booking_label,omitempty"`
+	Items               []OrderItem     `db:"-" json:"items"`
 }
 
 type OrderItem struct {

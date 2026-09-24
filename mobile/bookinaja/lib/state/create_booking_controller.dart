@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/booking.dart';
 import '../models/catalog.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
+import '../repositories/customer_reservation_repository.dart' show BookingPreview;
 import '../repositories/customers_repository.dart';
 import '../utils/slot_engine.dart';
 import 'async_value.dart';
@@ -68,8 +70,25 @@ class CreateBookingController extends ChangeNotifier {
     return base + add;
   }
 
+  // Preview harga server-authoritative (aturan harga fleksibel diterapkan pada
+  // harga baris dasar). null = belum ada / tak berlaku → fallback hitung klien.
+  BookingPreview? preview;
+  Timer? _previewDebounce;
+
+  /// Harga efektif sebelum promo (aturan harga sudah diterapkan bila ada).
+  int get effectiveBase => preview?.grandTotal ?? total;
+
   /// Total setelah promo (kalau ada & valid). Dipakai di ringkasan & submit bar.
-  int get grandTotal => (promo?.valid ?? false) ? promo!.finalAmount : total;
+  int get grandTotal => (promo?.valid ?? false) ? promo!.finalAmount : effectiveBase;
+
+  /// Ada efek aturan harga pada pilihan ini?
+  bool get hasRuleEffect => preview?.hasRuleEffect ?? false;
+
+  @override
+  void dispose() {
+    _previewDebounce?.cancel();
+    super.dispose();
+  }
 
   /// Maksimum durasi yang muat dari slot terpilih sampai busy berikutnya / jam
   /// tutup (mengikuti maxAvailableSessions di web). Interday dibatasi 12.
@@ -231,7 +250,7 @@ class CreateBookingController extends ChangeNotifier {
         tenantId: _tenantId,
         resourceId: resource!.resourceId,
         startLocal: _startLocal(),
-        subtotal: total,
+        subtotal: effectiveBase,
       );
       promo = res;
       promoCodeApplied = res.valid ? trimmed.toUpperCase() : '';
@@ -247,6 +266,37 @@ class CreateBookingController extends ChangeNotifier {
   void _resetPromo() {
     if (promo != null) promo = null;
     promoCodeApplied = '';
+    _schedulePreview();
+  }
+
+  /// Jadwalkan refresh harga efektif (aturan harga fleksibel) setelah pilihan
+  /// berubah. Preview lama langsung dibuang agar UI tak menampilkan angka basi.
+  void _schedulePreview() {
+    _previewDebounce?.cancel();
+    preview = null;
+    if (pkg == null || (!isInterday && slot == null)) return;
+    final resourceId = resource?.resourceId ?? '';
+    if (resourceId.isEmpty) return;
+    final itemIds = [pkg!.itemId, ...selectedAddonIds];
+    final startLocal = _startLocal();
+    final dur = duration;
+    _previewDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final res = await _bookings.previewBooking(
+          resourceId: resourceId,
+          itemIds: itemIds,
+          startLocal: startLocal,
+          durationUnits: dur,
+        );
+        // Abaikan hasil basi bila pilihan sudah berubah sejak request dikirim.
+        if (duration == dur && _startLocal().millisecondsSinceEpoch == startLocal.millisecondsSinceEpoch) {
+          preview = res;
+          notifyListeners();
+        }
+      } catch (_) {
+        // Preview gagal (mis. tenant belum publish) → pakai hitung klien.
+      }
+    });
   }
 
   /// Langkah 1: pilih resource → masuk builder.

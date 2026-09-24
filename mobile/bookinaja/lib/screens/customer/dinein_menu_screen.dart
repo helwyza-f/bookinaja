@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../models/fnb_item.dart';
+import '../../models/pricing_preview.dart';
 import '../../repositories/dinein_repository.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/toast.dart';
@@ -187,6 +190,7 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
       builder: (_) => _CartReviewSheet(
         menu: _menu,
         initialCart: Map<String, int>.from(_cart),
+        tenantId: _tenantId,
         // Meja terikat dari sumber mana pun: entry scan QR (init) atau scan
         // dari cart. Kosong = non-scan → "Ambil di kasir".
         fixedTableLabel: _tableLabel,
@@ -752,11 +756,13 @@ class _CartReviewSheet extends StatefulWidget {
   const _CartReviewSheet({
     required this.menu,
     required this.initialCart,
+    required this.tenantId,
     this.fixedTableLabel = '',
     this.tablesEnabled = false,
   });
   final List<FnbItem> menu;
   final Map<String, int> initialCart;
+  final String tenantId;
   final String fixedTableLabel;
   /// Tenant punya QR meja aktif (non-scan) → tampilkan ajakan scan agar pesanan
   /// diantar ke meja, sbg alternatif "Ambil di kasir".
@@ -770,12 +776,47 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   late final Map<String, int> _cart = Map<String, int>.from(widget.initialCart);
   final _notesCtrl = TextEditingController();
 
+  // Harga efektif keranjang (aturan harga fleksibel) — server-authoritative.
+  CartPricingPreview? _preview;
+  Timer? _priceDebounce;
+
   bool get _isScan => widget.fixedTableLabel.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPrice();
+  }
 
   @override
   void dispose() {
     _notesCtrl.dispose();
+    _priceDebounce?.cancel();
     super.dispose();
+  }
+
+  /// Total yang ditagih (aturan harga diterapkan bila ada).
+  int get _effectiveTotal => _preview?.grandTotal ?? _total;
+  bool get _hasRuleEffect => _preview?.hasRuleEffect ?? false;
+
+  void _refreshPrice() {
+    _priceDebounce?.cancel();
+    _preview = null;
+    final subtotal = _total;
+    if (subtotal <= 0 || widget.tenantId.isEmpty) return;
+    _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final res = await context.read<DineInRepository>().pricingPreview(
+              tenantId: widget.tenantId,
+              subtotal: subtotal,
+            );
+        if (mounted && subtotal == _total) {
+          setState(() => _preview = res);
+        }
+      } catch (_) {
+        // Gagal → pakai _total apa adanya, jangan blokir checkout.
+      }
+    });
   }
 
   List<FnbItem> get _lines =>
@@ -793,13 +834,16 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
   /// selalu ambil di kasir (tak butuh pilih meja).
   bool get _canSubmit => _lines.isNotEmpty;
 
-  void _setQty(FnbItem m, int qty) => setState(() {
-    if (qty <= 0) {
-      _cart.remove(m.id);
-    } else {
-      _cart[m.id] = qty;
-    }
-  });
+  void _setQty(FnbItem m, int qty) {
+    setState(() {
+      if (qty <= 0) {
+        _cart.remove(m.id);
+      } else {
+        _cart[m.id] = qty;
+      }
+    });
+    _refreshPrice();
+  }
 
   void _submit() {
     // Meja diurus outer (dari entry scan atau scan-dari-cart). Sheet cukup
@@ -932,16 +976,49 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
           Row(
             children: [
               Text(
-                'Subtotal',
+                _hasRuleEffect ? 'Subtotal' : 'Total',
                 style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2),
               ),
               const Spacer(),
               Text(
                 _rupiah(_total),
-                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
+                style: BKText.titleSm.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: _hasRuleEffect ? BK.ink2 : BK.ink,
+                  decoration: _hasRuleEffect ? TextDecoration.lineThrough : TextDecoration.none,
+                ),
               ),
             ],
           ),
+          if (_hasRuleEffect) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _preview!.appliedRules.map((r) => r.name).join(' • '),
+                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  '${_preview!.ruleDiscount < 0 ? '− ' : '+ '}${_rupiah(_preview!.ruleDiscount.abs())}',
+                  style: BKText.bodyStrong.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: _preview!.ruleDiscount < 0 ? BK.makan : BK.ink,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text('Total', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
+                const Spacer(),
+                Text(_rupiah(_effectiveTotal), style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900)),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _notesCtrl,
@@ -1075,7 +1152,7 @@ class _CartReviewSheetState extends State<_CartReviewSheet> {
               ),
               const Spacer(),
               Text(
-                _rupiah(_total),
+                _rupiah(_effectiveTotal),
                 style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900, color: enabled ? Colors.white : BK.ink3),
               ),
             ],

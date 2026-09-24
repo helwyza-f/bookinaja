@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../models/fnb_item.dart';
+import '../models/pricing_preview.dart';
 
 /// Konteks meja hasil resolve QR: tenant + nomor meja untuk self-order dine-in.
 class ResolvedTable {
@@ -113,6 +114,16 @@ class DineInRepository {
         .whereType<Map>()
         .map((e) => PublicTable.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+  }
+
+  /// Harga efektif keranjang self-order setelah aturan harga fleksibel.
+  /// POST /public/pricing/preview {tenant_id, subtotal}.
+  Future<CartPricingPreview> pricingPreview({required String tenantId, required int subtotal}) async {
+    final res = await _api.post('/public/pricing/preview', body: {
+      'tenant_id': tenantId,
+      'subtotal': subtotal,
+    });
+    return CartPricingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 
   /// GET /public/tenants/:id/menu → menu F&B tenant.

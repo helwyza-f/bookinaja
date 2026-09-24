@@ -211,6 +211,39 @@ export default function FnbManagementPage() {
     [cart],
   );
 
+  // Harga efektif keranjang setelah aturan harga fleksibel (server-authoritative).
+  // Order fnb yang dibuat pun memakai aturan yang sama, jadi estimasi ini jujur.
+  const [rulePreview, setRulePreview] = useState<{
+    grand_total?: number;
+    pricing_rule_discount?: number;
+    applied_pricing_rules?: { name?: string; delta?: number }[];
+  } | null>(null);
+  useEffect(() => {
+    if (cartTotal <= 0) {
+      setRulePreview(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.post("/sales-orders/pricing-preview", { subtotal: cartTotal });
+        if (!cancelled) setRulePreview(res.data);
+      } catch {
+        if (!cancelled) setRulePreview(null);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [cartTotal]);
+  const ruleDiscount = Number(rulePreview?.pricing_rule_discount || 0);
+  const hasRuleEffect =
+    ruleDiscount !== 0 && (rulePreview?.applied_pricing_rules?.length || 0) > 0;
+  const effectiveTotal = hasRuleEffect
+    ? Number(rulePreview?.grand_total ?? cartTotal)
+    : cartTotal;
+
   const addToCart = (item: MenuItem) => {
     if (!item.is_available) {
       toast.error("Menu sedang habis");
@@ -879,8 +912,20 @@ export default function FnbManagementPage() {
                     <div>
                       <div className="text-xs text-slate-500">Total</div>
                       <div className="mt-1 text-2xl font-semibold text-slate-950 dark:text-white">
-                        Rp{formatIDR(cartTotal)}
+                        Rp{formatIDR(effectiveTotal)}
                       </div>
+                      {hasRuleEffect ? (
+                        <div className="mt-0.5 text-[11px]">
+                          <span className="text-slate-400 line-through">Rp{formatIDR(cartTotal)}</span>{" "}
+                          <span className="font-medium text-amber-600">
+                            {(rulePreview?.applied_pricing_rules || [])
+                              .map((r) => r?.name)
+                              .filter(Boolean)
+                              .join(" • ")}{" "}
+                            {ruleDiscount < 0 ? "−" : "+"}Rp{formatIDR(Math.abs(ruleDiscount))}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="min-w-14 rounded-lg bg-slate-50 p-2 text-center dark:bg-white/[0.04]">

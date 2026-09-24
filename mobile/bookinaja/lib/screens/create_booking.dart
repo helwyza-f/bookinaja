@@ -625,6 +625,12 @@ class _FlowState extends State<_Flow> {
                     (a) => c.selectedAddonIds.contains(a.itemId),
                   ))
                     _lineItem(a.name, 'Rp${rupiah(a.price)}'),
+                  if (c.hasRuleEffect)
+                    _lineItem(
+                      c.preview!.appliedRules.map((r) => r.name).join(' • '),
+                      '${c.preview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(c.preview!.ruleDiscount.abs())}',
+                      valueColor: c.preview!.ruleDiscount < 0 ? BK.live : BK.ink2,
+                    ),
                   if (c.promo?.valid ?? false)
                     _lineItem('Promo ${c.promo!.label}',
                         '− Rp${rupiah(c.promo!.discount)}', valueColor: BK.live),
