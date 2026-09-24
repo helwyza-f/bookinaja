@@ -22,14 +22,23 @@ import (
 type Handler struct {
 	verifyToken string
 	appSecret   string
+	svc         *Service // opsional; bila nil, inbound hanya di-log (kompat Fase 1)
 }
 
-// New membangun Handler dari env WHATSAPP_VERIFY_TOKEN & WHATSAPP_APP_SECRET.
+// New membangun Handler dari env WHATSAPP_VERIFY_TOKEN & WHATSAPP_APP_SECRET,
+// tanpa service (mode log-only lama).
 func New() *Handler {
 	return &Handler{
 		verifyToken: strings.TrimSpace(os.Getenv("WHATSAPP_VERIFY_TOKEN")),
 		appSecret:   strings.TrimSpace(os.Getenv("WHATSAPP_APP_SECRET")),
 	}
+}
+
+// NewWithService membangun Handler yang memproses inbound ke DB via service.
+func NewWithService(svc *Service) *Handler {
+	h := New()
+	h.svc = svc
+	return h
 }
 
 // Verify menangani GET handshake dari Meta. Meta memanggil dengan query
@@ -73,7 +82,14 @@ func (h *Handler) Receive(c *gin.Context) {
 		}
 	}
 
-	logInbound(body)
+	// Ack cepat wajib; proses inbound. Bila service tak dipasang, fallback log.
+	if h.svc != nil {
+		if err := h.svc.HandleEvent(c.Request.Context(), body); err != nil {
+			log.Printf("[whatsapp] gagal proses event: %v", err)
+		}
+	} else {
+		logInbound(body)
+	}
 	c.Status(http.StatusOK)
 }
 

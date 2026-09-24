@@ -1,0 +1,114 @@
+package whatsapp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// graphVersion = versi Meta Graph API. Naikkan bila Meta men-deprecate.
+const graphVersion = "v21.0"
+
+var httpClient = &http.Client{Timeout: 15 * time.Second}
+
+// sendResult = ringkasan hasil kirim (id pesan dari Meta).
+type sendResult struct {
+	WAMessageID string
+}
+
+// graphError memetakan error body Meta.
+type graphError struct {
+	Error struct {
+		Message string `json:"message"`
+		Code    int    `json:"code"`
+	} `json:"error"`
+}
+
+func graphURL(phoneNumberID string) string {
+	return fmt.Sprintf("https://graph.facebook.com/%s/%s/messages", graphVersion, phoneNumberID)
+}
+
+// postMessages mengirim payload ke endpoint /messages & mem-parse message id.
+func postMessages(ctx context.Context, phoneNumberID, token string, payload any) (*sendResult, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, graphURL(phoneNumberID), bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var ge graphError
+		_ = json.Unmarshal(raw, &ge)
+		msg := ge.Error.Message
+		if msg == "" {
+			msg = strings.TrimSpace(string(raw))
+		}
+		return nil, fmt.Errorf("meta graph %d: %s", resp.StatusCode, msg)
+	}
+
+	var out struct {
+		Messages []struct {
+			ID string `json:"id"`
+		} `json:"messages"`
+	}
+	_ = json.Unmarshal(raw, &out)
+	res := &sendResult{}
+	if len(out.Messages) > 0 {
+		res.WAMessageID = out.Messages[0].ID
+	}
+	return res, nil
+}
+
+// sendText mengirim pesan teks bebas (hanya valid dalam 24h window).
+func sendText(ctx context.Context, phoneNumberID, token, toPhone, body string) (*sendResult, error) {
+	payload := map[string]any{
+		"messaging_product": "whatsapp",
+		"recipient_type":    "individual",
+		"to":                toPhone,
+		"type":              "text",
+		"text":              map[string]any{"preview_url": false, "body": body},
+	}
+	return postMessages(ctx, phoneNumberID, token, payload)
+}
+
+// TemplateComponent = komponen template (mis. body params). Dibiarkan generik.
+type TemplateComponent map[string]any
+
+// sendTemplate mengirim pesan template approved (valid di luar 24h window).
+func sendTemplate(ctx context.Context, phoneNumberID, token, toPhone, name, lang string, components []TemplateComponent) (*sendResult, error) {
+	if lang == "" {
+		lang = "id"
+	}
+	tmpl := map[string]any{
+		"name":     name,
+		"language": map[string]any{"code": lang},
+	}
+	if len(components) > 0 {
+		tmpl["components"] = components
+	}
+	payload := map[string]any{
+		"messaging_product": "whatsapp",
+		"recipient_type":    "individual",
+		"to":                toPhone,
+		"type":              "template",
+		"template":          tmpl,
+	}
+	return postMessages(ctx, phoneNumberID, token, payload)
+}

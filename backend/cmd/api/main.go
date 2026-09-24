@@ -20,6 +20,7 @@ import (
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/inventory"
+	"github.com/helwiza/backend/internal/leads"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	"github.com/helwiza/backend/internal/platform/database"
@@ -253,6 +254,15 @@ func main() {
 	realtimeHdl := platformrealtime.NewHandler(realtimeHub, accountRepo)
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 
+	// WhatsApp CRM + Leads: engine multi-tenant (Fase 1 Model A). Webhook inbound
+	// diproses ke DB via service; kontak baru auto-jadi lead.
+	waRepo := whatsapp.NewRepository(db)
+	waSvc := whatsapp.NewService(waRepo)
+	leadsRepo := leads.NewRepository(db)
+	waSvc.SetNewContactHook(leadsRepo.ContactHook())
+	waAdminHdl := whatsapp.NewAdminHandler(waRepo, waSvc)
+	leadsHdl := leads.NewHandler(leadsRepo)
+
 	routerConfig := routecfg.Config{
 		DB:                    db,
 		AccountHandler:        accountHdl,
@@ -271,7 +281,9 @@ func main() {
 		BillingHandler:        billingHdl,
 		PlatformHandler:       platformHdl,
 		MidtransHandler:       midtransHdl,
-		WhatsAppHandler:       whatsapp.New(),
+		WhatsAppHandler:       whatsapp.NewWithService(waSvc),
+		WhatsAppAdminHandler:  waAdminHdl,
+		LeadsHandler:          leadsHdl,
 		SmartDeviceHandler:    smartDeviceHdl,
 		TablesHandler:         tablesHdl,
 		PushHandler:           pushHdl,

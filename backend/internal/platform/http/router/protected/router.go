@@ -100,6 +100,22 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.GET("/midtrans-notifications", cfg.PlatformHandler.MidtransNotifications)
 			platformProtected.GET("/referral-withdrawals", cfg.PlatformHandler.ReferralWithdrawals)
 			platformProtected.PATCH("/referral-withdrawals/:id", cfg.PlatformHandler.UpdateReferralWithdrawalStatus)
+
+			// WhatsApp CRM: konfigurasi WABA + inbox (admin.bookinaja.com).
+			if cfg.WhatsAppAdminHandler != nil {
+				platformProtected.GET("/wa/accounts", cfg.WhatsAppAdminHandler.ListAccounts)
+				platformProtected.POST("/wa/accounts", cfg.WhatsAppAdminHandler.SaveAccount)
+				platformProtected.GET("/wa/threads", cfg.WhatsAppAdminHandler.ListThreads)
+				platformProtected.GET("/wa/threads/:contactId", cfg.WhatsAppAdminHandler.GetThread)
+				platformProtected.POST("/wa/threads/:contactId/reply", cfg.WhatsAppAdminHandler.Reply)
+			}
+			// Leads (calon merchant) pipeline.
+			if cfg.LeadsHandler != nil {
+				platformProtected.GET("/leads", cfg.LeadsHandler.List)
+				platformProtected.POST("/leads", cfg.LeadsHandler.Create)
+				platformProtected.PATCH("/leads/:id", cfg.LeadsHandler.Patch)
+				platformProtected.POST("/leads/:id/convert", cfg.LeadsHandler.Convert)
+			}
 		}
 
 		me := protected.Group("/me")

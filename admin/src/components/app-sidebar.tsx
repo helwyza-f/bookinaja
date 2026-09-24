@@ -20,6 +20,8 @@ import {
   Hourglass,
   Megaphone,
   KeyRound,
+  MessageCircle,
+  UserPlus,
   Settings,
 } from "lucide-react";
 import {
@@ -60,6 +62,8 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "Komunikasi",
     items: [
+      { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
+      { title: "Leads", url: "/leads", icon: UserPlus },
       { title: "Broadcast", url: "/broadcast", icon: Megaphone },
       { title: "Email", url: "/emails", icon: Mail },
       { title: "Log OTP", url: "/otp-logs", icon: KeyRound },

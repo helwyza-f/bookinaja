@@ -10,6 +10,7 @@ import (
 	"github.com/helwiza/backend/internal/favorite"
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/inventory"
+	"github.com/helwiza/backend/internal/leads"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	midtranssvc "github.com/helwiza/backend/internal/platform/midtrans"
@@ -46,6 +47,8 @@ type Config struct {
 	PlatformHandler       *platformadmin.Handler
 	MidtransHandler       *midtranssvc.Handler
 	WhatsAppHandler       *whatsapp.Handler
+	WhatsAppAdminHandler  *whatsapp.AdminHandler
+	LeadsHandler          *leads.Handler
 	SmartDeviceHandler    *smartdevice.Handler
 	TablesHandler         *tables.Handler
 	PushHandler           *push.Handler
