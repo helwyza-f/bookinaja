@@ -161,6 +161,24 @@ export const getDiscoveryItemSummary = (item: DiscoveryTenant) =>
   item.about_us ||
   "Belum ada ringkasan singkat.";
 
+// Host yang boleh dilewatkan ke next/image (harus sinkron dgn remotePatterns
+// di next.config.ts). URL di luar daftar ini dirender sebagai <img> biasa agar
+// optimizer bawaan tidak melempar error (500) saat build/runtime.
+const NEXT_IMAGE_HOSTS = new Set([
+  "cdn.bookinaja.com",
+  "cdn-test.bookinaja.com",
+  "images.unsplash.com",
+]);
+
+export const isNextOptimizableImage = (src: string): boolean => {
+  if (!/^https?:\/\//i.test(src)) return false;
+  try {
+    return NEXT_IMAGE_HOSTS.has(new URL(src).hostname);
+  } catch {
+    return false;
+  }
+};
+
 export const getDiscoveryItemImage = (item: DiscoveryTenant) =>
   item.post_poster_url ||
   item.post_thumbnail_url ||

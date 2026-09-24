@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef } from "react";
 import {
   ArrowRight,
@@ -29,6 +30,7 @@ import {
   getDiscoveryItemTitle,
   getDiscoverySurfaceLabel,
   discoveryTypeLabel,
+  isNextOptimizableImage,
 } from "@/lib/discovery";
 
 export function DiscoverySectionHeading({
@@ -376,6 +378,7 @@ export function DiscoveryCompactCard({
   footer,
   onVisible,
   onClick,
+  priority = false,
 }: {
   tenant: DiscoveryTenant;
   href: string;
@@ -384,6 +387,8 @@ export function DiscoveryCompactCard({
   footer: string;
   onVisible?: () => void;
   onClick?: () => void;
+  /** true untuk kartu di atas lipatan (LCP) — memuat foto lebih awal. */
+  priority?: boolean;
 }) {
   const trackedRef = useRef(false);
   const coverImage = getDiscoveryItemImage(tenant);
@@ -408,15 +413,34 @@ export function DiscoveryCompactCard({
       <CardContent className="p-0">
         <a href={href} onClick={onClick} className="block">
           {/* Foto hero + overlay badge & footer */}
-          <div className="relative h-44">
-            <div
-              className="absolute inset-0 bg-cover bg-center transition-transform duration-300 group-hover:scale-[1.03]"
-              style={{
-                backgroundImage: coverImage
-                  ? `url(${coverImage})`
-                  : getDiscoveryFallbackCover(tenant),
-              }}
-            />
+          <div className="relative h-44 overflow-hidden">
+            {coverImage ? (
+              isNextOptimizableImage(coverImage) ? (
+                <Image
+                  src={coverImage}
+                  alt={displayTitle}
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 360px"
+                  priority={priority}
+                  loading={priority ? undefined : "lazy"}
+                  className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={coverImage}
+                  alt={displayTitle}
+                  loading={priority ? "eager" : "lazy"}
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              )
+            ) : (
+              <div
+                className="absolute inset-0 bg-cover bg-center"
+                style={{ backgroundImage: getDiscoveryFallbackCover(tenant) }}
+              />
+            )}
             <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/45 to-transparent" />
             <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-white backdrop-blur-sm">
               {isPost

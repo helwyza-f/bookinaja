@@ -277,6 +277,7 @@ export default function DiscoveryPageClient({
                   <DiscoveryCompactCard
                     key={tenant.id}
                     tenant={tenant}
+                    priority={index < 2}
                     href={getDiscoverHref(tenant)}
                     ctaLabel={tenant.item_kind === "post" ? "Buka postingan" : "Buka tenant"}
                     summary={getDiscoveryItemSummary(tenant)}
