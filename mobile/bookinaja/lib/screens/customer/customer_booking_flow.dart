@@ -937,6 +937,14 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           const SizedBox(height: 8),
           _sumRow(a.name, 'Rp${rupiah(a.price)}'),
         ],
+        if (c.preview?.hasRuleEffect ?? false) ...[
+          const SizedBox(height: 8),
+          _sumRow(
+            c.preview!.appliedRules.map((r) => r.name).join(' • '),
+            '${c.preview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(c.preview!.ruleDiscount.abs())}',
+            valueColor: c.preview!.ruleDiscount < 0 ? BK.live : BK.ink2,
+          ),
+        ],
         if (c.promo?.valid ?? false) ...[
           const SizedBox(height: 8),
           _sumRow(

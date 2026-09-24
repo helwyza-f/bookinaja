@@ -100,6 +100,26 @@ func NewService(repo *Repository, resourceRepo *resource.Repository, billingRepo
 // CreateMenuOrder membuat sales order jenis "menu" (kasir F&B standalone) tanpa
 // resource. Item diambil dari katalog fnb tenant; harga di-snapshot dari server.
 // Order ini masuk buku terpisah (source sales_order), lepas dari booking.
+// PricingPreview — hasil hitung harga efektif untuk sebuah subtotal keranjang.
+type PricingPreview struct {
+	BaseSubtotal        float64           `json:"base_subtotal"`
+	GrandTotal          float64           `json:"grand_total"`
+	PricingRuleDiscount float64           `json:"pricing_rule_discount"`
+	AppliedPricingRules []pricing.Applied `json:"applied_pricing_rules,omitempty"`
+}
+
+// PreviewPricing menerapkan aturan harga fleksibel tenant pada subtotal keranjang
+// (jam sekarang, tz tenant). Server-authoritative untuk keranjang kasir/self-order.
+func (s *Service) PreviewPricing(ctx context.Context, tenantID uuid.UUID, subtotal float64) PricingPreview {
+	eff, applied := s.repo.PreviewPricing(ctx, tenantID, subtotal)
+	return PricingPreview{
+		BaseSubtotal:        subtotal,
+		GrandTotal:          eff,
+		PricingRuleDiscount: eff - subtotal,
+		AppliedPricingRules: applied,
+	}
+}
+
 func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, createdByUserID *uuid.UUID, actorPushID string, input CreateMenuOrderInput) (*Order, error) {
 	if len(input.Items) == 0 {
 		return nil, errors.New("keranjang menu masih kosong")

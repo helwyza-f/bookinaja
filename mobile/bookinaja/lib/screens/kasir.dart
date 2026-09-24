@@ -223,7 +223,17 @@ class _KasirScreenState extends State<KasirScreen> {
                 child: Row(children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text('${ctrl.cartCount} item', style: BKText.captionN.copyWith(color: BK.ink2)),
-                    Text('Rp${rupiah(ctrl.cartTotal)}', style: BKText.h2),
+                    Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text('Rp${rupiah(ctrl.effectiveTotal)}', style: BKText.h2),
+                      if (ctrl.hasRuleEffect) ...[
+                        const SizedBox(width: 6),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text('Rp${rupiah(ctrl.cartTotal)}',
+                              style: BKText.captionN.copyWith(color: BK.ink2, decoration: TextDecoration.lineThrough)),
+                        ),
+                      ],
+                    ]),
                   ]),
                   const Spacer(),
                   FilledButton.icon(
@@ -796,12 +806,37 @@ class _CartBody extends StatelessWidget {
           const Divider(height: 1, color: BK.line),
           if (!empty) _CustomerRow(ctrl: ctrl),
           if (!empty) _TableRow(ctrl: ctrl),
+          if (ctrl.hasRuleEffect)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    ctrl.pricePreview!.appliedRules.map((r) => r.name).join(' • '),
+                    style: BKText.captionN.copyWith(color: BK.ink2),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  '${ctrl.pricePreview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(ctrl.pricePreview!.ruleDiscount.abs())}',
+                  style: BKText.captionN.copyWith(
+                    color: ctrl.pricePreview!.ruleDiscount < 0 ? BK.live : BK.ink2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ]),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(children: [
               const Text('Total', style: BKText.bodyMdN),
               const Spacer(),
-              Text('Rp${rupiah(ctrl.cartTotal)}', style: BKText.h2),
+              if (ctrl.hasRuleEffect) ...[
+                Text('Rp${rupiah(ctrl.cartTotal)}',
+                    style: BKText.bodyMdN.copyWith(color: BK.ink2, decoration: TextDecoration.lineThrough)),
+                const SizedBox(width: 8),
+              ],
+              Text('Rp${rupiah(ctrl.effectiveTotal)}', style: BKText.h2),
             ]),
           ),
           SafeArea(
@@ -1445,7 +1480,7 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
     builder: (_) => ChangeNotifierProvider<PosController>.value(
       value: ctrl,
-      child: PosPaymentSheet(total: ctrl.cartTotal, methods: ctrl.paymentMethods),
+      child: PosPaymentSheet(total: ctrl.effectiveTotal, methods: ctrl.paymentMethods),
     ),
   );
   if (outcome == null || !context.mounted) return;

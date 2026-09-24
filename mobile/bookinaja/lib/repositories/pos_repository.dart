@@ -3,6 +3,7 @@ import '../config.dart';
 import '../data/sample_data.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
+import '../models/pricing_preview.dart';
 
 /// Katalog + transaksi kasir (F&B walk-in).
 /// Alur: buat order → (cash) settle-cash  atau  (non-cash) upload bukti → manual-payment.
@@ -51,6 +52,13 @@ class PosRepository {
   }
 
   /// Metode bayar tenant (tanpa perlu membuat order lebih dulu).
+  /// Harga efektif keranjang setelah aturan harga fleksibel (kasir). Tenant dari
+  /// konteks (login). POST /sales-orders/pricing-preview.
+  Future<CartPricingPreview> pricingPreview(int subtotal) async {
+    final res = await _api.post('/sales-orders/pricing-preview', body: {'subtotal': subtotal});
+    return CartPricingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
   Future<List<PosPaymentMethod>> listPaymentMethods() async {
     if (AppConfig.useDemoData) return const [];
     final res = await _api.get('/sales-orders/payment-methods');

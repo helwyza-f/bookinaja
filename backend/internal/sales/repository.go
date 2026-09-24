@@ -1289,6 +1289,17 @@ func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, ord
 	return delta, json.RawMessage(snapshot), base, nil
 }
 
+// PreviewPricing menerapkan aturan harga fleksibel (scope 'all') pada subtotal
+// keranjang di jam sekarang (tz tenant). Dipakai keranjang kasir & self-order agar
+// harga efektif tampil sebelum order dibuat. Dorman/aman → kembalikan base.
+func (r *Repository) PreviewPricing(ctx context.Context, tenantID uuid.UUID, base float64) (float64, []pricing.Applied) {
+	if r.pricing == nil || base <= 0 {
+		return base, nil
+	}
+	loc := r.resolveTenantLocation(ctx, tenantID)
+	return r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base)
+}
+
 // resolveTenantLocation memuat zona waktu tenant untuk evaluasi jam aturan harga.
 // Fallback ke waktu lokal server bila tak diset / tak valid.
 func (r *Repository) resolveTenantLocation(ctx context.Context, tenantID uuid.UUID) *time.Location {

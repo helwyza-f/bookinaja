@@ -31,6 +31,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.POST("/bookings", middleware.RequirePublishedTenant(cfg.DB), cfg.ReservationHandler.Create)
 		public.POST("/bookings/preview", middleware.RequirePublishedTenant(cfg.DB), cfg.ReservationHandler.PreviewBooking)
 		public.POST("/promos/preview", cfg.PromoHandler.Preview)
+		// Harga efektif aturan fleksibel utk subtotal keranjang (kasir/self-order).
+		public.POST("/pricing/preview", cfg.SalesHandler.PreviewPricing)
 		public.GET("/promos/active", cfg.PromoHandler.PublicListActive)
 		if cfg.ReviewHandler != nil {
 			public.GET("/tenants/:tenantId/reviews", cfg.ReviewHandler.PublicList)

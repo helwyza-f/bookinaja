@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
+import '../models/pricing_preview.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../ui/haptics.dart';
@@ -90,6 +91,7 @@ class PosController extends ChangeNotifier {
     _realtimeSub?.cancel();
     _menuRefreshDebounce?.cancel();
     _ordersRefreshDebounce?.cancel();
+    _priceDebounce?.cancel();
     super.dispose();
   }
 
@@ -228,6 +230,36 @@ class PosController extends ChangeNotifier {
   int get cartCount => _cart.values.fold(0, (a, l) => a + l.qty);
   int get cartTotal => _cart.values.fold(0, (a, l) => a + l.subtotal);
 
+  // Harga efektif keranjang setelah aturan harga fleksibel (server-authoritative).
+  // null = belum ada / tak berlaku → pakai cartTotal apa adanya.
+  CartPricingPreview? pricePreview;
+  Timer? _priceDebounce;
+
+  /// Total yang benar-benar ditagih (aturan harga diterapkan bila ada).
+  int get effectiveTotal => pricePreview?.grandTotal ?? cartTotal;
+  bool get hasRuleEffect => (pricePreview?.hasRuleEffect ?? false);
+
+  /// Jadwalkan refresh harga efektif setelah keranjang berubah (debounce). Preview
+  /// lama langsung dibuang agar UI tak menampilkan angka basi selama menunggu.
+  void _schedulePricePreview() {
+    _priceDebounce?.cancel();
+    pricePreview = null;
+    final subtotal = cartTotal;
+    if (subtotal <= 0) return;
+    _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final res = await _repo.pricingPreview(subtotal);
+        // Abaikan bila keranjang sudah berubah lagi sejak request dikirim.
+        if (subtotal == cartTotal) {
+          pricePreview = res;
+          notifyListeners();
+        }
+      } catch (_) {
+        // Gagal → biarkan pakai cartTotal, jangan blokir kasir.
+      }
+    });
+  }
+
   void setCategory(String c) {
     category = c;
     notifyListeners();
@@ -245,6 +277,7 @@ class PosController extends ChangeNotifier {
       l.qty++;
       return l;
     }, ifAbsent: () => CartLine(item));
+    _schedulePricePreview();
     notifyListeners();
   }
 
@@ -258,11 +291,14 @@ class PosController extends ChangeNotifier {
     } else {
       line.qty--;
     }
+    _schedulePricePreview();
     notifyListeners();
   }
 
   void clearCart() {
     _cart.clear();
+    _priceDebounce?.cancel();
+    pricePreview = null;
     _discardPendingOrder();
     _resetCustomer();
     notifyListeners();

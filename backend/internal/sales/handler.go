@@ -172,6 +172,43 @@ func (h *Handler) CreateMenuOrder(c *gin.Context) {
 	c.JSON(http.StatusCreated, order)
 }
 
+// PreviewPricing — POST /public/pricing/preview {tenant_id, subtotal}. Mengembalikan
+// harga efektif setelah aturan harga fleksibel (untuk keranjang kasir/self-order).
+func (h *Handler) PreviewPricing(c *gin.Context) {
+	var req struct {
+		TenantID string  `json:"tenant_id" binding:"required"`
+		Subtotal float64 `json:"subtotal"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	tID, err := uuid.Parse(req.TenantID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id invalid"})
+		return
+	}
+	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tID, req.Subtotal))
+}
+
+// PreviewPricingForStaff — POST /sales-orders/pricing-preview {subtotal}. Tenant
+// dari konteks (kasir login). Untuk menampilkan harga efektif di keranjang kasir.
+func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	var req struct {
+		Subtotal float64 `json:"subtotal"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tenantID, req.Subtotal))
+}
+
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {
 	var req struct {
 		Code string `json:"code" binding:"required"`

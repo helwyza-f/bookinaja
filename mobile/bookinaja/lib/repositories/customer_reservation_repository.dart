@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../models/catalog.dart';
+import '../models/pricing_preview.dart';
 
 /// Hasil pembuatan booking oleh customer.
 class CreatedBooking {
@@ -20,6 +21,10 @@ class BookingPreview {
   final int amountDueNow;
   final String paymentMode; // none | partial | full
   final String timezone;
+  // Aturan harga fleksibel (happy hour/peak). ruleDiscount negatif = harga turun.
+  final int baseSubtotal;
+  final int ruleDiscount;
+  final List<AppliedPricingRule> appliedRules;
 
   const BookingPreview({
     this.grandTotal = 0,
@@ -30,10 +35,16 @@ class BookingPreview {
     this.amountDueNow = 0,
     this.paymentMode = '',
     this.timezone = '',
+    this.baseSubtotal = 0,
+    this.ruleDiscount = 0,
+    this.appliedRules = const [],
   });
 
   /// Perlu bayar DP di muka (bukan lunas & bukan bayar-di-tempat)?
   bool get hasDeposit => depositAmount > 0 && depositAmount < grandTotal;
+
+  /// Ada efek aturan harga yang berlaku pada pilihan ini?
+  bool get hasRuleEffect => ruleDiscount != 0 && appliedRules.isNotEmpty;
 
   static int _money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
 
@@ -46,6 +57,9 @@ class BookingPreview {
         amountDueNow: _money(j['amount_due_now']),
         paymentMode: '${j['payment_mode'] ?? ''}',
         timezone: '${j['timezone'] ?? ''}',
+        baseSubtotal: _money(j['base_subtotal']),
+        ruleDiscount: _money(j['pricing_rule_discount']),
+        appliedRules: AppliedPricingRule.listFrom(j['applied_pricing_rules']),
       );
 }
 

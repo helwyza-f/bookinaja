@@ -457,6 +457,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.GET("/open", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListOpen)
 				salesOrders.GET("/payment-methods", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.ListPaymentMethods)
 				salesOrders.GET("/:id", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.GetByID)
+				salesOrders.POST("/pricing-preview", middleware.RequirePermission(tenant.PermissionPosRead), cfg.SalesHandler.PreviewPricingForStaff)
 				salesOrders.POST("/menu", middleware.RequireTransactionsAllowed(cfg.DB), middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.CreateMenuOrder)
 				salesOrders.POST("/:id/items", middleware.RequirePermission(tenant.PermissionPosOrderAdd), cfg.SalesHandler.AddItem)
 				salesOrders.PUT("/:id/items/:item_id", middleware.RequirePermission(tenant.PermissionOrdersEdit), cfg.SalesHandler.UpdateItem)
