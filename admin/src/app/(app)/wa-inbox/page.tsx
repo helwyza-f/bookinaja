@@ -32,6 +32,7 @@ import {
   type WAContactStatus,
   type WAThreadFilter,
   type WANote,
+  type WAAccount,
 } from "@/lib/wa-crm";
 import { useWAInboxRealtime } from "@/lib/wa-realtime";
 import {
@@ -114,7 +115,7 @@ export default function WAInboxPage() {
             itu wajib pakai template.
           </p>
         </div>
-        <AccountDialog configured={hasAccount} />
+        <AccountDialog configured={hasAccount} account={accounts?.[0]} />
       </div>
 
       {!hasAccount ? (
@@ -899,7 +900,13 @@ function TemplateDialog({
   );
 }
 
-function AccountDialog({ configured }: { configured: boolean }) {
+function AccountDialog({
+  configured,
+  account,
+}: {
+  configured: boolean;
+  account?: WAAccount;
+}) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -911,6 +918,19 @@ function AccountDialog({ configured }: { configured: boolean }) {
     app_secret: "",
     verify_token: "",
   });
+
+  // Prefill nilai akun yang sudah ada saat dialog dibuka (token tetap kosong).
+  useEffect(() => {
+    if (open && account) {
+      setForm((f) => ({
+        ...f,
+        waba_id: account.waba_id || "",
+        phone_number_id: account.phone_number_id || "",
+        display_phone: account.display_phone || "",
+        display_name: account.display_name || "",
+      }));
+    }
+  }, [open, account]);
 
   function set(k: keyof typeof form, v: string) {
     setForm((f) => ({ ...f, [k]: v }));

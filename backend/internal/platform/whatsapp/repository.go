@@ -36,12 +36,14 @@ func (r *Repository) UpsertAccount(ctx context.Context, a *Account) (uuid.UUID, 
 		ON CONFLICT (phone_number_id) DO UPDATE SET
 			owner_type = EXCLUDED.owner_type,
 			owner_id = EXCLUDED.owner_id,
-			waba_id = EXCLUDED.waba_id,
-			display_phone = EXCLUDED.display_phone,
-			display_name = EXCLUDED.display_name,
+			-- Jangan timpa dengan nilai kosong: seed env / save UI parsial tak
+			-- boleh menghapus waba_id/display/verify yang sudah benar.
+			waba_id = COALESCE(NULLIF(EXCLUDED.waba_id, ''), whatsapp_accounts.waba_id),
+			display_phone = COALESCE(NULLIF(EXCLUDED.display_phone, ''), whatsapp_accounts.display_phone),
+			display_name = COALESCE(NULLIF(EXCLUDED.display_name, ''), whatsapp_accounts.display_name),
 			access_token_enc = COALESCE(EXCLUDED.access_token_enc, whatsapp_accounts.access_token_enc),
 			app_secret_enc = COALESCE(EXCLUDED.app_secret_enc, whatsapp_accounts.app_secret_enc),
-			verify_token = EXCLUDED.verify_token,
+			verify_token = COALESCE(NULLIF(EXCLUDED.verify_token, ''), whatsapp_accounts.verify_token),
 			status = EXCLUDED.status,
 			billing_mode = EXCLUDED.billing_mode,
 			markup_bps = EXCLUDED.markup_bps,
