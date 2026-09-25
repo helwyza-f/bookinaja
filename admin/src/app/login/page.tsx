@@ -52,10 +52,25 @@ function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4">
+      {/* Aksen biru tipis di latar */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-70"
+        style={{
+          background:
+            "radial-gradient(60rem 40rem at 50% -10%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 70%)",
+        }}
+      />
+      <Card className="relative w-full max-w-sm shadow-lg">
         <CardHeader className="space-y-2 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <div
+            className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm ring-1 ring-inset ring-white/15"
+            style={{
+              backgroundImage:
+                "linear-gradient(135deg, var(--brand-500), var(--brand-600))",
+            }}
+          >
             <ShieldCheck className="h-6 w-6" />
           </div>
           <CardTitle className="text-xl">Bookinaja Admin</CardTitle>

@@ -3,75 +3,97 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Bookinaja brand blue — dipakai tipis sebagai aksen (primary, ring, active nav).
+   Basis netral slate tetap agar konten tetap kalem. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.7rem;
+
+  --brand-500: #3b82f6;
+  --brand-600: #1d4ed8;
+
   --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.145 0.02 260);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
+  --card-foreground: oklch(0.145 0.02 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.145 0.02 260);
+
+  /* Aksen biru Bookinaja */
+  --primary: oklch(0.588 0.196 258);
+  --primary-foreground: oklch(0.985 0.005 250);
+
+  --secondary: oklch(0.968 0.008 255);
+  --secondary-foreground: oklch(0.25 0.03 260);
+  --muted: oklch(0.972 0.006 255);
+  --muted-foreground: oklch(0.552 0.03 258);
+  --accent: oklch(0.952 0.028 255);
+  --accent-foreground: oklch(0.42 0.13 258);
+
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --destructive-foreground: oklch(0.985 0.003 247);
+
+  --border: oklch(0.922 0.012 255);
+  --input: oklch(0.922 0.012 255);
+  --ring: oklch(0.588 0.196 258);
+
+  --chart-1: oklch(0.588 0.196 258);
+  --chart-2: oklch(0.7 0.13 232);
+  --chart-3: oklch(0.68 0.16 300);
+  --chart-4: oklch(0.72 0.15 165);
+  --chart-5: oklch(0.77 0.15 75);
+
+  --sidebar: oklch(0.985 0.006 255);
+  --sidebar-foreground: oklch(0.2 0.02 260);
+  --sidebar-primary: oklch(0.588 0.196 258);
+  --sidebar-primary-foreground: oklch(0.985 0.005 250);
+  --sidebar-accent: oklch(0.95 0.028 255);
+  --sidebar-accent-foreground: oklch(0.42 0.13 258);
+  --sidebar-border: oklch(0.922 0.012 255);
+  --sidebar-ring: oklch(0.588 0.196 258);
 }
 
 .dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
+  --brand-500: #4a8dff;
+  --brand-600: #2f6ef0;
+
+  --background: oklch(0.16 0.02 262);
+  --foreground: oklch(0.98 0.004 250);
+  --card: oklch(0.205 0.025 262);
+  --card-foreground: oklch(0.98 0.004 250);
+  --popover: oklch(0.205 0.025 262);
+  --popover-foreground: oklch(0.98 0.004 250);
+
+  --primary: oklch(0.62 0.18 258);
+  --primary-foreground: oklch(0.985 0.005 250);
+
+  --secondary: oklch(0.28 0.03 262);
+  --secondary-foreground: oklch(0.98 0.004 250);
+  --muted: oklch(0.27 0.03 262);
+  --muted-foreground: oklch(0.7 0.03 258);
+  --accent: oklch(0.32 0.05 260);
+  --accent-foreground: oklch(0.9 0.04 258);
+
   --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --destructive-foreground: oklch(0.985 0.003 247);
+
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --ring: oklch(0.62 0.18 258);
+
+  --chart-1: oklch(0.65 0.18 258);
+  --chart-2: oklch(0.72 0.13 232);
+  --chart-3: oklch(0.72 0.16 300);
+  --chart-4: oklch(0.75 0.15 165);
+  --chart-5: oklch(0.8 0.15 75);
+
+  --sidebar: oklch(0.18 0.022 262);
+  --sidebar-foreground: oklch(0.96 0.004 250);
+  --sidebar-primary: oklch(0.62 0.18 258);
+  --sidebar-primary-foreground: oklch(0.985 0.005 250);
+  --sidebar-accent: oklch(0.3 0.045 260);
+  --sidebar-accent-foreground: oklch(0.92 0.03 258);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --sidebar-ring: oklch(0.62 0.18 258);
 }
 
 @theme inline {
@@ -119,5 +141,34 @@
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* Seleksi teks pakai aksen biru tipis */
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+}
+
+/* Scrollbar halus dengan sentuhan biru saat hover */
+@layer utilities {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent)
+      transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklch, var(--foreground) 16%, transparent);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklch, var(--primary) 45%, transparent);
+    background-clip: content-box;
   }
 }

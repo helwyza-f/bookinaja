@@ -94,7 +94,13 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <div
+                  className="flex aspect-square size-8 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-inset ring-white/15"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(135deg, var(--brand-500), var(--brand-600))",
+                  }}
+                >
                   <ShieldCheck className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">

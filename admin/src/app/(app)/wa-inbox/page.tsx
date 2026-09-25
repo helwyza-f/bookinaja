@@ -14,6 +14,7 @@ import {
   Paperclip,
   X,
   Plus,
+  ArrowLeft,
 } from "lucide-react";
 import {
   listWAThreads,
@@ -131,22 +132,28 @@ export default function WAInboxPage() {
           </CardHeader>
         </Card>
       ) : (
-        <div className="grid flex-1 grid-cols-[340px_1fr] gap-4 overflow-hidden">
-          <ThreadList
-            threads={threads ?? []}
-            loading={isLoading}
-            selectedId={selected?.contact.id}
-            onSelect={handleSelect}
-            filter={filter}
-            onFilterChange={setFilter}
-          />
-          <Conversation
-            thread={selected}
-            onSent={() => {
-              mutateThreads();
-            }}
-            onContactChange={() => mutateThreads()}
-          />
+        <div className="grid min-h-0 flex-1 gap-4 overflow-hidden md:grid-cols-[340px_1fr]">
+          {/* Mobile: tampilkan daftar ATAU percakapan (toggle by selected). Desktop: keduanya. */}
+          <div className={`min-h-0 ${selected ? "hidden md:flex" : "flex"}`}>
+            <ThreadList
+              threads={threads ?? []}
+              loading={isLoading}
+              selectedId={selected?.contact.id}
+              onSelect={handleSelect}
+              filter={filter}
+              onFilterChange={setFilter}
+            />
+          </div>
+          <div className={`min-h-0 ${selected ? "flex" : "hidden md:flex"}`}>
+            <Conversation
+              thread={selected}
+              onBack={() => setSelected(null)}
+              onSent={() => {
+                mutateThreads();
+              }}
+              onContactChange={() => mutateThreads()}
+            />
+          </div>
         </div>
       )}
     </div>
@@ -197,7 +204,7 @@ function ThreadList({
   ];
 
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <Card className="flex h-full w-full flex-col overflow-hidden">
       <div className="space-y-2 border-b p-3">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -305,10 +312,12 @@ function Conversation({
   thread,
   onSent,
   onContactChange,
+  onBack,
 }: {
   thread: WAThread | null;
   onSent: () => void;
   onContactChange: () => void;
+  onBack?: () => void;
 }) {
   const contactId = thread?.contact.id;
   const { data, isLoading, mutate } = useSWR(
@@ -327,7 +336,7 @@ function Conversation({
 
   if (!thread) {
     return (
-      <Card className="flex items-center justify-center text-muted-foreground">
+      <Card className="hidden h-full w-full items-center justify-center text-muted-foreground md:flex">
         <div className="flex flex-col items-center gap-2">
           <MessageSquare className="h-8 w-8" />
           <span>Pilih percakapan untuk membalas</span>
@@ -378,13 +387,26 @@ function Conversation({
   }
 
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <Card className="flex h-full w-full flex-col overflow-hidden">
       <CardHeader className="flex-row items-center justify-between border-b py-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
+          {onBack && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0 md:hidden"
+              onClick={onBack}
+              title="Kembali ke daftar"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <div className="min-w-0">
           <CardTitle className="truncate text-base">
             {contact.profile_name || contact.wa_phone}
           </CardTitle>
           <CardDescription>{contact.wa_phone}</CardDescription>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Badge variant={windowOpen ? "default" : "secondary"}>
@@ -484,8 +506,11 @@ function Conversation({
                   <div className="whitespace-pre-wrap">{m.body}</div>
                 ) : (
                   m.msg_type !== "template" &&
-                  !MEDIA_TYPES.includes(m.msg_type) && (
-                    <div className="whitespace-pre-wrap">—</div>
+                  !MEDIA_TYPES.includes(m.msg_type) &&
+                  !m.media_id && (
+                    <div className="whitespace-pre-wrap text-xs italic opacity-60">
+                      Pesan tidak didukung
+                    </div>
                   )
                 )}
                 <div className="mt-1 text-right text-[10px] opacity-60">
