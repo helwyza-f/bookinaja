@@ -24,7 +24,13 @@ const NAV: NavItem[] = [
     href: "/user/me/active",
     label: "Aktivitas",
     icon: ReceiptText,
-    match: (p) => p.startsWith("/user/me/active") || p.startsWith("/user/me/history"),
+    // Detail booking & order adalah turunan Aktivitas — jaga tab tetap aktif di
+    // sana agar nav tak "kosong" (semua ikon kecil tanpa yang aktif).
+    match: (p) =>
+      p.startsWith("/user/me/active") ||
+      p.startsWith("/user/me/history") ||
+      p.startsWith("/user/me/bookings") ||
+      p.startsWith("/user/me/orders"),
   },
   {
     href: "/user/me/settings",
