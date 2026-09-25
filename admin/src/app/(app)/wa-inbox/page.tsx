@@ -826,9 +826,16 @@ function TemplateDialog({
         {isLoading ? (
           <div className="text-sm text-muted-foreground">Memuat template…</div>
         ) : error ? (
-          <div className="text-sm text-red-600">
-            Gagal memuat template. Pastikan WABA ID terisi (env
-            WHATSAPP_WABA_ID).
+          <div className="space-y-1 text-sm text-red-600">
+            <div className="font-medium">Gagal memuat template.</div>
+            <div className="text-xs">
+              {(error as { response?: { data?: { error?: string } } })?.response
+                ?.data?.error || String(error)}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              Cek: WABA ID terisi & access token punya izin
+              <code> whatsapp_business_management</code>.
+            </div>
           </div>
         ) : !picked ? (
           <div className="max-h-80 space-y-2 overflow-y-auto">
@@ -986,6 +993,9 @@ function AccountDialog({
               <Input
                 value={form[k]}
                 onChange={(e) => set(k, e.target.value)}
+                autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
               />
             </div>
           ))}
@@ -996,6 +1006,9 @@ function AccountDialog({
               value={form.access_token}
               onChange={(e) => set("access_token", e.target.value)}
               placeholder={configured ? "•••• (biarkan kosong = tak diubah)" : ""}
+              autoComplete="new-password"
+              data-1p-ignore
+              data-lpignore="true"
             />
           </div>
           <div className="grid gap-1">
@@ -1005,6 +1018,9 @@ function AccountDialog({
               value={form.app_secret}
               onChange={(e) => set("app_secret", e.target.value)}
               placeholder={configured ? "•••• (biarkan kosong = tak diubah)" : ""}
+              autoComplete="new-password"
+              data-1p-ignore
+              data-lpignore="true"
             />
           </div>
         </div>
