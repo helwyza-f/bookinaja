@@ -479,6 +479,14 @@ export function DiscoveryCompactCard({
             {showTagline ? (
               <p className="line-clamp-1 text-[13px] font-medium text-slate-500">{tagline}</p>
             ) : null}
+            {!isPost && (tenant.city || tenant.province) ? (
+              <p className="flex items-center gap-1 text-xs font-medium text-slate-500">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span className="truncate">
+                  {[tenant.city, tenant.province].filter(Boolean).join(", ")}
+                </span>
+              </p>
+            ) : null}
             <p className="line-clamp-2 text-sm leading-6 text-slate-500">{summary}</p>
             <div className="flex items-center gap-1 pt-1.5 text-sm font-semibold text-blue-600">
               {ctaLabel}
