@@ -17,6 +17,7 @@ import 'customer_booking_detail_screen.dart';
 import 'customer_auth_screen.dart';
 import '../../ui/analytics.dart';
 import '../../ui/active_pricing_banner.dart';
+import '../../ui/responsive.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
@@ -128,6 +129,115 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     _dateScroll.dispose();
     _c.dispose();
     super.dispose();
+  }
+
+  /// CTA "Ke pembayaran" → buka review konfirmasi (sheet di HP, center dialog di
+  /// tablet). Baru setelah dikonfirmasi, jalankan commit + navigasi pembayaran.
+  Future<void> _confirmAndSubmit(CustomerBookingController c) async {
+    final proceed = context.isTablet
+        ? await showDialog<bool>(
+            context: context,
+            builder: (ctx) => Dialog(
+              backgroundColor: BK.bg,
+              insetPadding: const EdgeInsets.all(24),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(BK.r20),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: _confirmReview(ctx, c, grabber: false),
+              ),
+            ),
+          )
+        : await showModalBottomSheet<bool>(
+            context: context,
+            backgroundColor: BK.bg,
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+            ),
+            builder: (ctx) => _confirmReview(ctx, c, grabber: true),
+          );
+    if (proceed == true && mounted) await _submit();
+  }
+
+  /// Isi review konfirmasi: jadwal + rincian harga + syarat slot-lock + CTA.
+  Widget _confirmReview(
+    BuildContext ctx,
+    CustomerBookingController c, {
+    required bool grabber,
+  }) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (grabber)
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: BK.line,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            Row(
+              children: [
+                Text('Konfirmasi booking', style: BKText.title),
+                const Spacer(),
+                IconButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  icon: const Icon(Icons.close_rounded, color: BK.ink3),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (c.startAt != null) ...[
+                      _scheduleSummary(c),
+                      const SizedBox(height: 12),
+                    ],
+                    _summary(c),
+                    const SizedBox(height: 12),
+                    _slotLockNote(),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.accent,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BK.r14),
+                ),
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                'Lanjut ke pembayaran · Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}',
+                style: BKText.bodyLg.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _submit() async {
@@ -274,10 +384,10 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                               ],
                               _label('PROMO (OPSIONAL)'),
                               _promoRow(c),
-                              _label('RINGKASAN'),
-                              _summary(c),
-                              const SizedBox(height: 10),
-                              _slotLockNote(),
+                              // RINGKASAN & syarat slot-lock dipindah ke sheet/dialog
+                              // konfirmasi (dibuka dari CTA "Ke pembayaran") agar
+                              // scroll tak padat & ada gate review sebelum bayar.
+                              const SizedBox(height: 8),
                             ],
                           )
                         : const SizedBox(width: double.infinity),
@@ -1172,7 +1282,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
               disabledBackgroundColor: BK.line,
               disabledForegroundColor: BK.ink3,
             ),
-            onPressed: c.canSubmit ? _submit : null,
+            onPressed: c.canSubmit ? () => _confirmAndSubmit(c) : null,
             child: c.submitting
                 ? const SizedBox(
                     width: 18,
