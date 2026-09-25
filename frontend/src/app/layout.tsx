@@ -17,21 +17,32 @@ export const viewport: Viewport = {
 // Metadata & Ikon Terintegrasi (Next.js File-based Metadata)
 export const metadata: Metadata = {
   title: {
-    default: "Bookinaja | Sistem Operasional Bisnis Rental",
+    default: "Bookinaja | Aplikasi Booking & Kasir (POS) Semua Bisnis",
     template: "%s | Bookinaja",
   },
   description:
-    "Bookinaja membantu bisnis rental membuat booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
+    "Bookinaja: satu aplikasi booking + kasir (POS) untuk semua bisnis — reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, lapangan, dan sewa ruang. Buatan Batam, Indonesia.",
   metadataBase: new URL("https://bookinaja.com"),
   applicationName: "Bookinaja",
   keywords: [
     "bookinaja",
-    "software booking rental",
-    "sistem booking bisnis rental",
-    "aplikasi booking rental",
-    "sistem operasional bisnis rental",
-    "booking bisnis persewaan",
-    "software rental Indonesia",
+    // Kasir / POS
+    "aplikasi kasir",
+    "aplikasi kasir cafe",
+    "aplikasi kasir restoran",
+    "software POS Indonesia",
+    "aplikasi kasir warung",
+    // Booking / reservasi
+    "aplikasi booking",
+    "aplikasi reservasi online",
+    "software booking studio",
+    "aplikasi booking lapangan",
+    "sistem reservasi gaming",
+    // Hybrid + lokal
+    "aplikasi booking dan kasir",
+    "sistem operasional bisnis",
+    "aplikasi kasir Batam",
+    "software booking Indonesia",
   ],
   authors: [{ name: "Bookinaja" }],
   creator: "Bookinaja",
@@ -53,15 +64,15 @@ export const metadata: Metadata = {
     locale: "id_ID",
     url: "https://bookinaja.com",
     siteName: "Bookinaja",
-    title: "Bookinaja | Sistem Operasional Bisnis Rental",
+    title: "Bookinaja | Aplikasi Booking & Kasir (POS) Semua Bisnis",
     description:
-      "Bookinaja membantu bisnis rental membuat booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
+      "Satu aplikasi booking + kasir (POS) untuk semua bisnis — reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, dan sewa ruang.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Bookinaja | Sistem Operasional Bisnis Rental",
+    title: "Bookinaja | Aplikasi Booking & Kasir (POS) Semua Bisnis",
     description:
-      "Bookinaja membantu bisnis rental membuat booking lebih rapi, operasional lebih terkontrol, dan owner lebih tenang menjalankan bisnisnya.",
+      "Satu aplikasi booking + kasir (POS) untuk semua bisnis — reservasi saja, kasir saja, atau keduanya. Cocok untuk cafe, resto, studio, gaming, dan sewa ruang.",
   },
   icons: {
     icon: [

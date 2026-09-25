@@ -70,6 +70,32 @@ const structuredData = [
     },
     sameAs: ["https://instagram.com/bookinajacom"],
   },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Bookinaja",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web, Android, iOS",
+    url: "https://bookinaja.com/",
+    inLanguage: "id-ID",
+    description:
+      "Aplikasi booking + kasir (POS) untuk semua bisnis. Jalankan reservasi saja, kasir saja, atau keduanya sekaligus — cocok untuk cafe, restoran, studio, gaming, sport, dan sewa ruang.",
+    featureList: [
+      "Reservasi & booking online",
+      "Kasir / POS dan manajemen menu",
+      "Mode fleksibel: booking saja, kasir saja, atau booking + kasir",
+      "Manajemen unit, jadwal, dan sesi",
+      "Pembayaran online & DP",
+      "Laporan penjualan dan operasional",
+    ],
+    offers: {
+      "@type": "AggregateOffer",
+      priceCurrency: "IDR",
+      lowPrice: "0",
+      url: "https://bookinaja.com/pricing",
+    },
+    publisher: { "@type": "Organization", name: "Bookinaja" },
+  },
 ];
 
 export default async function HomePage() {
