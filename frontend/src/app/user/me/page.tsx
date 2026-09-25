@@ -2,29 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarDays,
-  History,
-  PlayCircle,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Ticket,
-  UserCircle2,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
 import { getTenantUrl } from "@/lib/tenant";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/customer/customer-kit";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import {
   DiscoveryCategoryChips,
   DiscoveryShowcaseCard,
@@ -182,8 +169,6 @@ export default function UserDashboardPage() {
   }, [customer?.name]);
   const activeBookings = useMemo(() => data?.active_bookings || [], [data?.active_bookings]);
   const activeOrders = useMemo(() => data?.active_orders || [], [data?.active_orders]);
-  const pointActivity = useMemo(() => data?.point_activity || [], [data?.point_activity]);
-  const history = useMemo(() => data?.past_history || [], [data?.past_history]);
   const categories = useMemo(
     () => [FILTER_ALL, ...(discoverFeed?.quick_categories || [])],
     [discoverFeed?.quick_categories],
@@ -249,62 +234,54 @@ export default function UserDashboardPage() {
           Ringkasan akun belum berhasil dimuat, tapi discovery tetap kami tampilkan dulu. Coba refresh lagi sebentar setelah backend summary normal.
         </section>
       ) : null}
-      <section className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
-              Home
-            </p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-              Halo, {customer?.name?.split(" ")[0] || "Customer"}
-            </h1>
-          </div>
-          <Link
-            href="/user/me/settings"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-white"
-          >
-            {customer?.avatar_url ? (
-              <span
-                className="h-full w-full rounded-2xl bg-cover bg-center"
-                style={{ backgroundImage: `url(${customer.avatar_url})` }}
-              />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center rounded-2xl bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.22),_transparent_45%),linear-gradient(135deg,rgba(15,23,42,0.96),rgba(37,99,235,0.88))] text-sm font-semibold text-white">
-                {customerInitials || "CU"}
-              </span>
-            )}
-          </Link>
-        </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <MetricCard
-            label="Points"
-            value={String(data?.points || 0)}
-            icon={Wallet}
-            tone="blue"
-          />
-          <MetricCard
-            label="Tier"
-            value={customer?.tier || "NEW"}
-            icon={Sparkles}
-            tone="emerald"
-          />
-          <MetricCard
-            label="Aktif"
-            value={String(activeBookings.length + activeOrders.length)}
-            icon={Ticket}
-            tone="slate"
-          />
+      {/* Header Jelajah (mirror mobile discover): salam + avatar. Points/Tier &
+          quick-links tak lagi di sini — hidup di tab Profil, sama seperti mobile. */}
+      <section className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
+            Jelajah
+          </p>
+          <h1 className="mt-0.5 truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
+            Halo, {customer?.name?.split(" ")[0] || "Customer"}
+          </h1>
         </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <QuickLink href="/user/me/active" label="Transaksi Aktif" icon={PlayCircle} />
-          <QuickLink href="/user/me/history" label="Riwayat" icon={History} />
-          <QuickLink href="/user/me/settings" label="Profil" icon={UserCircle2} />
-          <QuickLink href="/user/me/settings?sheet=password" label="Keamanan" icon={ShieldCheck} />
-        </div>
+        <Link
+          href="/user/me/settings"
+          aria-label="Profil"
+          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-white"
+        >
+          {customer?.avatar_url ? (
+            <span
+              className="h-full w-full rounded-2xl bg-cover bg-center"
+              style={{ backgroundImage: `url(${customer.avatar_url})` }}
+            />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center rounded-2xl bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.22),_transparent_45%),linear-gradient(135deg,rgba(15,23,42,0.96),rgba(37,99,235,0.88))] text-sm font-semibold text-white">
+              {customerInitials || "CU"}
+            </span>
+          )}
+        </Link>
       </section>
 
+      {/* Pencarian + kategori (mirror hero + baris kategori mobile) */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={discoverFeed?.hero?.search_hint || "Cari tempat, kategori, atau aktivitas"}
+          className="h-12 rounded-2xl border-slate-200 bg-white pl-11 text-sm dark:border-white/10 dark:bg-[#10141f]"
+        />
+      </div>
+
+      <DiscoveryCategoryChips
+        categories={categories}
+        activeCategory={activeCategory}
+        onChange={setActiveCategory}
+      />
+
+      {/* Banner aktivitas: sesi booking aktif (mirror banner aktivitas mobile) */}
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
             <div>
@@ -327,7 +304,7 @@ export default function UserDashboardPage() {
             {activeBookings.slice(0, 5).map((booking) => (
               <Link
                 key={booking.id}
-                href={`/user/me/bookings/`}
+                href={`/user/me/bookings/${booking.id}`}
                 className="min-w-[240px] flex-none rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#10141f]"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -412,38 +389,8 @@ export default function UserDashboardPage() {
 
       <section className="space-y-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
-            Discovery
-          </p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
-            Cari tempat berikutnya
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Feed ini dipersingkat untuk tenant, promo, dan konten yang paling relevan buat akunmu.
-          </p>
-        </div>
-
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={discoverFeed?.hero?.search_hint || "Cari tempat, kategori, atau aktivitas"}
-            className="h-12 rounded-2xl border-slate-200 bg-white pl-11 text-sm dark:border-white/10 dark:bg-[#10141f]"
-          />
-        </div>
-
-        <DiscoveryCategoryChips
-          categories={categories}
-          activeCategory={activeCategory}
-          onChange={setActiveCategory}
-        />
-      </section>
-
-      <section className="space-y-3">
-        <div>
           <h3 className="text-base font-semibold tracking-tight text-slate-950 dark:text-white">
-            Hasil terdekat
+            Populer di sekitarmu
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Tenant dan konten yang paling relevan untuk dibuka sekarang.
@@ -492,88 +439,6 @@ export default function UserDashboardPage() {
         ))}
         </div>
       </section>
-
-      <section className="grid gap-3 md:grid-cols-2">
-        <Card className="rounded-[1.5rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <CardContent className="space-y-3 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                  Loyalty
-                </p>
-                <p className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                  Aktivitas points terakhir
-                </p>
-              </div>
-              <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                {(data?.points || 0).toLocaleString("id-ID")}
-              </Badge>
-            </div>
-            {pointActivity.length ? (
-              pointActivity.slice(0, 3).map((event) => (
-                <div
-                  key={event.id}
-                  className="flex items-center justify-between rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-950 dark:text-white">
-                      {event.tenant_name || "Bookinaja"}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {new Date(event.created_at).toLocaleDateString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </p>
-                  </div>
-                  <p className="text-sm font-semibold text-blue-600 dark:text-blue-300">
-                    +{event.points}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <EmptyCard label="Aktivitas loyalty akan muncul setelah booking dan pembayaran mulai berjalan." />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-[1.5rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <CardContent className="space-y-3 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                  Riwayat cepat
-                </p>
-                <p className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                  Booking terakhir kamu
-                </p>
-              </div>
-              <Button asChild variant="ghost" className="h-10 rounded-2xl px-3">
-                <Link href="/user/me/history">Buka riwayat</Link>
-              </Button>
-            </div>
-            {history.length ? (
-              history.slice(0, 3).map((booking) => (
-                <Link
-                  key={booking.id}
-                  href={`/user/me/bookings/${booking.id}`}
-                  className="block rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.06]"
-                >
-                  <p className="text-sm font-medium text-slate-950 dark:text-white">
-                    {booking.resource || "Booking"}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {booking.tenant_name || "Tenant"} · Rp {Number(booking.grand_total || 0).toLocaleString("id-ID")}
-                  </p>
-                </Link>
-              ))
-            ) : (
-              <EmptyCard label="Riwayat booking belum ada. Setelah mulai booking, daftar ini akan membantu repeat order lebih cepat." />
-            )}
-          </CardContent>
-        </Card>
-      </section>
     </div>
   );
 }
@@ -594,61 +459,3 @@ function getDiscoverHref(tenant: DiscoveryTenant) {
 }
 
 
-function MetricCard({
-  label,
-  value,
-  icon: Icon,
-  tone,
-}: {
-  label: string;
-  value: string;
-  icon: React.ComponentType<{ className?: string }>;
-  tone: "blue" | "emerald" | "slate";
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-2xl border px-3 py-3",
-        tone === "blue" && "border-blue-100 bg-blue-50 dark:border-blue-500/20 dark:bg-blue-500/10",
-        tone === "emerald" && "border-emerald-100 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10",
-        tone === "slate" && "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.04]",
-      )}
-    >
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
-      </div>
-      <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function QuickLink({
-  href,
-  label,
-  icon: Icon,
-}: {
-  href: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
-    >
-      <Icon className="h-4 w-4 text-blue-600 dark:text-blue-300" />
-      {label}
-    </Link>
-  );
-}
-
-function EmptyCard({ label }: { label: string }) {
-  return (
-    <div className="rounded-[1.25rem] border border-dashed border-slate-200 px-4 py-5 text-sm leading-6 text-slate-500 dark:border-white/10 dark:text-slate-400">
-      {label}
-    </div>
-  );
-}
