@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { bookinajaWaLink } from "@/lib/brand";
 import {
   ArrowRight,
   BarChart3,
@@ -520,7 +521,13 @@ export default function PricingPage({
                 Lihat Demo
               </Button>
             </Link>
-            <Link href="mailto:support@bookinaja.com">
+            <Link
+              href={bookinajaWaLink(
+                "Halo Bookinaja, saya mau konsultasi dulu sebelum pilih paket.",
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
               <Button className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700">
                 Konsultasi dulu
                 <ArrowRight className="ml-2 h-4 w-4" />

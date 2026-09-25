@@ -1,3 +1,5 @@
+import { bookinajaWaLink } from "@/lib/brand";
+
 export type DemoSector = {
   slug: string;
   title: string;
@@ -37,8 +39,9 @@ export const demoSectors: DemoSector[] = [
     accent: "blue",
     previewUrl: "gaminghub.bookinaja.com",
     demoUrl: "https://gaming-demo.bookinaja.com",
-    scheduleUrl:
-      "mailto:support@bookinaja.com?subject=Jadwalkan%20Demo%20Bookinaja%20-%20Gaming%20%26%20Rental&body=Halo%20Bookinaja%2C%20saya%20ingin%20jadwalkan%20demo%20dashboard%20untuk%20bisnis%20gaming%20atau%20rental.",
+    scheduleUrl: bookinajaWaLink(
+      "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk bisnis gaming atau rental.",
+    ),
     description:
       "Untuk rental PS, PC, billiard, atau unit berbasis durasi yang butuh tagihan per sesi, DP, dan status unit real-time.",
     hero: "Rental gaming lebih rapi dari booking sampai durasi main.",
@@ -93,8 +96,9 @@ export const demoSectors: DemoSector[] = [
     accent: "fuchsia",
     previewUrl: "studiofoto.bookinaja.com",
     demoUrl: "https://studio-demo.bookinaja.com",
-    scheduleUrl:
-      "mailto:support@bookinaja.com?subject=Jadwalkan%20Demo%20Bookinaja%20-%20Studio%20%26%20Creative&body=Halo%20Bookinaja%2C%20saya%20ingin%20jadwalkan%20demo%20dashboard%20untuk%20studio%20atau%20creative%20space.",
+    scheduleUrl: bookinajaWaLink(
+      "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk studio atau creative space.",
+    ),
     description:
       "Untuk studio foto, podcast room, kelas kreatif, atau creative space yang menjual jadwal, add-on, dan DP.",
     hero: "Booking studio, add-on alat, dan DP dalam satu alur.",
@@ -139,8 +143,9 @@ export const demoSectors: DemoSector[] = [
     accent: "emerald",
     previewUrl: "arenafutsal.bookinaja.com",
     demoUrl: "https://sport-demo.bookinaja.com",
-    scheduleUrl:
-      "mailto:support@bookinaja.com?subject=Jadwalkan%20Demo%20Bookinaja%20-%20Sport%20%26%20Courts&body=Halo%20Bookinaja%2C%20saya%20ingin%20jadwalkan%20demo%20dashboard%20untuk%20lapangan%20atau%20venue%20olahraga.",
+    scheduleUrl: bookinajaWaLink(
+      "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk lapangan atau venue olahraga.",
+    ),
     description:
       "Untuk futsal, badminton, tenis, billiard, atau venue olahraga yang butuh slot lapangan dan pelunasan jelas.",
     hero: "Slot lapangan jelas, booking tidak tabrakan.",
@@ -185,8 +190,9 @@ export const demoSectors: DemoSector[] = [
     accent: "orange",
     previewUrl: "officespace.bookinaja.com",
     demoUrl: "https://office-demo.bookinaja.com",
-    scheduleUrl:
-      "mailto:support@bookinaja.com?subject=Jadwalkan%20Demo%20Bookinaja%20-%20Office%20Space&body=Halo%20Bookinaja%2C%20saya%20ingin%20jadwalkan%20demo%20dashboard%20untuk%20office%20space%20atau%20meeting%20room.",
+    scheduleUrl: bookinajaWaLink(
+      "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk office space atau meeting room.",
+    ),
     description:
       "Untuk meeting room, coworking, private office, atau event space yang menjual ruangan per jam atau harian.",
     hero: "Ruang meeting dan coworking bisa dipesan tanpa bolak-balik chat.",

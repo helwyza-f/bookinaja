@@ -6,7 +6,7 @@ import { getCookie } from "cookies-next";
 import { Button } from "@/components/ui/button";
 import {
   BriefcaseBusiness,
-  Mail,
+  MessageCircle,
   Phone,
   MapPin,
   Moon,
@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DISCOVERY_PUBLIC_ENABLED } from "@/lib/feature-flags";
 import { demoSectors } from "./demos/demo-data";
+import { useCases } from "./_use-case/data";
 import {
   BOOKINAJA_LEGAL_NAME,
   BOOKINAJA_LOGO_NORMAL_SRC,
@@ -173,11 +174,18 @@ export default function MarketingLayout({
     href: `/demos/${sector.slug}`,
   }));
 
+  const solusiNavLinks = useCases.map((u) => ({
+    name: u.eyebrow,
+    href: `/${u.slug}`,
+  }));
+
   const navLinks = [
     // Home = landing bisnis (konteks marketing); root `/` kini feed customer.
     { name: "Home", href: "/bisnis" },
+    { name: "Solusi", href: "/booking-kasir", children: solusiNavLinks },
     { name: "Demo", href: "/demos", children: demoNavLinks },
     { name: "Pricing", href: "/pricing" },
+    { name: "Blog", href: "/blog" },
     // Jelajah = feed customer di root (langsung, tanpa hop redirect).
     ...(DISCOVERY_PUBLIC_ENABLED
       ? [{ name: "Jelajah", href: "/" }]
@@ -600,12 +608,16 @@ export default function MarketingLayout({
                     </span>
                   </p>
                   <p className="flex items-center gap-4">
-                    <Mail className="h-5 w-5 text-blue-500" />
+                    <MessageCircle className="h-5 w-5 text-blue-500" />
                     <a
-                      href="mailto:support@bookinaja.com"
+                      href={bookinajaWaLink(
+                        "Halo Bookinaja, saya mau konsultasi soal produk.",
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
                       className="text-[11px] font-bold uppercase tracking-[0.08em] hover:text-blue-500 transition-colors"
                     >
-                      support@bookinaja.com
+                      Chat via WhatsApp
                     </a>
                   </p>
                   <p className="flex items-center gap-4">
@@ -642,6 +654,38 @@ export default function MarketingLayout({
                       className="hover:text-blue-500 transition-colors"
                     >
                       Demo Bisnis
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/aplikasi-kasir"
+                      className="hover:text-blue-500 transition-colors"
+                    >
+                      Aplikasi Kasir
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/aplikasi-booking"
+                      className="hover:text-blue-500 transition-colors"
+                    >
+                      Aplikasi Booking
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/booking-kasir"
+                      className="hover:text-blue-500 transition-colors"
+                    >
+                      Booking + Kasir
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/blog"
+                      className="hover:text-blue-500 transition-colors"
+                    >
+                      Blog
                     </Link>
                   </li>
                   {DISCOVERY_PUBLIC_ENABLED ? (

@@ -117,7 +117,7 @@ function HeroSection({ sector }: { sector: DemoSector }) {
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </Link>
-          <Link href={sector.scheduleUrl}>
+          <Link href={sector.scheduleUrl} target="_blank" rel="noreferrer">
             <Button
               variant="outline"
               className="h-11 rounded-2xl px-6 text-[11px] font-semibold uppercase tracking-[0.1em]"
@@ -400,7 +400,7 @@ function ProofGrid({ sector }: { sector: DemoSector }) {
           Jadwalkan demo supaya tim Bookinaja bisa tunjukkan alur dashboard
           sesuai kebutuhan {sector.shortTitle.toLowerCase()}.
         </p>
-        <Link href={sector.scheduleUrl}>
+        <Link href={sector.scheduleUrl} target="_blank" rel="noreferrer">
           <Button className="mt-6 h-11 w-full rounded-2xl bg-blue-600 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-blue-700">
             Jadwalkan Demo
           </Button>
@@ -433,7 +433,7 @@ function FinalCta({ sector }: { sector: DemoSector }) {
               Buka Website Demo
             </Button>
           </Link>
-          <Link href={sector.scheduleUrl}>
+          <Link href={sector.scheduleUrl} target="_blank" rel="noreferrer">
             <Button
               variant="outline"
               className="h-11 w-full rounded-2xl border-white/20 bg-white/10 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-white hover:text-slate-950"
