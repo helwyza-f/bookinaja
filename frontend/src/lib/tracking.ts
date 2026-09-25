@@ -7,8 +7,10 @@
 // - Meta Pixel dipanggil via window.fbq; event dilengkapi eventID untuk dedup
 //   dengan Conversions API (server) di kemudian hari.
 
+// Dataset/pixel yang tersambung ke campaign (Events Manager → "Bookinaja
+// Website"). Harus sama dengan yang ditautkan ke iklan agar konversi terbaca.
 export const META_PIXEL_ID =
-  process.env.NEXT_PUBLIC_META_PIXEL_ID || "1125820656640890";
+  process.env.NEXT_PUBLIC_META_PIXEL_ID || "1766297301250617";
 
 const UTM_STORAGE_KEY = "bookinaja_attribution";
 const UTM_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari
