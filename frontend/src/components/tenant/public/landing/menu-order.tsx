@@ -136,6 +136,11 @@ export function MenuOrderProvider({
   const [priceChecking, setPriceChecking] = useState(false);
   const [priceCheckFailed, setPriceCheckFailed] = useState(false);
   const [pricingRuleSeen, setPricingRuleSeen] = useState(false);
+  // Nama aturan harga yang aktif saat ini (untuk banner promo di atas menu).
+  // Dideteksi via preview dengan subtotal probe — tanpa perlu keranjang.
+  const [activeRuleNames, setActiveRuleNames] = useState<string[]>([]);
+  // Tanda net efek rule aktif: <0 diskon, >0 surcharge (jam sibuk). Untuk wording banner.
+  const [activeRuleDelta, setActiveRuleDelta] = useState(0);
   const nameAutofilled = useRef(false);
   useEffect(() => {
     setLoggedIn(Boolean(getCookie("customer_auth")));
@@ -293,6 +298,33 @@ export function MenuOrderProvider({
     };
   }, [total, config.tenantId]);
 
+  // Deteksi aturan aktif sekarang (untuk banner), tanpa bergantung isi keranjang.
+  // Subtotal probe besar cukup untuk memancing rule apa pun (percent/amount) muncul
+  // di applied. Angka pastinya tetap ditampilkan di keranjang.
+  useEffect(() => {
+    if (!config.tenantId) return;
+    let alive = true;
+    (async () => {
+      try {
+        const res = await api.post("/public/pricing/preview", {
+          tenant_id: config.tenantId,
+          subtotal: 1_000_000,
+        });
+        if (!alive) return;
+        const rules = Array.isArray(res.data?.applied_pricing_rules)
+          ? (res.data.applied_pricing_rules as { name: string }[])
+          : [];
+        setActiveRuleNames(rules.map((r) => String(r.name || "").trim()).filter(Boolean));
+        setActiveRuleDelta(Number(res.data?.pricing_rule_discount || 0));
+      } catch {
+        /* diam-diam: banner opsional, jangan ganggu tampilan menu */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [config.tenantId]);
+
   const ruleDiscount = pricePreview?.pricing_rule_discount ?? 0;
   const appliedRules = pricePreview?.applied_pricing_rules ?? [];
   const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
@@ -415,6 +447,40 @@ export function MenuOrderProvider({
             </p>
           </div>
         </div>
+      ) : null}
+
+      {activeRuleNames.length > 0 ? (
+        (() => {
+          const isSurcharge = activeRuleDelta > 0;
+          return (
+            <div
+              className={cn(
+                "mb-6 flex items-center gap-3 rounded-2xl border px-4 py-3",
+                isSurcharge && "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5",
+              )}
+              style={
+                isSurcharge
+                  ? undefined
+                  : { borderColor: `${primaryColor}40`, backgroundColor: `${primaryColor}12` }
+              }
+              role="status"
+            >
+              <span className="text-lg" aria-hidden>
+                {isSurcharge ? "🕒" : "🔥"}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  {activeRuleNames.join(" • ")} aktif
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {isSurcharge
+                    ? "Harga menyesuaikan jam ini. Rincian di keranjang."
+                    : "Harga spesial otomatis diterapkan di keranjang."}
+                </p>
+              </div>
+            </div>
+          );
+        })()
       ) : null}
 
       {children}
