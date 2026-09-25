@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  CalendarCheck,
   CalendarDays,
   Clock3,
   ExternalLink,
   Eye,
   Radio,
   ReceiptText,
+  ShoppingBag,
   Wallet,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -178,7 +180,11 @@ function ActiveOrderRow({ order }: { order: CustomerPortalItem }) {
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="rounded-full border-none bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
+                <ShoppingBag className="mr-1 h-3 w-3" />
+                Order
+              </Badge>
               <Badge className={statusMeta.className}>
                 {statusMeta.label}
               </Badge>
@@ -241,7 +247,11 @@ function ActiveBookingRow({ booking }: { booking: CustomerPortalItem }) {
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="rounded-full border-none bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                <CalendarCheck className="mr-1 h-3 w-3" />
+                Booking
+              </Badge>
               <Badge className={statusMeta.className}>
                 {statusMeta.label}
               </Badge>
@@ -281,7 +291,7 @@ function ActiveBookingRow({ booking }: { booking: CustomerPortalItem }) {
             asChild
             className="h-10 rounded-2xl bg-slate-950 px-3 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
           >
-            <Link href={`/user/me/bookings/`}>
+            <Link href={`/user/me/bookings/${booking.id}/live`}>
               <Radio className="mr-2 h-4 w-4" />
               Live
             </Link>
