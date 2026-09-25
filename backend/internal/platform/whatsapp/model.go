@@ -34,18 +34,19 @@ type Account struct {
 
 // Contact = nomor WA yang pernah berinteraksi dengan sebuah Account.
 type Contact struct {
-	ID            uuid.UUID      `db:"id" json:"id"`
-	AccountID     uuid.UUID      `db:"account_id" json:"account_id"`
-	WAPhone       string         `db:"wa_phone" json:"wa_phone"`
-	ProfileName   string         `db:"profile_name" json:"profile_name"`
-	Status        string         `db:"status" json:"status"`     // open|pending|resolved
-	Assignee      string         `db:"assignee" json:"assignee"` // email/nama PIC
-	Tags          pq.StringArray `db:"tags" json:"tags"`
-	UnreadIn      int            `db:"unread_in" json:"unread_in"`
-	LastReadAt    *time.Time     `db:"last_read_at" json:"last_read_at,omitempty"`
-	LastInboundAt *time.Time     `db:"last_inbound_at" json:"last_inbound_at,omitempty"`
-	CreatedAt     time.Time      `db:"created_at" json:"created_at"`
-	UpdatedAt     time.Time      `db:"updated_at" json:"updated_at"`
+	ID              uuid.UUID      `db:"id" json:"id"`
+	AccountID       uuid.UUID      `db:"account_id" json:"account_id"`
+	WAPhone         string         `db:"wa_phone" json:"wa_phone"`
+	ProfileName     string         `db:"profile_name" json:"profile_name"`
+	Status          string         `db:"status" json:"status"`     // open|pending|resolved
+	Assignee        string         `db:"assignee" json:"assignee"` // email/nama PIC
+	Tags            pq.StringArray `db:"tags" json:"tags"`
+	UnreadIn        int            `db:"unread_in" json:"unread_in"`
+	MarketingOptOut bool           `db:"marketing_opt_out" json:"marketing_opt_out"`
+	LastReadAt      *time.Time     `db:"last_read_at" json:"last_read_at,omitempty"`
+	LastInboundAt   *time.Time     `db:"last_inbound_at" json:"last_inbound_at,omitempty"`
+	CreatedAt       time.Time      `db:"created_at" json:"created_at"`
+	UpdatedAt       time.Time      `db:"updated_at" json:"updated_at"`
 }
 
 // Note = catatan internal pada sebuah kontak (tidak terkirim ke customer).
@@ -59,15 +60,15 @@ type Note struct {
 
 // Message = satu pesan masuk/keluar.
 type Message struct {
-	ID           uuid.UUID `db:"id" json:"id"`
-	AccountID    uuid.UUID `db:"account_id" json:"account_id"`
-	ContactID    uuid.UUID `db:"contact_id" json:"contact_id"`
-	Direction    string    `db:"direction" json:"direction"`
-	WAMessageID  string    `db:"wa_message_id" json:"wa_message_id"`
-	MsgType      string    `db:"msg_type" json:"msg_type"`
-	Body         string    `db:"body" json:"body"`
-	TemplateName string    `db:"template_name" json:"template_name"`
-	Category     string    `db:"category" json:"category"`
+	ID            uuid.UUID `db:"id" json:"id"`
+	AccountID     uuid.UUID `db:"account_id" json:"account_id"`
+	ContactID     uuid.UUID `db:"contact_id" json:"contact_id"`
+	Direction     string    `db:"direction" json:"direction"`
+	WAMessageID   string    `db:"wa_message_id" json:"wa_message_id"`
+	MsgType       string    `db:"msg_type" json:"msg_type"`
+	Body          string    `db:"body" json:"body"`
+	TemplateName  string    `db:"template_name" json:"template_name"`
+	Category      string    `db:"category" json:"category"`
 	Status        string    `db:"status" json:"status"`
 	Error         string    `db:"error" json:"error"`
 	MediaID       string    `db:"media_id" json:"media_id"`

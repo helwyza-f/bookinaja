@@ -25,6 +25,7 @@ import {
   createWATemplate,
   patchWAContact,
   markWAThreadRead,
+  setWAOptOut,
   addWANote,
   fetchWAMediaObjectURL,
   CONTACT_STATUSES,
@@ -413,6 +414,26 @@ function Conversation({
           tags={contact.tags ?? []}
           onChange={(tags) => patch({ tags })}
         />
+        <button
+          onClick={async () => {
+            if (!contactId) return;
+            try {
+              await setWAOptOut(contactId, !contact.marketing_opt_out);
+              await mutate();
+              onContactChange();
+            } catch {
+              toast.error("Gagal ubah preferensi");
+            }
+          }}
+          className={`ml-auto rounded-full border px-2.5 py-0.5 text-xs ${
+            contact.marketing_opt_out
+              ? "border-destructive/40 bg-destructive/10 text-destructive"
+              : "text-muted-foreground hover:bg-muted"
+          }`}
+          title="Preferensi broadcast marketing"
+        >
+          {contact.marketing_opt_out ? "Opt-out marketing" : "Terima marketing"}
+        </button>
       </div>
 
       <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto p-4">

@@ -44,6 +44,28 @@ func (s *Service) SetNewContactHook(h NewContactHook) { s.onNewCont = h }
 // SetInboundHook memasang callback pesan masuk (realtime/notif). Opsional.
 func (s *Service) SetInboundHook(h InboundHook) { s.onInbound = h }
 
+// optOutWords / optInWords = kata kunci balasan customer untuk berhenti/berlangganan
+// broadcast marketing (dicek exact-match setelah trim + lowercase).
+var optOutWords = map[string]bool{
+	"berhenti": true, "stop": true, "unsubscribe": true, "unsub": true, "cancel": true,
+}
+var optInWords = map[string]bool{
+	"mulai": true, "start": true, "langganan": true, "subscribe": true, "sub": true,
+}
+
+// matchOptKeyword mengembalikan (matched, optOut). Hanya cocok bila SELURUH pesan
+// adalah kata kuncinya (hindari false-positive pada kalimat panjang).
+func matchOptKeyword(body string) (matched bool, optOut bool) {
+	w := strings.ToLower(strings.TrimSpace(body))
+	if optOutWords[w] {
+		return true, true
+	}
+	if optInWords[w] {
+		return true, false
+	}
+	return false, false
+}
+
 // firstMedia mengembalikan objek media pertama yang tidak nil.
 func firstMedia(objs ...*mediaObj) *mediaObj {
 	for _, o := range objs {
@@ -154,6 +176,12 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 				}
 				if err := s.repo.InsertMessage(ctx, msg); err != nil {
 					return err
+				}
+				// Auto opt-out/opt-in marketing dari kata kunci balasan customer.
+				if matched, optOut := matchOptKeyword(msg.Body); matched {
+					if err := s.repo.SetOptOut(ctx, contact.ID, optOut); err != nil {
+						log.Printf("[whatsapp] gagal set opt-out kontak %s: %v", contact.ID, err)
+					}
 				}
 				if inserted {
 					if s.onNewCont != nil {

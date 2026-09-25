@@ -32,6 +32,7 @@ export type WAContact = {
   assignee: string;
   tags: string[];
   unread_in: number;
+  marketing_opt_out: boolean;
   last_read_at?: string;
   last_inbound_at?: string;
 };
@@ -163,6 +164,15 @@ export async function patchWAContact(
 
 export async function markWAThreadRead(contactId: string): Promise<void> {
   await api.post(`/platform/wa/threads/${contactId}/read`, {});
+}
+
+export async function setWAOptOut(
+  contactId: string,
+  optOut: boolean,
+): Promise<void> {
+  await api.post(`/platform/wa/threads/${contactId}/opt-out`, {
+    opt_out: optOut,
+  });
 }
 
 export async function addWANote(
