@@ -280,6 +280,9 @@ func main() {
 		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
 	})
 	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada
+	// OTP: WABA jadi jalur utama (kredibilitas), dibatasi cap harian; di atas cap
+	// atau bila WABA gagal, customer.sendOTP otomatis fallback ke Fonnte.
+	customerSvc.SetOTPWhatsApp(waSvc, whatsapp.OTPDailyCap())
 	waAdminHdl := whatsapp.NewAdminHandler(waRepo, waSvc)
 	waBroadcastSender := whatsapp.NewBroadcastSender(waRepo, waSvc)
 	leadsHdl := leads.NewHandler(leadsRepo)

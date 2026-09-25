@@ -67,6 +67,25 @@ type Service struct {
 	verifyGoogleIdentityFn googleIdentityVerifier
 	mailer                 mailer.Provider
 	emailAudit             *platformadmin.Repository
+	otpWA                  OTPWhatsAppSender // jalur OTP resmi (WABA); nil = Fonnte saja
+	otpDailyCap            int               // batas OTP WABA/hari; di atasnya → Fonnte
+}
+
+// OTPWhatsAppSender = jalur OTP lewat WhatsApp resmi (WABA). Diimplement oleh paket
+// whatsapp. Dipakai sebagai jalur utama OTP demi kredibilitas (nama bisnis
+// terverifikasi + copy-code), dengan Fonnte sebagai fallback.
+type OTPWhatsAppSender interface {
+	// SendOTP mengirim kode via template authentication; return wa_message_id.
+	SendOTP(ctx context.Context, phone, code string) (string, error)
+	// OTPSentTodayCount = jumlah OTP WABA sukses hari ini (untuk cap).
+	OTPSentTodayCount(ctx context.Context) (int, error)
+}
+
+// SetOTPWhatsApp memasang jalur OTP WABA + cap harian. Aman dipanggil sekali saat
+// wiring; dailyCap<=0 berarti tanpa cap (WABA selalu dipakai bila tersedia).
+func (s *Service) SetOTPWhatsApp(sender OTPWhatsAppSender, dailyCap int) {
+	s.otpWA = sender
+	s.otpDailyCap = dailyCap
 }
 
 type serviceOption func(*Service)
@@ -1758,11 +1777,41 @@ func (s *Service) sendOTP(ctx context.Context, key, phone, name, purpose string)
 		otpCode,
 	)
 
-	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
-		fmt.Printf("[WA OTP] purpose=%s phone=%s message_len=%d\n", purpose, phone, len(msg))
+	// Jalur utama: WhatsApp resmi (WABA) demi kredibilitas di sentuhan pertama —
+	// dibatasi cap harian agar biaya kategori authentication terkendali. Di atas
+	// cap atau bila WABA gagal → fallback ke Fonnte.
+	var (
+		success  bool
+		provider = "fonnte"
+		waMsgID  string
+	)
+	useWA := s.otpWA != nil
+	if useWA && s.otpDailyCap > 0 {
+		if n, cErr := s.otpWA.OTPSentTodayCount(ctx); cErr == nil && n >= s.otpDailyCap {
+			useWA = false // cap harian tercapai → hemat biaya, pakai Fonnte
+		}
 	}
+	err = nil
+	if useWA {
+		if id, wErr := s.otpWA.SendOTP(ctx, phone, otpCode); wErr == nil {
+			success, provider, waMsgID = true, "whatsapp_waba", id
+		} else {
+			err = wErr // catat, lalu fallback ke Fonnte
+		}
+	}
+	if !success {
+		if ok, fErr := fonnte.SendMessage(phone, msg); ok {
+			success, provider, err = true, "fonnte", nil
+		} else if fErr != nil {
+			err = fErr
+		}
+	}
+	_ = waMsgID
 
-	success, err := fonnte.SendMessage(phone, msg)
+	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
+		fmt.Printf("[WA OTP] purpose=%s phone=%s provider=%s success=%v message_len=%d\n",
+			purpose, phone, provider, success, len(msg))
+	}
 
 	// Audit pengiriman OTP (metadata saja, tanpa kode) untuk observability &
 	// anti-abuse di platform admin. Best-effort; kegagalan log tidak menggagalkan.

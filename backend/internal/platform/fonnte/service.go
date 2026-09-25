@@ -13,10 +13,7 @@ import (
 	"time"
 )
 
-const (
-	legacyAPIKey = "ysYJ1Z8fuEveo6qJsSwZ"
-	baseURL      = "https://api.fonnte.com"
-)
+const baseURL = "https://api.fonnte.com"
 
 var (
 	fonnteClientOnce sync.Once
@@ -158,16 +155,13 @@ func logWA(event string, fields map[string]any) {
 	fmt.Printf("[FONNTE %s] %v\n", strings.ToUpper(event), fields)
 }
 
+// resolveAPIKey mengambil token Fonnte dari env. Tidak ada lagi key hardcoded —
+// SendMessage/ValidateNumber akan menolak dengan jelas bila env belum diset.
 func resolveAPIKey() string {
-	key := strings.TrimSpace(os.Getenv("FONNTE_API_KEY"))
-	if key != "" {
+	if key := strings.TrimSpace(os.Getenv("FONNTE_API_KEY")); key != "" {
 		return key
 	}
-	key = strings.TrimSpace(os.Getenv("FONNTE_TOKEN"))
-	if key != "" {
-		return key
-	}
-	return legacyAPIKey
+	return strings.TrimSpace(os.Getenv("FONNTE_TOKEN"))
 }
 
 func getHTTPClient() *http.Client {
