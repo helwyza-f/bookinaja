@@ -261,6 +261,15 @@ export function TenantHero({ profile, content, theme, variant = "immersive" }: T
           <div data-field="cta" className={cn(isSplit ? "w-full pt-1 px-0 md:w-auto" : "w-full px-0 pt-2 md:w-auto")}>
             <Link
               href="#catalog"
+              onClick={(e) => {
+                // Smooth scroll ke section catalog, bukan lompat instan bawaan anchor.
+                const el = document.getElementById("catalog");
+                if (el) {
+                  e.preventDefault();
+                  el.scrollIntoView({ behavior: "smooth", block: "start" });
+                  window.history.replaceState(null, "", "#catalog");
+                }
+              }}
               className={cn("inline-block group relative", isSplit ? "w-full md:w-auto" : "w-full md:w-auto")}
             >
               <Button

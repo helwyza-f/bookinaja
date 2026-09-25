@@ -413,7 +413,17 @@ export function TenantFooter({
             ) : null}
 
             <div className="flex flex-wrap gap-3">
-              <a href="#catalog">
+              <a
+                href="#catalog"
+                onClick={(e) => {
+                  const el = document.getElementById("catalog");
+                  if (el) {
+                    e.preventDefault();
+                    el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    window.history.replaceState(null, "", "#catalog");
+                  }
+                }}
+              >
                 <Button
                   className="border-none text-white"
                   style={{ backgroundColor: primaryColor }}
