@@ -291,10 +291,15 @@ export default function ResourceBookingDetail() {
   useEffect(() => {
     if (selectedMainId) return;
     const items = resource?.items;
-    if (!Array.isArray(items) || items.length === 0 || !items[0]?.id) return;
+    if (!Array.isArray(items)) return;
+    // Hanya paket layanan utama (bukan add-on) yang boleh dipilih — samakan dgn
+    // daftar yang dirender di step "Pilih Layanan".
+    const mains = items.filter(isMainBookingItem);
+    const first = mains.find((i: any) => i?.id);
+    if (!first) return;
     const hasContext = Boolean(searchParams.get("time") || searchParams.get("date"));
-    if (hasContext || items.length === 1) {
-      setSelectedMainId(items[0].id);
+    if (hasContext || mains.length === 1) {
+      setSelectedMainId(first.id);
     }
   }, [resource, selectedMainId, searchParams]);
 
