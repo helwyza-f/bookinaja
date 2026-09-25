@@ -8,7 +8,7 @@
 // Endpoint di-parameter agar sama-pakai antara order & booking.
 
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Download, Landmark, Loader2, QrCode, Upload, Wallet } from "lucide-react";
+import { CheckCircle2, Copy, Download, Landmark, Loader2, QrCode, Upload, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { prepareImageForUpload } from "@/lib/image-upload-prep";
@@ -351,13 +351,44 @@ export function PaymentPanel({
             className="h-11 w-full rounded-[0.9rem] border border-[#E2E6EE] bg-white px-3 text-[14px] text-[#0D1526] outline-none focus:border-[#2F6BFF] dark:border-white/10 dark:bg-[#0b0f19] dark:text-white"
           />
           {showProofUpload ? (
-            <label className="flex cursor-pointer items-center gap-2 rounded-[0.9rem] border border-dashed border-slate-300 px-4 py-3 text-[13px] text-[#475069] dark:border-white/15 dark:text-slate-300">
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {proofUrl
-                ? "Bukti siap — ganti bukti"
-                : isCustom
-                  ? "Upload bukti (opsional)"
-                  : "Upload bukti transfer"}
+            <label
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[1rem] border-2 border-dashed px-4 py-6 text-center transition",
+                proofUrl
+                  ? "border-emerald-400 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-500/10"
+                  : "border-slate-300 bg-slate-50 hover:border-[#2F6BFF] hover:bg-blue-50/40 dark:border-white/15 dark:bg-white/[0.03]",
+              )}
+            >
+              {proofUrl ? (
+                <>
+                  <span
+                    className="h-20 w-20 rounded-xl border border-emerald-200 bg-cover bg-center dark:border-emerald-500/30"
+                    style={{ backgroundImage: `url(${proofUrl})` }}
+                  />
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" /> Bukti terunggah
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Ketuk untuk ganti bukti
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2F6BFF]/10 text-[#2F6BFF]">
+                    {uploading ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <Upload className="h-5 w-5" />
+                    )}
+                  </span>
+                  <span className="text-[14px] font-semibold text-[#0D1526] dark:text-white">
+                    {isCustom ? "Upload bukti (opsional)" : "Upload bukti transfer"}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Ketuk untuk pilih foto/screenshot · JPG atau PNG
+                  </span>
+                </>
+              )}
               <input
                 type="file"
                 accept="image/*"

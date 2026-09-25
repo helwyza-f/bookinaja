@@ -876,7 +876,10 @@ export default function CustomerBookingDetail() {
             {paymentGuidance}
           </div>
 
-          {isFullMode && balanceDue > 0 ? (
+          {/* Hanya relevan setelah pembayaran awal dilakukan (sisa = perpanjangan
+              durasi). Saat masih menunggu bayar pertama (paidAmount 0), warning ini
+              menyesatkan → sembunyikan. */}
+          {isFullMode && balanceDue > 0 && paidAmount > 0 ? (
             <div className="mt-3 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
               Perpanjangan durasi menambah tagihan{" "}
               <span className="font-semibold">Rp {balanceDue.toLocaleString("id-ID")}</span>. Dibayar
