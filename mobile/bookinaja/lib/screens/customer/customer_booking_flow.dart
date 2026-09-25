@@ -16,6 +16,7 @@ import 'customer_payment_screen.dart';
 import 'customer_booking_detail_screen.dart';
 import 'customer_auth_screen.dart';
 import '../../ui/analytics.dart';
+import '../../ui/active_pricing_banner.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
@@ -228,6 +229,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             body: ListView(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
               children: [
+                if (c.tenant.id.isNotEmpty)
+                  ActivePricingBanner(
+                    tenantId: c.tenant.id,
+                    margin: const EdgeInsets.only(bottom: 14),
+                  ),
                 _label('PAKET'),
                 if (c.packages.isEmpty)
                   Padding(

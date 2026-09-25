@@ -10,6 +10,7 @@ import '../../repositories/dinein_repository.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/toast.dart';
 import '../../ui/bk_image.dart';
+import '../../ui/active_pricing_banner.dart';
 import '../../ui/mascot.dart';
 import '../../ui/analytics.dart';
 import '../../ui/scroll_hide_header.dart';
@@ -492,6 +493,8 @@ class _DineInMenuScreenState extends State<DineInMenuScreen> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, topPadding, 16, 24),
       children: [
+        if (_tenantId.isNotEmpty)
+          ActivePricingBanner(tenantId: _tenantId, margin: const EdgeInsets.only(bottom: 14)),
         for (final entry in groups.entries) ...[
           if (!singleGroup)
             Padding(

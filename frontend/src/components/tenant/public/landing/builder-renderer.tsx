@@ -14,6 +14,7 @@ import { TenantFooter } from "./footer";
 import { ResourceCard } from "./resource-card";
 import { MenuSectionBody } from "./menu-section";
 import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
+import { ActivePricingBanner } from "./active-pricing-banner";
 import { getLandingPresetTone } from "./theme-preset";
 import { cn } from "@/lib/utils";
 import {
@@ -202,25 +203,47 @@ export function LandingBuilderRenderer({
               : ""
           }
         >
-          {page.sections.filter((section) => section.enabled).map((section) =>
-            renderSection({
-              section,
-              profile: normalizedProfile,
-              resources,
-              menuItems,
-              menuOrdering,
-              acceptsOrders,
-              scannedFromTable,
-              tableLabel,
-              theme,
-              themeVisuals,
-              content,
-              bookingForm,
-              getBestPrice,
-              previewMode,
-              showFieldHints,
-            }),
-          )}
+          {(() => {
+            const enabled = page.sections.filter((section) => section.enabled);
+            const nodes: React.ReactNode[] = enabled.map((section) =>
+              renderSection({
+                section,
+                profile: normalizedProfile,
+                resources,
+                menuItems,
+                menuOrdering,
+                acceptsOrders,
+                scannedFromTable,
+                tableLabel,
+                theme,
+                themeVisuals,
+                content,
+                bookingForm,
+                getBestPrice,
+                previewMode,
+                showFieldHints,
+              }),
+            );
+            // Banner aturan harga aktif: sekali, mode-aware (booking-only, kasir-only,
+            // booking+kasir). Ditaruh setelah hero (bila ada) agar tak menutup hero.
+            if (!isEditorPreview && normalizedProfile.id) {
+              const insertAt = enabled[0]?.type === "hero" ? 1 : 0;
+              nodes.splice(
+                insertAt,
+                0,
+                <div
+                  key="__active_pricing_banner"
+                  className="mx-auto w-full max-w-6xl px-6 pt-6 md:px-8"
+                >
+                  <ActivePricingBanner
+                    tenantId={normalizedProfile.id}
+                    primaryColor={theme.primary_color}
+                  />
+                </div>,
+              );
+            }
+            return nodes;
+          })()}
         </main>
         {previewMode === "mobile" && bookingForm.sticky_mobile_cta ? (
           <MobileStickyBookingBar
