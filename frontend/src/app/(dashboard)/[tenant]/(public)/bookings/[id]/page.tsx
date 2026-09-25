@@ -174,6 +174,7 @@ export default function ResourceBookingDetail() {
   const [rulePreview, setRulePreview] = useState<any | null>(null);
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   // UI States
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -685,6 +686,17 @@ export default function ResourceBookingDetail() {
     }
   };
 
+  // Validasi lalu buka sheet konfirmasi (review sebelum lanjut ke pembayaran) —
+  // paritas dengan mobile.
+  const openConfirm = () => {
+    if (phoneStatus !== "valid") return toast.error("Nomor WhatsApp tidak valid");
+    if (!custName || !selectedTime || !date)
+      return toast.error("Lengkapi formulir booking");
+    if (selectedRangeState.isPast) return toast.error("Jam booking sudah lewat");
+    if (selectedRangeState.isBusy) return toast.error("Slot ini sudah dibooking");
+    setConfirmOpen(true);
+  };
+
   const handleBooking = async () => {
     if (phoneStatus !== "valid")
       return toast.error("Nomor WhatsApp tidak valid");
@@ -695,6 +707,7 @@ export default function ResourceBookingDetail() {
     if (selectedRangeState.isBusy)
       return toast.error("Slot ini sudah dibooking");
 
+    setConfirmOpen(false);
     setIsSubmitting(true);
     try {
       const fullDate = buildTenantDateTime(date, selectedTime, tenantTimezone);
@@ -1451,7 +1464,7 @@ export default function ResourceBookingDetail() {
                 selectedRangeState.isPast ||
                 selectedRangeState.isBusy
               }
-              onClick={handleBooking}
+              onClick={openConfirm}
               className="h-14 w-full gap-2 rounded-2xl text-sm font-semibold uppercase tracking-[0.08em] text-white shadow-xl transition-all active:scale-95 active:border-b-0 md:h-14 md:w-auto md:px-10"
               style={{
                 backgroundColor: activeTheme.primary_color,
@@ -1471,6 +1484,109 @@ export default function ResourceBookingDetail() {
           </div>
         </div>
       </div>
+
+      {/* Sheet konfirmasi (mirror mobile): bottom-sheet di HP, dialog di layar
+          lebar. Review jadwal + harga + pembayaran sebelum lanjut. */}
+      {confirmOpen ? (
+        <div className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => (!isSubmitting ? setConfirmOpen(false) : null)}
+          />
+          <div className="relative z-10 max-h-[88vh] w-full max-w-[460px] overflow-y-auto rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-lg font-black text-slate-950 dark:text-white">
+                  Konfirmasi booking
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Cek ringkasan sebelum lanjut ke pembayaran.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => (!isSubmitting ? setConfirmOpen(false) : null)}
+                className="shrink-0 text-sm font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="font-semibold text-slate-950 dark:text-white">
+                  {resource?.name}
+                  {selectedItem?.name ? ` · ${selectedItem.name}` : ""}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {smartTimeline.fullDate}
+                </div>
+                <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+                  {smartTimeline.start} – {smartTimeline.end} · {durationValue} sesi
+                </div>
+              </div>
+
+              <div className="space-y-1.5 rounded-2xl border border-slate-200 p-3 text-sm dark:border-white/10">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {hasRuleEffect || (promoPreview?.valid ?? false) ? "Subtotal" : "Total"}
+                  </span>
+                  <span className={cn(hasRuleEffect ? "text-slate-500 line-through dark:text-slate-400" : "font-semibold text-slate-950 dark:text-white")}>
+                    Rp{(calculateTotal() - ruleDiscount).toLocaleString("id-ID")}
+                  </span>
+                </div>
+                {hasRuleEffect ? (
+                  <div className="flex items-center justify-between">
+                    <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">
+                      {appliedRules.map((r) => r.name).join(" • ")}
+                    </span>
+                    <span className={cn("shrink-0 font-semibold", ruleDiscount < 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-600 dark:text-slate-300")}>
+                      {ruleDiscount < 0 ? "−" : "+"}Rp{Math.abs(ruleDiscount).toLocaleString("id-ID")}
+                    </span>
+                  </div>
+                ) : null}
+                {promoPreview?.valid ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-600 dark:text-slate-300">Promo {promoPreview.label || promoCode.toUpperCase()}</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      −Rp{Number(promoPreview.discount_amount || 0).toLocaleString("id-ID")}
+                    </span>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 dark:border-white/10">
+                  <span className="font-black text-slate-950 dark:text-white">Total</span>
+                  <span className="font-black" style={{ color: activeTheme.primary_color }}>
+                    Rp{totalBooking.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-blue-50 p-3 text-xs font-medium leading-5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
+                {depositAmount > 0
+                  ? isFullMode
+                    ? `Bayar penuh di muka Rp${totalBooking.toLocaleString("id-ID")}.`
+                    : `Bayar DP sekarang Rp${depositAmount.toLocaleString("id-ID")} · sisa Rp${balanceAtVenue.toLocaleString("id-ID")} di lokasi.`
+                  : "Tanpa DP. Pembayaran penuh dilakukan saat sesi."}
+              </div>
+            </div>
+
+            <Button
+              disabled={isSubmitting}
+              onClick={handleBooking}
+              className="mt-4 h-12 w-full gap-2 rounded-2xl text-sm font-bold uppercase tracking-[0.06em] text-white"
+              style={{ backgroundColor: activeTheme.primary_color }}
+            >
+              {isSubmitting ? (
+                <Loader2 className="animate-spin size-5" />
+              ) : (
+                <>
+                  Lanjut ke pembayaran <ChevronRight strokeWidth={4} size={16} />
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
