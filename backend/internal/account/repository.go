@@ -32,10 +32,13 @@ func NewRepository(db *sqlx.DB, rdb ...*redis.Client) *Repository {
 func (r *Repository) CreateAccount(ctx context.Context, item Account) (*Account, error) {
 	var created Account
 	err := r.db.GetContext(ctx, &created, `
-		INSERT INTO accounts (id, name, email, password_hash, google_subject, email_verified_at, password_setup_required)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO accounts (
+			id, name, email, password_hash, google_subject, email_verified_at, password_setup_required,
+			utm_source, utm_medium, utm_campaign, utm_content, utm_term, acquisition_referrer, acquisition_landing)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		RETURNING id, name, email, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
-	`, item.ID, item.Name, item.Email, item.PasswordHash, item.GoogleSubject, item.EmailVerifiedAt, item.PasswordSetupRequired)
+	`, item.ID, item.Name, item.Email, item.PasswordHash, item.GoogleSubject, item.EmailVerifiedAt, item.PasswordSetupRequired,
+		item.UTMSource, item.UTMMedium, item.UTMCampaign, item.UTMContent, item.UTMTerm, item.AcquisitionReferrer, item.AcquisitionLanding)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +298,7 @@ func (r *Repository) ListWorkspacesByAccountID(ctx context.Context, accountID uu
 		SELECT
 			w.id, w.tenant_id, w.owner_user_id, w.name, w.slug, w.business_category, w.business_type, w.status,
 			t.plan, t.subscription_status, w.timezone, w.whatsapp_number, w.created_at, w.updated_at,
-			wm.role, t.subscription_current_period_end
+			wm.role, t.subscription_current_period_end, t.is_published
 		FROM workspace_memberships wm
 		JOIN workspaces w ON w.id = wm.workspace_id
 		JOIN tenants t ON t.id = w.tenant_id
@@ -314,6 +317,13 @@ func (r *Repository) ListWorkspacesByAccountID(ctx context.Context, accountID uu
 		state, err := r.GetOnboardingState(ctx, rows[i].ID)
 		if err != nil {
 			return nil, err
+		}
+		// Rekonsiliasi: tenant yang sudah is_published pasti tuntas onboarding &
+		// live, walau flag wizard web (is_completed) tak ikut ter-set karena setup
+		// diselesaikan lewat mobile (sumber onboarding berbeda). Cegah picker terus
+		// menampilkan "Lanjut onboarding" untuk bisnis yang jelas sudah tayang.
+		if state != nil && rows[i].IsPublished {
+			state.IsCompleted = true
 		}
 		rows[i].OnboardingState = state
 	}

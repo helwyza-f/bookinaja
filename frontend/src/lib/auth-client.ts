@@ -1,5 +1,6 @@
 import api from "@/lib/api";
 import { setAccountAuthCookie, setAdminAuthCookie } from "@/lib/tenant-session";
+import type { Attribution } from "@/lib/tracking";
 
 type Account = {
   id: string;
@@ -21,6 +22,7 @@ type Workspace = {
 type AuthResponse = {
   token: string;
   account: Account;
+  is_new_account?: boolean;
 };
 
 export type SignupResponse = {
@@ -45,6 +47,7 @@ export async function signupAccount(input: {
   email: string;
   password: string;
   referral_code?: string;
+  attribution?: Attribution | null;
 }) {
   const res = await api.post<SignupResponse>("/auth/signup", input);
   return res.data;
@@ -60,8 +63,14 @@ export async function loginAccount(input: {
   return res.data;
 }
 
-export async function googleAuthAccount(idToken: string) {
-  const res = await api.post<AuthResponse>("/auth/google", { id_token: idToken });
+export async function googleAuthAccount(
+  idToken: string,
+  attribution?: Attribution | null,
+) {
+  const res = await api.post<AuthResponse>("/auth/google", {
+    id_token: idToken,
+    attribution,
+  });
   setAccountAuthCookie(res.data.token);
   setAdminAuthCookie(res.data.token);
   return res.data;

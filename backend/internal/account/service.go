@@ -106,12 +106,14 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 		return nil, err
 	}
 
-	account, err := s.repo.CreateAccount(ctx, Account{
+	newAccount := Account{
 		ID:           uuid.New(),
 		Name:         name,
 		Email:        email,
 		PasswordHash: string(hashed),
-	})
+	}
+	req.Attribution.applyTo(&newAccount)
+	account, err := s.repo.CreateAccount(ctx, newAccount)
 	if err != nil {
 		return nil, err
 	}
@@ -352,6 +354,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 	}
 
 	now := time.Now()
+	isNew := false
 	if account == nil {
 		existing, err := s.repo.GetAccountByEmail(ctx, identity.Email)
 		if err != nil {
@@ -368,7 +371,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 				return nil, err
 			}
 			subject := identity.Subject
-			account, err = s.repo.CreateAccount(ctx, Account{
+			googleAccount := Account{
 				ID:            uuid.New(),
 				Name:          identity.Name,
 				Email:         identity.Email,
@@ -380,10 +383,13 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 				// bahwa akun ini belum punya password sendiri, supaya app bisa
 				// menuntun alur "Buat password" & login email bisa dipakai nanti.
 				PasswordSetupRequired: true,
-			})
+			}
+			req.Attribution.applyTo(&googleAccount)
+			account, err = s.repo.CreateAccount(ctx, googleAccount)
 			if err != nil {
 				return nil, err
 			}
+			isNew = true
 		}
 	}
 
@@ -391,7 +397,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 	if err != nil {
 		return nil, err
 	}
-	return &AuthResponse{Token: token, Account: *account}, nil
+	return &AuthResponse{Token: token, Account: *account, IsNewAccount: isNew}, nil
 }
 
 func (s *Service) Me(ctx context.Context, accountID uuid.UUID) (*AuthMeResponse, error) {

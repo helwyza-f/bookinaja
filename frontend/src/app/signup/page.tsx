@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { googleAuthAccount, signupAccount } from "@/lib/auth-client";
+import { readAttribution, trackCompleteRegistration } from "@/lib/tracking";
 import {
   getSignupIntentPlanLabel,
   hasSignupIntent,
@@ -61,7 +62,14 @@ function SignupContent() {
     event.preventDefault();
     setLoading(true);
     try {
-      const res = await signupAccount({ name: name.trim() || undefined, email, password, referral_code: referralCode || undefined });
+      const res = await signupAccount({
+        name: name.trim() || undefined,
+        email,
+        password,
+        referral_code: referralCode || undefined,
+        attribution: readAttribution(),
+      });
+      trackCompleteRegistration(); // konversi: akun bisnis berhasil dibuat
       toast.success(res.message || "Akun Bookinaja dibuat.");
       router.replace(
         `/signup/verify?email=${encodeURIComponent(email)}${res.email_sent ? "&sent=1" : "&sent=0"}`,
@@ -77,7 +85,9 @@ function SignupContent() {
   async function onGoogleCredential(credential: string) {
     setGoogleLoading(true);
     try {
-      await googleAuthAccount(credential);
+      const res = await googleAuthAccount(credential, readAttribution());
+      // CompleteRegistration hanya saat akun baru dibuat via Google (bukan login lama).
+      if (res?.is_new_account) trackCompleteRegistration();
       toast.success("Masuk dengan Google berhasil.");
       const params = signupIntentToQuery(signupIntent);
       const query = params.toString();

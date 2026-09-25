@@ -1,6 +1,7 @@
 package account
 
 import (
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,6 +20,47 @@ type Account struct {
 	PasswordSetupRequired bool      `db:"password_setup_required" json:"password_setup_required"`
 	CreatedAt             time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt             time.Time `db:"updated_at" json:"updated_at"`
+
+	// Attribution akuisisi (diisi saat daftar; kosong bila organik).
+	UTMSource           string `db:"utm_source" json:"-"`
+	UTMMedium           string `db:"utm_medium" json:"-"`
+	UTMCampaign         string `db:"utm_campaign" json:"-"`
+	UTMContent          string `db:"utm_content" json:"-"`
+	UTMTerm             string `db:"utm_term" json:"-"`
+	AcquisitionReferrer string `db:"acquisition_referrer" json:"-"`
+	AcquisitionLanding  string `db:"acquisition_landing" json:"-"`
+}
+
+// Attribution = payload UTM/asal traffic yang dikirim klien saat daftar.
+type Attribution struct {
+	UTMSource   string `json:"utm_source"`
+	UTMMedium   string `json:"utm_medium"`
+	UTMCampaign string `json:"utm_campaign"`
+	UTMContent  string `json:"utm_content"`
+	UTMTerm     string `json:"utm_term"`
+	Referrer    string `json:"referrer"`
+	LandingPath string `json:"landing_path"`
+}
+
+// applyTo menuangkan attribution ke Account (dipangkas agar aman ke kolom DB).
+func (a *Attribution) applyTo(acc *Account) {
+	if a == nil {
+		return
+	}
+	clip := func(s string, n int) string {
+		s = strings.TrimSpace(s)
+		if len(s) > n {
+			return s[:n]
+		}
+		return s
+	}
+	acc.UTMSource = clip(a.UTMSource, 200)
+	acc.UTMMedium = clip(a.UTMMedium, 200)
+	acc.UTMCampaign = clip(a.UTMCampaign, 200)
+	acc.UTMContent = clip(a.UTMContent, 200)
+	acc.UTMTerm = clip(a.UTMTerm, 200)
+	acc.AcquisitionReferrer = clip(a.Referrer, 500)
+	acc.AcquisitionLanding = clip(a.LandingPath, 300)
 }
 
 type Workspace struct {
@@ -87,10 +129,11 @@ type OnboardingBusinessSeed struct {
 }
 
 type SignupReq struct {
-	Name         string `json:"name"`
-	Email        string `json:"email" binding:"required,email"`
-	Password     string `json:"password" binding:"required,min=6"`
-	ReferralCode string `json:"referral_code"`
+	Name         string       `json:"name"`
+	Email        string       `json:"email" binding:"required,email"`
+	Password     string       `json:"password" binding:"required,min=6"`
+	ReferralCode string       `json:"referral_code"`
+	Attribution  *Attribution `json:"attribution"`
 }
 
 type SignupResponse struct {
@@ -110,7 +153,8 @@ type LoginReq struct {
 }
 
 type GoogleAuthReq struct {
-	IDToken string `json:"id_token" binding:"required"`
+	IDToken     string       `json:"id_token" binding:"required"`
+	Attribution *Attribution `json:"attribution"`
 }
 
 type EmailVerificationRequestReq struct {
@@ -134,6 +178,9 @@ type AuthResponse struct {
 	Token        string  `json:"token"`
 	RefreshToken string  `json:"refresh_token,omitempty"`
 	Account      Account `json:"account"`
+	// IsNewAccount = akun baru dibuat pada request ini (Google signup pertama).
+	// Klien memakainya untuk trigger konversi CompleteRegistration sekali saja.
+	IsNewAccount bool `json:"is_new_account,omitempty"`
 }
 
 // PasswordSetupReq = buat password pertama kali (tanpa password lama). Hanya
@@ -203,9 +250,13 @@ type WorkspaceListItem struct {
 	Workspace
 	Role string `json:"role"`
 	// Sumber langganan dari tenants (kebenaran), untuk badge plan/grace di picker.
-	SubscriptionPeriodEnd *time.Time       `db:"subscription_current_period_end" json:"subscription_period_end,omitempty"`
-	GracePhase            int              `db:"-" json:"grace_phase"`
-	OnboardingState       *OnboardingState `json:"onboarding_state,omitempty"`
+	SubscriptionPeriodEnd *time.Time `db:"subscription_current_period_end" json:"subscription_period_end,omitempty"`
+	GracePhase            int        `db:"-" json:"grace_phase"`
+	// IsPublished (dari tenants) = tenant sudah tayang ke customer = onboarding
+	// tuntas & live. Dipakai untuk merekonsiliasi OnboardingState.IsCompleted yang
+	// bisa basi (flag wizard web tak ikut ter-set saat setup lewat mobile).
+	IsPublished     bool             `db:"is_published" json:"-"`
+	OnboardingState *OnboardingState `json:"onboarding_state,omitempty"`
 }
 
 type CreateWorkspaceResponse struct {
