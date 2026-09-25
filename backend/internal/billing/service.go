@@ -189,6 +189,40 @@ func (s *Service) CheckoutBookingPayment(ctx context.Context, tenantID uuid.UUID
 		}
 	}
 
+	scopeLabel := map[bool]string{true: "settlement", false: "deposit"}[display == "Pelunasan"]
+	const gatewayAttemptTTL = 30 * time.Minute
+	// Bereskan attempt gateway lama yang menggantung supaya tak jadi orphan pending.
+	if err := s.repo.ExpireStalePendingGatewayAttempts(ctx, s.db, bookingID, scopeLabel, gatewayAttemptTTL); err != nil {
+		return BookingCheckoutRes{}, err
+	}
+	// Pakai ulang attempt gateway yang masih segar (scope+metode+nominal sama) alih-alih
+	// membuat charge baru — mencegah riwayat pembayaran pending menumpuk.
+	if reuse, err := s.repo.FindReusablePendingGatewayAttempt(ctx, s.db, bookingID, scopeLabel, method.Code, int64(amount), gatewayAttemptTTL); err != nil {
+		return BookingCheckoutRes{}, err
+	} else if reuse != nil {
+		var meta struct {
+			SnapToken   string `json:"snap_token"`
+			RedirectURL string `json:"redirect_url"`
+		}
+		if len(reuse.Metadata) > 0 {
+			_ = json.Unmarshal(reuse.Metadata, &meta)
+		}
+		if meta.SnapToken != "" || meta.RedirectURL != "" {
+			return BookingCheckoutRes{
+				OrderID:      reuse.GatewayOrderID,
+				SnapToken:    meta.SnapToken,
+				RedirectURL:  meta.RedirectURL,
+				Amount:       amount,
+				Currency:     "IDR",
+				BookingID:    bookingID.String(),
+				DisplayLabel: display,
+				MethodCode:   reuse.MethodCode,
+				MethodLabel:  reuse.MethodLabel,
+				Status:       "pending",
+			}, nil
+		}
+	}
+
 	snapToken, redirectURL, err := CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/bookings/"+bookingID.String()+"/live"), orderID, int64(amount), display)
 	if err != nil {
 		return BookingCheckoutRes{}, err

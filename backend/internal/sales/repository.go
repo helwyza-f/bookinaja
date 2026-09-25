@@ -755,6 +755,46 @@ func (r *Repository) ListPaymentAttempts(ctx context.Context, orderID, tenantID 
 	return items, err
 }
 
+// ExpireStalePendingGatewayAttempts menandai attempt gateway (auto) yang masih
+// pending tapi sudah lewat TTL sebagai 'expired' supaya riwayat tak menumpuk orphan.
+func (r *Repository) ExpireStalePendingGatewayAttempts(ctx context.Context, orderID uuid.UUID, olderThan time.Duration) error {
+	cutoff := time.Now().UTC().Add(-olderThan)
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE sales_order_payment_attempts
+		SET status = 'expired', updated_at = NOW()
+		WHERE sales_order_id = $1
+		  AND verification_type = 'auto'
+		  AND status = 'pending'
+		  AND created_at < $2`, orderID, cutoff)
+	return err
+}
+
+// FindReusablePendingGatewayAttempt mengembalikan attempt gateway yang masih segar
+// (scope+amount+method sama) supaya checkout ulang memakainya alih-alih membuat orphan baru.
+func (r *Repository) FindReusablePendingGatewayAttempt(ctx context.Context, orderID uuid.UUID, scope, methodCode string, amount int64, freshWithin time.Duration) (*paymentAttemptRecord, error) {
+	cutoff := time.Now().UTC().Add(-freshWithin)
+	var item paymentAttemptRecord
+	err := r.db.GetContext(ctx, &item, `
+		SELECT *
+		FROM sales_order_payment_attempts
+		WHERE sales_order_id = $1
+		  AND verification_type = 'auto'
+		  AND status = 'pending'
+		  AND payment_scope = $2
+		  AND method_code = $3
+		  AND amount = $4
+		  AND created_at >= $5
+		ORDER BY created_at DESC
+		LIMIT 1`, orderID, scope, methodCode, amount, cutoff)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
 func (r *Repository) HasPendingManualPaymentAttempt(ctx context.Context, orderID uuid.UUID) (bool, error) {
 	var total int
 	err := r.db.GetContext(ctx, &total, `

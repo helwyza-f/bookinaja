@@ -632,6 +632,39 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		return PaymentCheckoutRes{}, errors.New("metode pembayaran ini tidak mendukung verifikasi otomatis")
 	}
 
+	const gatewayAttemptTTL = 30 * time.Minute
+	// Bereskan attempt gateway lama yang menggantung supaya tak jadi orphan pending.
+	if err := s.repo.ExpireStalePendingGatewayAttempts(ctx, orderID, gatewayAttemptTTL); err != nil {
+		return PaymentCheckoutRes{}, err
+	}
+	// Kalau masih ada attempt gateway yang segar (scope+metode+nominal sama), pakai ulang
+	// alih-alih membuat charge baru — mencegah riwayat pembayaran pending menumpuk.
+	if reuse, err := s.repo.FindReusablePendingGatewayAttempt(ctx, orderID, "settlement", method.Code, payAmount, gatewayAttemptTTL); err != nil {
+		return PaymentCheckoutRes{}, err
+	} else if reuse != nil {
+		var meta struct {
+			SnapToken   string `json:"snap_token"`
+			RedirectURL string `json:"redirect_url"`
+		}
+		if len(reuse.Metadata) > 0 {
+			_ = json.Unmarshal(reuse.Metadata, &meta)
+		}
+		if meta.SnapToken != "" || meta.RedirectURL != "" {
+			return PaymentCheckoutRes{
+				OrderID:      reuse.GatewayOrderID,
+				SnapToken:    meta.SnapToken,
+				RedirectURL:  meta.RedirectURL,
+				Amount:       float64(reuse.Amount),
+				Currency:     "IDR",
+				SalesOrderID: orderID.String(),
+				DisplayLabel: "Pelunasan",
+				MethodCode:   reuse.MethodCode,
+				MethodLabel:  reuse.MethodLabel,
+				Status:       "pending",
+			}, nil
+		}
+	}
+
 	orderRef := midtrans.SalesOrderPaymentOrderID(orderID, "settlement")
 	snapToken, redirectURL, err := billing.CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/orders/"+orderID.String()), orderRef, payAmount, "Pelunasan Direct Sale")
 	if err != nil {

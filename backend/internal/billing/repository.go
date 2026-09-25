@@ -482,6 +482,47 @@ func (r *Repository) CreatePlatformReconciliation(ctx context.Context, exec sqlx
 	return reconID, nil
 }
 
+// ExpireStalePendingGatewayAttempts menandai attempt gateway (auto) yang masih
+// pending tapi sudah lewat TTL sebagai 'expired' agar riwayat tak menumpuk orphan.
+func (r *Repository) ExpireStalePendingGatewayAttempts(ctx context.Context, exec sqlx.ExtContext, bookingID uuid.UUID, scope string, olderThan time.Duration) error {
+	cutoff := time.Now().UTC().Add(-olderThan)
+	_, err := exec.ExecContext(ctx, `
+		UPDATE booking_payment_attempts
+		SET status = 'expired', updated_at = NOW()
+		WHERE booking_id = $1
+		  AND payment_scope = $2
+		  AND verification_type = 'auto'
+		  AND status = 'pending'
+		  AND created_at < $3`, bookingID, strings.TrimSpace(scope), cutoff)
+	return err
+}
+
+// FindReusablePendingGatewayAttempt mengembalikan attempt gateway yang masih segar
+// (scope+metode+nominal sama) supaya checkout ulang memakainya, bukan bikin orphan baru.
+func (r *Repository) FindReusablePendingGatewayAttempt(ctx context.Context, exec sqlx.ExtContext, bookingID uuid.UUID, scope, methodCode string, amount int64, freshWithin time.Duration) (*BookingPaymentAttempt, error) {
+	cutoff := time.Now().UTC().Add(-freshWithin)
+	var item BookingPaymentAttempt
+	err := sqlx.GetContext(ctx, exec, &item, `
+		SELECT *
+		FROM booking_payment_attempts
+		WHERE booking_id = $1
+		  AND payment_scope = $2
+		  AND method_code = $3
+		  AND verification_type = 'auto'
+		  AND status = 'pending'
+		  AND amount = $4
+		  AND created_at >= $5
+		ORDER BY created_at DESC
+		LIMIT 1`, bookingID, strings.TrimSpace(scope), methodCode, amount, cutoff)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
 func (r *Repository) HasPendingManualPaymentAttempt(ctx context.Context, exec sqlx.ExtContext, bookingID uuid.UUID, scope string) (bool, error) {
 	var total int
 	err := sqlx.GetContext(ctx, exec, &total, `

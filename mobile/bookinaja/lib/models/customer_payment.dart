@@ -21,6 +21,7 @@ class PayMethod {
   });
 
   bool get isManual => verificationType != 'auto';
+  bool get isGateway => verificationType.toLowerCase() == 'auto';
 
   /// QRIS Bookinaja platform-managed: QR & identitas provider dikelola platform,
   /// diverifikasi manual oleh tim Bookinaja (bukan tenant).
@@ -45,15 +46,17 @@ class PayMethod {
   String get qrImageUrl => '${metadata['qr_image_url'] ?? ''}';
 
   factory PayMethod.fromJson(Map<String, dynamic> j) => PayMethod(
-        code: '${j['code'] ?? ''}',
-        displayName: '${j['display_name'] ?? ''}',
-        category: '${j['category'] ?? ''}',
-        verificationType: '${j['verification_type'] ?? 'manual'}',
-        channel: '${j['channel'] ?? 'online'}',
-        provider: '${j['provider'] ?? ''}',
-        instructions: '${j['instructions'] ?? ''}',
-        metadata: (j['metadata'] is Map) ? Map<String, dynamic>.from(j['metadata'] as Map) : const {},
-      );
+    code: '${j['code'] ?? ''}',
+    displayName: '${j['display_name'] ?? ''}',
+    category: '${j['category'] ?? ''}',
+    verificationType: '${j['verification_type'] ?? 'manual'}',
+    channel: '${j['channel'] ?? 'online'}',
+    provider: '${j['provider'] ?? ''}',
+    instructions: '${j['instructions'] ?? ''}',
+    metadata: (j['metadata'] is Map)
+        ? Map<String, dynamic>.from(j['metadata'] as Map)
+        : const {},
+  );
 }
 
 /// Info pembayaran satu booking (subset detail /user/me/bookings/:id).
@@ -82,6 +85,11 @@ class BookingPaymentInfo {
   List<PayMethod> get manualMethods =>
       methods.where((m) => m.isManual && m.isOnline).toList();
 
+  /// Semua metode yang memang bisa dimulai customer dari HP. Gateway otomatis
+  /// ikut ditampilkan sebagai pilihan; metode offline tetap hanya untuk kasir.
+  List<PayMethod> get payableMethods =>
+      methods.where((m) => m.isOnline && (m.isManual || m.isGateway)).toList();
+
   /// Butuh DP dulu? (deposit > 0 & belum lunas DP).
   bool get needsDeposit => depositAmount > 0 && paymentStatus == 'pending';
 
@@ -91,17 +99,18 @@ class BookingPaymentInfo {
   /// scope untuk manual-payment: 'deposit' bila masih tahap DP, else 'settlement'.
   String get scope => needsDeposit ? 'deposit' : 'settlement';
 
-  static int _money(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
+  static int _money(dynamic v) =>
+      v is num ? v.round() : int.tryParse('$v') ?? 0;
 
   factory BookingPaymentInfo.fromJson(Map<String, dynamic> j) {
     final rawMethods = j['payment_methods'];
     // Hanya metode aktif (is_active != false).
     final activeMethods = (rawMethods is List)
         ? rawMethods
-            .whereType<Map>()
-            .where((m) => m['is_active'] != false)
-            .map((e) => PayMethod.fromJson(Map<String, dynamic>.from(e)))
-            .toList()
+              .whereType<Map>()
+              .where((m) => m['is_active'] != false)
+              .map((e) => PayMethod.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
         : <PayMethod>[];
     return BookingPaymentInfo(
       id: '${j['id'] ?? ''}',

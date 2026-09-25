@@ -59,6 +59,13 @@ func TestBookingCheckoutResolvesTenantIDFromBookingWhenContextMissing(t *testing
 			"code", "display_name", "category", "verification_type", "channel", "provider", "instructions", "is_active", "sort_order", "metadata",
 		}).AddRow("midtrans", "Midtrans", "gateway", "auto", "online", "midtrans", "auto", true, 1, []byte(`{}`)))
 
+	mock.ExpectExec("UPDATE booking_payment_attempts").
+		WithArgs(bookingID, "deposit", sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery("SELECT \\*.*FROM booking_payment_attempts").
+		WithArgs(bookingID, "deposit", "midtrans", int64(120000), sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+
 	expectTenantGateway(t, mock, tenantID)
 
 	mock.ExpectExec(regexp.QuoteMeta(`

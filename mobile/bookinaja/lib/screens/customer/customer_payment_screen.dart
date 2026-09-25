@@ -16,9 +16,11 @@ import '../../state/customer_shell_tab.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_booking_detail_screen.dart';
 import '../../ui/mascot.dart';
+import '../payment_webview_screen.dart';
 
-/// Pembayaran manual booking customer: pilih metode (transfer/QRIS), lihat
-/// instruksi, upload bukti, kirim untuk diverifikasi admin.
+/// Pembayaran booking customer: pilih gateway otomatis atau metode manual.
+/// Checkout gateway baru dibuat setelah customer menekan CTA; metode manual
+/// tetap mendukung instruksi, upload bukti, dan verifikasi admin.
 class CustomerPaymentScreen extends StatefulWidget {
   final String bookingId;
   const CustomerPaymentScreen({super.key, required this.bookingId});
@@ -72,9 +74,9 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   /// disembunyikan: DP adalah jaminan dibayar di muka (online) sebelum datang,
   /// jadi tak masuk akal "bayar DP" secara tunai di lokasi.
   List<PayMethod> _payableMethods(BookingPaymentInfo info) {
-    final manual = info.manualMethods;
-    if (!info.needsDeposit) return manual;
-    return manual.where((m) => !_isPayAtLocation(m)).toList();
+    final payable = info.payableMethods;
+    if (!info.needsDeposit) return payable;
+    return payable.where((m) => !_isPayAtLocation(m)).toList();
   }
 
   Future<void> _chooseProofSource() async {
@@ -108,7 +110,11 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         _uploading = false;
         _proofLocalPath = null;
       });
-      BkToast.error(context, 'Gagal mengunggah bukti', subtitle: friendlyError(e));
+      BkToast.error(
+        context,
+        'Gagal mengunggah bukti',
+        subtitle: friendlyError(e),
+      );
     }
   }
 
@@ -118,7 +124,9 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       BkToast.error(context, 'Pilih metode pembayaran dulu');
       return;
     }
-    if (_needsProof(m) && (_proofUrl == null || _proofUrl!.isEmpty)) {
+    if (m.isManual &&
+        _needsProof(m) &&
+        (_proofUrl == null || _proofUrl!.isEmpty)) {
       BkToast.error(context, 'Upload bukti transfer dulu');
       return;
     }
@@ -126,6 +134,33 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
     final repo = context.read<CustomerPaymentRepository>();
     final myBookings = context.read<MyBookingsController>();
     try {
+      if (m.isGateway) {
+        final url = await repo.checkoutGateway(
+          widget.bookingId,
+          scope: info.scope,
+          method: m.code,
+        );
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        if (url.isEmpty) {
+          BkToast.info(
+            context,
+            'Gateway pembayaran belum siap',
+            subtitle: 'Pilih metode pembayaran lain atau coba lagi.',
+          );
+          return;
+        }
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => PaymentWebViewScreen(url: url)),
+        );
+        if (!mounted) return;
+        unawaited(myBookings.loadAll());
+        setState(() {
+          _future = repo.info(widget.bookingId);
+          _method = null;
+        });
+        return;
+      }
       await repo.submitManual(
         widget.bookingId,
         scope: info.scope,
@@ -150,16 +185,22 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       CustomerShellTab.go(CustomerShellTab.bookings);
       nav.popUntil((r) => r.isFirst);
       nav
-          .push(MaterialPageRoute(
-            builder: (_) => CustomerBookingDetailScreen(bookingId: bookingId),
-          ))
+          .push(
+            MaterialPageRoute(
+              builder: (_) => CustomerBookingDetailScreen(bookingId: bookingId),
+            ),
+          )
           .then((_) {
-        myBookings.loadAll();
-      });
+            myBookings.loadAll();
+          });
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      BkToast.error(context, 'Gagal mengirim pembayaran', subtitle: friendlyError(e));
+      BkToast.error(
+        context,
+        'Gagal mengirim pembayaran',
+        subtitle: friendlyError(e),
+      );
     }
   }
 
@@ -171,10 +212,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         foregroundColor: BK.ink,
-        title: const Text(
-          'Pembayaran',
-          style: BKText.title,
-        ),
+        title: const Text('Pembayaran', style: BKText.title),
       ),
       body: FutureBuilder<BookingPaymentInfo>(
         future: _future,
@@ -206,7 +244,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
           final methods = _payableMethods(info);
           // Cash tersembunyi khusus karena butuh DP (bukan karena tenant kosong).
           final hiddenForDeposit =
-              info.needsDeposit && methods.length < info.manualMethods.length;
+              info.needsDeposit && methods.length < info.payableMethods.length;
           return Column(
             children: [
               Expanded(
@@ -217,14 +255,18 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     const SizedBox(height: 18),
                     Text(
                       'METODE PEMBAYARAN',
-                      style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.8),
+                      style: BKText.small.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: BK.ink3,
+                        letterSpacing: 0.8,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     if (methods.isEmpty)
                       Text(
                         info.needsDeposit
                             ? 'DP harus dibayar via transfer/QRIS, tapi tenant belum mengaktifkannya. Hubungi tenant.'
-                            : 'Tenant belum mengaktifkan metode pembayaran manual. Hubungi tenant langsung.',
+                            : 'Tenant belum mengaktifkan metode pembayaran. Hubungi tenant langsung.',
                         style: BKText.bodyMdN.copyWith(color: BK.ink3),
                       )
                     else ...[
@@ -241,28 +283,30 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     if (_method != null) ...[
                       const SizedBox(height: 8),
                       _instructionPanel(_method!),
-                      if (_needsProof(_method!)) ...[
+                      if (_method!.isManual && _needsProof(_method!)) ...[
                         const SizedBox(height: 14),
                         _proofPicker(),
                       ],
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _note,
-                        decoration: InputDecoration(
-                          hintText: 'Catatan (opsional)',
-                          isDense: true,
-                          filled: true,
-                          fillColor: BK.card,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(BK.rSm),
-                            borderSide: const BorderSide(color: BK.line),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(BK.rSm),
-                            borderSide: const BorderSide(color: BK.line),
+                      if (_method!.isManual) ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _note,
+                          decoration: InputDecoration(
+                            hintText: 'Catatan (opsional)',
+                            isDense: true,
+                            filled: true,
+                            fillColor: BK.card,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(BK.rSm),
+                              borderSide: const BorderSide(color: BK.line),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(BK.rSm),
+                              borderSide: const BorderSide(color: BK.line),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ],
                 ),
@@ -329,7 +373,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               Expanded(
                 child: Text(
                   m.label,
-                  style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700, color: on ? BK.ink : BK.ink2),
+                  style: BKText.bodyLg.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: on ? BK.ink : BK.ink2,
+                  ),
                 ),
               ),
               Icon(
@@ -345,6 +392,20 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   }
 
   Widget _instructionPanel(PayMethod m) {
+    if (m.isGateway) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BK.accentSoft,
+          borderRadius: BorderRadius.circular(BK.rSm),
+        ),
+        child: Text(
+          'Setelah menekan tombol bayar, kamu akan diarahkan ke halaman pembayaran aman. Pilih QRIS, virtual account, atau e-wallet yang tersedia; status diperbarui otomatis.',
+          style: BKText.bodySmN.copyWith(color: BK.accent, height: 1.4),
+        ),
+      );
+    }
     if (m.isBookinajaManaged) {
       return Container(
         padding: const EdgeInsets.all(14),
@@ -437,11 +498,18 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(m.accountNumber,
-                            style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+                        Text(
+                          m.accountNumber,
+                          style: BKText.bodyLg.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         if (m.bankName.isNotEmpty || m.accountName.isNotEmpty)
                           Text(
-                            [m.bankName, m.accountName].where((e) => e.isNotEmpty).join(' · '),
+                            [
+                              m.bankName,
+                              m.accountName,
+                            ].where((e) => e.isNotEmpty).join(' · '),
                             style: BKText.bodySmN.copyWith(color: BK.ink2),
                           ),
                       ],
@@ -454,7 +522,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             const SizedBox(height: 6),
           ] else if (m.bankName.isNotEmpty || m.accountName.isNotEmpty) ...[
             Text(
-              [m.bankName, m.accountName].where((e) => e.isNotEmpty).join(' · '),
+              [
+                m.bankName,
+                m.accountName,
+              ].where((e) => e.isNotEmpty).join(' · '),
               style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
@@ -514,7 +585,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     const SizedBox(width: 6),
                     Text(
                       _uploading ? 'Mengunggah…' : 'Bukti siap dikirim',
-                      style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: _uploading ? BK.ink3 : BK.live),
+                      style: BKText.bodySm.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: _uploading ? BK.ink3 : BK.live,
+                      ),
                     ),
                   ],
                 ),
@@ -523,7 +597,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                   onTap: _uploading ? null : _chooseProofSource,
                   child: Text(
                     'Ganti bukti',
-                    style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
+                    style: BKText.caption.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: BK.accent,
+                    ),
                   ),
                 ),
               ],
@@ -565,40 +642,43 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       child: SizedBox(
         width: double.infinity,
         child: FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: BK.accent,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          disabledBackgroundColor: BK.line,
-          disabledForegroundColor: BK.ink3,
-        ),
-        onPressed: (_method == null || _submitting || _uploading)
-            ? null
-            : () => _submit(info),
-        child: _submitting
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
+          style: FilledButton.styleFrom(
+            backgroundColor: BK.accent,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            disabledBackgroundColor: BK.line,
+            disabledForegroundColor: BK.ink3,
+          ),
+          onPressed: (_method == null || _submitting || _uploading)
+              ? null
+              : () => _submit(info),
+          child: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(
+                  _method?.isGateway == true
+                      ? 'Bayar online · Rp${rupiah(info.amountDue)}'
+                      : 'Kirim pembayaran · Rp${rupiah(info.amountDue)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.bodyLg.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: (_method == null) ? BK.ink3 : Colors.white,
+                  ),
                 ),
-              )
-            : Text(
-                'Kirim pembayaran · Rp${rupiah(info.amountDue)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BKText.bodyLg.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: (_method == null) ? BK.ink3 : Colors.white,
-                ),
-              ),
         ),
       ),
     ),
   );
 
   IconData _methodIcon(PayMethod m) {
+    if (m.isGateway) return Icons.bolt_rounded;
     final c = '${m.category} ${m.code}'.toLowerCase();
     if (c.contains('qris') || c.contains('qr')) return Icons.qr_code_2;
     if (c.contains('wallet') ||

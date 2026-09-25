@@ -1,8 +1,8 @@
 import '../api/api_client.dart';
 import '../models/customer_payment.dart';
 
-/// Pembayaran manual sisi customer (transfer/QRIS + upload bukti). Metode
-/// otomatis (Snap/midtrans) belum didukung di mobile — arah BYO default manual.
+/// Pembayaran sisi customer: manual (transfer/QRIS + upload bukti) maupun
+/// gateway otomatis yang dibuka hanya setelah customer mengonfirmasi pilihan.
 class CustomerPaymentRepository {
   CustomerPaymentRepository(this._api);
   final ApiClient _api;
@@ -16,9 +16,14 @@ class CustomerPaymentRepository {
   /// Upload bukti transfer (multipart, field 'image'). Kembalikan URL publik.
   /// POST /user/me/bookings/:id/upload-proof.
   Future<String> uploadProof(String bookingId, String filePath) async {
-    final res = await _api.uploadFile('/user/me/bookings/$bookingId/upload-proof', filePath);
+    final res = await _api.uploadFile(
+      '/user/me/bookings/$bookingId/upload-proof',
+      filePath,
+    );
     if (res is Map) {
-      final url = res['url'] ?? (res['data'] is Map ? (res['data'] as Map)['url'] : null);
+      final url =
+          res['url'] ??
+          (res['data'] is Map ? (res['data'] as Map)['url'] : null);
       if (url != null) return '$url';
     }
     throw ApiException(0, 'Bukti gagal diunggah. Coba lagi.');
@@ -33,14 +38,35 @@ class CustomerPaymentRepository {
     String note = '',
     String proofUrl = '',
   }) async {
-    final res = await _api.post('/user/me/bookings/$bookingId/manual-payment', body: {
-      'booking_id': bookingId,
-      'scope': scope,
-      'method': method,
-      'note': note,
-      'proof_url': proofUrl,
-    });
+    final res = await _api.post(
+      '/user/me/bookings/$bookingId/manual-payment',
+      body: {
+        'booking_id': bookingId,
+        'scope': scope,
+        'method': method,
+        'note': note,
+        'proof_url': proofUrl,
+      },
+    );
     final ref = (res is Map) ? '${res['reference'] ?? ''}' : '';
     return ref;
+  }
+
+  /// Mulai checkout gateway booking setelah metode dipilih customer. Backend
+  /// mengembalikan hosted payment page (Midtrans/Xendit) untuk WebView.
+  Future<String> checkoutGateway(
+    String bookingId, {
+    required String scope,
+    required String method,
+  }) async {
+    final query = Uri(queryParameters: {'mode': scope, 'method': method}).query;
+    final res = await _api.post(
+      '/public/bookings/$bookingId/checkout?$query',
+      body: const {},
+    );
+    final data = res is Map
+        ? Map<String, dynamic>.from(res)
+        : const <String, dynamic>{};
+    return '${data['redirect_url'] ?? ''}';
   }
 }
