@@ -9,7 +9,26 @@ export type CustomerPortalItem = {
   payment_status?: string;
   grand_total?: number;
   balance_due?: number;
+  // Kanal self-order: 'dinein' | 'takeaway' | 'kasir' — untuk badge jenis order.
+  channel?: string;
+  table_label?: string;
 };
+
+// Jenis order untuk badge (parity mobile): Pesan di Meja / Bawa pulang / Order.
+export function getOrderKindMeta(item: CustomerPortalItem): {
+  label: string;
+  variant: "dinein" | "takeaway" | "order";
+} {
+  const channel = String(item.channel || "").toLowerCase();
+  if (channel === "dinein") {
+    return {
+      label: item.table_label ? `Pesan di Meja · ${item.table_label}` : "Pesan di Meja",
+      variant: "dinein",
+    };
+  }
+  if (channel === "takeaway") return { label: "Bawa pulang", variant: "takeaway" };
+  return { label: "Order", variant: "order" };
+}
 
 type StatusMeta = {
   label: string;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Calendar, CalendarCheck, ReceiptText, ShoppingBag } from "lucide-react";
+import { ArrowRight, Calendar, CalendarCheck, ReceiptText, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
@@ -15,6 +15,7 @@ import {
   type CustomerPortalItem,
   formatPortalDate,
   getBookingStatusMeta,
+  getOrderKindMeta,
   getOrderStatusMeta,
 } from "@/lib/customer-portal";
 import {
@@ -119,6 +120,8 @@ export default function UserHistoryPage() {
             </div>
             {orders.map((order) => {
               const statusMeta = getOrderStatusMeta(order.status, order.payment_status, order.balance_due);
+              const kindMeta = getOrderKindMeta(order);
+              const KindIcon = kindMeta.variant === "dinein" ? UtensilsCrossed : ShoppingBag;
               return (
               <Card
                 key={order.id}
@@ -128,8 +131,8 @@ export default function UserHistoryPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className="rounded-full border-none bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
-                        <ShoppingBag className="mr-1 h-3 w-3" />
-                        Order
+                        <KindIcon className="mr-1 h-3 w-3" />
+                        {kindMeta.label}
                       </Badge>
                       <Badge className={statusMeta.className}>
                         {statusMeta.label}

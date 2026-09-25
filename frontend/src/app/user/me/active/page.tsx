@@ -11,6 +11,7 @@ import {
   Radio,
   ReceiptText,
   ShoppingBag,
+  UtensilsCrossed,
   Wallet,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -27,6 +28,7 @@ import {
   formatPortalDate,
   formatPortalTime,
   getBookingStatusMeta,
+  getOrderKindMeta,
   getOrderStatusMeta,
 } from "@/lib/customer-portal";
 import {
@@ -175,6 +177,8 @@ export default function UserActiveBookingsPage() {
 
 function ActiveOrderRow({ order }: { order: CustomerPortalItem }) {
   const statusMeta = getOrderStatusMeta(order.status, order.payment_status, order.balance_due);
+  const kindMeta = getOrderKindMeta(order);
+  const KindIcon = kindMeta.variant === "dinein" ? UtensilsCrossed : ShoppingBag;
   return (
     <Card className="rounded-[1.35rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
       <CardContent className="space-y-3 p-4">
@@ -182,8 +186,8 @@ function ActiveOrderRow({ order }: { order: CustomerPortalItem }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Badge className="rounded-full border-none bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
-                <ShoppingBag className="mr-1 h-3 w-3" />
-                Order
+                <KindIcon className="mr-1 h-3 w-3" />
+                {kindMeta.label}
               </Badge>
               <Badge className={statusMeta.className}>
                 {statusMeta.label}
