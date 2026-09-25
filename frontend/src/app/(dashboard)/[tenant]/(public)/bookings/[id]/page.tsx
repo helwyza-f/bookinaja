@@ -283,17 +283,20 @@ export default function ResourceBookingDetail() {
     });
   }, [tenantTimezone, searchParams]);
 
-  // Auto-pilih paket bila resource hanya punya satu (mirror mobile:
-  // `if (packages.length == 1) pkg = packages.first`). Tanpa ini, context ?date &
-  // ?time dari PDP tak ter-terap karena slot bergantung paket terpilih → user
-  // "mulai dari awal". Untuk resource multi-paket, biarkan user memilih.
+  // Auto-pilih paket agar context ?date & ?time dari PDP (peek availability)
+  // ter-terap — slot bergantung paket terpilih, jadi tanpa ini time gagal
+  // dikonsumsi & user "mulai dari awal". Pilih paket PERTAMA (default) saat datang
+  // membawa context, atau saat resource hanya punya satu paket. Mirror mobile
+  // (`if (packages.length == 1) pkg = packages.first` + konsumsi slot dari peek).
   useEffect(() => {
     if (selectedMainId) return;
     const items = resource?.items;
-    if (Array.isArray(items) && items.length === 1 && items[0]?.id) {
+    if (!Array.isArray(items) || items.length === 0 || !items[0]?.id) return;
+    const hasContext = Boolean(searchParams.get("time") || searchParams.get("date"));
+    if (hasContext || items.length === 1) {
       setSelectedMainId(items[0].id);
     }
-  }, [resource, selectedMainId]);
+  }, [resource, selectedMainId, searchParams]);
 
   // Smooth Scroll Trigger — first reveal only
   useEffect(() => {
