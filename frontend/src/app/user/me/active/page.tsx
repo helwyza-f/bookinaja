@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Clock3,
   Eye,
-  Radio,
   ReceiptText,
   ShoppingBag,
   UtensilsCrossed,
@@ -16,7 +15,6 @@ import {
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
-import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -219,27 +217,15 @@ function ActiveOrderRow({ order }: { order: CustomerPortalItem }) {
           />
         </div>
 
-        {(() => {
-          const needsPay =
-            Number(order.balance_due || 0) > 0 ||
-            ["unpaid", "pending", "partial_paid", "failed", "expired"].includes(
-              String(order.payment_status || "").toLowerCase(),
-            );
-          return (
-            <Button
-              asChild
-              className={cn(
-                "h-11 w-full rounded-2xl text-white",
-                needsPay ? "bg-emerald-600 hover:bg-emerald-500" : "bg-slate-950 hover:bg-slate-800 dark:bg-white dark:text-slate-950",
-              )}
-            >
-              <Link href={`/user/me/orders/${order.id}`}>
-                {needsPay ? <Wallet className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
-                {needsPay ? "Bayar" : "Lihat detail"}
-              </Link>
-            </Button>
-          );
-        })()}
+        <Button
+          asChild
+          className="h-11 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+        >
+          <Link href={`/user/me/orders/${order.id}`}>
+            <Eye className="mr-2 h-4 w-4" />
+            Lihat detail
+          </Link>
+        </Button>
       </CardContent>
     </Card>
   );
@@ -292,28 +278,15 @@ function ActiveBookingRow({ booking }: { booking: CustomerPortalItem }) {
           />
         </div>
 
-        {(() => {
-          const ongoing = ["active", "ongoing"].includes(
-            String(booking.status || "").toLowerCase(),
-          );
-          return (
-            <Button
-              asChild
-              className="h-11 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
-            >
-              <Link
-                href={
-                  ongoing
-                    ? `/user/me/bookings/${booking.id}/live`
-                    : `/user/me/bookings/${booking.id}`
-                }
-              >
-                {ongoing ? <Radio className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
-                {ongoing ? "Live" : "Lihat detail"}
-              </Link>
-            </Button>
-          );
-        })()}
+        <Button
+          asChild
+          className="h-11 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+        >
+          <Link href={`/user/me/bookings/${booking.id}`}>
+            <Eye className="mr-2 h-4 w-4" />
+            Lihat detail
+          </Link>
+        </Button>
       </CardContent>
     </Card>
   );
