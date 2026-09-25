@@ -961,6 +961,23 @@ class _TenantCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   _subLine(open),
+                  if (t.city.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.place_outlined, size: 13, color: BK.ink3),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            t.province.isNotEmpty ? '${t.city}, ${t.province}' : t.city,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.captionN,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (t.startingPrice > 0) ...[
                     const SizedBox(height: 7),
                     Text.rich(TextSpan(children: [

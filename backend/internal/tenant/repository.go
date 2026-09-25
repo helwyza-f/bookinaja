@@ -52,13 +52,13 @@ func (r *Repository) getUserCacheKey(id string) string {
 }
 
 func (r *Repository) getPublicTenantsCacheKey() string {
-	// v3: tambah offers_catalog (etalase katalog makan tanpa self-order) — bump
-	// agar cache lama (tanpa flag) tak dipakai setelah deploy.
-	return "tenant:public:list:v3"
+	// v4: tambah city/province (wilayah kartu Jelajah) — bump agar cache lama
+	// (tanpa field lokasi) tak dipakai setelah deploy.
+	return "tenant:public:list:v4"
 }
 
 func (r *Repository) getPublicDiscoverFeedCacheKey() string {
-	return "discover:public:feed:v2"
+	return "discover:public:feed:v3"
 }
 
 func (r *Repository) getPlatformBooleanSettingCacheKey(key string) string {
@@ -691,6 +691,8 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			tenants.business_type,
 			tenants.latitude,
 			tenants.longitude,
+			COALESCE(tenants.city, '') AS city,
+			COALESCE(tenants.province, '') AS province,
 			COALESCE(tenants.tagline, '') AS tagline,
 			COALESCE(tenants.slogan, '') AS slogan,
 			COALESCE(tenants.about_us, '') AS about_us,
@@ -841,6 +843,8 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			tenants.business_type,
 			tenants.latitude,
 			tenants.longitude,
+			COALESCE(tenants.city, '') AS city,
+			COALESCE(tenants.province, '') AS province,
 			COALESCE(tenants.tagline, '') AS tagline,
 			COALESCE(tenants.slogan, '') AS slogan,
 			COALESCE(tenants.about_us, '') AS about_us,

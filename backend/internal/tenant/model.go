@@ -1110,6 +1110,10 @@ type TenantDirectoryItem struct {
 	BusinessType     string    `db:"business_type" json:"business_type"`
 	Latitude         *float64  `db:"latitude" json:"latitude,omitempty"`
 	Longitude        *float64  `db:"longitude" json:"longitude,omitempty"`
+	// Wilayah manusiawi untuk kartu Jelajah (biar customer scan lokasi tanpa buka
+	// profil). city/province dari Informasi Usaha (migrasi 000094).
+	City             string    `db:"city" json:"city"`
+	Province         string    `db:"province" json:"province"`
 	Tagline          string    `db:"tagline" json:"tagline"`
 	Slogan           string    `db:"slogan" json:"slogan"`
 	AboutUs          string    `db:"about_us" json:"about_us"`

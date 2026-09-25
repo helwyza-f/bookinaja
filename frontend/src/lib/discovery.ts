@@ -16,6 +16,9 @@ export type DiscoveryTenant = {
   banner_url?: string;
   open_time?: string;
   close_time?: string;
+  // Wilayah manusiawi (kartu Jelajah) — biar customer scan lokasi tanpa buka profil.
+  city?: string;
+  province?: string;
   resource_count?: number;
   // Segmen mode (dikirim backend: embed TenantDirectoryItem di feed).
   app_mode?: string; // booking_pos | booking_only | pos_only

@@ -20,6 +20,9 @@ class TenantDirectoryItem {
   final List<String> tags;
   final double? latitude;
   final double? longitude;
+  // Wilayah manusiawi untuk kartu Jelajah (scan lokasi tanpa buka profil).
+  final String city;
+  final String province;
   // Segmen feed gabungan: mode bisnis + jenis penawaran (untuk badge & routing).
   final String appMode; // booking_pos | booking_only | pos_only
   final bool fnbPublished;
@@ -47,6 +50,8 @@ class TenantDirectoryItem {
     this.tags = const [],
     this.latitude,
     this.longitude,
+    this.city = '',
+    this.province = '',
     this.appMode = 'booking_pos',
     this.fnbPublished = false,
     this.offersBooking = false,
@@ -107,6 +112,8 @@ class TenantDirectoryItem {
         tags: _strList(j['discovery_tags']),
         latitude: (j['latitude'] as num?)?.toDouble(),
         longitude: (j['longitude'] as num?)?.toDouble(),
+        city: '${j['city'] ?? ''}',
+        province: '${j['province'] ?? ''}',
         appMode: '${j['app_mode'] ?? 'booking_pos'}',
         fnbPublished: j['fnb_published'] == true,
         offersBooking: j['offers_booking'] == true,

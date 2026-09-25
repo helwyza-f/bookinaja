@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CalendarClock,
   Camera,
+  MapPin,
   Megaphone,
   PlayCircle,
   Store,
@@ -296,6 +297,14 @@ export function DiscoveryShowcaseCard({
                   <p className="mt-1 line-clamp-1 text-sm text-slate-500">
                     {getDiscoveryItemTitle(tenant)}
                   </p>
+                  {tenant.city || tenant.province ? (
+                    <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-slate-500">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <span className="truncate">
+                        {[tenant.city, tenant.province].filter(Boolean).join(", ")}
+                      </span>
+                    </p>
+                  ) : null}
                 </>
               ) : (
                 <h3 className="mt-1.5 line-clamp-2 text-base font-semibold tracking-tight text-slate-950">
