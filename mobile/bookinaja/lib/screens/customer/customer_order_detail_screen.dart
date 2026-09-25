@@ -452,32 +452,15 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                   Expanded(
                     child: Text(
                         o.isPayFirst
-                            ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan. Bayar online lewat tombol di bawah, atau di kasir.'
-                            : 'Kamu bisa bayar online sekarang lewat tombol di bawah, atau langsung bayar di kasir. Pilih salah satu — jangan keduanya.',
+                            ? 'Selesaikan pembayaran dulu agar pesananmu langsung disiapkan — lewat tombol Bayar di bawah, atau di kasir.'
+                            : 'Bayar lewat tombol Bayar di bawah, atau langsung di kasir. Pilih salah satu — jangan keduanya.',
                         style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35)),
                   ),
                 ]),
               ),
             ],
-            // Gateway otomatis (Snap/QRIS auto) bila tenant mengaktifkannya —
-            // pelunasan seketika tanpa verifikasi manual.
-            if (o.canPay && _hasGateway(o)) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: BK.accent,
-                    side: const BorderSide(color: BK.accent),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: _busy ? null : () => _payOnline(o),
-                  icon: const Icon(Icons.bolt_rounded, size: 18),
-                  label: const Text('Bayar online otomatis (kartu/VA/QRIS)',
-                      style: BKText.bodyMd),
-                ),
-              ),
-            ],
+            // Gateway otomatis kini menyatu ke tombol "Bayar" (satu pintu) — tak
+            // ada lagi CTA online terpisah di kartu.
             // Tarik pengajuan manual yang masih menunggu verifikasi tenant.
             if (o.hasPendingVerification) ...[
               const SizedBox(height: 10),
@@ -749,7 +732,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: o.isSelfOrder ? BK.makan : BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
-          onPressed: _busy ? null : () => _payManual(o),
+          onPressed: _busy ? null : () => _pay(o),
           icon: const Icon(Icons.payments_outlined, size: 18),
           label: Text('Bayar Rp${rupiah(o.balanceDue)}', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
@@ -763,14 +746,22 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
     if (_hasGateway(o)) {
       await _payOnline(o);
     } else if (o.manualMethods.isNotEmpty) {
-      await _payManual(o);
+      await _pay(o);
     }
   }
 
-  Future<void> _payManual(CustomerOrderDetail o) async {
+  /// Satu pintu pembayaran: buka sheet metode yang memuat opsi "online otomatis"
+  /// (gateway) DAN metode manual (transfer/QRIS) sekaligus — tak lagi dua tombol
+  /// terpisah. Bila cuma satu rail aktif, langsung ke rail itu.
+  Future<void> _pay(CustomerOrderDetail o) async {
+    final hasG = _hasGateway(o);
     final methods = o.manualMethods;
-    if (methods.isEmpty) {
-      BkToast.info(context, 'Metode transfer/QRIS belum aktif', subtitle: 'Hubungi tenant.');
+    if (!hasG && methods.isEmpty) {
+      BkToast.info(context, 'Metode pembayaran belum aktif', subtitle: 'Bayar di kasir atau hubungi tenant.');
+      return;
+    }
+    if (hasG && methods.isEmpty) {
+      await _payOnline(o);
       return;
     }
     final repo = context.read<CustomerBookingRepository>();
@@ -779,9 +770,14 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       backgroundColor: BK.card,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
-      builder: (_) => _ManualPaySheet(orderId: widget.orderId, repo: repo, methods: methods, amount: o.balanceDue),
+      builder: (_) => _ManualPaySheet(orderId: widget.orderId, repo: repo, methods: methods, amount: o.balanceDue, hasGateway: hasG),
     );
     if (result == null || !mounted) return;
+    // Opsi gateway otomatis dipilih dari dalam sheet → alihkan ke checkout online.
+    if (result.method == _kOnlineMethod) {
+      await _payOnline(o);
+      return;
+    }
     setState(() => _busy = true);
     try {
       await repo.orderManualPayment(widget.orderId, method: result.method, note: result.note, proofUrl: result.proofUrl);
@@ -824,12 +820,16 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
 /// Sheet pilih metode manual + upload bukti transfer + catatan. Untuk metode
 /// transfer/VA/QRIS bukti wajib diunggah (di-upload dulu → dapat URL → dikirim
 /// bersama pengajuan) agar tenant bisa memverifikasi.
+/// Sentinel: opsi "bayar online otomatis" (gateway) dipilih dari dalam sheet.
+const String _kOnlineMethod = '__online__';
+
 class _ManualPaySheet extends StatefulWidget {
   final String orderId;
   final CustomerBookingRepository repo;
   final List<PaymentMethodOption> methods;
   final int amount;
-  const _ManualPaySheet({required this.orderId, required this.repo, required this.methods, required this.amount});
+  final bool hasGateway;
+  const _ManualPaySheet({required this.orderId, required this.repo, required this.methods, required this.amount, this.hasGateway = false});
   @override
   State<_ManualPaySheet> createState() => _ManualPaySheetState();
 }
@@ -993,6 +993,19 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                         : 'Pilih metode, ikuti instruksi, lalu ajukan. Pembayaran diverifikasi tenant.',
                     style: BKText.bodySmN),
                 const SizedBox(height: 14),
+                if (widget.hasGateway) ...[
+                  _onlineTile(),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    const Expanded(child: Divider(color: BK.line)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text('atau metode lain', style: BKText.hintN),
+                    ),
+                    const Expanded(child: Divider(color: BK.line)),
+                  ]),
+                  const SizedBox(height: 6),
+                ],
                 _methodSelector(),
           if (_method != null && _method!.instructions.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -1107,6 +1120,34 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
               ),
             ),
           ),
+        ]),
+      ),
+    );
+  }
+
+  /// Tile "bayar online otomatis" (gateway): pelunasan seketika tanpa verifikasi
+  /// manual. Dipilih → tutup sheet & alihkan ke checkout (dihandle pemanggil).
+  Widget _onlineTile() {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context, (method: _kOnlineMethod, note: '', proofUrl: '')),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: BK.accentSoft,
+          borderRadius: BorderRadius.circular(BK.r14),
+          border: Border.all(color: BK.accent.withValues(alpha: 0.45)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.bolt_rounded, size: 20, color: BK.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Bayar online otomatis', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+              const SizedBox(height: 1),
+              Text('Kartu / VA / QRIS · lunas seketika', style: BKText.hintN.copyWith(color: BK.ink2)),
+            ]),
+          ),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: BK.accent),
         ]),
       ),
     );
