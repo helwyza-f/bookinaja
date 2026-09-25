@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { demoSectors } from "./(marketing)/demos/demo-data";
 import { useCaseSlugs } from "./(marketing)/_use-case/data";
+import { blogPosts } from "./(marketing)/blog/posts";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
@@ -85,6 +86,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified,
       changeFrequency: "weekly" as const,
       priority: 0.85,
+    })),
+    {
+      url: "https://bookinaja.com/blog",
+      lastModified,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    },
+    ...blogPosts.map((post) => ({
+      url: `https://bookinaja.com/blog/${post.slug}`,
+      lastModified: new Date(post.dateModified ?? post.datePublished),
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
     })),
   ];
 }

@@ -335,6 +335,177 @@ export const useCases: UseCase[] = [
     ],
     related: ["aplikasi-booking", "booking-kasir"],
   },
+
+  // ── Turunan: KASIR RESTORAN ──────────────────────────────────────────────
+  {
+    slug: "aplikasi-kasir-restoran",
+    eyebrow: "Aplikasi Kasir Restoran",
+    signupMode: "pos_only",
+    seoTitle: "Aplikasi Kasir Restoran & Rumah Makan Online",
+    seoDescription:
+      "Aplikasi kasir untuk restoran & rumah makan: catat pesanan dine-in dan take away, kelola menu, tutup kas otomatis, dan lihat laporan penjualan. Mulai gratis.",
+    keywords: [
+      "aplikasi kasir restoran",
+      "aplikasi kasir rumah makan",
+      "software POS restoran",
+      "aplikasi kasir warung makan",
+    ],
+    h1: "Aplikasi kasir untuk restoran & rumah makan",
+    subhead:
+      "Catat pesanan dine-in dan take away dengan cepat, kelola menu dan harga, lalu tutup kas tanpa hitung manual. Fokus ke kasir tanpa fitur berlebih.",
+    audience: [
+      "Restoran & rumah makan",
+      "Warung makan & warteg",
+      "Cepat saji",
+      "Katering & dapur",
+    ],
+    painPoints: [
+      {
+        title: "Pesanan ramai susah dicatat",
+        body: "Layar kasir yang cepat membantu mencatat banyak pesanan saat jam makan siang tanpa kacau.",
+      },
+      {
+        title: "Menu & harga sering berubah",
+        body: "Perbarui menu dan harga kapan saja, langsung tampil di kasir tanpa cetak ulang.",
+      },
+      {
+        title: "Kas akhir hari tidak cocok",
+        body: "Setiap transaksi tercatat otomatis dan sesi kas ditutup dengan rekap yang jelas.",
+      },
+    ],
+    features: [
+      "Kasir cepat untuk dine-in & take away",
+      "Manajemen menu & kategori",
+      "Sesi kas dengan rekap otomatis",
+      "Pembayaran tunai & digital",
+      "Laporan penjualan harian",
+    ],
+    faqs: [
+      {
+        q: "Apakah bisa untuk rumah makan kecil?",
+        a: "Bisa. Mulai gratis dengan mode kasir saja, tampilkan hanya fitur yang dibutuhkan.",
+      },
+      {
+        q: "Bisa dipakai di HP atau tablet?",
+        a: "Bisa. Bookinaja berjalan di web, Android, dan iOS.",
+      },
+    ],
+    related: ["aplikasi-kasir", "booking-kasir"],
+  },
+
+  // ── Turunan: BOOKING STUDIO ──────────────────────────────────────────────
+  {
+    slug: "aplikasi-booking-studio",
+    eyebrow: "Aplikasi Booking Studio",
+    signupMode: "booking_only",
+    seoTitle: "Aplikasi Booking Studio Foto & Creative Space Online",
+    seoDescription:
+      "Aplikasi booking studio foto & creative space: pelanggan pilih sesi, isi data, dan bayar DP sendiri. Jadwal studio rapi tanpa bentrok. Mulai gratis dengan Bookinaja.",
+    keywords: [
+      "aplikasi booking studio",
+      "booking studio foto online",
+      "aplikasi reservasi studio",
+      "sistem booking creative space",
+    ],
+    h1: "Aplikasi booking studio foto & creative space",
+    subhead:
+      "Pelanggan memilih sesi, mengisi data, dan membayar DP sendiri. Jadwal tiap ruang studio terkunci otomatis sehingga tidak bentrok.",
+    audience: [
+      "Studio foto & video",
+      "Podcast & recording room",
+      "Creative & rental space",
+      "Makeup & prewedding studio",
+    ],
+    painPoints: [
+      {
+        title: "Booking sesi lewat chat",
+        body: "Pelanggan memesan sesi sendiri lewat halaman booking, jadi tim tidak perlu balas chat satu per satu.",
+      },
+      {
+        title: "Jadwal antar-ruang tabrakan",
+        body: "Begitu sesi dibayar, slot ruang itu tertutup untuk pelanggan lain.",
+      },
+      {
+        title: "DP sulit ditagih",
+        body: "DP dibayar online saat memesan sehingga no-show berkurang.",
+      },
+    ],
+    features: [
+      "Jadwal per ruang & sesi",
+      "Booking + DP online mandiri",
+      "Kunci slot otomatis anti-bentrok",
+      "Notifikasi booking masuk",
+      "Laporan okupansi per ruang",
+    ],
+    faqs: [
+      {
+        q: "Bisa untuk beberapa ruang studio sekaligus?",
+        a: "Bisa. Atur beberapa ruang dengan jadwal dan sesi masing-masing.",
+      },
+      {
+        q: "Pelanggan perlu install aplikasi?",
+        a: "Tidak. Cukup buka halaman booking lewat browser, pilih sesi, dan bayar.",
+      },
+    ],
+    related: ["aplikasi-booking", "booking-kasir"],
+  },
+
+  // ── Turunan: BOOKING GAMING ──────────────────────────────────────────────
+  {
+    slug: "booking-gaming",
+    eyebrow: "Booking Gaming Hub",
+    signupMode: "booking_pos",
+    seoTitle: "Aplikasi Booking & Kasir Gaming Hub / Rental PS & PC",
+    seoDescription:
+      "Aplikasi untuk gaming hub & rental PS/PC: kelola durasi main, booking unit, dan kasir makanan/minuman dalam satu sistem. Jadwal rapi, laporan gabungan. Mulai gratis.",
+    keywords: [
+      "aplikasi booking gaming",
+      "aplikasi rental PS",
+      "software gaming hub",
+      "aplikasi kasir warnet gaming",
+    ],
+    h1: "Aplikasi booking & kasir untuk gaming hub",
+    subhead:
+      "Kelola durasi main tiap unit, terima booking, dan jual makanan/minuman lewat kasir — semua dalam satu sistem dan satu laporan.",
+    audience: [
+      "Gaming hub & rental PS",
+      "Warnet & PC cafe",
+      "VR & simulator",
+      "Gaming hub dengan F&B",
+    ],
+    painPoints: [
+      {
+        title: "Durasi main dicatat manual",
+        body: "Pantau durasi tiap unit dan hitung tagihan otomatis, tanpa catat di kertas.",
+      },
+      {
+        title: "Booking dan kasir terpisah",
+        body: "Durasi main dan pesanan F&B bisa digabung dalam satu alur pembayaran.",
+      },
+      {
+        title: "Sulit lihat unit paling laku",
+        body: "Laporan okupansi + penjualan menunjukkan unit dan menu terlaris.",
+      },
+    ],
+    features: [
+      "Kelola durasi & status tiap unit",
+      "Booking unit + kasir F&B satu sistem",
+      "Mode fleksibel: booking, kasir, atau keduanya",
+      "Pembayaran online & di tempat",
+      "Laporan gabungan okupansi + penjualan",
+    ],
+    faqs: [
+      {
+        q: "Apakah harus pakai kasir juga?",
+        a: "Tidak wajib. Pilih mode booking saja, kasir saja, atau keduanya sesuai kebutuhan gaming hub-mu.",
+      },
+      {
+        q: "Bisa untuk banyak unit PS/PC?",
+        a: "Bisa. Atur banyak unit dengan status dan durasi masing-masing.",
+      },
+    ],
+    related: ["booking-kasir", "aplikasi-booking"],
+  },
 ];
 
 export const useCaseSlugs = useCases.map((u) => u.slug);
