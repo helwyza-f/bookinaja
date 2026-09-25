@@ -9,8 +9,8 @@ export const BOOKINAJA_LOGO_FRAMELESS_SRC =
 export const BOOKINAJA_LEGAL_NAME = "HELWIZA TEKNOLOGI NUSANTARA";
 
 // Kontak WhatsApp untuk CTA "Jadwalkan demo" & footer.
-export const BOOKINAJA_WA_NUMBER = "6282284452366";
-export const BOOKINAJA_WA_DISPLAY = "+62 822-8445-2366";
+export const BOOKINAJA_WA_NUMBER = "6282164630383";
+export const BOOKINAJA_WA_DISPLAY = "+62 821-6463-0383";
 
 // Link wa.me dengan pesan siap-kirim. Pesan bisa di-override per konteks.
 export function bookinajaWaLink(
