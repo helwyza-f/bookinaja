@@ -264,7 +264,10 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                             children: [
                               Container(key: _durationKey),
                               _durationBlock(c),
-                              if (c.startAt != null) _scheduleSummary(c),
+                              if (c.startAt != null) ...[
+                                const SizedBox(height: 14),
+                                _scheduleSummary(c),
+                              ],
                               if (c.addons.isNotEmpty) ...[
                                 _label('ADD-ON'),
                                 _addonsRow(c),
@@ -294,7 +297,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   // Judul seksi seragam (PAKET, JADWAL, SLOT MULAI, DURASI, dst) — satu gaya
   // agar hierarki tak "campur" antara step bernomor & label polos.
   Widget _label(String t) => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
+    padding: const EdgeInsets.fromLTRB(2, 24, 2, 10),
     child: Text(
       t,
       style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1),
@@ -553,20 +556,15 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             itemBuilder: (_, i) {
               final val = i + 1;
               final on = c.duration == val;
-              final common = maxDur >= 12 && (val == 1 || val == 2 || val == 4);
               return GestureDetector(
                 onTap: () => c.setDuration(val),
                 child: Container(
                   width: 62,
                   decoration: BoxDecoration(
-                    color: on ? BK.accent : (common ? BK.accentSoft : BK.card),
+                    color: on ? BK.accent : BK.card,
                     borderRadius: BorderRadius.circular(BK.rSm),
                     border: Border.all(
-                      color: on
-                          ? BK.accent
-                          : (common
-                                ? BK.accent.withValues(alpha: .45)
-                                : BK.line),
+                      color: on ? BK.accent : BK.line,
                       width: on ? 1.5 : 1,
                     ),
                     boxShadow: on
