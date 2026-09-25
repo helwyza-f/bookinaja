@@ -42,7 +42,9 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
       if (orderId != null) {
         _handled = true;
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: orderId)),
+          MaterialPageRoute(
+            builder: (_) => KasirOrderDetailScreen(orderId: orderId),
+          ),
         );
         return;
       }
@@ -50,7 +52,9 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
       if (tableToken != null) {
         _handled = true;
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => DineInMenuScreen(qrToken: tableToken)),
+          MaterialPageRoute(
+            builder: (_) => DineInMenuScreen(qrToken: tableToken),
+          ),
         );
         return;
       }
@@ -100,7 +104,10 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Text('Scan pesanan', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          'Scan pesanan',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         actions: [
           IconButton(
             tooltip: 'Senter',
@@ -119,24 +126,34 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
-            errorBuilder: (context, error, _) => Center(
+            errorBuilder: (context, error) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 40),
+                    const Icon(
+                      Icons.no_photography_outlined,
+                      color: Colors.white70,
+                      size: 40,
+                    ),
                     const SizedBox(height: 12),
                     const Text(
                       'Tak bisa mengakses kamera',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Izinkan akses kamera di pengaturan, atau ketik nomor pesanan di daftar order.',
                       textAlign: TextAlign.center,
-                      style: BKText.bodySmN.copyWith(color: Colors.white60, height: 1.4),
+                      style: BKText.bodySmN.copyWith(
+                        color: Colors.white60,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
@@ -150,7 +167,10 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
                 width: 240,
                 height: 240,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 3),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    width: 3,
+                  ),
                   borderRadius: BorderRadius.circular(BK.r20),
                 ),
               ),
@@ -163,7 +183,10 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
             child: Text(
               'Arahkan ke QR "Tunjukkan ke kasir" pada layar customer.',
               textAlign: TextAlign.center,
-              style: BKText.bodyMdN.copyWith(color: Colors.white.withValues(alpha: 0.9), height: 1.4),
+              style: BKText.bodyMdN.copyWith(
+                color: Colors.white.withValues(alpha: 0.9),
+                height: 1.4,
+              ),
             ),
           ),
         ],

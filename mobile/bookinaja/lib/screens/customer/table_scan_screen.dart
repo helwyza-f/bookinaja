@@ -76,7 +76,10 @@ class _TableScanScreenState extends State<TableScanScreen> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Text('Scan meja', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          'Scan meja',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         actions: [
           IconButton(
             tooltip: 'Senter',
@@ -95,24 +98,34 @@ class _TableScanScreenState extends State<TableScanScreen> {
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
-            errorBuilder: (context, error, _) => Center(
+            errorBuilder: (context, error) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 40),
+                    const Icon(
+                      Icons.no_photography_outlined,
+                      color: Colors.white70,
+                      size: 40,
+                    ),
                     const SizedBox(height: 12),
                     const Text(
                       'Tak bisa mengakses kamera',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Izinkan akses kamera di pengaturan untuk memindai QR meja.',
                       textAlign: TextAlign.center,
-                      style: BKText.bodySmN.copyWith(color: Colors.white60, height: 1.4),
+                      style: BKText.bodySmN.copyWith(
+                        color: Colors.white60,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
@@ -125,7 +138,10 @@ class _TableScanScreenState extends State<TableScanScreen> {
                 width: 240,
                 height: 240,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 3),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    width: 3,
+                  ),
                   borderRadius: BorderRadius.circular(BK.r20),
                 ),
               ),
@@ -138,7 +154,10 @@ class _TableScanScreenState extends State<TableScanScreen> {
             child: Text(
               'Arahkan ke QR pada meja untuk pesan di tempat.',
               textAlign: TextAlign.center,
-              style: BKText.bodyMdN.copyWith(color: Colors.white.withValues(alpha: 0.9), height: 1.4),
+              style: BKText.bodyMdN.copyWith(
+                color: Colors.white.withValues(alpha: 0.9),
+                height: 1.4,
+              ),
             ),
           ),
         ],
