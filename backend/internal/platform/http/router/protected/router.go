@@ -109,6 +109,17 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.GET("/wa/threads", cfg.WhatsAppAdminHandler.ListThreads)
 				platformProtected.GET("/wa/threads/:contactId", cfg.WhatsAppAdminHandler.GetThread)
 				platformProtected.POST("/wa/threads/:contactId/reply", cfg.WhatsAppAdminHandler.Reply)
+				platformProtected.PATCH("/wa/threads/:contactId", cfg.WhatsAppAdminHandler.PatchContact)
+				platformProtected.POST("/wa/threads/:contactId/read", cfg.WhatsAppAdminHandler.MarkRead)
+				platformProtected.POST("/wa/threads/:contactId/notes", cfg.WhatsAppAdminHandler.AddNote)
+				platformProtected.GET("/wa/media/:mediaId", cfg.WhatsAppAdminHandler.GetMedia)
+				platformProtected.POST("/wa/threads/:contactId/opt-out", cfg.WhatsAppAdminHandler.SetOptOut)
+				// Broadcast (kirim template ke banyak kontak).
+				platformProtected.GET("/wa/audience-count", cfg.WhatsAppAdminHandler.AudienceCount)
+				platformProtected.GET("/wa/broadcasts", cfg.WhatsAppAdminHandler.ListBroadcasts)
+				platformProtected.POST("/wa/broadcasts", cfg.WhatsAppAdminHandler.CreateBroadcast)
+				platformProtected.GET("/wa/broadcasts/:id", cfg.WhatsAppAdminHandler.GetBroadcast)
+				platformProtected.POST("/wa/broadcasts/:id/cancel", cfg.WhatsAppAdminHandler.CancelBroadcast)
 			}
 			// Leads (calon merchant) pipeline.
 			if cfg.LeadsHandler != nil {

@@ -111,6 +111,74 @@ func listTemplates(ctx context.Context, wabaID, token string) ([]Template, error
 	return out, nil
 }
 
+// mediaBlob = isi media yang diunduh dari Meta (untuk di-proxy ke admin).
+type mediaBlob struct {
+	Data     []byte
+	MimeType string
+	Filename string
+}
+
+// fetchMedia mengambil media dari Meta 2 langkah: GET /{media-id} → dapat URL
+// sementara, lalu GET URL itu (butuh Authorization) → bytes.
+func fetchMedia(ctx context.Context, token, mediaID string) (*mediaBlob, error) {
+	metaURL := fmt.Sprintf("https://graph.facebook.com/%s/%s", graphVersion, mediaID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, metaURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var ge graphError
+		_ = json.Unmarshal(raw, &ge)
+		msg := ge.Error.Message
+		if msg == "" {
+			msg = strings.TrimSpace(string(raw))
+		}
+		return nil, fmt.Errorf("meta media meta %d: %s", resp.StatusCode, msg)
+	}
+	var meta struct {
+		URL      string `json:"url"`
+		MimeType string `json:"mime_type"`
+		FileName string `json:"file_name"`
+	}
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		return nil, err
+	}
+	if meta.URL == "" {
+		return nil, fmt.Errorf("media %s tak punya url", mediaID)
+	}
+
+	// Langkah 2: unduh bytes (maks 25MB, batas WhatsApp).
+	dreq, err := http.NewRequestWithContext(ctx, http.MethodGet, meta.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	dreq.Header.Set("Authorization", "Bearer "+token)
+	dresp, err := httpClient.Do(dreq)
+	if err != nil {
+		return nil, err
+	}
+	defer dresp.Body.Close()
+	if dresp.StatusCode < 200 || dresp.StatusCode >= 300 {
+		return nil, fmt.Errorf("meta media download %d", dresp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(dresp.Body, 25<<20))
+	if err != nil {
+		return nil, err
+	}
+	mime := meta.MimeType
+	if mime == "" {
+		mime = dresp.Header.Get("Content-Type")
+	}
+	return &mediaBlob{Data: data, MimeType: mime, Filename: meta.FileName}, nil
+}
+
 // postMessages mengirim payload ke endpoint /messages & mem-parse message id.
 func postMessages(ctx context.Context, phoneNumberID, token string, payload any) (*sendResult, error) {
 	body, err := json.Marshal(payload)

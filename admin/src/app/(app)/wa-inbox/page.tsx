@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Send, Loader2, Settings2, MessageSquare, FileText } from "lucide-react";
+import {
+  Send,
+  Loader2,
+  Settings2,
+  MessageSquare,
+  FileText,
+  Search,
+  StickyNote,
+  Paperclip,
+  X,
+  Plus,
+} from "lucide-react";
 import {
   listWAThreads,
   listWAAccounts,
@@ -11,9 +22,18 @@ import {
   getWAThread,
   replyWA,
   listWATemplates,
+  patchWAContact,
+  markWAThreadRead,
+  addWANote,
+  fetchWAMediaObjectURL,
+  CONTACT_STATUSES,
   type WAThread,
   type WATemplate,
+  type WAContactStatus,
+  type WAThreadFilter,
+  type WANote,
 } from "@/lib/wa-crm";
+import { useWAInboxRealtime } from "@/lib/wa-realtime";
 import {
   Card,
   CardContent,
@@ -47,14 +67,42 @@ function fmtTime(s?: string) {
 
 export default function WAInboxPage() {
   const { data: accounts } = useSWR("wa-accounts", listWAAccounts);
+  const [filter, setFilter] = useState<WAThreadFilter>({});
+  const threadsKey = useMemo(
+    () => ["wa-threads", filter.status ?? "", filter.unread ? "1" : "", filter.q ?? ""],
+    [filter],
+  );
   const {
     data: threads,
     isLoading,
     mutate: mutateThreads,
-  } = useSWR("wa-threads", listWAThreads, { refreshInterval: 15000 });
+  } = useSWR(threadsKey, () => listWAThreads(filter), { refreshInterval: 15000 });
 
   const [selected, setSelected] = useState<WAThread | null>(null);
   const hasAccount = (accounts?.length ?? 0) > 0;
+
+  // Realtime: pesan masuk → refresh daftar + toast bila bukan thread yang dibuka.
+  useWAInboxRealtime((e) => {
+    mutateThreads();
+    const s = e.summary;
+    if (s && s.contact_id !== selected?.contact.id) {
+      toast.message(`💬 ${s.profile_name || s.wa_phone || "Pesan baru"}`, {
+        description: s.preview || "Pesan WhatsApp baru",
+      });
+    }
+  });
+
+  async function handleSelect(t: WAThread) {
+    setSelected(t);
+    if (t.unread_in > 0) {
+      try {
+        await markWAThreadRead(t.contact.id);
+        mutateThreads();
+      } catch {
+        /* diamkan; buka thread juga mark-read di server */
+      }
+    }
+  }
 
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col gap-4">
@@ -80,18 +128,21 @@ export default function WAInboxPage() {
           </CardHeader>
         </Card>
       ) : (
-        <div className="grid flex-1 grid-cols-[320px_1fr] gap-4 overflow-hidden">
+        <div className="grid flex-1 grid-cols-[340px_1fr] gap-4 overflow-hidden">
           <ThreadList
             threads={threads ?? []}
             loading={isLoading}
             selectedId={selected?.contact.id}
-            onSelect={setSelected}
+            onSelect={handleSelect}
+            filter={filter}
+            onFilterChange={setFilter}
           />
           <Conversation
             thread={selected}
             onSent={() => {
               mutateThreads();
             }}
+            onContactChange={() => mutateThreads()}
           />
         </div>
       )}
@@ -99,22 +150,78 @@ export default function WAInboxPage() {
   );
 }
 
+const STATUS_META: Record<WAContactStatus, { label: string; dot: string }> = {
+  open: { label: "Terbuka", dot: "bg-emerald-500" },
+  pending: { label: "Menunggu", dot: "bg-amber-500" },
+  resolved: { label: "Selesai", dot: "bg-muted-foreground/40" },
+};
+
 function ThreadList({
   threads,
   loading,
   selectedId,
   onSelect,
+  filter,
+  onFilterChange,
 }: {
   threads: WAThread[];
   loading: boolean;
   selectedId?: string;
   onSelect: (t: WAThread) => void;
+  filter: WAThreadFilter;
+  onFilterChange: (f: WAThreadFilter) => void;
 }) {
+  const [q, setQ] = useState(filter.q ?? "");
+  // Debounce pencarian → filter.q.
+  useEffect(() => {
+    const id = setTimeout(() => onFilterChange({ ...filter, q: q.trim() || undefined }), 350);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  const statusFilters: { key?: WAContactStatus; label: string }[] = [
+    { key: undefined, label: "Semua" },
+    ...CONTACT_STATUSES.map((s) => ({ key: s.key, label: s.label })),
+  ];
+
   return (
     <Card className="flex flex-col overflow-hidden">
-      <CardHeader className="py-3">
-        <CardTitle className="text-sm">Percakapan</CardTitle>
-      </CardHeader>
+      <div className="space-y-2 border-b p-3">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Cari nama / nomor…"
+            className="pl-8"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {statusFilters.map((s) => (
+            <button
+              key={s.label}
+              onClick={() => onFilterChange({ ...filter, status: s.key })}
+              className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                filter.status === s.key
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+          <button
+            onClick={() => onFilterChange({ ...filter, unread: !filter.unread })}
+            className={`ml-auto rounded-full border px-2.5 py-0.5 text-xs ${
+              filter.unread
+                ? "border-primary bg-primary/10 text-primary"
+                : "text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            Belum dibaca
+          </button>
+        </div>
+      </div>
       <div className="flex-1 overflow-y-auto">
         {loading ? (
           <div className="p-4 text-sm text-muted-foreground">Memuat…</div>
@@ -123,28 +230,59 @@ function ThreadList({
             Belum ada percakapan.
           </div>
         ) : (
-          threads.map((t) => (
-            <button
-              key={t.contact.id}
-              onClick={() => onSelect(t)}
-              className={`flex w-full flex-col gap-0.5 border-b px-4 py-3 text-left hover:bg-muted/60 ${
-                selectedId === t.contact.id ? "bg-muted" : ""
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="truncate font-medium">
-                  {t.contact.profile_name || t.contact.wa_phone}
+          threads.map((t) => {
+            const st = STATUS_META[t.contact.status] ?? STATUS_META.open;
+            const unread = t.unread_in > 0;
+            return (
+              <button
+                key={t.contact.id}
+                onClick={() => onSelect(t)}
+                className={`flex w-full flex-col gap-0.5 border-b px-4 py-3 text-left hover:bg-muted/60 ${
+                  selectedId === t.contact.id ? "bg-muted" : ""
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${st.dot}`} title={st.label} />
+                    <span className={`truncate ${unread ? "font-semibold" : "font-medium"}`}>
+                      {t.contact.profile_name || t.contact.wa_phone}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {unread && (
+                      <span className="min-w-[18px] rounded-full bg-primary px-1.5 text-center text-[10px] font-semibold text-primary-foreground">
+                        {t.unread_in}
+                      </span>
+                    )}
+                    <span className="text-xs text-muted-foreground">{fmtTime(t.last_at)}</span>
+                  </span>
+                </div>
+                <span
+                  className={`truncate text-sm ${unread ? "text-foreground" : "text-muted-foreground"}`}
+                >
+                  {t.last_direction === "out" ? "Anda: " : ""}
+                  {t.last_message || "—"}
                 </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {fmtTime(t.last_at)}
-                </span>
-              </div>
-              <span className="truncate text-sm text-muted-foreground">
-                {t.last_direction === "out" ? "Anda: " : ""}
-                {t.last_message || "—"}
-              </span>
-            </button>
-          ))
+                {(t.contact.assignee || t.contact.tags?.length > 0) && (
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1">
+                    {t.contact.assignee && (
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        @{t.contact.assignee}
+                      </span>
+                    )}
+                    {t.contact.tags?.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </button>
+            );
+          })
         )}
       </div>
     </Card>
@@ -154,9 +292,11 @@ function ThreadList({
 function Conversation({
   thread,
   onSent,
+  onContactChange,
 }: {
   thread: WAThread | null;
   onSent: () => void;
+  onContactChange: () => void;
 }) {
   const contactId = thread?.contact.id;
   const { data, isLoading, mutate } = useSWR(
@@ -166,6 +306,7 @@ function Conversation({
   );
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -184,6 +325,23 @@ function Conversation({
   }
 
   const windowOpen = data?.window_open ?? false;
+  const contact = data?.contact ?? thread.contact;
+
+  async function patch(payload: {
+    status?: WAContactStatus;
+    assignee?: string;
+    tags?: string[];
+  }) {
+    if (!contactId) return;
+    try {
+      await patchWAContact(contactId, payload);
+      await mutate();
+      onContactChange();
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { error?: string } } };
+      toast.error(err?.response?.data?.error || "Gagal memperbarui");
+    }
+  }
 
   async function send() {
     if (!body.trim() || !contactId) return;
@@ -210,16 +368,50 @@ function Conversation({
   return (
     <Card className="flex flex-col overflow-hidden">
       <CardHeader className="flex-row items-center justify-between border-b py-3">
-        <div>
-          <CardTitle className="text-base">
-            {thread.contact.profile_name || thread.contact.wa_phone}
+        <div className="min-w-0">
+          <CardTitle className="truncate text-base">
+            {contact.profile_name || contact.wa_phone}
           </CardTitle>
-          <CardDescription>{thread.contact.wa_phone}</CardDescription>
+          <CardDescription>{contact.wa_phone}</CardDescription>
         </div>
-        <Badge variant={windowOpen ? "default" : "secondary"}>
-          {windowOpen ? "Window terbuka" : "Window tertutup"}
-        </Badge>
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge variant={windowOpen ? "default" : "secondary"}>
+            {windowOpen ? "Window terbuka" : "Window tertutup"}
+          </Badge>
+          <Button
+            variant={showNotes ? "default" : "outline"}
+            size="icon"
+            title="Catatan internal"
+            onClick={() => setShowNotes((v) => !v)}
+          >
+            <StickyNote className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
+
+      {/* Toolbar CRM: status, assignee, tags */}
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+        <div className="flex items-center gap-1">
+          {CONTACT_STATUSES.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => patch({ status: s.key })}
+              className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                contact.status === s.key
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <AssigneeEditor value={contact.assignee} onSave={(v) => patch({ assignee: v })} />
+        <TagsEditor
+          tags={contact.tags ?? []}
+          onChange={(tags) => patch({ tags })}
+        />
+      </div>
 
       <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto p-4">
         {isLoading ? (
@@ -242,7 +434,16 @@ function Conversation({
                     Template: {m.template_name}
                   </div>
                 )}
-                <div className="whitespace-pre-wrap">{m.body || "—"}</div>
+                {m.media_id && (
+                  <MediaAttachment
+                    mediaId={m.media_id}
+                    mime={m.media_mime}
+                    filename={m.media_filename}
+                  />
+                )}
+                {(m.body || !m.media_id) && (
+                  <div className="whitespace-pre-wrap">{m.body || "—"}</div>
+                )}
                 <div className="mt-1 text-right text-[10px] opacity-60">
                   {fmtTime(m.created_at)}
                   {m.direction === "out" && m.status ? ` · ${m.status}` : ""}
@@ -252,6 +453,14 @@ function Conversation({
           ))
         )}
       </div>
+
+      {showNotes && contactId && (
+        <NotesPanel
+          contactId={contactId}
+          notes={data?.notes ?? []}
+          onAdded={() => mutate()}
+        />
+      )}
 
       <div className="border-t p-3">
         {!windowOpen && (
@@ -293,6 +502,251 @@ function Conversation({
         </div>
       </div>
     </Card>
+  );
+}
+
+function MediaAttachment({
+  mediaId,
+  mime,
+  filename,
+}: {
+  mediaId: string;
+  mime: string;
+  filename: string;
+}) {
+  const isImage = mime?.startsWith("image/");
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let obj: string | null = null;
+    let alive = true;
+    fetchWAMediaObjectURL(mediaId)
+      .then((u) => {
+        obj = u;
+        if (alive) setUrl(u);
+        else URL.revokeObjectURL(u);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+      if (obj) URL.revokeObjectURL(obj);
+    };
+  }, [mediaId]);
+
+  if (failed) {
+    return (
+      <div className="mb-1 flex items-center gap-1.5 rounded bg-black/5 px-2 py-1 text-xs opacity-70 dark:bg-white/10">
+        <Paperclip className="h-3.5 w-3.5" /> Media gagal dimuat
+      </div>
+    );
+  }
+
+  if (isImage) {
+    if (!url) {
+      return (
+        <div className="mb-1 flex h-32 w-40 items-center justify-center rounded bg-black/5 dark:bg-white/10">
+          <Loader2 className="h-4 w-4 animate-spin opacity-60" />
+        </div>
+      );
+    }
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <a href={url} target="_blank" rel="noreferrer">
+        <img
+          src={url}
+          alt={filename || "gambar"}
+          className="mb-1 max-h-64 max-w-full rounded"
+        />
+      </a>
+    );
+  }
+
+  return (
+    <a
+      href={url ?? undefined}
+      download={filename || undefined}
+      target="_blank"
+      rel="noreferrer"
+      className="mb-1 flex items-center gap-1.5 rounded bg-black/5 px-2 py-1.5 text-xs hover:underline dark:bg-white/10"
+    >
+      {url ? <Paperclip className="h-3.5 w-3.5" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      <span className="truncate">{filename || mime || "Lampiran"}</span>
+    </a>
+  );
+}
+
+function AssigneeEditor({
+  value,
+  onSave,
+}: {
+  value: string;
+  onSave: (v: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+
+  if (editing) {
+    return (
+      <span className="flex items-center gap-1">
+        <Input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              onSave(draft.trim());
+              setEditing(false);
+            }
+            if (e.key === "Escape") setEditing(false);
+          }}
+          placeholder="PIC (email/nama)"
+          className="h-7 w-40 text-xs"
+        />
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-7 w-7"
+          onClick={() => {
+            onSave(draft.trim());
+            setEditing(false);
+          }}
+        >
+          <Send className="h-3.5 w-3.5" />
+        </Button>
+      </span>
+    );
+  }
+  return (
+    <button
+      onClick={() => setEditing(true)}
+      className="rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted"
+      title="Tetapkan PIC"
+    >
+      {value ? `PIC: @${value}` : "+ PIC"}
+    </button>
+  );
+}
+
+function TagsEditor({
+  tags,
+  onChange,
+}: {
+  tags: string[];
+  onChange: (tags: string[]) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  function add() {
+    const t = draft.trim().toLowerCase();
+    if (t && !tags.includes(t)) onChange([...tags, t]);
+    setDraft("");
+    setAdding(false);
+  }
+
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {tags.map((tag) => (
+        <span
+          key={tag}
+          className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary"
+        >
+          {tag}
+          <button onClick={() => onChange(tags.filter((x) => x !== tag))}>
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      ))}
+      {adding ? (
+        <Input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") add();
+            if (e.key === "Escape") setAdding(false);
+          }}
+          onBlur={add}
+          placeholder="tag…"
+          className="h-7 w-24 text-xs"
+        />
+      ) : (
+        <button
+          onClick={() => setAdding(true)}
+          className="flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted"
+          title="Tambah tag"
+        >
+          <Plus className="h-3 w-3" /> tag
+        </button>
+      )}
+    </span>
+  );
+}
+
+function NotesPanel({
+  contactId,
+  notes,
+  onAdded,
+}: {
+  contactId: string;
+  notes: WANote[];
+  onAdded: () => void;
+}) {
+  const [body, setBody] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function add() {
+    if (!body.trim()) return;
+    setSaving(true);
+    try {
+      await addWANote(contactId, body.trim());
+      setBody("");
+      onAdded();
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { error?: string } } };
+      toast.error(err?.response?.data?.error || "Gagal menyimpan catatan");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="max-h-64 overflow-y-auto border-t bg-amber-50/40 p-3 dark:bg-amber-950/10">
+      <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <StickyNote className="h-3.5 w-3.5" /> Catatan internal (tidak terkirim ke customer)
+      </div>
+      <div className="mb-2 flex items-end gap-2">
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) add();
+          }}
+          rows={2}
+          placeholder="Tulis catatan… (Cmd/Ctrl+Enter untuk simpan)"
+          className="flex-1 resize-none rounded-md border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        <Button size="sm" onClick={add} disabled={saving || !body.trim()}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}
+        </Button>
+      </div>
+      <div className="space-y-1.5">
+        {notes.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Belum ada catatan.</p>
+        ) : (
+          notes.map((n) => (
+            <div key={n.id} className="rounded-md border bg-background p-2 text-sm">
+              <div className="whitespace-pre-wrap">{n.body}</div>
+              <div className="mt-1 text-[10px] text-muted-foreground">
+                {n.author || "admin"} · {fmtTime(n.created_at)}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
 

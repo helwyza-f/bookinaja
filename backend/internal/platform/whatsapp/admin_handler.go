@@ -118,19 +118,33 @@ func (h *AdminHandler) resolveAccountID(c *gin.Context) (uuid.UUID, bool) {
 
 // --- Inbox ---
 
-// ListThreads mengembalikan daftar percakapan untuk akun (default akun pertama).
+// ListThreads mengembalikan daftar percakapan untuk akun (default akun pertama),
+// dengan filter opsional ?status= &assignee= &unread=1 &q=.
 func (h *AdminHandler) ListThreads(c *gin.Context) {
 	accID, ok := h.resolveAccountID(c)
 	if !ok {
 		return
 	}
-	threads, err := h.repo.ListThreads(c.Request.Context(), accID, 0)
+	f := ThreadFilter{
+		Status:     strings.TrimSpace(c.Query("status")),
+		Assignee:   strings.TrimSpace(c.Query("assignee")),
+		UnreadOnly: c.Query("unread") == "1" || c.Query("unread") == "true",
+		Search:     strings.TrimSpace(c.Query("q")),
+	}
+	if f.Status != "" && !validContactStatus[f.Status] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "status tidak valid"})
+		return
+	}
+	threads, err := h.repo.ListThreads(c.Request.Context(), accID, f)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"threads": threads})
 }
+
+// validContactStatus = status percakapan yang diizinkan.
+var validContactStatus = map[string]bool{"open": true, "pending": true, "resolved": true}
 
 // GetThread mengembalikan riwayat pesan satu kontak.
 func (h *AdminHandler) GetThread(c *gin.Context) {
@@ -149,11 +163,141 @@ func (h *AdminHandler) GetThread(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	notes, err := h.repo.ListNotes(c.Request.Context(), contactID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	// Membuka thread menandai sudah dibaca (unread → 0).
+	if contact.UnreadIn > 0 {
+		_ = h.repo.MarkRead(c.Request.Context(), contactID)
+		contact.UnreadIn = 0
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"contact":     contact,
 		"messages":    msgs,
+		"notes":       notes,
 		"window_open": contact.WindowOpen(time.Now()),
 	})
+}
+
+// --- CRM: status / assignee / tags / notes / read ---
+
+// PatchContact memperbarui status / assignee / tags percakapan (partial).
+func (h *AdminHandler) PatchContact(c *gin.Context) {
+	contactID, err := uuid.Parse(c.Param("contactId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "contactId tidak valid"})
+		return
+	}
+	var req struct {
+		Status   *string   `json:"status"`
+		Assignee *string   `json:"assignee"`
+		Tags     *[]string `json:"tags"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	ctx := c.Request.Context()
+	if req.Status != nil {
+		if !validContactStatus[*req.Status] {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "status tidak valid"})
+			return
+		}
+		if err := h.repo.SetStatus(ctx, contactID, *req.Status); err != nil {
+			respondRepoErr(c, err)
+			return
+		}
+	}
+	if req.Assignee != nil {
+		if err := h.repo.SetAssignee(ctx, contactID, strings.TrimSpace(*req.Assignee)); err != nil {
+			respondRepoErr(c, err)
+			return
+		}
+	}
+	if req.Tags != nil {
+		tags := normalizeTags(*req.Tags)
+		if err := h.repo.SetTags(ctx, contactID, tags); err != nil {
+			respondRepoErr(c, err)
+			return
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "kontak diperbarui"})
+}
+
+// MarkRead menandai percakapan sudah dibaca (reset unread).
+func (h *AdminHandler) MarkRead(c *gin.Context) {
+	contactID, err := uuid.Parse(c.Param("contactId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "contactId tidak valid"})
+		return
+	}
+	if err := h.repo.MarkRead(c.Request.Context(), contactID); err != nil {
+		respondRepoErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "ditandai dibaca"})
+}
+
+// AddNote menambah catatan internal pada kontak.
+func (h *AdminHandler) AddNote(c *gin.Context) {
+	contactID, err := uuid.Parse(c.Param("contactId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "contactId tidak valid"})
+		return
+	}
+	var req struct {
+		Body   string `json:"body"`
+		Author string `json:"author"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Body) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "isi catatan wajib"})
+		return
+	}
+	author := strings.TrimSpace(req.Author)
+	if author == "" {
+		author = adminEmail(c)
+	}
+	n, err := h.repo.AddNote(c.Request.Context(), contactID, author, strings.TrimSpace(req.Body))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"note": n})
+}
+
+// normalizeTags membersihkan & men-dedup tag (lowercase, trim, buang kosong).
+func normalizeTags(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, t := range in {
+		t = strings.ToLower(strings.TrimSpace(t))
+		if t == "" || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	return out
+}
+
+// adminEmail mengambil identitas admin dari context (bila middleware menaruhnya).
+func adminEmail(c *gin.Context) string {
+	if v, ok := c.Get("email"); ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
+func respondRepoErr(c *gin.Context, err error) {
+	if errors.Is(err, ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "kontak tidak ditemukan"})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 }
 
 // ListTemplates mengembalikan template WABA (untuk picker di inbox).
@@ -168,6 +312,187 @@ func (h *AdminHandler) ListTemplates(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"templates": tpls})
+}
+
+// --- Broadcast ---
+
+type createBroadcastReq struct {
+	Name         string   `json:"name"`
+	TemplateName string   `json:"template_name"`
+	TemplateLang string   `json:"template_lang"`
+	Category     string   `json:"category"`
+	Params       []string `json:"params"`
+	Audience     struct {
+		Status string   `json:"status"`
+		Tags   []string `json:"tags"`
+	} `json:"audience"`
+}
+
+// CreateBroadcast membuat kampanye + snapshot penerima. Worker yang mengirim.
+func (h *AdminHandler) CreateBroadcast(c *gin.Context) {
+	accID, ok := h.resolveAccountID(c)
+	if !ok {
+		return
+	}
+	var req createBroadcastReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	if strings.TrimSpace(req.TemplateName) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "template wajib dipilih"})
+		return
+	}
+	if req.Audience.Status != "" && !validContactStatus[req.Audience.Status] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "status audiens tidak valid"})
+		return
+	}
+	aud := Audience{Status: req.Audience.Status, Tags: normalizeTags(req.Audience.Tags)}
+	b := &Broadcast{
+		AccountID:    accID,
+		Name:         strings.TrimSpace(req.Name),
+		TemplateName: strings.TrimSpace(req.TemplateName),
+		TemplateLang: orDefault(strings.TrimSpace(req.TemplateLang), "id"),
+		Category:     orDefault(strings.TrimSpace(req.Category), "marketing"),
+		Params:       req.Params,
+		CreatedBy:    adminEmail(c),
+	}
+	id, err := h.repo.CreateBroadcast(c.Request.Context(), b, aud)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"id": id})
+}
+
+// AudienceCount mengembalikan jumlah kontak yang cocok (pratinjau sebelum kirim).
+func (h *AdminHandler) AudienceCount(c *gin.Context) {
+	accID, ok := h.resolveAccountID(c)
+	if !ok {
+		return
+	}
+	aud := Audience{
+		Status: strings.TrimSpace(c.Query("status")),
+		Tags:   normalizeTags(splitCSV(c.Query("tags"))),
+	}
+	n, err := h.repo.CountAudience(c.Request.Context(), accID, aud)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"count": n})
+}
+
+// ListBroadcasts mengembalikan daftar kampanye akun.
+func (h *AdminHandler) ListBroadcasts(c *gin.Context) {
+	accID, ok := h.resolveAccountID(c)
+	if !ok {
+		return
+	}
+	bs, err := h.repo.ListBroadcasts(c.Request.Context(), accID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"broadcasts": bs})
+}
+
+// GetBroadcast mengembalikan detail kampanye + penerima.
+func (h *AdminHandler) GetBroadcast(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id tidak valid"})
+		return
+	}
+	b, err := h.repo.GetBroadcast(c.Request.Context(), id)
+	if err != nil {
+		respondRepoErr(c, err)
+		return
+	}
+	recs, err := h.repo.ListRecipients(c.Request.Context(), id, 0)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"broadcast": b, "recipients": recs})
+}
+
+// CancelBroadcast membatalkan kampanye yang belum selesai.
+func (h *AdminHandler) CancelBroadcast(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id tidak valid"})
+		return
+	}
+	if err := h.repo.CancelBroadcast(c.Request.Context(), id); err != nil {
+		respondRepoErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "kampanye dibatalkan"})
+}
+
+// SetOptOut menandai kontak berhenti/berlangganan broadcast marketing.
+func (h *AdminHandler) SetOptOut(c *gin.Context) {
+	contactID, err := uuid.Parse(c.Param("contactId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "contactId tidak valid"})
+		return
+	}
+	var req struct {
+		OptOut bool `json:"opt_out"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	if err := h.repo.SetOptOut(c.Request.Context(), contactID, req.OptOut); err != nil {
+		respondRepoErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "preferensi disimpan"})
+}
+
+func splitCSV(s string) []string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil
+	}
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// GetMedia mem-proxy media dari Meta ke browser admin (butuh access token akun).
+func (h *AdminHandler) GetMedia(c *gin.Context) {
+	mediaID := strings.TrimSpace(c.Param("mediaId"))
+	if mediaID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "mediaId wajib"})
+		return
+	}
+	accID, ok := h.resolveAccountID(c)
+	if !ok {
+		return
+	}
+	m, err := h.svc.GetMedia(c.Request.Context(), accID, mediaID)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+	mime := m.MimeType
+	if mime == "" {
+		mime = "application/octet-stream"
+	}
+	// Cache singkat: media Meta immutable per id.
+	c.Header("Cache-Control", "private, max-age=3600")
+	if m.Filename != "" {
+		c.Header("Content-Disposition", "inline; filename=\""+m.Filename+"\"")
+	}
+	c.Data(http.StatusOK, mime, m.Data)
 }
 
 type replyReq struct {

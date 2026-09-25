@@ -28,6 +28,9 @@ type clientMessage struct {
 	Channels []string `json:"channels"`
 }
 
+// PlatformWAInboxChannel = channel realtime inbox WhatsApp platform admin.
+func PlatformWAInboxChannel() string { return "platform:wa:inbox" }
+
 func TenantBookingsChannel(tenantID string) string {
 	return "tenant:" + tenantID + ":bookings"
 }

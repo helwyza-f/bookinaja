@@ -53,6 +53,14 @@ func Authenticate(c *gin.Context, verifier TenantAccessVerifier) (*Principal, er
 		Role:       strings.TrimSpace(fmt.Sprintf("%v", claims["role"])),
 	}
 
+	// Platform admin (admin.bookinaja.com): role=platform_admin, tanpa tenant.
+	// Hanya boleh channel "platform:*".
+	if principal.Role == "platform_admin" {
+		principal.AuthType = "platform"
+		principal.UserID = normalizeClaimString(claims["account_id"])
+		return principal, nil
+	}
+
 	if custID, ok := claims["customer_id"]; ok && custID != nil {
 		principal.AuthType = "customer"
 		principal.CustomerID = strings.TrimSpace(fmt.Sprintf("%v", custID))

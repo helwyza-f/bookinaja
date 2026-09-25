@@ -166,6 +166,13 @@ func validateChannel(principal *Principal, channel string) error {
 		return nil
 	}
 
+	if strings.HasPrefix(channel, "platform:") {
+		if principal.AuthType != "platform" {
+			return fmt.Errorf("channel platform hanya untuk platform admin")
+		}
+		return nil
+	}
+
 	if strings.HasPrefix(channel, "customer:") {
 		if principal.AuthType != "customer" {
 			return fmt.Errorf("channel customer hanya untuk customer")

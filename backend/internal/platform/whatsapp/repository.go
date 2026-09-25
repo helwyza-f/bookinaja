@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 )
 
 // ErrNotFound dikembalikan bila baris tak ada.
@@ -16,6 +19,8 @@ var ErrNotFound = errors.New("whatsapp: tidak ditemukan")
 type Repository struct{ db *sqlx.DB }
 
 func NewRepository(db *sqlx.DB) *Repository { return &Repository{db: db} }
+
+func itoa(n int) string { return strconv.Itoa(n) }
 
 // --- Accounts ---
 
@@ -92,19 +97,90 @@ func (r *Repository) ListAccounts(ctx context.Context) ([]Account, error) {
 
 // --- Contacts ---
 
-// UpsertContact menyimpan kontak & (opsional) menyetel last_inbound_at.
-func (r *Repository) UpsertContact(ctx context.Context, accountID uuid.UUID, phone, name string, inboundAt *time.Time) (*Contact, error) {
-	var c Contact
-	err := r.db.GetContext(ctx, &c, `
-		INSERT INTO whatsapp_contacts (account_id, wa_phone, profile_name, last_inbound_at, updated_at)
-		VALUES ($1,$2,$3,$4, now())
+// UpsertContactInbound menyimpan kontak untuk pesan MASUK: set last_inbound_at,
+// naikkan unread, dan "buka kembali" percakapan yang sudah resolved. Mengembalikan
+// apakah kontak baru dibuat (xmax=0 = INSERT, andal — bukan heuristik timestamp).
+func (r *Repository) UpsertContactInbound(ctx context.Context, accountID uuid.UUID, phone, name string, inboundAt *time.Time) (c *Contact, inserted bool, err error) {
+	c = &Contact{}
+	err = r.db.QueryRowxContext(ctx, `
+		INSERT INTO whatsapp_contacts (account_id, wa_phone, profile_name, last_inbound_at, unread_in, status, updated_at)
+		VALUES ($1,$2,$3,$4, 1, 'open', now())
 		ON CONFLICT (account_id, wa_phone) DO UPDATE SET
 			profile_name = CASE WHEN EXCLUDED.profile_name <> '' THEN EXCLUDED.profile_name ELSE whatsapp_contacts.profile_name END,
 			last_inbound_at = COALESCE(EXCLUDED.last_inbound_at, whatsapp_contacts.last_inbound_at),
+			unread_in = whatsapp_contacts.unread_in + 1,
+			status = CASE WHEN whatsapp_contacts.status = 'resolved' THEN 'open' ELSE whatsapp_contacts.status END,
 			updated_at = now()
-		RETURNING *
-	`, accountID, phone, name, inboundAt)
-	return &c, err
+		RETURNING id, account_id, wa_phone, profile_name, status, assignee, tags,
+		          unread_in, last_read_at, last_inbound_at, created_at, updated_at,
+		          (xmax = 0) AS inserted
+	`, accountID, phone, name, inboundAt).Scan(
+		&c.ID, &c.AccountID, &c.WAPhone, &c.ProfileName, &c.Status, &c.Assignee,
+		&c.Tags, &c.UnreadIn, &c.LastReadAt, &c.LastInboundAt, &c.CreatedAt, &c.UpdatedAt,
+		&inserted,
+	)
+	return c, inserted, err
+}
+
+// MarkRead menandai percakapan sudah dibaca admin: unread=0 & last_read_at=now.
+func (r *Repository) MarkRead(ctx context.Context, contactID uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE whatsapp_contacts SET unread_in = 0, last_read_at = now(), updated_at = now()
+		WHERE id = $1`, contactID)
+	return err
+}
+
+// SetStatus mengubah status percakapan (open/pending/resolved).
+func (r *Repository) SetStatus(ctx context.Context, contactID uuid.UUID, status string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE whatsapp_contacts SET status = $2, updated_at = now() WHERE id = $1`,
+		contactID, status)
+	return affected(res, err)
+}
+
+// SetAssignee menetapkan PIC (kosong = lepas penugasan).
+func (r *Repository) SetAssignee(ctx context.Context, contactID uuid.UUID, assignee string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE whatsapp_contacts SET assignee = $2, updated_at = now() WHERE id = $1`,
+		contactID, assignee)
+	return affected(res, err)
+}
+
+// SetTags mengganti seluruh tag kontak.
+func (r *Repository) SetTags(ctx context.Context, contactID uuid.UUID, tags []string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE whatsapp_contacts SET tags = $2, updated_at = now() WHERE id = $1`,
+		contactID, pq.StringArray(tags))
+	return affected(res, err)
+}
+
+func affected(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// --- Notes (catatan internal) ---
+
+// AddNote menambah catatan internal pada kontak.
+func (r *Repository) AddNote(ctx context.Context, contactID uuid.UUID, author, body string) (*Note, error) {
+	var n Note
+	err := r.db.GetContext(ctx, &n, `
+		INSERT INTO whatsapp_notes (contact_id, author, body)
+		VALUES ($1,$2,$3) RETURNING *`, contactID, author, body)
+	return &n, err
+}
+
+// ListNotes mengembalikan catatan kontak (terbaru dulu).
+func (r *Repository) ListNotes(ctx context.Context, contactID uuid.UUID) ([]Note, error) {
+	var out []Note
+	err := r.db.SelectContext(ctx, &out, `
+		SELECT * FROM whatsapp_notes WHERE contact_id = $1 ORDER BY created_at DESC`, contactID)
+	return out, err
 }
 
 func (r *Repository) ContactByID(ctx context.Context, id uuid.UUID) (*Contact, error) {
@@ -123,11 +199,15 @@ func (r *Repository) InsertMessage(ctx context.Context, m *Message) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO whatsapp_messages (
 			account_id, contact_id, direction, wa_message_id, msg_type, body,
-			template_name, category, status, error, billable, cost_micros)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			template_name, category, status, error,
+			media_id, media_mime, media_filename, media_url,
+			billable, cost_micros)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 		ON CONFLICT DO NOTHING
 	`, m.AccountID, m.ContactID, m.Direction, m.WAMessageID, m.MsgType, m.Body,
-		m.TemplateName, m.Category, m.Status, m.Error, m.Billable, m.CostMicros)
+		m.TemplateName, m.Category, m.Status, m.Error,
+		m.MediaID, m.MediaMime, m.MediaFilename, m.MediaURL,
+		m.Billable, m.CostMicros)
 	return err
 }
 
@@ -153,13 +233,43 @@ func (r *Repository) MessagesByContact(ctx context.Context, contactID uuid.UUID,
 	return out, err
 }
 
-// ListThreads mengembalikan ringkasan percakapan per kontak untuk 1 akun.
-func (r *Repository) ListThreads(ctx context.Context, accountID uuid.UUID, limit int) ([]Thread, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 100
+// ThreadFilter menyaring daftar percakapan inbox.
+type ThreadFilter struct {
+	Status     string // "" = semua, atau open/pending/resolved
+	Assignee   string // "" = semua, "me:<val>" cocokkan persis
+	UnreadOnly bool
+	Search     string // cocokkan nama/nomor (ILIKE)
+	Limit      int
+}
+
+// ListThreads mengembalikan ringkasan percakapan per kontak untuk 1 akun, dengan
+// kolom CRM (status/assignee/tags/unread) dan filter opsional.
+func (r *Repository) ListThreads(ctx context.Context, accountID uuid.UUID, f ThreadFilter) ([]Thread, error) {
+	limit := f.Limit
+	if limit <= 0 || limit > 500 {
+		limit = 200
 	}
-	rows, err := r.db.QueryxContext(ctx, `
-		SELECT c.id, c.account_id, c.wa_phone, c.profile_name, c.last_inbound_at,
+	args := []any{accountID}
+	where := "c.account_id = $1"
+	if f.Status != "" {
+		args = append(args, f.Status)
+		where += " AND c.status = $" + itoa(len(args))
+	}
+	if f.Assignee != "" {
+		args = append(args, f.Assignee)
+		where += " AND c.assignee = $" + itoa(len(args))
+	}
+	if f.UnreadOnly {
+		where += " AND c.unread_in > 0"
+	}
+	if s := strings.TrimSpace(f.Search); s != "" {
+		args = append(args, "%"+s+"%")
+		where += " AND (c.profile_name ILIKE $" + itoa(len(args)) + " OR c.wa_phone ILIKE $" + itoa(len(args)) + ")"
+	}
+	args = append(args, limit)
+	q := `
+		SELECT c.id, c.account_id, c.wa_phone, c.profile_name, c.status, c.assignee,
+		       c.tags, c.unread_in, c.last_read_at, c.last_inbound_at,
 		       c.created_at, c.updated_at,
 		       COALESCE(lm.body, '') AS last_message,
 		       COALESCE(lm.direction, '') AS last_direction,
@@ -169,10 +279,10 @@ func (r *Repository) ListThreads(ctx context.Context, accountID uuid.UUID, limit
 			SELECT body, direction, created_at FROM whatsapp_messages m
 			WHERE m.contact_id = c.id ORDER BY m.created_at DESC LIMIT 1
 		) lm ON true
-		WHERE c.account_id = $1
+		WHERE ` + where + `
 		ORDER BY COALESCE(lm.created_at, c.updated_at) DESC
-		LIMIT $2
-	`, accountID, limit)
+		LIMIT $` + itoa(len(args))
+	rows, err := r.db.QueryxContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -184,12 +294,14 @@ func (r *Repository) ListThreads(ctx context.Context, accountID uuid.UUID, limit
 		var lastAt sql.NullTime
 		if err := rows.Scan(
 			&t.Contact.ID, &t.Contact.AccountID, &t.Contact.WAPhone,
-			&t.Contact.ProfileName, &t.Contact.LastInboundAt,
-			&t.Contact.CreatedAt, &t.Contact.UpdatedAt,
+			&t.Contact.ProfileName, &t.Contact.Status, &t.Contact.Assignee,
+			&t.Contact.Tags, &t.Contact.UnreadIn, &t.Contact.LastReadAt,
+			&t.Contact.LastInboundAt, &t.Contact.CreatedAt, &t.Contact.UpdatedAt,
 			&t.LastMessage, &t.LastDirection, &lastAt,
 		); err != nil {
 			return nil, err
 		}
+		t.UnreadIn = t.Contact.UnreadIn
 		if lastAt.Valid {
 			t.LastAt = &lastAt.Time
 		}

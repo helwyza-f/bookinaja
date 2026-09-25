@@ -260,8 +260,28 @@ func main() {
 	waSvc := whatsapp.NewService(waRepo)
 	leadsRepo := leads.NewRepository(db)
 	waSvc.SetNewContactHook(leadsRepo.ContactHook())
+	// Realtime: pesan WA masuk → broadcast ke platform admin (auto-refresh inbox
+	// + notif pesan baru). Klien admin berlangganan channel "platform:wa:inbox".
+	waSvc.SetInboundHook(func(ctx context.Context, c *whatsapp.Contact, m *whatsapp.Message) {
+		preview := m.Body
+		if preview == "" && m.MediaID != "" {
+			preview = "[media]"
+		}
+		ev := platformrealtime.NewEvent("wa.message.in")
+		ev.EntityType = "wa_contact"
+		ev.EntityID = c.ID.String()
+		ev.Summary = map[string]any{
+			"contact_id":   c.ID.String(),
+			"profile_name": c.ProfileName,
+			"wa_phone":     c.WAPhone,
+			"preview":      preview,
+			"unread_in":    c.UnreadIn,
+		}
+		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
+	})
 	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada
 	waAdminHdl := whatsapp.NewAdminHandler(waRepo, waSvc)
+	waBroadcastSender := whatsapp.NewBroadcastSender(waRepo, waSvc)
 	leadsHdl := leads.NewHandler(leadsRepo)
 
 	routerConfig := routecfg.Config{
@@ -321,6 +341,7 @@ func main() {
 	scheduler.Start()
 	qrisNotifier.Start()
 	tenant.NewAutoWithdrawScheduler(tenantRepo).Start()
+	waBroadcastSender.Start()
 
 	port := resolvePort()
 
@@ -346,6 +367,7 @@ func main() {
 	defer cancel()
 
 	scheduler.Stop()
+	waBroadcastSender.Stop()
 	dispatcher.Stop()
 	reconciler.Stop()
 	if mqttClient != nil {

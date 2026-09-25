@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,18 +20,49 @@ var ErrWindowClosed = errors.New("whatsapp: di luar 24 jam window, gunakan templ
 // lead). Dipasang opsional agar package whatsapp tak bergantung ke package leads.
 type NewContactHook func(ctx context.Context, c *Contact)
 
+// InboundHook dipanggil untuk setiap pesan masuk (realtime broadcast & notif admin).
+type InboundHook func(ctx context.Context, c *Contact, m *Message)
+
 // Service mengorkestrasi inbound (webhook→DB) & outbound (Graph API).
 type Service struct {
-	repo      *Repository
-	onNewCont NewContactHook
+	repo         *Repository
+	onNewCont    NewContactHook
+	onInbound    InboundHook
+	greetingText string // sapaan otomatis untuk kontak baru (opsional)
 }
 
-func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+func NewService(repo *Repository) *Service {
+	return &Service{repo: repo, greetingText: strings.TrimSpace(os.Getenv("WHATSAPP_GREETING_TEXT"))}
+}
+
+// SetGreeting mengatur teks sapaan otomatis untuk kontak baru (kosong = mati).
+func (s *Service) SetGreeting(text string) { s.greetingText = strings.TrimSpace(text) }
 
 // SetNewContactHook memasang callback lead. Aman dipanggil sekali saat wiring.
 func (s *Service) SetNewContactHook(h NewContactHook) { s.onNewCont = h }
 
+// SetInboundHook memasang callback pesan masuk (realtime/notif). Opsional.
+func (s *Service) SetInboundHook(h InboundHook) { s.onInbound = h }
+
+// firstMedia mengembalikan objek media pertama yang tidak nil.
+func firstMedia(objs ...*mediaObj) *mediaObj {
+	for _, o := range objs {
+		if o != nil && o.ID != "" {
+			return o
+		}
+	}
+	return nil
+}
+
 // --- Inbound ---
+
+// mediaObj = objek media di webhook Meta (image/document/audio/video/sticker).
+type mediaObj struct {
+	ID       string `json:"id"`
+	MimeType string `json:"mime_type"`
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+}
 
 // inboundPayload memetakan sebagian struktur webhook Meta yang kita butuhkan.
 type inboundPayload struct {
@@ -52,6 +85,11 @@ type inboundPayload struct {
 					Text struct {
 						Body string `json:"body"`
 					} `json:"text"`
+					Image    *mediaObj `json:"image"`
+					Document *mediaObj `json:"document"`
+					Audio    *mediaObj `json:"audio"`
+					Video    *mediaObj `json:"video"`
+					Sticker  *mediaObj `json:"sticker"`
 				} `json:"messages"`
 				Statuses []struct {
 					ID     string `json:"id"`
@@ -92,25 +130,44 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 
 			for _, m := range v.Messages {
 				now := time.Now()
-				existed, contact, err := s.upsertContactTracked(ctx, acc.ID, m.From, nameByPhone[m.From], &now)
+				contact, inserted, err := s.repo.UpsertContactInbound(ctx, acc.ID, m.From, nameByPhone[m.From], &now)
 				if err != nil {
 					return err
 				}
-				body := m.Text.Body
 				msg := &Message{
 					AccountID:   acc.ID,
 					ContactID:   contact.ID,
 					Direction:   "in",
 					WAMessageID: m.ID,
 					MsgType:     orDefault(m.Type, "text"),
-					Body:        body,
+					Body:        m.Text.Body,
 					Status:      "delivered",
+				}
+				// Media: simpan id/mime/filename; caption → body.
+				if md := firstMedia(m.Image, m.Document, m.Audio, m.Video, m.Sticker); md != nil {
+					msg.MediaID = md.ID
+					msg.MediaMime = md.MimeType
+					msg.MediaFilename = md.Filename
+					if md.Caption != "" {
+						msg.Body = md.Caption
+					}
 				}
 				if err := s.repo.InsertMessage(ctx, msg); err != nil {
 					return err
 				}
-				if !existed && s.onNewCont != nil {
-					s.onNewCont(ctx, contact)
+				if inserted {
+					if s.onNewCont != nil {
+						s.onNewCont(ctx, contact)
+					}
+					// Sapaan otomatis: window pasti terbuka (customer baru chat).
+					if s.greetingText != "" {
+						if _, gErr := s.SendText(ctx, contact.ID, s.greetingText); gErr != nil {
+							log.Printf("[whatsapp] gagal kirim sapaan otomatis: %v", gErr)
+						}
+					}
+				}
+				if s.onInbound != nil {
+					s.onInbound(ctx, contact, msg)
 				}
 			}
 
@@ -126,18 +183,6 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 		}
 	}
 	return nil
-}
-
-// upsertContactTracked mengembalikan apakah kontak sudah ada sebelumnya.
-func (s *Service) upsertContactTracked(ctx context.Context, accountID uuid.UUID, phone, name string, inboundAt *time.Time) (existed bool, c *Contact, err error) {
-	c, err = s.repo.UpsertContact(ctx, accountID, phone, name, inboundAt)
-	if err != nil {
-		return false, nil, err
-	}
-	// Baru bila created_at ~ updated_at pertama (heuristik: dibuat < 2 detik lalu
-	// dan belum ada pesan). Cukup: cek apakah created==updated saat insert baru.
-	existed = c.CreatedAt.Before(c.UpdatedAt.Add(-2 * time.Second))
-	return existed, c, nil
 }
 
 // --- Outbound ---
@@ -220,6 +265,30 @@ func (s *Service) SendTemplate(ctx context.Context, contactID uuid.UUID, name, l
 		return nil, err
 	}
 	return msg, sendErr
+}
+
+// Media = isi media yang di-proxy dari Meta.
+type Media struct {
+	Data     []byte
+	MimeType string
+	Filename string
+}
+
+// GetMedia mengunduh media (image/document/dll) milik sebuah akun dari Meta.
+func (s *Service) GetMedia(ctx context.Context, accountID uuid.UUID, mediaID string) (*Media, error) {
+	acc, err := s.repo.AccountByID(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	token, err := decrypt(acc.AccessTokenEnc)
+	if err != nil || token == "" {
+		return nil, errors.New("whatsapp: akun belum punya access token")
+	}
+	b, err := fetchMedia(ctx, token, mediaID)
+	if err != nil {
+		return nil, err
+	}
+	return &Media{Data: b.Data, MimeType: b.MimeType, Filename: b.Filename}, nil
 }
 
 // ListTemplates mengambil daftar template milik akun dari Meta.

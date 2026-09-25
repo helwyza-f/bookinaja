@@ -15,11 +15,24 @@ export type WAAccount = {
   created_at: string;
 };
 
+export type WAContactStatus = "open" | "pending" | "resolved";
+
+export const CONTACT_STATUSES: { key: WAContactStatus; label: string }[] = [
+  { key: "open", label: "Terbuka" },
+  { key: "pending", label: "Menunggu" },
+  { key: "resolved", label: "Selesai" },
+];
+
 export type WAContact = {
   id: string;
   account_id: string;
   wa_phone: string;
   profile_name: string;
+  status: WAContactStatus;
+  assignee: string;
+  tags: string[];
+  unread_in: number;
+  last_read_at?: string;
   last_inbound_at?: string;
 };
 
@@ -28,6 +41,15 @@ export type WAThread = {
   last_message: string;
   last_direction: string;
   last_at?: string;
+  unread_in: number;
+};
+
+export type WANote = {
+  id: string;
+  contact_id: string;
+  author: string;
+  body: string;
+  created_at: string;
 };
 
 export type WAMessage = {
@@ -39,7 +61,18 @@ export type WAMessage = {
   category: string;
   status: string;
   error: string;
+  media_id: string;
+  media_mime: string;
+  media_filename: string;
+  media_url: string;
   created_at: string;
+};
+
+export type WAThreadFilter = {
+  status?: WAContactStatus;
+  assignee?: string;
+  unread?: boolean;
+  q?: string;
 };
 
 export type WATemplate = {
@@ -99,15 +132,46 @@ export async function saveWAAccount(payload: {
 
 // --- Inbox ---
 
-export async function listWAThreads(): Promise<WAThread[]> {
-  const { data } = await api.get("/platform/wa/threads");
+export async function listWAThreads(
+  filter?: WAThreadFilter,
+): Promise<WAThread[]> {
+  const params: Record<string, string> = {};
+  if (filter?.status) params.status = filter.status;
+  if (filter?.assignee) params.assignee = filter.assignee;
+  if (filter?.unread) params.unread = "1";
+  if (filter?.q) params.q = filter.q;
+  const { data } = await api.get("/platform/wa/threads", { params });
   return data.threads ?? [];
 }
 
-export async function getWAThread(
-  contactId: string,
-): Promise<{ contact: WAContact; messages: WAMessage[]; window_open: boolean }> {
+export async function getWAThread(contactId: string): Promise<{
+  contact: WAContact;
+  messages: WAMessage[];
+  notes: WANote[];
+  window_open: boolean;
+}> {
   const { data } = await api.get(`/platform/wa/threads/${contactId}`);
+  return data;
+}
+
+export async function patchWAContact(
+  contactId: string,
+  payload: { status?: WAContactStatus; assignee?: string; tags?: string[] },
+): Promise<void> {
+  await api.patch(`/platform/wa/threads/${contactId}`, payload);
+}
+
+export async function markWAThreadRead(contactId: string): Promise<void> {
+  await api.post(`/platform/wa/threads/${contactId}/read`, {});
+}
+
+export async function addWANote(
+  contactId: string,
+  body: string,
+): Promise<{ note: WANote }> {
+  const { data } = await api.post(`/platform/wa/threads/${contactId}/notes`, {
+    body,
+  });
   return data;
 }
 
@@ -130,9 +194,93 @@ export async function replyWA(
   return data;
 }
 
+// fetchWAMediaObjectURL mengambil media (via Bearer auth) → object URL untuk
+// dirender di <img>/<a>. Pemanggil wajib URL.revokeObjectURL saat unmount.
+export async function fetchWAMediaObjectURL(mediaId: string): Promise<string> {
+  const { data } = await api.get(`/platform/wa/media/${mediaId}`, {
+    responseType: "blob",
+  });
+  return URL.createObjectURL(data as Blob);
+}
+
 export async function listWATemplates(): Promise<WATemplate[]> {
   const { data } = await api.get("/platform/wa/templates");
   return data.templates ?? [];
+}
+
+// --- Broadcast ---
+
+export type BroadcastStatus =
+  | "queued"
+  | "running"
+  | "done"
+  | "canceled"
+  | "failed";
+
+export type WABroadcast = {
+  id: string;
+  name: string;
+  template_name: string;
+  template_lang: string;
+  category: string;
+  params: string[];
+  status: BroadcastStatus;
+  total: number;
+  sent: number;
+  failed: number;
+  created_by: string;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+};
+
+export type WABroadcastRecipient = {
+  id: string;
+  contact_id: string;
+  wa_phone: string;
+  status: "queued" | "sent" | "failed";
+  wa_message_id: string;
+  error: string;
+  updated_at: string;
+};
+
+export type BroadcastAudience = { status?: WAContactStatus; tags?: string[] };
+
+export async function listWABroadcasts(): Promise<WABroadcast[]> {
+  const { data } = await api.get("/platform/wa/broadcasts");
+  return data.broadcasts ?? [];
+}
+
+export async function getWABroadcast(id: string): Promise<{
+  broadcast: WABroadcast;
+  recipients: WABroadcastRecipient[];
+}> {
+  const { data } = await api.get(`/platform/wa/broadcasts/${id}`);
+  return data;
+}
+
+export async function audienceCount(a: BroadcastAudience): Promise<number> {
+  const params: Record<string, string> = {};
+  if (a.status) params.status = a.status;
+  if (a.tags?.length) params.tags = a.tags.join(",");
+  const { data } = await api.get("/platform/wa/audience-count", { params });
+  return data.count ?? 0;
+}
+
+export async function createWABroadcast(payload: {
+  name?: string;
+  template_name: string;
+  template_lang?: string;
+  category?: string;
+  params?: string[];
+  audience: BroadcastAudience;
+}): Promise<{ id: string }> {
+  const { data } = await api.post("/platform/wa/broadcasts", payload);
+  return data;
+}
+
+export async function cancelWABroadcast(id: string): Promise<void> {
+  await api.post(`/platform/wa/broadcasts/${id}/cancel`, {});
 }
 
 // --- Leads ---
