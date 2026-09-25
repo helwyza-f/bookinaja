@@ -153,6 +153,15 @@ export default function WAInboxPage() {
   );
 }
 
+const MEDIA_TYPES = ["image", "document", "audio", "video", "sticker"];
+const MEDIA_LABEL: Record<string, string> = {
+  image: "🖼️ Foto",
+  document: "📎 Dokumen",
+  audio: "🎵 Audio",
+  video: "🎬 Video",
+  sticker: "Stiker",
+};
+
 const STATUS_META: Record<WAContactStatus, { label: string; dot: string }> = {
   open: { label: "Terbuka", dot: "bg-emerald-500" },
   pending: { label: "Menunggu", dot: "bg-amber-500" },
@@ -454,18 +463,30 @@ function Conversation({
               >
                 {m.msg_type === "template" && (
                   <div className="mb-0.5 text-xs opacity-70">
-                    Template: {m.template_name}
+                    📄 Template: {m.template_name}
                   </div>
                 )}
-                {m.media_id && (
+                {m.media_id ? (
                   <MediaAttachment
                     mediaId={m.media_id}
                     mime={m.media_mime}
                     filename={m.media_filename}
                   />
+                ) : (
+                  MEDIA_TYPES.includes(m.msg_type) && (
+                    <div className="mb-1 flex items-center gap-1.5 rounded bg-black/5 px-2 py-1 text-xs opacity-70 dark:bg-white/10">
+                      <Paperclip className="h-3.5 w-3.5" />
+                      {MEDIA_LABEL[m.msg_type] ?? "Lampiran"} (tidak tersimpan)
+                    </div>
+                  )
                 )}
-                {(m.body || !m.media_id) && (
-                  <div className="whitespace-pre-wrap">{m.body || "—"}</div>
+                {m.body ? (
+                  <div className="whitespace-pre-wrap">{m.body}</div>
+                ) : (
+                  m.msg_type !== "template" &&
+                  !MEDIA_TYPES.includes(m.msg_type) && (
+                    <div className="whitespace-pre-wrap">—</div>
+                  )
                 )}
                 <div className="mt-1 text-right text-[10px] opacity-60">
                   {fmtTime(m.created_at)}
