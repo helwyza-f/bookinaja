@@ -179,6 +179,47 @@ func fetchMedia(ctx context.Context, token, mediaID string) (*mediaBlob, error) 
 	return &mediaBlob{Data: data, MimeType: mime, Filename: meta.FileName}, nil
 }
 
+// createTemplate membuat message template baru di WABA (butuh izin
+// whatsapp_business_management). Mengembalikan id & status (biasanya PENDING).
+func createTemplate(ctx context.Context, wabaID, token string, payload any) (string, string, error) {
+	if strings.TrimSpace(wabaID) == "" {
+		return "", "", fmt.Errorf("WABA ID belum diset")
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", "", err
+	}
+	u := fmt.Sprintf("https://graph.facebook.com/%s/%s/message_templates", graphVersion, wabaID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(body))
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var ge graphError
+		_ = json.Unmarshal(raw, &ge)
+		msg := ge.Error.Message
+		if msg == "" {
+			msg = strings.TrimSpace(string(raw))
+		}
+		return "", "", fmt.Errorf("meta graph %d: %s", resp.StatusCode, msg)
+	}
+	var out struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	_ = json.Unmarshal(raw, &out)
+	return out.ID, out.Status, nil
+}
+
 // postMessages mengirim payload ke endpoint /messages & mem-parse message id.
 func postMessages(ctx context.Context, phoneNumberID, token string, payload any) (*sendResult, error) {
 	body, err := json.Marshal(payload)

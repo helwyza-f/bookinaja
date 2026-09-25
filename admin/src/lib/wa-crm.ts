@@ -208,6 +208,17 @@ export async function listWATemplates(): Promise<WATemplate[]> {
   return data.templates ?? [];
 }
 
+export async function createWATemplate(payload: {
+  name: string;
+  language?: string;
+  category: "MARKETING" | "UTILITY" | "AUTHENTICATION";
+  body: string;
+  examples: string[];
+}): Promise<{ id: string; status: string }> {
+  const { data } = await api.post("/platform/wa/templates", payload);
+  return data;
+}
+
 // --- Broadcast ---
 
 export type BroadcastStatus =

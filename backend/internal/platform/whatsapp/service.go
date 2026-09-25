@@ -291,6 +291,38 @@ func (s *Service) GetMedia(ctx context.Context, accountID uuid.UUID, mediaID str
 	return &Media{Data: b.Data, MimeType: b.MimeType, Filename: b.Filename}, nil
 }
 
+// CreateTemplateInput = payload buat template baru.
+type CreateTemplateInput struct {
+	Name     string
+	Language string
+	Category string   // MARKETING | UTILITY | AUTHENTICATION
+	Body     string   // teks body dengan {{1}}, {{2}}, …
+	Examples []string // contoh nilai tiap variabel (wajib bila ada variabel)
+}
+
+// CreateTemplate mendaftarkan message template baru ke Meta (status awal PENDING).
+func (s *Service) CreateTemplate(ctx context.Context, accountID uuid.UUID, in CreateTemplateInput) (id, status string, err error) {
+	acc, err := s.repo.AccountByID(ctx, accountID)
+	if err != nil {
+		return "", "", err
+	}
+	token, err := decrypt(acc.AccessTokenEnc)
+	if err != nil || token == "" {
+		return "", "", errors.New("whatsapp: akun belum punya access token")
+	}
+	bodyComp := map[string]any{"type": "BODY", "text": in.Body}
+	if len(in.Examples) > 0 {
+		bodyComp["example"] = map[string]any{"body_text": [][]string{in.Examples}}
+	}
+	payload := map[string]any{
+		"name":       in.Name,
+		"language":   orDefault(in.Language, "id"),
+		"category":   in.Category,
+		"components": []any{bodyComp},
+	}
+	return createTemplate(ctx, acc.WABAID, token, payload)
+}
+
 // ListTemplates mengambil daftar template milik akun dari Meta.
 func (s *Service) ListTemplates(ctx context.Context, accountID uuid.UUID) ([]Template, error) {
 	acc, err := s.repo.AccountByID(ctx, accountID)

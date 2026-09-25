@@ -3,6 +3,7 @@ package whatsapp
 import (
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -312,6 +313,66 @@ func (h *AdminHandler) ListTemplates(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"templates": tpls})
+}
+
+var validTemplateCategory = map[string]bool{"MARKETING": true, "UTILITY": true, "AUTHENTICATION": true}
+var templateNameRe = regexp.MustCompile(`^[a-z0-9_]{1,512}$`)
+
+type createTemplateReq struct {
+	Name     string   `json:"name"`
+	Language string   `json:"language"`
+	Category string   `json:"category"`
+	Body     string   `json:"body"`
+	Examples []string `json:"examples"`
+}
+
+// CreateTemplate mendaftarkan template baru ke Meta dari admin.
+func (h *AdminHandler) CreateTemplate(c *gin.Context) {
+	accID, ok := h.resolveAccountID(c)
+	if !ok {
+		return
+	}
+	var req createTemplateReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	req.Name = strings.TrimSpace(strings.ToLower(req.Name))
+	req.Body = strings.TrimSpace(req.Body)
+	req.Category = strings.ToUpper(strings.TrimSpace(req.Category))
+	if !templateNameRe.MatchString(req.Name) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "nama hanya huruf kecil, angka, underscore"})
+		return
+	}
+	if !validTemplateCategory[req.Category] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kategori: MARKETING/UTILITY/AUTHENTICATION"})
+		return
+	}
+	if req.Body == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "body wajib diisi"})
+		return
+	}
+	// Jumlah contoh harus = jumlah {{n}} di body.
+	varCount := strings.Count(req.Body, "{{")
+	var examples []string
+	for _, e := range req.Examples {
+		if e = strings.TrimSpace(e); e != "" {
+			examples = append(examples, e)
+		}
+	}
+	if len(examples) != varCount {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "jumlah contoh nilai harus sama dengan jumlah variabel {{n}}"})
+		return
+	}
+	id, status, err := h.svc.CreateTemplate(c.Request.Context(), accID, CreateTemplateInput{
+		Name: req.Name, Language: orDefault(strings.TrimSpace(req.Language), "id"),
+		Category: req.Category, Body: req.Body, Examples: examples,
+	})
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"id": id, "status": status})
 }
 
 // --- Broadcast ---

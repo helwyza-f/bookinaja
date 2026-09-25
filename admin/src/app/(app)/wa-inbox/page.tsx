@@ -22,6 +22,7 @@ import {
   getWAThread,
   replyWA,
   listWATemplates,
+  createWATemplate,
   patchWAContact,
   markWAThreadRead,
   addWANote,
@@ -759,15 +760,17 @@ function TemplateDialog({
   onSent: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { data: templates, isLoading, error } = useSWR(
+  const { data: templates, isLoading, error, mutate: mutateTpl } = useSWR(
     open ? "wa-templates" : null,
     listWATemplates,
   );
   const [picked, setPicked] = useState<WATemplate | null>(null);
   const [params, setParams] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const approved = (templates ?? []).filter((t) => t.status === "APPROVED");
+  const pending = (templates ?? []).filter((t) => t.status !== "APPROVED");
 
   function choose(t: WATemplate) {
     setPicked(t);
@@ -837,11 +840,28 @@ function TemplateDialog({
               <code> whatsapp_business_management</code>.
             </div>
           </div>
+        ) : creating ? (
+          <CreateTemplateForm
+            onCancel={() => setCreating(false)}
+            onCreated={async () => {
+              setCreating(false);
+              await mutateTpl();
+            }}
+          />
         ) : !picked ? (
           <div className="max-h-80 space-y-2 overflow-y-auto">
-            {approved.length === 0 ? (
-              <div className="text-sm text-muted-foreground">
-                Belum ada template approved. Buat dulu di WhatsApp Manager.
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => setCreating(true)}
+            >
+              <Plus className="mr-1 h-4 w-4" /> Buat template baru
+            </Button>
+            {approved.length === 0 && pending.length === 0 ? (
+              <div className="pt-1 text-sm text-muted-foreground">
+                Belum ada template. Buat lewat tombol di atas — approval Meta
+                beberapa menit–jam.
               </div>
             ) : (
               approved.map((t) => (
@@ -862,6 +882,22 @@ function TemplateDialog({
                 </button>
               ))
             )}
+            {pending.map((t) => (
+              <div
+                key={`p_${t.name}_${t.language}`}
+                className="flex flex-col gap-1 rounded-md border border-dashed p-3 opacity-60"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{t.name}</span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {t.status}
+                  </Badge>
+                </div>
+                <span className="line-clamp-2 text-xs text-muted-foreground">
+                  {t.body_text}
+                </span>
+              </div>
+            ))}
           </div>
         ) : (
           <div className="space-y-3">
@@ -904,6 +940,121 @@ function TemplateDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function CreateTemplateForm({
+  onCancel,
+  onCreated,
+}: {
+  onCancel: () => void;
+  onCreated: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<"MARKETING" | "UTILITY">("UTILITY");
+  const [body, setBody] = useState("");
+  const [examples, setExamples] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  const varCount = (body.match(/\{\{/g) || []).length;
+  // Sinkronkan jumlah input contoh dgn jumlah variabel.
+  useEffect(() => {
+    setExamples((prev) =>
+      Array.from({ length: varCount }, (_, i) => prev[i] ?? ""),
+    );
+  }, [varCount]);
+
+  async function submit() {
+    const cleanName = name.trim().toLowerCase();
+    if (!/^[a-z0-9_]+$/.test(cleanName)) {
+      toast.error("Nama hanya huruf kecil, angka, underscore");
+      return;
+    }
+    if (!body.trim()) {
+      toast.error("Body wajib diisi");
+      return;
+    }
+    if (examples.some((e) => !e.trim())) {
+      toast.error("Isi contoh nilai untuk tiap variabel {{n}}");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await createWATemplate({
+        name: cleanName,
+        category,
+        language: "id",
+        body: body.trim(),
+        examples,
+      });
+      toast.success(`Template dikirim ke Meta (status: ${res.status || "PENDING"})`);
+      onCreated();
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { error?: string } } };
+      toast.error(err?.response?.data?.error || "Gagal membuat template");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+      <div className="grid gap-1">
+        <Label className="text-xs">Nama (huruf kecil_underscore)</Label>
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="mis. konfirmasi_demo"
+          autoComplete="off"
+        />
+      </div>
+      <div className="grid gap-1">
+        <Label className="text-xs">Kategori</Label>
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value as "MARKETING" | "UTILITY")}
+          className="h-9 rounded-md border bg-background px-2 text-sm"
+        >
+          <option value="UTILITY">UTILITY (transaksional: konfirmasi/pengingat)</option>
+          <option value="MARKETING">MARKETING (promo/broadcast)</option>
+        </select>
+      </div>
+      <div className="grid gap-1">
+        <Label className="text-xs">Body (pakai {`{{1}}`}, {`{{2}}`} untuk variabel)</Label>
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          rows={4}
+          placeholder="Halo {{1}}, demo Bookinaja kamu terjadwal {{2}}. Sampai jumpa!"
+          className="resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        <p className="text-[10px] text-muted-foreground">
+          Jangan mulai/akhiri dengan variabel & jangan dua variabel berdampingan.
+        </p>
+      </div>
+      {examples.map((val, i) => (
+        <div key={i} className="grid gap-1">
+          <Label className="text-xs">Contoh nilai {`{{${i + 1}}}`}</Label>
+          <Input
+            value={val}
+            onChange={(e) =>
+              setExamples((p) => p.map((x, idx) => (idx === i ? e.target.value : x)))
+            }
+            placeholder={i === 0 ? "mis. Budi" : "mis. Rabu 14.00"}
+            autoComplete="off"
+          />
+        </div>
+      ))}
+      <div className="flex justify-end gap-2 pt-1">
+        <Button variant="ghost" onClick={onCancel}>
+          Kembali
+        </Button>
+        <Button onClick={submit} disabled={saving}>
+          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Kirim ke Meta
+        </Button>
+      </div>
+    </div>
   );
 }
 
