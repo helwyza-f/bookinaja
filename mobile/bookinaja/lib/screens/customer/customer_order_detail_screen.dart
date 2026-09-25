@@ -738,30 +738,24 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         ),
       );
 
-  // Auto-buka pembayaran untuk tenant pay_first: utamakan gateway otomatis bila
-  // ada, jika tidak buka sheet transfer/QRIS manual. Bila belum ada metode apa
-  // pun, biarkan customer bayar di kasir (tanpa modal).
+  // Auto-buka sheet pembayaran untuk tenant pay_first. PENTING: tak lagi memicu
+  // checkout online otomatis (itu bikin attempt pending orphan tiap buka layar) —
+  // cukup buka sheet, customer memilih & menekan CTA sendiri.
   Future<void> _autoPromptPayFirst(CustomerOrderDetail o) async {
     if (!mounted || _busy) return;
-    if (_hasGateway(o)) {
-      await _payOnline(o);
-    } else if (o.manualMethods.isNotEmpty) {
+    if (_hasGateway(o) || o.manualMethods.isNotEmpty) {
       await _pay(o);
     }
   }
 
   /// Satu pintu pembayaran: buka sheet metode yang memuat opsi "online otomatis"
-  /// (gateway) DAN metode manual (transfer/QRIS) sekaligus — tak lagi dua tombol
-  /// terpisah. Bila cuma satu rail aktif, langsung ke rail itu.
+  /// (gateway, radio) DAN metode manual (transfer/QRIS) sekaligus. Checkout/attempt
+  /// baru dibuat SETELAH customer menekan CTA — bukan saat sheet dibuka.
   Future<void> _pay(CustomerOrderDetail o) async {
     final hasG = _hasGateway(o);
     final methods = o.manualMethods;
     if (!hasG && methods.isEmpty) {
       BkToast.info(context, 'Metode pembayaran belum aktif', subtitle: 'Bayar di kasir atau hubungi tenant.');
-      return;
-    }
-    if (hasG && methods.isEmpty) {
-      await _payOnline(o);
       return;
     }
     final repo = context.read<CustomerBookingRepository>();
@@ -837,6 +831,7 @@ class _ManualPaySheet extends StatefulWidget {
 class _ManualPaySheetState extends State<_ManualPaySheet> {
   final _picker = ImagePicker();
   PaymentMethodOption? _method;
+  bool _onlineSelected = false; // opsi "bayar online otomatis" (gateway) dipilih
   final _noteCtrl = TextEditingController();
   String? _proofUrl;
   String? _proofLocalPath;
@@ -881,6 +876,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   }
 
   bool get _canSubmit {
+    if (_onlineSelected) return !_uploading;
     final m = _method;
     if (m == null || _uploading) return false;
     if (_needsProof(m) && (_proofUrl == null || _proofUrl!.isEmpty)) return false;
@@ -1089,16 +1085,30 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
             const SizedBox(height: 12),
             _proofRow(),
           ],
-          const SizedBox(height: 12),
-          TextField(
-            controller: _noteCtrl,
-            style: BKText.bodyLgN.copyWith(color: BK.ink),
-            decoration: InputDecoration(
-              labelText: 'Referensi / catatan (opsional)',
-              isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+          if (!_onlineSelected) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _noteCtrl,
+              style: BKText.bodyLgN.copyWith(color: BK.ink),
+              decoration: InputDecoration(
+                labelText: 'Referensi / catatan (opsional)',
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+              ),
             ),
-          ),
+          ],
+          if (_onlineSelected) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: Text(
+                'Kamu akan diarahkan ke halaman pembayaran aman (kartu/VA/QRIS). Status lunas otomatis setelah bayar.',
+                style: BKText.captionN.copyWith(color: BK.accent, height: 1.4),
+              ),
+            ),
+          ],
               ]),
             ),
           ),
@@ -1110,12 +1120,19 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                 style: FilledButton.styleFrom(
                     backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14), disabledBackgroundColor: BK.line),
                 onPressed: _canSubmit
-                    ? () => Navigator.pop(context, (method: _method!.code, note: _noteCtrl.text.trim(), proofUrl: _proofUrl ?? ''))
+                    ? () => Navigator.pop(
+                          context,
+                          _onlineSelected
+                              ? (method: _kOnlineMethod, note: '', proofUrl: '')
+                              : (method: _method!.code, note: _noteCtrl.text.trim(), proofUrl: _proofUrl ?? ''),
+                        )
                     : null,
                 child: Text(
-                    _method == null
-                        ? 'Pilih metode dulu'
-                        : (_uploading ? 'Mengunggah bukti…' : (needsProof && (_proofUrl == null || _proofUrl!.isEmpty) ? 'Upload bukti dulu' : 'Ajukan pembayaran')),
+                    _onlineSelected
+                        ? 'Bayar online otomatis'
+                        : _method == null
+                            ? 'Pilih metode dulu'
+                            : (_uploading ? 'Mengunggah bukti…' : (needsProof && (_proofUrl == null || _proofUrl!.isEmpty) ? 'Upload bukti dulu' : 'Ajukan pembayaran')),
                     style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ),
@@ -1128,26 +1145,33 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   /// Tile "bayar online otomatis" (gateway): pelunasan seketika tanpa verifikasi
   /// manual. Dipilih → tutup sheet & alihkan ke checkout (dihandle pemanggil).
   Widget _onlineTile() {
+    final on = _onlineSelected;
     return GestureDetector(
-      onTap: () => Navigator.pop(context, (method: _kOnlineMethod, note: '', proofUrl: '')),
+      onTap: () => setState(() {
+        _onlineSelected = true;
+        _method = null; // saling eksklusif dgn metode manual
+      }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: BK.accentSoft,
+          color: on ? BK.accentSoft : BK.card,
           borderRadius: BorderRadius.circular(BK.r14),
-          border: Border.all(color: BK.accent.withValues(alpha: 0.45)),
+          border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.5 : 1),
         ),
         child: Row(children: [
-          const Icon(Icons.bolt_rounded, size: 20, color: BK.accent),
+          Icon(on ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+              size: 20, color: on ? BK.accent : BK.ink3),
           const SizedBox(width: 10),
+          const Icon(Icons.bolt_rounded, size: 20, color: BK.accent),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Bayar online otomatis', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+              Text('Bayar online otomatis',
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
               const SizedBox(height: 1),
               Text('Kartu / VA / QRIS · lunas seketika', style: BKText.hintN.copyWith(color: BK.ink2)),
             ]),
           ),
-          const Icon(Icons.chevron_right_rounded, size: 20, color: BK.accent),
         ]),
       ),
     );
@@ -1181,7 +1205,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
             ? Icons.account_balance_wallet_outlined
             : Icons.account_balance_rounded;
     return GestureDetector(
-      onTap: () => setState(() => _method = m),
+      onTap: () => setState(() { _method = m; _onlineSelected = false; }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
@@ -1247,7 +1271,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GestureDetector(
-        onTap: () => setState(() => _method = m),
+        onTap: () => setState(() { _method = m; _onlineSelected = false; }),
         child: Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
