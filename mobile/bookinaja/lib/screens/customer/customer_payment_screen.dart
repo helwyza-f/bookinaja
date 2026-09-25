@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/bk_image.dart';
@@ -115,6 +118,29 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         'Gagal mengunggah bukti',
         subtitle: friendlyError(e),
       );
+    }
+  }
+
+  /// Unduh QR ke file sementara lalu tampilkan share sheet agar customer bisa
+  /// menyimpannya ke galeri/files atau membukanya dari perangkat lain.
+  Future<void> _saveQr(String url, String label) async {
+    if (url.isEmpty) return;
+    try {
+      final res = await http.get(Uri.parse(url));
+      if (res.statusCode != 200) throw Exception('http ${res.statusCode}');
+      final slug = label
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+          .replaceAll(RegExp(r'^-|-$'), '');
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        '${dir.path}/qris-${slug.isEmpty ? 'pembayaran' : slug}.png',
+      );
+      await file.writeAsBytes(res.bodyBytes);
+      await Share.shareXFiles([XFile(file.path)], subject: 'QRIS $label');
+    } catch (_) {
+      if (!mounted) return;
+      BkToast.error(context, 'Gagal menyimpan QRIS');
     }
   }
 
@@ -283,6 +309,10 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                     if (_method != null) ...[
                       const SizedBox(height: 8),
                       _instructionPanel(_method!),
+                      if (_method!.isManual) ...[
+                        const SizedBox(height: 12),
+                        _payStepsCard(_method!, info.amountDue),
+                      ],
                       if (_method!.isManual && _needsProof(_method!)) ...[
                         const SizedBox(height: 14),
                         _proofPicker(),
@@ -292,7 +322,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                         TextField(
                           controller: _note,
                           decoration: InputDecoration(
-                            hintText: 'Catatan (opsional)',
+                            hintText: 'Referensi / catatan (opsional)',
                             isDense: true,
                             filled: true,
                             fillColor: BK.card,
@@ -401,7 +431,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
           borderRadius: BorderRadius.circular(BK.rSm),
         ),
         child: Text(
-          'Setelah menekan tombol bayar, kamu akan diarahkan ke halaman pembayaran aman. Pilih QRIS, virtual account, atau e-wallet yang tersedia; status diperbarui otomatis.',
+          'Pilih QRIS, VA, atau e-wallet di halaman pembayaran.',
           style: BKText.bodySmN.copyWith(color: BK.accent, height: 1.4),
         ),
       );
@@ -431,14 +461,32 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             if (m.qrImageUrl.isNotEmpty) ...[
               const SizedBox(height: 10),
               Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(BK.r10),
-                  child: BkImage(
-                    m.qrImageUrl,
-                    height: 200,
-                    fit: BoxFit.contain,
-                    error: const SizedBox.shrink(),
-                  ),
+                child: Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(BK.r10),
+                      child: BkImage(
+                        m.qrImageUrl,
+                        height: 200,
+                        fit: BoxFit.contain,
+                        error: const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => _saveQr(m.qrImageUrl, m.label),
+                      icon: const Icon(Icons.download_rounded, size: 18),
+                      label: const Text('Simpan QRIS'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: BK.accent,
+                        side: const BorderSide(color: BK.accent),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 11,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ] else ...[
@@ -450,9 +498,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             ],
             const SizedBox(height: 10),
             Text(
-              'Scan, bayar tepat sesuai nominal, unggah bukti, lalu kirim. '
-              'Diverifikasi manual oleh tim Bookinaja — mohon tunggu, tidak '
-              'instan. Kode referensi muncul setelah dikirim.',
+              'Verifikasi manual oleh tim Bookinaja.',
               style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
             ),
           ],
@@ -471,14 +517,32 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         children: [
           if (m.qrImageUrl.isNotEmpty) ...[
             Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(BK.r10),
-                child: BkImage(
-                  m.qrImageUrl,
-                  height: 200,
-                  fit: BoxFit.contain,
-                  error: const SizedBox.shrink(),
-                ),
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(BK.r10),
+                    child: BkImage(
+                      m.qrImageUrl,
+                      height: 200,
+                      fit: BoxFit.contain,
+                      error: const SizedBox.shrink(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _saveQr(m.qrImageUrl, m.label),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('Simpan QRIS'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: BK.accent,
+                      side: const BorderSide(color: BK.accent),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 11,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 10),
@@ -551,88 +615,249 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
 
   Widget _proofPicker() {
     if (_proofLocalPath != null) {
-      // Preview thumbnail bukti + aksi ganti, agar customer yakin gambar benar.
-      return Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(BK.r10),
-            child: Image.file(
-              File(_proofLocalPath!),
-              width: 56,
-              height: 56,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                width: 56,
-                height: 56,
-                color: BK.card2,
-                child: const Icon(Icons.image_outlined, color: BK.ink3),
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BK.liveSoft,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.live, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(BK.r10),
+              child: Image.file(
+                File(_proofLocalPath!),
+                width: 72,
+                height: 72,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: 72,
+                  height: 72,
+                  color: BK.card2,
+                  child: const Icon(Icons.image_outlined, color: BK.ink3),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      _uploading ? Icons.upload_rounded : Icons.check_circle,
-                      size: 16,
-                      color: _uploading ? BK.ink3 : BK.live,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _uploading ? 'Mengunggah…' : 'Bukti siap dikirim',
-                      style: BKText.bodySm.copyWith(
-                        fontWeight: FontWeight.w700,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        _uploading ? Icons.upload_rounded : Icons.check_circle,
+                        size: 19,
                         color: _uploading ? BK.ink3 : BK.live,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                GestureDetector(
-                  onTap: _uploading ? null : _chooseProofSource,
-                  child: Text(
-                    'Ganti bukti',
-                    style: BKText.caption.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: BK.accent,
-                    ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          _uploading
+                              ? 'Mengunggah bukti…'
+                              : 'Bukti siap dikirim',
+                          style: BKText.bodyMd.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: _uploading ? BK.ink3 : BK.live,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: _uploading ? null : _chooseProofSource,
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                    label: const Text('Ganti bukti'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: BK.accent,
-              side: const BorderSide(color: BK.line),
-              padding: const EdgeInsets.symmetric(vertical: 13),
+    return InkWell(
+      onTap: _uploading ? null : _chooseProofSource,
+      borderRadius: BorderRadius.circular(BK.radius),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        decoration: BoxDecoration(
+          color: BK.accentSoft,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.accent, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
+                color: BK.accent,
+                shape: BoxShape.circle,
+              ),
+              child: _uploading
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.add_photo_alternate_rounded,
+                      size: 25,
+                      color: Colors.white,
+                    ),
             ),
-            onPressed: _uploading ? null : _chooseProofSource,
-            icon: _uploading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.upload_file, size: 18, color: BK.accent),
-            label: Text(
-              _uploading ? 'Mengunggah…' : 'Upload bukti transfer',
-              style: BKText.bodyMd,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _uploading
+                              ? 'Mengunggah bukti…'
+                              : 'Unggah bukti pembayaran',
+                          style: BKText.bodyLg.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: BK.ink,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: BK.crit,
+                          borderRadius: BorderRadius.circular(BK.r10),
+                        ),
+                        child: Text(
+                          'WAJIB',
+                          style: BKText.small.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Ketuk untuk ambil foto atau pilih dari galeri',
+                    style: BKText.bodySmN.copyWith(color: BK.ink2),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right_rounded, color: BK.accent),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<String> _paySteps(PayMethod m, int amount) {
+    final nominal = 'Rp${rupiah(amount)}';
+    final isQris =
+        m.category.toLowerCase().contains('qris') ||
+        m.code.toLowerCase().contains('qris');
+    if (isQris) {
+      return [
+        'Scan QRIS atau simpan ke galeri.',
+        'Bayar tepat sebesar $nominal.',
+        'Screenshot bukti pembayaran.',
+        'Unggah bukti, lalu ajukan.',
+      ];
+    }
+    if (m.accountNumber.isNotEmpty) {
+      return [
+        'Transfer tepat $nominal ke rekening di atas.',
+        'Screenshot bukti transfer.',
+        'Unggah bukti, lalu ajukan.',
+      ];
+    }
+    return [
+      'Bayar tepat sebesar $nominal sesuai instruksi metode.',
+      'Screenshot bukti pembayaran.',
+      'Unggah bukti, lalu ajukan.',
+    ];
+  }
+
+  Widget _payStepsCard(PayMethod method, int amount) {
+    final steps = _paySteps(method, amount);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: BK.card2,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'CARA BAYAR',
+            style: BKText.caption.copyWith(
+              fontWeight: FontWeight.w800,
+              color: BK.ink3,
+              letterSpacing: 0.5,
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          for (var i = 0; i < steps.length; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: i == steps.length - 1 ? 0 : 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: BK.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: BKText.caption.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      steps[i],
+                      style: BKText.bodySmN.copyWith(
+                        color: BK.ink2,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -664,7 +889,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
               : Text(
                   _method?.isGateway == true
                       ? 'Bayar online · Rp${rupiah(info.amountDue)}'
-                      : 'Kirim pembayaran · Rp${rupiah(info.amountDue)}',
+                      : 'Ajukan pembayaran · Rp${rupiah(info.amountDue)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: BKText.bodyLg.copyWith(
