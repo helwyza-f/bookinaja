@@ -44,7 +44,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   final _promo = TextEditingController();
   final _dateScroll = ScrollController();
 
-  static const double _dateItemExtent = 54 + 8; // lebar chip + separator
+  static const double _dateItemExtent = 62 + 8; // lebar chip + separator
 
   // Auto-scroll ke step yang baru terungkap — hanya reveal pertama (mengikuti
   // admin), supaya mengubah pilihan lama tidak menyentak halaman.
@@ -335,7 +335,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     children: [
       Expanded(
         child: SizedBox(
-          height: 64,
+          height: 72,
           child: ListView.separated(
             controller: _dateScroll,
             scrollDirection: Axis.horizontal,
@@ -358,7 +358,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 borderRadius: BorderRadius.circular(BK.rSm),
                 onTap: () => c.setDate(d),
                 child: Container(
-                  width: 54,
+                  width: 62,
                   decoration: BoxDecoration(
                     color: on ? BK.accent : BK.card,
                     borderRadius: BorderRadius.circular(BK.rSm),
@@ -383,11 +383,12 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         '${d.day}',
-                        style: BKText.t17.copyWith(
+                        style: BKText.h2.copyWith(
                           color: on ? Colors.white : BK.ink,
+                          height: 1,
                         ),
                       ),
                     ],
@@ -403,8 +404,8 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         borderRadius: BorderRadius.circular(BK.rSm),
         onTap: () => _pickDate(c),
         child: Container(
-          width: 48,
-          height: 64,
+          width: 52,
+          height: 72,
           decoration: BoxDecoration(
             color: BK.card,
             borderRadius: BorderRadius.circular(BK.rSm),
@@ -412,7 +413,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           ),
           child: const Icon(
             Icons.calendar_month_outlined,
-            size: 22,
+            size: 24,
             color: BK.accent,
           ),
         ),
