@@ -3,28 +3,33 @@ import 'package:flutter/material.dart';
 import '../data/id_regions.dart';
 import '../theme.dart';
 
-/// Pemilih Provinsi → Kota/Kabupaten (bertingkat). Provinsi lengkap (34);
-/// kota bisa ratusan → dibuka lewat sheet dengan pencarian. Ganti provinsi
-/// mereset kota. Dataset dari [IdRegions] (aset lokal).
+/// Pemilih Provinsi → Kota/Kabupaten → Kecamatan (bertingkat). Provinsi lengkap
+/// (34); kota/kecamatan bisa ratusan → dibuka lewat sheet dgn pencarian. Ganti
+/// provinsi mereset kota+kecamatan; ganti kota mereset kecamatan. Dataset dari
+/// [IdRegions] (aset lokal).
 class RegionPicker extends StatelessWidget {
   const RegionPicker({
     super.key,
     required this.province,
     required this.city,
+    required this.district,
     required this.onChanged,
     this.enabled = true,
   });
 
   final String province;
   final String city;
+  final String district;
 
-  /// Dipanggil dengan (provinsi, kota). Saat provinsi berganti, kota dikosongkan.
-  final void Function(String province, String city) onChanged;
+  /// Dipanggil dengan (provinsi, kota, kecamatan). Ganti provinsi → kota &
+  /// kecamatan dikosongkan; ganti kota → kecamatan dikosongkan.
+  final void Function(String province, String city, String district) onChanged;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final cityEnabled = enabled && province.isNotEmpty;
+    final districtEnabled = cityEnabled && city.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -37,7 +42,7 @@ class RegionPicker extends StatelessWidget {
               ? null
               : () async {
                   final sel = await _pickSheet(context, 'Pilih Provinsi', IdRegions.provinces, province);
-                  if (sel != null) onChanged(sel, ''); // reset kota
+                  if (sel != null) onChanged(sel, '', ''); // reset kota + kecamatan
                 },
         ),
         const SizedBox(height: 12),
@@ -50,7 +55,21 @@ class RegionPicker extends StatelessWidget {
               ? null
               : () async {
                   final sel = await _pickSheet(context, 'Pilih Kota / Kabupaten', IdRegions.citiesOf(province), city);
-                  if (sel != null) onChanged(province, sel);
+                  if (sel != null) onChanged(province, sel, ''); // reset kecamatan
+                },
+        ),
+        const SizedBox(height: 12),
+        _field(
+          context,
+          label: 'KECAMATAN',
+          value: district,
+          hint: city.isEmpty ? 'Pilih kota dulu' : 'Pilih kecamatan',
+          onTap: !districtEnabled
+              ? null
+              : () async {
+                  final sel = await _pickSheet(
+                      context, 'Pilih Kecamatan', IdRegions.districtsOf(province, city), district);
+                  if (sel != null) onChanged(province, city, sel);
                 },
         ),
       ],

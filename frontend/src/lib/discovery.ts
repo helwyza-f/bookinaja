@@ -1,5 +1,44 @@
 import { getTenantUrl } from "@/lib/tenant";
 
+// Rapikan nama wilayah: gabungkan deret huruf tunggal ("B A T A M" → "Batam")
+// lalu Title Case ringan. Aman untuk data lama (ter-spasi) & baru.
+export function normalizeRegion(raw?: string): string {
+  const s = String(raw || "").trim().replace(/\s+/g, " ");
+  if (!s) return "";
+  const merged: string[] = [];
+  let buf: string[] = [];
+  for (const t of s.split(" ")) {
+    if (t.length === 1 && /[A-Za-z]/.test(t)) {
+      buf.push(t);
+    } else {
+      if (buf.length) {
+        merged.push(buf.join(""));
+        buf = [];
+      }
+      merged.push(t);
+    }
+  }
+  if (buf.length) merged.push(buf.join(""));
+  return merged
+    .map((w) => {
+      const up = w.toUpperCase();
+      if (up === "DKI" || up === "DI") return up;
+      return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w;
+    })
+    .join(" ");
+}
+
+// Label lokasi kartu: "Kecamatan, Kota" (fallback Kota / Provinsi).
+export function tenantLocationLabel(t: {
+  district?: string;
+  city?: string;
+  province?: string;
+}): string {
+  const parts = [normalizeRegion(t.district), normalizeRegion(t.city)].filter(Boolean);
+  if (parts.length) return parts.join(", ");
+  return normalizeRegion(t.province);
+}
+
 export type DiscoveryTenant = {
   id: string;
   item_kind?: "tenant" | "post";
@@ -17,6 +56,7 @@ export type DiscoveryTenant = {
   open_time?: string;
   close_time?: string;
   // Wilayah manusiawi (kartu Jelajah) — biar customer scan lokasi tanpa buka profil.
+  district?: string;
   city?: string;
   province?: string;
   resource_count?: number;

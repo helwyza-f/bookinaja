@@ -54,11 +54,11 @@ func (r *Repository) getUserCacheKey(id string) string {
 func (r *Repository) getPublicTenantsCacheKey() string {
 	// v4: tambah city/province (wilayah kartu Jelajah) — bump agar cache lama
 	// (tanpa field lokasi) tak dipakai setelah deploy.
-	return "tenant:public:list:v4"
+	return "tenant:public:list:v5"
 }
 
 func (r *Repository) getPublicDiscoverFeedCacheKey() string {
-	return "discover:public:feed:v3"
+	return "discover:public:feed:v4"
 }
 
 func (r *Repository) getPlatformBooleanSettingCacheKey(key string) string {
@@ -691,6 +691,7 @@ func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryIt
 			tenants.business_type,
 			tenants.latitude,
 			tenants.longitude,
+			COALESCE(tenants.district, '') AS district,
 			COALESCE(tenants.city, '') AS city,
 			COALESCE(tenants.province, '') AS province,
 			COALESCE(tenants.tagline, '') AS tagline,
@@ -843,6 +844,7 @@ func (r *Repository) listPublicTenantsLegacy(ctx context.Context) ([]TenantDirec
 			tenants.business_type,
 			tenants.latitude,
 			tenants.longitude,
+			COALESCE(tenants.district, '') AS district,
 			COALESCE(tenants.city, '') AS city,
 			COALESCE(tenants.province, '') AS province,
 			COALESCE(tenants.tagline, '') AS tagline,
@@ -1143,7 +1145,7 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
             name=:name, slogan=:slogan, tagline=:tagline, about_us=:about_us, 
             features=:features, address=:address, open_time=:open_time,
             close_time=:close_time, is_24h=:is_24h, timezone=:timezone,
-            province=:province, city=:city, business_age=:business_age, logo_url=:logo_url, banner_url=:banner_url,
+            province=:province, city=:city, district=:district, business_age=:business_age, logo_url=:logo_url, banner_url=:banner_url,
             gallery=:gallery, business_category=:business_category, primary_color=:primary_color, 
             landing_page_config=:landing_page_config, landing_theme_config=:landing_theme_config, booking_form_config=:booking_form_config,
             whatsapp_number=:whatsapp_number, phone=:phone, business_email=:business_email,

@@ -32,6 +32,7 @@ import {
   getDiscoverySurfaceLabel,
   discoveryTypeLabel,
   isNextOptimizableImage,
+  tenantLocationLabel,
 } from "@/lib/discovery";
 
 export function DiscoverySectionHeading({
@@ -297,12 +298,10 @@ export function DiscoveryShowcaseCard({
                   <p className="mt-1 line-clamp-1 text-sm text-slate-500">
                     {getDiscoveryItemTitle(tenant)}
                   </p>
-                  {tenant.city || tenant.province ? (
+                  {tenantLocationLabel(tenant) ? (
                     <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-slate-500">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="truncate">
-                        {[tenant.city, tenant.province].filter(Boolean).join(", ")}
-                      </span>
+                      <span className="truncate">{tenantLocationLabel(tenant)}</span>
                     </p>
                   ) : null}
                 </>
@@ -479,12 +478,10 @@ export function DiscoveryCompactCard({
             {showTagline ? (
               <p className="line-clamp-1 text-[13px] font-medium text-slate-500">{tagline}</p>
             ) : null}
-            {!isPost && (tenant.city || tenant.province) ? (
+            {!isPost && tenantLocationLabel(tenant) ? (
               <p className="flex items-center gap-1 text-xs font-medium text-slate-500">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                <span className="truncate">
-                  {[tenant.city, tenant.province].filter(Boolean).join(", ")}
-                </span>
+                <span className="truncate">{tenantLocationLabel(tenant)}</span>
               </p>
             ) : null}
             <p className="line-clamp-2 text-sm leading-6 text-slate-500">{summary}</p>

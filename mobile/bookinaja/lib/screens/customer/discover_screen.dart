@@ -961,7 +961,7 @@ class _TenantCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   _subLine(open),
-                  if (t.city.isNotEmpty) ...[
+                  if (t.locationLabel.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -969,7 +969,7 @@ class _TenantCard extends StatelessWidget {
                         const SizedBox(width: 3),
                         Expanded(
                           child: Text(
-                            t.province.isNotEmpty ? '${t.city}, ${t.province}' : t.city,
+                            t.locationLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: BKText.captionN,

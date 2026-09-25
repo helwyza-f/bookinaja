@@ -54,6 +54,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   String _age = '';
   String _province = '';
   String _city = '';
+  String _district = '';
   double? _lat;
   double? _lng;
 
@@ -91,6 +92,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
         _age = s('business_age');
         _province = s('province');
         _city = s('city');
+        _district = s('district');
         _address.text = s('address');
         _note.text = s('location_note');
         _lat = (p['latitude'] as num?)?.toDouble();
@@ -123,6 +125,12 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       BkToast.error(context, 'Nama usaha wajib diisi');
       return;
     }
+    // Wilayah wajib (Provinsi → Kota → Kecamatan) agar customer bisa scan lokasi
+    // di Jelajah sampai tingkat kecamatan.
+    if (_province.isEmpty || _city.isEmpty || _district.isEmpty) {
+      BkToast.error(context, 'Lengkapi Provinsi, Kota, dan Kecamatan');
+      return;
+    }
     // Lokasi wajib hanya untuk mode booking (pelanggan datang ke tempat). Kasir-
     // saja boleh tanpa titik peta. Selaras dgn locationRequired(mode) di backend.
     final bookingEnabled = context.read<AuthController>().bookingEnabled;
@@ -144,6 +152,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       body['business_age'] = _age;
       body['province'] = _province;
       body['city'] = _city;
+      body['district'] = _district;
       body['address'] = _address.text.trim();
       body['location_note'] = _note.text.trim();
       // Jangan set null → agar tak menimpa titik lama bila belum dipilih.
@@ -221,10 +230,12 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                       RegionPicker(
                         province: _province,
                         city: _city,
+                        district: _district,
                         enabled: !_saving,
-                        onChanged: (prov, city) => setState(() {
+                        onChanged: (prov, city, district) => setState(() {
                           _province = prov;
                           _city = city;
+                          _district = district;
                         }),
                       ),
                       const SizedBox(height: 26),

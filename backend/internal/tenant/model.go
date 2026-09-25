@@ -654,6 +654,7 @@ type Tenant struct {
 	// tanpa field tujuan menggagalkan seluruh scan.
 	Province    string `db:"province" json:"province"`
 	City        string `db:"city" json:"city"`
+	District    string `db:"district" json:"district"`
 	BusinessAge string `db:"business_age" json:"business_age"`
 
 	// --- RECEIPT & PRINTER SETTINGS ---
@@ -1111,7 +1112,8 @@ type TenantDirectoryItem struct {
 	Latitude         *float64  `db:"latitude" json:"latitude,omitempty"`
 	Longitude        *float64  `db:"longitude" json:"longitude,omitempty"`
 	// Wilayah manusiawi untuk kartu Jelajah (biar customer scan lokasi tanpa buka
-	// profil). city/province dari Informasi Usaha (migrasi 000094).
+	// profil). city/province dari Informasi Usaha (migrasi 000094), district 000121.
+	District         string    `db:"district" json:"district"`
 	City             string    `db:"city" json:"city"`
 	Province         string    `db:"province" json:"province"`
 	Tagline          string    `db:"tagline" json:"tagline"`

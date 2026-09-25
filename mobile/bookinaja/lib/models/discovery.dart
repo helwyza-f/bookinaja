@@ -21,6 +21,7 @@ class TenantDirectoryItem {
   final double? latitude;
   final double? longitude;
   // Wilayah manusiawi untuk kartu Jelajah (scan lokasi tanpa buka profil).
+  final String district;
   final String city;
   final String province;
   // Segmen feed gabungan: mode bisnis + jenis penawaran (untuk badge & routing).
@@ -50,6 +51,7 @@ class TenantDirectoryItem {
     this.tags = const [],
     this.latitude,
     this.longitude,
+    this.district = '',
     this.city = '',
     this.province = '',
     this.appMode = 'booking_pos',
@@ -87,6 +89,47 @@ class TenantDirectoryItem {
       ? logoUrl
       : (featuredImageUrl.isNotEmpty ? featuredImageUrl : bannerUrl);
 
+  /// Label lokasi untuk kartu Jelajah: "Kecamatan, Kota" (fallback ke Kota /
+  /// Provinsi). Dinormalisasi agar data lama ter-spasi per huruf ("B A T A M")
+  /// tetap tampil rapi ("Batam").
+  String get locationLabel {
+    final parts = [normalizeRegion(district), normalizeRegion(city)]
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) {
+      final prov = normalizeRegion(province);
+      return prov;
+    }
+    return parts.join(', ');
+  }
+
+  /// Rapikan nama wilayah: gabungkan deret huruf tunggal (mis. "B A T A M" →
+  /// "Batam") lalu Title Case ringan. Aman untuk data lama/baru.
+  static String normalizeRegion(String raw) {
+    final s = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (s.isEmpty) return '';
+    final toks = s.split(' ');
+    final merged = <String>[];
+    final buf = <String>[];
+    for (final t in toks) {
+      if (t.length == 1 && RegExp(r'[A-Za-z]').hasMatch(t)) {
+        buf.add(t);
+      } else {
+        if (buf.isNotEmpty) {
+          merged.add(buf.join());
+          buf.clear();
+        }
+        merged.add(t);
+      }
+    }
+    if (buf.isNotEmpty) merged.add(buf.join());
+    return merged.map((w) {
+      final up = w.toUpperCase();
+      if (up == 'DKI' || up == 'DI') return up;
+      return w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase();
+    }).join(' ');
+  }
+
   static int _money(dynamic v) =>
       v is num ? v.round() : int.tryParse('$v') ?? 0;
   static List<String> _strList(dynamic v) => v is List
@@ -112,6 +155,7 @@ class TenantDirectoryItem {
         tags: _strList(j['discovery_tags']),
         latitude: (j['latitude'] as num?)?.toDouble(),
         longitude: (j['longitude'] as num?)?.toDouble(),
+        district: '${j['district'] ?? ''}',
         city: '${j['city'] ?? ''}',
         province: '${j['province'] ?? ''}',
         appMode: '${j['app_mode'] ?? 'booking_pos'}',
