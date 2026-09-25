@@ -22,6 +22,7 @@ import 'tenant_resource_catalog_screen.dart';
 import 'dinein_menu_screen.dart';
 import '../../ui/mascot.dart';
 import '../../ui/analytics.dart';
+import '../../ui/active_pricing_banner.dart';
 import 'review_widgets.dart';
 
 /// Tenant detail sebagai landing mini: orientasi, trust, lalu pilih resource.
@@ -379,6 +380,13 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             if (_infoOnly(p)) ...[
                               const SizedBox(height: 16),
                               _kasirLangsungBanner(),
+                            ],
+                            // Banner aturan harga aktif (happy hour/jam sibuk) —
+                            // sadar mode: berlaku ke booking maupun menu, jadi
+                            // dipasang di level landing tenant ini.
+                            if (p.id.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              ActivePricingBanner(tenantId: p.id, margin: EdgeInsets.zero),
                             ],
                             // --- Penawaran utama: Pilihan unit (booking/hybrid) ---
                             // Section Resource hanya untuk bisnis booking; tenant
