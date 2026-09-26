@@ -554,6 +554,11 @@ class SettingsRepository {
   /// POST /admin/tenant/unpublish → sembunyikan bisnis dari customer.
   Future<void> unpublishTenant() => _api.post('/admin/tenant/unpublish');
 
+  /// POST /admin/tenant/onboarding/guided-done → tandai Guided Setup Flow
+  /// selesai/ditutup (done=true) atau tampilkan ulang (done=false). Server-side.
+  Future<void> markGuidedSetupDone({bool done = true}) =>
+      _api.post('/admin/tenant/onboarding/guided-done', body: {'done': done});
+
   /// GET /admin/tenant/dinein-readiness → {published, ready, blocking[], warnings[]}.
   /// Kesiapan tayang "Makan di tempat" (dine-in) untuk tenant kasir/F&B.
   Future<Map<String, dynamic>> dineInReadiness() async {

@@ -148,10 +148,10 @@ function NewWorkspaceContent() {
       }
       clearStoredSignupIntent();
       toast.success("Bisnis berhasil dibuat. Lanjut setup.");
-      // Mirror mobile: create workspace → langsung ke admin (dashboard sudah
-      // menampilkan checklist Setup Bisnis dari onboarding-summary). Tinggalkan
-      // step-machine /app/onboarding/* yang tak ada di mobile.
-      window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard"));
+      // Create workspace → Guided Setup Flow (walkthrough terpandu). Halaman itu
+      // membaca onboarding-summary; bila sudah tayang/selesai ia mengarahkan ke
+      // dashboard sendiri. Menggantikan lompatan langsung ke dashboard.
+      window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/onboarding"));
     } catch (error) {
       const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(message || "Bisnis belum berhasil dibuat.");

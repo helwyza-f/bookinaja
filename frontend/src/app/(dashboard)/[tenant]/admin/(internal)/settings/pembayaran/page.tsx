@@ -32,6 +32,7 @@ const SECTIONS: { label: string; items: PaymentTile[] }[] = [
   {
     label: "Metode & transaksi",
     items: [
+      { href: "/admin/settings/payment-setup", title: "Setup Pembayaran", sub: "Panduan aktifkan pembayaran online", icon: Wallet },
       { href: "/admin/settings/payment-methods", title: "Metode Bayar", sub: "Transfer, cash, QRIS & gateway", icon: Landmark },
       { href: "/admin/settings/qris-bookinaja", title: "QRIS Bookinaja", sub: "Verifikasi manual oleh tim Bookinaja", icon: QrCode },
       { href: "/admin/settings/saldo-bookinaja", title: "Saldo Bookinaja", sub: "Saldo payable & penarikan", icon: Wallet },

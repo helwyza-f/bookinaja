@@ -48,6 +48,7 @@ const DASHBOARD_PERMISSIONS = [
 const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/setup", ownerOnly: true },
   { prefix: "/admin/referral", ownerOnly: true },
+  { prefix: "/admin/onboarding", permissions: ["settings.content"] },
   { prefix: "/admin/brand", permissions: ["settings.content"] },
   { prefix: "/admin/feedback", ownerOnly: true },
   { prefix: "/admin/community", ownerOnly: true },
@@ -59,6 +60,8 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/payment-gateway", permissions: ["settings.payments"], anyFeatures: ["payment_method_management"] },
   { prefix: "/admin/settings/pembayaran", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/payment-policy", permissions: ["settings.payments"] },
+  { prefix: "/admin/settings/payment-setup", permissions: ["settings.payments"] },
+  { prefix: "/admin/settings/pricing-rules", permissions: ["settings.content"], anyFeatures: ["pricing_rules_flexible"] },
   { prefix: "/admin/settings/nota", permissions: ["settings.receipts"], feature: "advanced_receipt_branding" },
   { prefix: "/admin/settings/smart-point", ownerOnly: true, feature: "smart_device" },
   { prefix: "/admin/settings", ownerOnly: true },

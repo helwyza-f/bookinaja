@@ -4,6 +4,7 @@ import {
   BriefcaseBusiness,
   CalendarRange,
   ClipboardList,
+  Clock3,
   CreditCard,
   History,
   ReceiptText,
@@ -235,6 +236,16 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/promo",
     icon: TicketPercent,
     hint: "Voucher & diskon",
+    group: "sell",
+    modes: ["booking_only", "booking_pos"],
+  },
+  {
+    // Aturan harga fleksibel (Pro) — mirror pricing_rules_screen mobile.
+    // Happy hour / peak berbasis hari & jam; relevan saat booking aktif.
+    label: "Aturan harga",
+    href: "/admin/settings/pricing-rules",
+    icon: Clock3,
+    hint: "Happy hour / peak otomatis",
     group: "sell",
     modes: ["booking_only", "booking_pos"],
   },

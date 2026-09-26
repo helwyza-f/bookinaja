@@ -1951,6 +1951,23 @@ type tenantOnboardingSnapshot struct {
 	FnbItemsCount      int  `db:"fnb_items_count"`
 	PaymentReady       bool `db:"payment_ready"`
 	IsPublished        bool `db:"is_published"`
+	// GuidedSetupDone: owner sudah menyelesaikan/menutup Guided Setup Flow
+	// (walkthrough terpandu). Server-side agar konsisten lintas device.
+	GuidedSetupDone bool `db:"guided_setup_done"`
+}
+
+// SetGuidedSetupDone menandai (atau membatalkan) penyelesaian Guided Setup Flow.
+// done=true → set timestamp sekarang; done=false → NULL (bisa dipakai untuk
+// menampilkan ulang alur terpandu). Tidak menyentuh cache publik.
+func (r *Repository) SetGuidedSetupDone(ctx context.Context, tenantID uuid.UUID, done bool) error {
+	var q string
+	if done {
+		q = `UPDATE tenants SET onboarding_guided_completed_at = NOW(), updated_at = NOW() WHERE id = $1`
+	} else {
+		q = `UPDATE tenants SET onboarding_guided_completed_at = NULL, updated_at = NOW() WHERE id = $1`
+	}
+	_, err := r.db.ExecContext(ctx, q, tenantID)
+	return err
 }
 
 // SetTenantPublished mengubah status terbit tenant lalu membust cache publik
@@ -2234,7 +2251,12 @@ func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID u
 				SELECT COALESCE(is_published, false)
 				FROM tenants
 				WHERE id = $1
-			) AS is_published
+			) AS is_published,
+			(
+				SELECT onboarding_guided_completed_at IS NOT NULL
+				FROM tenants
+				WHERE id = $1
+			) AS guided_setup_done
 	`, tenantID)
 	if err != nil {
 		return nil, err

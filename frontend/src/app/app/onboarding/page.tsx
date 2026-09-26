@@ -19,9 +19,9 @@ export default function OnboardingPage() {
           router.replace("/app/workspaces/new");
           return;
         }
-        // Mirror mobile: Setup Bisnis = checklist onboarding-summary di dalam
-        // admin (dashboard), bukan step-machine terpisah. Masuk ke admin.
-        window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard"));
+        // Setup Bisnis = Guided Setup Flow terpandu di dalam admin. Halaman itu
+        // sendiri mengarahkan ke dashboard bila onboarding sudah selesai/tayang.
+        window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/onboarding"));
       } catch {
         if (alive) router.replace("/login?next=/app/onboarding");
       }

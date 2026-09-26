@@ -573,6 +573,10 @@ type TenantOnboardingSummary struct {
 	// CanPublish = semua langkah WAJIB terpenuhi (boleh menekan "Terbitkan").
 	IsPublished bool `json:"is_published"`
 	CanPublish  bool `json:"can_publish"`
+	// GuidedSetupDone: owner sudah menyelesaikan/menutup Guided Setup Flow.
+	// Klien memakainya untuk memutuskan menampilkan walkthrough terpandu atau
+	// langsung ke dashboard.
+	GuidedSetupDone bool `json:"guided_setup_done"`
 }
 
 // Tenant adalah jantung dari sistem Multi-Tenant lo, menyimpan data branding dan konfigurasi publik

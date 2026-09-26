@@ -38,6 +38,7 @@ import 'expenses_screen.dart';
 import 'fnb_menu_screen.dart';
 import 'subscription_screen.dart';
 import 'onboarding_progress_screen.dart';
+import 'guided_setup_screen.dart';
 import 'dinein_publish_screen.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
@@ -393,7 +394,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
       padding: const EdgeInsets.only(bottom: 18),
       child: GestureDetector(
         onTap: () async {
-          await Navigator.of(context).push(adaptiveRoute(const OnboardingProgressScreen()));
+          await Navigator.of(context).push(adaptiveRoute(const GuidedSetupScreen()));
           _load(); // refresh saat kembali (mungkin sudah terbit / selesai)
         },
         child: BKCard(

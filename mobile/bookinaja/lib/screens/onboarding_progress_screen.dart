@@ -809,17 +809,24 @@ class OnboardingProgress {
   final List<OnboardingTask> tasks;
   final bool isPublished;
   final bool canPublish;
+  final bool guidedSetupDone;
 
-  const OnboardingProgress({this.tasks = const [], this.isPublished = false, this.canPublish = false});
+  const OnboardingProgress({
+    this.tasks = const [],
+    this.isPublished = false,
+    this.canPublish = false,
+    this.guidedSetupDone = false,
+  });
 
   /// Backend (tenant.TenantOnboardingSummary) mengirim `steps` + is_published +
-  /// can_publish.
+  /// can_publish + guided_setup_done.
   factory OnboardingProgress.fromJson(Map json) {
     final raw = json['steps'] is List ? json['steps'] as List : const [];
     return OnboardingProgress(
       tasks: raw.whereType<Map>().map((e) => OnboardingTask.fromJson(Map<String, dynamic>.from(e))).toList(),
       isPublished: json['is_published'] == true,
       canPublish: json['can_publish'] == true,
+      guidedSetupDone: json['guided_setup_done'] == true,
     );
   }
 }
@@ -828,6 +835,7 @@ class OnboardingTask {
   final String id;
   final String name;
   final String description;
+  final String href;
   final bool completed;
   final bool required;
 
@@ -835,6 +843,7 @@ class OnboardingTask {
     required this.id,
     required this.name,
     required this.description,
+    this.href = '',
     this.completed = false,
     this.required = true,
   });
@@ -845,6 +854,7 @@ class OnboardingTask {
       id: '${j['id'] ?? ''}',
       name: '${j['label'] ?? ''}',
       description: '${j['description'] ?? ''}',
+      href: '${j['href'] ?? ''}',
       completed: j['complete'] == true,
       required: j['required'] != false,
     );

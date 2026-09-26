@@ -3139,7 +3139,14 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		Steps:               steps,
 		IsPublished:         snapshot.IsPublished,
 		CanPublish:          canPublish,
+		GuidedSetupDone:     snapshot.GuidedSetupDone,
 	}, nil
+}
+
+// SetGuidedSetupDone menandai (done=true) atau menampilkan ulang (done=false)
+// Guided Setup Flow untuk tenant.
+func (s *Service) SetGuidedSetupDone(ctx context.Context, tenantID uuid.UUID, done bool) error {
+	return s.repo.SetGuidedSetupDone(ctx, tenantID, done)
 }
 
 // TenantPublishReadiness menilai apakah tenant boleh menayangkan halaman
