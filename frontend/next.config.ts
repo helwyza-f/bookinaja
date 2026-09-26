@@ -91,6 +91,20 @@ nextConfig.headers = async () => [
     source: "/.well-known/apple-app-site-association",
     headers: [{ key: "Content-Type", value: "application/json" }],
   },
+  // Aset statis branding/logo jarang berubah → cache panjang + immutable agar
+  // kunjungan berulang tak mengunduh ulang (mis. logo_b.png).
+  {
+    source: "/branding/:path*",
+    headers: [
+      { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+    ],
+  },
+  {
+    source: "/logo/:path*",
+    headers: [
+      { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+    ],
+  },
 ];
 
 export default nextConfig;

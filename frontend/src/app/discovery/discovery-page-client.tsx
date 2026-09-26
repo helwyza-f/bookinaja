@@ -146,7 +146,7 @@ export default function DiscoveryPageClient({
   );
 
   return (
-    <div
+    <main
       className={cn(
         "relative min-h-screen bg-slate-50 pb-16 pt-6 text-slate-950 md:pt-8",
       )}
@@ -338,7 +338,7 @@ export default function DiscoveryPageClient({
           </p>
         </footer>
       </div>
-    </div>
+    </main>
   );
 }
 

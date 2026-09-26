@@ -14,7 +14,8 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  // maximumScale sengaja tidak dibatasi: mengunci zoom (maximumScale:1 /
+  // user-scalable=no) menghalangi pengguna low-vision — a11y Lighthouse.
 };
 
 // Metadata & Ikon Terintegrasi (Next.js File-based Metadata)
