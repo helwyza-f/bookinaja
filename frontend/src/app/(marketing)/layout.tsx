@@ -219,16 +219,15 @@ export default function MarketingLayout({
               href="/bisnis"
               className="group flex items-center gap-3 md:gap-4 shrink-0"
             >
-              <div className="relative flex h-10 w-10 md:h-12 md:w-12 items-center justify-center overflow-hidden rounded-xl bg-[#05070f] p-2 shadow-[0_12px_28px_rgba(15,31,74,0.22)] ring-1 ring-white/10 transition-transform group-hover:rotate-3 dark:bg-[#101827] dark:ring-blue-400/20">
-                <Image
-                  src={BOOKINAJA_LOGO_NORMAL_SRC}
-                  alt="Bookinaja"
-                  fill
-                  sizes="48px"
-                  priority
-                  className="scale-[0.78] object-contain"
-                />
-              </div>
+              {/* Logo bare (sama seperti header root/discovery) — tanpa box gelap. */}
+              <Image
+                src={BOOKINAJA_LOGO_NORMAL_SRC}
+                alt="Bookinaja"
+                width={40}
+                height={52}
+                priority
+                className="h-9 md:h-10 w-auto transition-transform group-hover:scale-105"
+              />
               <span className="text-xl md:text-2xl font-[850] tracking-tighter text-foreground italic uppercase">
                 <span className="text-blue-500">book</span>inaja
               </span>
