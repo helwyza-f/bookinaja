@@ -2,22 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
+import '../ui/tour_targets.dart';
 
-/// First-run Product Tour (Lapis B) — coach overlay sekali-tampil yang
-/// memperkenalkan area utama app setelah bisnis terbit. Package-free: urutan
-/// kartu terpandu (bukan spotlight widget, karena nav pill ada di AdminShell
-/// bersama). Selesai/lewati → markTourDone (server-side, lintas device).
+/// First-run Product Tour (Lapis B) — versi SPOTLIGHT: melubangi scrim gelap di
+/// atas widget nyata (via GlobalKey di [TourTargets]) lalu menampilkan tooltip
+/// di dekatnya. Bila target tak terpasang/terlihat (mode/layar lain), langkah
+/// degradasi jadi kartu tengah. Selesai/lewati → markTourDone (server-side).
 ///
-/// Panggil [maybeShowProductTour] dari dashboard setelah data dimuat, dengan
-/// syarat: owner + sudah terbit + belum pernah tour (tourDone == false).
+/// Panggil dari dashboard setelah data dimuat: owner + terbit + belum tour.
 Future<void> maybeShowProductTour(
   BuildContext context,
   SettingsRepository repo, {
   required bool shouldShow,
 }) async {
   if (!shouldShow) return;
-  // Beri satu frame agar dashboard selesai layout sebelum overlay tampil.
-  await Future<void>.delayed(const Duration(milliseconds: 400));
+  await Future<void>.delayed(const Duration(milliseconds: 500));
   if (!context.mounted) return;
 
   var closed = false;
@@ -26,76 +25,90 @@ Future<void> maybeShowProductTour(
     closed = true;
     try {
       await repo.markTourDone();
-    } catch (_) {
-      // Non-kritis: tetap tutup.
-    }
+    } catch (_) {}
   }
 
   await showGeneralDialog<void>(
     context: context,
     barrierDismissible: false,
     barrierLabel: 'Panduan',
-    barrierColor: Colors.black.withValues(alpha: 0.66),
-    transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, _, _) => _TourDialog(onDone: markDone),
-    transitionBuilder: (_, anim, _, child) => FadeTransition(
-      opacity: anim,
-      child: ScaleTransition(
-        scale: Tween(begin: 0.96, end: 1.0).animate(
-          CurvedAnimation(parent: anim, curve: Curves.easeOut),
-        ),
-        child: child,
-      ),
-    ),
+    barrierColor: Colors.transparent, // scrim digambar sendiri (dgn lubang)
+    transitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (_, _, _) => _TourOverlay(onDone: markDone),
+    transitionBuilder: (_, anim, _, child) =>
+        FadeTransition(opacity: anim, child: child),
   );
   await markDone();
 }
 
 class _TourStepData {
+  final GlobalKey? anchor; // null → kartu tengah
   final IconData icon;
   final String title;
   final String body;
-  const _TourStepData(this.icon, this.title, this.body);
+  const _TourStepData({
+    this.anchor,
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
 }
 
-const _steps = <_TourStepData>[
-  _TourStepData(
-    Icons.dashboard_rounded,
-    'Ini pusat kendalimu',
-    'Ringkasan pemasukan, booking, dan aktivitas harian ada di layar utama.',
-  ),
-  _TourStepData(
-    Icons.point_of_sale_rounded,
-    'Kasir & transaksi',
-    'Proses pembayaran walk-in dan pesanan langsung dari menu Kasir.',
-  ),
-  _TourStepData(
-    Icons.bar_chart_rounded,
-    'Laporan & pemasukan',
-    'Pantau omzet, transaksi, dan rekap kas kapan pun di menu Laporan.',
-  ),
-  _TourStepData(
-    Icons.storefront_rounded,
-    'Tampilan bisnismu',
-    'Ubah profil, halaman publik, dan pengaturan lain lewat menu Lainnya → Profil Bisnis.',
-  ),
-];
-
-class _TourDialog extends StatefulWidget {
+class _TourOverlay extends StatefulWidget {
   final Future<void> Function() onDone;
-  const _TourDialog({required this.onDone});
+  const _TourOverlay({required this.onDone});
   @override
-  State<_TourDialog> createState() => _TourDialogState();
+  State<_TourOverlay> createState() => _TourOverlayState();
 }
 
-class _TourDialogState extends State<_TourDialog> {
-  final _pc = PageController();
+class _TourOverlayState extends State<_TourOverlay> {
+  late final List<_TourStepData> _steps;
   int _i = 0;
 
   @override
-  void dispose() {
-    _pc.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    final all = <_TourStepData>[
+      _TourStepData(
+        anchor: TourTargets.summaryKey,
+        icon: Icons.dashboard_rounded,
+        title: 'Ini pusat kendalimu',
+        body: 'Ringkasan pemasukan & aktivitas harian tampil di bagian atas.',
+      ),
+      _TourStepData(
+        anchor: TourTargets.quickKey,
+        icon: Icons.bolt_rounded,
+        title: 'Aksi cepat',
+        body: 'Pintasan tugas yang paling sering kamu pakai ada di sini.',
+      ),
+      _TourStepData(
+        anchor: TourTargets.navKey,
+        icon: Icons.explore_rounded,
+        title: 'Semua menu utama',
+        body: 'Booking, kasir, laporan, dan lainnya ada di bar navigasi ini. '
+            'Tombol tengah = aksi utama (buat baru).',
+      ),
+      const _TourStepData(
+        icon: Icons.storefront_rounded,
+        title: 'Tampilan bisnismu',
+        body: 'Ubah profil & halaman publik lewat menu Lainnya → Profil Bisnis.',
+      ),
+    ];
+    // Saring langkah beranchor yang widget-nya tak terpasang saat ini.
+    _steps = all
+        .where((s) => s.anchor == null || _rectFor(s.anchor!) != null)
+        .toList();
+  }
+
+  Rect? _rectFor(GlobalKey key) {
+    final ctx = key.currentContext;
+    if (ctx == null) return null;
+    final box = ctx.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    final origin = box.localToGlobal(Offset.zero);
+    final r = origin & box.size;
+    if (r.width <= 0 || r.height <= 0) return null;
+    return r;
   }
 
   Future<void> _close() async {
@@ -107,100 +120,169 @@ class _TourDialogState extends State<_TourDialog> {
     if (_i >= _steps.length - 1) {
       _close();
     } else {
-      _pc.nextPage(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
+      setState(() => _i++);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 380),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(BK.radius),
-              border: Border.all(color: BK.line),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text('Panduan · ${_i + 1}/${_steps.length}',
-                        style: BKText.captionN.copyWith(
-                            color: BK.accent, fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: _close,
-                      child: const Text('Lewati',
-                          style: TextStyle(color: BK.ink2)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  height: 190,
-                  child: PageView.builder(
-                    controller: _pc,
-                    itemCount: _steps.length,
-                    onPageChanged: (v) => setState(() => _i = v),
-                    itemBuilder: (_, i) {
-                      final s = _steps[i];
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: BK.accentSoft,
-                              borderRadius: BorderRadius.circular(BK.rSm),
-                            ),
-                            child: Icon(s.icon, color: BK.accent, size: 26),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(s.title, style: BKText.titleSm),
-                          const SizedBox(height: 6),
-                          Text(s.body, style: BKText.hintN.copyWith(height: 1.4)),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (var i = 0; i < _steps.length; i++)
-                      Container(
-                        margin: const EdgeInsets.only(right: 6),
-                        width: i == _i ? 18 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: i == _i ? BK.accent : BK.line,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    const Spacer(),
-                    BKButton(
-                      _i >= _steps.length - 1 ? 'Selesai' : 'Lanjut',
-                      onPressed: _next,
-                    ),
-                  ],
-                ),
-              ],
+    if (_steps.isEmpty) {
+      // Tak ada apa pun untuk disorot → tutup senyap.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _close());
+      return const SizedBox.shrink();
+    }
+    final step = _steps[_i];
+    final size = MediaQuery.of(context).size;
+    final rect = step.anchor == null ? null : _rectFor(step.anchor!);
+    const pad = 8.0;
+    final hole = rect == null
+        ? null
+        : Rect.fromLTRB(
+            (rect.left - pad).clamp(0, size.width),
+            (rect.top - pad).clamp(0, size.height),
+            (rect.right + pad).clamp(0, size.width),
+            (rect.bottom + pad).clamp(0, size.height),
+          );
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          // Scrim dengan lubang; tap area = lanjut.
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: _next,
+              child: CustomPaint(
+                painter: _SpotlightPainter(hole),
+              ),
             ),
           ),
-        ),
+          // Ring di sekeliling lubang.
+          if (hole != null)
+            Positioned(
+              left: hole.left,
+              top: hole.top,
+              width: hole.width,
+              height: hole.height,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: BK.accent, width: 2),
+                  ),
+                ),
+              ),
+            ),
+          // Kartu tooltip.
+          _tooltip(context, size, hole, step),
+        ],
       ),
     );
   }
+
+  Widget _tooltip(BuildContext context, Size size, Rect? hole, _TourStepData step) {
+    const cardW = 320.0;
+    final w = cardW.clamp(0.0, size.width - 24);
+    double? top;
+    double left = (size.width - w) / 2;
+    Alignment fallback = Alignment.center;
+
+    if (hole != null) {
+      final belowSpace = size.height - hole.bottom;
+      if (belowSpace > 240) {
+        top = hole.bottom + 14;
+      } else {
+        top = (hole.top - 14 - 210).clamp(24.0, size.height - 24);
+      }
+      left = (hole.center.dx - w / 2).clamp(12.0, size.width - w - 12);
+    }
+
+    final card = Container(
+      width: w,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.radius),
+        border: Border.all(color: BK.line),
+        boxShadow: BK.elev3,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(step.icon, color: BK.accent, size: 20),
+              const SizedBox(width: 8),
+              Text('Panduan · ${_i + 1}/${_steps.length}',
+                  style: BKText.captionN
+                      .copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+              const Spacer(),
+              TextButton(
+                onPressed: _close,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                ),
+                child: const Text('Lewati', style: TextStyle(color: BK.ink2)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(step.title, style: BKText.titleSm),
+          const SizedBox(height: 6),
+          Text(step.body, style: BKText.hintN.copyWith(height: 1.4)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var i = 0; i < _steps.length; i++)
+                Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  width: i == _i ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i == _i ? BK.accent : BK.line,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              const Spacer(),
+              BKButton(
+                _i >= _steps.length - 1 ? 'Selesai' : 'Lanjut',
+                onPressed: _next,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    if (top == null) {
+      return Align(alignment: fallback, child: card);
+    }
+    return Positioned(top: top, left: left, child: card);
+  }
+}
+
+/// Menggambar scrim gelap dengan lubang rounded-rect (spotlight).
+class _SpotlightPainter extends CustomPainter {
+  final Rect? hole;
+  const _SpotlightPainter(this.hole);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scrim = Paint()..color = const Color(0xA6020617); // slate-950 ~65%
+    final full = Rect.fromLTWH(0, 0, size.width, size.height);
+    if (hole == null) {
+      canvas.drawRect(full, scrim);
+      return;
+    }
+    final path = Path()
+      ..addRect(full)
+      ..addRRect(RRect.fromRectAndRadius(hole!, const Radius.circular(14)))
+      ..fillType = PathFillType.evenOdd;
+    canvas.drawPath(path, scrim);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpotlightPainter old) => old.hole != hole;
 }

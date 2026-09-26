@@ -6,6 +6,7 @@ import '../models/permissions.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
 import '../ui/responsive.dart';
+import '../ui/tour_targets.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/floating_pill_nav.dart';
 import '../widgets/floating_nav_host.dart';
@@ -402,6 +403,11 @@ class _AdminShellState extends State<AdminShell> with SingleTickerProviderStateM
       // Batasi lebar hanya saat horizontal (dock bawah) di tablet.
       if (tablet && axis == Axis.horizontal) {
         pill = ConstrainedBox(constraints: const BoxConstraints(maxWidth: kPillMaxWidth), child: pill);
+      }
+      // Anchor spotlight Product Tour hanya pada pill horizontal (dock bawah HP)
+      // agar GlobalKey tak terpasang ganda dgn rail vertikal tablet.
+      if (axis == Axis.horizontal) {
+        pill = KeyedSubtree(key: TourTargets.navKey, child: pill);
       }
       return pill;
     }

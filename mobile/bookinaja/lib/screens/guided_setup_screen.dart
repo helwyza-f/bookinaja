@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../models/admin_resource.dart';
+import '../repositories/resource_admin_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
@@ -332,6 +334,12 @@ class _GuidedViewState extends State<_GuidedView> {
           profile: _profile,
           onSave: (patch) => _saveProfile(patch, t.id),
         );
+      case 'resources':
+        return _ResourcesEditor(
+          repo: context.read<ResourceAdminRepository>(),
+          onSaved: () => _reloadAndAdvance(t.id),
+          onOpenFull: () => _openThenAdvance(const ResourcesScreen(), t.id),
+        );
       default:
         return _DeepLinkEditor(
           onOpen: () => _openThenAdvance(_screenFor(t.id), t.id),
@@ -516,6 +524,121 @@ class _IdentityEditorState extends State<_IdentityEditor> {
             'about_us': _about.text.trim(),
             'whatsapp_number': _wa.text.trim(),
           }),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Mini-form: Resource + harga utama (inline) ──────────────────────────────
+class _ResourcesEditor extends StatefulWidget {
+  final ResourceAdminRepository repo;
+  final Future<void> Function() onSaved;
+  final VoidCallback onOpenFull;
+  const _ResourcesEditor({
+    required this.repo,
+    required this.onSaved,
+    required this.onOpenFull,
+  });
+  @override
+  State<_ResourcesEditor> createState() => _ResourcesEditorState();
+}
+
+class _ResourcesEditorState extends State<_ResourcesEditor> {
+  final _name = TextEditingController();
+  final _price = TextEditingController();
+  String _unit = 'hour';
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final n = _name.text.trim();
+    final p = int.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    if (n.isEmpty) {
+      BkToast.info(context, 'Nama unit/layanan wajib diisi');
+      return;
+    }
+    if (p <= 0) {
+      BkToast.info(context, 'Harga harus lebih dari 0');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final res = await widget.repo.create(name: n);
+      await widget.repo.addItem(
+        res.id,
+        ResourceItem(
+          name: 'Harga standar',
+          price: p,
+          priceUnit: _unit,
+          itemType: kItemMain,
+          isDefault: true,
+        ),
+      );
+      if (!mounted) return;
+      BkToast.success(context, 'Unit & harga dibuat.');
+      await widget.onSaved();
+    } on ApiException catch (e) {
+      if (mounted) BkToast.error(context, e.message);
+    } catch (_) {
+      if (mounted) BkToast.error(context, 'Gagal membuat unit');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _unitSeg(String value, String label) {
+    final on = _unit == value;
+    return GestureDetector(
+      onTap: () => setState(() => _unit = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: on ? BK.accent : BK.bg,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: on ? BK.accent : BK.line),
+        ),
+        child: Text(label,
+            style: BKText.bodySm.copyWith(
+                color: on ? Colors.white : BK.ink2,
+                fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Field(label: 'Nama unit / layanan', controller: _name, hint: 'mis. Lapangan A / Ruang Meeting'),
+        const SizedBox(height: 12),
+        _Field(label: 'Harga', controller: _price, hint: 'mis. 50000', keyboard: TextInputType.number),
+        const SizedBox(height: 12),
+        Text('Satuan', style: BKText.bodyStrong),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          _unitSeg('hour', 'Per jam'),
+          _unitSeg('session', 'Per sesi'),
+          _unitSeg('day', 'Per hari'),
+        ]),
+        const SizedBox(height: 8),
+        Text('Cukup satu unit untuk mulai. Tambah unit & harga lain nanti di Resources.',
+            style: BKText.captionN),
+        const SizedBox(height: 16),
+        BKButton('Buat & lanjut', expand: true, loading: _saving, onPressed: _saving ? null : _save),
+        const SizedBox(height: 8),
+        Center(
+          child: TextButton(
+            onPressed: widget.onOpenFull,
+            child: const Text('Atur lengkap di halaman Resources'),
+          ),
         ),
       ],
     );

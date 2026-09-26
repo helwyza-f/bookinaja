@@ -27,6 +27,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SingleImageUpload } from "@/components/upload/single-image-upload";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   defaultTenantProfile,
@@ -365,8 +372,10 @@ function StepEditor({
       return <VisualEditor step={step} profile={profile} saving={saving} onSave={onSaveProfile} />;
     case "payments":
       return <PaymentsEditor step={step} onRecheck={onRecheck} />;
+    case "resources":
+      return <ResourcesEditor step={step} onRecheck={onRecheck} />;
     default:
-      // Langkah berat (resource+harga, verifikasi email): buka setelan lalu cek.
+      // Langkah berat lain (produk kasir, verifikasi email): buka setelan lalu cek.
       return <DeepLinkEditor step={step} onRecheck={onRecheck} />;
   }
 }
@@ -620,6 +629,83 @@ function PaymentsEditor({ step, onRecheck }: { step: Step; onRecheck: (id: strin
       <Button className="mt-1" disabled={saving} onClick={() => void save()}>
         {saving ? "Menyimpan…" : "Aktifkan & lanjut"}
       </Button>
+    </div>
+  );
+}
+
+// Inline: buat 1 resource + harga utama tanpa keluar alur. Kelengkapan langkah
+// `resources` = ada resource aktif + minimal 1 item main_option.
+function ResourcesEditor({ step, onRecheck }: { step: Step; onRecheck: (id: string) => void }) {
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [unit, setUnit] = useState("hour");
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    const n = name.trim();
+    const p = Number(price.trim().replace(/[^0-9]/g, ""));
+    if (!n) return toast.warning("Nama unit/layanan wajib diisi");
+    if (!(p > 0)) return toast.warning("Harga harus lebih dari 0");
+    setSaving(true);
+    try {
+      const created = await api.post("/resources-all", { name: n });
+      const id = created.data?.id || created.data?.data?.id;
+      if (!id) throw new Error("no id");
+      await api.post(`/resources-all/${id}/items`, {
+        name: "Harga standar",
+        price: p,
+        price_unit: unit,
+        item_type: "main_option",
+        is_default: true,
+      });
+      toast.success("Unit & harga dibuat.");
+      onRecheck(step.id);
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+        "Gagal membuat unit. Coba dari halaman Resources.";
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label>Nama unit / layanan</Label>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Lapangan A / Ruang Meeting" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label>Harga</Label>
+          <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" placeholder="mis. 50000" />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Satuan</Label>
+          <Select value={unit} onValueChange={setUnit}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="hour">Per jam</SelectItem>
+              <SelectItem value="session">Per sesi</SelectItem>
+              <SelectItem value="day">Per hari</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Cukup satu unit untuk mulai. Tambah unit & harga lain nanti di menu Resources.
+      </p>
+      <Button className="mt-1" disabled={saving} onClick={() => void save()}>
+        {saving ? "Menyimpan…" : "Buat & lanjut"}
+      </Button>
+      <div>
+        <Link href={step.href} className="text-xs font-medium text-slate-500 underline dark:text-slate-400">
+          Atur lengkap di halaman Resources
+        </Link>
+      </div>
     </div>
   );
 }

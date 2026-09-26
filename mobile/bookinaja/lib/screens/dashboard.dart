@@ -40,6 +40,7 @@ import 'subscription_screen.dart';
 import 'onboarding_progress_screen.dart';
 import 'guided_setup_screen.dart';
 import 'product_tour_overlay.dart';
+import '../ui/tour_targets.dart';
 import 'dinein_publish_screen.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
@@ -57,11 +58,14 @@ class DashboardScreen extends StatelessWidget {
     final quick = _bookingQuick(context, auth);
     final quickBlock = quick.isEmpty
         ? null
-        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const _SectionLabel('AKSI CEPAT'),
-            const SizedBox(height: 9),
-            _quickStrip(quick),
-          ]);
+        : KeyedSubtree(
+            key: TourTargets.quickKey,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const _SectionLabel('AKSI CEPAT'),
+              const SizedBox(height: 9),
+              _quickStrip(quick),
+            ]),
+          );
     // Pengingat sesi kas — kini juga di Home mode booking_pos (bukan hanya
     // pos_only). Hanya relevan saat kasir + sesi kas aktif; muat setelan/sesi
     // (opt-in) di post-frame agar tak memicu notify di tengah build.
@@ -117,7 +121,7 @@ class DashboardScreen extends StatelessWidget {
               children: [
                 const _Header(),
                 const SizedBox(height: 14),
-                _Hero(dash: dash),
+                KeyedSubtree(key: TourTargets.summaryKey, child: _Hero(dash: dash)),
                 const SizedBox(height: 16),
                 lower,
               ],
