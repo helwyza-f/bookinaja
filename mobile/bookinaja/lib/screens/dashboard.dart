@@ -39,6 +39,7 @@ import 'fnb_menu_screen.dart';
 import 'subscription_screen.dart';
 import 'onboarding_progress_screen.dart';
 import 'guided_setup_screen.dart';
+import 'product_tour_overlay.dart';
 import 'dinein_publish_screen.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
@@ -244,6 +245,8 @@ class _SetupStatusCard extends StatefulWidget {
 }
 
 class _SetupStatusCardState extends State<_SetupStatusCard> {
+  // Guard agar tour hanya sekali per sesi app (bukan tiap rebuild/reload).
+  static bool _tourShownThisSession = false;
   OnboardingProgress? _p;
   bool _fnbLoaded = false;
   bool _fnbPublished = false;
@@ -277,7 +280,15 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     }
     try {
       final res = await repo.getOnboardingProgress();
-      if (mounted) setState(() => _p = OnboardingProgress.fromJson(res));
+      final progress = OnboardingProgress.fromJson(res);
+      if (mounted) setState(() => _p = progress);
+      // First-run Product Tour (Lapis B): setelah bisnis terbit & belum pernah
+      // tour. Sekali per sesi app (guard statis) — flag server mencegah muncul
+      // lagi lintas device/sesi berikutnya.
+      if (mounted && progress.isPublished && !progress.tourDone && !_tourShownThisSession) {
+        _tourShownThisSession = true;
+        await maybeShowProductTour(context, repo, shouldShow: true);
+      }
     } catch (_) {}
     // Status tayang "Makan di tempat" — untuk next-best-action pos_only setelah
     // kasir siap. Best-effort; hanya relevan untuk tenant kasir.

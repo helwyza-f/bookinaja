@@ -320,6 +320,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.GET("/tenant/discovery-profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantDiscoveryProfile)
 					delegAdmin.GET("/tenant/onboarding-summary", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantOnboardingSummary)
 					delegAdmin.POST("/tenant/onboarding/guided-done", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetGuidedSetupDone)
+					delegAdmin.POST("/tenant/onboarding/tour-done", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetTourDone)
 					delegAdmin.POST("/tenant/publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.PublishTenant)
 					delegAdmin.POST("/tenant/unpublish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UnpublishTenant)
 					delegAdmin.POST("/tenant/fnb-publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetFnbPublished)

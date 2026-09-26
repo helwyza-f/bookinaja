@@ -1954,6 +1954,8 @@ type tenantOnboardingSnapshot struct {
 	// GuidedSetupDone: owner sudah menyelesaikan/menutup Guided Setup Flow
 	// (walkthrough terpandu). Server-side agar konsisten lintas device.
 	GuidedSetupDone bool `db:"guided_setup_done"`
+	// TourDone: owner sudah menyelesaikan/menutup First-run Product Tour (Lapis B).
+	TourDone bool `db:"tour_done"`
 }
 
 // SetGuidedSetupDone menandai (atau membatalkan) penyelesaian Guided Setup Flow.
@@ -1965,6 +1967,19 @@ func (r *Repository) SetGuidedSetupDone(ctx context.Context, tenantID uuid.UUID,
 		q = `UPDATE tenants SET onboarding_guided_completed_at = NOW(), updated_at = NOW() WHERE id = $1`
 	} else {
 		q = `UPDATE tenants SET onboarding_guided_completed_at = NULL, updated_at = NOW() WHERE id = $1`
+	}
+	_, err := r.db.ExecContext(ctx, q, tenantID)
+	return err
+}
+
+// SetTourDone menandai (done=true) / membatalkan (done=false) First-run Product
+// Tour. Tidak menyentuh cache publik.
+func (r *Repository) SetTourDone(ctx context.Context, tenantID uuid.UUID, done bool) error {
+	var q string
+	if done {
+		q = `UPDATE tenants SET onboarding_tour_completed_at = NOW(), updated_at = NOW() WHERE id = $1`
+	} else {
+		q = `UPDATE tenants SET onboarding_tour_completed_at = NULL, updated_at = NOW() WHERE id = $1`
 	}
 	_, err := r.db.ExecContext(ctx, q, tenantID)
 	return err
@@ -2256,7 +2271,12 @@ func (r *Repository) GetTenantOnboardingSnapshot(ctx context.Context, tenantID u
 				SELECT onboarding_guided_completed_at IS NOT NULL
 				FROM tenants
 				WHERE id = $1
-			) AS guided_setup_done
+			) AS guided_setup_done,
+			(
+				SELECT onboarding_tour_completed_at IS NOT NULL
+				FROM tenants
+				WHERE id = $1
+			) AS tour_done
 	`, tenantID)
 	if err != nil {
 		return nil, err

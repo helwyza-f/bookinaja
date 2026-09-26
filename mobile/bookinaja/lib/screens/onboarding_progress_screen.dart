@@ -810,16 +810,18 @@ class OnboardingProgress {
   final bool isPublished;
   final bool canPublish;
   final bool guidedSetupDone;
+  final bool tourDone;
 
   const OnboardingProgress({
     this.tasks = const [],
     this.isPublished = false,
     this.canPublish = false,
     this.guidedSetupDone = false,
+    this.tourDone = false,
   });
 
   /// Backend (tenant.TenantOnboardingSummary) mengirim `steps` + is_published +
-  /// can_publish + guided_setup_done.
+  /// can_publish + guided_setup_done + tour_done.
   factory OnboardingProgress.fromJson(Map json) {
     final raw = json['steps'] is List ? json['steps'] as List : const [];
     return OnboardingProgress(
@@ -827,6 +829,7 @@ class OnboardingProgress {
       isPublished: json['is_published'] == true,
       canPublish: json['can_publish'] == true,
       guidedSetupDone: json['guided_setup_done'] == true,
+      tourDone: json['tour_done'] == true,
     );
   }
 }

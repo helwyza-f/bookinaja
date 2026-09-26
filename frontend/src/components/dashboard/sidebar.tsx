@@ -179,6 +179,7 @@ export function Sidebar({
                     <Link
                       href={route.href}
                       prefetch={false}
+                      data-tour={route.href}
                       className={cn(itemBase, "transition-colors", isActive ? itemActive : itemIdle)}
                     >
                       <route.icon className={cn("shrink-0", isCollapsed ? "h-4.5 w-4.5" : "h-4 w-4")} />

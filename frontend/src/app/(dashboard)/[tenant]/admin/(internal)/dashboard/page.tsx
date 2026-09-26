@@ -43,6 +43,7 @@ import { toast } from "sonner";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { PaymentSetupNudge } from "@/components/dashboard/payment-setup-nudge";
+import { ProductTour, type TourStep } from "@/components/dashboard/product-tour";
 import {
   AdminSurfaceEmpty,
   AdminSurfaceError,
@@ -128,7 +129,39 @@ type OnboardingSummaryResponse = {
     complete: boolean;
     required?: boolean;
   }>;
+  is_published?: boolean;
+  tour_done?: boolean;
 };
+
+// Langkah First-run Product Tour (Lapis B). Anchor = href nav (data-tour di
+// sidebar). Langkah dgn anchor yang navnya tak ada (mode-dependent) otomatis
+// disaring oleh ProductTour; langkah tanpa anchor selalu tampil sbg kartu tengah.
+const PRODUCT_TOUR_STEPS: TourStep[] = [
+  {
+    anchor: "/admin/dashboard",
+    title: "Ini pusat kendalimu",
+    body: "Ringkasan pemasukan, booking, dan aktivitas harian ada di sini.",
+  },
+  {
+    anchor: "/admin/bookings",
+    title: "Kelola reservasi",
+    body: "Lihat, buat, dan atur booking pelanggan dari satu tempat.",
+  },
+  {
+    anchor: "/admin/kasir",
+    title: "Kasir & transaksi",
+    body: "Proses pembayaran walk-in dan pesanan langsung di kasir.",
+  },
+  {
+    anchor: "/admin/reports",
+    title: "Laporan & pemasukan",
+    body: "Pantau omzet, transaksi, dan rekap kas kapan pun.",
+  },
+  {
+    title: "Ubah tampilan bisnismu",
+    body: "Profil, halaman publik, dan pengaturan lain ada di menu Pengaturan → Profil bisnis.",
+  },
+];
 
 type MetricTone = "indigo" | "emerald" | "amber" | "cyan" | "slate";
 
@@ -967,6 +1000,12 @@ export default function DashboardPage() {
   return (
     <div className="space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
       {ownerOnly ? <PaymentSetupNudge /> : null}
+      {ownerOnly ? (
+        <ProductTour
+          active={Boolean(onboardingSummary?.is_published) && onboardingSummary?.tour_done === false}
+          steps={PRODUCT_TOUR_STEPS}
+        />
+      ) : null}
       <section className="overflow-hidden rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-surface)] shadow-[var(--admin-shadow-soft)]">
         <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-2.5">

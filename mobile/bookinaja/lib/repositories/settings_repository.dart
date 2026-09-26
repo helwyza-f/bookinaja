@@ -559,6 +559,11 @@ class SettingsRepository {
   Future<void> markGuidedSetupDone({bool done = true}) =>
       _api.post('/admin/tenant/onboarding/guided-done', body: {'done': done});
 
+  /// POST /admin/tenant/onboarding/tour-done → tandai First-run Product Tour
+  /// (Lapis B) selesai/ditutup. Server-side (lintas device).
+  Future<void> markTourDone({bool done = true}) =>
+      _api.post('/admin/tenant/onboarding/tour-done', body: {'done': done});
+
   /// GET /admin/tenant/dinein-readiness → {published, ready, blocking[], warnings[]}.
   /// Kesiapan tayang "Makan di tempat" (dine-in) untuk tenant kasir/F&B.
   Future<Map<String, dynamic>> dineInReadiness() async {

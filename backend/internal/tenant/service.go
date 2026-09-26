@@ -3140,6 +3140,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		IsPublished:         snapshot.IsPublished,
 		CanPublish:          canPublish,
 		GuidedSetupDone:     snapshot.GuidedSetupDone,
+		TourDone:            snapshot.TourDone,
 	}, nil
 }
 
@@ -3147,6 +3148,11 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 // Guided Setup Flow untuk tenant.
 func (s *Service) SetGuidedSetupDone(ctx context.Context, tenantID uuid.UUID, done bool) error {
 	return s.repo.SetGuidedSetupDone(ctx, tenantID, done)
+}
+
+// SetTourDone menandai / menampilkan ulang First-run Product Tour untuk tenant.
+func (s *Service) SetTourDone(ctx context.Context, tenantID uuid.UUID, done bool) error {
+	return s.repo.SetTourDone(ctx, tenantID, done)
 }
 
 // TenantPublishReadiness menilai apakah tenant boleh menayangkan halaman

@@ -577,6 +577,8 @@ type TenantOnboardingSummary struct {
 	// Klien memakainya untuk memutuskan menampilkan walkthrough terpandu atau
 	// langsung ke dashboard.
 	GuidedSetupDone bool `json:"guided_setup_done"`
+	// TourDone: owner sudah menyelesaikan/menutup First-run Product Tour (Lapis B).
+	TourDone bool `json:"tour_done"`
 }
 
 // Tenant adalah jantung dari sistem Multi-Tenant lo, menyimpan data branding dan konfigurasi publik

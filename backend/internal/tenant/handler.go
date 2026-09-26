@@ -837,6 +837,36 @@ func (h *Handler) SetGuidedSetupDone(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"guided_setup_done": done})
 }
 
+// SetTourDone menandai First-run Product Tour selesai/ditutup (done=true, default)
+// atau menampilkannya ulang (done=false). Body opsional: {"done": bool}.
+func (h *Handler) SetTourDone(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+
+	var body struct {
+		Done *bool `json:"done"`
+	}
+	_ = c.ShouldBindJSON(&body)
+	done := true
+	if body.Done != nil {
+		done = *body.Done
+	}
+
+	if err := h.service.SetTourDone(c.Request.Context(), tID, done); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan status tour"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tour_done": done})
+}
+
 // PublishTenant menerbitkan tenant ke sisi customer. Verifikasi kesiapan dulu:
 // bila langkah wajib belum lengkap → 400 + daftar blocking (dipakai UI untuk
 // mengarahkan owner menyelesaikan setup).
