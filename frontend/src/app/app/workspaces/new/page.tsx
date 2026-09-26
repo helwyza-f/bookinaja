@@ -148,10 +148,9 @@ function NewWorkspaceContent() {
       }
       clearStoredSignupIntent();
       toast.success("Bisnis berhasil dibuat. Lanjut setup.");
-      // Create workspace → Guided Setup Flow (walkthrough terpandu). Halaman itu
-      // membaca onboarding-summary; bila sudah tayang/selesai ia mengarahkan ke
-      // dashboard sendiri. Menggantikan lompatan langsung ke dashboard.
-      window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/onboarding"));
+      // Create workspace → dashboard (checklist Setup Bisnis dari onboarding-summary
+      // tampil di sana). Wizard lama; Guided Setup Flow tidak dipakai sbg entry.
+      window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard"));
     } catch (error) {
       const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(message || "Bisnis belum berhasil dibuat.");

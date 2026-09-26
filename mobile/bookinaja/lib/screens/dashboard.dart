@@ -38,7 +38,6 @@ import 'expenses_screen.dart';
 import 'fnb_menu_screen.dart';
 import 'subscription_screen.dart';
 import 'onboarding_progress_screen.dart';
-import 'guided_setup_screen.dart';
 import 'product_tour_overlay.dart';
 import '../ui/tour_targets.dart';
 import 'dinein_publish_screen.dart';
@@ -251,8 +250,6 @@ class _SetupStatusCard extends StatefulWidget {
 class _SetupStatusCardState extends State<_SetupStatusCard> {
   // Guard agar tour hanya sekali per sesi app (bukan tiap rebuild/reload).
   static bool _tourShownThisSession = false;
-  // Guard agar Guided Setup auto-open hanya sekali per sesi app.
-  static bool _guidedAutoShownThisSession = false;
   OnboardingProgress? _p;
   bool _fnbLoaded = false;
   bool _fnbPublished = false;
@@ -288,18 +285,6 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
       final res = await repo.getOnboardingProgress();
       final progress = OnboardingProgress.fromJson(res);
       if (mounted) setState(() => _p = progress);
-      // Guided Setup Flow (Lapis A): belum tayang & belum selesai/ditutup →
-      // buka otomatis sekali per sesi (paritas web yg auto-redirect setelah
-      // create workspace). guidedSetupDone (server) mencegah muncul lagi.
-      if (mounted &&
-          !progress.isPublished &&
-          !progress.guidedSetupDone &&
-          !_guidedAutoShownThisSession) {
-        _guidedAutoShownThisSession = true;
-        await Navigator.of(context).push(adaptiveRoute(const GuidedSetupScreen()));
-        if (mounted) _load(); // refresh progres saat kembali
-        return;
-      }
       // First-run Product Tour (Lapis B): setelah bisnis terbit & belum pernah
       // tour. Sekali per sesi app (guard statis) — flag server mencegah muncul
       // lagi lintas device/sesi berikutnya.
@@ -423,7 +408,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
       padding: const EdgeInsets.only(bottom: 18),
       child: GestureDetector(
         onTap: () async {
-          await Navigator.of(context).push(adaptiveRoute(const GuidedSetupScreen()));
+          await Navigator.of(context).push(adaptiveRoute(const OnboardingProgressScreen()));
           _load(); // refresh saat kembali (mungkin sudah terbit / selesai)
         },
         child: BKCard(
