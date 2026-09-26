@@ -61,13 +61,16 @@ class _TourOverlay extends StatefulWidget {
   State<_TourOverlay> createState() => _TourOverlayState();
 }
 
-class _TourOverlayState extends State<_TourOverlay> {
+class _TourOverlayState extends State<_TourOverlay> with WidgetsBindingObserver {
   late final List<_TourStepData> _steps;
   int _i = 0;
 
   @override
   void initState() {
     super.initState();
+    // Ikut perubahan metrik layar (rotasi/resize/split-screen) → hitung ulang
+    // rect target agar spotlight & tooltip tetap pas.
+    WidgetsBinding.instance.addObserver(this);
     final all = <_TourStepData>[
       _TourStepData(
         anchor: TourTargets.summaryKey,
@@ -98,6 +101,21 @@ class _TourOverlayState extends State<_TourOverlay> {
     _steps = all
         .where((s) => s.anchor == null || _rectFor(s.anchor!) != null)
         .toList();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    // Metrik berubah (rotasi/resize). Target di tree utama relayout pada frame
+    // ini; jadwalkan rebuild SETELAH frame agar rect yang dibaca sudah baru.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Rect? _rectFor(GlobalKey key) {
