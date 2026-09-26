@@ -362,7 +362,7 @@ function AvatarStack() {
       </div>
       <div className="text-center text-sm font-bold text-slate-700 dark:text-slate-200 sm:text-left">
         Dibangun untuk operasional bisnis Indonesia
-        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
           cafe, resto, toko, rental, studio, venue, sport & appointment
         </div>
       </div>
@@ -920,6 +920,8 @@ function AnimatedDashboard() {
                   <button
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
+                    aria-label={tab.label}
+                    aria-pressed={activeTab === tab.key}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] transition ${
                       activeTab === tab.key
                         ? "bg-blue-500 text-white"

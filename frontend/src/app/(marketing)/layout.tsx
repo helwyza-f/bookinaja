@@ -563,6 +563,7 @@ export default function MarketingLayout({
       {mounted && currentTheme && (
         <button
           onClick={() => setTheme(currentTheme === "dark" ? "light" : "dark")}
+          aria-label={currentTheme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
           className="md:hidden fixed bottom-6 right-6 z-[200] flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-[0_10px_30px_rgba(59,130,246,0.5)] active:scale-90 transition-all border-4 border-background/20"
         >
           {currentTheme === "dark" ? (
@@ -594,7 +595,7 @@ export default function MarketingLayout({
                       <span className="text-blue-500">book</span>inaja
                     </span>
                   </div>
-                  <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-foreground/45">
+                  <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-foreground/70">
                     {BOOKINAJA_LEGAL_NAME}
                   </p>
                 </div>
@@ -749,6 +750,7 @@ export default function MarketingLayout({
                   <Link
                     href="https://instagram.com/bookinajacom"
                     target="_blank"
+                    aria-label="Instagram Bookinaja"
                     className="p-3 rounded-2xl bg-background border border-border/50 hover:bg-blue-500 hover:text-white transition-all hover:-translate-y-1"
                   >
                     <svg
@@ -769,6 +771,7 @@ export default function MarketingLayout({
                   <Link
                     href="https://linkedin.com"
                     target="_blank"
+                    aria-label="LinkedIn Bookinaja"
                     className="p-3 rounded-2xl bg-background border border-border/50 hover:bg-blue-500 hover:text-white transition-all hover:-translate-y-1"
                   >
                     <svg
@@ -791,10 +794,10 @@ export default function MarketingLayout({
             </div>
 
             <div className="mt-10 border-t border-border/60 pt-6 flex flex-col md:flex-row justify-between items-center gap-5 text-center md:text-left">
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/55 italic">
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/75 italic">
                 © 2026 {BOOKINAJA_LEGAL_NAME} · Indonesia 🇮🇩
               </div>
-              <div className="flex items-center gap-8 text-[9px] font-bold uppercase tracking-[0.14em] text-foreground/45 italic">
+              <div className="flex items-center gap-8 text-[9px] font-bold uppercase tracking-[0.14em] text-foreground/70 italic">
                 <span>Security Verified</span>
                 <span>IDCloudHost Infrastructure</span>
               </div>
