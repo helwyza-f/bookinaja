@@ -598,6 +598,12 @@ type Tenant struct {
 	SubscriptionCurrentPeriodStart *time.Time `db:"subscription_current_period_start" json:"subscription_current_period_start"`
 	SubscriptionCurrentPeriodEnd   *time.Time `db:"subscription_current_period_end" json:"subscription_current_period_end"`
 
+	// --- ONBOARDING (Guided Setup / Product Tour) ---
+	// Wajib ada di struct: GetByID pakai `SELECT *`, sqlx gagal ("missing
+	// destination name") bila kolom DB tak punya field padanan. Nullable → *time.
+	OnboardingGuidedCompletedAt *time.Time `db:"onboarding_guided_completed_at" json:"onboarding_guided_completed_at,omitempty"`
+	OnboardingTourCompletedAt   *time.Time `db:"onboarding_tour_completed_at" json:"onboarding_tour_completed_at,omitempty"`
+
 	// --- CONTENT & COPYWRITING ---
 	Slogan   string         `db:"slogan" json:"slogan"`     // Teks kecil di bawah logo/nama
 	Tagline  string         `db:"tagline" json:"tagline"`   // Judul BESAR di Hero Section
