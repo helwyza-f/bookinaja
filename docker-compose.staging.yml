@@ -108,7 +108,9 @@ services:
     restart: unless-stopped
     depends_on:
       api_staging:
-        condition: service_healthy
+        # service_started (bukan _healthy): fe/admin cukup butuh api sudah jalan;
+        # mereka memanggil api saat request, jadi tak perlu menunggu migrasi selesai.
+        condition: service_started
     ports:
       - "3012:3000"
     # NEXT_PUBLIC_API_URL di-bake saat build di CI:
@@ -138,7 +140,9 @@ services:
     restart: unless-stopped
     depends_on:
       api_staging:
-        condition: service_healthy
+        # service_started (bukan _healthy): fe/admin cukup butuh api sudah jalan;
+        # mereka memanggil api saat request, jadi tak perlu menunggu migrasi selesai.
+        condition: service_started
     ports:
       - "3013:3000"
     # Next standalone bind ke $HOSTNAME → paksa 0.0.0.0 agar healthcheck jalan.
