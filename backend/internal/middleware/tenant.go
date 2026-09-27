@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"os"
 	"strings"
 	"time"
 
@@ -122,6 +123,7 @@ func isRootDomain(host, slug string) bool {
 		"bookinaja.com":   true,
 		"bookinaja.local": true,
 		"lvh.me":          true,
+		rootDomain():      true, // root terkonfigurasi (mis. dev.bookinaja.com di staging)
 	}
 	if rootLike[h] {
 		return true
@@ -135,6 +137,16 @@ func isRootDomain(host, slug string) bool {
 
 // --- HELPER FUNCTIONS ---
 
+// rootDomain mengembalikan root domain terkonfigurasi (env APP_ROOT_DOMAIN),
+// default "bookinaja.com". Di staging root = "dev.bookinaja.com" (3 label),
+// sehingga host seperti dev-api/dev/dev-admin TIDAK salah dikira {slug}.root.
+func rootDomain() string {
+	if v := normalizeHost(os.Getenv("APP_ROOT_DOMAIN")); v != "" {
+		return v
+	}
+	return "bookinaja.com"
+}
+
 func GetSlugFromHost(host string) string {
 	h := normalizeHost(host)
 	if h == "" {
@@ -143,11 +155,19 @@ func GetSlugFromHost(host string) string {
 	if net.ParseIP(h) != nil {
 		return ""
 	}
-	parts := strings.Split(h, ".")
 
-	// Format: {slug}.root-domain
-	if len(parts) >= 3 {
-		return parts[0]
+	root := rootDomain()
+	if h == root || h == "www."+root {
+		return ""
+	}
+	// Slug tenant hanya bila host = {slug}.{root} dengan SATU label slug.
+	// Ini menghormati root berapa pun tingkatnya (bookinaja.com / dev.bookinaja.com),
+	// jadi sibling seperti dev-api.bookinaja.com (bukan di bawah root) tak dianggap slug.
+	if suffix := "." + root; strings.HasSuffix(h, suffix) {
+		sub := strings.TrimSuffix(h, suffix)
+		if sub != "" && !strings.Contains(sub, ".") {
+			return sub
+		}
 	}
 	return ""
 }

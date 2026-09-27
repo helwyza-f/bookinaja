@@ -27,6 +27,10 @@ jobs:
       - name: Create Staging Env Files
         run: |
           printf '%s\n' "${{ secrets.STAGING_BE_ENV }}" > backend/.env.staging
+          # Root domain staging (3 label) → middleware tenant tak salah kira
+          # dev-api/dev/dev-admin sebagai slug tenant. Dipaksa di sini agar selalu ada.
+          sed -i '/^APP_ROOT_DOMAIN=/d' backend/.env.staging
+          printf 'APP_ROOT_DOMAIN=dev.bookinaja.com\n' >> backend/.env.staging
           # frontend/.env opsional (runtime server-side). Kosong pun aman.
           printf '%s\n' "${{ secrets.STAGING_FE_ENV }}" > frontend/.env
           if [ -n "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" ]; then
