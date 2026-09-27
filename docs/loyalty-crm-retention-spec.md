@@ -14,6 +14,21 @@ Prinsip desain: **reuse tulang yang sudah ada**, sambungkan jalur POS yang putus
 baru tambah mekanik baru. Bertahap **Fase 1 → 2 → 3** agar fase awal tak menutup
 jalan fase lanjut (pola sama seperti `docs/inventory-stock-opname-spec.md`).
 
+> **PENTING — hubungan dgn `docs/tenant-membership-implementation-plan.md`:**
+> Rencana membership adalah **engine kanonik stamp/reward per-tenant** (customer
+> global + relasi membership per-tenant + wallet + ledger, reward≠promo,
+> reserve/redeem). Spec INI **tidak menduplikasi** itu — **Fase 2 di sini = membership
+> plan v1** (dipakai apa adanya). Kontribusi unik spec ini: **Fase 1** (promo-di-POS
+> + poin accrual + wiring `IncrementStats` yang selama ini mati) dan **Fase 3**
+> (segmentasi/win-back — yang di membership plan disebut out-of-scope v1).
+>
+> **Keputusan D1 (diketok owner 2026-09-27):** customer **tetap global**; state
+> loyalty **per-tenant** (JANGAN di tabel `customers` — pakai entitas membership);
+> **default opt-out**, **opt-in di plan Pro**. **Plan Scale tidak dipakai** — SEMUA
+> fase (1, 2, 3) di-gate ke **Pro**. Loyalty+CRM inilah nilai jual utama Pro untuk
+> F&B pos_only. (Abaikan penyebutan "Scale" di `tenant-membership-implementation-plan.md`
+> — override: Pro.)
+
 Daftar isi:
 1. Temuan verifikasi codebase (basis desain)
 2. Konsep & prinsip inti
@@ -87,53 +102,66 @@ Fase 3 = #4 (segmentasi + trigger).
 
 ## 3. Keputusan desain (PERLU DIKETOK OWNER)
 
-| # | Topik | Opsi / usulan default | Konsekuensi |
+| # | Topik | Keputusan | Konsekuensi |
 |---|---|---|---|
-| D1 | **Poin scope** | Usul: **poin per-tenant** (tenant sendiri yang punya program), BUKAN platform-global. `customer_point_ledger` yang ada global — pilih: (a) reuse + selalu isi `tenant_id` & saldo dihitung per tenant, atau (b) tabel baru `loyalty_point_ledger` per tenant. | (a) hemat, tapi campur dgn poin booking lama; (b) bersih tapi migrasi data. **Usul: (a)** dgn saldo per-(customer,tenant). |
-| D2 | **Basis earn poin** | Usul: `floor(paid_amount / rate)` poin, `rate` per tenant (mis. Rp1.000 = 1 poin). | Perlu kolom setting `loyalty_point_rate`. |
-| D3 | **Stamp: apa yang dihitung** | Per **transaksi** (1 kunjungan = 1 stamp) ATAU per **item/kategori** (beli kopi apa pun = 1 stamp). Usul: dua-duanya didukung via `count_mode`. | Config program: `count_mode=visit|item`, `item_scope` (kategori/item id). |
-| D4 | **Stamp reward** | Reward = **item gratis** (mis. kopi ke-5) atau **diskon**. Usul: dukung `reward_type=free_item|discount`. | Saat cukup stamp → generate voucher/redeem otomatis di transaksi berikut. |
+| D1 | **Scope loyalty** | **KETOK:** customer global; state loyalty **per-tenant** di entitas membership (`tenant_customer_memberships`/`_wallets`/`_ledger` per membership plan), **JANGAN** di `customers`. Default opt-out, opt-in **plan Pro**. | Ikut arsitektur `tenant-membership-implementation-plan.md`. Saldo per-(customer,tenant). |
+| D1b | **Poin global lama** | **KETOK: PARKIR.** `customers.loyalty_points` + `customer_point_ledger` sekarang earn-only (booking, Rp10k=1pt) & **tak ada redeem** = broken. Bekukan (stop tampil sbg klaimable / atau freeze earn), fokus ke loyalty per-tenant. Redemption platform = roadmap terpisah. | Hindari broken promise. Tak dipakai sbg basis loyalty tenant. |
+| D2 | **Basis earn poin (tenant)** | `floor(paid_amount / rate)` poin, `rate` per tenant (mis. Rp1.000 = 1 poin). Poin tenant DISIMPAN di wallet membership, bukan `customers.loyalty_points`. | Kolom setting `loyalty_point_rate` (per tenant). |
+| D3 | **Stamp: apa yang dihitung** | **KETOK: sesuai usulan** — dukung dua mode via config: `count_mode=visit` (1 transaksi=1 stamp) & `count_mode=item` (item/kategori tertentu). | Config program: `count_mode`, `item_scope` (kategori/item id). |
+| D4 | **Stamp reward** | **KETOK: sesuai usulan + config** — `reward_type=free_item|discount`, `reward_value` (item_id / nilai diskon), opsi `max_discount_amount`. Reward = **credit** (bukan auto-gratis di ke-5): issue → simpan → pakai transaksi berikut (audit/refund aman, per membership plan). | Wallet `reward_credits_available/reserved/redeemed`. |
 | D5 | **Promo di POS** | Longgarkan redemption: `booking_id` jadi **nullable**, tambah `sales_order_id`. Constraint XOR (tepat satu terisi). | Migrasi ubah `tenant_promo_redemptions`; unique index per sumber. |
-| D6 | **Kapan accrue** | Saat **paid/settled** (sejalan hook stok). DP/partial: poin dari `paid_amount` bertahap atau saat lunas? Usul: **saat lunas** (hindari reversal rumit). | Konsisten & idempoten. |
-| D7 | **Reversal** | Void/refund order → reverse poin & stamp (movement negatif), sejalan `ReturnSaleTx`. | Unique index per (ref, kind) cegah dobel-reverse. |
-| D8 | **Segmentasi (Fase 3)** | RFM sederhana: `lapsed` = last_visit > N hari; `birthday`; `vip` = tier. Kampanye kirim via WA engine. | Butuh `birthday` di customers (opsional) + job penjadwal. |
-| D9 | **Redeem lintas-tenant?** | Poin/stamp **tidak** lintas tenant (tenant A tak bisa dipakai di tenant B). | Sesuai D1 per-tenant. |
+| D6 | **Kapan accrue** | Saat **paid/settled** (sejalan hook stok). Eligible = completed + paid/settled, bukan transaksi dibayar reward, bukan refund/cancel (per membership plan). Poin/stamp saat lunas. | Konsisten & idempoten. |
+| D7 | **Reversal** | Void/refund order → reverse poin & stamp (event `purchase_reversed` / movement negatif), sejalan `ReturnSaleTx`. Reward: reserve→redeem→release bila gagal. | Unique index per (ref, event) cegah dobel. |
+| D8 | **Segmentasi (Fase 3, plan Pro)** | RFM sederhana: `lapsed` = last_visit > N hari; `birthday`; `vip` = tier. Kampanye via WA engine. | `birthday` di customers (opsional) + job penjadwal. Gate **Pro**. |
+| D9 | **Reward stack dgn promo?** | **TIDAK** — reward membership tak stack dgn promo (per membership plan); pilih salah satu per transaksi. | Validasi checkout: reward XOR promo. |
+| D10 | **Reward/loyalty lintas-tenant?** | **TIDAK** — per-tenant murni (tenant A tak berlaku di B). | Sesuai D1. |
 
 ---
 
-## 4. Fase 1 — Sambungkan promo + poin ke POS (murah, nilai instan)
+## 4. Fase 1 — Sambungkan yang sudah ada ke POS (murah, nilai instan, plan Pro)
 
-**Target:** belanja kasir menghasilkan poin & bisa pakai kode promo — tanpa fitur
-baru, hanya menyambung yang putus.
+**Target:** menyambung jalur yang putus TANPA tabel loyalty baru — dua nilai instan:
 
 1. **Promo di POS** (D5): `tenant_promo_redemptions.booking_id` → nullable,
    tambah `sales_order_id`. `promo.Apply` terima `SalesOrderID`. UI apply-promo di
    sheet pembayaran POS (input kode → validasi → diskon).
-2. **Loyalty accrual POS** (D2, D6): hook baru `loyalty.ApplySaleTx(tx, orderID)`
-   dipanggil bersebelahan `stock.ApplySaleTx` di `SettleCash` /
-   `ApplyManualSettlementPaymentTx` / gateway. Award poin ke ledger + update
-   `total_visits/total_spent/last_visit/tier` (panggil/gabung `IncrementStats`).
+2. **CRM hidup** (D6): wire `customer.IncrementStats` (yg selama ini TAK dipanggil)
+   ke hook `sale` POS — bersebelahan `stock.ApplySaleTx` di `SettleCash` /
+   `ApplyManualSettlementPaymentTx` / gateway → `total_visits/total_spent/last_visit/tier`
+   jadi state hidup, bukan cuma hitung-ulang laporan. Void → reverse (D7).
 3. **Attach pelanggan di POS**: UI cari/buat pelanggan (by phone) di kasir mobile.
 
-**Kerasa:** "Pelanggan dapat poin & bisa pakai promo di kasir."
+**Poin & stamp per-tenant (D1/D2)** butuh wallet membership → **digabung ke Fase 2**
+(hindari bikin tabel poin sementara yang dibuang). Fase 1 fokus promo + CRM stats.
+
+**Kerasa:** "Bisa pakai promo di kasir; tiap pelanggan tercatat kunjungan, belanja,
+& naik tier otomatis."
 
 ---
 
-## 5. Fase 2 — Kartu stamp / punch card
+## 5. Fase 2 — Kartu stamp / membership reward (plan Pro)
 
-**Target:** "beli 4 gratis ke-5" beneran jalan.
+**= implementasi `docs/tenant-membership-implementation-plan.md` v1.** Spec ini TIDAK
+menduplikasi entitasnya; gunakan model domain di sana:
+`tenant_membership_programs`, `tenant_customer_memberships`,
+`tenant_membership_wallets`, `tenant_membership_ledger`.
 
-1. Tabel `loyalty_programs` (config) + `loyalty_stamp_cards` (progress per customer).
-2. Hook `sale`: tambah stamp sesuai `count_mode` (D3); saat penuh → reward (D4)
-   auto-generate voucher/redeem di transaksi berikut.
-3. UI: kartu stamp di app pelanggan (progress N/target) + di struk (QR/telp klaim) +
-   admin editor program.
+**Target:** "beli 4 gratis ke-5" beneran jalan, per-tenant, customer global.
 
-**Kerasa:** mekanik retensi paling "wow" untuk F&B; gampang dijual ke tenant.
+1. Program per tenant (`reward_mode=purchase_count`, `join_mode=auto`), + config
+   `count_mode` (D3) & `reward_type` (D4).
+2. Auto-join saat transaksi eligible pertama. Hook `sale`: `purchase_earned` →
+   saat threshold → `reward_issued` (credit disimpan, **bukan** auto-gratis).
+3. Checkout berikutnya: reserve → redeem reward credit (release bila gagal).
+   Reward **tak stack dgn promo** (D9).
+4. UI: progress + reward di app pelanggan & struk (QR/telp klaim) + admin editor.
+
+**Gate: plan Pro** (koreksi dari draft membership plan yang menulis Scale).
+**Kerasa:** mekanik retensi paling "wow" untuk F&B; pendorong utama upgrade Pro.
 
 ---
 
-## 6. Fase 3 — CRM advance + otomasi retensi (moat)
+## 6. Fase 3 — CRM advance + otomasi retensi (moat, plan Pro)
 
 **Target:** owner tak perlu inisiatif — sistem yang mengingatkan & menarik balik.
 
@@ -171,58 +199,28 @@ ALTER TABLE sales_orders
   ADD COLUMN IF NOT EXISTS promo_code VARCHAR(64),
   ADD COLUMN IF NOT EXISTS discount_amount BIGINT NOT NULL DEFAULT 0;
 
--- Poin per-tenant: reuse customer_point_ledger (D1a), earn dari sales_order.
-ALTER TABLE customer_point_ledger
-  ADD COLUMN IF NOT EXISTS sales_order_id UUID REFERENCES sales_orders(id) ON DELETE SET NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS customer_point_ledger_order_earn_once
-  ON customer_point_ledger (sales_order_id, event_type)
-  WHERE sales_order_id IS NOT NULL AND event_type = 'earn';
+-- Poin TENANT disimpan di wallet membership (D1), BUKAN customers.loyalty_points.
+-- Poin global lama (customer_point_ledger) DIPARKIR (D1b) — tak disentuh di sini.
+-- Entitas wallet/ledger membership dibuat di migrasi Fase 2 (membership plan);
+-- bila poin tenant mau live sebelum Fase 2, tambahkan tabel poin per-tenant
+-- minimal di sini. Rekomendasi: gabung Fase 1 poin ke rilis Fase 2 wallet.
 ```
 
-### 7.2 Fase 2 — stamp (migrasi berikutnya, mis. 000130)
-```sql
-CREATE TABLE loyalty_programs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  name VARCHAR(120) NOT NULL,
-  kind VARCHAR(16) NOT NULL DEFAULT 'stamp',      -- stamp | points
-  count_mode VARCHAR(16) NOT NULL DEFAULT 'visit', -- visit | item  (D3)
-  item_scope JSONB,                                -- kategori/item id bila count_mode=item
-  target INTEGER NOT NULL,                          -- mis. 5 (beli 4 gratis ke-5)
-  reward_type VARCHAR(16) NOT NULL,                -- free_item | discount (D4)
-  reward_value JSONB NOT NULL,                     -- item_id / diskon
-  is_active boolean NOT NULL DEFAULT true,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  deleted_at TIMESTAMPTZ
-);
+> Catatan urutan: karena poin tenant (D2) idealnya tinggal di wallet membership,
+> **poin accrual bisa digabung ke Fase 2** (saat wallet ada). Fase 1 tetap bisa
+> rilis lebih dulu dgn 2 nilai instan yang tak butuh wallet: **promo-di-POS** (D5)
+> + **wiring `IncrementStats`** (visit/spend/tier hidup) — keduanya tanpa tabel baru
+> selain perubahan promo di atas.
 
-CREATE TABLE loyalty_stamp_cards (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  program_id UUID NOT NULL REFERENCES loyalty_programs(id) ON DELETE CASCADE,
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-  stamps INTEGER NOT NULL DEFAULT 0,
-  cycles_completed INTEGER NOT NULL DEFAULT 0,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (program_id, customer_id)
-);
-
--- Ledger stamp (idempoten per sumber transaksi).
-CREATE TABLE loyalty_stamp_movements (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  card_id UUID NOT NULL REFERENCES loyalty_stamp_cards(id) ON DELETE CASCADE,
-  tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  delta INTEGER NOT NULL,                          -- +1 earn, -N redeem, reverse negatif
-  reason VARCHAR(24) NOT NULL,                     -- earn | redeem | reverse
-  ref_type VARCHAR(24),                            -- sales_order | booking
-  ref_id UUID,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE UNIQUE INDEX loyalty_stamp_movements_ref_once
-  ON loyalty_stamp_movements (card_id, ref_type, ref_id, reason)
-  WHERE ref_id IS NOT NULL;
-```
+### 7.2 Fase 2 — stamp/membership
+**DDL memakai `docs/tenant-membership-implementation-plan.md`** (entitas
+`tenant_membership_programs`, `tenant_customer_memberships`,
+`tenant_membership_wallets`, `tenant_membership_ledger`). Tambahan spec ini di
+program: kolom config `count_mode` (visit|item, D3), `item_scope` JSONB,
+`reward_type` (free_item|discount, D4), `reward_value` JSONB, `max_discount_amount`.
+Ledger idempoten via unique `(membership_id, ref_type, ref_id, event_type)` di
+mana `ref_type`∈{sales_order,booking}. Migrasi baru saat Fase 2 dieksekusi
+(nomor menyusul setelah 000129).
 
 ---
 
@@ -241,7 +239,10 @@ CREATE UNIQUE INDEX loyalty_stamp_movements_ref_once
 
 ## 9. API (endpoint + permission)
 
-Permission baru: `loyalty.read`, `loyalty.manage` (owner default).
+Permission baru: `loyalty.read`, `loyalty.manage` (owner default). **Semua endpoint
+loyalty/membership/CRM di-gate plan Pro** — reuse feature flag yang sudah ada
+(`FeatureMembershipEnabled`, `FeatureMembershipRewardRedeem`, `FeatureCrmBasic`,
+`FeatureWhatsAppBroadcast` di `platform/access/plan.go`); petakan semua ke Pro.
 
 Fase 1:
 - `GET/PUT /admin/loyalty/settings` — enable + rate.
@@ -299,10 +300,13 @@ Fokus nilai terbesar = **pos_only** (jalur yang selama ini putus).
 
 ## 13. Rollout / urutan implementasi
 
-1. **Fase 1** (migrasi 000129): promo POS + poin accrual POS + attach pelanggan.
-   Auto-migrate saat merge ke main ([[deploy-auto-migrate]]).
-2. **Fase 2**: tabel stamp + hook + UI kartu.
+1. **Fase 1** (migrasi 000129): promo-di-POS + wiring `IncrementStats` (CRM stats
+   hidup) + attach pelanggan. Auto-migrate saat merge ke main ([[deploy-auto-migrate]]).
+2. **Fase 2**: membership/stamp (entitas membership plan) + poin per-tenant di wallet
+   + hook + UI kartu.
 3. **Fase 3**: segmentasi + kampanye WA + nudge dashboard.
+
+Semua fase gate **plan Pro** (Scale tidak dipakai).
 
 Mobile: commit dulu, push bila diminta ([[push-preference-mobile]]).
 Setiap fase: `go build` + `go test ./...` + `flutter analyze` bersih sebelum merge.
