@@ -1,0 +1,163 @@
+# =============================================================================
+# docker-compose.staging.yml — STAGING co-located di VPS production.
+#
+# Prinsip keamanan (lihat catatan RAM/mitigasi):
+#   1. Project & volume TERPISAH dari prod (name: bookinaja-staging) → tidak
+#      pernah menimpa container/volume/DB production.
+#   2. mem_limit per service → total di-cap ~400 MB. Kalau staging meledak,
+#      kernel membunuh container STAGING, bukan prod.
+#   3. TIDAK ada build berat di server: image backend hanya COPY binary `main`
+#      yang sudah dikompilasi di GitHub Actions (branch develop).
+#   4. On-demand: `docker compose -f docker-compose.staging.yml stop` saat tidak
+#      dipakai → RAM staging kembali 0. `restart: unless-stopped` = auto-recover
+#      selagi dipakai, tapi tetap mati setelah kamu stop (termasuk lewat reboot).
+#
+# Port host (digeser jauh dari prod agar tidak bentrok):
+#   db 5434 (prod 5433) | redis 6381 (prod 6380) | api 8090 (prod 8081/8082)
+#   fe 3012 (prod 3001/3002) | admin 3013 (prod 3003)
+# nginx nanti mem-proxy:
+#   dev-api.bookinaja.com   -> 127.0.0.1:8090  (api)
+#   dev.bookinaja.com       -> 127.0.0.1:3012  (frontend/webapp tenant)
+#   dev-admin.bookinaja.com -> 127.0.0.1:3013  (admin)
+# =============================================================================
+
+name: bookinaja-staging
+
+services:
+  # --- Postgres STAGING (data terpisah total dari prod) ----------------------
+  db_staging:
+    image: postgres:15-alpine
+    container_name: bookinaja_db_staging
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: devuser
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: bookinaja_staging
+    # Postgres di-tune kecil untuk staging (hemat RAM)
+    command: >
+      postgres -c shared_buffers=64MB -c max_connections=40
+      -c effective_cache_size=192MB -c work_mem=4MB
+    ports:
+      - "5434:5432"
+    volumes:
+      - bookinaja_pg_staging:/var/lib/postgresql/data
+    mem_limit: 220m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devuser -d bookinaja_staging"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+
+  # --- Redis STAGING ---------------------------------------------------------
+  redis_staging:
+    image: redis:alpine
+    container_name: bookinaja_redis_staging
+    restart: unless-stopped
+    command: redis-server --loglevel warning --maxmemory 48mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6381:6379"
+    mem_limit: 64m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+
+  # --- Backend API STAGING (image = COPY binary hasil build CI, bukan compile) -
+  api_staging:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: bookinaja-backend-staging:latest
+    container_name: bookinaja_api_staging
+    restart: unless-stopped
+    depends_on:
+      db_staging:
+        condition: service_healthy
+    ports:
+      - "8090:8080"
+    env_file: ./backend/.env.staging
+    environment:
+      MIGRATION_PATH: /app/migrations
+      # Paksa koneksi ke service staging via jaringan compose ini
+      DB_HOST: db_staging
+      DB_PORT: "5432"
+      REDIS_ADDR: redis_staging:6379
+    mem_limit: 160m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+
+  # --- Frontend/webapp tenant STAGING (Next.js standalone, image = COPY CI) ---
+  fe_staging:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: bookinaja-frontend-staging:latest
+    container_name: bookinaja_fe_staging
+    restart: unless-stopped
+    depends_on:
+      api_staging:
+        condition: service_healthy
+    ports:
+      - "3012:3000"
+    # NEXT_PUBLIC_API_URL di-bake saat build di CI:
+    #   https://dev-api.bookinaja.com/api/v1
+    environment:
+      HOSTNAME: "0.0.0.0"
+      NODE_ENV: production
+    mem_limit: 200m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+
+  # --- Platform Admin STAGING (Next.js standalone, image = COPY hasil CI) -----
+  admin_staging:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    image: bookinaja-admin-staging:latest
+    container_name: bookinaja_admin_staging
+    restart: unless-stopped
+    depends_on:
+      api_staging:
+        condition: service_healthy
+    ports:
+      - "3013:3000"
+    # Next standalone bind ke $HOSTNAME → paksa 0.0.0.0 agar healthcheck jalan.
+    # NEXT_PUBLIC_API_URL di-inject saat build di CI (bukan runtime); baris ini
+    # hanya untuk var runtime yang dibaca server.js bila ada.
+    environment:
+      HOSTNAME: "0.0.0.0"
+      NODE_ENV: production
+    mem_limit: 160m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+
+volumes:
+  bookinaja_pg_staging:

@@ -92,6 +92,28 @@ export function getTenantUrl(
 
   const search = mergedSearch.toString();
 
+  // Path-mode (staging): hindari subdomain dua tingkat (SSL tak ter-cover).
+  // - Tanpa sub-path  → rute landing publik kanonik `/t/<slug>`.
+  // - Dengan sub-path → rute apex `[tenant]` `/<slug><path>` (route yang sama
+  //   yang dilayani middleware rewrite untuk subdomain — mis. /<slug>/admin/...).
+  // Semua di root satu tingkat → SSL Cloudflare gratis tetap valid.
+  if (isPathBasedTenantRouting()) {
+    const hasSubPath = !!safePath && safePath !== "/";
+    const rel = hasSubPath ? `/${normalizedSlug}${safePath}` : `/t/${normalizedSlug}`;
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.hostname = root.host;
+      url.port = root.port || "";
+      url.pathname = rel;
+      url.search = search ? `?${search}` : "";
+      url.hash = "";
+      return url.toString();
+    }
+    const proto = process.env.NODE_ENV === "production" ? "https:" : "http:";
+    const rootPort = root.port ? `:${root.port}` : "";
+    return `${proto}//${root.host}${rootPort}${rel}${search ? `?${search}` : ""}`;
+  }
+
   if (typeof window !== "undefined") {
     const url = new URL(window.location.href);
     url.hostname = `${normalizedSlug}.${root.host}`;
@@ -280,6 +302,15 @@ export function getCustomerPostAuthUrl(options?: {
     return normalizedNext;
   }
   return getTenantUrl(tenantSlug, mapCustomerNextPathToTenant(normalizedNext));
+}
+
+// Staging co-located memakai root domain dua tingkat (mis. dev.bookinaja.com),
+// sehingga subdomain tenant `slug.dev.bookinaja.com` = TIGA tingkat dan TIDAK
+// ter-cover sertifikat SSL gratis Cloudflare. Untuk itu staging mengaktifkan
+// NEXT_PUBLIC_TENANT_ROUTING=path → redirect tenant diarahkan ke rute path
+// kanonik `/(root)/t/<slug>` (satu tingkat, SSL aman). Prod tanpa flag = subdomain.
+function isPathBasedTenantRouting() {
+  return (process.env.NEXT_PUBLIC_TENANT_ROUTING || "").trim().toLowerCase() === "path";
 }
 
 function resolveConfiguredRoot() {

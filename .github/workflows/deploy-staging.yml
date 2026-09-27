@@ -1,0 +1,122 @@
+name: Deploy Bookinaja STAGING (co-located) on develop
+
+# Staging co-located di VPS production, DIREKTORI & PROJECT docker TERPISAH
+# (~/bookinaja-staging, compose project "bookinaja-staging"). Build berat
+# (Go compile + next build) dilakukan DI SINI (GitHub Actions), server hanya
+# merakit image copy-only → aman untuk RAM 2 GB.
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch: {}   # bisa dipicu manual dari tab Actions
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy-staging:
+    runs-on: ubuntu-latest
+    env:
+      STAGING_API_URL: https://dev-api.bookinaja.com/api/v1
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # --- 1. ENV STAGING dari secret ---
+      - name: Create Staging Env Files
+        run: |
+          printf '%s\n' "${{ secrets.STAGING_BE_ENV }}" > backend/.env.staging
+          # frontend/.env opsional (runtime server-side). Kosong pun aman.
+          printf '%s\n' "${{ secrets.STAGING_FE_ENV }}" > frontend/.env
+          if [ -n "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" ]; then
+            sed -i '/^FCM_SERVICE_ACCOUNT_B64=/d' backend/.env.staging
+            printf 'FCM_SERVICE_ACCOUNT_B64=%s\n' "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" >> backend/.env.staging
+          fi
+
+      # --- 2. BUILD BACKEND (Go) — branch develop ---
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+          cache-dependency-path: backend/go.sum
+      - name: Build Backend Binary
+        run: |
+          cd backend
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o main cmd/api/main.go
+
+      # --- 3. BUILD FRONTEND (Next.js) — API URL diarahkan ke STAGING ---
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+      - name: Build Frontend Standalone (staging)
+        env:
+          NEXT_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}
+          NEXT_PUBLIC_CF_IMAGES: "1"
+          # Staging root dua tingkat (dev.bookinaja.com) → redirect tenant lewat
+          # rute path, bukan subdomain (hindari SSL wildcard dua tingkat/ACM).
+          NEXT_PUBLIC_TENANT_ROUTING: "path"
+        run: |
+          cd frontend
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run build
+
+      # --- 3b. BUILD ADMIN (Next.js) — API URL STAGING ---
+      - name: Build Admin Standalone (staging)
+        env:
+          NEXT_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}
+        run: |
+          cd admin
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run build
+
+      # --- 4. PRE-CLEAN direktori staging di VPS (jangan sentuh ~/bookinaja prod) -
+      - name: Reset Staging Dir on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            mkdir -p ~/bookinaja-staging/backend ~/bookinaja-staging/frontend ~/bookinaja-staging/admin
+            rm -f  ~/bookinaja-staging/backend/main
+            rm -rf ~/bookinaja-staging/backend/migrations
+            rm -rf ~/bookinaja-staging/backend/internal
+            rm -f  ~/bookinaja-staging/backend/.env.staging
+            rm -rf ~/bookinaja-staging/frontend/.next
+            rm -f  ~/bookinaja-staging/frontend/.env
+            rm -rf ~/bookinaja-staging/admin/.next
+
+      # --- 5. TRANSFER artefak ke ~/bookinaja-staging ---
+      - name: Transfer Files to VPS (staging)
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "backend/main,backend/migrations,backend/internal,backend/Dockerfile,backend/.env.staging,frontend/.next/standalone,frontend/.next/static,frontend/public,frontend/Dockerfile,frontend/.env,admin/.next/standalone,admin/.next/static,admin/public,admin/Dockerfile,docker-compose.staging.yml"
+          target: "~/bookinaja-staging"
+          strip_components: 0
+          overwrite: true
+
+      # --- 6. RAKIT & JALANKAN stack staging (image copy-only → ringan) ---
+      - name: Bring up staging stack
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            cd ~/bookinaja-staging
+            sed -i 's/\r$//' docker-compose.staging.yml || true
+            export DOCKER_BUILDKIT=1
+            export COMPOSE_DOCKER_CLI_BUILD=1
+            # up -d --build: merakit image dari binary/standalone yang sudah jadi.
+            # Migrasi backend jalan saat api_staging boot (DB staging terpisah).
+            docker compose -f docker-compose.staging.yml up -d --build
+            echo "== status staging =="
+            docker compose -f docker-compose.staging.yml ps
