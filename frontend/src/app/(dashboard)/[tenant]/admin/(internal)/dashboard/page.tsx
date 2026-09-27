@@ -906,6 +906,32 @@ export default function DashboardPage() {
     ? `tenant-onboarding-dismissed:${tenantId}`
     : "";
   const onboardingWelcome = searchParams.get("welcome") === "1";
+
+  // Nyalakan checklist onboarding untuk owner saat setup tenant belum selesai
+  // & belum di-sembunyikan. Tanpa ini showOnboarding tak pernah true → checklist
+  // tidak muncul (paritas dgn mobile yang menampilkan guided setup otomatis).
+  useEffect(() => {
+    if (!ownerOnly || onboardingSteps.length === 0) {
+      setShowOnboarding(false);
+      return;
+    }
+    const dismissed =
+      onboardingDismissKey && typeof window !== "undefined"
+        ? window.localStorage.getItem(onboardingDismissKey) === "1"
+        : false;
+    const incomplete =
+      onboardingProgress < 100 ||
+      onboardingSteps.some((step) => step.required !== false && !step.complete);
+    // Welcome (baru buat workspace) tetap tampil walau pernah di-dismiss.
+    setShowOnboarding(incomplete && (onboardingWelcome || !dismissed));
+  }, [
+    ownerOnly,
+    onboardingSteps,
+    onboardingProgress,
+    onboardingDismissKey,
+    onboardingWelcome,
+  ]);
+
   const intendedPlanLabel = getSignupIntentPlanLabel(signupIntent);
   const intendedIntervalLabel =
     signupIntent.interval === "monthly" ? "bulanan" : "tahunan";
