@@ -712,6 +712,53 @@ func (h *Handler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "sales order cancelled"})
 }
 
+// POST /sales-orders/:id/apply-promo — terapkan kode promo pada order kasir.
+func (h *Handler) ApplyPromo(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	var req struct {
+		Code string `json:"code"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	order, err := h.service.ApplyPromo(c.Request.Context(), tenantID, orderID, req.Code)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
+// DELETE /sales-orders/:id/promo — lepas promo dari order kasir.
+func (h *Handler) RemovePromo(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	order, err := h.service.RemovePromo(c.Request.Context(), tenantID, orderID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
 // DELETE /sales-orders/:id — soft-delete order (hapus dari laporan/daftar).
 // Butuh permission orders.delete (owner-only default).
 func (h *Handler) SoftDelete(c *gin.Context) {

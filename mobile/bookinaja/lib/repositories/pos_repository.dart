@@ -90,6 +90,19 @@ class PosRepository {
     return PosOrder.fromJson(_asMap(res));
   }
 
+  /// Terapkan kode promo pada order kasir (server hitung diskon + total).
+  /// POST /sales-orders/:id/apply-promo. Melempar bila kode tak valid.
+  Future<PosOrder> applyPromo(String orderId, String code) async {
+    final res = await _api.post('/sales-orders/$orderId/apply-promo', body: {'code': code});
+    return PosOrder.fromJson(_asMap(res));
+  }
+
+  /// Lepas promo dari order kasir. DELETE /sales-orders/:id/promo.
+  Future<PosOrder> removePromo(String orderId) async {
+    final res = await _api.delete('/sales-orders/$orderId/promo');
+    return PosOrder.fromJson(_asMap(res));
+  }
+
   /// Riwayat transaksi kasir terbaru — hanya order walk-in (menu & direct-sale),
   /// dan sembunyikan order 'open' yang belum jadi transaksi.
   Future<List<PosOrder>> listRecentOrders({int limit = 40}) async {

@@ -35,6 +35,12 @@ type Order struct {
 	Subtotal          float64 `db:"subtotal" json:"subtotal"`
 	DiscountAmount    float64 `db:"discount_amount" json:"discount_amount"`
 	GrandTotal        float64 `db:"grand_total" json:"grand_total"`
+	// Promo POS (kolom baru migrasi 000129; wajib dipetakan krn SELECT so.*).
+	// PromoID/PromoCode = kode promo terpakai di order kasir; LoyaltyAppliedAt =
+	// penanda accrual CRM idempoten (lihat sales.LoyaltyHook).
+	PromoID          *uuid.UUID `db:"promo_id" json:"promo_id,omitempty"`
+	PromoCode        *string    `db:"promo_code" json:"promo_code,omitempty"`
+	LoyaltyAppliedAt *time.Time `db:"loyalty_applied_at" json:"-"`
 	// Snapshot aturan harga fleksibel (kolom baru; wajib dipetakan karena setiap
 	// SELECT so.*). BaseSubtotal = jumlah baris sebelum aturan; PricingRuleDiscount
 	// = delta aturan (negatif = turun); PricingRuleSnapshot = jejak ([{name,delta}]).

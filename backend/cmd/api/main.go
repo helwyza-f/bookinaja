@@ -122,7 +122,8 @@ func main() {
 	inventoryRepo := inventory.NewRepository(db, rdb)
 	resourceRepo := resource.NewRepository(db, rdb)
 	salesRepo := sales.NewRepository(db)
-	salesRepo.SetStockHook(inventoryRepo) // potong/kembali stok saat lunas/hapus
+	salesRepo.SetStockHook(inventoryRepo)   // potong/kembali stok saat lunas/hapus
+	salesRepo.SetLoyaltyHook(customerRepo)  // accrue/reverse CRM stats pelanggan (Fase 1 loyalty)
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
 	reservationRepo.SetStockHook(inventoryRepo) // potong/kembali stok F&B booking
@@ -177,6 +178,7 @@ func main() {
 	salesSvc.SetTableValidator(tablesSvc) // guard meja untuk order dine-in
 	fnbSvc := fnb.NewService(fnbRepo, realtimeHub)
 	promoSvc := promo.NewService(promoRepo)
+	salesSvc.SetPromoService(promoSvc) // apply promo di kasir POS (Fase 1 loyalty)
 	smartDeviceSvc := smartdevice.NewService(smartDeviceRepo, mqttClient, realtimeHub)
 	reservationSvc := reservation.NewService(reservationRepo, resourceRepo, customerSvc, fnbSvc, promoSvc, smartDeviceSvc, realtimeHub)
 	scheduler := reservation.NewScheduler(db, reservationRepo, smartDeviceSvc)

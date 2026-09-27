@@ -904,6 +904,90 @@ func (r *Repository) IncrementStats(ctx context.Context, id uuid.UUID, amount in
 	return err
 }
 
+// ApplyOrderSaleTx meng-accrue statistik CRM (kunjungan/belanja/tier) pelanggan
+// dari sebuah sales_order yang baru lunas — dijalankan di dalam tx settle POS
+// (implementasi sales.LoyaltyHook). Idempoten: penanda sales_orders.loyalty_applied_at
+// mencegah dobel-accrue saat retry/settle ulang. No-op bila order tanpa pelanggan.
+func (r *Repository) ApplyOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var row struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		Amount     int64      `db:"amount"`
+		Applied    *time.Time `db:"loyalty_applied_at"`
+	}
+	err := tx.GetContext(ctx, &row, `
+		SELECT customer_id, COALESCE(grand_total, 0)::bigint AS amount, loyalty_applied_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	if row.CustomerID == nil || *row.CustomerID == uuid.Nil || row.Applied != nil {
+		return nil // tanpa pelanggan atau sudah pernah accrue → lewati
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE customers SET
+			total_visits = total_visits + 1,
+			total_spent  = total_spent + $2,
+			last_visit   = NOW(),
+			tier = CASE
+				WHEN (total_visits + 1) >= 50 THEN 'VIP'
+				WHEN (total_visits + 1) >= 15 THEN 'GOLD'
+				ELSE 'REGULAR' END,
+			updated_at = NOW()
+		WHERE id = $1`, *row.CustomerID, row.Amount); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders SET loyalty_applied_at = NOW() WHERE id = $1`, orderID); err != nil {
+		return err
+	}
+	r.InvalidateCustomerMembershipCache(ctx, *row.CustomerID)
+	return nil
+}
+
+// ReturnOrderSaleTx membalik accrual CRM bila order yang sudah accrue dibatalkan/
+// dihapus (implementasi sales.LoyaltyHook). Idempoten: hanya order yang benar-benar
+// pernah accrue (loyalty_applied_at terisi) yang dibalik, lalu penanda dibersihkan.
+func (r *Repository) ReturnOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var row struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		Amount     int64      `db:"amount"`
+		Applied    *time.Time `db:"loyalty_applied_at"`
+	}
+	err := tx.GetContext(ctx, &row, `
+		SELECT customer_id, COALESCE(grand_total, 0)::bigint AS amount, loyalty_applied_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	if row.CustomerID == nil || *row.CustomerID == uuid.Nil || row.Applied == nil {
+		return nil // belum pernah accrue → tak ada yang dibalik
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE customers SET
+			total_visits = GREATEST(total_visits - 1, 0),
+			total_spent  = GREATEST(total_spent - $2, 0),
+			tier = CASE
+				WHEN GREATEST(total_visits - 1, 0) >= 50 THEN 'VIP'
+				WHEN GREATEST(total_visits - 1, 0) >= 15 THEN 'GOLD'
+				ELSE 'REGULAR' END,
+			updated_at = NOW()
+		WHERE id = $1`, *row.CustomerID, row.Amount); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders SET loyalty_applied_at = NULL WHERE id = $1`, orderID); err != nil {
+		return err
+	}
+	r.InvalidateCustomerMembershipCache(ctx, *row.CustomerID)
+	return nil
+}
+
 func (r *Repository) AwardBookingPoints(ctx context.Context, customerID, tenantID, bookingID uuid.UUID, paidAmount int64, points int, description string) (int, error) {
 	if points <= 0 {
 		return 0, nil

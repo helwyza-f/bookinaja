@@ -696,6 +696,12 @@ class PosController extends ChangeNotifier {
   /// Detail satu order kasir.
   Future<PosOrder> fetchOrderDetail(String orderId) => _repo.getOrder(orderId);
 
+  /// Terapkan kode promo pada order kasir (server hitung diskon + total).
+  Future<PosOrder> applyPromo(String orderId, String code) => _repo.applyPromo(orderId, code);
+
+  /// Lepas promo dari order kasir.
+  Future<PosOrder> removePromo(String orderId) => _repo.removePromo(orderId);
+
   /// Geser status penyiapan self-order (placed/preparing/ready).
   Future<PosOrder> setFulfillment(String orderId, String status) =>
       _repo.setFulfillment(orderId, status);
