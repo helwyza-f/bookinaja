@@ -14,6 +14,19 @@ const RESERVED_SLUGS = new Set([
   "public",
   "me",
   "localhost",
+  // Segmen path top-level (bukan tenant) — relevan untuk path-based routing.
+  "app",
+  "auth",
+  "discover",
+  "discovery",
+  "jelajah",
+  "preview",
+  "signup",
+  "t",
+  "table",
+  "tenant",
+  "verify-email",
+  "dashboard",
 ]);
 
 function normalizeSlug(value?: string | null) {
@@ -46,8 +59,24 @@ export function getTenantSlugFromHostname(hostname?: string | null) {
   return slug;
 }
 
+// Path-mode (staging): tenant ada di segmen URL, bukan subdomain. Ambil dari
+// pathname: `/t/<slug>` (landing publik) atau `/<slug>/...` (dashboard apex).
+export function getTenantSlugFromPathname(pathname?: string | null) {
+  const parts = (pathname || "").split("/").filter(Boolean);
+  if (parts.length === 0) return null;
+  if (parts[0] === "t") {
+    const slug = normalizeSlug(parts[1]);
+    return slug && !RESERVED_SLUGS.has(slug) ? slug : null;
+  }
+  const slug = normalizeSlug(parts[0]);
+  return slug && !RESERVED_SLUGS.has(slug) ? slug : null;
+}
+
 export function getTenantSlugFromBrowser() {
   if (typeof window === "undefined") return null;
+  if (isPathBasedTenantRouting()) {
+    return getTenantSlugFromPathname(window.location.pathname);
+  }
   return getTenantSlugFromHostname(window.location.hostname);
 }
 
