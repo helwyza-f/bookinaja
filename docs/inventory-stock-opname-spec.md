@@ -1,6 +1,6 @@
 # Spec: Inventory & Stock Opname (Katalog Jualan Universal)
 
-Status: **DRAFT / belum diimplement**
+Status: **SELESAI / diimplement & merged ke main** (verifikasi 2026-09-27: migrasi 000103, modul `internal/inventory`, hook `ApplySaleTx`/`ReturnSaleTx`, mobile `inventory_screen`; runtime belum diuji device)
 Terakhir diperbarui: 2026-09-19
 Pemilik keputusan: owner produk
 Migrasi berikutnya tersedia: **000103** (000102 = cleanup direct_sale sudah dibuat)
