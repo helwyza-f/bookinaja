@@ -36,11 +36,33 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
   List<SegmentCustomer> _items = [];
   bool _loading = true;
   String? _error;
+  final _msgCtrl = TextEditingController();
+
+  // Template pesan default per segmen. {nama} otomatis diganti nama pelanggan.
+  static const _templates = <String, String>{
+    'lapsed':
+        'Halo {nama}, sudah lama tak jumpa! 😊 Kami kangen. Ada penawaran spesial buat kamu kalau mampir lagi minggu ini.',
+    'vip':
+        'Halo {nama}, terima kasih sudah jadi pelanggan setia kami! 🙌 Sebagai apresiasi, ada perk khusus buat kamu.',
+    'loyal':
+        'Halo {nama}, makasih ya sering mampir! Ada promo menarik yang sayang dilewatkan.',
+    'birthday':
+        'Selamat ulang tahun, {nama}! 🎉 Rayakan bareng kami — ada hadiah spesial menunggu.',
+    'new':
+        'Halo {nama}, senang kamu sudah mencoba kami! Yuk mampir lagi, ada penawaran buat kunjungan berikutnya.',
+  };
 
   @override
   void initState() {
     super.initState();
+    _msgCtrl.text = _templates[_type] ?? '';
     _load();
+  }
+
+  @override
+  void dispose() {
+    _msgCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -78,7 +100,10 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
       BkToast.info(context, 'Nomor tidak tersedia');
       return;
     }
-    final uri = Uri.parse('https://wa.me/$num');
+    final nama = c.name.trim().isEmpty ? 'Kak' : c.name.trim();
+    final text = _msgCtrl.text.trim().replaceAll('{nama}', nama);
+    final uri = Uri.parse(
+        'https://wa.me/$num?text=${Uri.encodeComponent(text)}');
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
       BkToast.error(context, 'Tak bisa membuka WhatsApp');
     }
@@ -132,7 +157,10 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
                     selected: sel,
                     onSelected: (_) {
                       if (s.type == _type) return;
-                      setState(() => _type = s.type);
+                      setState(() {
+                        _type = s.type;
+                        _msgCtrl.text = _templates[s.type] ?? '';
+                      });
                       _load();
                     },
                     labelStyle: BKText.captionN.copyWith(
@@ -155,6 +183,37 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
                     Text('${_items.length} pelanggan',
                         style: BKText.captionN.copyWith(fontWeight: FontWeight.w800)),
                 ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                controller: _msgCtrl,
+                maxLines: 3,
+                minLines: 2,
+                style: BKText.bodyMdN,
+                decoration: InputDecoration(
+                  labelText: 'Pesan (tekan WhatsApp → terisi otomatis)',
+                  labelStyle: BKText.captionN,
+                  helperText: '{nama} diganti nama pelanggan',
+                  helperStyle: BKText.captionN.copyWith(color: BK.ink3),
+                  isDense: true,
+                  filled: true,
+                  fillColor: BK.card2,
+                  contentPadding: const EdgeInsets.all(12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: const BorderSide(color: BK.accent, width: 1.4),
+                  ),
+                ),
               ),
             ),
             Expanded(child: _body()),
