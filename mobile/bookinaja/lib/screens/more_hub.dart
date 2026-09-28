@@ -24,6 +24,7 @@ import 'resources_screen.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
 import 'pricing_rules_screen.dart';
+import 'crm_segments_screen.dart';
 import 'membership_settings_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
@@ -129,6 +130,16 @@ class MoreHubScreen extends StatelessWidget {
           'Beli sekian, gratis satu — reward member',
           () => go(const MembershipSettingsScreen()),
           proFeatures: const ['membership_enabled'],
+        ),
+      // CRM Retensi — segmentasi pelanggan (Loyalty Fase 3, Pro+).
+      if (auth.can(Perm.customersRead))
+        _tile(
+          context,
+          Icons.groups_2_outlined,
+          'CRM Retensi',
+          'Segmen pelanggan: win-back, VIP, ulang tahun',
+          () => go(const CrmSegmentsScreen()),
+          proFeatures: const ['advanced_analytics'],
         ),
       if (auth.bookingEnabled && auth.can(Perm.settingsContent))
         _tile(
