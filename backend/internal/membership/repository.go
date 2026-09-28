@@ -9,7 +9,31 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/helwiza/backend/internal/platform/access"
 )
+
+// tenantMembershipEnabledTx = plan tenant saat ini mengizinkan membership?
+// Otoritatif via access.HasFeature (matrix plan runtime). Dipakai agar earn &
+// tampilan kartu OTOMATIS berhenti saat tenant turun plan (di bawah Pro), tanpa
+// bergantung menangkap event perubahan plan. Data/progres tetap disimpan.
+func tenantMembershipEnabledTx(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) (bool, error) {
+	var snap struct {
+		Plan      string     `db:"plan"`
+		Status    string     `db:"subscription_status"`
+		PeriodEnd *time.Time `db:"subscription_current_period_end"`
+	}
+	err := sqlx.GetContext(ctx, q, &snap, `
+		SELECT plan, subscription_status, subscription_current_period_end
+		FROM tenants WHERE id = $1 LIMIT 1`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return access.HasFeature(snap.Plan, snap.Status, access.FeatureMembershipEnabled, snap.PeriodEnd), nil
+}
 
 // Repository mengakses skema membership (programs/memberships/wallets/ledger).
 type Repository struct {
@@ -299,8 +323,17 @@ func (r *Repository) reverse(ctx context.Context, tx *sqlx.Tx, tenantID, custome
 // ---------------------------------------------------------------------------
 
 func (r *Repository) activeProgramTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (*Program, error) {
+	// Gate plan: tenant yang turun di bawah Pro → membership nonaktif otomatis
+	// (earn berhenti), tanpa mengubah status program (progres tetap tersimpan).
+	enabled, err := tenantMembershipEnabledTx(ctx, tx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, nil
+	}
 	var p Program
-	err := tx.GetContext(ctx, &p, `
+	err = tx.GetContext(ctx, &p, `
 		SELECT * FROM tenant_membership_programs
 		WHERE tenant_id = $1 AND status = 'active' AND is_active = TRUE`, tenantID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -463,18 +496,23 @@ type CustomerMembershipRow struct {
 	RewardCreditsAvailable int        `db:"reward_credits_available" json:"reward_credits_available"`
 	RewardType             string     `db:"reward_type" json:"reward_type"`
 	LastActivityAt         *time.Time `db:"last_activity_at" json:"last_activity_at,omitempty"`
+	// Snapshot plan tenant (untuk gate fitur; tak diserialisasi ke customer).
+	Plan      string     `db:"plan" json:"-"`
+	PlanStat  string     `db:"subscription_status" json:"-"`
+	PlanUntil *time.Time `db:"subscription_current_period_end" json:"-"`
 }
 
 // ListByCustomer mengembalikan kartu stempel pelanggan di semua tenant (hanya
 // program yang masih aktif), progress tertinggi/terbaru dulu.
 func (r *Repository) ListByCustomer(ctx context.Context, customerID uuid.UUID) ([]CustomerMembershipRow, error) {
-	rows := []CustomerMembershipRow{}
-	err := r.db.SelectContext(ctx, &rows, `
+	all := []CustomerMembershipRow{}
+	err := r.db.SelectContext(ctx, &all, `
 		SELECT m.id AS membership_id, m.tenant_id, t.name AS tenant_name,
 			p.name AS program_name, p.threshold, p.reward_type,
 			COALESCE(w.current_cycle_progress, 0) AS current_cycle_progress,
 			COALESCE(w.reward_credits_available, 0) AS reward_credits_available,
-			COALESCE(m.last_activity_at, m.joined_at) AS last_activity_at
+			COALESCE(m.last_activity_at, m.joined_at) AS last_activity_at,
+			t.plan, t.subscription_status, t.subscription_current_period_end
 		FROM tenant_customer_memberships m
 		JOIN tenant_membership_programs p ON p.id = m.program_id
 		JOIN tenants t ON t.id = m.tenant_id
@@ -482,7 +520,18 @@ func (r *Repository) ListByCustomer(ctx context.Context, customerID uuid.UUID) (
 		WHERE m.customer_id = $1 AND p.status = 'active'
 		ORDER BY COALESCE(w.reward_credits_available, 0) DESC,
 			COALESCE(m.last_activity_at, m.joined_at) DESC`, customerID)
-	return rows, err
+	if err != nil {
+		return nil, err
+	}
+	// Gate plan: sembunyikan kartu tenant yang plan-nya tak lagi mengizinkan
+	// membership (mis. turun ke Starter). Data tetap ada, hanya tak ditampilkan.
+	rows := make([]CustomerMembershipRow, 0, len(all))
+	for _, row := range all {
+		if access.HasFeature(row.Plan, row.PlanStat, access.FeatureMembershipEnabled, row.PlanUntil) {
+			rows = append(rows, row)
+		}
+	}
+	return rows, nil
 }
 
 // ListLedger mengembalikan histori event satu membership (terbaru dulu).
