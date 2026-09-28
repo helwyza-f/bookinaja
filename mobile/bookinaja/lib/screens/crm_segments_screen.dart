@@ -4,7 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../repositories/customers_repository.dart';
 import '../theme.dart';
+import '../ui/mascot.dart';
 import '../ui/responsive.dart';
+import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 
 /// CRM Retensi — daftar pelanggan tersegmen (RFM) untuk aksi win-back (Fase 3).
@@ -224,22 +226,18 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
   }
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(_error!,
-              textAlign: TextAlign.center,
-              style: BKText.bodyN.copyWith(color: BK.ink2)),
-        ),
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: BKInlineListSkeleton(rows: 6),
       );
     }
+    if (_error != null) {
+      return _emptyBox(MascotPose.error, 'Gagal memuat', _error!);
+    }
     if (_items.isEmpty) {
-      return Center(
-        child: Text('Tak ada pelanggan di segmen ini',
-            style: BKText.bodyN.copyWith(color: BK.ink3)),
-      );
+      return _emptyBox(MascotPose.noResult, 'Belum ada pelanggan di sini',
+          'Segmen ini kosong untuk saat ini — coba segmen lain.');
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -249,37 +247,91 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
     );
   }
 
+  Widget _emptyBox(MascotPose pose, String title, String sub) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Mascot(pose: pose, size: 84, tint: BK.accent),
+              const SizedBox(height: 12),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(sub, textAlign: TextAlign.center, style: BKText.captionN),
+            ],
+          ),
+        ),
+      );
+
+  // Warna avatar deterministik dari nama (biar tiap orang punya identitas visual).
+  static const _avatarColors = <Color>[
+    BK.accent, BK.live, BK.pend, BK.gold, Color(0xFF7C3AED), // design-ok: varian aksen avatar
+  ];
+
   Widget _row(SegmentCustomer c) {
+    final label = c.name.isEmpty ? c.phone : c.name;
+    final initial = label.isEmpty ? '?' : label.substring(0, 1).toUpperCase();
+    final col = _avatarColors[label.hashCode.abs() % _avatarColors.length];
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: BK.card,
-        borderRadius: BorderRadius.circular(BK.rSm),
+        borderRadius: BorderRadius.circular(BK.r14),
         border: Border.all(color: BK.line),
       ),
       child: Row(
         children: [
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: col.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(BK.rSm),
+            ),
+            child: Text(initial,
+                style: BKText.bodyStrong
+                    .copyWith(color: col, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c.name.isEmpty ? c.phone : c.name,
+                Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: BKText.bodyStrong),
-                const SizedBox(height: 2),
-                Text(
-                    '${c.visits} kunjungan · Rp${_short(c.spent)} · terakhir ${_ago(c.lastVisit)}',
-                    style: BKText.captionN),
+                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Row(children: [
+                  Icon(Icons.history_rounded, size: 13, color: BK.ink3),
+                  const SizedBox(width: 3),
+                  Text(_ago(c.lastVisit), style: BKText.captionN),
+                  const SizedBox(width: 8),
+                  Icon(Icons.receipt_long_outlined, size: 13, color: BK.ink3),
+                  const SizedBox(width: 3),
+                  Text('${c.visits}×', style: BKText.captionN),
+                  const SizedBox(width: 8),
+                  Text('Rp${_short(c.spent)}',
+                      style: BKText.captionN.copyWith(fontWeight: FontWeight.w700)),
+                ]),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'WhatsApp',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chat_bubble_outline, size: 20, color: BK.live),
-            onPressed: () => _wa(c),
+          Material(
+            color: BK.liveSoft,
+            borderRadius: BorderRadius.circular(BK.rSm),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              onTap: () => _wa(c),
+              child: const Padding(
+                padding: EdgeInsets.all(9),
+                child: Icon(Icons.chat_bubble_rounded, size: 18, color: BK.live),
+              ),
+            ),
           ),
         ],
       ),

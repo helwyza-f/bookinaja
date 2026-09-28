@@ -122,7 +122,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Row(children: [
             Expanded(child: _stat('Rata-rata', c.avgSpend == null ? '—' : 'Rp${_short(c.avgSpend!)}')),
             const SizedBox(width: 10),
-            Expanded(child: _stat('Reward siap', '${_membership?.rewardAvailable ?? 0}')),
+            Expanded(child: _stat('Reward siap', '${_membership?.rewardAvailable ?? 0}',
+                highlight: (_membership?.rewardAvailable ?? 0) > 0)),
           ]),
           const SizedBox(height: 14),
           if (hasPhone) ...[
@@ -377,14 +378,29 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     );
   }
 
-  Widget _stat(String k, String v) => BKCard(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(k, style: BKText.hint),
-          const SizedBox(height: 4),
-          Text(v, style: BKText.t20),
-        ]),
-      );
+  Widget _stat(String k, String v, {bool highlight = false}) {
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        if (highlight) ...[
+          const Icon(Icons.card_giftcard_rounded, size: 13, color: BK.live),
+          const SizedBox(width: 4),
+        ],
+        Text(k, style: BKText.hint.copyWith(color: highlight ? BK.live : null)),
+      ]),
+      const SizedBox(height: 4),
+      Text(v, style: BKText.t20.copyWith(color: highlight ? BK.live : null)),
+    ]);
+    if (!highlight) return BKCard(padding: const EdgeInsets.all(14), child: body);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.liveSoft,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: BK.live.withValues(alpha: 0.4)),
+      ),
+      child: body,
+    );
+  }
 
   // ---- Format helper ----
   static const _months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];

@@ -6,7 +6,9 @@ import '../models/menu_item.dart';
 import '../repositories/membership_repository.dart';
 import '../repositories/pos_repository.dart';
 import '../theme.dart';
+import '../ui/mascot.dart';
 import '../ui/responsive.dart';
+import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 
 /// Setelan program Kartu Stempel / Membership (Loyalty Fase 2, Pro+). Aktifkan
@@ -32,6 +34,10 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    // Preview ikut hidup saat nilai reward diketik.
+    _rewardCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
     _load();
   }
 
@@ -115,14 +121,20 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
           title: Text('Kartu Stempel', style: BKText.title),
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: BKSettingsSkeleton())
             : _error != null
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(_error!,
-                          textAlign: TextAlign.center,
-                          style: BKText.bodyN.copyWith(color: BK.ink2)),
+                      padding: const EdgeInsets.all(28),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Mascot(pose: MascotPose.error, size: 84, tint: BK.accent),
+                        const SizedBox(height: 12),
+                        Text(_error!,
+                            textAlign: TextAlign.center,
+                            style: BKText.bodyN.copyWith(color: BK.ink2)),
+                      ]),
                     ),
                   )
                 : _form(),
@@ -134,12 +146,7 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Text(
-          'Kartu stempel "beli sekian, gratis satu". Pelanggan yang tercatat di '
-          'transaksi otomatis mengumpulkan stempel; saat penuh, reward bisa '
-          'dipakai sebagai potongan di transaksi berikutnya.',
-          style: BKText.bodyMdN.copyWith(color: BK.ink3, height: 1.4),
-        ),
+        _previewCard(),
         const SizedBox(height: 14),
         BKCard(
           padding: EdgeInsets.zero,
@@ -239,6 +246,84 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
               (_busy || value >= 50) ? null : () => onChanged(value + 1),
         ),
       ]),
+    );
+  }
+
+  /// Preview kartu stempel seperti yang dilihat pelanggan — hidup, ikut berubah
+  /// saat threshold/nilai reward diubah.
+  Widget _previewCard() {
+    final total = _p.threshold.clamp(1, 12);
+    final reward = int.tryParse(_rewardCtrl.text.trim()) ?? _p.rewardValue;
+    final rewardText = _p.rewardType == 'discount'
+        ? 'Diskon Rp$reward'
+        : 'Item gratis${reward > 0 ? ' (Rp$reward)' : ''}';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(BK.rLg),
+        gradient: const LinearGradient(
+          colors: BK.accentGradient,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: const [
+          BoxShadow(color: BK.shadowAccent, blurRadius: 18, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _p.name.isEmpty ? 'Kartu Stempel' : _p.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BKText.bodyStrong.copyWith(
+                    color: Colors.white, fontWeight: FontWeight.w800),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(BK.rPill),
+              ),
+              child: Text('Preview',
+                  style: BKText.small.copyWith(
+                      color: Colors.white, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (int i = 0; i < total; i++)
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < 2 ? Colors.white : Colors.white.withValues(alpha: 0.16),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+                  ),
+                  child: i < 2
+                      ? const Icon(Icons.check_rounded, size: 15, color: BK.accent)
+                      : (i == total - 1
+                          ? const Icon(Icons.card_giftcard_rounded,
+                              size: 14, color: Colors.white)
+                          : null),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text('Kumpulkan $total stempel → $rewardText',
+              style: BKText.captionN.copyWith(color: Colors.white)),
+        ],
+      ),
     );
   }
 
