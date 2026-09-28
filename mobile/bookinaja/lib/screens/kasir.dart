@@ -1038,6 +1038,7 @@ class _CartBody extends StatelessWidget {
           const Divider(height: 1, color: BK.line),
           if (!empty) _CustomerRow(ctrl: ctrl),
           if (!empty) _TableRow(ctrl: ctrl),
+          if (!empty) _PromoRow(ctrl: ctrl),
           if (!empty && (ctrl.priceChecking || ctrl.priceCheckFailed))
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
@@ -1074,13 +1075,35 @@ class _CartBody extends StatelessWidget {
                 ],
               ),
             ),
+          if (ctrl.hasPromo && ctrl.promoDiscount > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Promo ${ctrl.appliedPromoCode}',
+                      style: BKText.captionN.copyWith(color: BK.ink2),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    '− Rp${rupiah(ctrl.promoDiscount)}',
+                    style: BKText.captionN.copyWith(
+                      color: BK.live,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(
               children: [
                 const Text('Total', style: BKText.bodyMdN),
                 const Spacer(),
-                if (ctrl.hasRuleEffect) ...[
+                if (ctrl.hasRuleEffect || ctrl.hasPromo) ...[
                   Text(
                     'Rp${rupiah(ctrl.cartTotal)}',
                     style: BKText.bodyMdN.copyWith(
@@ -1236,6 +1259,204 @@ class _CustomerRow extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Baris promo opsional di keranjang kasir. Kosong → tombol "Pakai kode promo";
+/// terpasang → kode + potongan + tombol lepas. Ketuk untuk buka input kode.
+class _PromoRow extends StatelessWidget {
+  const _PromoRow({required this.ctrl});
+  final PosController ctrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = ctrl.hasPromo;
+    return InkWell(
+      onTap: has ? null : () => _openPromoSheet(context, ctrl),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        alignment: Alignment.centerLeft,
+        child: Row(
+          children: [
+            Icon(
+              has ? Icons.local_offer_rounded : Icons.local_offer_outlined,
+              size: 18,
+              color: has ? BK.accent : BK.ink3,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    has
+                        ? 'Promo ${ctrl.appliedPromoCode}'
+                        : 'Pakai kode promo (opsional)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(
+                      color: has ? BK.ink : BK.ink2,
+                    ),
+                  ),
+                  if (has && ctrl.promoDiscount > 0)
+                    Text('− Rp${rupiah(ctrl.promoDiscount)}',
+                        style: BKText.hintN.copyWith(color: BK.live)),
+                ],
+              ),
+            ),
+            if (has)
+              ctrl.promoBusy
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      tooltip: 'Lepas promo',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded,
+                          size: 18, color: BK.ink3),
+                      onPressed: () => ctrl.clearCartPromo(),
+                    )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _openPromoSheet(BuildContext context, PosController ctrl) async {
+  await _showPosPicker<void>(
+    context,
+    builder: (dialog) => _PosPromoSheet(ctrl: ctrl, dialog: dialog),
+  );
+}
+
+/// Sheet input kode promo untuk keranjang kasir. Validasi di server saat "Terapkan"
+/// (order pending dibuat lebih dulu); diskon langsung tercermin di total keranjang.
+class _PosPromoSheet extends StatefulWidget {
+  const _PosPromoSheet({required this.ctrl, this.dialog = false});
+  final PosController ctrl;
+  final bool dialog;
+
+  @override
+  State<_PosPromoSheet> createState() => _PosPromoSheetState();
+}
+
+class _PosPromoSheetState extends State<_PosPromoSheet> {
+  final _codeCtrl = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _codeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply() async {
+    final code = _codeCtrl.text.trim();
+    if (code.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await widget.ctrl.applyCartPromo(code);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _busy = false;
+        _error = widget.ctrl.promoError ?? 'Kode promo tidak valid';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.bg,
+        borderRadius: widget.dialog
+            ? BorderRadius.circular(BK.r14)
+            : const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        18,
+        16,
+        18,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Kode promo', style: BKText.title),
+          const SizedBox(height: 4),
+          Text('Masukkan kode promo tenant untuk memotong total order.',
+              style: BKText.captionN),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _codeCtrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _busy ? null : _apply(),
+            decoration: InputDecoration(
+              hintText: 'mis. HEMAT10',
+              hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+              isDense: true,
+              filled: true,
+              fillColor: BK.card2,
+              prefixIcon:
+                  const Icon(Icons.local_offer_outlined, size: 18, color: BK.ink3),
+              contentPadding:
+                  const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.rSm),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.rSm),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.rSm),
+                borderSide: const BorderSide(color: BK.accent, width: 1.4),
+              ),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: BKText.captionN.copyWith(color: BK.crit)),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _busy ? null : _apply,
+              child: _busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('Terapkan',
+                      style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -258,6 +258,17 @@ class PosController extends ChangeNotifier {
   int get effectiveTotal => pricePreview?.grandTotal ?? cartTotal;
   bool get hasRuleEffect => (pricePreview?.hasRuleEffect ?? false);
 
+  // Promo di keranjang (Fase 1 loyalty). Promo diterapkan ke order pending di
+  // server (butuh order id), maka begitu dipasang order langsung dibuat; diskon
+  // sudah tercermin di `effectiveTotal`. Direset otomatis saat keranjang berubah
+  // (lihat _discardPendingOrder) atau checkout selesai (_finalize).
+  String? appliedPromoCode; // kode promo terpakai (null = tak ada)
+  int promoDiscount = 0; // nilai potongan promo (positif), untuk baris ringkasan
+  String? promoError; // pesan validasi promo terakhir (untuk UI)
+  bool promoBusy = false; // sedang apply/lepas promo
+
+  bool get hasPromo => appliedPromoCode != null && appliedPromoCode!.isNotEmpty;
+
   /// Jadwalkan refresh harga efektif setelah keranjang berubah (debounce). Preview
   /// lama langsung dibuang agar UI tak menampilkan angka basi selama menunggu.
   void _schedulePricePreview() {
@@ -361,9 +372,11 @@ class PosController extends ChangeNotifier {
     return id;
   }
 
-  void _confirmOrderPrice(PosOrder order) {
-    final shown = pricePreview?.grandTotal ?? cartTotal;
-    if (shown == order.grandTotal) return;
+  /// Selaraskan preview harga keranjang dgn total server-authoritative sebuah
+  /// order (mis. setelah aturan harga fleksibel / promo dihitung ulang). Diskon
+  /// promo tercakup di `order.grandTotal`; baris promo ditampilkan terpisah dari
+  /// `promoDiscount`.
+  void _applyOrderPreview(PosOrder order) {
     _priceVersion++;
     _priceDebounce?.cancel();
     pricePreview = CartPricingPreview(
@@ -381,17 +394,75 @@ class PosController extends ChangeNotifier {
     );
     priceChecking = false;
     priceCheckFailed = false;
+  }
+
+  void _confirmOrderPrice(PosOrder order) {
+    final shown = pricePreview?.grandTotal ?? cartTotal;
+    if (shown == order.grandTotal) return;
+    _applyOrderPreview(order);
     throw StateError(
       'Harga berubah menjadi Rp${order.grandTotal}. Periksa total lalu konfirmasi pembayaran lagi.',
     );
   }
 
-  /// Batalkan order pending (best-effort) tanpa memblokir UI.
+  /// Terapkan kode promo pada keranjang. Order pending dibuat lebih dulu (promo
+  /// butuh order id di server), lalu diskon tercermin di `effectiveTotal`.
+  /// Mengembalikan true bila promo valid & terpasang.
+  Future<bool> applyCartPromo(String code) async {
+    code = code.trim();
+    if (code.isEmpty || _cart.isEmpty) return false;
+    promoBusy = true;
+    promoError = null;
+    notifyListeners();
+    try {
+      final id = await _ensureOrder();
+      final order = await _repo.applyPromo(id, code);
+      appliedPromoCode = order.promoCode.isNotEmpty ? order.promoCode : code;
+      promoDiscount = order.discountAmount;
+      _applyOrderPreview(order);
+      return true;
+    } catch (e) {
+      promoError = '$e'.replaceFirst('Exception: ', '');
+      return false;
+    } finally {
+      promoBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Lepas promo dari keranjang & kembalikan total ke harga tanpa promo.
+  Future<void> clearCartPromo() async {
+    final id = _pendingOrderId;
+    appliedPromoCode = null;
+    promoDiscount = 0;
+    promoError = null;
+    if (id != null) {
+      try {
+        final order = await _repo.removePromo(id);
+        _applyOrderPreview(order);
+      } catch (_) {
+        _schedulePricePreview(); // fallback: hitung ulang preview lokal
+      }
+    } else {
+      _schedulePricePreview();
+    }
+    notifyListeners();
+  }
+
+  /// Reset state promo (dipakai saat keranjang berubah / checkout selesai).
+  void _resetPromo() {
+    appliedPromoCode = null;
+    promoDiscount = 0;
+    promoError = null;
+  }
+
+  /// Batalkan order pending (best-effort) tanpa memblokir UI. Promo (bila ada)
+  /// ikut hangus karena menempel pada order pending tsb.
   void _discardPendingOrder() {
     final id = _pendingOrderId;
-    if (id == null) return;
     _pendingOrderId = null;
-    _repo.cancelOrder(id).catchError((_) {});
+    _resetPromo();
+    if (id != null) _repo.cancelOrder(id).catchError((_) {});
   }
 
   /// [silent] = refresh di latar tanpa mengosongkan menu (hindari kedip saat
@@ -543,6 +614,7 @@ class PosController extends ChangeNotifier {
           null; // jangan dibatalkan — ini pesanan terbuka yang sah
       _cart.clear();
       _resetCustomer();
+      _resetPromo();
       RealtimeBus.instance.publish(
         RealtimeEvent(
           type: 'order.updated',
@@ -565,6 +637,7 @@ class PosController extends ChangeNotifier {
       _pendingOrderId = null; // bon sah — jangan dibatalkan
       _cart.clear();
       _resetCustomer();
+      _resetPromo();
       RealtimeBus.instance.publish(
         RealtimeEvent(
           type: 'order.updated',
@@ -600,6 +673,7 @@ class PosController extends ChangeNotifier {
       _pendingOrderId = null;
       _cart.clear();
       _resetCustomer();
+      _resetPromo();
       RealtimeBus.instance.publish(
         RealtimeEvent(
           type: 'order.updated',
@@ -756,6 +830,7 @@ class PosController extends ChangeNotifier {
   void _finalize(PosResult result) {
     lastResult = result;
     _pendingOrderId = null;
+    _resetPromo();
     _cart.clear();
     _resetCustomer();
   }

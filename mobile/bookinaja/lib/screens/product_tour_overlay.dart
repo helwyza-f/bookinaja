@@ -288,7 +288,7 @@ class _SpotlightPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scrim = Paint()..color = const Color(0xA6020617); // slate-950 ~65%
+    final scrim = Paint()..color = const Color(0xA6020617); // design-ok: scrim overlay tur, slate-950 ~65%
     final full = Rect.fromLTWH(0, 0, size.width, size.height);
     if (hole == null) {
       canvas.drawRect(full, scrim);
