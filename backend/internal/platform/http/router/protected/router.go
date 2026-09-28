@@ -205,6 +205,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			// Kartu stempel/membership pelanggan lintas tenant (Fase 2).
 			if cfg.MembershipHandler != nil {
 				user.GET("/me/memberships", cfg.MembershipHandler.MyMemberships)
+				user.GET("/me/memberships/:id/history", cfg.MembershipHandler.MyMembershipHistory)
 			}
 			// Ubah jadwal booking oleh customer.
 			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
