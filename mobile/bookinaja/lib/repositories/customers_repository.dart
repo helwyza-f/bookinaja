@@ -26,6 +26,14 @@ class CustomersRepository {
     return Customer.fromJson(Map<String, dynamic>.from(m));
   }
 
+  /// Ringkasan kartu stempel/membership pelanggan di tenant ini (Fase 2).
+  /// GET /admin/memberships/customer/:id → null bila belum jadi member/tak ada program.
+  Future<CustomerMembershipInfo?> membership(String id) async {
+    final res = await _api.get('/admin/memberships/customer/$id');
+    if (res is! Map) return null;
+    return CustomerMembershipInfo.fromJson(Map<String, dynamic>.from(res));
+  }
+
   /// Tambah customer manual (CRM owner). POST /customers → customer terbuat.
   Future<Customer> create(Customer c) async {
     final res = await _api.post('/customers', body: c.toInput());
@@ -77,5 +85,36 @@ class CustomersRepository {
     }
     final res = await _api.get('/public/validate-phone?phone=${Uri.encodeComponent(phone)}');
     return res is Map && res['valid'] == true;
+  }
+}
+
+/// Ringkasan kartu stempel pelanggan (Fase 2) untuk detail pelanggan admin.
+class CustomerMembershipInfo {
+  final bool isMember;
+  final bool programActive;
+  final int threshold;
+  final int progress;
+  final int rewardAvailable;
+
+  const CustomerMembershipInfo({
+    this.isMember = false,
+    this.programActive = false,
+    this.threshold = 0,
+    this.progress = 0,
+    this.rewardAvailable = 0,
+  });
+
+  factory CustomerMembershipInfo.fromJson(Map<String, dynamic> j) {
+    final m = j['membership'];
+    final w = j['wallet'];
+    final p = j['program'];
+    int gi(dynamic v) => (v as num?)?.round() ?? 0;
+    return CustomerMembershipInfo(
+      isMember: m is Map,
+      programActive: p is Map && '${p['status'] ?? ''}' == 'active',
+      threshold: p is Map ? gi(p['threshold']) : 0,
+      progress: w is Map ? gi(w['current_cycle_progress']) : 0,
+      rewardAvailable: w is Map ? gi(w['reward_credits_available']) : 0,
+    );
   }
 }

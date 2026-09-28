@@ -106,6 +106,26 @@ func (h *Handler) MemberDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, detail)
 }
 
+// GET /user/me/memberships — kartu stempel pelanggan (app customer).
+func (h *Handler) MyMemberships(c *gin.Context) {
+	raw, ok := c.Get("customerID")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	customerID, err := uuid.Parse(strings.TrimSpace(raw.(string)))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	rows, err := h.service.ListCustomerMemberships(c.Request.Context(), customerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil kartu stempel"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": rows})
+}
+
 // GET /admin/memberships/customer/:customerId — ringkasan utk detail pelanggan admin.
 func (h *Handler) CustomerSummary(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)

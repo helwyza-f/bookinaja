@@ -20,11 +20,13 @@ class CustomerLoyaltyScreen extends StatefulWidget {
 class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
   List<PointEvent> _history = [];
   bool _loadingHistory = true;
+  List<StampCard> _cards = [];
 
   @override
   void initState() {
     super.initState();
     _loadHistory();
+    _loadCards();
   }
 
   Future<void> _loadHistory() async {
@@ -38,6 +40,16 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _loadingHistory = false);
+    }
+  }
+
+  Future<void> _loadCards() async {
+    try {
+      final items = await context.read<LoyaltyRepository>().memberships();
+      if (!mounted) return;
+      setState(() => _cards = items);
+    } catch (_) {
+      /* diam: bagian stempel disembunyikan bila gagal/tak ada */
     }
   }
 
@@ -100,6 +112,14 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
             ),
           ),
           const SizedBox(height: 20),
+          // --- Kartu stempel per tenant (Fase 2) ---
+          if (_cards.isNotEmpty) ...[
+            Text('Kartu stempel',
+                style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            for (final card in _cards) _stampCard(card),
+            const SizedBox(height: 22),
+          ],
           Text('Cara mengumpulkan poin',
               style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
@@ -134,6 +154,70 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
             )
           else
             for (final e in _history) _historyRow(e),
+        ],
+      ),
+    );
+  }
+
+  Widget _stampCard(StampCard card) {
+    final total = card.threshold > 0 ? card.threshold : 1;
+    final filled = card.progress.clamp(0, total);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(card.tenantName.isEmpty ? card.programName : card.tenantName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+              ),
+              if (card.rewardAvailable > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: BK.live.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                  ),
+                  child: Text('${card.rewardAvailable} reward siap',
+                      style: BKText.captionN
+                          .copyWith(color: BK.live, fontWeight: FontWeight.w800)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (int i = 0; i < total; i++)
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < filled ? BK.accent : BK.card2,
+                    border: Border.all(
+                        color: i < filled ? BK.accent : BK.line, width: 1.4),
+                  ),
+                  child: i < filled
+                      ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                      : null,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('$filled / $total stempel — kumpulkan untuk reward',
+              style: BKText.captionN),
         ],
       ),
     );
