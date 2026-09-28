@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/menu_item.dart';
 import '../repositories/membership_repository.dart';
+import '../repositories/pos_repository.dart';
 import '../theme.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
@@ -24,11 +26,27 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   bool _busy = false;
   String? _error;
   final _rewardCtrl = TextEditingController();
+  List<MenuItem> _menu = [];
+  bool _menuLoaded = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _ensureMenu() async {
+    if (_menuLoaded) return;
+    try {
+      final items = await context.read<PosRepository>().listMenu();
+      if (!mounted) return;
+      setState(() {
+        _menu = items;
+        _menuLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _menuLoaded = true);
+    }
   }
 
   @override
@@ -46,6 +64,7 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
         _rewardCtrl.text = p.rewardValue > 0 ? '${p.rewardValue}' : '';
         _loading = false;
       });
+      if (p.countMode == 'item') _ensureMenu();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -60,6 +79,11 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
     if (_p.enabled && reward <= 0) {
       BkToast.info(context, 'Nilai reward wajib',
           subtitle: 'Isi nilai reward (Rp) sebelum mengaktifkan.');
+      return;
+    }
+    if (_p.enabled && _p.countMode == 'item' && _p.itemFnbIds.isEmpty) {
+      BkToast.info(context, 'Pilih item dulu',
+          subtitle: 'Mode "Item" butuh minimal satu item yang memberi stempel.');
       return;
     }
     setState(() => _busy = true);
@@ -145,6 +169,12 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
             ),
             if (_p.enabled) ...[
               const Divider(height: 1, color: BK.line),
+              _countModeRow(),
+              if (_p.countMode == 'item') ...[
+                const Divider(height: 1, color: BK.line),
+                _itemScopeRow(),
+              ],
+              const Divider(height: 1, color: BK.line),
               _stepperRow(
                 'Stempel per reward',
                 'Jumlah transaksi untuk 1 reward.',
@@ -209,6 +239,93 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
               (_busy || value >= 50) ? null : () => onChanged(value + 1),
         ),
       ]),
+    );
+  }
+
+  Widget _countModeRow() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Cara dapat stempel', style: BKText.bodyStrong),
+            const SizedBox(height: 2),
+            Text('Per transaksi, atau hanya bila beli item tertentu.',
+                style: BKText.hintN),
+          ]),
+        ),
+        SegmentedButton<String>(
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: const [
+            ButtonSegment(value: 'visit', label: Text('Kunjungan')),
+            ButtonSegment(value: 'item', label: Text('Item')),
+          ],
+          selected: {_p.countMode},
+          onSelectionChanged: _busy
+              ? null
+              : (s) {
+                  setState(() => _p = _p.copyWith(countMode: s.first));
+                  if (s.first == 'item') _ensureMenu();
+                },
+        ),
+      ]),
+    );
+  }
+
+  Widget _itemScopeRow() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Item yang memberi stempel', style: BKText.bodyStrong),
+          const SizedBox(height: 2),
+          Text('Stempel hanya diberi bila transaksi memuat salah satu item ini.',
+              style: BKText.hintN),
+          const SizedBox(height: 10),
+          if (!_menuLoaded)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: SizedBox(
+                  width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (_menu.isEmpty)
+            Text('Menu belum ada. Tambah item menu dulu.',
+                style: BKText.captionN.copyWith(color: BK.ink3))
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final m in _menu)
+                  FilterChip(
+                    label: Text(m.name),
+                    selected: _p.itemFnbIds.contains(m.id),
+                    onSelected: _busy
+                        ? null
+                        : (sel) {
+                            final ids = List<String>.from(_p.itemFnbIds);
+                            if (sel) {
+                              if (!ids.contains(m.id)) ids.add(m.id);
+                            } else {
+                              ids.remove(m.id);
+                            }
+                            setState(() => _p = _p.copyWith(itemFnbIds: ids));
+                          },
+                    labelStyle: BKText.captionN.copyWith(
+                      color: _p.itemFnbIds.contains(m.id) ? BK.accent : BK.ink2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    selectedColor: BK.accentSoft,
+                    backgroundColor: BK.card2,
+                    showCheckmark: false,
+                    side: BorderSide(
+                        color: _p.itemFnbIds.contains(m.id) ? BK.accent : BK.line),
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 

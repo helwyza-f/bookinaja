@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 
 	"github.com/helwiza/backend/internal/platform/access"
 )
@@ -209,6 +210,17 @@ func (r *Repository) earn(ctx context.Context, tx *sqlx.Tx, tenantID, customerID
 	prog, err := r.activeProgramTx(ctx, tx, tenantID)
 	if err != nil || prog == nil {
 		return err // no-op bila tak ada program aktif
+	}
+	// count_mode='item' (POS): hanya beri stempel bila transaksi mengandung item
+	// yang disyaratkan (item_scope). Booking mengabaikan mode ini (tetap per-visit).
+	if prog.CountMode == CountModeItem && orderID != nil {
+		ok, err := r.orderHasScopedItemTx(ctx, tx, *orderID, prog.ItemScope)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return nil // tak ada item yang disyaratkan → tak dapat stempel
+		}
 	}
 	memID, err := r.ensureMembershipTx(ctx, tx, prog, customerID)
 	if err != nil {
@@ -713,6 +725,42 @@ func (r *Repository) ReleaseRewardTx(ctx context.Context, tx *sqlx.Tx, orderID u
 	// order berbeda); untuk order sama, ledger reserve/redeem sudah membatasi.
 	_, err = r.insertLedgerTx(ctx, tx, *row.MembershipID, row.TenantID, cust, nil, &orderID, EventRewardReleased, 1, "Reward dikembalikan", nil)
 	return err
+}
+
+// orderHasScopedItemTx = apakah order kasir mengandung ≥1 item fnb dalam
+// item_scope program (count_mode='item'). Scope kosong → tak ada yang cocok.
+func (r *Repository) orderHasScopedItemTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID, scope []byte) (bool, error) {
+	ids := scopedFnbIDs(scope)
+	if len(ids) == 0 {
+		return false, nil
+	}
+	var exists bool
+	err := tx.GetContext(ctx, &exists, `
+		SELECT EXISTS(
+			SELECT 1 FROM sales_order_items
+			WHERE sales_order_id = $1 AND fnb_item_id = ANY($2::uuid[]))`,
+		orderID, pq.Array(ids))
+	return exists, err
+}
+
+// scopedFnbIDs membaca {"fnb_item_ids": ["uuid", ...]} dari item_scope.
+func scopedFnbIDs(raw []byte) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var v struct {
+		FnbItemIDs []string `json:"fnb_item_ids"`
+	}
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil
+	}
+	out := v.FnbItemIDs[:0]
+	for _, id := range v.FnbItemIDs {
+		if id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // rewardValueAmount membaca {"amount": N} dari kolom reward_value program.
