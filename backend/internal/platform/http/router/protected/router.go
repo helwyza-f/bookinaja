@@ -685,6 +685,14 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				tablesGroup.DELETE("/:id", middleware.RequirePermission(tenant.PermissionFnbDelete), cfg.TablesHandler.Delete)
 			}
 
+			// CRM segmentasi RFM (Loyalty Fase 3) — insight retensi, gate Pro+.
+			crm := adminArea.Group("/crm")
+			crm.Use(middleware.RequirePermission(tenant.PermissionCustomersRead))
+			crm.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics))
+			{
+				crm.GET("/segments", cfg.CustomerHandler.CrmSegments)
+			}
+
 			customers := adminArea.Group("/customers")
 			customers.Use(middleware.RequirePermission(tenant.PermissionCustomersRead))
 			{
