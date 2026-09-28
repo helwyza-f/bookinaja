@@ -36,6 +36,19 @@ type LoyaltyHook interface {
 	ReturnOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
 }
 
+// MembershipHook = kait kartu stempel/membership (opsional, Fase 2). Menambah
+// progress stempel saat order lunas & membalik saat dibatalkan. Diimplement oleh
+// membership.Repository; nil = tak terpasang → no-op. Idempoten via ledger unik.
+type MembershipHook interface {
+	EarnOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
+	ReverseOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
+	// Reward redeem (Fase 2 redeem-at-checkout).
+	RedeemOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
+	ReserveRewardTx(ctx context.Context, tx *sqlx.Tx, membershipID, orderID uuid.UUID) error
+	ReleaseRewardTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
+	PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error)
+}
+
 // ErrInsufficientStock diekspor ulang agar service bisa mengenali error pre-check
 // tanpa import langsung ke paket inventory.
 var ErrInsufficientStock = errors.New("stok tidak mencukupi")
@@ -53,10 +66,11 @@ func (r *Repository) CheckStock(ctx context.Context, tenantID, fnbItemID uuid.UU
 }
 
 type Repository struct {
-	db      *sqlx.DB
-	stock   StockHook
-	loyalty LoyaltyHook
-	pricing *pricing.Engine // aturan harga fleksibel (di-set di NewService)
+	db         *sqlx.DB
+	stock      StockHook
+	loyalty    LoyaltyHook
+	membership MembershipHook
+	pricing    *pricing.Engine // aturan harga fleksibel (di-set di NewService)
 }
 
 // SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
@@ -65,15 +79,27 @@ func (r *Repository) SetStockHook(h StockHook) { r.stock = h }
 // SetLoyaltyHook memasang kait CRM/loyalty (dipanggil dari wiring main).
 func (r *Repository) SetLoyaltyHook(h LoyaltyHook) { r.loyalty = h }
 
-// applyLoyaltyTx menjalankan accrual CRM best-effort di dalam tx settle (no-op bila
-// hook tak terpasang). Idempoten & aman: kegagalan accrual TIDAK menggagalkan
-// pembayaran (money-path), hanya dicatat lewat return nil.
+// SetMembershipHook memasang kait membership/kartu stempel (Fase 2).
+func (r *Repository) SetMembershipHook(h MembershipHook) { r.membership = h }
+
+// applyLoyaltyTx menjalankan accrual CRM + membership best-effort di dalam tx
+// settle (no-op bila hook tak terpasang). Idempoten & aman: kegagalan accrual
+// TIDAK boleh menggagalkan pembayaran (money-path).
 func (r *Repository) applyLoyaltyTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
-	if r.loyalty == nil {
-		return nil
+	if r.loyalty != nil {
+		if err := r.loyalty.ApplyOrderSaleTx(ctx, tx, orderID); err != nil {
+			return err
+		}
 	}
-	if err := r.loyalty.ApplyOrderSaleTx(ctx, tx, orderID); err != nil {
-		return err
+	if r.membership != nil {
+		// Tebus reward yang di-reserve (reserved→redeemed) lebih dulu, lalu earn
+		// stempel. EarnOrderTx sendiri melewati order yang dibayar reward.
+		if err := r.membership.RedeemOrderTx(ctx, tx, orderID); err != nil {
+			return err
+		}
+		if err := r.membership.EarnOrderTx(ctx, tx, orderID); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -640,6 +666,15 @@ func (r *Repository) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID
 		// Reverse accrual CRM/loyalty bila order pernah accrue (idempoten).
 		if r.loyalty != nil {
 			if err := r.loyalty.ReturnOrderSaleTx(ctx, tx, orderID); err != nil {
+				return err
+			}
+		}
+		// Balik progress stempel & kembalikan reward credit bila order pakai reward.
+		if r.membership != nil {
+			if err := r.membership.ReleaseRewardTx(ctx, tx, orderID); err != nil {
+				return err
+			}
+			if err := r.membership.ReverseOrderTx(ctx, tx, orderID); err != nil {
 				return err
 			}
 		}
@@ -1363,6 +1398,8 @@ type PromoOrderContext struct {
 	CustomerID        *uuid.UUID `db:"customer_id"`
 	Status            string     `db:"status"`
 	PaymentStatus     string     `db:"payment_status"`
+	PromoID           *uuid.UUID `db:"promo_id"`       // untuk XOR promo↔reward
+	MembershipID      *uuid.UUID `db:"membership_id"`  // reward ter-reserve (bila ada)
 }
 
 // LoadPromoOrderContext mengambil subtotal efektif (sebelum diskon promo),
@@ -1371,7 +1408,7 @@ func (r *Repository) LoadPromoOrderContext(ctx context.Context, tenantID, orderI
 	var out PromoOrderContext
 	err := r.db.GetContext(ctx, &out, `
 		SELECT COALESCE(base_subtotal, subtotal) + COALESCE(pricing_rule_discount, 0) AS effective_subtotal,
-		       customer_id, status, payment_status
+		       customer_id, status, payment_status, promo_id, membership_id
 		FROM sales_orders
 		WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`, orderID, tenantID)
 	if err != nil {
@@ -1435,6 +1472,74 @@ func (r *Repository) RemoveOrderPromo(ctx context.Context, tenantID, orderID uui
 		return err
 	}
 	return tx.Commit()
+}
+
+// ApplyOrderRewardTx menerapkan reward membership sebagai diskon pada order kasir
+// (reward XOR promo: promo dibersihkan), reserve 1 credit, lalu hitung ulang total.
+func (r *Repository) ApplyOrderRewardTx(ctx context.Context, tenantID, orderID, membershipID uuid.UUID, amount int64) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Reward XOR promo → bersihkan promo bila ada + set penanda reward.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders
+		SET discount_amount = $3, membership_id = $4, reward_redeemed_at = NULL,
+			promo_id = NULL, promo_code = NULL, updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, amount, membershipID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM tenant_promo_redemptions WHERE sales_order_id = $1`, orderID); err != nil {
+		return err
+	}
+	if err := r.recalculateOrderTotalsTx(ctx, tx, orderID); err != nil {
+		return err
+	}
+	if r.membership != nil {
+		if err := r.membership.ReserveRewardTx(ctx, tx, membershipID, orderID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// RemoveOrderReward melepas reward dari order kasir, mengembalikan credit, dan
+// menghitung ulang total. Release membaca membership_id sebelum dibersihkan.
+func (r *Repository) RemoveOrderReward(ctx context.Context, tenantID, orderID uuid.UUID) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if r.membership != nil {
+		if err := r.membership.ReleaseRewardTx(ctx, tx, orderID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders
+		SET discount_amount = 0, membership_id = NULL, reward_redeemed_at = NULL, updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2`, orderID, tenantID); err != nil {
+		return err
+	}
+	if err := r.recalculateOrderTotalsTx(ctx, tx, orderID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ApplyReward memvalidasi kelayakan reward (lewat hook membership), menghitung
+// nilai diskon, lalu menerapkannya + reserve credit dalam satu tx.
+func (r *Repository) ApplyReward(ctx context.Context, tenantID, orderID, customerID uuid.UUID, effectiveSubtotal int64) error {
+	if r.membership == nil {
+		return errors.New("fitur reward tidak aktif")
+	}
+	amount, membershipID, err := r.membership.PrepareRewardForOrder(ctx, tenantID, customerID, effectiveSubtotal)
+	if err != nil {
+		return err
+	}
+	return r.ApplyOrderRewardTx(ctx, tenantID, orderID, membershipID, amount)
 }
 
 // computeOrderPricingTx menjumlah baris order (dalam tx) lalu menerapkan aturan

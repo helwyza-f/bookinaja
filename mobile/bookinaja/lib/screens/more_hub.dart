@@ -24,6 +24,7 @@ import 'resources_screen.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
 import 'pricing_rules_screen.dart';
+import 'membership_settings_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
 import 'help_support_screen.dart';
@@ -118,6 +119,16 @@ class MoreHubScreen extends StatelessWidget {
           'Promo & voucher',
           'Diskon & kode promo',
           () => go(const PromoSettingsScreen()),
+        ),
+      // Kartu stempel / membership (Loyalty Fase 2, Pro+).
+      if (auth.can(Perm.customersRead))
+        _tile(
+          context,
+          Icons.card_giftcard_outlined,
+          'Kartu Stempel',
+          'Beli sekian, gratis satu — reward member',
+          () => go(const MembershipSettingsScreen()),
+          proFeatures: const ['membership_enabled'],
         ),
       if (auth.bookingEnabled && auth.can(Perm.settingsContent))
         _tile(

@@ -39,6 +39,7 @@ import 'repositories/notifications_repository.dart';
 import 'repositories/admin_notifications_repository.dart';
 import 'repositories/reviews_repository.dart';
 import 'repositories/loyalty_repository.dart';
+import 'repositories/membership_repository.dart';
 import 'state/notifications_controller.dart';
 import 'state/admin_notifications_controller.dart';
 import 'repositories/customer_payment_repository.dart';
@@ -164,6 +165,7 @@ void main() async {
       adminNotificationsRepo: adminNotificationsRepo,
       reviewsRepo: ReviewsRepository(api),
       loyaltyRepo: LoyaltyRepository(api),
+      membershipRepo: MembershipRepository(api),
       notificationsController: notificationsController,
       adminNotificationsController: adminNotificationsController,
     ),
@@ -196,6 +198,7 @@ class BookinajaAdmin extends StatelessWidget {
   final AdminNotificationsRepository adminNotificationsRepo;
   final ReviewsRepository reviewsRepo;
   final LoyaltyRepository loyaltyRepo;
+  final MembershipRepository membershipRepo;
   final NotificationsController notificationsController;
   final AdminNotificationsController adminNotificationsController;
   const BookinajaAdmin({
@@ -225,6 +228,7 @@ class BookinajaAdmin extends StatelessWidget {
     required this.adminNotificationsRepo,
     required this.reviewsRepo,
     required this.loyaltyRepo,
+    required this.membershipRepo,
     required this.notificationsController,
     required this.adminNotificationsController,
   });
@@ -260,6 +264,7 @@ class BookinajaAdmin extends StatelessWidget {
         ),
         Provider<ReviewsRepository>.value(value: reviewsRepo),
         Provider<LoyaltyRepository>.value(value: loyaltyRepo),
+        Provider<MembershipRepository>.value(value: membershipRepo),
         ChangeNotifierProvider.value(value: notificationsController),
         ChangeNotifierProvider.value(value: adminNotificationsController),
         ChangeNotifierProvider.value(value: authController),

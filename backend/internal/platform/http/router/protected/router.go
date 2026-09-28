@@ -502,6 +502,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Lepas promo selalu boleh (undo tak di-gate) agar tak mengunci koreksi.
 				salesOrders.POST("/:id/apply-promo", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPromo)
 				salesOrders.DELETE("/:id/promo", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePromo)
+				// Tebus reward membership (Fase 2) = gate fitur plan Pro+; lepas selalu boleh.
+				salesOrders.POST("/:id/apply-reward", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipRewardRedeem), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyReward)
+				salesOrders.DELETE("/:id/reward", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemoveReward)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.SalesHandler.Cancel)
@@ -529,6 +532,20 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
 				cashGroup.GET("/daily-report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.DailyReport)
 				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
+			}
+
+			// Membership / kartu stempel (Loyalty Fase 2). Di-gate fitur plan Pro+
+			// (FeatureMembershipEnabled). Program settings & daftar member.
+			if cfg.MembershipHandler != nil {
+				mem := adminArea.Group("/admin")
+				mem.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled))
+				{
+					mem.GET("/membership/program", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.GetProgram)
+					mem.PUT("/membership/program", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.MembershipHandler.UpsertProgram)
+					mem.GET("/membership/members", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.ListMembers)
+					mem.GET("/membership/members/:id", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.MemberDetail)
+					mem.GET("/membership/customer/:customerId", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.CustomerSummary)
+				}
 			}
 
 			// Inventory & stock opname (Fase 1). Modul opt-in per tenant;
