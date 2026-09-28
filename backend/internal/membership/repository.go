@@ -129,6 +129,55 @@ func (r *Repository) ReverseOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 	return r.reverse(ctx, tx, ord.TenantID, *ord.CustomerID, nil, &orderID)
 }
 
+// EarnBookingTx menambah progress stempel dari booking yang eligible. Eligible =
+// status 'completed' DAN payment 'settled'/'paid' (per spec D6). Dipanggil dari
+// dua titik (saat completed & saat settle) — idempoten, urutan apa pun aman.
+// No-op bila tanpa pelanggan / belum eligible / sudah earn.
+func (r *Repository) EarnBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var bk struct {
+		CustomerID    *uuid.UUID `db:"customer_id"`
+		TenantID      uuid.UUID  `db:"tenant_id"`
+		Status        string     `db:"status"`
+		PaymentStatus string     `db:"payment_status"`
+	}
+	err := tx.GetContext(ctx, &bk, `
+		SELECT customer_id, tenant_id, status, COALESCE(payment_status,'') AS payment_status
+		FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bk.CustomerID == nil || *bk.CustomerID == uuid.Nil {
+		return nil
+	}
+	if bk.Status != "completed" || (bk.PaymentStatus != "settled" && bk.PaymentStatus != "paid") {
+		return nil // belum eligible
+	}
+	return r.earn(ctx, tx, bk.TenantID, *bk.CustomerID, &bookingID, nil)
+}
+
+// ReverseBookingTx membalik progress bila booking yang sudah earn dibatalkan/no-show.
+func (r *Repository) ReverseBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var bk struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		TenantID   uuid.UUID  `db:"tenant_id"`
+	}
+	err := tx.GetContext(ctx, &bk, `
+		SELECT customer_id, tenant_id FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bk.CustomerID == nil || *bk.CustomerID == uuid.Nil {
+		return nil
+	}
+	return r.reverse(ctx, tx, bk.TenantID, *bk.CustomerID, &bookingID, nil)
+}
+
 // earn adalah inti accrual (dipakai jalur order maupun booking). bookingID/orderID
 // salah satu terisi (dipakai untuk idempotensi & jejak ledger).
 func (r *Repository) earn(ctx context.Context, tx *sqlx.Tx, tenantID, customerID uuid.UUID, bookingID, orderID *uuid.UUID) error {
@@ -385,6 +434,37 @@ func (r *Repository) ListMembers(ctx context.Context, tenantID uuid.UUID, limit,
 		WHERE m.tenant_id = $1
 		ORDER BY COALESCE(m.last_activity_at, m.joined_at) DESC
 		LIMIT $2 OFFSET $3`, tenantID, limit, offset)
+	return rows, err
+}
+
+// CustomerMembershipRow = kartu stempel satu tenant untuk app pelanggan.
+type CustomerMembershipRow struct {
+	MembershipID           uuid.UUID `db:"membership_id" json:"membership_id"`
+	TenantID               uuid.UUID `db:"tenant_id" json:"tenant_id"`
+	TenantName             string    `db:"tenant_name" json:"tenant_name"`
+	ProgramName            string    `db:"program_name" json:"program_name"`
+	Threshold              int       `db:"threshold" json:"threshold"`
+	CurrentCycleProgress   int       `db:"current_cycle_progress" json:"current_cycle_progress"`
+	RewardCreditsAvailable int       `db:"reward_credits_available" json:"reward_credits_available"`
+	RewardType             string    `db:"reward_type" json:"reward_type"`
+}
+
+// ListByCustomer mengembalikan kartu stempel pelanggan di semua tenant (hanya
+// program yang masih aktif), progress tertinggi/terbaru dulu.
+func (r *Repository) ListByCustomer(ctx context.Context, customerID uuid.UUID) ([]CustomerMembershipRow, error) {
+	rows := []CustomerMembershipRow{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT m.id AS membership_id, m.tenant_id, t.name AS tenant_name,
+			p.name AS program_name, p.threshold, p.reward_type,
+			COALESCE(w.current_cycle_progress, 0) AS current_cycle_progress,
+			COALESCE(w.reward_credits_available, 0) AS reward_credits_available
+		FROM tenant_customer_memberships m
+		JOIN tenant_membership_programs p ON p.id = m.program_id
+		JOIN tenants t ON t.id = m.tenant_id
+		LEFT JOIN tenant_membership_wallets w ON w.membership_id = m.id
+		WHERE m.customer_id = $1 AND p.status = 'active'
+		ORDER BY COALESCE(w.reward_credits_available, 0) DESC,
+			COALESCE(m.last_activity_at, m.joined_at) DESC`, customerID)
 	return rows, err
 }
 

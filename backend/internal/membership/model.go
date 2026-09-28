@@ -85,21 +85,21 @@ func (j *JSONRaw) UnmarshalJSON(b []byte) error {
 
 // Program = konfigurasi kartu stempel satu tenant (v1: satu program/tenant).
 type Program struct {
-	ID                uuid.UUID  `db:"id" json:"id"`
-	TenantID          uuid.UUID  `db:"tenant_id" json:"tenant_id"`
-	Name              string     `db:"name" json:"name"`
-	Status            string     `db:"status" json:"status"`
-	JoinMode          string     `db:"join_mode" json:"join_mode"`
-	RewardMode        string     `db:"reward_mode" json:"reward_mode"`
-	Threshold         int        `db:"threshold" json:"threshold"`
-	CountMode         string  `db:"count_mode" json:"count_mode"`
-	ItemScope         JSONRaw `db:"item_scope" json:"item_scope,omitempty"`
-	RewardType        string  `db:"reward_type" json:"reward_type"`
-	RewardValue       JSONRaw `db:"reward_value" json:"reward_value,omitempty"`
-	MaxDiscountAmount *int64     `db:"max_discount_amount" json:"max_discount_amount,omitempty"`
-	IsActive          bool       `db:"is_active" json:"is_active"`
-	CreatedAt         time.Time  `db:"created_at" json:"created_at"`
-	UpdatedAt         time.Time  `db:"updated_at" json:"updated_at"`
+	ID                uuid.UUID `db:"id" json:"id"`
+	TenantID          uuid.UUID `db:"tenant_id" json:"tenant_id"`
+	Name              string    `db:"name" json:"name"`
+	Status            string    `db:"status" json:"status"`
+	JoinMode          string    `db:"join_mode" json:"join_mode"`
+	RewardMode        string    `db:"reward_mode" json:"reward_mode"`
+	Threshold         int       `db:"threshold" json:"threshold"`
+	CountMode         string    `db:"count_mode" json:"count_mode"`
+	ItemScope         JSONRaw   `db:"item_scope" json:"item_scope,omitempty"`
+	RewardType        string    `db:"reward_type" json:"reward_type"`
+	RewardValue       JSONRaw   `db:"reward_value" json:"reward_value,omitempty"`
+	MaxDiscountAmount *int64    `db:"max_discount_amount" json:"max_discount_amount,omitempty"`
+	IsActive          bool      `db:"is_active" json:"is_active"`
+	CreatedAt         time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt         time.Time `db:"updated_at" json:"updated_at"`
 }
 
 // Membership = relasi resmi customer global ↔ tenant.

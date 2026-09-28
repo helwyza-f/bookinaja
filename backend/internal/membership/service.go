@@ -102,6 +102,11 @@ func (s *Service) ListMembers(ctx context.Context, tenantID uuid.UUID, limit, of
 	return s.repo.ListMembers(ctx, tenantID, limit, offset)
 }
 
+// ListCustomerMemberships = kartu stempel pelanggan di semua tenant (app customer).
+func (s *Service) ListCustomerMemberships(ctx context.Context, customerID uuid.UUID) ([]CustomerMembershipRow, error) {
+	return s.repo.ListByCustomer(ctx, customerID)
+}
+
 // MemberDetail = membership + wallet + histori ledger untuk satu member.
 type MemberDetail struct {
 	Membership *Membership   `json:"membership"`

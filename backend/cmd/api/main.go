@@ -129,7 +129,8 @@ func main() {
 	salesRepo.SetMembershipHook(membershipRepo) // progress kartu stempel saat lunas/batal (Fase 2)
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
-	reservationRepo.SetStockHook(inventoryRepo) // potong/kembali stok F&B booking
+	reservationRepo.SetStockHook(inventoryRepo)       // potong/kembali stok F&B booking
+	reservationRepo.SetMembershipHook(membershipRepo) // progress kartu stempel dari booking (Fase 2)
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)

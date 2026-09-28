@@ -202,6 +202,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 
 			// Riwayat poin loyalti (lintas-tenant).
 			user.GET("/me/points", cfg.CustomerHandler.GetMyPoints)
+			// Kartu stempel/membership pelanggan lintas tenant (Fase 2).
+			if cfg.MembershipHandler != nil {
+				user.GET("/me/memberships", cfg.MembershipHandler.MyMemberships)
+			}
 			// Ubah jadwal booking oleh customer.
 			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
 		}
