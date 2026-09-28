@@ -41,6 +41,11 @@ type Order struct {
 	PromoID          *uuid.UUID `db:"promo_id" json:"promo_id,omitempty"`
 	PromoCode        *string    `db:"promo_code" json:"promo_code,omitempty"`
 	LoyaltyAppliedAt *time.Time `db:"loyalty_applied_at" json:"-"`
+	// Reward membership (kolom baru migrasi 000131; wajib dipetakan krn SELECT so.*).
+	// MembershipID terisi bila order memakai reward (diskon di DiscountAmount, XOR
+	// promo); RewardRedeemedAt = penanda credit sudah ditebus saat lunas.
+	MembershipID     *uuid.UUID `db:"membership_id" json:"membership_id,omitempty"`
+	RewardRedeemedAt *time.Time `db:"reward_redeemed_at" json:"reward_redeemed_at,omitempty"`
 	// Snapshot aturan harga fleksibel (kolom baru; wajib dipetakan karena setiap
 	// SELECT so.*). BaseSubtotal = jumlah baris sebelum aturan; PricingRuleDiscount
 	// = delta aturan (negatif = turun); PricingRuleSnapshot = jejak ([{name,delta}]).

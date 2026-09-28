@@ -3,6 +3,7 @@ package membership
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 
 	"github.com/google/uuid"
@@ -83,11 +84,12 @@ func (r *Repository) SetProgramStatus(ctx context.Context, tenantID uuid.UUID, s
 // belum ada. Saat progress mencapai threshold → issue 1 reward credit.
 func (r *Repository) EarnOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
 	var ord struct {
-		CustomerID *uuid.UUID `db:"customer_id"`
-		TenantID   uuid.UUID  `db:"tenant_id"`
+		CustomerID   *uuid.UUID `db:"customer_id"`
+		TenantID     uuid.UUID  `db:"tenant_id"`
+		MembershipID *uuid.UUID `db:"membership_id"`
 	}
 	err := tx.GetContext(ctx, &ord, `
-		SELECT customer_id, tenant_id FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+		SELECT customer_id, tenant_id, membership_id FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -96,6 +98,11 @@ func (r *Repository) EarnOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.
 	}
 	if ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
 		return nil // tanpa pelanggan → tak accrue
+	}
+	if ord.MembershipID != nil && *ord.MembershipID != uuid.Nil {
+		// Transaksi yang dibayar dgn reward membership tidak menghasilkan stempel
+		// baru (per spec: "bukan transaksi yang dibayar reward").
+		return nil
 	}
 	return r.earn(ctx, tx, ord.TenantID, *ord.CustomerID, nil, &orderID)
 }
@@ -391,6 +398,189 @@ func (r *Repository) ListLedger(ctx context.Context, membershipID uuid.UUID, lim
 		SELECT * FROM tenant_membership_ledger WHERE membership_id = $1
 		ORDER BY created_at DESC LIMIT $2`, membershipID, limit)
 	return rows, err
+}
+
+// ---------------------------------------------------------------------------
+// Reward redeem (tebus reward credit di checkout POS). Reward XOR promo (D9);
+// nilai reward berbagi kolom sales_orders.discount_amount (di-set oleh sales).
+// ---------------------------------------------------------------------------
+
+var (
+	// ErrNoActiveProgram = tenant tak punya program membership aktif.
+	ErrNoActiveProgram = errors.New("program membership tidak aktif")
+	// ErrNoReward = pelanggan belum punya reward credit yang bisa ditebus.
+	ErrNoReward = errors.New("tidak ada reward yang bisa dipakai")
+)
+
+// PrepareRewardForOrder memvalidasi kelayakan tebus reward untuk (tenant, customer)
+// dan menghitung nilai diskon reward (dibatasi max_discount_amount & subtotal
+// efektif). Tidak mengubah wallet — reserve dilakukan terpisah dalam tx.
+func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (amount int64, membershipID uuid.UUID, err error) {
+	prog, err := r.GetProgram(ctx, tenantID)
+	if err != nil {
+		return 0, uuid.Nil, err
+	}
+	if prog == nil || prog.Status != ProgramStatusActive || !prog.IsActive {
+		return 0, uuid.Nil, ErrNoActiveProgram
+	}
+	var row struct {
+		MembershipID uuid.UUID `db:"membership_id"`
+		Available    int       `db:"reward_credits_available"`
+	}
+	err = r.db.GetContext(ctx, &row, `
+		SELECT m.id AS membership_id, COALESCE(w.reward_credits_available, 0) AS reward_credits_available
+		FROM tenant_customer_memberships m
+		LEFT JOIN tenant_membership_wallets w ON w.membership_id = m.id
+		WHERE m.tenant_id = $1 AND m.customer_id = $2`, tenantID, customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, uuid.Nil, ErrNoReward
+	}
+	if err != nil {
+		return 0, uuid.Nil, err
+	}
+	if row.Available <= 0 {
+		return 0, uuid.Nil, ErrNoReward
+	}
+	amount = rewardValueAmount(prog.RewardValue)
+	if amount <= 0 {
+		return 0, uuid.Nil, errors.New("nilai reward belum diatur di program")
+	}
+	if prog.MaxDiscountAmount != nil && amount > *prog.MaxDiscountAmount {
+		amount = *prog.MaxDiscountAmount
+	}
+	if effectiveSubtotal > 0 && amount > effectiveSubtotal {
+		amount = effectiveSubtotal
+	}
+	return amount, row.MembershipID, nil
+}
+
+// ReserveRewardTx memindahkan 1 credit available→reserved (guard available>0)
+// & mencatat ledger reward_reserved untuk order. Idempoten via ledger unik.
+func (r *Repository) ReserveRewardTx(ctx context.Context, tx *sqlx.Tx, membershipID, orderID uuid.UUID) error {
+	var tenantID, customerID uuid.UUID
+	if err := tx.QueryRowxContext(ctx, `
+		SELECT tenant_id, customer_id FROM tenant_customer_memberships WHERE id = $1`, membershipID).Scan(&tenantID, &customerID); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `
+		UPDATE tenant_membership_wallets SET
+			reward_credits_available = reward_credits_available - 1,
+			reward_credits_reserved = reward_credits_reserved + 1,
+			updated_at = NOW()
+		WHERE membership_id = $1 AND reward_credits_available > 0`, membershipID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoReward
+	}
+	_, err = r.insertLedgerTx(ctx, tx, membershipID, tenantID, customerID, nil, &orderID, EventRewardReserved, -1, "Reward di-reserve untuk order", nil)
+	return err
+}
+
+// RedeemOrderTx (dipanggil saat order lunas) memindahkan reserved→redeemed &
+// menandai reward_redeemed_at. No-op bila order tak pakai reward / sudah redeemed.
+func (r *Repository) RedeemOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var row struct {
+		MembershipID *uuid.UUID `db:"membership_id"`
+		Redeemed     *string    `db:"reward_redeemed_at"`
+		TenantID     uuid.UUID  `db:"tenant_id"`
+		CustomerID   *uuid.UUID `db:"customer_id"`
+	}
+	err := tx.GetContext(ctx, &row, `
+		SELECT membership_id, reward_redeemed_at::text, tenant_id, customer_id
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if row.MembershipID == nil || *row.MembershipID == uuid.Nil || row.Redeemed != nil {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE tenant_membership_wallets SET
+			reward_credits_reserved = GREATEST(reward_credits_reserved - 1, 0),
+			reward_credits_redeemed = reward_credits_redeemed + 1,
+			updated_at = NOW()
+		WHERE membership_id = $1`, *row.MembershipID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders SET reward_redeemed_at = NOW() WHERE id = $1`, orderID); err != nil {
+		return err
+	}
+	cust := uuid.Nil
+	if row.CustomerID != nil {
+		cust = *row.CustomerID
+	}
+	_, err = r.insertLedgerTx(ctx, tx, *row.MembershipID, row.TenantID, cust, nil, &orderID, EventRewardRedeemed, -1, "Reward ditebus", nil)
+	return err
+}
+
+// ReleaseRewardTx mengembalikan credit bila order yang mereserve/menebus reward
+// dibatalkan atau reward dilepas. reserved→available, atau redeemed→available.
+func (r *Repository) ReleaseRewardTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var row struct {
+		MembershipID *uuid.UUID `db:"membership_id"`
+		Redeemed     *string    `db:"reward_redeemed_at"`
+		TenantID     uuid.UUID  `db:"tenant_id"`
+		CustomerID   *uuid.UUID `db:"customer_id"`
+	}
+	err := tx.GetContext(ctx, &row, `
+		SELECT membership_id, reward_redeemed_at::text, tenant_id, customer_id
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if row.MembershipID == nil || *row.MembershipID == uuid.Nil {
+		return nil
+	}
+	if row.Redeemed != nil {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE tenant_membership_wallets SET
+				reward_credits_redeemed = GREATEST(reward_credits_redeemed - 1, 0),
+				reward_credits_available = reward_credits_available + 1,
+				updated_at = NOW()
+			WHERE membership_id = $1`, *row.MembershipID); err != nil {
+			return err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE tenant_membership_wallets SET
+				reward_credits_reserved = GREATEST(reward_credits_reserved - 1, 0),
+				reward_credits_available = reward_credits_available + 1,
+				updated_at = NOW()
+			WHERE membership_id = $1`, *row.MembershipID); err != nil {
+			return err
+		}
+	}
+	cust := uuid.Nil
+	if row.CustomerID != nil {
+		cust = *row.CustomerID
+	}
+	// event reward_released tak diberi unique (bisa terjadi >1x sepanjang siklus
+	// order berbeda); untuk order sama, ledger reserve/redeem sudah membatasi.
+	_, err = r.insertLedgerTx(ctx, tx, *row.MembershipID, row.TenantID, cust, nil, &orderID, EventRewardReleased, 1, "Reward dikembalikan", nil)
+	return err
+}
+
+// rewardValueAmount membaca {"amount": N} dari kolom reward_value program.
+func rewardValueAmount(raw []byte) int64 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var v struct {
+		Amount int64 `json:"amount"`
+	}
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return 0
+	}
+	return v.Amount
 }
 
 func nullBytes(b []byte) interface{} {

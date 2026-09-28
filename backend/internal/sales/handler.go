@@ -759,6 +759,46 @@ func (h *Handler) RemovePromo(c *gin.Context) {
 	c.JSON(http.StatusOK, order)
 }
 
+// POST /sales-orders/:id/apply-reward — tebus reward membership pada order kasir.
+func (h *Handler) ApplyReward(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	order, err := h.service.ApplyReward(c.Request.Context(), tenantID, orderID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
+// DELETE /sales-orders/:id/reward — lepas reward dari order kasir.
+func (h *Handler) RemoveReward(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	order, err := h.service.RemoveReward(c.Request.Context(), tenantID, orderID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, order)
+}
+
 // DELETE /sales-orders/:id — soft-delete order (hapus dari laporan/daftar).
 // Butuh permission orders.delete (owner-only default).
 func (h *Handler) SoftDelete(c *gin.Context) {
