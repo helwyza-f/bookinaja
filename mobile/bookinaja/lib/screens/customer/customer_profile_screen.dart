@@ -79,10 +79,10 @@ class CustomerProfileScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${c?.tier ?? 'NEW'} · ${c?.loyaltyPoints ?? 0} poin',
+                          Text('Tier ${_tierLabel(c?.tier)}',
                               style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.gold)),
                           const SizedBox(height: 1),
-                          const Text('Lihat tier & cara kumpulkan poin',
+                          const Text('Lihat tier & kartu stempel',
                               style: BKText.captionN),
                         ],
                       ),
@@ -270,6 +270,19 @@ class CustomerProfileScreen extends StatelessWidget {
           ],
         ),
       ));
+}
+
+String _tierLabel(String? code) {
+  switch ((code ?? 'NEW').toUpperCase()) {
+    case 'VIP':
+      return 'VIP';
+    case 'GOLD':
+      return 'Gold';
+    case 'REGULAR':
+      return 'Reguler';
+    default:
+      return 'Baru';
+  }
 }
 
 class _MenuItem {

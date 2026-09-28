@@ -122,7 +122,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Row(children: [
             Expanded(child: _stat('Rata-rata', c.avgSpend == null ? '—' : 'Rp${_short(c.avgSpend!)}')),
             const SizedBox(width: 10),
-            Expanded(child: _stat('Poin loyalti', '${c.loyaltyPoints}')),
+            Expanded(child: _stat('Reward siap', '${_membership?.rewardAvailable ?? 0}')),
           ]),
           const SizedBox(height: 14),
           if (hasPhone) ...[
@@ -171,14 +171,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
             tierPill(c.tier),
-            if (c.loyaltyPoints > 0)
+            if ((_membership?.rewardAvailable ?? 0) > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.star_rounded, size: 13, color: BK.accent),
+                  const Icon(Icons.card_giftcard_rounded, size: 13, color: BK.accent),
                   const SizedBox(width: 4),
-                  Text('${c.loyaltyPoints} poin', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+                  Text('${_membership!.rewardAvailable} reward', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                 ]),
               ),
           ]),
