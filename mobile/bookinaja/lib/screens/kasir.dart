@@ -1040,13 +1040,14 @@ class _CartBody extends StatelessWidget {
           if (!empty) _TableRow(ctrl: ctrl),
           if (!empty) _PromoRow(ctrl: ctrl),
           if (!empty && ctrl.hasCustomer) _RewardRow(ctrl: ctrl),
-          if (!empty && (ctrl.priceChecking || ctrl.priceCheckFailed))
+          // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
+          // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal —
+          // harga tetap dikonfirmasi saat pesanan dibuat.
+          if (!empty && ctrl.priceCheckFailed)
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
               child: Text(
-                ctrl.priceChecking
-                    ? 'Memeriksa harga akhir…'
-                    : 'Harga akhir akan dikonfirmasi saat pesanan dibuat.',
+                'Harga akhir dikonfirmasi saat pesanan dibuat.',
                 style: BKText.captionN.copyWith(color: BK.ink2),
               ),
             ),
