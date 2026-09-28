@@ -686,7 +686,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			}
 
 			// CRM segmentasi RFM (Loyalty Fase 3) — insight retensi, gate Pro+.
-			crm := adminArea.Group("/crm")
+			crm := adminArea.Group("/admin/crm")
 			crm.Use(middleware.RequirePermission(tenant.PermissionCustomersRead))
 			crm.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics))
 			{
