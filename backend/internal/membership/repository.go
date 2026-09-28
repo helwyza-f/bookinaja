@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -437,6 +438,20 @@ func (r *Repository) ListMembers(ctx context.Context, tenantID uuid.UUID, limit,
 	return rows, err
 }
 
+// LedgerForCustomer mengembalikan histori stempel satu membership MILIK customer
+// tsb (guard kepemilikan via customer_id) — untuk detail kartu di app pelanggan.
+func (r *Repository) LedgerForCustomer(ctx context.Context, membershipID, customerID uuid.UUID, limit int) ([]LedgerEntry, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	rows := []LedgerEntry{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT * FROM tenant_membership_ledger
+		WHERE membership_id = $1 AND customer_id = $2
+		ORDER BY created_at DESC LIMIT $3`, membershipID, customerID, limit)
+	return rows, err
+}
+
 // CustomerMembershipRow = kartu stempel satu tenant untuk app pelanggan.
 type CustomerMembershipRow struct {
 	MembershipID           uuid.UUID `db:"membership_id" json:"membership_id"`
@@ -445,8 +460,9 @@ type CustomerMembershipRow struct {
 	ProgramName            string    `db:"program_name" json:"program_name"`
 	Threshold              int       `db:"threshold" json:"threshold"`
 	CurrentCycleProgress   int       `db:"current_cycle_progress" json:"current_cycle_progress"`
-	RewardCreditsAvailable int       `db:"reward_credits_available" json:"reward_credits_available"`
-	RewardType             string    `db:"reward_type" json:"reward_type"`
+	RewardCreditsAvailable int        `db:"reward_credits_available" json:"reward_credits_available"`
+	RewardType             string     `db:"reward_type" json:"reward_type"`
+	LastActivityAt         *time.Time `db:"last_activity_at" json:"last_activity_at,omitempty"`
 }
 
 // ListByCustomer mengembalikan kartu stempel pelanggan di semua tenant (hanya
@@ -457,7 +473,8 @@ func (r *Repository) ListByCustomer(ctx context.Context, customerID uuid.UUID) (
 		SELECT m.id AS membership_id, m.tenant_id, t.name AS tenant_name,
 			p.name AS program_name, p.threshold, p.reward_type,
 			COALESCE(w.current_cycle_progress, 0) AS current_cycle_progress,
-			COALESCE(w.reward_credits_available, 0) AS reward_credits_available
+			COALESCE(w.reward_credits_available, 0) AS reward_credits_available,
+			COALESCE(m.last_activity_at, m.joined_at) AS last_activity_at
 		FROM tenant_customer_memberships m
 		JOIN tenant_membership_programs p ON p.id = m.program_id
 		JOIN tenants t ON t.id = m.tenant_id
