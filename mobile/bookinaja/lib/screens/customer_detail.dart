@@ -23,12 +23,21 @@ class CustomerDetailScreen extends StatefulWidget {
 class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   late Customer _c = widget.customer;
   Future<List<CustomerHistoryItem>>? _history;
+  CustomerMembershipInfo? _membership;
 
   @override
   void initState() {
     super.initState();
     _history = context.read<CustomersRepository>().history(_c.id);
     _loadDetail();
+    _loadMembership();
+  }
+
+  Future<void> _loadMembership() async {
+    try {
+      final m = await context.read<CustomersRepository>().membership(_c.id);
+      if (mounted) setState(() => _membership = m);
+    } catch (_) {/* section membership disembunyikan bila gagal/403 */}
   }
 
   /// Ambil detail lengkap (best-effort) untuk memperkaya kartu; gagal → pakai
@@ -132,6 +141,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             ]),
             const SizedBox(height: 16),
           ],
+          if (_membership?.isMember == true) ...[
+            _membershipCard(_membership!),
+            const SizedBox(height: 16),
+          ],
           _infoCard(c, booking),
           const SizedBox(height: 16),
           _notesCard(c),
@@ -174,6 +187,65 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   /// Kartu info tambahan — hanya baris yang punya data (member sejak, terakhir,
   /// sumber, kota, email). Disembunyikan seluruhnya bila tak ada satupun.
+  Widget _membershipCard(CustomerMembershipInfo m) {
+    final total = m.threshold > 0 ? m.threshold : 1;
+    final filled = m.progress.clamp(0, total);
+    return BKCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.accent),
+            const SizedBox(width: 8),
+            Text('Kartu Stempel',
+                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+            const Spacer(),
+            if (m.rewardAvailable > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: BK.live.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                ),
+                child: Text('${m.rewardAvailable} reward',
+                    style: BKText.captionN
+                        .copyWith(color: BK.live, fontWeight: FontWeight.w800)),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (int i = 0; i < total; i++)
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < filled ? BK.accent : BK.card2,
+                    border: Border.all(
+                        color: i < filled ? BK.accent : BK.line, width: 1.4),
+                  ),
+                  child: i < filled
+                      ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                      : null,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('$filled / $total stempel siklus berjalan', style: BKText.captionN),
+          if (!m.programActive)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Program sedang nonaktif',
+                  style: BKText.captionN.copyWith(color: BK.ink3)),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _infoCard(Customer c, bool booking) {
     final rows = <Widget>[
       if (c.createdAt != null)
