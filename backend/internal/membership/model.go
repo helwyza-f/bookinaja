@@ -5,6 +5,7 @@
 package membership
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -48,10 +49,10 @@ type Program struct {
 	JoinMode          string     `db:"join_mode" json:"join_mode"`
 	RewardMode        string     `db:"reward_mode" json:"reward_mode"`
 	Threshold         int        `db:"threshold" json:"threshold"`
-	CountMode         string     `db:"count_mode" json:"count_mode"`
-	ItemScope         []byte     `db:"item_scope" json:"item_scope,omitempty"`
-	RewardType        string     `db:"reward_type" json:"reward_type"`
-	RewardValue       []byte     `db:"reward_value" json:"reward_value,omitempty"`
+	CountMode         string          `db:"count_mode" json:"count_mode"`
+	ItemScope         json.RawMessage `db:"item_scope" json:"item_scope,omitempty"`
+	RewardType        string          `db:"reward_type" json:"reward_type"`
+	RewardValue       json.RawMessage `db:"reward_value" json:"reward_value,omitempty"`
 	MaxDiscountAmount *int64     `db:"max_discount_amount" json:"max_discount_amount,omitempty"`
 	IsActive          bool       `db:"is_active" json:"is_active"`
 	CreatedAt         time.Time  `db:"created_at" json:"created_at"`
