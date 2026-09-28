@@ -177,44 +177,82 @@ class _CrmSegmentsScreenState extends State<CrmSegmentsScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
-              child: Row(
-                children: [
-                  Expanded(child: Text(seg.hint, style: BKText.captionN)),
-                  if (!_loading)
-                    Text('${_items.length} pelanggan',
-                        style: BKText.captionN.copyWith(fontWeight: FontWeight.w800)),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: TextField(
-                controller: _msgCtrl,
-                maxLines: 3,
-                minLines: 2,
-                style: BKText.bodyMdN,
-                decoration: InputDecoration(
-                  labelText: 'Pesan (tekan WhatsApp → terisi otomatis)',
-                  labelStyle: BKText.captionN,
-                  helperText: '{nama} diganti nama pelanggan',
-                  helperStyle: BKText.captionN.copyWith(color: BK.ink3),
-                  isDense: true,
-                  filled: true,
-                  fillColor: BK.card2,
-                  contentPadding: const EdgeInsets.all(12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(BK.rSm),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(BK.rSm),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(BK.rSm),
-                    borderSide: const BorderSide(color: BK.accent, width: 1.4),
-                  ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: BKCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(seg.hint,
+                              style: BKText.bodyMdN.copyWith(color: BK.ink2, height: 1.35)),
+                        ),
+                        const SizedBox(width: 10),
+                        if (!_loading)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: BK.accentSoft,
+                              borderRadius: BorderRadius.circular(BK.rPill),
+                            ),
+                            child: Text('${_items.length} orang',
+                                style: BKText.small.copyWith(
+                                    color: BK.accent, fontWeight: FontWeight.w800)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Icon(Icons.chat_bubble_outline, size: 14, color: BK.ink3),
+                      const SizedBox(width: 5),
+                      Text('Pesan WhatsApp',
+                          style: BKText.captionN.copyWith(fontWeight: FontWeight.w800)),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () => setState(
+                            () => _msgCtrl.text = _templates[_type] ?? ''),
+                        borderRadius: BorderRadius.circular(BK.r6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          child: Text('Reset',
+                              style: BKText.small.copyWith(
+                                  color: BK.accent, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _msgCtrl,
+                      maxLines: 4,
+                      minLines: 2,
+                      style: BKText.bodyMdN,
+                      decoration: InputDecoration(
+                        hintText: 'Tulis pesan untuk pelanggan…',
+                        hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+                        isDense: true,
+                        filled: true,
+                        fillColor: BK.card2,
+                        contentPadding: const EdgeInsets.all(12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(BK.rSm),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(BK.rSm),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(BK.rSm),
+                          borderSide: const BorderSide(color: BK.accent, width: 1.4),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text('{nama} otomatis diganti nama pelanggan saat kirim.',
+                        style: BKText.small.copyWith(color: BK.ink3)),
+                  ],
                 ),
               ),
             ),

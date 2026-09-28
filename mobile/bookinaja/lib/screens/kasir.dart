@@ -1463,22 +1463,8 @@ class _PosPromoSheetState extends State<_PosPromoSheet> {
             Text(_error!, style: BKText.captionN.copyWith(color: BK.crit)),
           ],
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _busy ? null : _apply,
-              child: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Text('Terapkan',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
-          ),
+          BKButton.primary('Terapkan',
+              expand: true, size: BKSize.lg, loading: _busy, onPressed: _apply),
         ],
       ),
     );

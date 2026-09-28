@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/menu_item.dart';
 import '../repositories/membership_repository.dart';
 import '../repositories/pos_repository.dart';
 import '../theme.dart';
+import '../utils/money_input.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/skeletons.dart';
@@ -67,7 +67,7 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
       if (!mounted) return;
       setState(() {
         _p = p;
-        _rewardCtrl.text = p.rewardValue > 0 ? '${p.rewardValue}' : '';
+        _rewardCtrl.text = p.rewardValue > 0 ? rupiah(p.rewardValue) : '';
         _loading = false;
       });
       if (p.countMode == 'item') _ensureMenu();
@@ -81,7 +81,7 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   }
 
   Future<void> _save() async {
-    final reward = int.tryParse(_rewardCtrl.text.trim()) ?? 0;
+    final reward = int.tryParse(_rewardCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
     if (_p.enabled && reward <= 0) {
       BkToast.info(context, 'Nilai reward wajib',
           subtitle: 'Isi nilai reward (Rp) sebelum mengaktifkan.');
@@ -196,22 +196,8 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
           ]),
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: _busy ? null : _save,
-            child: _busy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
-                : const Text('Simpan',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ),
+        BKButton.primary('Simpan',
+            expand: true, size: BKSize.lg, loading: _busy, onPressed: _save),
         const SizedBox(height: 10),
         Text(
           'Fitur membership tersedia pada paket Pro ke atas.',
@@ -253,10 +239,10 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   /// saat threshold/nilai reward diubah.
   Widget _previewCard() {
     final total = _p.threshold.clamp(1, 12);
-    final reward = int.tryParse(_rewardCtrl.text.trim()) ?? _p.rewardValue;
+    final reward = int.tryParse(_rewardCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? _p.rewardValue;
     final rewardText = _p.rewardType == 'discount'
-        ? 'Diskon Rp$reward'
-        : 'Item gratis${reward > 0 ? ' (Rp$reward)' : ''}';
+        ? 'Diskon Rp${rupiah(reward)}'
+        : 'Item gratis${reward > 0 ? ' (Rp${rupiah(reward)})' : ''}';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -458,7 +444,7 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
           TextField(
             controller: _rewardCtrl,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: [ThousandsInputFormatter()],
             enabled: !_busy,
             decoration: InputDecoration(
               hintText: 'mis. 25000',
