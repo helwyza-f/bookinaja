@@ -5,7 +5,8 @@
 package membership
 
 import (
-	"encoding/json"
+	"database/sql/driver"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +41,48 @@ const (
 	EventPurchaseReversed = "purchase_reversed"
 )
 
+// JSONRaw = pembungkus JSON mentah untuk kolom jsonb yang bisa NULL. Berbeda dgn
+// json.RawMessage: implement sql.Scanner (tahan NULL) + driver.Valuer, sekaligus
+// marshal/unmarshal sebagai JSON apa adanya (bukan base64 seperti []byte).
+type JSONRaw []byte
+
+func (j *JSONRaw) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
+		*j = nil
+	case []byte:
+		*j = append([]byte(nil), v...)
+	case string:
+		*j = []byte(v)
+	default:
+		return fmt.Errorf("JSONRaw: tipe scan tak didukung %T", src)
+	}
+	return nil
+}
+
+func (j JSONRaw) Value() (driver.Value, error) {
+	if len(j) == 0 {
+		return nil, nil
+	}
+	return []byte(j), nil
+}
+
+func (j JSONRaw) MarshalJSON() ([]byte, error) {
+	if len(j) == 0 {
+		return []byte("null"), nil
+	}
+	return j, nil
+}
+
+func (j *JSONRaw) UnmarshalJSON(b []byte) error {
+	if len(b) == 0 || string(b) == "null" {
+		*j = nil
+		return nil
+	}
+	*j = append([]byte(nil), b...)
+	return nil
+}
+
 // Program = konfigurasi kartu stempel satu tenant (v1: satu program/tenant).
 type Program struct {
 	ID                uuid.UUID  `db:"id" json:"id"`
@@ -49,10 +92,10 @@ type Program struct {
 	JoinMode          string     `db:"join_mode" json:"join_mode"`
 	RewardMode        string     `db:"reward_mode" json:"reward_mode"`
 	Threshold         int        `db:"threshold" json:"threshold"`
-	CountMode         string          `db:"count_mode" json:"count_mode"`
-	ItemScope         json.RawMessage `db:"item_scope" json:"item_scope,omitempty"`
-	RewardType        string          `db:"reward_type" json:"reward_type"`
-	RewardValue       json.RawMessage `db:"reward_value" json:"reward_value,omitempty"`
+	CountMode         string  `db:"count_mode" json:"count_mode"`
+	ItemScope         JSONRaw `db:"item_scope" json:"item_scope,omitempty"`
+	RewardType        string  `db:"reward_type" json:"reward_type"`
+	RewardValue       JSONRaw `db:"reward_value" json:"reward_value,omitempty"`
 	MaxDiscountAmount *int64     `db:"max_discount_amount" json:"max_discount_amount,omitempty"`
 	IsActive          bool       `db:"is_active" json:"is_active"`
 	CreatedAt         time.Time  `db:"created_at" json:"created_at"`

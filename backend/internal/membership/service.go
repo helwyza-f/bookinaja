@@ -2,7 +2,6 @@ package membership
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -52,11 +51,11 @@ type UpsertProgramReq struct {
 	Name              string  `json:"name"`
 	Enabled           bool    `json:"enabled"` // true → status active
 	Threshold         int     `json:"threshold"`
-	CountMode         string          `json:"count_mode"`
-	ItemScope         json.RawMessage `json:"item_scope,omitempty"` // JSON mentah (bukan base64 spt []byte)
-	RewardType        string          `json:"reward_type"`
-	RewardValue       json.RawMessage `json:"reward_value,omitempty"`
-	MaxDiscountAmount *int64          `json:"max_discount_amount,omitempty"`
+	CountMode         string  `json:"count_mode"`
+	ItemScope         JSONRaw `json:"item_scope,omitempty"` // JSON mentah (bukan base64 spt []byte)
+	RewardType        string  `json:"reward_type"`
+	RewardValue       JSONRaw `json:"reward_value,omitempty"`
+	MaxDiscountAmount *int64  `json:"max_discount_amount,omitempty"`
 }
 
 func (s *Service) UpsertProgram(ctx context.Context, tenantID uuid.UUID, req UpsertProgramReq) (*Program, error) {
