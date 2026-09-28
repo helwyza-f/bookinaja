@@ -745,6 +745,20 @@ func (h *Handler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, customers)
 }
 
+// GET /admin/crm/segments?type=lapsed|new|loyal|vip|birthday&lapsed_days=30&limit=200
+func (h *Handler) CrmSegments(c *gin.Context) {
+	tenantID := c.MustGet("tenantID").(string)
+	segType := c.Query("type")
+	lapsedDays, _ := strconv.Atoi(c.Query("lapsed_days"))
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	items, err := h.service.Segment(c.Request.Context(), tenantID, segType, lapsedDays, limit)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"type": segType, "items": items, "count": len(items)})
+}
+
 func (h *Handler) Count(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)
 	total, err := h.service.CountByTenant(c.Request.Context(), tenantID)
