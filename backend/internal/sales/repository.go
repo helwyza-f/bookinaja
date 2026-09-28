@@ -36,6 +36,14 @@ type LoyaltyHook interface {
 	ReturnOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
 }
 
+// MembershipHook = kait kartu stempel/membership (opsional, Fase 2). Menambah
+// progress stempel saat order lunas & membalik saat dibatalkan. Diimplement oleh
+// membership.Repository; nil = tak terpasang → no-op. Idempoten via ledger unik.
+type MembershipHook interface {
+	EarnOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
+	ReverseOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error
+}
+
 // ErrInsufficientStock diekspor ulang agar service bisa mengenali error pre-check
 // tanpa import langsung ke paket inventory.
 var ErrInsufficientStock = errors.New("stok tidak mencukupi")
@@ -53,10 +61,11 @@ func (r *Repository) CheckStock(ctx context.Context, tenantID, fnbItemID uuid.UU
 }
 
 type Repository struct {
-	db      *sqlx.DB
-	stock   StockHook
-	loyalty LoyaltyHook
-	pricing *pricing.Engine // aturan harga fleksibel (di-set di NewService)
+	db         *sqlx.DB
+	stock      StockHook
+	loyalty    LoyaltyHook
+	membership MembershipHook
+	pricing    *pricing.Engine // aturan harga fleksibel (di-set di NewService)
 }
 
 // SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
@@ -65,15 +74,22 @@ func (r *Repository) SetStockHook(h StockHook) { r.stock = h }
 // SetLoyaltyHook memasang kait CRM/loyalty (dipanggil dari wiring main).
 func (r *Repository) SetLoyaltyHook(h LoyaltyHook) { r.loyalty = h }
 
-// applyLoyaltyTx menjalankan accrual CRM best-effort di dalam tx settle (no-op bila
-// hook tak terpasang). Idempoten & aman: kegagalan accrual TIDAK menggagalkan
-// pembayaran (money-path), hanya dicatat lewat return nil.
+// SetMembershipHook memasang kait membership/kartu stempel (Fase 2).
+func (r *Repository) SetMembershipHook(h MembershipHook) { r.membership = h }
+
+// applyLoyaltyTx menjalankan accrual CRM + membership best-effort di dalam tx
+// settle (no-op bila hook tak terpasang). Idempoten & aman: kegagalan accrual
+// TIDAK boleh menggagalkan pembayaran (money-path).
 func (r *Repository) applyLoyaltyTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
-	if r.loyalty == nil {
-		return nil
+	if r.loyalty != nil {
+		if err := r.loyalty.ApplyOrderSaleTx(ctx, tx, orderID); err != nil {
+			return err
+		}
 	}
-	if err := r.loyalty.ApplyOrderSaleTx(ctx, tx, orderID); err != nil {
-		return err
+	if r.membership != nil {
+		if err := r.membership.EarnOrderTx(ctx, tx, orderID); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -640,6 +656,12 @@ func (r *Repository) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID
 		// Reverse accrual CRM/loyalty bila order pernah accrue (idempoten).
 		if r.loyalty != nil {
 			if err := r.loyalty.ReturnOrderSaleTx(ctx, tx, orderID); err != nil {
+				return err
+			}
+		}
+		// Balik progress stempel/membership bila order pernah earn (idempoten).
+		if r.membership != nil {
+			if err := r.membership.ReverseOrderTx(ctx, tx, orderID); err != nil {
 				return err
 			}
 		}

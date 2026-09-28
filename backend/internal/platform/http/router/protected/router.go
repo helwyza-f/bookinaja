@@ -531,6 +531,20 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
 			}
 
+			// Membership / kartu stempel (Loyalty Fase 2). Di-gate fitur plan Pro+
+			// (FeatureMembershipEnabled). Program settings & daftar member.
+			if cfg.MembershipHandler != nil {
+				mem := adminArea.Group("/admin")
+				mem.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled))
+				{
+					mem.GET("/membership/program", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.GetProgram)
+					mem.PUT("/membership/program", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.MembershipHandler.UpsertProgram)
+					mem.GET("/membership/members", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.ListMembers)
+					mem.GET("/membership/members/:id", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.MemberDetail)
+					mem.GET("/membership/customer/:customerId", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.CustomerSummary)
+				}
+			}
+
 			// Inventory & stock opname (Fase 1). Modul opt-in per tenant;
 			// endpoint mengembalikan 409 bila modul mati (dicek di service).
 			if cfg.InventoryHandler != nil {

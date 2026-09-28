@@ -1,0 +1,401 @@
+package membership
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+)
+
+// Repository mengakses skema membership (programs/memberships/wallets/ledger).
+type Repository struct {
+	db *sqlx.DB
+}
+
+func NewRepository(db *sqlx.DB) *Repository { return &Repository{db: db} }
+
+// ---------------------------------------------------------------------------
+// Program (settings per tenant)
+// ---------------------------------------------------------------------------
+
+// GetProgram mengembalikan program tenant (nil bila belum ada).
+func (r *Repository) GetProgram(ctx context.Context, tenantID uuid.UUID) (*Program, error) {
+	var p Program
+	err := r.db.GetContext(ctx, &p, `
+		SELECT * FROM tenant_membership_programs WHERE tenant_id = $1`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// UpsertProgram membuat/memperbarui program tenant (v1: satu program/tenant).
+func (r *Repository) UpsertProgram(ctx context.Context, p *Program) (*Program, error) {
+	var out Program
+	err := r.db.GetContext(ctx, &out, `
+		INSERT INTO tenant_membership_programs (
+			tenant_id, name, status, join_mode, reward_mode, threshold,
+			count_mode, item_scope, reward_type, reward_value, max_discount_amount, is_active
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		ON CONFLICT (tenant_id) DO UPDATE SET
+			name = EXCLUDED.name,
+			status = EXCLUDED.status,
+			threshold = EXCLUDED.threshold,
+			count_mode = EXCLUDED.count_mode,
+			item_scope = EXCLUDED.item_scope,
+			reward_type = EXCLUDED.reward_type,
+			reward_value = EXCLUDED.reward_value,
+			max_discount_amount = EXCLUDED.max_discount_amount,
+			is_active = EXCLUDED.is_active,
+			updated_at = NOW()
+		RETURNING *`,
+		p.TenantID, p.Name, p.Status, p.JoinMode, p.RewardMode, p.Threshold,
+		p.CountMode, nullBytes(p.ItemScope), p.RewardType, nullBytes(p.RewardValue),
+		p.MaxDiscountAmount, p.IsActive)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetProgramStatus dipakai sinkronisasi plan (suspend saat downgrade, aktif saat
+// upgrade). Tidak menghapus data membership/wallet apa pun.
+func (r *Repository) SetProgramStatus(ctx context.Context, tenantID uuid.UUID, status string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE tenant_membership_programs SET status = $2, updated_at = NOW()
+		WHERE tenant_id = $1`, tenantID, status)
+	return err
+}
+
+// ---------------------------------------------------------------------------
+// Hook accrual dari settle POS (dipanggil di tx yang sama dgn stok & CRM stats).
+// Diimplement agar cocok dgn sales.MembershipHook. Best-effort & idempoten.
+// ---------------------------------------------------------------------------
+
+// EarnOrderTx menambah progress stempel dari sebuah sales_order yang baru lunas.
+// No-op bila: order tanpa pelanggan, tenant tak punya program aktif, atau order
+// sudah pernah di-earn (idempoten via unique ledger). Auto-join keanggotaan bila
+// belum ada. Saat progress mencapai threshold → issue 1 reward credit.
+func (r *Repository) EarnOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var ord struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		TenantID   uuid.UUID  `db:"tenant_id"`
+	}
+	err := tx.GetContext(ctx, &ord, `
+		SELECT customer_id, tenant_id FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
+		return nil // tanpa pelanggan → tak accrue
+	}
+	return r.earn(ctx, tx, ord.TenantID, *ord.CustomerID, nil, &orderID)
+}
+
+// ReverseOrderTx membalik progress bila order yang sudah earn dibatalkan/dihapus.
+// Idempoten via ledger purchase_reversed. Reward yang sudah dipakai (reserved/
+// redeemed) tidak diklaim balik (aman, tercatat di deskripsi).
+func (r *Repository) ReverseOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var ord struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		TenantID   uuid.UUID  `db:"tenant_id"`
+	}
+	err := tx.GetContext(ctx, &ord, `
+		SELECT customer_id, tenant_id FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
+		return nil
+	}
+	return r.reverse(ctx, tx, ord.TenantID, *ord.CustomerID, nil, &orderID)
+}
+
+// earn adalah inti accrual (dipakai jalur order maupun booking). bookingID/orderID
+// salah satu terisi (dipakai untuk idempotensi & jejak ledger).
+func (r *Repository) earn(ctx context.Context, tx *sqlx.Tx, tenantID, customerID uuid.UUID, bookingID, orderID *uuid.UUID) error {
+	prog, err := r.activeProgramTx(ctx, tx, tenantID)
+	if err != nil || prog == nil {
+		return err // no-op bila tak ada program aktif
+	}
+	memID, err := r.ensureMembershipTx(ctx, tx, prog, customerID)
+	if err != nil {
+		return err
+	}
+	// Catat purchase_earned (idempoten). 0 baris = sudah pernah → berhenti.
+	inserted, err := r.insertLedgerTx(ctx, tx, memID, tenantID, customerID, bookingID, orderID, EventPurchaseEarned, 1, "Stempel dari transaksi", nil)
+	if err != nil {
+		return err
+	}
+	if !inserted {
+		return nil
+	}
+	// Naikkan progress + lifetime, baca progress baru.
+	var progress, threshold int
+	err = tx.QueryRowxContext(ctx, `
+		UPDATE tenant_membership_wallets SET
+			current_cycle_progress = current_cycle_progress + 1,
+			lifetime_eligible_purchases = lifetime_eligible_purchases + 1,
+			last_earned_at = NOW(),
+			updated_at = NOW()
+		WHERE membership_id = $1
+		RETURNING current_cycle_progress`, memID).Scan(&progress)
+	if err != nil {
+		return err
+	}
+	threshold = prog.Threshold
+	// Touch last_activity_at membership.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE tenant_customer_memberships SET last_activity_at = NOW(), updated_at = NOW()
+		WHERE id = $1`, memID); err != nil {
+		return err
+	}
+	// Threshold tercapai → issue reward credit (bisa >1 bila carry, walau v1 qty=1).
+	for progress >= threshold {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE tenant_membership_wallets SET
+				current_cycle_progress = current_cycle_progress - $2,
+				reward_credits_available = reward_credits_available + 1,
+				lifetime_reward_issued = lifetime_reward_issued + 1,
+				updated_at = NOW()
+			WHERE membership_id = $1`, memID, threshold); err != nil {
+			return err
+		}
+		if _, err := r.insertLedgerTx(ctx, tx, memID, tenantID, customerID, bookingID, orderID, EventRewardIssued, 1, "Reward stempel diterbitkan", nil); err != nil {
+			return err
+		}
+		progress -= threshold
+	}
+	return nil
+}
+
+// reverse membalik satu purchase_earned (idempoten via purchase_reversed).
+func (r *Repository) reverse(ctx context.Context, tx *sqlx.Tx, tenantID, customerID uuid.UUID, bookingID, orderID *uuid.UUID) error {
+	memID, err := r.membershipIDTx(ctx, tx, tenantID, customerID)
+	if err != nil || memID == uuid.Nil {
+		return err
+	}
+	// Hanya balik bila memang pernah earn dari sumber ini.
+	earned, err := r.hasLedgerTx(ctx, tx, memID, bookingID, orderID, EventPurchaseEarned)
+	if err != nil || !earned {
+		return err
+	}
+	inserted, err := r.insertLedgerTx(ctx, tx, memID, tenantID, customerID, bookingID, orderID, EventPurchaseReversed, -1, "Pembatalan transaksi — stempel dibalik", nil)
+	if err != nil || !inserted {
+		return err
+	}
+	// Bila reward diterbitkan dari sumber ini & masih tersedia (belum dipakai),
+	// klaim balik: kembalikan progress ke pra-reward & kurangi credit.
+	rewardIssued, err := r.hasLedgerTx(ctx, tx, memID, bookingID, orderID, EventRewardIssued)
+	if err != nil {
+		return err
+	}
+	if rewardIssued {
+		// Klaim balik hanya credit yang belum di-reserve.
+		res, err := tx.ExecContext(ctx, `
+			UPDATE tenant_membership_wallets SET
+				reward_credits_available = reward_credits_available - 1,
+				lifetime_reward_issued = GREATEST(lifetime_reward_issued - 1, 0),
+				current_cycle_progress = GREATEST(current_cycle_progress - 1, 0),
+				lifetime_eligible_purchases = GREATEST(lifetime_eligible_purchases - 1, 0),
+				updated_at = NOW()
+			WHERE membership_id = $1 AND reward_credits_available > reward_credits_reserved`, memID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			// Reward sudah dipakai → jangan minus. Hanya kurangi progress cycle.
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE tenant_membership_wallets SET
+					current_cycle_progress = GREATEST(current_cycle_progress - 1, 0),
+					lifetime_eligible_purchases = GREATEST(lifetime_eligible_purchases - 1, 0),
+					updated_at = NOW()
+				WHERE membership_id = $1`, memID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	// Tak ada reward → cukup turunkan progress.
+	_, err = tx.ExecContext(ctx, `
+		UPDATE tenant_membership_wallets SET
+			current_cycle_progress = GREATEST(current_cycle_progress - 1, 0),
+			lifetime_eligible_purchases = GREATEST(lifetime_eligible_purchases - 1, 0),
+			updated_at = NOW()
+		WHERE membership_id = $1`, memID)
+	return err
+}
+
+// ---------------------------------------------------------------------------
+// Helper tx
+// ---------------------------------------------------------------------------
+
+func (r *Repository) activeProgramTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (*Program, error) {
+	var p Program
+	err := tx.GetContext(ctx, &p, `
+		SELECT * FROM tenant_membership_programs
+		WHERE tenant_id = $1 AND status = 'active' AND is_active = TRUE`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// ensureMembershipTx mengembalikan membership_id, auto-join bila belum ada
+// (membuat membership + wallet + ledger auto_joined).
+func (r *Repository) ensureMembershipTx(ctx context.Context, tx *sqlx.Tx, prog *Program, customerID uuid.UUID) (uuid.UUID, error) {
+	id, err := r.membershipIDTx(ctx, tx, prog.TenantID, customerID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if id != uuid.Nil {
+		return id, nil
+	}
+	err = tx.QueryRowxContext(ctx, `
+		INSERT INTO tenant_customer_memberships (tenant_id, customer_id, program_id, enrollment_source, approved_at)
+		VALUES ($1,$2,$3,'auto_join', NOW())
+		ON CONFLICT (tenant_id, customer_id) DO UPDATE SET updated_at = NOW()
+		RETURNING id`, prog.TenantID, customerID, prog.ID).Scan(&id)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO tenant_membership_wallets (membership_id, tenant_id, customer_id)
+		VALUES ($1,$2,$3) ON CONFLICT (membership_id) DO NOTHING`, id, prog.TenantID, customerID); err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := r.insertLedgerTx(ctx, tx, id, prog.TenantID, customerID, nil, nil, EventAutoJoined, 0, "Bergabung otomatis", nil); err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+func (r *Repository) membershipIDTx(ctx context.Context, tx *sqlx.Tx, tenantID, customerID uuid.UUID) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := tx.GetContext(ctx, &id, `
+		SELECT id FROM tenant_customer_memberships WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, nil
+	}
+	return id, err
+}
+
+// insertLedgerTx menyisipkan satu event. Mengembalikan false bila bentrok unique
+// (idempoten: event sudah ada untuk sumber transaksi ini).
+func (r *Repository) insertLedgerTx(ctx context.Context, tx *sqlx.Tx, memID, tenantID, customerID uuid.UUID, bookingID, orderID *uuid.UUID, event string, qty int, desc string, metadata []byte) (bool, error) {
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO tenant_membership_ledger
+			(membership_id, tenant_id, customer_id, booking_id, sales_order_id, event_type, quantity, description, metadata)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		ON CONFLICT DO NOTHING`,
+		memID, tenantID, customerID, bookingID, orderID, event, qty, desc, nullBytes(metadata))
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+func (r *Repository) hasLedgerTx(ctx context.Context, tx *sqlx.Tx, memID uuid.UUID, bookingID, orderID *uuid.UUID, event string) (bool, error) {
+	var exists bool
+	err := tx.GetContext(ctx, &exists, `
+		SELECT EXISTS(
+			SELECT 1 FROM tenant_membership_ledger
+			WHERE membership_id = $1 AND event_type = $2
+			  AND ($3::uuid IS NULL OR sales_order_id = $3)
+			  AND ($4::uuid IS NULL OR booking_id = $4))`,
+		memID, event, orderID, bookingID)
+	return exists, err
+}
+
+// ---------------------------------------------------------------------------
+// Read APIs (admin & customer)
+// ---------------------------------------------------------------------------
+
+// GetSummary mengembalikan status membership + wallet + program untuk satu
+// (tenant, customer). Membership nil bila customer belum jadi member.
+func (r *Repository) GetSummary(ctx context.Context, tenantID, customerID uuid.UUID) (*Summary, error) {
+	prog, err := r.GetProgram(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	out := &Summary{Program: prog}
+	var m Membership
+	err = r.db.GetContext(ctx, &m, `
+		SELECT * FROM tenant_customer_memberships WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.Membership = &m
+	var w Wallet
+	if err := r.db.GetContext(ctx, &w, `SELECT * FROM tenant_membership_wallets WHERE membership_id = $1`, m.ID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	} else if err == nil {
+		out.Wallet = &w
+	}
+	return out, nil
+}
+
+// MemberRow = baris ringkas untuk daftar member admin.
+type MemberRow struct {
+	Membership
+	CustomerName           string `db:"customer_name" json:"customer_name"`
+	CustomerPhone          string `db:"customer_phone" json:"customer_phone"`
+	CurrentCycleProgress   int    `db:"current_cycle_progress" json:"current_cycle_progress"`
+	RewardCreditsAvailable int    `db:"reward_credits_available" json:"reward_credits_available"`
+}
+
+// ListMembers mengembalikan member tenant (terbaru aktif dulu).
+func (r *Repository) ListMembers(ctx context.Context, tenantID uuid.UUID, limit, offset int) ([]MemberRow, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	rows := []MemberRow{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT m.*, c.name AS customer_name, c.phone AS customer_phone,
+			COALESCE(w.current_cycle_progress, 0) AS current_cycle_progress,
+			COALESCE(w.reward_credits_available, 0) AS reward_credits_available
+		FROM tenant_customer_memberships m
+		JOIN customers c ON c.id = m.customer_id
+		LEFT JOIN tenant_membership_wallets w ON w.membership_id = m.id
+		WHERE m.tenant_id = $1
+		ORDER BY COALESCE(m.last_activity_at, m.joined_at) DESC
+		LIMIT $2 OFFSET $3`, tenantID, limit, offset)
+	return rows, err
+}
+
+// ListLedger mengembalikan histori event satu membership (terbaru dulu).
+func (r *Repository) ListLedger(ctx context.Context, membershipID uuid.UUID, limit int) ([]LedgerEntry, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows := []LedgerEntry{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT * FROM tenant_membership_ledger WHERE membership_id = $1
+		ORDER BY created_at DESC LIMIT $2`, membershipID, limit)
+	return rows, err
+}
+
+func nullBytes(b []byte) interface{} {
+	if len(b) == 0 {
+		return nil
+	}
+	return b
+}

@@ -21,6 +21,7 @@ import (
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/leads"
+	"github.com/helwiza/backend/internal/membership"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	"github.com/helwiza/backend/internal/platform/database"
@@ -122,8 +123,10 @@ func main() {
 	inventoryRepo := inventory.NewRepository(db, rdb)
 	resourceRepo := resource.NewRepository(db, rdb)
 	salesRepo := sales.NewRepository(db)
-	salesRepo.SetStockHook(inventoryRepo)   // potong/kembali stok saat lunas/hapus
-	salesRepo.SetLoyaltyHook(customerRepo)  // accrue/reverse CRM stats pelanggan (Fase 1 loyalty)
+	salesRepo.SetStockHook(inventoryRepo)  // potong/kembali stok saat lunas/hapus
+	salesRepo.SetLoyaltyHook(customerRepo) // accrue/reverse CRM stats pelanggan (Fase 1 loyalty)
+	membershipRepo := membership.NewRepository(db)
+	salesRepo.SetMembershipHook(membershipRepo) // progress kartu stempel saat lunas/batal (Fase 2)
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
 	reservationRepo.SetStockHook(inventoryRepo) // potong/kembali stok F&B booking
@@ -214,6 +217,7 @@ func main() {
 	fnbHdl := fnb.NewHandler(fnbSvc)
 	tablesHdl := tables.NewHandler(tablesSvc)
 	promoHdl := promo.NewHandler(promoSvc)
+	membershipHdl := membership.NewHandler(membership.NewService(membershipRepo, db))
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
 	platformHdl.SetPaymentVerifiers(billingSvc, salesSvc)
@@ -300,6 +304,7 @@ func main() {
 		RefreshHandler:        refreshHdl,
 		FnbHandler:            fnbHdl,
 		PromoHandler:          promoHdl,
+		MembershipHandler:     membershipHdl,
 		ExpenseHandler:        expenseHdl,
 		CashHandler:           cashHdl,
 		InventoryHandler:      inventoryHdl,
