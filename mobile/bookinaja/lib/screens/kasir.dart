@@ -1039,6 +1039,7 @@ class _CartBody extends StatelessWidget {
           if (!empty) _CustomerRow(ctrl: ctrl),
           if (!empty) _TableRow(ctrl: ctrl),
           if (!empty) _PromoRow(ctrl: ctrl),
+          if (!empty && ctrl.hasCustomer) _RewardRow(ctrl: ctrl),
           if (!empty && (ctrl.priceChecking || ctrl.priceCheckFailed))
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
@@ -1097,13 +1098,35 @@ class _CartBody extends StatelessWidget {
                 ],
               ),
             ),
+          if (ctrl.hasReward && ctrl.rewardDiscount > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Reward member',
+                      style: BKText.captionN.copyWith(color: BK.ink2),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    '− Rp${rupiah(ctrl.rewardDiscount)}',
+                    style: BKText.captionN.copyWith(
+                      color: BK.live,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(
               children: [
                 const Text('Total', style: BKText.bodyMdN),
                 const Spacer(),
-                if (ctrl.hasRuleEffect || ctrl.hasPromo) ...[
+                if (ctrl.hasRuleEffect || ctrl.hasPromo || ctrl.hasReward) ...[
                   Text(
                     'Rp${rupiah(ctrl.cartTotal)}',
                     style: BKText.bodyMdN.copyWith(
@@ -1457,6 +1480,80 @@ class _PosPromoSheetState extends State<_PosPromoSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Baris reward membership di keranjang kasir. Hanya tampil bila pelanggan
+/// terpasang (reward butuh pelanggan). Kosong → tombol "Pakai reward member";
+/// terpasang → potongan + tombol lepas. Reward XOR promo.
+class _RewardRow extends StatelessWidget {
+  const _RewardRow({required this.ctrl});
+  final PosController ctrl;
+
+  Future<void> _apply(BuildContext context) async {
+    final ok = await ctrl.applyCartReward();
+    if (!ok && context.mounted && ctrl.rewardError != null) {
+      BkToast.info(context, 'Reward', subtitle: ctrl.rewardError!);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final has = ctrl.hasReward;
+    return InkWell(
+      onTap: (has || ctrl.rewardBusy) ? null : () => _apply(context),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        alignment: Alignment.centerLeft,
+        child: Row(
+          children: [
+            Icon(
+              has ? Icons.card_giftcard_rounded : Icons.card_giftcard_outlined,
+              size: 18,
+              color: has ? BK.accent : BK.ink3,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    has ? 'Reward member dipakai' : 'Pakai reward member',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(
+                      color: has ? BK.ink : BK.ink2,
+                    ),
+                  ),
+                  if (has && ctrl.rewardDiscount > 0)
+                    Text('− Rp${rupiah(ctrl.rewardDiscount)}',
+                        style: BKText.hintN.copyWith(color: BK.live)),
+                ],
+              ),
+            ),
+            if (ctrl.rewardBusy)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else if (has)
+              IconButton(
+                tooltip: 'Lepas reward',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                onPressed: () => ctrl.clearCartReward(),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+          ],
+        ),
       ),
     );
   }

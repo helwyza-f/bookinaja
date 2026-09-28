@@ -269,6 +269,16 @@ class PosController extends ChangeNotifier {
 
   bool get hasPromo => appliedPromoCode != null && appliedPromoCode!.isNotEmpty;
 
+  // Reward membership di keranjang (Fase 2). Reward XOR promo — memasang salah
+  // satu melepas yang lain (server-authoritative). Menempel pada order pending
+  // seperti promo, jadi ikut reset saat keranjang berubah / checkout selesai.
+  bool rewardApplied = false; // reward membership terpasang di order pending
+  int rewardDiscount = 0; // nilai potongan reward (positif)
+  String? rewardError; // pesan gagal tebus reward terakhir
+  bool rewardBusy = false; // sedang apply/lepas reward
+
+  bool get hasReward => rewardApplied;
+
   /// Jadwalkan refresh harga efektif setelah keranjang berubah (debounce). Preview
   /// lama langsung dibuang agar UI tak menampilkan angka basi selama menunggu.
   void _schedulePricePreview() {
@@ -449,11 +459,64 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reset state promo (dipakai saat keranjang berubah / checkout selesai).
+  /// Tebus reward membership pada keranjang (butuh pelanggan terpasang). Order
+  /// pending dibuat dulu; reward XOR promo → server melepas promo bila ada.
+  Future<bool> applyCartReward() async {
+    if (_cart.isEmpty) return false;
+    if (!hasCustomer) {
+      rewardError = 'Pilih pelanggan dulu untuk memakai reward';
+      notifyListeners();
+      return false;
+    }
+    rewardBusy = true;
+    rewardError = null;
+    notifyListeners();
+    try {
+      final id = await _ensureOrder();
+      final order = await _repo.applyReward(id);
+      rewardApplied = true;
+      rewardDiscount = order.discountAmount;
+      // Reward mengalahkan promo (server sudah melepas promo).
+      appliedPromoCode = null;
+      promoDiscount = 0;
+      _applyOrderPreview(order);
+      return true;
+    } catch (e) {
+      rewardError = '$e'.replaceFirst('Exception: ', '');
+      return false;
+    } finally {
+      rewardBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Lepas reward dari keranjang & kembalikan credit.
+  Future<void> clearCartReward() async {
+    final id = _pendingOrderId;
+    rewardApplied = false;
+    rewardDiscount = 0;
+    rewardError = null;
+    if (id != null) {
+      try {
+        final order = await _repo.removeReward(id);
+        _applyOrderPreview(order);
+      } catch (_) {
+        _schedulePricePreview();
+      }
+    } else {
+      _schedulePricePreview();
+    }
+    notifyListeners();
+  }
+
+  /// Reset state promo & reward (dipakai saat keranjang berubah / checkout selesai).
   void _resetPromo() {
     appliedPromoCode = null;
     promoDiscount = 0;
     promoError = null;
+    rewardApplied = false;
+    rewardDiscount = 0;
+    rewardError = null;
   }
 
   /// Batalkan order pending (best-effort) tanpa memblokir UI. Promo (bila ada)
