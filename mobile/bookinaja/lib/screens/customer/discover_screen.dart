@@ -16,6 +16,8 @@ import '../../state/customer_shell_tab.dart';
 import '../../state/discovery_controller.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
+import '../../repositories/loyalty_repository.dart';
+import 'customer_loyalty_screen.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_notifications_screen.dart';
@@ -44,6 +46,7 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   Set<String> _favIds = {};
   Map<String, ({double average, int count})> _ratings = {};
+  List<StampCard> _stamps = const []; // kartu stempel milik customer (loyalty)
   bool _metaLoaded = false;
   String _category = ''; // '' = semua
   String _query = '';
@@ -64,6 +67,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       if (!widget.isGuest) {
         final mb = context.read<MyBookingsController>();
         if (mb.active.data == null) mb.loadActive();
+        _loadLoyalty();
       }
       _ensurePosition();
     });
@@ -235,6 +239,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               color: BK.accent,
               onRefresh: () async {
                 _metaLoaded = false;
+                if (!widget.isGuest) _loadLoyalty();
                 await c.load();
               },
               child: _feedScroll(context.isTablet, list, categories, all, filtered),
@@ -468,13 +473,27 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ),
       );
 
-  /// Blok konteks (browse): kartu aktivitas (booking/pesanan aktif), banner
-  /// scan, lalu judul seksi "Untuk kamu".
+  /// Blok konteks (browse): aktivitas aktif (1=kartu penuh, >1=carousel),
+  /// strip kartu stempel, lalu judul seksi. Koleksi digulung horizontal →
+  /// tinggi home tetap walau aktivitas/stempel banyak.
   Widget _contextBlock(BuildContext context) {
     final children = <Widget>[];
     if (!widget.isGuest) {
-      final active = context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[];
-      if (active.isNotEmpty) children.add(_activityCard(context, active.first));
+      final active = [...(context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[])];
+      if (active.isNotEmpty) {
+        // Prioritas: perlu-aksi dulu, lalu paling dekat waktunya.
+        active.sort((a, b) {
+          final pa = a.needsAction ? 0 : 1, pb = b.needsAction ? 0 : 1;
+          if (pa != pb) return pa - pb;
+          final da = a.date, db = b.date;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return da.compareTo(db);
+        });
+        children.add(_activitySection(context, active));
+      }
+      if (_stamps.isNotEmpty) children.add(_loyaltyStrip(context));
     }
     children.add(Padding(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
@@ -498,9 +517,145 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
-  /// Kartu aktivitas — anchor personal: booking/pesanan aktif teratas. Tap →
+  /// Muat kartu stempel (loyalty) milik customer, diurut paling dekat hadiah.
+  Future<void> _loadLoyalty() async {
+    try {
+      final cards = await context.read<LoyaltyRepository>().memberships();
+      if (!mounted) return;
+      cards.sort((a, b) {
+        final ra = a.rewardAvailable > 0 ? 0 : 1, rb = b.rewardAvailable > 0 ? 0 : 1;
+        if (ra != rb) return ra - rb;
+        return (a.threshold - a.progress).compareTo(b.threshold - b.progress);
+      });
+      setState(() => _stamps = cards);
+    } catch (_) {}
+  }
+
+  /// Aktivitas: 1 → kartu penuh; >1 → carousel horizontal (kartu berikutnya
+  /// "ngintip") sehingga tinggi home tetap walau aktivitas banyak.
+  Widget _activitySection(BuildContext context, List<CustomerBookingItem> active) {
+    if (active.length == 1) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+        child: _activityCardBody(context, active.first),
+      );
+    }
+    final w = MediaQuery.of(context).size.width;
+    final cardW = (w - 52).clamp(240.0, 360.0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: SizedBox(
+        height: 108,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          physics: const BouncingScrollPhysics(),
+          itemCount: active.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (_, i) => SizedBox(width: cardW, child: _activityCardBody(context, active[i])),
+        ),
+      ),
+    );
+  }
+
+  /// Strip kartu stempel — koleksi digulung horizontal, diurut paling dekat
+  /// hadiah (yang "siap ditukar" di depan). "Lihat semua" → layar Loyalty.
+  Widget _loyaltyStrip(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Row(
+              children: [
+                Expanded(child: Text('Kartu stempel', style: BKText.h3.copyWith(fontWeight: FontWeight.w800))),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen()),
+                  ),
+                  child: Row(children: [
+                    Text('Lihat semua', style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 118,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+              physics: const BouncingScrollPhysics(),
+              itemCount: _stamps.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _stampCardMini(context, _stamps[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kartu stempel mini (untuk strip) — nama tenant + progress + sisa/hadiah.
+  Widget _stampCardMini(BuildContext context, StampCard c) {
+    final rem = (c.threshold - c.progress).clamp(0, c.threshold);
+    final ready = c.rewardAvailable > 0;
+    final pct = c.threshold > 0 ? (c.progress / c.threshold).clamp(0.0, 1.0) : 0.0;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen()),
+      ),
+      child: Container(
+        width: 214,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), boxShadow: BK.elev1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(children: [
+              Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(color: BK.goldSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+                child: const Icon(Icons.loyalty_rounded, size: 18, color: BK.gold),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(c.tenantName.isNotEmpty ? c.tenantName : c.programName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(BK.rPill),
+              child: LinearProgressIndicator(
+                value: ready ? 1.0 : pct,
+                minHeight: 6,
+                backgroundColor: BK.card2,
+                valueColor: const AlwaysStoppedAnimation(BK.gold),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              ready ? 'Siap ditukar! 🎉' : (rem > 0 ? '$rem lagi gratis' : 'Kumpulkan stempel'),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: BKText.caption.copyWith(color: BK.gold, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Isi kartu aktivitas (tanpa margin luar) — dipakai single & carousel. Tap →
   /// pindah ke tab Aktivitas (detail penuh di sana).
-  Widget _activityCard(BuildContext context, CustomerBookingItem b) {
+  Widget _activityCardBody(BuildContext context, CustomerBookingItem b) {
     final t = b.date;
     final timeStr = t != null
         ? '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'
@@ -511,9 +666,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     if (b.tableLabel.isNotEmpty) subParts.add(b.tableLabel);
     if (b.resource.isNotEmpty) subParts.add(b.resource);
     subParts.add(b.isOrder ? b.fulfillmentLabel : 'Reservasi');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-      child: InkWell(
+    return InkWell(
         borderRadius: BorderRadius.circular(BK.r22),
         onTap: () => CustomerShellTab.go(CustomerShellTab.bookings),
         child: Container(
@@ -575,8 +728,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _cardFor(TenantDirectoryItem t) => _TenantCard(
