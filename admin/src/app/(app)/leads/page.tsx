@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Plus, Loader2, LayoutGrid, Table as TableIcon, MessageCircle, Search } from "lucide-react";
+import { getCookie } from "cookies-next";
+import { Plus, Loader2, LayoutGrid, Table as TableIcon, MessageCircle, Search, UserRound } from "lucide-react";
 import {
   listLeads,
   createLead,
   patchLead,
-  convertLead,
   getLeadStats,
   LEAD_STAGES,
   LEAD_FITS,
@@ -21,7 +21,16 @@ import {
   type LeadPriority,
   type LeadFilter,
 } from "@/lib/wa-crm";
+import { PLATFORM_EMAIL_COOKIE } from "@/lib/api";
 import { ImportLeadsDialog } from "./import-dialog";
+import { ConvertLeadDialog } from "./convert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +95,8 @@ export default function LeadsPage() {
   const [view, setView] = useState<"worklist" | "kanban">("worklist");
   const [filter, setFilter] = useState<LeadFilter>({});
   const [q, setQ] = useState("");
+  const [convertTarget, setConvertTarget] = useState<Lead | null>(null);
+  const myEmail = (getCookie(PLATFORM_EMAIL_COOKIE) as string) || "";
 
   const swrKey = useMemo(
     () => ["leads", JSON.stringify(filter)] as const,
@@ -113,25 +124,27 @@ export default function LeadsPage() {
     [stats],
   );
 
+  const owners = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of leads ?? []) if (l.owner_admin) set.add(l.owner_admin);
+    if (myEmail) set.add(myEmail);
+    return Array.from(set).sort();
+  }, [leads, myEmail]);
+
+  const convRate = useMemo(() => {
+    const won = stats?.by_stage?.won ?? 0;
+    const total = stats?.total ?? 0;
+    return total > 0 ? Math.round((won / total) * 100) : 0;
+  }, [stats]);
+
+  const mine = filter.owner && filter.owner === myEmail;
+
   async function patch(id: string, payload: Parameters<typeof patchLead>[1]) {
     try {
       await patchLead(id, payload);
       refresh();
     } catch {
       toast.error("Gagal memperbarui lead");
-    }
-  }
-
-  async function convert(id: string) {
-    const tenantId = window.prompt("Tenant ID hasil konversi:");
-    if (!tenantId) return;
-    try {
-      await convertLead(id, tenantId.trim());
-      toast.success("Lead dikonversi jadi tenant");
-      refresh();
-    } catch (e: unknown) {
-      const err = e as { response?: { data?: { error?: string } } };
-      toast.error(err?.response?.data?.error || "Gagal konversi");
     }
   }
 
@@ -158,7 +171,7 @@ export default function LeadsPage() {
       </div>
 
       {/* Funnel header */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-9">
         <StatTile label="Total" value={stats?.total ?? 0} />
         {LEAD_STAGES.map((s) => (
           <StatTile
@@ -186,6 +199,7 @@ export default function LeadsPage() {
             }))
           }
         />
+        <StatTile label="Konversi" value={convRate} suffix="%" />
       </div>
 
       {/* Filters */}
@@ -234,7 +248,26 @@ export default function LeadsPage() {
           }
           options={LEAD_APP_MODES}
         />
+        <FilterSelect
+          placeholder="Semua PIC"
+          value={filter.owner}
+          onChange={(v) => setFilter((f) => ({ ...f, owner: v }))}
+          options={owners.map((o) => ({ key: o, label: o }))}
+        />
+        {myEmail && (
+          <Button
+            variant={mine ? "secondary" : "outline"}
+            size="sm"
+            className="h-8"
+            onClick={() =>
+              setFilter((f) => ({ ...f, owner: mine ? undefined : myEmail }))
+            }
+          >
+            <UserRound className="mr-1 h-4 w-4" /> Lead saya
+          </Button>
+        )}
         {(filter.city ||
+          filter.owner ||
           filter.fit ||
           filter.priority ||
           filter.app_mode ||
@@ -286,6 +319,7 @@ export default function LeadsPage() {
                 <TableHead>Fit</TableHead>
                 <TableHead>Prioritas</TableHead>
                 <TableHead>Tahap</TableHead>
+                <TableHead>PIC</TableHead>
                 <TableHead>Aktivitas</TableHead>
                 <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
@@ -350,6 +384,14 @@ export default function LeadsPage() {
                         onChange={(v) => patch(l.id, { stage: v as LeadStage })}
                       />
                     </TableCell>
+                    <TableCell>
+                      <OwnerAssign
+                        value={l.owner_admin}
+                        owners={owners}
+                        myEmail={myEmail}
+                        onChange={(owner) => patch(l.id, { owner_admin: owner })}
+                      />
+                    </TableCell>
                     <TableCell className="text-xs">
                       <Badge variant="outline" className="text-[10px]">
                         {SOURCE_LABEL[l.source] ?? l.source}
@@ -392,7 +434,7 @@ export default function LeadsPage() {
                             size="sm"
                             variant="ghost"
                             className="h-7 px-2 text-xs"
-                            onClick={() => convert(l.id)}
+                            onClick={() => setConvertTarget(l)}
                           >
                             →Tenant
                           </Button>
@@ -463,7 +505,67 @@ export default function LeadsPage() {
           ))}
         </div>
       )}
+
+      <ConvertLeadDialog
+        lead={convertTarget}
+        onClose={() => setConvertTarget(null)}
+        onConverted={() => {
+          setConvertTarget(null);
+          refresh();
+        }}
+      />
     </div>
+  );
+}
+
+function OwnerAssign({
+  value,
+  owners,
+  myEmail,
+  onChange,
+}: {
+  value: string;
+  owners: string[];
+  myEmail: string;
+  onChange: (owner: string) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-7 max-w-[140px] px-2 text-xs">
+          <UserRound className="mr-1 h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{value || "—"}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-64 overflow-auto">
+        {myEmail && (
+          <DropdownMenuItem onClick={() => onChange(myEmail)}>
+            Assign ke saya
+          </DropdownMenuItem>
+        )}
+        {owners
+          .filter((o) => o !== myEmail)
+          .map((o) => (
+            <DropdownMenuItem key={o} onClick={() => onChange(o)}>
+              {o}
+            </DropdownMenuItem>
+          ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => {
+            const v = window.prompt("PIC (email/nama):", value || "");
+            if (v !== null) onChange(v.trim());
+          }}
+        >
+          Lainnya…
+        </DropdownMenuItem>
+        {value && (
+          <DropdownMenuItem onClick={() => onChange("")}>
+            Kosongkan
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -472,12 +574,14 @@ function StatTile({
   value,
   active,
   tone,
+  suffix,
   onClick,
 }: {
   label: string;
   value: number;
   active?: boolean;
   tone?: "warn";
+  suffix?: string;
   onClick?: () => void;
 }) {
   return (
@@ -495,6 +599,7 @@ function StatTile({
         }`}
       >
         {value}
+        {suffix ?? ""}
       </div>
       <div className="text-[11px] text-muted-foreground">{label}</div>
     </button>

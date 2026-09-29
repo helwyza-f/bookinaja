@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { setCookie } from "cookies-next";
 import { toast } from "sonner";
-import api, { PLATFORM_TOKEN_COOKIE } from "@/lib/api";
+import api, { PLATFORM_TOKEN_COOKIE, PLATFORM_EMAIL_COOKIE } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,6 +39,14 @@ function LoginForm() {
         path: "/",
         sameSite: "lax",
       });
+      const adminEmail = res.data?.user?.email || email;
+      if (adminEmail) {
+        setCookie(PLATFORM_EMAIL_COOKIE, adminEmail, {
+          maxAge: 60 * 60 * 24 * 3,
+          path: "/",
+          sameSite: "lax",
+        });
+      }
       const next = search.get("next") || "/";
       router.replace(next);
     } catch (err: unknown) {
