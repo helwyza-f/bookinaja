@@ -162,6 +162,9 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
     final submitting = context.watch<AuthController>().submitting;
     return BkAuthScaffold(
       heroAsset: 'assets/mascot/auth_customer.webp',
+      // Hub = header penuh (welcome). View form (WA/email) = header ringkas +
+      // rata-atas agar input tak "melayang" ke tengah.
+      compactHeader: _view != _AuthView.hub,
       title: _view == _AuthView.email ? 'Masuk dengan email' : 'Masuk atau daftar',
       subtitle: _view == _AuthView.hub
           ? 'Pilih cara yang paling gampang buat kamu.'
@@ -179,10 +182,14 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
       footer: _view == _AuthView.hub
           ? Row(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Punya email tapi belum punya akun?',
-                  style: BKText.bodyMdN.copyWith(color: BK.ink3),
+                Flexible(
+                  child: Text(
+                    'Belum punya akun?',
+                    style: BKText.bodyMdN.copyWith(color: BK.ink3),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).push(

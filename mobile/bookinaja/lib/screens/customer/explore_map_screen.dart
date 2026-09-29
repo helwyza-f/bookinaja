@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -63,6 +64,35 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
     return _fallback;
   }
 
+  /// Bingkai kamera ke SEMUA tenant agar peta langsung menampilkan tempat yang
+  /// ada — bukan nyangkut di lokasi awal (mis. GPS emulator jauh dari tenant).
+  Future<void> _fitToTenants() async {
+    final c = _controller;
+    final ts = _pinned;
+    if (c == null || ts.isEmpty) return;
+    if (ts.length == 1) {
+      await c.animateCamera(
+        CameraUpdate.newLatLngZoom(LatLng(ts.first.latitude!, ts.first.longitude!), 15),
+      );
+      return;
+    }
+    var minLat = ts.first.latitude!, maxLat = ts.first.latitude!;
+    var minLng = ts.first.longitude!, maxLng = ts.first.longitude!;
+    for (final t in ts) {
+      minLat = math.min(minLat, t.latitude!);
+      maxLat = math.max(maxLat, t.latitude!);
+      minLng = math.min(minLng, t.longitude!);
+      maxLng = math.max(maxLng, t.longitude!);
+    }
+    final bounds = LatLngBounds(
+      southwest: LatLng(minLat, minLng),
+      northeast: LatLng(maxLat, maxLng),
+    );
+    try {
+      await c.animateCamera(CameraUpdate.newLatLngBounds(bounds, 56));
+    } catch (_) {}
+  }
+
   Set<Marker> get _markers => _pinned
       .map((t) => Marker(
             markerId: MarkerId(t.id),
@@ -95,8 +125,11 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
             myLocationEnabled: widget.userLat != null,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
-            onMapCreated: (c) {
+            onMapCreated: (c) async {
               _controller = c;
+              // Bingkai ke semua tenant dulu (biar tak kosong), lalu hitung visible
+              // (onCameraIdle setelah animasi juga akan memicu ini).
+              await _fitToTenants();
               _recomputeVisible();
             },
             onCameraIdle: _recomputeVisible,
@@ -106,9 +139,13 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: _circleBtn(Icons.arrow_back_rounded, () => Navigator.of(context).maybePop()),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _circleBtn(Icons.arrow_back_rounded, () => Navigator.of(context).maybePop()),
+                  const Spacer(),
+                  _circleBtn(Icons.center_focus_strong_rounded, _fitToTenants),
+                ],
               ),
             ),
           ),
@@ -153,9 +190,25 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                           ? Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(24),
-                                child: Text('Tak ada tempat di area ini.\nGeser atau perkecil peta.',
-                                    textAlign: TextAlign.center,
-                                    style: BKText.captionN.copyWith(color: BK.ink3)),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text('Tak ada tempat di area ini.\nGeser peta atau tampilkan semua.',
+                                        textAlign: TextAlign.center,
+                                        style: BKText.captionN.copyWith(color: BK.ink3)),
+                                    const SizedBox(height: 14),
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: BK.accent,
+                                        side: const BorderSide(color: BK.accent),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                                      ),
+                                      onPressed: _fitToTenants,
+                                      icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
+                                      label: const Text('Tampilkan semua tempat'),
+                                    ),
+                                  ],
+                                ),
                               ),
                             )
                           : ListView.separated(

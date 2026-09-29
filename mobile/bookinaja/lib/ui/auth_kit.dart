@@ -70,7 +70,10 @@ class BkAuthScaffold extends StatelessWidget {
             )
           : null,
       body: SafeArea(
-        child: Center(
+        child: Align(
+          // Header ringkas (form): rata-atas agar field nempel dekat judul, tak
+          // "melayang" di tengah. Header penuh (hub): tetap center vertikal.
+          alignment: compactHeader ? Alignment.topCenter : Alignment.center,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
             child: ConstrainedBox(

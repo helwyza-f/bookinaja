@@ -9,9 +9,12 @@ class CustomerShellTab {
   static final ValueNotifier<int> index = ValueNotifier<int>(discover);
 
   // Feed Jelajah kini gabungan (booking + makan) → tab Makan dihapus.
+  // Scan (self-order QR) BUKAN tab (tak punya halaman di IndexedStack) — ia aksi
+  // FAB tengah di nav yang membuka TableScanScreen, jadi tak diberi index di sini.
   static const int discover = 0; // Jelajah (booking + makan)
   static const int bookings = 1; // Aktivitas (booking & pesanan saya)
-  static const int profile = 2;
+  static const int favorites = 2; // Favorit (tempat tersimpan)
+  static const int profile = 3;
 
   static void go(int i) => index.value = i;
 }
