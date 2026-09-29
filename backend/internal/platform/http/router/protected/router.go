@@ -125,7 +125,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			// Leads (calon merchant) pipeline.
 			if cfg.LeadsHandler != nil {
 				platformProtected.GET("/leads", cfg.LeadsHandler.List)
+				platformProtected.GET("/leads/stats", cfg.LeadsHandler.Stats)
 				platformProtected.POST("/leads", cfg.LeadsHandler.Create)
+				platformProtected.POST("/leads/import", cfg.LeadsHandler.Import)
 				platformProtected.PATCH("/leads/:id", cfg.LeadsHandler.Patch)
 				platformProtected.POST("/leads/:id/convert", cfg.LeadsHandler.Convert)
 			}

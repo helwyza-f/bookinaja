@@ -1,19 +1,28 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2, LayoutGrid, Table as TableIcon, MessageCircle, Search } from "lucide-react";
 import {
   listLeads,
   createLead,
   patchLead,
   convertLead,
+  getLeadStats,
   LEAD_STAGES,
+  LEAD_FITS,
+  LEAD_PRIORITIES,
+  LEAD_APP_MODES,
   type Lead,
   type LeadStage,
+  type LeadFit,
+  type LeadPriority,
+  type LeadFilter,
 } from "@/lib/wa-crm";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { ImportLeadsDialog } from "./import-dialog";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,33 +43,82 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 const SOURCE_LABEL: Record<string, string> = {
   whatsapp: "WhatsApp",
   landing: "Landing",
   referral: "Referral",
   manual: "Manual",
+  import: "Import",
   other: "Lainnya",
 };
 
+const FIT_TONE: Record<string, string> = {
+  high: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  medium: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  low: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+};
+
+const APP_MODE_LABEL: Record<string, string> = {
+  booking_pos: "Booking + POS",
+  booking: "Booking",
+  pos: "POS Only",
+};
+
+function daysSince(iso?: string): number | null {
+  if (!iso) return null;
+  const d = new Date(iso).getTime();
+  if (Number.isNaN(d)) return null;
+  return Math.floor((Date.now() - d) / 86_400_000);
+}
+
+const TERMINAL: LeadStage[] = ["won", "lost"];
+
 export default function LeadsPage() {
-  const { data: leads, isLoading, mutate } = useSWR("leads", () => listLeads(), {
-    refreshInterval: 20000,
+  const [view, setView] = useState<"worklist" | "kanban">("worklist");
+  const [filter, setFilter] = useState<LeadFilter>({});
+  const [q, setQ] = useState("");
+
+  const swrKey = useMemo(
+    () => ["leads", JSON.stringify(filter)] as const,
+    [filter],
+  );
+  const { data: leads, isLoading, mutate } = useSWR(
+    swrKey,
+    () => listLeads({ ...filter, q: q.trim() || undefined }),
+    { refreshInterval: 20000 },
+  );
+  const { data: stats, mutate: mutateStats } = useSWR("lead-stats", getLeadStats, {
+    refreshInterval: 30000,
   });
 
-  const byStage = useMemo(() => {
-    const map: Record<string, Lead[]> = {};
-    for (const s of LEAD_STAGES) map[s.key] = [];
-    for (const l of leads ?? []) (map[l.stage] ??= []).push(l);
-    return map;
-  }, [leads]);
+  function refresh() {
+    mutate();
+    mutateStats();
+  }
 
-  async function moveStage(id: string, stage: LeadStage) {
+  const cities = useMemo(
+    () =>
+      Object.keys(stats?.by_city ?? {})
+        .filter((c) => c && c !== "(tanpa kota)")
+        .sort(),
+    [stats],
+  );
+
+  async function patch(id: string, payload: Parameters<typeof patchLead>[1]) {
     try {
-      await patchLead(id, { stage });
-      mutate();
+      await patchLead(id, payload);
+      refresh();
     } catch {
-      toast.error("Gagal mengubah tahap");
+      toast.error("Gagal memperbarui lead");
     }
   }
 
@@ -70,27 +128,283 @@ export default function LeadsPage() {
     try {
       await convertLead(id, tenantId.trim());
       toast.success("Lead dikonversi jadi tenant");
-      mutate();
+      refresh();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { error?: string } } };
       toast.error(err?.response?.data?.error || "Gagal konversi");
     }
   }
 
+  const byStage = useMemo(() => {
+    const map: Record<string, Lead[]> = {};
+    for (const s of LEAD_STAGES) map[s.key] = [];
+    for (const l of leads ?? []) (map[l.stage] ??= []).push(l);
+    return map;
+  }, [leads]);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Leads</h1>
           <p className="text-sm text-muted-foreground">
-            Calon merchant. Chat WA masuk otomatis jadi lead tahap &quot;Baru&quot;.
+            Calon merchant. Impor daftar riset, saring by fit/wilayah, garap sampai jadi tenant.
           </p>
         </div>
-        <CreateLeadDialog onCreated={mutate} />
+        <div className="flex items-center gap-2">
+          <ImportLeadsDialog onDone={refresh} defaultCities={cities} />
+          <CreateLeadDialog onCreated={refresh} />
+        </div>
       </div>
+
+      {/* Funnel header */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+        <StatTile label="Total" value={stats?.total ?? 0} />
+        {LEAD_STAGES.map((s) => (
+          <StatTile
+            key={s.key}
+            label={s.label}
+            value={stats?.by_stage?.[s.key] ?? 0}
+            active={filter.stage === s.key}
+            onClick={() =>
+              setFilter((f) => ({
+                ...f,
+                stage: f.stage === s.key ? undefined : s.key,
+              }))
+            }
+          />
+        ))}
+        <StatTile
+          label="Mangkrak >7h"
+          value={stats?.stale ?? 0}
+          tone="warn"
+          active={filter.stale_days === 7}
+          onClick={() =>
+            setFilter((f) => ({
+              ...f,
+              stale_days: f.stale_days ? undefined : 7,
+            }))
+          }
+        />
+      </div>
+
+      {/* Filters */}
+      <Card className="flex flex-wrap items-center gap-2 p-3">
+        <form
+          className="relative"
+          onSubmit={(e) => {
+            e.preventDefault();
+            mutate();
+          }}
+        >
+          <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onBlur={() => mutate()}
+            placeholder="Cari nama / nomor / kategori"
+            className="h-8 w-56 pl-8"
+          />
+        </form>
+        <FilterSelect
+          placeholder="Semua kota"
+          value={filter.city}
+          onChange={(v) => setFilter((f) => ({ ...f, city: v }))}
+          options={cities.map((c) => ({ key: c, label: c }))}
+        />
+        <FilterSelect
+          placeholder="Semua fit"
+          value={filter.fit}
+          onChange={(v) => setFilter((f) => ({ ...f, fit: v as LeadFit }))}
+          options={LEAD_FITS}
+        />
+        <FilterSelect
+          placeholder="Semua prioritas"
+          value={filter.priority}
+          onChange={(v) =>
+            setFilter((f) => ({ ...f, priority: v as LeadPriority }))
+          }
+          options={LEAD_PRIORITIES}
+        />
+        <FilterSelect
+          placeholder="Semua mode"
+          value={filter.app_mode}
+          onChange={(v) =>
+            setFilter((f) => ({ ...f, app_mode: v as LeadFilter["app_mode"] }))
+          }
+          options={LEAD_APP_MODES}
+        />
+        {(filter.city ||
+          filter.fit ||
+          filter.priority ||
+          filter.app_mode ||
+          filter.stage ||
+          filter.stale_days) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8"
+            onClick={() => setFilter({})}
+          >
+            Reset
+          </Button>
+        )}
+        <div className="ml-auto flex items-center gap-1 rounded-md border p-0.5">
+          <Button
+            size="sm"
+            variant={view === "worklist" ? "secondary" : "ghost"}
+            className="h-7 px-2"
+            onClick={() => setView("worklist")}
+          >
+            <TableIcon className="mr-1 h-4 w-4" /> Worklist
+          </Button>
+          <Button
+            size="sm"
+            variant={view === "kanban" ? "secondary" : "ghost"}
+            className="h-7 px-2"
+            onClick={() => setView("kanban")}
+          >
+            <LayoutGrid className="mr-1 h-4 w-4" /> Kanban
+          </Button>
+        </div>
+      </Card>
 
       {isLoading ? (
         <div className="text-sm text-muted-foreground">Memuat…</div>
+      ) : !leads?.length ? (
+        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+          Belum ada lead cocok filter ini. Impor daftar riset lewat tombol Impor.
+        </div>
+      ) : view === "worklist" ? (
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Bisnis</TableHead>
+                <TableHead>Wilayah</TableHead>
+                <TableHead>Mode</TableHead>
+                <TableHead>Fit</TableHead>
+                <TableHead>Prioritas</TableHead>
+                <TableHead>Tahap</TableHead>
+                <TableHead>Aktivitas</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {leads.map((l) => {
+                const age = daysSince(l.last_activity_at || l.created_at);
+                const stale =
+                  !TERMINAL.includes(l.stage) && age !== null && age >= 7;
+                return (
+                  <TableRow key={l.id}>
+                    <TableCell>
+                      <div className="font-medium">
+                        {l.name || l.phone || "(tanpa nama)"}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                        {l.phone && <span>{l.phone}</span>}
+                        {l.business_category && (
+                          <span>· {l.business_category}</span>
+                        )}
+                      </div>
+                      {l.use_case && (
+                        <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                          {l.use_case}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {l.city && <div>{l.city}</div>}
+                      {l.area && (
+                        <div className="text-xs text-muted-foreground">
+                          {l.area}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {l.app_mode ? APP_MODE_LABEL[l.app_mode] ?? l.app_mode : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <InlineSelect
+                        value={l.fit || ""}
+                        placeholder="—"
+                        options={LEAD_FITS}
+                        onChange={(v) => patch(l.id, { fit: v as LeadFit })}
+                        toneClass={l.fit ? FIT_TONE[l.fit] : ""}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <InlineSelect
+                        value={l.priority || ""}
+                        placeholder="—"
+                        options={LEAD_PRIORITIES}
+                        onChange={(v) =>
+                          patch(l.id, { priority: v as LeadPriority })
+                        }
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <InlineSelect
+                        value={l.stage}
+                        options={LEAD_STAGES}
+                        onChange={(v) => patch(l.id, { stage: v as LeadStage })}
+                      />
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <Badge variant="outline" className="text-[10px]">
+                        {SOURCE_LABEL[l.source] ?? l.source}
+                      </Badge>
+                      <div
+                        className={
+                          stale
+                            ? "mt-1 font-medium text-amber-600"
+                            : "mt-1 text-muted-foreground"
+                        }
+                      >
+                        {age === null
+                          ? "—"
+                          : age === 0
+                            ? "hari ini"
+                            : `${age} hari lalu`}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        {l.contact_id && (
+                          <Button
+                            asChild
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            title="Buka chat WA"
+                          >
+                            <Link href="/wa-inbox">
+                              <MessageCircle className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                        )}
+                        {l.converted_tenant_id ? (
+                          <Badge variant="secondary" className="text-[10px]">
+                            Tenant
+                          </Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => convert(l.id)}
+                          >
+                            →Tenant
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           {LEAD_STAGES.map((s) => (
@@ -105,25 +419,30 @@ export default function LeadsPage() {
                     <div className="text-sm font-medium">
                       {l.name || l.phone || "(tanpa nama)"}
                     </div>
-                    {l.phone && (
+                    {l.business_category && (
                       <div className="text-xs text-muted-foreground">
-                        {l.phone}
+                        {l.business_category}
                       </div>
                     )}
-                    <div className="mt-1 flex items-center gap-1">
-                      <Badge variant="outline" className="text-[10px]">
-                        {SOURCE_LABEL[l.source] ?? l.source}
-                      </Badge>
-                    </div>
-                    {l.note && (
-                      <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-                        {l.note}
-                      </p>
+                    {l.city && (
+                      <div className="text-xs text-muted-foreground">
+                        {l.city}
+                        {l.area ? ` · ${l.area}` : ""}
+                      </div>
                     )}
                     <div className="mt-2 flex items-center gap-1">
+                      {l.fit && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${FIT_TONE[l.fit]}`}
+                        >
+                          {l.fit}
+                        </span>
+                      )}
                       <Select
                         value={l.stage}
-                        onValueChange={(v) => moveStage(l.id, v as LeadStage)}
+                        onValueChange={(v) =>
+                          patch(l.id, { stage: v as LeadStage })
+                        }
                       >
                         <SelectTrigger className="h-7 text-xs">
                           <SelectValue />
@@ -136,16 +455,6 @@ export default function LeadsPage() {
                           ))}
                         </SelectContent>
                       </Select>
-                      {l.stage !== "won" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => convert(l.id)}
-                        >
-                          →Tenant
-                        </Button>
-                      )}
                     </div>
                   </Card>
                 ))}
@@ -158,10 +467,111 @@ export default function LeadsPage() {
   );
 }
 
+function StatTile({
+  label,
+  value,
+  active,
+  tone,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  active?: boolean;
+  tone?: "warn";
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={`rounded-lg border p-2.5 text-left transition ${
+        onClick ? "hover:border-primary/50 cursor-pointer" : "cursor-default"
+      } ${active ? "border-primary bg-primary/5" : ""}`}
+    >
+      <div
+        className={`text-lg font-semibold ${
+          tone === "warn" && value > 0 ? "text-amber-600" : ""
+        }`}
+      >
+        {value}
+      </div>
+      <div className="text-[11px] text-muted-foreground">{label}</div>
+    </button>
+  );
+}
+
+function FilterSelect({
+  placeholder,
+  value,
+  onChange,
+  options,
+}: {
+  placeholder: string;
+  value?: string;
+  onChange: (v?: string) => void;
+  options: { key: string; label: string }[];
+}) {
+  const ALL = "__all__";
+  return (
+    <Select
+      value={value || ALL}
+      onValueChange={(v) => onChange(v === ALL ? undefined : v)}
+    >
+      <SelectTrigger className="h-8 w-[150px] text-xs">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>{placeholder}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.key} value={o.key}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function InlineSelect({
+  value,
+  options,
+  onChange,
+  placeholder,
+  toneClass,
+}: {
+  value: string;
+  options: { key: string; label: string }[];
+  onChange: (v: string) => void;
+  placeholder?: string;
+  toneClass?: string;
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={`h-7 w-[110px] text-xs ${toneClass ?? ""}`}>
+        <SelectValue placeholder={placeholder ?? "—"} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.key} value={o.key}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", note: "" });
+  const [form, setForm] = useState({
+    name: "",
+    phone: "",
+    business_category: "",
+    city: "",
+    note: "",
+  });
 
   async function save() {
     if (!form.name.trim() && !form.phone.trim()) {
@@ -172,7 +582,7 @@ function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
     try {
       await createLead({ ...form, source: "manual" });
       toast.success("Lead ditambahkan");
-      setForm({ name: "", phone: "", note: "" });
+      setForm({ name: "", phone: "", business_category: "", city: "", note: "" });
       setOpen(false);
       onCreated();
     } catch {
@@ -199,17 +609,39 @@ function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
         </DialogHeader>
         <div className="grid gap-3">
           <div className="grid gap-1">
-            <Label className="text-xs">Nama</Label>
+            <Label className="text-xs">Nama bisnis</Label>
             <Input
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1">
+              <Label className="text-xs">Nomor</Label>
+              <Input
+                value={form.phone}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, phone: e.target.value }))
+                }
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label className="text-xs">Kota</Label>
+              <Input
+                value={form.city}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, city: e.target.value }))
+                }
+              />
+            </div>
+          </div>
           <div className="grid gap-1">
-            <Label className="text-xs">Nomor</Label>
+            <Label className="text-xs">Kategori</Label>
             <Input
-              value={form.phone}
-              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              value={form.business_category}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, business_category: e.target.value }))
+              }
             />
           </div>
           <div className="grid gap-1">
