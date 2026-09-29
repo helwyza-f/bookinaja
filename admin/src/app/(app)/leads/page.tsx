@@ -235,7 +235,7 @@ function LeadsInner() {
       </div>
 
       {/* Filters */}
-      <Card className="flex flex-wrap items-center gap-2 p-3">
+      <div className="flex flex-row flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-sm">
         <form
           className="relative"
           onSubmit={(e) => {
@@ -332,7 +332,7 @@ function LeadsInner() {
             <LayoutGrid className="mr-1 h-4 w-4" /> Kanban
           </Button>
         </div>
-      </Card>
+      </div>
 
       {isLoading ? (
         <div className="text-sm text-muted-foreground">Memuat…</div>

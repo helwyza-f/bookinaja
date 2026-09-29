@@ -221,6 +221,14 @@ export function ImportLeadsDialog({
           </div>
         ) : (
           <div className="space-y-4">
+            <div className="rounded-md border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">
+                Cocokkan kolom file kamu.
+              </span>{" "}
+              Kiri = field lead di sistem, kanan = nama kolom di file-mu (sudah
+              ditebak otomatis). Ubah kalau salah, atau pilih &quot;tidak
+              dipetakan&quot; untuk melewati.
+            </div>
             <div className="grid grid-cols-2 gap-3">
               {TARGETS.map((t) => (
                 <div key={t.key} className="grid gap-1">
