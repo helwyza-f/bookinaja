@@ -137,6 +137,7 @@ type Filter struct {
 	City      string
 	AppMode   string
 	Owner     string
+	ContactID string // tautan ke whatsapp_contacts (cross-link WA)
 	Q         string // cari di nama/telepon/kategori
 	StaleDays int    // >0: hanya lead non-terminal yang mangkrak >= N hari
 	Limit     int
@@ -175,6 +176,9 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
 	}
 	if f.Owner != "" {
 		add("owner_admin = $%d", f.Owner)
+	}
+	if f.ContactID != "" {
+		add("contact_id = $%d", f.ContactID)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		// Satu argumen dipakai tiga placeholder (nama/telepon/kategori).
@@ -480,6 +484,7 @@ func (h *Handler) List(c *gin.Context) {
 		City:      strings.TrimSpace(c.Query("city")),
 		AppMode:   normalizeAppMode(c.Query("app_mode")),
 		Owner:     strings.TrimSpace(c.Query("owner")),
+		ContactID: strings.TrimSpace(c.Query("contact_id")),
 		Q:         c.Query("q"),
 		StaleDays: staleDays,
 		Limit:     limit,

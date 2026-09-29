@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { getCookie } from "cookies-next";
@@ -92,19 +93,36 @@ function daysSince(iso?: string): number | null {
 const TERMINAL: LeadStage[] = ["won", "lost"];
 
 export default function LeadsPage() {
+  return (
+    <Suspense fallback={null}>
+      <LeadsInner />
+    </Suspense>
+  );
+}
+
+function LeadsInner() {
+  const search = useSearchParams();
+  const [focusContact, setFocusContact] = useState<string | null>(
+    search.get("contact"),
+  );
   const [view, setView] = useState<"worklist" | "kanban">("worklist");
   const [filter, setFilter] = useState<LeadFilter>({});
   const [q, setQ] = useState("");
   const [convertTarget, setConvertTarget] = useState<Lead | null>(null);
   const myEmail = (getCookie(PLATFORM_EMAIL_COOKIE) as string) || "";
 
+  const effFilter = useMemo<LeadFilter>(
+    () => (focusContact ? { contact_id: focusContact } : filter),
+    [focusContact, filter],
+  );
+
   const swrKey = useMemo(
-    () => ["leads", JSON.stringify(filter)] as const,
-    [filter],
+    () => ["leads", JSON.stringify(effFilter), q] as const,
+    [effFilter, q],
   );
   const { data: leads, isLoading, mutate } = useSWR(
     swrKey,
-    () => listLeads({ ...filter, q: q.trim() || undefined }),
+    () => listLeads({ ...effFilter, q: q.trim() || undefined }),
     { refreshInterval: 20000 },
   );
   const { data: stats, mutate: mutateStats } = useSWR("lead-stats", getLeadStats, {
@@ -169,6 +187,20 @@ export default function LeadsPage() {
           <CreateLeadDialog onCreated={refresh} />
         </div>
       </div>
+
+      {focusContact && (
+        <div className="flex items-center justify-between rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
+          <span>Menampilkan lead yang tertaut ke percakapan WhatsApp.</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7"
+            onClick={() => setFocusContact(null)}
+          >
+            Tampilkan semua
+          </Button>
+        </div>
+      )}
 
       {/* Funnel header */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-9">
@@ -420,7 +452,7 @@ export default function LeadsPage() {
                             className="h-7 w-7"
                             title="Buka chat WA"
                           >
-                            <Link href="/wa-inbox">
+                            <Link href={`/wa-inbox?contact=${l.contact_id}`}>
                               <MessageCircle className="h-4 w-4" />
                             </Link>
                           </Button>

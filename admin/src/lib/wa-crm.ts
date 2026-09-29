@@ -150,6 +150,7 @@ export type LeadFilter = {
   city?: string;
   app_mode?: LeadAppMode;
   owner?: string;
+  contact_id?: string;
   q?: string;
   stale_days?: number;
   limit?: number;
@@ -387,6 +388,11 @@ export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
   }
   const { data } = await api.get("/platform/leads", { params });
   return data.leads ?? [];
+}
+
+export async function getLeadByContact(contactId: string): Promise<Lead | null> {
+  const leads = await listLeads({ contact_id: contactId, limit: 1 });
+  return leads[0] ?? null;
 }
 
 export async function getLeadStats(): Promise<LeadStats> {

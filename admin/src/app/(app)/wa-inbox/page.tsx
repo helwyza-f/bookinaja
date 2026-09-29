@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
 import {
@@ -21,6 +23,8 @@ import {
   listWAAccounts,
   saveWAAccount,
   getWAThread,
+  getLeadByContact,
+  LEAD_STAGES,
   replyWA,
   listWATemplates,
   createWATemplate,
@@ -70,7 +74,18 @@ function fmtTime(s?: string) {
 }
 
 export default function WAInboxPage() {
+  return (
+    <Suspense fallback={null}>
+      <WAInboxInner />
+    </Suspense>
+  );
+}
+
+function WAInboxInner() {
   const { data: accounts } = useSWR("wa-accounts", listWAAccounts);
+  const search = useSearchParams();
+  const deepContact = search.get("contact");
+  const [deepDone, setDeepDone] = useState(false);
   const [filter, setFilter] = useState<WAThreadFilter>({});
   const threadsKey = useMemo(
     () => ["wa-threads", filter.status ?? "", filter.unread ? "1" : "", filter.q ?? ""],
@@ -107,6 +122,17 @@ export default function WAInboxPage() {
       }
     }
   }
+
+  // Deep-link dari halaman Leads: ?contact=<id> → buka thread terkait sekali.
+  useEffect(() => {
+    if (deepDone || !deepContact || !threads?.length) return;
+    const t = threads.find((th) => th.contact.id === deepContact);
+    if (t) {
+      handleSelect(t);
+      setDeepDone(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepContact, threads, deepDone]);
 
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col gap-4">
@@ -325,6 +351,10 @@ function Conversation({
     () => getWAThread(contactId!),
     { refreshInterval: 10000 },
   );
+  const { data: linkedLead } = useSWR(
+    contactId ? ["lead-by-contact", contactId] : null,
+    () => getLeadByContact(contactId!),
+  );
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -425,6 +455,23 @@ function Conversation({
 
       {/* Toolbar CRM: status, assignee, tags */}
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+        {linkedLead && (
+          <Link
+            href={`/leads?contact=${contactId}`}
+            className="flex items-center gap-1 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-0.5 text-xs text-primary hover:bg-primary/10"
+            title="Buka di CRM Leads"
+          >
+            🎯 Lead
+            <span className="font-medium">
+              {linkedLead.name || linkedLead.phone || "tanpa nama"}
+            </span>
+            <span className="text-primary/70">
+              ·{" "}
+              {LEAD_STAGES.find((s) => s.key === linkedLead.stage)?.label ??
+                linkedLead.stage}
+            </span>
+          </Link>
+        )}
         <div className="flex items-center gap-1">
           {CONTACT_STATUSES.map((s) => (
             <button
