@@ -366,6 +366,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Quick-facts (ikut mock konten): jam · mulai · pilihan · rating.
+                            _quickFacts(p, metrics),
                             // Tenant "kasir langsung" (tak pesan online / booking):
                             // banner preventif agar user tak mencari tombol booking
                             // yang memang sengaja tak ada.
@@ -732,6 +734,48 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     ),
   );
 
+  /// Grid quick-facts (ikut mock): jam buka · mulai · pilihan/menu · rating.
+  /// Ikon netral + angka besar + label abu, tanpa garis pemisah (bersih & lega).
+  Widget _quickFacts(TenantProfile p, _TenantMetrics metrics) {
+    final rv = p.reviews;
+    final rating = (rv != null && rv.count > 0) ? rv.average : null;
+    final openShort = p.is24h
+        ? '24 jam'
+        : (metrics.openText.isEmpty ? '—' : metrics.openText.replaceAll(':00', ''));
+    final facts = <(IconData, String, String)>[
+      (Icons.schedule_rounded, openShort, 'Jam buka'),
+      (Icons.payments_outlined, metrics.startingPriceLabel, 'Mulai'),
+      if (p.appMode == 'pos_only')
+        (Icons.restaurant_menu_rounded, '${p.menuTotal}', 'Menu')
+      else
+        (Icons.grid_view_rounded, '${p.resources.length}', 'Pilihan'),
+      (Icons.star_rounded, rating != null ? rating.toStringAsFixed(1) : '—', 'Rating'),
+    ];
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.radius),
+        border: Border.all(color: BK.line),
+      ),
+      child: Row(
+        children: [
+          for (final f in facts)
+            Expanded(
+              child: Column(children: [
+                Icon(f.$1, size: 19, color: BK.ink2),
+                const SizedBox(height: 8),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(f.$2, maxLines: 1, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, height: 1))),
+                const SizedBox(height: 3),
+                Text(f.$3, style: BKText.hintN),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _section({
     required GlobalKey key,
     required String title,
@@ -1057,6 +1101,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   foregroundColor: BK.ink,
                   side: const BorderSide(color: BK.line),
                   padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                 ),
                 onPressed: mapsUri == null ? null : () => _launchExternalUrl(mapsUri),
                 icon: const Icon(Icons.navigation_outlined, size: 18),
@@ -1069,6 +1114,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF1DBF73), // design-ok: aksen varian one-off
                   padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
                 ),
                 onPressed: whatsappUri == null
                     ? null
@@ -1085,6 +1131,9 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
 
   Widget _featuredResourceCard(TenantProfile tenant, TenantResource r) {
     final start = r.startingPrice;
+    final sub = r.category.isNotEmpty
+        ? r.category
+        : (r.description.isNotEmpty ? r.description : null);
     final bookableCount = r.bookableCount;
     final statusText = _resourceStatusText(r);
     final statusColor = bookableCount > 0
@@ -1152,37 +1201,35 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                   children: [
                     Text(
                       r.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.h3.copyWith(fontWeight: FontWeight.w900, height: 1.1),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      r.category.isNotEmpty
-                          ? r.category
-                          : (r.description.isNotEmpty
-                                ? r.description
-                                : 'Lihat detail'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: BKText.hintN.copyWith(height: 1.2),
+                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, height: 1.15),
                     ),
+                    if (sub != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.hintN.copyWith(height: 1.2),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            start != null
-                                ? 'Rp${rupiah(start)}'
-                                : 'Lihat detail',
-                            style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.accent),
+                            start != null ? 'Rp${rupiah(start)}' : 'Lihat detail',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 18,
-                          color: BK.ink3,
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                          child: Text('Pilih', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                         ),
                       ],
                     ),
