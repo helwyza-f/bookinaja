@@ -199,7 +199,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           final p = snap.data!;
           final metrics = _tenantMetrics(p);
           final featured = _featuredResources(p);
-          final remaining = _remainingResources(p, featured);
           final galleryImages = _galleryImages(p);
 
           return Scaffold(
@@ -409,6 +408,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                           style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                                     )
                                   : null,
+                              // List-row (ikut mock): thumb kiri + info + harga
+                              // + "Pilih". Vertikal, tak lagi carousel horizontal.
                               child: featured.isEmpty
                                   ? BKCard(
                                       child: Text(
@@ -417,33 +418,11 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                                       ),
                                     )
                                   : Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        SizedBox(
-                                          height: 256,
-                                          child: ListView.separated(
-                                            scrollDirection: Axis.horizontal,
-                                            itemCount: featured.length,
-                                            separatorBuilder: (_, _) =>
-                                                const SizedBox(width: 12),
-                                            itemBuilder: (_, i) =>
-                                                _featuredResourceCard(
-                                                  p,
-                                                  featured[i],
-                                                ),
-                                          ),
-                                        ),
-                                        if (remaining.isNotEmpty) ...[
-                                          const SizedBox(height: 14),
-                                          ...remaining.map(
-                                            (r) => Padding(
-                                              padding: const EdgeInsets.only(
-                                                bottom: 12,
-                                              ),
-                                              child: _resourceListCard(p, r),
-                                            ),
-                                          ),
+                                        for (var i = 0; i < featured.length; i++) ...[
+                                          if (i > 0) const SizedBox(height: 10),
+                                          _resourceListCard(p, featured[i]),
                                         ],
                                       ],
                                     ),
@@ -1129,120 +1108,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     );
   }
 
-  Widget _featuredResourceCard(TenantProfile tenant, TenantResource r) {
-    final start = r.startingPrice;
-    final sub = r.category.isNotEmpty
-        ? r.category
-        : (r.description.isNotEmpty ? r.description : null);
-    final bookableCount = r.bookableCount;
-    final statusText = _resourceStatusText(r);
-    final statusColor = bookableCount > 0
-        ? BK.live
-        : (r.packages.isNotEmpty ? BK.pend : BK.ink3);
-
-    return SizedBox(
-      width: 238,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(BK.radius),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ResourceDetailScreen(
-              tenant: tenant,
-              resourceId: r.id,
-              preview: r,
-            ),
-          ),
-        ),
-        child: BKCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(BK.radius),
-                ),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      BkImage(r.imageUrl, cdnWidth: 400, error: _resourceFallback(r)),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0x00000000), BK.scrimStrong], // design-ok: scrim/overlay ber-alpha
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 10,
-                        top: 10,
-                        child: Pill(
-                          statusText,
-                          fg: statusColor,
-                          bg: statusColor == BK.live
-                              ? BK.liveSoft
-                              : statusColor == BK.pend
-                              ? BK.pendSoft
-                              : BK.card2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      r.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, height: 1.15),
-                    ),
-                    if (sub != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: BKText.hintN.copyWith(height: 1.2),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            start != null ? 'Rp${rupiah(start)}' : 'Lihat detail',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                          decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
-                          child: Text('Pilih', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _resourceListCard(TenantProfile tenant, TenantResource r) {
     final start = r.startingPrice;
     final bookableCount = r.bookableCount;
@@ -1287,7 +1152,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                           r.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w900),
+                          style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1311,35 +1176,31 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    r.category.isNotEmpty
-                        ? r.category
-                        : (r.description.isNotEmpty
-                              ? r.description
-                              : 'Lihat detail'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BKText.hintN.copyWith(height: 1.2),
-                  ),
+                  if (r.category.isNotEmpty || r.description.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      r.category.isNotEmpty ? r.category : r.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.hintN.copyWith(height: 1.2),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
                         child: Text(
                           start != null ? 'Rp${rupiah(start)}' : 'Lihat detail',
-                          style: const TextStyle(
-                            fontSize: 13.2,
-                            fontWeight: FontWeight.w800,
-                            color: BK.accent,
-                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        size: 20,
-                        color: BK.ink3,
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rPill)),
+                        child: Text('Pilih', style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                       ),
                     ],
                   ),
@@ -1383,16 +1244,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
     });
     return resources
         .take(math.min(3, resources.length))
-        .toList(growable: false);
-  }
-
-  List<TenantResource> _remainingResources(
-    TenantProfile p,
-    List<TenantResource> featured,
-  ) {
-    final featuredIds = featured.map((e) => e.id).toSet();
-    return p.resources
-        .where((r) => !featuredIds.contains(r.id))
         .toList(growable: false);
   }
 
