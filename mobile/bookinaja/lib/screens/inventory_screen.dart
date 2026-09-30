@@ -850,11 +850,13 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
   late String _unit;
   bool _saving = false;
 
-  // Satuan dasar per keluarga (yang disimpan backend).
+  // Satuan dasar per keluarga (yang disimpan backend). Takaran turunan
+  // (mg/ons/kg, sdt/sdm/cup/l, buah/lusin, dst) tersedia otomatis di editor
+  // resep & sheet stok sesuai keluarga yang dipilih di sini.
   static const _unitOpts = [
-    ('g', 'Gram (berat)'),
-    ('ml', 'Mililiter (volume)'),
-    ('pcs', 'Pcs (hitungan)'),
+    ('g', 'Berat — gram (mg, ons, kg)'),
+    ('ml', 'Volume — ml (sdt, sdm, cup, liter)'),
+    ('pcs', 'Hitungan — pcs (buah, butir, lusin)'),
   ];
 
   @override
