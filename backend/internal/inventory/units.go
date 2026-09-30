@@ -37,6 +37,11 @@ var unitTable = map[string]unitDef{
 	"butir": {"pcs", 1},
 	"biji":  {"pcs", 1},
 	"lusin": {"pcs", 12},
+	// kemasan tanpa konversi tetap ke pcs → keluarga sendiri (faktor 1)
+	"lembar":  {"lembar", 1},
+	"sachet":  {"sachet", 1},
+	"pack":    {"pack", 1},
+	"renceng": {"renceng", 1},
 }
 
 // normUnit menormalkan penulisan satuan (lower + trim).

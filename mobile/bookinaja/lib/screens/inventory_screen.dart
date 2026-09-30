@@ -857,6 +857,10 @@ class _EditIngredientSheetState extends State<_EditIngredientSheet> {
     ('g', 'Berat — gram (mg, ons, kg)'),
     ('ml', 'Volume — ml (sdt, sdm, cup, liter)'),
     ('pcs', 'Hitungan — pcs (buah, butir, lusin)'),
+    ('lembar', 'Lembar'),
+    ('sachet', 'Sachet'),
+    ('pack', 'Pack'),
+    ('renceng', 'Renceng'),
   ];
 
   @override

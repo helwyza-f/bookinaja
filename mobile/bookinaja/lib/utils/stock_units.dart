@@ -16,13 +16,20 @@ const _unitFactor = <String, double>{
   // Hitungan (dasar: pcs). lusin = 12.
   'pcs': 1, 'porsi': 1, 'buah': 1, 'butir': 1, 'biji': 1,
   'lusin': 12,
+  // Kemasan tanpa konversi tetap ke pcs → keluarga sendiri (faktor 1).
+  'lembar': 1, 'sachet': 1, 'pack': 1, 'renceng': 1,
 };
 
-// Daftar satuan per keluarga untuk dropdown (urut kecil → besar).
+// Daftar satuan per keluarga untuk dropdown (urut kecil → besar). Satuan
+// kemasan (lembar/sachet/pack/renceng) berdiri sebagai keluarga tunggal.
 const _unitFamilies = <String, List<String>>{
   'g': ['mg', 'g', 'ons', 'kg'],
   'ml': ['ml', 'sdt', 'sdm', 'cup', 'l'],
   'pcs': ['pcs', 'buah', 'butir', 'biji', 'porsi', 'lusin'],
+  'lembar': ['lembar'],
+  'sachet': ['sachet'],
+  'pack': ['pack'],
+  'renceng': ['renceng'],
 };
 
 double unitFactor(String unit) => _unitFactor[unit.trim().toLowerCase()] ?? 1;
