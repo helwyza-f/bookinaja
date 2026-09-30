@@ -177,4 +177,29 @@ class InventoryRepository {
     });
     return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
   }
+
+  /// Ubah konfigurasi bahan baku (nama, satuan, cost, ambang). Field null →
+  /// tidak diubah. [clearThreshold]=true menghapus ambang pengingat.
+  /// Backend menolak ganti satuan lintas-keluarga bila bahan sudah punya
+  /// mutasi stok atau dipakai di resep.
+  Future<InventoryItem> updateIngredient(
+    String itemId, {
+    String? name,
+    String? unit,
+    int? costPrice,
+    double? lowStockThreshold,
+    bool clearThreshold = false,
+  }) async {
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name;
+    if (unit != null) body['unit'] = unit;
+    if (costPrice != null) body['cost_price'] = costPrice;
+    if (clearThreshold) {
+      body['clear_threshold'] = true;
+    } else if (lowStockThreshold != null) {
+      body['low_stock_threshold'] = lowStockThreshold;
+    }
+    final res = await _api.put('/admin/inventory/ingredients/$itemId', body: body);
+    return InventoryItem.fromJson(res is Map ? Map<String, dynamic>.from(res) : {});
+  }
 }

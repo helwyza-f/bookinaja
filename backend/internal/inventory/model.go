@@ -196,3 +196,17 @@ type CreateIngredientReq struct {
 	CostPrice         float64  `json:"cost_price"`
 	LowStockThreshold *float64 `json:"low_stock_threshold"`
 }
+
+// UpdateIngredientReq = ubah konfigurasi bahan baku yang sudah ada.
+// Semua field opsional (partial update): hanya yang non-nil yang diterapkan.
+// Ganti satuan LINTAS-keluarga (mis. pcs → g) ditolak bila bahan sudah punya
+// mutasi stok atau sudah dipakai di resep aktif — sebab stok tersimpan dalam
+// satuan dasar keluarga lama, menafsir ulang jadi keluarga baru itu keliru.
+type UpdateIngredientReq struct {
+	Name              *string  `json:"name"`
+	Unit              *string  `json:"unit"`
+	CostPrice         *float64 `json:"cost_price"`
+	LowStockThreshold *float64 `json:"low_stock_threshold"`
+	// ClearThreshold=true → set ambang ke NULL (hapus pengingat stok menipis).
+	ClearThreshold bool `json:"clear_threshold"`
+}

@@ -15,6 +15,16 @@ const _unitFamilies = <String, List<String>>{
 
 double unitFactor(String unit) => _unitFactor[unit.trim().toLowerCase()] ?? 1;
 
+/// Satuan dasar dari keluarga satuan (mis. 'kg' → 'g'). Satuan tak dikenal
+/// mengembalikan dirinya sendiri (mirror backend baseUnitOf).
+String baseUnitOf(String unit) {
+  final u = unit.trim().toLowerCase();
+  for (final e in _unitFamilies.entries) {
+    if (e.value.contains(u)) return e.key;
+  }
+  return u;
+}
+
 /// Konversi qty ke satuan dasar keluarganya (mis. 1 kg → 1000 g).
 double toBaseUnit(double qty, String unit) => qty * unitFactor(unit);
 
