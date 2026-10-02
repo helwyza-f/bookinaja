@@ -48,8 +48,9 @@ export async function updatePICMember(id: string, payload: PICMemberInput): Prom
   await api.put(`/platform/crm/pic-members/${id}`, payload);
 }
 
-export async function archivePICMember(id: string): Promise<void> {
-  await api.delete(`/platform/crm/pic-members/${id}`);
+export async function archivePICMember(id: string): Promise<number> {
+  const { data } = await api.delete(`/platform/crm/pic-members/${id}`);
+  return data.released ?? 0;
 }
 
 export async function getPICDashboard(): Promise<{ members: PICPerformance[]; auto_distribution_enabled: boolean }> {

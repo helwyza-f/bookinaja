@@ -154,15 +154,49 @@ func (r *Repository) UpdatePICMember(ctx context.Context, id uuid.UUID, in PICIn
 	return err
 }
 
-func (r *Repository) ArchivePICMember(ctx context.Context, id uuid.UUID) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE crm_pic_members SET status='inactive', round_robin_enabled=false, updated_at=now() WHERE id=$1`, id)
+// ArchivePICMember menonaktifkan PIC lalu melepas lead aktifnya (non-terminal)
+// kembali ke pool tanpa owner, supaya bisa dibagikan ulang. Lead won/lost tetap
+// terhubung untuk histori. Mengembalikan jumlah lead yang dilepas.
+func (r *Repository) ArchivePICMember(ctx context.Context, id uuid.UUID) (int, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return err
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `UPDATE crm_pic_members SET status='inactive', round_robin_enabled=false, updated_at=now() WHERE id=$1`, id)
+	if err != nil {
+		return 0, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return errNotFound
+		return 0, errNotFound
 	}
-	return nil
+
+	// Catat aktivitas "dilepas" per lead aktif sebelum owner dikosongkan.
+	if _, err = tx.ExecContext(ctx, `
+		INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value)
+		SELECT id,$1,'assigned','(dilepas: PIC nonaktif)' FROM leads
+		WHERE owner_pic_id=$1 AND stage NOT IN ('won','lost')`, id); err != nil {
+		return 0, err
+	}
+	// Kosongkan assignee kontak WA untuk lead aktif yang dilepas.
+	if _, err = tx.ExecContext(ctx, `
+		UPDATE whatsapp_contacts c SET assignee='', updated_at=now()
+		FROM leads l WHERE l.contact_id=c.id AND l.owner_pic_id=$1 AND l.stage NOT IN ('won','lost')`, id); err != nil {
+		return 0, err
+	}
+	rel, err := tx.ExecContext(ctx, `
+		UPDATE leads SET owner_pic_id=NULL, owner_admin='', updated_at=now()
+		WHERE owner_pic_id=$1 AND stage NOT IN ('won','lost')`, id)
+	if err != nil {
+		return 0, err
+	}
+	released, _ := rel.RowsAffected()
+
+	if err = tx.Commit(); err != nil {
+		return 0, err
+	}
+	return int(released), nil
 }
 
 func (r *Repository) PICPerformance(ctx context.Context) ([]PICPerformance, error) {
@@ -311,11 +345,12 @@ func (h *Handler) ArchivePICMember(c *gin.Context) {
 		c.JSON(400, gin.H{"error": "id tidak valid"})
 		return
 	}
-	if err = h.repo.ArchivePICMember(c.Request.Context(), id); err != nil {
+	released, err := h.repo.ArchivePICMember(c.Request.Context(), id)
+	if err != nil {
 		c.JSON(400, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(200, gin.H{"message": "PIC dinonaktifkan"})
+	c.JSON(200, gin.H{"message": "PIC dinonaktifkan", "released": released})
 }
 func (h *Handler) PICDashboard(c *gin.Context) {
 	out, err := h.repo.PICPerformance(c.Request.Context())

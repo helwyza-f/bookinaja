@@ -64,8 +64,8 @@ export default function CRMTeamPage() {
   }
 
   async function archive(member: PICMember) {
-    if (!window.confirm(`Nonaktifkan ${member.name}? Lead lama tetap terhubung ke PIC ini.`)) return;
-    try { await archivePICMember(member.id); toast.success("PIC dinonaktifkan"); refresh(); }
+    if (!window.confirm(`Nonaktifkan ${member.name}? Lead aktifnya dilepas ke pool agar bisa dibagikan ulang; lead won/lost tetap tersimpan.`)) return;
+    try { const released = await archivePICMember(member.id); toast.success(released ? `PIC dinonaktifkan · ${released} lead dilepas ke pool` : "PIC dinonaktifkan"); refresh(); }
     catch { toast.error("Gagal menonaktifkan PIC"); }
   }
 
