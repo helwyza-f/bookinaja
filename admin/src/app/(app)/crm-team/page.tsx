@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus, RefreshCw, Target, UserCheck, UsersRound } from "lucide-react";
+import Link from "next/link";
+import { ListChecks, Loader2, Pencil, Plus, RefreshCw, Target, UserCheck, UsersRound } from "lucide-react";
 import { archivePICMember, autoAssign, createPICMember, getPICDashboard, listPICMembers, setAutoDistribution, updatePICMember, type PICMember, type PICMemberInput, type PICRole, type PICStatus } from "@/lib/crm-team";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,7 @@ export default function CRMTeamPage() {
               <TableCell><div className="text-sm">{stat?.won_this_month ?? 0} / {member.monthly_target || "—"}</div>{member.monthly_target > 0 && <div className="mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${progress}%` }} /></div>}</TableCell>
               <TableCell>{(stat?.conversion_rate ?? 0).toFixed(1)}%</TableCell>
               <TableCell>{formatMinutes(stat?.avg_response_minutes ?? 0)}</TableCell>
-              <TableCell className="text-right"><Button variant="ghost" size="icon" onClick={() => setEditing(member)}><Pencil className="h-4 w-4" /></Button>{member.status !== "inactive" && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => archive(member)}>Nonaktifkan</Button>}</TableCell>
+              <TableCell className="text-right"><Button asChild variant="ghost" size="icon" title={`Lihat lead ${member.name}`}><Link href={`/leads?pic=${encodeURIComponent(member.email)}`}><ListChecks className="h-4 w-4" /></Link></Button><Button variant="ghost" size="icon" onClick={() => setEditing(member)}><Pencil className="h-4 w-4" /></Button>{member.status !== "inactive" && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => archive(member)}>Nonaktifkan</Button>}</TableCell>
             </TableRow>;
           })}
           {!members.length && <TableRow><TableCell colSpan={9} className="h-28 text-center text-muted-foreground">Belum ada anggota PIC. Tambahkan anggota pertama untuk mulai distribusi lead.</TableCell></TableRow>}

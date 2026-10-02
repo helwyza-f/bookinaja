@@ -113,7 +113,10 @@ function LeadsInner() {
     search.get("contact"),
   );
   const [view, setView] = useState<"worklist" | "kanban">("worklist");
-  const [filter, setFilter] = useState<LeadFilter>({});
+  const [filter, setFilter] = useState<LeadFilter>(() => {
+    const pic = search.get("pic");
+    return pic ? { owner: pic } : {};
+  });
   const [q, setQ] = useState("");
   const [convertTarget, setConvertTarget] = useState<Lead | null>(null);
   const [detailTarget, setDetailTarget] = useState<Lead | null>(null);
