@@ -43,7 +43,7 @@ export default function CRMTeamPage() {
   const totalActiveLeads = (dashboard?.members ?? []).reduce((sum, member) => sum + member.active_leads, 0);
   const wonThisMonth = (dashboard?.members ?? []).reduce((sum, member) => sum + member.won_this_month, 0);
   const averageConversion = useMemo(() => {
-    const rows = dashboard?.members.filter((member) => member.total_leads > 0) ?? [];
+    const rows = (dashboard?.members ?? []).filter((member) => member.total_leads > 0);
     return rows.length ? rows.reduce((sum, member) => sum + member.conversion_rate, 0) / rows.length : 0;
   }, [dashboard]);
 
@@ -101,7 +101,7 @@ export default function CRMTeamPage() {
           <TableHead>Konversi</TableHead><TableHead>Respons</TableHead><TableHead className="text-right">Aksi</TableHead>
         </TableRow></TableHeader><TableBody>
           {members.map((member) => {
-            const stat = dashboard?.members.find((row) => row.id === member.id);
+            const stat = (dashboard?.members ?? []).find((row) => row.id === member.id);
             const progress = member.monthly_target ? Math.min(100, ((stat?.won_this_month ?? 0) / member.monthly_target) * 100) : 0;
             return <TableRow key={member.id}>
               <TableCell><div className="font-medium">{member.name}</div><div className="text-xs text-muted-foreground">{member.email}</div></TableCell>

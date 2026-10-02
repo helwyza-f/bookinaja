@@ -55,7 +55,10 @@ export async function archivePICMember(id: string): Promise<number> {
 
 export async function getPICDashboard(): Promise<{ members: PICPerformance[]; auto_distribution_enabled: boolean }> {
   const { data } = await api.get("/platform/crm/pic-dashboard");
-  return data;
+  return {
+    members: data?.members ?? [],
+    auto_distribution_enabled: data?.auto_distribution_enabled ?? false,
+  };
 }
 
 export async function setAutoDistribution(enabled: boolean): Promise<void> {

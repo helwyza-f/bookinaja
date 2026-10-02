@@ -59,7 +59,7 @@ type PICPerformance struct {
 }
 
 func (r *Repository) ListPICMembers(ctx context.Context) ([]PICMember, error) {
-	var out []PICMember
+	out := []PICMember{}
 	err := r.db.SelectContext(ctx, &out, `
 		SELECT p.id, p.name, p.email, p.role, p.permission_keys, p.status,
 			p.supervisor_id, COALESCE(s.name,'') supervisor_name, p.monthly_target,
@@ -201,7 +201,7 @@ func (r *Repository) ArchivePICMember(ctx context.Context, id uuid.UUID) (int, e
 }
 
 func (r *Repository) PICPerformance(ctx context.Context) ([]PICPerformance, error) {
-	var out []PICPerformance
+	out := []PICPerformance{}
 	err := r.db.SelectContext(ctx, &out, `
 		SELECT p.id,p.name,p.email,p.role,p.status,p.monthly_target,
 			COALESCE(s.active_leads,0)::int active_leads, COALESCE(s.total_leads,0)::int total_leads,

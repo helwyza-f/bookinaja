@@ -20,7 +20,7 @@ type LeadActivity struct {
 }
 
 func (r *Repository) ListActivities(ctx context.Context, leadID uuid.UUID) ([]LeadActivity, error) {
-	var out []LeadActivity
+	out := []LeadActivity{}
 	err := r.db.SelectContext(ctx, &out, `
 		SELECT a.id, a.event_type, a.from_value, a.to_value, a.actor_email,
 			COALESCE(p.name,'') pic_name, a.created_at::text
