@@ -42,6 +42,7 @@ import {
   type WAAccount,
 } from "@/lib/wa-crm";
 import { useWAInboxRealtime } from "@/lib/wa-realtime";
+import { listPICMembers, type PICMember } from "@/lib/crm-team";
 import {
   Card,
   CardContent,
@@ -355,6 +356,7 @@ function Conversation({
     contactId ? ["lead-by-contact", contactId] : null,
     () => getLeadByContact(contactId!),
   );
+  const { data: picMembers = [] } = useSWR("crm-pic-members", listPICMembers);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -487,7 +489,7 @@ function Conversation({
             </button>
           ))}
         </div>
-        <AssigneeEditor value={contact.assignee} onSave={(v) => patch({ assignee: v })} />
+        <AssigneeEditor value={contact.assignee} members={picMembers} onSave={(v) => patch({ assignee: v })} />
         <TagsEditor
           tags={contact.tags ?? []}
           onChange={(tags) => patch({ tags })}
@@ -694,54 +696,25 @@ function MediaAttachment({
 
 function AssigneeEditor({
   value,
+  members,
   onSave,
 }: {
   value: string;
+  members: PICMember[];
   onSave: (v: string) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-
-  if (editing) {
-    return (
-      <span className="flex items-center gap-1">
-        <Input
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              onSave(draft.trim());
-              setEditing(false);
-            }
-            if (e.key === "Escape") setEditing(false);
-          }}
-          placeholder="PIC (email/nama)"
-          className="h-7 w-40 text-xs"
-        />
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7"
-          onClick={() => {
-            onSave(draft.trim());
-            setEditing(false);
-          }}
-        >
-          <Send className="h-3.5 w-3.5" />
-        </Button>
-      </span>
-    );
-  }
   return (
-    <button
-      onClick={() => setEditing(true)}
-      className="rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted"
-      title="Tetapkan PIC"
+    <select
+      value={value}
+      onChange={(event) => onSave(event.target.value)}
+      className="h-7 max-w-48 rounded-full border bg-background px-2.5 text-xs text-muted-foreground outline-none focus:ring-2 focus:ring-ring"
+      title="Tetapkan PIC resmi"
     >
-      {value ? `PIC: @${value}` : "+ PIC"}
-    </button>
+      <option value="">Tanpa PIC</option>
+      {members.filter((member) => member.status === "active").map((member) => (
+        <option key={member.id} value={member.email}>{member.name} · {member.email}</option>
+      ))}
+    </select>
   );
 }
 

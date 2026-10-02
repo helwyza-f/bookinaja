@@ -33,6 +33,8 @@ const TITLES: Record<string, string> = {
   "/broadcast": "Broadcast Notifikasi",
   "/otp-logs": "Log OTP",
   "/settings": "Pengaturan",
+  "/leads": "CRM Leads",
+  "/crm-team": "Tim CRM & PIC",
 };
 
 function titleFor(pathname: string): string {

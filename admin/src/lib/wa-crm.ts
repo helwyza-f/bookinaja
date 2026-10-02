@@ -99,6 +99,7 @@ export type Lead = {
   source: string;
   stage: LeadStage;
   owner_admin: string;
+  owner_pic_id?: string;
   converted_tenant_id?: string;
   note: string;
   business_category?: string;
@@ -431,6 +432,7 @@ export async function patchLead(
   payload: {
     stage?: LeadStage;
     owner_admin?: string;
+    owner_pic_id?: string;
     note?: string;
     fit?: LeadFit;
     priority?: LeadPriority;

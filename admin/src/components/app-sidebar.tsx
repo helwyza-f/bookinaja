@@ -23,6 +23,7 @@ import {
   KeyRound,
   MessageCircle,
   UserPlus,
+  UserCog,
   Settings,
 } from "lucide-react";
 import {
@@ -65,6 +66,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
       { title: "Leads", url: "/leads", icon: UserPlus },
+      { title: "Tim CRM", url: "/crm-team", icon: UserCog },
       { title: "WA Broadcast", url: "/wa-broadcast", icon: Send },
       { title: "Broadcast", url: "/broadcast", icon: Megaphone },
       { title: "Email", url: "/emails", icon: Mail },

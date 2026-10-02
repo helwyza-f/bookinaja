@@ -5,6 +5,7 @@ package leads
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -42,6 +43,7 @@ type Lead struct {
 	Source            string     `db:"source" json:"source"`
 	Stage             string     `db:"stage" json:"stage"`
 	OwnerAdmin        string     `db:"owner_admin" json:"owner_admin"`
+	OwnerPICID        *uuid.UUID `db:"owner_pic_id" json:"owner_pic_id,omitempty"`
 	ConvertedTenantID *uuid.UUID `db:"converted_tenant_id" json:"converted_tenant_id,omitempty"`
 	Note              string     `db:"note" json:"note"`
 	BusinessCategory  string     `db:"business_category" json:"business_category"`
@@ -54,6 +56,7 @@ type Lead struct {
 	SourceURL         string     `db:"source_url" json:"source_url"`
 	ImportBatchID     *uuid.UUID `db:"import_batch_id" json:"import_batch_id,omitempty"`
 	LastActivityAt    *time.Time `db:"last_activity_at" json:"last_activity_at,omitempty"`
+	FirstContactedAt  *time.Time `db:"first_contacted_at" json:"first_contacted_at,omitempty"`
 	CreatedAt         time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt         time.Time  `db:"updated_at" json:"updated_at"`
 }
@@ -417,11 +420,28 @@ type PatchInput struct {
 	Area             *string
 	UseCase          *string
 	SourceURL        *string
+	OwnerPICID       *uuid.UUID
+	OwnerPICIDSet    bool
 }
 
 // Patch memutakhirkan sebagian field lead. Field nil = tak diubah.
 func (r *Repository) Patch(ctx context.Context, id uuid.UUID, in PatchInput) error {
-	res, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var before struct {
+		Stage      string `db:"stage"`
+		OwnerAdmin string `db:"owner_admin"`
+		Note       string `db:"note"`
+	}
+	if err = tx.GetContext(ctx, &before, `SELECT stage,owner_admin,note FROM leads WHERE id=$1 FOR UPDATE`, id); errors.Is(err, sql.ErrNoRows) {
+		return errNotFound
+	} else if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `
 		UPDATE leads SET
 			stage = COALESCE($2, stage),
 			owner_admin = COALESCE($3, owner_admin),
@@ -434,18 +454,37 @@ func (r *Repository) Patch(ctx context.Context, id uuid.UUID, in PatchInput) err
 			area = COALESCE($10, area),
 			use_case = COALESCE($11, use_case),
 			source_url = COALESCE($12, source_url),
+			owner_pic_id = CASE WHEN $13 THEN $14 ELSE owner_pic_id END,
+			first_contacted_at = CASE
+				WHEN first_contacted_at IS NULL AND COALESCE($2,stage) <> 'new' THEN now()
+				ELSE first_contacted_at END,
 			last_activity_at = now(),
 			updated_at = now()
 		WHERE id = $1
 	`, id, in.Stage, in.OwnerAdmin, in.Note, in.Fit, in.Priority,
-		in.BusinessCategory, in.AppMode, in.City, in.Area, in.UseCase, in.SourceURL)
+		in.BusinessCategory, in.AppMode, in.City, in.Area, in.UseCase, in.SourceURL,
+		in.OwnerPICIDSet, in.OwnerPICID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errNotFound
 	}
-	return nil
+	if in.OwnerAdmin != nil {
+		if _, err = tx.ExecContext(ctx, `UPDATE whatsapp_contacts c SET assignee=$2,updated_at=now() FROM leads l WHERE l.id=$1 AND l.contact_id=c.id`, id, *in.OwnerAdmin); err != nil {
+			return err
+		}
+	}
+	if in.Stage != nil && *in.Stage != before.Stage {
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'stage_changed',$2,$3 FROM leads WHERE id=$1`, id, before.Stage, *in.Stage)
+	}
+	if in.OwnerAdmin != nil && *in.OwnerAdmin != before.OwnerAdmin {
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'assigned',$2,$3 FROM leads WHERE id=$1`, id, before.OwnerAdmin, *in.OwnerAdmin)
+	}
+	if in.Note != nil && *in.Note != before.Note {
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value) SELECT id,owner_pic_id,'note',$2 FROM leads WHERE id=$1`, id, *in.Note)
+	}
+	return tx.Commit()
 }
 
 // Convert menandai lead 'won' + menautkan tenant hasil konversi.
@@ -477,7 +516,11 @@ func (r *Repository) ContactHook() whatsapp.NewContactHook {
 		if name == "" {
 			name = c.WAPhone
 		}
-		_ = r.EnsureFromContact(ctx, c.ID, name, c.WAPhone)
+		if r.EnsureFromContact(ctx, c.ID, name, c.WAPhone) == nil {
+			if enabled, _ := r.PICSettings(ctx); enabled {
+				_, _ = r.AutoAssignUnowned(ctx, 1)
+			}
+		}
 	}
 }
 
@@ -543,6 +586,9 @@ func (h *Handler) Import(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if enabled, _ := h.repo.PICSettings(c.Request.Context()); enabled && res.Created > 0 {
+		_, _ = h.repo.AutoAssignUnowned(c.Request.Context(), res.Created)
+	}
 	c.JSON(http.StatusOK, res)
 }
 
@@ -588,6 +634,9 @@ func (h *Handler) Create(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if enabled, _ := h.repo.PICSettings(c.Request.Context()); enabled {
+		_, _ = h.repo.AutoAssignUnowned(c.Request.Context(), 1)
+	}
 	c.JSON(http.StatusCreated, gin.H{"id": id})
 }
 
@@ -603,6 +652,7 @@ type patchReq struct {
 	Area             *string `json:"area"`
 	UseCase          *string `json:"use_case"`
 	SourceURL        *string `json:"source_url"`
+	OwnerPICID       *string `json:"owner_pic_id"`
 }
 
 func (h *Handler) Patch(c *gin.Context) {
@@ -644,11 +694,31 @@ func (h *Handler) Patch(c *gin.Context) {
 		}
 		req.AppMode = &normalized
 	}
+	var ownerPICID *uuid.UUID
+	ownerPICIDSet := req.OwnerPICID != nil
+	if req.OwnerPICID != nil && strings.TrimSpace(*req.OwnerPICID) != "" {
+		parsed, parseErr := uuid.Parse(strings.TrimSpace(*req.OwnerPICID))
+		if parseErr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "owner_pic_id tidak valid"})
+			return
+		}
+		ownerPICID = &parsed
+		var email string
+		if err := h.repo.db.GetContext(c.Request.Context(), &email, `SELECT email FROM crm_pic_members WHERE id=$1`, parsed); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "PIC tidak ditemukan"})
+			return
+		}
+		req.OwnerAdmin = &email
+	} else if ownerPICIDSet {
+		empty := ""
+		req.OwnerAdmin = &empty
+	}
 	if err := h.repo.Patch(c.Request.Context(), id, PatchInput{
 		Stage: req.Stage, OwnerAdmin: req.OwnerAdmin, Note: req.Note,
 		Fit: req.Fit, Priority: req.Priority, BusinessCategory: req.BusinessCategory,
 		AppMode: req.AppMode, City: req.City, Area: req.Area, UseCase: req.UseCase,
-		SourceURL: req.SourceURL,
+		SourceURL:  req.SourceURL,
+		OwnerPICID: ownerPICID, OwnerPICIDSet: ownerPICIDSet,
 	}); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, errNotFound) {

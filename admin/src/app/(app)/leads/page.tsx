@@ -29,6 +29,7 @@ import {
   type LeadFilter,
 } from "@/lib/wa-crm";
 import { PLATFORM_EMAIL_COOKIE } from "@/lib/api";
+import { listPICMembers, type PICMember } from "@/lib/crm-team";
 import { ImportLeadsDialog } from "./import-dialog";
 import { ConvertLeadDialog } from "./convert-dialog";
 import {
@@ -141,6 +142,7 @@ function LeadsInner() {
   const { data: stats, mutate: mutateStats } = useSWR("lead-stats", getLeadStats, {
     refreshInterval: 30000,
   });
+  const { data: picMembers = [] } = useSWR("crm-pic-members", listPICMembers);
 
   function refresh() {
     mutate();
@@ -190,11 +192,11 @@ function LeadsInner() {
   );
 
   const owners = useMemo(() => {
-    const set = new Set<string>();
-    for (const l of leads ?? []) if (l.owner_admin) set.add(l.owner_admin);
-    if (myEmail) set.add(myEmail);
-    return Array.from(set).sort();
-  }, [leads, myEmail]);
+    return picMembers.filter((member) => member.status !== "inactive");
+  }, [picMembers]);
+  const myPIC = picMembers.find(
+    (member) => member.email.toLowerCase() === myEmail.toLowerCase(),
+  );
 
   const convRate = useMemo(() => {
     const won = stats?.by_stage?.won ?? 0;
@@ -267,8 +269,18 @@ function LeadsInner() {
               {LEAD_STAGES.map((stage) => <SelectItem key={stage.key} value={stage.key}>{stage.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          {myEmail && (
-            <Button size="sm" variant="outline" className="h-8 bg-background" disabled={bulkBusy} onClick={() => bulkPatch({ owner_admin: myEmail })}>
+          <Select onValueChange={(value) => bulkPatch({ owner_pic_id: value })} disabled={bulkBusy}>
+            <SelectTrigger className="h-8 w-[170px] bg-background text-xs">
+              <SelectValue placeholder="Assign PIC" />
+            </SelectTrigger>
+            <SelectContent>
+              {owners.filter((owner) => owner.status === "active").map((owner) => (
+                <SelectItem key={owner.id} value={owner.id}>{owner.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {myPIC && (
+            <Button size="sm" variant="outline" className="h-8 bg-background" disabled={bulkBusy} onClick={() => bulkPatch({ owner_pic_id: myPIC.id })}>
               Assign ke saya
             </Button>
           )}
@@ -375,7 +387,7 @@ function LeadsInner() {
           placeholder="Semua PIC"
           value={filter.owner}
           onChange={(v) => setFilter((f) => ({ ...f, owner: v }))}
-          options={owners.map((o) => ({ key: o, label: o }))}
+          options={owners.map((owner) => ({ key: owner.email, label: owner.name }))}
         />
         {myEmail && (
           <Button
@@ -531,10 +543,11 @@ function LeadsInner() {
                     </TableCell>
                     <TableCell>
                       <OwnerAssign
-                        value={l.owner_admin}
+                        value={l.owner_pic_id}
+                        legacyValue={l.owner_admin}
                         owners={owners}
                         myEmail={myEmail}
-                        onChange={(owner) => patch(l.id, { owner_admin: owner })}
+                        onChange={(ownerPICID) => patch(l.id, { owner_pic_id: ownerPICID })}
                       />
                     </TableCell>
                     <TableCell className="text-xs">
@@ -681,45 +694,44 @@ function LeadsInner() {
 
 function OwnerAssign({
   value,
+  legacyValue,
   owners,
   myEmail,
   onChange,
 }: {
-  value: string;
-  owners: string[];
+  value?: string;
+  legacyValue: string;
+  owners: PICMember[];
   myEmail: string;
-  onChange: (owner: string) => void;
+  onChange: (ownerPICID: string) => void;
 }) {
+  const selected = owners.find((owner) => owner.id === value);
+  const mine = owners.find(
+    (owner) => owner.email.toLowerCase() === myEmail.toLowerCase(),
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="h-7 max-w-[140px] px-2 text-xs">
           <UserRound className="mr-1 h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{value || "—"}</span>
+          <span className="truncate">{selected?.name || legacyValue || "—"}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-64 overflow-auto">
-        {myEmail && (
-          <DropdownMenuItem onClick={() => onChange(myEmail)}>
+        {mine && (
+          <DropdownMenuItem onClick={() => onChange(mine.id)}>
             Assign ke saya
           </DropdownMenuItem>
         )}
         {owners
-          .filter((o) => o !== myEmail)
-          .map((o) => (
-            <DropdownMenuItem key={o} onClick={() => onChange(o)}>
-              {o}
+          .filter((owner) => owner.id !== mine?.id && owner.status === "active")
+          .map((owner) => (
+            <DropdownMenuItem key={owner.id} onClick={() => onChange(owner.id)}>
+              {owner.name}
+              <span className="ml-1 text-xs text-muted-foreground">{owner.email}</span>
             </DropdownMenuItem>
           ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => {
-            const v = window.prompt("PIC (email/nama):", value || "");
-            if (v !== null) onChange(v.trim());
-          }}
-        >
-          Lainnya…
-        </DropdownMenuItem>
         {value && (
           <DropdownMenuItem onClick={() => onChange("")}>
             Kosongkan
@@ -881,14 +893,14 @@ function LeadDetailDialog({
   onSaved,
 }: {
   lead: Lead | null;
-  owners: string[];
+  owners: PICMember[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     stage: "new" as LeadStage,
-    owner_admin: "",
+    owner_pic_id: "",
     fit: "" as LeadFit,
     priority: "" as LeadPriority,
     business_category: "",
@@ -904,7 +916,7 @@ function LeadDetailDialog({
     if (!lead) return;
     setForm({
       stage: lead.stage,
-      owner_admin: lead.owner_admin || "",
+      owner_pic_id: lead.owner_pic_id || "",
       fit: lead.fit || "",
       priority: lead.priority || "",
       business_category: lead.business_category || "",
@@ -948,8 +960,12 @@ function LeadDetailDialog({
           </div>
           <div className="grid gap-1">
             <Label className="text-xs">PIC / owner</Label>
-            <Input list="lead-owner-options" value={form.owner_admin} onChange={(event) => setForm((old) => ({ ...old, owner_admin: event.target.value }))} placeholder="Email atau nama PIC" />
-            <datalist id="lead-owner-options">{owners.map((owner) => <option key={owner} value={owner} />)}</datalist>
+            <FormSelect
+              label=""
+              value={form.owner_pic_id || "__empty__"}
+              options={[{ key: "__empty__", label: "Tanpa PIC" }, ...owners.map((owner) => ({ key: owner.id, label: `${owner.name} · ${owner.email}` }))]}
+              onChange={(owner_pic_id) => setForm((old) => ({ ...old, owner_pic_id: owner_pic_id === "__empty__" ? "" : owner_pic_id }))}
+            />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Kategori bisnis" value={form.business_category} onChange={(business_category) => setForm((old) => ({ ...old, business_category }))} />

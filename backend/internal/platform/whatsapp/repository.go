@@ -142,10 +142,23 @@ func (r *Repository) SetStatus(ctx context.Context, contactID uuid.UUID, status 
 
 // SetAssignee menetapkan PIC (kosong = lepas penugasan).
 func (r *Repository) SetAssignee(ctx context.Context, contactID uuid.UUID, assignee string) error {
-	res, err := r.db.ExecContext(ctx, `
-		UPDATE whatsapp_contacts SET assignee = $2, updated_at = now() WHERE id = $1`,
-		contactID, assignee)
-	return affected(res, err)
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE whatsapp_contacts SET assignee=$2,updated_at=now() WHERE id=$1`, contactID, assignee)
+	if err = affected(res, err); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `
+		UPDATE leads SET owner_admin=$2,
+			owner_pic_id=(SELECT id FROM crm_pic_members WHERE lower(email)=lower($2) LIMIT 1),
+			updated_at=now()
+		WHERE contact_id=$1`, contactID, strings.TrimSpace(assignee)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // SetTags mengganti seluruh tag kontak.
@@ -198,7 +211,12 @@ func (r *Repository) ContactByID(ctx context.Context, id uuid.UUID) (*Contact, e
 
 // InsertMessage menyimpan pesan. Idempotent terhadap wa_message_id (retry Meta).
 func (r *Repository) InsertMessage(ctx context.Context, m *Message) error {
-	_, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `
 		INSERT INTO whatsapp_messages (
 			account_id, contact_id, direction, wa_message_id, msg_type, body,
 			template_name, category, status, error,
@@ -210,7 +228,23 @@ func (r *Repository) InsertMessage(ctx context.Context, m *Message) error {
 		m.TemplateName, m.Category, m.Status, m.Error,
 		m.MediaID, m.MediaMime, m.MediaFilename, m.MediaURL,
 		m.Billable, m.CostMicros)
-	return err
+	if err != nil {
+		return err
+	}
+	if m.Direction == "out" {
+		_, err = tx.ExecContext(ctx, `
+			UPDATE leads SET first_contacted_at=COALESCE(first_contacted_at,now()),
+				stage=CASE WHEN stage='new' THEN 'contacted' ELSE stage END,
+				last_activity_at=now(),updated_at=now()
+			WHERE contact_id=$1`, m.ContactID)
+		if err != nil {
+			return err
+		}
+		_, _ = tx.ExecContext(ctx, `
+			INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value)
+			SELECT id,owner_pic_id,'outreach',$2 FROM leads WHERE contact_id=$1`, m.ContactID, m.MsgType)
+	}
+	return tx.Commit()
 }
 
 // UpdateStatusByWAID memutakhirkan status pengiriman dari webhook status.
