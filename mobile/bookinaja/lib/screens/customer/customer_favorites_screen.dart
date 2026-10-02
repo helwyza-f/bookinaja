@@ -133,14 +133,14 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(BK.rSm),
+                  borderRadius: BorderRadius.circular(BK.r14),
                   child: BkImage(
                     t.logoUrl,
-                    width: 56,
-                    height: 56,
-                    cdnWidth: 56,
+                    width: 64,
+                    height: 64,
+                    cdnWidth: 128,
                     error: Container(
-                      width: 56, height: 56, color: BK.card2,
+                      width: 64, height: 64, color: BK.card2,
                       alignment: Alignment.center,
                       child: const Icon(Icons.storefront, color: BK.ink3),
                     ),
@@ -154,29 +154,80 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
                       Text(t.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: BKText.t145),
+                          style: BKText.h3),
                       if (t.category.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(t.category, style: BKText.captionN),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: BK.accentSoft,
+                            borderRadius: BorderRadius.circular(BK.rPill),
+                          ),
+                          child: Text(_prettyCategory(t.category),
+                              style: BKText.micro.copyWith(
+                                  color: BK.accent, fontWeight: FontWeight.w700, letterSpacing: 0)),
+                        ),
                       ],
                       if (t.address.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(t.address,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: BKText.hintN),
+                        const SizedBox(height: 6),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.place_outlined, size: 13, color: BK.ink3),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(t.address,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: BKText.hintN),
+                            ),
+                          ],
+                        ),
                       ],
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.favorite, color: BK.crit),
-                  onPressed: () => _remove(t),
-                  tooltip: 'Hapus dari favorit',
-                ),
+                const SizedBox(width: 6),
+                _HeartButton(onTap: () => _remove(t)),
               ],
             ),
           ),
         ),
       );
+
+  /// Kategori mentah (mis. "gaming_hub") → ramah dibaca ("Gaming Hub").
+  String _prettyCategory(String raw) => raw
+      .replaceAll('_', ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+      .join(' ');
+}
+
+/// Tombol hati "hapus favorit" — ikon dalam lingkaran lembut agar tak terlihat
+/// telanjang di pojok kartu.
+class _HeartButton extends StatelessWidget {
+  const _HeartButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Hapus dari favorit',
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: BK.crit.withValues(alpha: 0.10),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.favorite, color: BK.crit, size: 19),
+        ),
+      ),
+    );
+  }
 }
