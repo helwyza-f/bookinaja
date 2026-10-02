@@ -406,11 +406,17 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow) (*ImportR
 
 // PatchInput = field yang boleh diubah dari UI. nil = tak diubah.
 type PatchInput struct {
-	Stage      *string
-	OwnerAdmin *string
-	Note       *string
-	Fit        *string
-	Priority   *string
+	Stage            *string
+	OwnerAdmin       *string
+	Note             *string
+	Fit              *string
+	Priority         *string
+	BusinessCategory *string
+	AppMode          *string
+	City             *string
+	Area             *string
+	UseCase          *string
+	SourceURL        *string
 }
 
 // Patch memutakhirkan sebagian field lead. Field nil = tak diubah.
@@ -422,10 +428,17 @@ func (r *Repository) Patch(ctx context.Context, id uuid.UUID, in PatchInput) err
 			note = COALESCE($4, note),
 			fit = COALESCE($5, fit),
 			priority = COALESCE($6, priority),
+			business_category = COALESCE($7, business_category),
+			app_mode = COALESCE($8, app_mode),
+			city = COALESCE($9, city),
+			area = COALESCE($10, area),
+			use_case = COALESCE($11, use_case),
+			source_url = COALESCE($12, source_url),
 			last_activity_at = now(),
 			updated_at = now()
 		WHERE id = $1
-	`, id, in.Stage, in.OwnerAdmin, in.Note, in.Fit, in.Priority)
+	`, id, in.Stage, in.OwnerAdmin, in.Note, in.Fit, in.Priority,
+		in.BusinessCategory, in.AppMode, in.City, in.Area, in.UseCase, in.SourceURL)
 	if err != nil {
 		return err
 	}
@@ -579,11 +592,17 @@ func (h *Handler) Create(c *gin.Context) {
 }
 
 type patchReq struct {
-	Stage      *string `json:"stage"`
-	OwnerAdmin *string `json:"owner_admin"`
-	Note       *string `json:"note"`
-	Fit        *string `json:"fit"`
-	Priority   *string `json:"priority"`
+	Stage            *string `json:"stage"`
+	OwnerAdmin       *string `json:"owner_admin"`
+	Note             *string `json:"note"`
+	Fit              *string `json:"fit"`
+	Priority         *string `json:"priority"`
+	BusinessCategory *string `json:"business_category"`
+	AppMode          *string `json:"app_mode"`
+	City             *string `json:"city"`
+	Area             *string `json:"area"`
+	UseCase          *string `json:"use_case"`
+	SourceURL        *string `json:"source_url"`
 }
 
 func (h *Handler) Patch(c *gin.Context) {
@@ -605,13 +624,31 @@ func (h *Handler) Patch(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "fit tidak valid"})
 		return
 	}
+	if req.Fit != nil {
+		value := strings.ToLower(strings.TrimSpace(*req.Fit))
+		req.Fit = &value
+	}
 	if req.Priority != nil && !validPriority[strings.ToLower(*req.Priority)] {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "priority tidak valid"})
 		return
 	}
+	if req.Priority != nil {
+		value := strings.ToLower(strings.TrimSpace(*req.Priority))
+		req.Priority = &value
+	}
+	if req.AppMode != nil {
+		normalized := normalizeAppMode(*req.AppMode)
+		if strings.TrimSpace(*req.AppMode) != "" && normalized == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "app_mode tidak valid"})
+			return
+		}
+		req.AppMode = &normalized
+	}
 	if err := h.repo.Patch(c.Request.Context(), id, PatchInput{
 		Stage: req.Stage, OwnerAdmin: req.OwnerAdmin, Note: req.Note,
-		Fit: req.Fit, Priority: req.Priority,
+		Fit: req.Fit, Priority: req.Priority, BusinessCategory: req.BusinessCategory,
+		AppMode: req.AppMode, City: req.City, Area: req.Area, UseCase: req.UseCase,
+		SourceURL: req.SourceURL,
 	}); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, errNotFound) {

@@ -434,6 +434,12 @@ export async function patchLead(
     note?: string;
     fit?: LeadFit;
     priority?: LeadPriority;
+    business_category?: string;
+    app_mode?: LeadAppMode;
+    city?: string;
+    area?: string;
+    use_case?: string;
+    source_url?: string;
   },
 ): Promise<void> {
   await api.patch(`/platform/leads/${id}`, payload);

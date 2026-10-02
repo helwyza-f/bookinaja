@@ -1,12 +1,18 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
-import Link from "next/link";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { getCookie } from "cookies-next";
-import { Plus, Loader2, LayoutGrid, Table as TableIcon, MessageCircle, Search, UserRound } from "lucide-react";
+import { Download, Pencil, Plus, Loader2, LayoutGrid, Table as TableIcon, MessageCircle, Search, Settings2, UserRound } from "lucide-react";
+import {
+  DEFAULT_OUTREACH_TEMPLATE,
+  fillTemplate,
+  getOutreachTemplate,
+  setOutreachTemplate,
+  waMeUrl,
+} from "./outreach";
 import {
   listLeads,
   createLead,
@@ -109,7 +115,13 @@ function LeadsInner() {
   const [filter, setFilter] = useState<LeadFilter>({});
   const [q, setQ] = useState("");
   const [convertTarget, setConvertTarget] = useState<Lead | null>(null);
+  const [detailTarget, setDetailTarget] = useState<Lead | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [outreachTpl, setOutreachTpl] = useState(DEFAULT_OUTREACH_TEMPLATE);
   const myEmail = (getCookie(PLATFORM_EMAIL_COOKIE) as string) || "";
+
+  useEffect(() => setOutreachTpl(getOutreachTemplate()), []);
 
   const effFilter = useMemo<LeadFilter>(
     () => (focusContact ? { contact_id: focusContact } : filter),
@@ -120,6 +132,7 @@ function LeadsInner() {
     () => ["leads", JSON.stringify(effFilter), q] as const,
     [effFilter, q],
   );
+  useEffect(() => setSelected(new Set()), [swrKey]);
   const { data: leads, isLoading, mutate } = useSWR(
     swrKey,
     () => listLeads({ ...effFilter, q: q.trim() || undefined }),
@@ -132,6 +145,40 @@ function LeadsInner() {
   function refresh() {
     mutate();
     mutateStats();
+  }
+
+  async function bulkPatch(payload: Parameters<typeof patchLead>[1]) {
+    if (!selected.size) return;
+    setBulkBusy(true);
+    try {
+      await Promise.all(Array.from(selected, (id) => patchLead(id, payload)));
+      toast.success(`${selected.size} lead diperbarui`);
+      setSelected(new Set());
+      refresh();
+    } catch {
+      toast.error("Sebagian aksi massal gagal. Muat ulang untuk melihat hasil terbaru.");
+      refresh();
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function exportCSV() {
+    const rows = leads ?? [];
+    if (!rows.length) return;
+    const fields: (keyof Lead)[] = [
+      "name", "phone", "business_category", "app_mode", "city", "area",
+      "fit", "priority", "stage", "owner_admin", "source", "use_case", "note",
+    ];
+    const csv = [fields.join(","), ...rows.map((lead) => fields.map((field) =>
+      `"${String(lead[field] ?? "").replaceAll('"', '""')}"`,
+    ).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   const cities = useMemo(
@@ -166,6 +213,17 @@ function LeadsInner() {
     }
   }
 
+  // Buka WhatsApp (wa.me) dgn pesan terisi; tandai "Dihubungi" bila masih baru.
+  function openWA(l: Lead) {
+    const url = waMeUrl(l, outreachTpl);
+    if (!url) {
+      toast.error("Lead ini belum punya nomor telepon");
+      return;
+    }
+    window.open(url, "_blank", "noopener");
+    if (l.stage === "new") patch(l.id, { stage: "contacted" });
+  }
+
   const byStage = useMemo(() => {
     const map: Record<string, Lead[]> = {};
     for (const s of LEAD_STAGES) map[s.key] = [];
@@ -183,10 +241,43 @@ function LeadsInner() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <OutreachTemplateDialog
+            value={outreachTpl}
+            onSave={(v) => {
+              setOutreachTemplate(v);
+              setOutreachTpl(getOutreachTemplate());
+            }}
+          />
+          <Button variant="outline" size="sm" onClick={exportCSV} disabled={!leads?.length}>
+            <Download className="mr-2 h-4 w-4" /> Ekspor
+          </Button>
           <ImportLeadsDialog onDone={refresh} defaultCities={cities} />
           <CreateLeadDialog onCreated={refresh} />
         </div>
       </div>
+
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+          <span className="mr-1 text-sm font-medium">{selected.size} dipilih</span>
+          <Select onValueChange={(value) => bulkPatch({ stage: value as LeadStage })} disabled={bulkBusy}>
+            <SelectTrigger className="h-8 w-[150px] bg-background text-xs">
+              <SelectValue placeholder="Ubah tahap" />
+            </SelectTrigger>
+            <SelectContent>
+              {LEAD_STAGES.map((stage) => <SelectItem key={stage.key} value={stage.key}>{stage.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {myEmail && (
+            <Button size="sm" variant="outline" className="h-8 bg-background" disabled={bulkBusy} onClick={() => bulkPatch({ owner_admin: myEmail })}>
+              Assign ke saya
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" className="h-8" disabled={bulkBusy} onClick={() => setSelected(new Set())}>
+            Batal pilih
+          </Button>
+          {bulkBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+        </div>
+      )}
 
       {focusContact && (
         <div className="flex items-center justify-between rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
@@ -345,6 +436,15 @@ function LeadsInner() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua lead"
+                    checked={Boolean(leads?.length) && (leads ?? []).every((lead) => selected.has(lead.id))}
+                    onChange={(event) => setSelected(event.target.checked ? new Set((leads ?? []).map((lead) => lead.id)) : new Set())}
+                    className="h-4 w-4 accent-primary"
+                  />
+                </TableHead>
                 <TableHead>Bisnis</TableHead>
                 <TableHead>Wilayah</TableHead>
                 <TableHead>Mode</TableHead>
@@ -363,6 +463,19 @@ function LeadsInner() {
                   !TERMINAL.includes(l.stage) && age !== null && age >= 7;
                 return (
                   <TableRow key={l.id}>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        aria-label={`Pilih ${l.name || l.phone}`}
+                        checked={selected.has(l.id)}
+                        onChange={(event) => setSelected((current) => {
+                          const next = new Set(current);
+                          if (event.target.checked) next.add(l.id); else next.delete(l.id);
+                          return next;
+                        })}
+                        className="h-4 w-4 accent-primary"
+                      />
+                    </TableCell>
                     <TableCell>
                       <div className="font-medium">
                         {l.name || l.phone || "(tanpa nama)"}
@@ -444,19 +557,23 @@ function LeadsInner() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        {l.contact_id && (
-                          <Button
-                            asChild
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7"
-                            title="Buka chat WA"
-                          >
-                            <Link href={`/wa-inbox?contact=${l.contact_id}`}>
-                              <MessageCircle className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        )}
+                        <Button
+                          size="sm"
+                          className="h-7 gap-1 bg-emerald-600 px-2 text-xs text-white hover:bg-emerald-700"
+                          onClick={() => openWA(l)}
+                          title="Chat via WhatsApp (wa.me)"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" /> WA
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => setDetailTarget(l)}
+                          title="Lihat dan edit detail"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
                         {l.converted_tenant_id ? (
                           <Badge variant="secondary" className="text-[10px]">
                             Tenant
@@ -529,6 +646,9 @@ function LeadsInner() {
                           ))}
                         </SelectContent>
                       </Select>
+                      <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => setDetailTarget(l)} title="Edit detail">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                   </Card>
                 ))}
@@ -543,6 +663,15 @@ function LeadsInner() {
         onClose={() => setConvertTarget(null)}
         onConverted={() => {
           setConvertTarget(null);
+          refresh();
+        }}
+      />
+      <LeadDetailDialog
+        lead={detailTarget}
+        owners={owners}
+        onClose={() => setDetailTarget(null)}
+        onSaved={() => {
+          setDetailTarget(null);
           refresh();
         }}
       />
@@ -697,6 +826,162 @@ function InlineSelect({
       </SelectContent>
     </Select>
   );
+}
+
+function OutreachTemplateDialog({
+  value,
+  onSave,
+}: {
+  value: string;
+  onSave: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => setDraft(value), [value, open]);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Settings2 className="mr-2 h-4 w-4" /> Template WA
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Template outreach WhatsApp</DialogTitle>
+          <DialogDescription>
+            Berlaku untuk browser ini. Placeholder: {"{nama}"}, {"{usaha}"}, {"{kategori}"}, {"{kota}"}, dan {"{area}"}.
+          </DialogDescription>
+        </DialogHeader>
+        <textarea
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          rows={7}
+          className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+        />
+        <div className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
+          Contoh hasil: {fillTemplate(draft, { name: "Klinik Sehat", business_category: "klinik", city: "Jakarta" } as Lead)}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => setDraft(DEFAULT_OUTREACH_TEMPLATE)}>Pakai default</Button>
+          <Button onClick={() => { onSave(draft); setOpen(false); toast.success("Template WhatsApp disimpan"); }}>
+            Simpan template
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LeadDetailDialog({
+  lead,
+  owners,
+  onClose,
+  onSaved,
+}: {
+  lead: Lead | null;
+  owners: string[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    stage: "new" as LeadStage,
+    owner_admin: "",
+    fit: "" as LeadFit,
+    priority: "" as LeadPriority,
+    business_category: "",
+    app_mode: "" as Lead["app_mode"],
+    city: "",
+    area: "",
+    use_case: "",
+    source_url: "",
+    note: "",
+  });
+
+  useEffect(() => {
+    if (!lead) return;
+    setForm({
+      stage: lead.stage,
+      owner_admin: lead.owner_admin || "",
+      fit: lead.fit || "",
+      priority: lead.priority || "",
+      business_category: lead.business_category || "",
+      app_mode: lead.app_mode || "",
+      city: lead.city || "",
+      area: lead.area || "",
+      use_case: lead.use_case || "",
+      source_url: lead.source_url || "",
+      note: lead.note || "",
+    });
+  }, [lead]);
+
+  async function save() {
+    if (!lead) return;
+    setSaving(true);
+    try {
+      await patchLead(lead.id, form);
+      toast.success("Detail lead disimpan");
+      onSaved();
+    } catch {
+      toast.error("Gagal menyimpan detail lead");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={Boolean(lead)} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{lead?.name || lead?.phone || "Detail lead"}</DialogTitle>
+          <DialogDescription>
+            {lead?.phone || "Tanpa nomor"} · {SOURCE_LABEL[lead?.source || ""] || lead?.source || "Sumber tidak diketahui"}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <FormSelect label="Tahap" value={form.stage} options={LEAD_STAGES} onChange={(stage) => setForm((old) => ({ ...old, stage: stage as LeadStage }))} />
+            <FormSelect label="Fit" value={form.fit || "__empty__"} options={[{ key: "__empty__", label: "Belum dinilai" }, ...LEAD_FITS]} onChange={(fit) => setForm((old) => ({ ...old, fit: fit === "__empty__" ? "" : fit as LeadFit }))} />
+            <FormSelect label="Prioritas" value={form.priority || "__empty__"} options={[{ key: "__empty__", label: "Belum diatur" }, ...LEAD_PRIORITIES]} onChange={(priority) => setForm((old) => ({ ...old, priority: priority === "__empty__" ? "" : priority as LeadPriority }))} />
+          </div>
+          <div className="grid gap-1">
+            <Label className="text-xs">PIC / owner</Label>
+            <Input list="lead-owner-options" value={form.owner_admin} onChange={(event) => setForm((old) => ({ ...old, owner_admin: event.target.value }))} placeholder="Email atau nama PIC" />
+            <datalist id="lead-owner-options">{owners.map((owner) => <option key={owner} value={owner} />)}</datalist>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Kategori bisnis" value={form.business_category} onChange={(business_category) => setForm((old) => ({ ...old, business_category }))} />
+            <FormSelect label="Mode aplikasi" value={form.app_mode || "__empty__"} options={[{ key: "__empty__", label: "Belum ditentukan" }, ...LEAD_APP_MODES]} onChange={(app_mode) => setForm((old) => ({ ...old, app_mode: app_mode === "__empty__" ? "" : app_mode as Lead["app_mode"] }))} />
+            <Field label="Kota" value={form.city} onChange={(city) => setForm((old) => ({ ...old, city }))} />
+            <Field label="Area" value={form.area} onChange={(area) => setForm((old) => ({ ...old, area }))} />
+          </div>
+          <Field label="Sumber URL" value={form.source_url} onChange={(source_url) => setForm((old) => ({ ...old, source_url }))} placeholder="https://…" />
+          <div className="grid gap-1">
+            <Label className="text-xs">Use case / kebutuhan</Label>
+            <textarea value={form.use_case} onChange={(event) => setForm((old) => ({ ...old, use_case: event.target.value }))} rows={3} className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          </div>
+          <div className="grid gap-1">
+            <Label className="text-xs">Catatan operasional</Label>
+            <textarea value={form.note} onChange={(event) => setForm((old) => ({ ...old, note: event.target.value }))} rows={4} placeholder="Hasil kontak, keberatan, waktu follow-up, dan konteks lain…" className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Batal</Button>
+          <Button onClick={save} disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
+  return <div className="grid gap-1"><Label className="text-xs">{label}</Label><Input value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></div>;
+}
+
+function FormSelect({ label, value, options, onChange }: { label: string; value: string; options: { key: string; label: string }[]; onChange: (value: string) => void }) {
+  return <div className="grid gap-1"><Label className="text-xs">{label}</Label><Select value={value} onValueChange={onChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}</SelectContent></Select></div>;
 }
 
 function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
