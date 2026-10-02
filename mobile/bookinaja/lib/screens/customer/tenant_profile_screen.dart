@@ -365,8 +365,21 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Quick-facts (ikut mock konten): jam · mulai · pilihan · rating.
-                            _quickFacts(p, metrics),
+                            // Deskripsi tenant dinaikkan ke atas (quick-facts
+                            // dihapus — redundan dgn chip hero: jam & jumlah unit).
+                            if (p.aboutUs.isNotEmpty)
+                              _section(
+                                key: _aboutKey,
+                                title: 'Tentang',
+                                child: BKCard(
+                                  child: Text(
+                                    p.aboutUs,
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BKText.bodyN.copyWith(height: 1.7),
+                                  ),
+                                ),
+                              ),
                             // Tenant "kasir langsung" (tak pesan online / booking):
                             // banner preventif agar user tak mencari tombol booking
                             // yang memang sengaja tak ada.
@@ -440,21 +453,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                               ..._menuSectionWidgets(p),
                             ],
                             // --- Pendukung (urutan sama di semua mode) ---
-                            if (p.aboutUs.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              _section(
-                                key: _aboutKey,
-                                title: 'Tentang',
-                                child: BKCard(
-                                  child: Text(
-                                    p.aboutUs,
-                                    maxLines: 4,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: BKText.bodyN.copyWith(height: 1.7),
-                                  ),
-                                ),
-                              ),
-                            ],
                             if (galleryImages.isNotEmpty) ...[
                               const SizedBox(height: 16),
                               _section(
@@ -715,46 +713,6 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
 
   /// Grid quick-facts (ikut mock): jam buka · mulai · pilihan/menu · rating.
   /// Ikon netral + angka besar + label abu, tanpa garis pemisah (bersih & lega).
-  Widget _quickFacts(TenantProfile p, _TenantMetrics metrics) {
-    final rv = p.reviews;
-    final rating = (rv != null && rv.count > 0) ? rv.average : null;
-    final openShort = p.is24h
-        ? '24 jam'
-        : (metrics.openText.isEmpty ? '—' : metrics.openText.replaceAll(':00', ''));
-    final facts = <(IconData, String, String)>[
-      (Icons.schedule_rounded, openShort, 'Jam buka'),
-      (Icons.payments_outlined, metrics.startingPriceLabel, 'Mulai'),
-      if (p.appMode == 'pos_only')
-        (Icons.restaurant_menu_rounded, '${p.menuTotal}', 'Menu')
-      else
-        (Icons.grid_view_rounded, '${p.resources.length}', 'Pilihan'),
-      (Icons.star_rounded, rating != null ? rating.toStringAsFixed(1) : '—', 'Rating'),
-    ];
-    return Container(
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(BK.radius),
-        border: Border.all(color: BK.line),
-      ),
-      child: Row(
-        children: [
-          for (final f in facts)
-            Expanded(
-              child: Column(children: [
-                Icon(f.$1, size: 19, color: BK.ink2),
-                const SizedBox(height: 8),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(f.$2, maxLines: 1, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, height: 1))),
-                const SizedBox(height: 3),
-                Text(f.$3, style: BKText.hintN),
-              ]),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _section({
     required GlobalKey key,
     required String title,
