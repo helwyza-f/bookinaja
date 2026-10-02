@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { getCookie } from "cookies-next";
-import { Download, Pencil, Plus, Loader2, LayoutGrid, Table as TableIcon, MessageCircle, Search, Settings2, UserRound } from "lucide-react";
+import { Download, Pencil, Plus, Loader2, LayoutGrid, Table as TableIcon, MessageCircle, Search, Settings2, UserRound, History } from "lucide-react";
 import {
   DEFAULT_OUTREACH_TEMPLATE,
   fillTemplate,
@@ -18,6 +18,7 @@ import {
   createLead,
   patchLead,
   getLeadStats,
+  listLeadActivities,
   LEAD_STAGES,
   LEAD_FITS,
   LEAD_PRIORITIES,
@@ -27,6 +28,7 @@ import {
   type LeadFit,
   type LeadPriority,
   type LeadFilter,
+  type LeadActivity,
 } from "@/lib/wa-crm";
 import { PLATFORM_EMAIL_COOKIE } from "@/lib/api";
 import { listPICMembers, type PICMember } from "@/lib/crm-team";
@@ -985,6 +987,12 @@ function LeadDetailDialog({
             <Label className="text-xs">Catatan operasional</Label>
             <textarea value={form.note} onChange={(event) => setForm((old) => ({ ...old, note: event.target.value }))} rows={4} placeholder="Hasil kontak, keberatan, waktu follow-up, dan konteks lain…" className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
           </div>
+          {lead && (
+            <div className="grid gap-2 border-t pt-4">
+              <div className="flex items-center gap-2 text-sm font-medium"><History className="h-4 w-4" />Riwayat & timeline</div>
+              <LeadTimeline leadId={lead.id} />
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>
@@ -1001,6 +1009,65 @@ function Field({ label, value, onChange, placeholder }: { label: string; value: 
 
 function FormSelect({ label, value, options, onChange }: { label: string; value: string; options: { key: string; label: string }[]; onChange: (value: string) => void }) {
   return <div className="grid gap-1"><Label className="text-xs">{label}</Label><Select value={value} onValueChange={onChange}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}</SelectContent></Select></div>;
+}
+
+const ACTIVITY_LABEL: Record<LeadActivity["event_type"], string> = {
+  assigned: "Assign PIC",
+  stage_changed: "Ubah tahap",
+  outreach: "Outreach WA",
+  note: "Catatan",
+  converted: "Konversi ke tenant",
+};
+
+function stageLabel(value: string) {
+  return LEAD_STAGES.find((option) => option.key === value)?.label ?? value;
+}
+
+function formatActivityTime(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("id-ID", {
+    day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function activityDetail(activity: LeadActivity) {
+  switch (activity.event_type) {
+    case "stage_changed":
+      return `${activity.from_value ? stageLabel(activity.from_value) : "—"} → ${stageLabel(activity.to_value)}`;
+    case "assigned":
+      return activity.to_value ? `Ke ${activity.to_value}` : "Dilepas ke pool";
+    case "converted":
+      return activity.to_value || "Lead dikonversi jadi tenant";
+    default:
+      return activity.to_value;
+  }
+}
+
+function LeadTimeline({ leadId }: { leadId: string }) {
+  const { data, isLoading } = useSWR(["lead-activities", leadId], () => listLeadActivities(leadId));
+  if (isLoading) return <div className="text-sm text-muted-foreground">Memuat riwayat…</div>;
+  if (!data?.length) return <div className="text-sm text-muted-foreground">Belum ada aktivitas tercatat.</div>;
+  return (
+    <ol className="relative space-y-4 border-l pl-4">
+      {data.map((activity) => {
+        const detail = activityDetail(activity);
+        return (
+          <li key={activity.id} className="relative">
+            <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary" />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium">{ACTIVITY_LABEL[activity.event_type] ?? activity.event_type}</span>
+              <span className="text-xs text-muted-foreground">{formatActivityTime(activity.created_at)}</span>
+            </div>
+            {detail && <div className="mt-0.5 whitespace-pre-wrap text-sm text-muted-foreground">{detail}</div>}
+            {(activity.pic_name || activity.actor_email) && (
+              <div className="mt-0.5 text-xs text-muted-foreground">oleh {activity.pic_name || activity.actor_email}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {

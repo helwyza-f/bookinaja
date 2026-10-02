@@ -401,6 +401,30 @@ export async function getLeadStats(): Promise<LeadStats> {
   return data;
 }
 
+export type LeadActivityType =
+  | "assigned"
+  | "stage_changed"
+  | "outreach"
+  | "note"
+  | "converted";
+
+export type LeadActivity = {
+  id: string;
+  event_type: LeadActivityType;
+  from_value: string;
+  to_value: string;
+  actor_email: string;
+  pic_name: string;
+  created_at: string;
+};
+
+export async function listLeadActivities(
+  leadId: string,
+): Promise<LeadActivity[]> {
+  const { data } = await api.get(`/platform/leads/${leadId}/activities`);
+  return data.activities ?? [];
+}
+
 export async function importLeads(
   rows: LeadImportRow[],
 ): Promise<LeadImportResult> {

@@ -173,9 +173,10 @@ func (r *Repository) ArchivePICMember(ctx context.Context, id uuid.UUID) (int, e
 	}
 
 	// Catat aktivitas "dilepas" per lead aktif sebelum owner dikosongkan.
+	// to_value kosong pada event assigned = lead dilepas ke pool (tanpa owner).
 	if _, err = tx.ExecContext(ctx, `
-		INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value)
-		SELECT id,$1,'assigned','(dilepas: PIC nonaktif)' FROM leads
+		INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value)
+		SELECT id,$1,'assigned',COALESCE(owner_admin,''),'' FROM leads
 		WHERE owner_pic_id=$1 AND stage NOT IN ('won','lost')`, id); err != nil {
 		return 0, err
 	}

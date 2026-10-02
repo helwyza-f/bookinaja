@@ -130,6 +130,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.POST("/leads/import", cfg.LeadsHandler.Import)
 				platformProtected.PATCH("/leads/:id", cfg.LeadsHandler.Patch)
 				platformProtected.POST("/leads/:id/convert", cfg.LeadsHandler.Convert)
+				platformProtected.GET("/leads/:id/activities", cfg.LeadsHandler.ListActivities)
 				platformProtected.GET("/crm/pic-members", cfg.LeadsHandler.ListPICMembers)
 				platformProtected.POST("/crm/pic-members", cfg.LeadsHandler.CreatePICMember)
 				platformProtected.PUT("/crm/pic-members/:id", cfg.LeadsHandler.UpdatePICMember)
