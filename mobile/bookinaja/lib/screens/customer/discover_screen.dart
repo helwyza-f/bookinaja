@@ -18,6 +18,7 @@ import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
 import '../../repositories/loyalty_repository.dart';
 import 'customer_loyalty_screen.dart';
+import 'stamp_card_detail_screen.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_notifications_screen.dart';
@@ -607,8 +608,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final pct = c.threshold > 0 ? (c.progress / c.threshold).clamp(0.0, 1.0) : 0.0;
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
+      // Ketuk kartu tenant tertentu → langsung detail stempel tenant itu
+      // (bukan layar Loyalitas umum yg terasa lepas konteks). "Lihat semua"
+      // di header strip tetap membuka ringkasan loyalti.
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen()),
+        MaterialPageRoute(builder: (_) => StampCardDetailScreen(card: c)),
       ),
       child: Container(
         width: 214,
