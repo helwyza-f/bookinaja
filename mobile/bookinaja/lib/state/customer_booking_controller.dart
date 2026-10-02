@@ -25,7 +25,11 @@ class CustomerBookingController extends ChangeNotifier {
     _closeMin = window.close;
     if (initialDate != null) date = _dateOnly(initialDate);
     _pendingStartMin = initialStartMin; // dari slot yg di-tap di PDP (peek)
-    if (packages.length == 1) pkg = packages.first;
+    // Pre-select paket pertama (backend urutkan is_default dulu) agar JADWAL
+    // langsung muncul & slot peek dari PDP bisa dikonsumsi. User tetap bisa
+    // ganti paket lewat pemilih di atas. (Dulu hanya auto-pilih saat 1 paket →
+    // booking dari peek jadi kosong ketika paket >1.)
+    if (packages.isNotEmpty) pkg = packages.first;
   }
   final CustomerReservationRepository _repo;
   final TenantProfile tenant;
@@ -233,12 +237,15 @@ class CustomerBookingController extends ChangeNotifier {
   void _schedulePreview() {
     final version = ++_previewVersion;
     _previewDebounce?.cancel();
-    preview = null;
     previewFailed = false;
     if (pkg == null || slot == null) {
+      preview = null; // clear hanya saat tak ada pilihan
       previewing = false;
       return;
     }
+    // JANGAN null-kan preview lama → mencegah CTA "kedip" (jatuh ke estimasi
+    // client tanpa info DP, lalu balik lagi saat server balas). Nilai lama tetap
+    // tampil sampai hasil baru tiba, lalu diganti sekali.
     previewing = true;
     _previewDebounce = Timer(
       const Duration(milliseconds: 300),
