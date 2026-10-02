@@ -15,7 +15,6 @@ import 'customer_profile_screen.dart';
 import 'discover_screen.dart';
 import 'my_bookings_screen.dart';
 import 'customer_favorites_screen.dart';
-import 'table_scan_screen.dart';
 import 'customer_auth_screen.dart';
 import '../login_screen.dart';
 import '../../ui/mascot.dart';
@@ -116,9 +115,6 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
       Widget nav = CustomerFloatingNav(
         currentIndex: i,
         onSelect: CustomerShellTab.go,
-        onScan: () => Navigator.of(ctx).push(
-          MaterialPageRoute(builder: (_) => const TableScanScreen()),
-        ),
         axis: axis,
         destinations: [
           (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Jelajah', badge: 0),
