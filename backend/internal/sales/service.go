@@ -19,6 +19,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	"github.com/helwiza/backend/internal/platform/qrissettings"
+	"github.com/helwiza/backend/internal/promo"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/resource"
@@ -37,6 +38,95 @@ type Service struct {
 	custNotifier CustomerNotifier
 	tables       TableValidator
 	qrisNotifier *qrisnotify.Service
+	promoSvc     *promo.Service // apply/lepas promo di kasir (opsional; nil = fitur off)
+}
+
+// SetPromoService menyuntik service promo untuk apply promo di kasir POS.
+func (s *Service) SetPromoService(p *promo.Service) { s.promoSvc = p }
+
+// ApplyPromo menerapkan kode promo pada order kasir yang belum lunas. Diskon
+// dihitung dari subtotal efektif (setelah aturan harga fleksibel), disimpan di
+// order, dan total dihitung ulang. Redemption tercatat per sales_order.
+func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, code string) (*Order, error) {
+	if s.promoSvc == nil {
+		return nil, errors.New("fitur promo tidak aktif")
+	}
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return nil, errors.New("kode promo wajib diisi")
+	}
+	octx, err := s.repo.LoadPromoOrderContext(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	// Hanya order yang masih bisa dibayar (belum lunas/selesai/batal).
+	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
+		octx.Status == "paid" || octx.Status == "cancelled" {
+		return nil, errors.New("order sudah lunas/selesai — promo tak bisa diterapkan")
+	}
+	// Reward XOR promo (D9): tak boleh pasang promo bila reward sudah dipakai.
+	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
+		return nil, errors.New("order sudah pakai reward — lepas reward dulu untuk memakai promo")
+	}
+	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
+		TenantID:   tenantID,
+		StartTime:  time.Now(),
+		Subtotal:   octx.EffectiveSubtotal,
+		CustomerID: octx.CustomerID,
+		Code:       code,
+	})
+	if err != nil {
+		return nil, err // termasuk *promo.InvalidPromoError (pesan ramah)
+	}
+	snapshot, err := promo.SnapshotJSON(res.Snapshot)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.ApplyOrderPromoTx(ctx, tenantID, orderID, res.Promo.ID, res.Promo.Code,
+		res.DiscountAmount, res.OriginalAmount, res.FinalAmount, snapshot, octx.CustomerID); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
+}
+
+// RemovePromo melepas promo dari order kasir.
+func (s *Service) RemovePromo(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	if err := s.repo.RemoveOrderPromo(ctx, tenantID, orderID); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
+}
+
+// ApplyReward menebus 1 reward credit membership pelanggan sebagai diskon pada
+// order kasir yang belum lunas (reward XOR promo). Credit di-reserve; ditebus
+// (redeemed) saat order lunas, atau dikembalikan bila dilepas/dibatalkan.
+func (s *Service) ApplyReward(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	octx, err := s.repo.LoadPromoOrderContext(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
+		octx.Status == "paid" || octx.Status == "cancelled" {
+		return nil, errors.New("order sudah lunas/selesai — reward tak bisa diterapkan")
+	}
+	if octx.CustomerID == nil || *octx.CustomerID == uuid.Nil {
+		return nil, errors.New("pilih pelanggan dulu untuk memakai reward")
+	}
+	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
+		return nil, errors.New("order sudah pakai promo — lepas promo dulu untuk memakai reward")
+	}
+	if err := s.repo.ApplyReward(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal)); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
+}
+
+// RemoveReward melepas reward dari order kasir & mengembalikan credit.
+func (s *Service) RemoveReward(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	if err := s.repo.RemoveOrderReward(ctx, tenantID, orderID); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
 }
 
 // SetQRISNotifier menyuntik outbox notifikasi Fonnte untuk rekonsiliasi QRIS

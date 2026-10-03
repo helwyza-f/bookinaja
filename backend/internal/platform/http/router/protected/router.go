@@ -125,9 +125,19 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			// Leads (calon merchant) pipeline.
 			if cfg.LeadsHandler != nil {
 				platformProtected.GET("/leads", cfg.LeadsHandler.List)
+				platformProtected.GET("/leads/stats", cfg.LeadsHandler.Stats)
 				platformProtected.POST("/leads", cfg.LeadsHandler.Create)
+				platformProtected.POST("/leads/import", cfg.LeadsHandler.Import)
 				platformProtected.PATCH("/leads/:id", cfg.LeadsHandler.Patch)
 				platformProtected.POST("/leads/:id/convert", cfg.LeadsHandler.Convert)
+				platformProtected.GET("/leads/:id/activities", cfg.LeadsHandler.ListActivities)
+				platformProtected.GET("/crm/pic-members", cfg.LeadsHandler.ListPICMembers)
+				platformProtected.POST("/crm/pic-members", cfg.LeadsHandler.CreatePICMember)
+				platformProtected.PUT("/crm/pic-members/:id", cfg.LeadsHandler.UpdatePICMember)
+				platformProtected.DELETE("/crm/pic-members/:id", cfg.LeadsHandler.ArchivePICMember)
+				platformProtected.GET("/crm/pic-dashboard", cfg.LeadsHandler.PICDashboard)
+				platformProtected.POST("/crm/auto-assign", cfg.LeadsHandler.AutoAssign)
+				platformProtected.PUT("/crm/pic-settings", cfg.LeadsHandler.UpdatePICSettings)
 			}
 		}
 
@@ -202,6 +212,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 
 			// Riwayat poin loyalti (lintas-tenant).
 			user.GET("/me/points", cfg.CustomerHandler.GetMyPoints)
+			// Kartu stempel/membership pelanggan lintas tenant (Fase 2).
+			if cfg.MembershipHandler != nil {
+				user.GET("/me/memberships", cfg.MembershipHandler.MyMemberships)
+				user.GET("/me/memberships/:id/history", cfg.MembershipHandler.MyMembershipHistory)
+			}
 			// Ubah jadwal booking oleh customer.
 			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
 		}
@@ -498,6 +513,13 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SubmitManualPayment)
 				salesOrders.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.VerifyManualPayment)
 				salesOrders.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.RejectManualPayment)
+				// Apply promo di kasir = paritas dgn promo Create (butuh langganan aktif).
+				// Lepas promo selalu boleh (undo tak di-gate) agar tak mengunci koreksi.
+				salesOrders.POST("/:id/apply-promo", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPromo)
+				salesOrders.DELETE("/:id/promo", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePromo)
+				// Tebus reward membership (Fase 2) = gate fitur plan Pro+; lepas selalu boleh.
+				salesOrders.POST("/:id/apply-reward", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipRewardRedeem), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyReward)
+				salesOrders.DELETE("/:id/reward", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemoveReward)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.SalesHandler.Cancel)
@@ -525,6 +547,20 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
 				cashGroup.GET("/daily-report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.DailyReport)
 				cashGroup.POST("/movement", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RecordMovement)
+			}
+
+			// Membership / kartu stempel (Loyalty Fase 2). Di-gate fitur plan Pro+
+			// (FeatureMembershipEnabled). Program settings & daftar member.
+			if cfg.MembershipHandler != nil {
+				mem := adminArea.Group("/admin")
+				mem.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled))
+				{
+					mem.GET("/membership/program", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.GetProgram)
+					mem.PUT("/membership/program", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.MembershipHandler.UpsertProgram)
+					mem.GET("/membership/members", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.ListMembers)
+					mem.GET("/membership/members/:id", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.MemberDetail)
+					mem.GET("/membership/customer/:customerId", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.CustomerSummary)
+				}
 			}
 
 			// Inventory & stock opname (Fase 1). Modul opt-in per tenant;
@@ -561,6 +597,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						op.GET("/recipe-menus", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListRecipeMenus)
 						op.GET("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryRead), cfg.InventoryHandler.ListIngredients)
 						op.POST("/ingredients", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.CreateIngredient)
+						op.PUT("/ingredients/:id", middleware.RequirePermission(tenant.PermissionInventoryAdjust), cfg.InventoryHandler.UpdateIngredient)
 					}
 				}
 			}
@@ -610,9 +647,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			{
 				bookings.GET("", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.ListAll)
 				bookings.GET("/analytics-summary", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), cfg.ReservationHandler.GetAnalyticsSummary)
-					// Analitik lanjutan = benefit Pro (fitur advanced_analytics): jam
-					// sibuk, hari sibuk, retensi. Di-gate plan + izin.
-					bookings.GET("/analytics-advanced", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics), cfg.ReservationHandler.GetAdvancedAnalytics)
+				// Analitik lanjutan = benefit Pro (fitur advanced_analytics): jam
+				// sibuk, hari sibuk, retensi. Di-gate plan + izin.
+				bookings.GET("/analytics-advanced", middleware.RequirePermission(tenant.PermissionAnalyticsRead, tenant.PermissionDashboardRead), middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics), cfg.ReservationHandler.GetAdvancedAnalytics)
 				bookings.GET("/:id", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.ReservationHandler.GetDetail)
 				bookings.GET("/:id/payment-attempts", middleware.RequirePermission(tenant.PermissionBookingsRead), cfg.BillingHandler.ListBookingPaymentAttempts)
 				bookings.DELETE("/:id", middleware.RequirePermission(tenant.PermissionBookingsDelete), cfg.ReservationHandler.Delete)
@@ -658,6 +695,14 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				tablesGroup.PUT("/:id", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.TablesHandler.Update)
 				tablesGroup.POST("/:id/rotate", middleware.RequirePermission(tenant.PermissionFnbUpdate), cfg.TablesHandler.RotateToken)
 				tablesGroup.DELETE("/:id", middleware.RequirePermission(tenant.PermissionFnbDelete), cfg.TablesHandler.Delete)
+			}
+
+			// CRM segmentasi RFM (Loyalty Fase 3) — insight retensi, gate Pro+.
+			crm := adminArea.Group("/admin/crm")
+			crm.Use(middleware.RequirePermission(tenant.PermissionCustomersRead))
+			crm.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureAdvancedAnalytics))
+			{
+				crm.GET("/segments", cfg.CustomerHandler.CrmSegments)
 			}
 
 			customers := adminArea.Group("/customers")

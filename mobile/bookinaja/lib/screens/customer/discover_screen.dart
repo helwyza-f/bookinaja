@@ -11,17 +11,20 @@ import '../../ui/bk_image.dart';
 import '../../ui/responsive.dart';
 import '../../ui/toast.dart';
 import '../../models/discovery.dart';
+import '../../models/customer_booking.dart';
+import '../../state/customer_shell_tab.dart';
 import '../../state/discovery_controller.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
+import '../../repositories/loyalty_repository.dart';
+import 'customer_loyalty_screen.dart';
+import 'stamp_card_detail_screen.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_notifications_screen.dart';
 import 'customer_auth_screen.dart';
 import 'tenant_profile_screen.dart';
-import 'tenant_map_screen.dart';
 import 'explore_map_screen.dart';
-import 'table_scan_screen.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/mascot.dart';
 import '../../ui/analytics.dart';
@@ -44,6 +47,7 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   Set<String> _favIds = {};
   Map<String, ({double average, int count})> _ratings = {};
+  List<StampCard> _stamps = const []; // kartu stempel milik customer (loyalty)
   bool _metaLoaded = false;
   String _category = ''; // '' = semua
   String _query = '';
@@ -64,6 +68,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       if (!widget.isGuest) {
         final mb = context.read<MyBookingsController>();
         if (mb.active.data == null) mb.loadActive();
+        _loadLoyalty();
       }
       _ensurePosition();
     });
@@ -188,16 +193,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
-  // Tinggi hero: mengembang (pita aksen + sapaan + search) → menyusut jadi
-  // baris lokasi + search bar biasa yang nge-pin di atas.
-  // Tinggi mengembang dibuat lega → menyisakan ruang di pita aksen untuk
-  // background image "Mau ke mana hari ini?" (rencana). Menyusut jadi bar +
-  // search yang nge-pin.
-  static const double _kHeroMax = 256;
-  // Cukup tinggi agar saat collapse tetap ada jarak biru antara search & lip
-  // sheet (search ~56..100, lip mulai di 116).
-  static const double _kHeroMin = 140;
-
   @override
   Widget build(BuildContext context) {
     final c = context.watch<DiscoveryController>();
@@ -211,11 +206,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         bottom: false,
         child: c.state.when(
           loading: () => Column(children: [
-            SizedBox(height: _kHeroMax, child: _heroBox(0)),
+            _topBar(context),
             const Expanded(child: LoadingList()),
           ]),
           error: (e) => Column(children: [
-            SizedBox(height: _kHeroMax, child: _heroBox(0)),
+            _topBar(context),
             Expanded(
               child: StateView(
                 mascot: MascotPose.error,
@@ -245,6 +240,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               color: BK.accent,
               onRefresh: () async {
                 _metaLoaded = false;
+                if (!widget.isGuest) _loadLoyalty();
                 await c.load();
               },
               child: _feedScroll(context.isTablet, list, categories, all, filtered),
@@ -255,9 +251,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Feed: satu CustomScrollView di atas sheet putih — hero collapsing (pinned)
-  /// + kategori + daftar kartu. HP: satu kolom. Tablet: grid multi-kolom.
-  /// Search ikut menggulung lalu nge-pin di atas pita aksen.
+  /// Feed v2 (arah premium): header bersih (avatar+sapaan+search, ikut scroll)
+  /// + kategori sticky + blok konteks (kartu aktivitas, banner scan, judul
+  /// seksi) + daftar kartu tenant. Latar terang, kartu putih — tanpa hero band.
   Widget _feedScroll(
     bool tablet,
     List<TenantDirectoryItem> list,
@@ -267,92 +263,483 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   ) {
     final browsing = _query.isEmpty && _category.isEmpty;
     final bottomPad = FloatingNavScope.reserveOf(context);
-    // Konten duduk di atas sheet putih (seperti referensi); hero menutupinya di
-    // atas dengan sudut membulat via `_heroBox`.
-    return ColoredBox(
-      color: BK.card,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(child: _topBar(context)),
+        // Filter kategori — sticky (nge-pin di bawah header saat scroll).
+        if (categories.isNotEmpty)
           SliverPersistentHeader(
             pinned: true,
-            delegate: _HeroHeaderDelegate(
-              maxExtent: _kHeroMax,
-              minExtent: _kHeroMin,
-              builder: (t) => _heroBox(t),
+            delegate: _PinnedBar(
+              height: 116,
+              child: ColoredBox(
+                color: BK.bg,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 14, bottom: 8),
+                  child: _categoryRow(categories),
+                ),
+              ),
             ),
           ),
-          // Filter kategori — sticky (ikut nge-pin di bawah hero).
-          if (categories.isNotEmpty)
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _PinnedBar(
-                height: 90,
-                child: ColoredBox(
-                  color: BK.card,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 2),
-                    child: _categoryRow(categories),
-                  ),
-                ),
-              ),
-            ),
-          if (list.isEmpty)
-            SliverFillRemaining(hasScrollBody: false, child: _emptyBody(all))
-          else ...[
-            // Judul seksi — sticky juga; hanya saat browse (tanpa filter aktif).
-            if (browsing)
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _PinnedBar(
-                  height: 44,
-                  child: ColoredBox(
-                    color: BK.card,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Populer di sekitarmu', style: BKText.h3),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _openExploreMap,
-                            child: Row(children: [
-                              Text('Lihat semua', style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
-                              const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
-                            ]),
-                          ),
-                        ],
+        // Blok konteks personal: kartu aktivitas + banner scan + judul seksi.
+        if (browsing) SliverToBoxAdapter(child: _contextBlock(context)),
+        if (list.isEmpty)
+          SliverFillRemaining(hasScrollBody: false, child: _emptyBody(all))
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, browsing ? 2 : 14, 16, bottomPad),
+            sliver: tablet
+                ? SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 460,
+                      // Tinggi tile cukup utk kasus tertinggi (hero + nama +
+                      // subline + lokasi + harga + chip kapabilitas). Kartu
+                      // di-Align ke atas agar border memeluk konten & sisa
+                      // ruang jadi gap grid, bukan ruang kosong di dalam kartu.
+                      mainAxisExtent: 348,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) => Align(
+                        alignment: Alignment.topCenter,
+                        child: _cardFor(list[i]),
                       ),
+                      childCount: list.length,
+                    ),
+                  )
+                : SliverList.separated(
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 14),
+                    itemBuilder: (_, i) => _cardFor(list[i]),
+                  ),
+          ),
+      ],
+    );
+  }
+
+  /// Sapaan berdasarkan waktu (pagi/siang/sore/malam).
+  String _greetingText() {
+    final h = DateTime.now().hour;
+    if (h < 11) return 'Selamat pagi,';
+    if (h < 15) return 'Selamat siang,';
+    if (h < 19) return 'Selamat sore,';
+    return 'Selamat malam,';
+  }
+
+  /// Header v2: avatar/inisial + sapaan + (bell authed / Masuk guest), lalu
+  /// search pill + tombol peta gelap, lalu baris lokasi yang bisa ditap.
+  Widget _topBar(BuildContext context) {
+    final auth = context.watch<AuthController>();
+    final name = widget.isGuest ? '' : (auth.customer?.name ?? '').trim();
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'B';
+    final on = _pos != null;
+    final locLabel = _locating
+        ? 'Mencari lokasi…'
+        : (on ? 'Sekitar kamu' : 'Aktifkan lokasi terdekat');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (widget.isGuest && Navigator.of(context).canPop())
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(BK.rPill),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: Icon(Icons.arrow_back_rounded, color: BK.ink),
                     ),
                   ),
                 ),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: BK.accentGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: widget.isGuest
+                    ? const Icon(Icons.explore_rounded, color: Colors.white, size: 22)
+                    : Text(initial, style: BKText.h3.copyWith(color: Colors.white)),
               ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
-              sliver: tablet
-                  ? SliverGrid(
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 460,
-                        mainAxisExtent: 310,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (_, i) => _cardFor(list[i]),
-                        childCount: list.length,
-                      ),
-                    )
-                  : SliverList.separated(
-                      itemCount: list.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (_, i) => _cardFor(list[i]),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_greetingText(), style: BKText.bodySm.copyWith(color: BK.ink3, fontWeight: FontWeight.w500)),
+                    Text(
+                      widget.isGuest ? 'Jelajah tempat' : (name.isEmpty ? 'Kamu' : name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.h3.copyWith(fontWeight: FontWeight.w800),
                     ),
+                  ],
+                ),
+              ),
+              if (widget.isGuest)
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BK.accent,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    minimumSize: const Size(0, 0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                  ),
+                  onPressed: _promptGuestLogin,
+                  child: const Text('Masuk', style: TextStyle(fontWeight: FontWeight.w800)),
+                )
+              else
+                Container(
+                  decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r14), boxShadow: BK.elev1),
+                  child: _NotificationBell(
+                    unread: context.watch<NotificationsController>().unread,
+                    color: BK.ink2,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const CustomerNotificationsScreen()),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(child: _searchFieldV2()),
+              const SizedBox(width: 10),
+              InkWell(
+                borderRadius: BorderRadius.circular(BK.r16),
+                onTap: _openExploreMap,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: BK.ink, borderRadius: BorderRadius.circular(BK.r16)),
+                  child: const Icon(Icons.map_outlined, color: Colors.white, size: 20),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            borderRadius: BorderRadius.circular(BK.rPill),
+            onTap: _locating ? null : () => _ensurePosition(ask: true),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_locating)
+                    const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: BK.accent))
+                  else
+                    Icon(on ? Icons.location_on_rounded : Icons.near_me_outlined, size: 15, color: BK.accent),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(locLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+                  ),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: BK.ink3),
+                ],
+              ),
             ),
-          ],
+          ),
         ],
       ),
     );
+  }
+
+  /// Search pill v2 — putih, rounded, shadow lembut.
+  Widget _searchFieldV2() => SizedBox(
+        height: 48,
+        child: DecoratedBox(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(BK.r16), boxShadow: BK.elev1),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(BK.r16),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+              style: BKText.bodyN,
+              decoration: InputDecoration(
+                hintText: 'Cari tempat, menu, layanan…',
+                hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+                prefixIcon: const Icon(Icons.search, size: 20, color: BK.ink3),
+                isDense: true,
+                filled: true,
+                fillColor: BK.card,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r16), borderSide: BorderSide.none),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r16), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r16), borderSide: const BorderSide(color: BK.accent)),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /// Blok konteks (browse): aktivitas aktif (1=kartu penuh, >1=carousel),
+  /// strip kartu stempel, lalu judul seksi. Koleksi digulung horizontal →
+  /// tinggi home tetap walau aktivitas/stempel banyak.
+  Widget _contextBlock(BuildContext context) {
+    final children = <Widget>[];
+    if (!widget.isGuest) {
+      final active = [...(context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[])];
+      if (active.isNotEmpty) {
+        // Prioritas: perlu-aksi dulu, lalu paling dekat waktunya.
+        active.sort((a, b) {
+          final pa = a.needsAction ? 0 : 1, pb = b.needsAction ? 0 : 1;
+          if (pa != pb) return pa - pb;
+          final da = a.date, db = b.date;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return da.compareTo(db);
+        });
+        children.add(_activitySection(context, active));
+      }
+      if (_stamps.isNotEmpty) children.add(_loyaltyStrip(context));
+    }
+    children.add(Padding(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Text('Populer di sekitarmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _openExploreMap,
+            child: Row(children: [
+              Text('Lihat semua', style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+              const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
+            ]),
+          ),
+        ],
+      ),
+    ));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+
+  /// Muat kartu stempel (loyalty) milik customer, diurut paling dekat hadiah.
+  Future<void> _loadLoyalty() async {
+    try {
+      final cards = await context.read<LoyaltyRepository>().memberships();
+      if (!mounted) return;
+      cards.sort((a, b) {
+        final ra = a.rewardAvailable > 0 ? 0 : 1, rb = b.rewardAvailable > 0 ? 0 : 1;
+        if (ra != rb) return ra - rb;
+        return (a.threshold - a.progress).compareTo(b.threshold - b.progress);
+      });
+      setState(() => _stamps = cards);
+    } catch (_) {}
+  }
+
+  /// Aktivitas: 1 → kartu penuh; >1 → carousel horizontal (kartu berikutnya
+  /// "ngintip") sehingga tinggi home tetap walau aktivitas banyak.
+  Widget _activitySection(BuildContext context, List<CustomerBookingItem> active) {
+    if (active.length == 1) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+        child: _activityCardBody(context, active.first),
+      );
+    }
+    final w = MediaQuery.of(context).size.width;
+    final cardW = (w - 52).clamp(240.0, 360.0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: SizedBox(
+        height: 108,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          physics: const BouncingScrollPhysics(),
+          itemCount: active.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (_, i) => SizedBox(width: cardW, child: _activityCardBody(context, active[i])),
+        ),
+      ),
+    );
+  }
+
+  /// Strip kartu stempel — koleksi digulung horizontal, diurut paling dekat
+  /// hadiah (yang "siap ditukar" di depan). "Lihat semua" → layar Loyalty.
+  Widget _loyaltyStrip(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Row(
+              children: [
+                Expanded(child: Text('Kartu stempel', style: BKText.h3.copyWith(fontWeight: FontWeight.w800))),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen()),
+                  ),
+                  child: Row(children: [
+                    Text('Lihat semua', style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 118,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+              physics: const BouncingScrollPhysics(),
+              itemCount: _stamps.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _stampCardMini(context, _stamps[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kartu stempel mini (untuk strip) — nama tenant + progress + sisa/hadiah.
+  Widget _stampCardMini(BuildContext context, StampCard c) {
+    final rem = (c.threshold - c.progress).clamp(0, c.threshold);
+    final ready = c.rewardAvailable > 0;
+    final pct = c.threshold > 0 ? (c.progress / c.threshold).clamp(0.0, 1.0) : 0.0;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      // Ketuk kartu tenant tertentu → langsung detail stempel tenant itu
+      // (bukan layar Loyalitas umum yg terasa lepas konteks). "Lihat semua"
+      // di header strip tetap membuka ringkasan loyalti.
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => StampCardDetailScreen(card: c)),
+      ),
+      child: Container(
+        width: 214,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), boxShadow: BK.elev1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(children: [
+              Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(color: BK.goldSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+                child: const Icon(Icons.loyalty_rounded, size: 18, color: BK.gold),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(c.tenantName.isNotEmpty ? c.tenantName : c.programName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(BK.rPill),
+              child: LinearProgressIndicator(
+                value: ready ? 1.0 : pct,
+                minHeight: 6,
+                backgroundColor: BK.card2,
+                valueColor: const AlwaysStoppedAnimation(BK.gold),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              ready ? 'Siap ditukar! 🎉' : (rem > 0 ? '$rem lagi gratis' : 'Kumpulkan stempel'),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: BKText.caption.copyWith(color: BK.gold, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Isi kartu aktivitas (tanpa margin luar) — dipakai single & carousel. Tap →
+  /// pindah ke tab Aktivitas (detail penuh di sana).
+  Widget _activityCardBody(BuildContext context, CustomerBookingItem b) {
+    final t = b.date;
+    final timeStr = t != null
+        ? '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'
+        : '—';
+    final eyebrow = b.isOrder ? 'PESANAN AKTIF' : 'BOOKING AKTIF';
+    final title = b.tenantName.isNotEmpty ? b.tenantName : 'Aktivitasmu';
+    final subParts = <String>[];
+    if (b.tableLabel.isNotEmpty) subParts.add(b.tableLabel);
+    if (b.resource.isNotEmpty) subParts.add(b.resource);
+    subParts.add(b.isOrder ? b.fulfillmentLabel : 'Reservasi');
+    return InkWell(
+        borderRadius: BorderRadius.circular(BK.r22),
+        onTap: () => CustomerShellTab.go(CustomerShellTab.bookings),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [BK.heroTop, BK.heroBottom], begin: Alignment.centerLeft, end: Alignment.centerRight),
+            borderRadius: BorderRadius.circular(BK.r22),
+            boxShadow: [BoxShadow(color: BK.heroTop.withValues(alpha: .3), blurRadius: 24, offset: const Offset(0, 12))],
+          ),
+          child: Row(
+            children: [
+              // Jam besar + label (gaya boarding-pass) — dipisah garis tipis.
+              if (t != null) ...[
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(timeStr, style: BKText.h2.copyWith(color: Colors.white, height: 1)),
+                    const SizedBox(height: 3),
+                    Text('Hari ini',
+                        style: BKText.micro.copyWith(color: Colors.white70, fontWeight: FontWeight.w600, letterSpacing: .3)),
+                  ],
+                ),
+                const SizedBox(width: 14),
+                Container(width: 1, height: 40, color: Colors.white.withValues(alpha: .18)),
+                const SizedBox(width: 14),
+              ] else ...[
+                Container(
+                  width: 44, height: 44,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(BK.r14)),
+                  child: const Icon(Icons.event_available_rounded, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 14),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Container(width: 7, height: 7, decoration: const BoxDecoration(color: BK.live, shape: BoxShape.circle)),
+                      const SizedBox(width: 6),
+                      Text(eyebrow, style: BKText.micro.copyWith(color: BK.liveSoft, fontWeight: FontWeight.w800, letterSpacing: .4)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: BKText.h3.copyWith(color: Colors.white)),
+                    const SizedBox(height: 2),
+                    Text(subParts.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: BKText.bodySm.copyWith(color: Colors.white.withValues(alpha: .78))),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 34, height: 34,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: const Icon(Icons.chevron_right_rounded, color: BK.accentDeep, size: 22),
+              ),
+            ],
+          ),
+        ),
+      );
   }
 
   Widget _cardFor(TenantDirectoryItem t) => _TenantCard(
@@ -361,123 +748,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         rating: _ratings[t.id],
         distanceKm: _distanceKm(t.latitude, t.longitude),
         onToggleFav: () => _toggleFav(t.id),
-      );
-
-  /// Visual hero pada progres collapse [t] (0 = mengembang, 1 = menyusut penuh).
-  /// Pita aksen tetap (brand), sapaan + sheet putih memudar saat menyusut, dan
-  /// search bar (straddle di tepi sheet putih) naik lalu nge-pin jadi bar biasa.
-  Widget _heroBox(double t) {
-    // Sheet putih yang "mengintip" naik ke pita aksen; sudut atas membulat halus
-    // (referensi). Search duduk pas di tepi atas sheet → tak ada strip biru di
-    // bawahnya. Konten setelah header lanjut putih mulus.
-    // Lip sheet putih (rounded top) mulai BERSIH di bawah search, full-width —
-    // search sepenuhnya di area biru agar tak ada cuil biru di sisi search.
-    const sheetPeek = 24.0;
-    // Sapaan memudar cepat agar tak jadi "teks hantu" saat search naik menimpanya.
-    final greetOpacity = (1 - t * 2.5).clamp(0.0, 1.0);
-    // Search di-anchor dari ATAS (di bawah baris lokasi), turun saat mengembang
-    // (ada ruang sapaan) → naik mendekat saat menyusut, tanpa pernah menutup
-    // baris lokasi. 136 (mengembang) → 56 (menyusut, tepat di bawah lokasi).
-    final searchTop = 178 - 122 * t;
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: BK.accentGradient,
-          begin: Alignment.bottomLeft,
-          end: Alignment.topRight,
-        ),
-      ),
-      child: ClipRect(
-        child: Stack(
-          children: [
-            // TODO(hero-image): taruh Image.network background di sini
-            // (Positioned.fill) + scrim gelap tipis agar teks putih tetap kebaca.
-            // Sheet putih rounded yang menutup naik ke pita aksen.
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: sheetPeek,
-              // Solid (tak ikut memudar) → sheet tak terlihat "hilang" saat scroll.
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _locationBar(context, fg: Colors.white, fg2: Colors.white70, t: 0),
-            ),
-            // Sapaan (kiri) + maskot (kanan) mengisi pita aksen; dua-duanya
-            // memudar saat header menyusut.
-            Positioned(
-              top: 86,
-              left: 20,
-              right: 128,
-              child: Opacity(
-                opacity: greetOpacity,
-                child: const Text(
-                  'Mau ke mana\nhari ini?',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w800, height: 1.12),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 60,
-              right: 12,
-              child: Opacity(
-                opacity: greetOpacity,
-                child: const Mascot(pose: MascotPose.explore, size: 116),
-              ),
-            ),
-            // Search sepenuhnya di pita aksen; ada jarak biru tipis ke sheet
-            // putih di bawahnya → sudut membulat sheet full-width & bersih.
-            Positioned(
-              left: 16,
-              right: 16,
-              top: searchTop,
-              child: _heroSearchField(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Search bar pil putih + shadow — terbaca baik di atas pita aksen maupun bg.
-  Widget _heroSearchField() => SizedBox(
-        height: 44,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(BK.rPill),
-            boxShadow: BK.elev1,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(BK.rPill),
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-              style: BKText.bodyN,
-              decoration: InputDecoration(
-                hintText: 'Cari tempat / kategori…',
-                hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-                prefixIcon: const Icon(Icons.search, size: 19, color: BK.ink3),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                filled: true,
-                fillColor: BK.card,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: BorderSide.none),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rPill), borderSide: const BorderSide(color: BK.accent)),
-              ),
-            ),
-          ),
-        ),
       );
 
   /// Versi empty non-scroll untuk dipasang di SliverFillRemaining (scroll sudah
@@ -538,22 +808,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Location bar di atas — menggabungkan identitas lokasi + sort terdekat.
-  /// Tap → minta izin lokasi (aksi eksplisit user). Guest: tombol "Masuk"
-  /// menggantikan lonceng. Kembali (guest dari landing) tetap tersedia.
-  void _openMap(BuildContext context) {
-    final items = context.read<DiscoveryController>().state.data ?? const <TenantDirectoryItem>[];
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => TenantMapScreen(
-        tenants: items,
-        userLat: _pos?.latitude,
-        userLng: _pos?.longitude,
-      ),
-    ));
-  }
-
-  /// "Lihat semua" → Jelajah peta: peta interaktif + sheet berisi kartu tenant
-  /// (kartu sama seperti feed via `_cardFor`).
+  /// Satu pintu peta: tombol peta header & "Lihat semua" → Jelajah peta yang
+  /// sama (peta interaktif + sheet kartu tenant via `_cardFor`).
   void _openExploreMap() {
     final items = context.read<DiscoveryController>().state.data ?? const <TenantDirectoryItem>[];
     Navigator.of(context).push(MaterialPageRoute(
@@ -564,96 +820,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         userLng: _pos?.longitude,
       ),
     ));
-  }
-
-  /// [fg] = warna teks/ikon utama, [fg2] = ikon sekunder, [t] = progres collapse
-  /// (menentukan gaya tombol Masuk: putih-di-aksen saat mengembang → aksen biasa
-  /// saat menyusut).
-  Widget _locationBar(BuildContext context, {required Color fg, required Color fg2, required double t}) {
-    final on = _pos != null;
-    final onAccent = t < 0.5; // masih di atas pita aksen
-    final label = _locating
-        ? 'Mencari lokasi…'
-        // Ringkas agar muat di header (ada ikon peta/QR + tombol Masuk).
-        : on
-            ? 'Sekitar kamu'
-            : 'Aktifkan lokasi';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
-      child: Row(
-        children: [
-          if (widget.isGuest && Navigator.of(context).canPop())
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.arrow_back_rounded, color: fg),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(BK.rPill),
-              onTap: _locating ? null : () => _ensurePosition(ask: true),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: Row(
-                  children: [
-                    if (_locating)
-                      SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
-                    else
-                      Icon(on ? Icons.location_on_rounded : Icons.near_me_outlined, size: 18, color: fg),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: fg)),
-                    ),
-                    const SizedBox(width: 2),
-                    Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: fg2),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Scan QR meja — supaya customer Android tak bergantung kamera bawaan OS
-          // (banyak yg tak bisa baca QR). Buka app → scan → konteks meja masuk.
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Scan meja',
-            icon: Icon(Icons.qr_code_scanner_rounded, color: fg2),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TableScanScreen()),
-            ),
-          ),
-          // Fitur sekunder: lihat bisnis terdaftar di peta. Sengaja ikon kecil di
-          // header (bukan fitur utama) — feed tetap jadi sorotan.
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Lihat di peta',
-            icon: Icon(Icons.map_outlined, color: fg2),
-            onPressed: () => _openMap(context),
-          ),
-          if (widget.isGuest)
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: onAccent ? Colors.white : BK.accent,
-                foregroundColor: onAccent ? BK.accent : Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                minimumSize: const Size(0, 0),
-              ),
-              onPressed: _promptGuestLogin,
-              child: const Text('Masuk', style: TextStyle(fontWeight: FontWeight.w800)),
-            )
-          else
-            _NotificationBell(
-              unread: context.watch<NotificationsController>().unread,
-              color: fg2,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CustomerNotificationsScreen()),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 
   List<String> _categories(List<TenantDirectoryItem> items) {
@@ -670,10 +836,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// diturunkan dari kategori kanonik (booking=biru, makan=oranye).
   Widget _categoryRow(List<String> categories) {
     return SizedBox(
-      height: 82,
+      height: 94,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
           _catBubble(
             key: '',
@@ -709,25 +875,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 66,
-        child: Column(
+      child: Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: SizedBox(
+          width: 62,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
-                // Inaktif putih agar shadow terbaca (bukan tint di atas bg abu);
-                // aktif terisi warna. Shadow lembut bikin bubble tampak timbul.
+                // v2: inaktif = kartu putih bersih (ikon berwarna), aktif = terisi
+                // penuh warna + glow agar jelas terpilih di latar terang.
                 color: active ? color : BK.card,
-                shape: BoxShape.circle,
-                border: Border.all(color: active ? color : BK.line, width: 1.5),
-                boxShadow: BK.elev1,
+                borderRadius: BorderRadius.circular(BK.r20),
+                boxShadow: active
+                    ? [BoxShadow(color: color.withValues(alpha: 0.32), blurRadius: 16, offset: const Offset(0, 8))]
+                    : BK.elev1,
               ),
-              child: Icon(icon, size: 22, color: active ? Colors.white : color),
+              child: Icon(icon, size: 24, color: active ? Colors.white : color),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               label,
               maxLines: 1,
@@ -739,6 +908,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -855,29 +1025,6 @@ class _NotificationBell extends StatelessWidget {
   }
 }
 
-/// Delegate hero collapsing: menyerahkan progres collapse [t] (0..1) ke [builder]
-/// agar visual bisa ber-interpolasi (pita aksen → bg, sapaan memudar, search
-/// bergerak naik lalu nge-pin).
-class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
-  @override
-  final double maxExtent;
-  @override
-  final double minExtent;
-  final Widget Function(double t) builder;
-  const _HeroHeaderDelegate({required this.maxExtent, required this.minExtent, required this.builder});
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final range = (maxExtent - minExtent);
-    final t = range <= 0 ? 0.0 : (shrinkOffset / range).clamp(0.0, 1.0);
-    return SizedBox.expand(child: builder(t));
-  }
-
-  @override
-  bool shouldRebuild(_HeroHeaderDelegate old) =>
-      old.maxExtent != maxExtent || old.minExtent != minExtent || old.builder != builder;
-}
-
 /// Bar sticky tinggi tetap (filter kategori / judul seksi) — nge-pin di bawah
 /// hero sehingga hanya daftar kartu yang menggulung.
 class _PinnedBar extends SliverPersistentHeaderDelegate {
@@ -940,7 +1087,7 @@ class _TenantCard extends StatelessWidget {
           children: [
             _heroArea(badgeLabel, badgeColor),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 11, 12, 13),
+              padding: const EdgeInsets.fromLTRB(14, 13, 14, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -986,6 +1133,7 @@ class _TenantCard extends StatelessWidget {
                           style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
                     ])),
                   ],
+                  ..._capabilityChips(),
                 ],
               ),
             ),
@@ -1068,6 +1216,31 @@ class _TenantCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(BK.rPill),
         ),
         child: Text(label, style: BKText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+      );
+
+  /// Chip kapabilitas — apa yang bisa dilakukan customer di tempat ini
+  /// (Booking / Pesan di meja / Pesan online), diturunkan dari field asli
+  /// direktori. Biru = booking, oranye = makan (F&B).
+  List<Widget> _capabilityChips() {
+    final chips = <Widget>[];
+    if (t.offersBooking) chips.add(_chip('Booking', BK.accent, BK.accentSoft));
+    if (t.offersDinein) {
+      chips.add(_chip('Pesan di meja', BK.friction, BK.friction.withValues(alpha: 0.14)));
+    } else if (t.offersCatalog) {
+      chips.add(_chip('Pesan online', BK.friction, BK.friction.withValues(alpha: 0.14)));
+    }
+    if (chips.isEmpty) return const [];
+    return [
+      const SizedBox(height: 10),
+      Wrap(spacing: 6, runSpacing: 6, children: chips),
+    ];
+  }
+
+  Widget _chip(String label, Color fg, Color bg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(BK.r8)),
+        child: Text(label,
+            style: BKText.micro.copyWith(color: fg, fontWeight: FontWeight.w700)),
       );
 
   /// Baris sekunder tenang: kategori · jarak · status buka. Satu Text yang

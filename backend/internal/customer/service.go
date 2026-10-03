@@ -1507,6 +1507,20 @@ func (s *Service) ListByTenant(ctx context.Context, tenantID string) ([]Customer
 	return s.repo.FindByTenant(ctx, tID)
 }
 
+// Segment mengembalikan pelanggan tenant yang cocok segmen RFM (Fase 3 CRM).
+func (s *Service) Segment(ctx context.Context, tenantID, segType string, lapsedDays, limit int) ([]SegmentCustomer, error) {
+	tID, err := uuid.Parse(tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("id tenant tidak valid")
+	}
+	switch segType {
+	case "new", "loyal", "lapsed", "vip", "birthday":
+	default:
+		return nil, fmt.Errorf("segmen tidak dikenal")
+	}
+	return s.repo.SegmentByTenant(ctx, tID, segType, lapsedDays, limit)
+}
+
 func (s *Service) CountByTenant(ctx context.Context, tenantID string) (int, error) {
 	tID, err := uuid.Parse(tenantID)
 	if err != nil {

@@ -13,6 +13,7 @@ import '../repositories/pos_repository.dart';
 import '../repositories/catalog_repository.dart';
 import '../state/booking_detail_controller.dart';
 import '../state/auth_controller.dart';
+import '../state/cash_controller.dart';
 import '../models/permissions.dart';
 import '../ui/session_widgets.dart';
 import '../ui/detail_kit.dart';
@@ -57,12 +58,20 @@ class _DetailView extends StatelessWidget {
     );
   }
 
-  Future<void> _run(BuildContext context, Future<bool> Function() action, String okMsg) async {
+  Future<void> _run(BuildContext context, Future<bool> Function() action, String okMsg,
+      {int cashSettled = 0, String bookingId = ''}) async {
     final c = context.read<BookingDetailController>();
+    // Ambil CashController sebelum await (context aman) — dipakai bila settle tunai.
+    final cash = cashSettled > 0 ? context.read<CashController>() : null;
     final toast = BkToast.loading(context, 'Memproses…');
     final ok = await action();
     if (ok) {
       toast.success(okMsg);
+      // Cash drawer & sesi kas (opt-in, best-effort): catat penjualan tunai +
+      // pop laci saat pelunasan/DP tunai dari booking — paritas dgn POS/Kasir.
+      if (cash != null) {
+        cash.onCashSettled(amount: cashSettled, bookingId: bookingId);
+      }
     } else {
       toast.error(c.actionError ?? 'Aksi gagal');
     }
@@ -802,7 +811,8 @@ class _DetailView extends StatelessWidget {
   void _payDeposit(BuildContext context, BookingDetail d) {
     final c = context.read<BookingDetailController>();
     if (d.manualMethods.isEmpty) {
-      _run(context, c.recordDeposit, '${d.depositTerm} dicatat');
+      _run(context, c.recordDeposit, '${d.depositTerm} dicatat',
+          cashSettled: d.depositAmount, bookingId: d.id);
     } else {
       _paymentSheet(context, d, 'deposit');
     }
@@ -811,7 +821,8 @@ class _DetailView extends StatelessWidget {
   void _paySettle(BuildContext context, BookingDetail d) {
     final c = context.read<BookingDetailController>();
     if (d.manualMethods.isEmpty) {
-      _run(context, c.settle, 'Pembayaran lunas');
+      _run(context, c.settle, 'Pembayaran lunas',
+          cashSettled: d.balanceDue, bookingId: d.id);
     } else {
       _paymentSheet(context, d, 'settlement');
     }
@@ -906,7 +917,8 @@ class _DetailView extends StatelessWidget {
     if (result == null || !context.mounted) return;
     if (result.isCash) {
       await _run(context, scope == 'settlement' ? c.settle : c.recordDeposit,
-          scope == 'settlement' ? 'Pembayaran lunas' : '${d.depositTerm} dicatat');
+          scope == 'settlement' ? 'Pembayaran lunas' : '${d.depositTerm} dicatat',
+          cashSettled: amount, bookingId: d.id);
     } else {
       await _run(context, () => c.submitManualPayment(scope: scope, method: result.method, proofUrl: result.proofUrl, note: result.note),
           'Pembayaran dicatat — menunggu verifikasi');

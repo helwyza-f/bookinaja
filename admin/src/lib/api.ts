@@ -4,6 +4,9 @@ import { getCookie, deleteCookie } from "cookies-next";
 // Nama cookie sengaja dibedakan dari webapp (auth_token) agar tidak bentrok
 // saat berbagi domain induk .bookinaja.com.
 export const PLATFORM_TOKEN_COOKIE = "platform_token";
+// Email admin yang login — dipakai sebagai label PIC ("Saya" / filter "Lead saya").
+// Bukan data sensitif; token yang sebenarnya mengotorisasi request.
+export const PLATFORM_EMAIL_COOKIE = "platform_email";
 
 const baseURL =
   process.env.NEXT_PUBLIC_API_URL || "https://bookinaja.com/api/v1";

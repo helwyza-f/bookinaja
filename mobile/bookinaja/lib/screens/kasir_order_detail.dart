@@ -206,6 +206,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             ),
           ])),
         ],
+        ..._promoSection(order),
         const SizedBox(height: 14),
         ..._orderContext(order),
         if (order.isPrepaidSettled && _isOpen) ...[
@@ -272,6 +273,98 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         _deleteSection(context, order),
       ],
     );
+  }
+
+  /// Bagian promo: bila terpasang → tampil kode + potongan + tombol lepas;
+  /// bila order masih bisa dibayar → tombol "Pakai kode promo".
+  List<Widget> _promoSection(PosOrder order) {
+    final settled = order.paymentStatus.toLowerCase() == 'settled';
+    if (order.promoCode.isNotEmpty) {
+      return [
+        const SizedBox(height: 10),
+        BKCard(child: Row(children: [
+          const Icon(Icons.local_offer_rounded, size: 18, color: BK.live),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Promo ${order.promoCode}', style: BKText.bodyMd)),
+          Text('− Rp${rupiah(order.discountAmount)}',
+              style: BKText.bodyMd.copyWith(color: BK.live)),
+          if (_isOpen && !settled) ...[
+            const SizedBox(width: 6),
+            InkWell(
+              onTap: _acting ? null : () => _removePromo(order),
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+              ),
+            ),
+          ],
+        ])),
+      ];
+    }
+    if (_isOpen && !settled) {
+      return [
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: BK.accent, side: const BorderSide(color: BK.line),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+          onPressed: _acting ? null : () => _openPromoSheet(order),
+          icon: const Icon(Icons.local_offer_outlined, size: 17),
+          label: const Text('Pakai kode promo', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  Future<void> _openPromoSheet(PosOrder order) async {
+    final ctrl = TextEditingController();
+    final code = await showModalBottomSheet<String>(
+      context: context, backgroundColor: BK.bg, isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
+      builder: (sheetCtx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(sheetCtx).viewInsets.bottom + 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Pakai kode promo', style: BKText.title),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'mis. HEMAT10'),
+            onSubmitted: (v) => Navigator.of(sheetCtx).pop(v.trim()),
+          ),
+          const SizedBox(height: 14),
+          BKButton('Terapkan', expand: true, onPressed: () => Navigator.of(sheetCtx).pop(ctrl.text.trim())),
+        ]),
+      ),
+    );
+    if (code == null || code.isEmpty || !mounted) return;
+    setState(() => _acting = true);
+    try {
+      await context.read<PosController>().applyPromo(order.id, code);
+      if (mounted) BkToast.success(context, 'Promo diterapkan');
+      await _load();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Promo gagal', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _removePromo(PosOrder order) async {
+    setState(() => _acting = true);
+    try {
+      await context.read<PosController>().removePromo(order.id);
+      if (mounted) BkToast.info(context, 'Promo dilepas');
+      await _load();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal melepas promo', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
   }
 
   /// Hapus order dari laporan — hanya order terminal (selesai/batal) & butuh

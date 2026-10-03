@@ -1,6 +1,6 @@
 # Spec: Inventory Fase 2 — Resep / Bahan Baku (BOM)
 
-Status: **PLAN / disetujui arah desain, belum diimplement**
+Status: **SELESAI / diimplement & merged ke main** (verifikasi 2026-09-27: migrasi 000105, `recipe_repository.go`+`units.go`, endpoint `/recipe`+`/recipe-menus`, mobile `recipe_editor_screen`; runtime belum diuji device)
 Terakhir diperbarui: 2026-09-20
 Prasyarat: **Fase 1 sudah live** (per-item stock, opname, rata-rata bergerak,
 alert menipis, hook sale/void_return). Lihat `docs/inventory-stock-opname-spec.md`.

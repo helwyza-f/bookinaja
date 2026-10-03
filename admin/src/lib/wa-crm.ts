@@ -86,16 +86,31 @@ export type WATemplate = {
   param_samples?: string[];
 };
 
+export type LeadFit = "" | "high" | "medium" | "low";
+export type LeadPriority = "" | "prioritize" | "research" | "nurture";
+export type LeadAppMode = "" | "booking" | "pos" | "booking_pos";
+
 export type Lead = {
   id: string;
   contact_id?: string;
   name: string;
   phone: string;
+  phone_norm?: string;
   source: string;
   stage: LeadStage;
   owner_admin: string;
+  owner_pic_id?: string;
   converted_tenant_id?: string;
   note: string;
+  business_category?: string;
+  app_mode?: LeadAppMode;
+  city?: string;
+  area?: string;
+  fit?: LeadFit;
+  priority?: LeadPriority;
+  use_case?: string;
+  source_url?: string;
+  import_batch_id?: string;
   last_activity_at?: string;
   created_at: string;
 };
@@ -110,6 +125,67 @@ export const LEAD_STAGES: { key: LeadStage; label: string }[] = [
   { key: "won", label: "Menang" },
   { key: "lost", label: "Kalah" },
 ];
+
+export const LEAD_FITS: { key: LeadFit; label: string }[] = [
+  { key: "high", label: "High" },
+  { key: "medium", label: "Medium" },
+  { key: "low", label: "Low" },
+];
+
+export const LEAD_PRIORITIES: { key: LeadPriority; label: string }[] = [
+  { key: "prioritize", label: "Prioritize" },
+  { key: "research", label: "Research" },
+  { key: "nurture", label: "Nurture" },
+];
+
+export const LEAD_APP_MODES: { key: LeadAppMode; label: string }[] = [
+  { key: "booking_pos", label: "Booking + POS" },
+  { key: "booking", label: "Booking" },
+  { key: "pos", label: "POS Only" },
+];
+
+export type LeadFilter = {
+  stage?: LeadStage;
+  fit?: LeadFit;
+  priority?: LeadPriority;
+  city?: string;
+  app_mode?: LeadAppMode;
+  owner?: string;
+  contact_id?: string;
+  q?: string;
+  stale_days?: number;
+  limit?: number;
+  offset?: number;
+};
+
+export type LeadStats = {
+  by_stage: Record<string, number>;
+  by_city: Record<string, number>;
+  total: number;
+  stale: number;
+};
+
+export type LeadImportRow = {
+  name?: string;
+  phone?: string;
+  business_category?: string;
+  app_mode?: string;
+  city?: string;
+  area?: string;
+  fit?: string;
+  priority?: string;
+  use_case?: string;
+  source_url?: string;
+};
+
+export type LeadImportResult = {
+  batch_id: string;
+  total: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  messages?: string[];
+};
 
 // --- WhatsApp accounts ---
 
@@ -306,11 +382,54 @@ export async function cancelWABroadcast(id: string): Promise<void> {
 
 // --- Leads ---
 
-export async function listLeads(stage?: LeadStage): Promise<Lead[]> {
-  const { data } = await api.get("/platform/leads", {
-    params: stage ? { stage } : {},
-  });
+export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
+  const params: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(filter)) {
+    if (v !== undefined && v !== null && v !== "") params[k] = v as string | number;
+  }
+  const { data } = await api.get("/platform/leads", { params });
   return data.leads ?? [];
+}
+
+export async function getLeadByContact(contactId: string): Promise<Lead | null> {
+  const leads = await listLeads({ contact_id: contactId, limit: 1 });
+  return leads[0] ?? null;
+}
+
+export async function getLeadStats(): Promise<LeadStats> {
+  const { data } = await api.get("/platform/leads/stats");
+  return data;
+}
+
+export type LeadActivityType =
+  | "assigned"
+  | "stage_changed"
+  | "outreach"
+  | "note"
+  | "converted";
+
+export type LeadActivity = {
+  id: string;
+  event_type: LeadActivityType;
+  from_value: string;
+  to_value: string;
+  actor_email: string;
+  pic_name: string;
+  created_at: string;
+};
+
+export async function listLeadActivities(
+  leadId: string,
+): Promise<LeadActivity[]> {
+  const { data } = await api.get(`/platform/leads/${leadId}/activities`);
+  return data.activities ?? [];
+}
+
+export async function importLeads(
+  rows: LeadImportRow[],
+): Promise<LeadImportResult> {
+  const { data } = await api.post("/platform/leads/import", { rows });
+  return data;
 }
 
 export async function createLead(payload: {
@@ -319,6 +438,14 @@ export async function createLead(payload: {
   source?: string;
   note?: string;
   owner_admin?: string;
+  business_category?: string;
+  app_mode?: string;
+  city?: string;
+  area?: string;
+  fit?: string;
+  priority?: string;
+  use_case?: string;
+  source_url?: string;
 }): Promise<{ id: string }> {
   const { data } = await api.post("/platform/leads", payload);
   return data;
@@ -326,7 +453,20 @@ export async function createLead(payload: {
 
 export async function patchLead(
   id: string,
-  payload: { stage?: LeadStage; owner_admin?: string; note?: string },
+  payload: {
+    stage?: LeadStage;
+    owner_admin?: string;
+    owner_pic_id?: string;
+    note?: string;
+    fit?: LeadFit;
+    priority?: LeadPriority;
+    business_category?: string;
+    app_mode?: LeadAppMode;
+    city?: string;
+    area?: string;
+    use_case?: string;
+    source_url?: string;
+  },
 ): Promise<void> {
   await api.patch(`/platform/leads/${id}`, payload);
 }

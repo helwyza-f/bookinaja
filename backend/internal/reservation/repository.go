@@ -39,14 +39,60 @@ type StockHook interface {
 	CheckAvailable(ctx context.Context, tenantID, fnbItemID uuid.UUID, qty float64) error
 }
 
+// MembershipHook = kait kartu stempel/membership (opsional, Fase 2). Menambah
+// progress stempel saat booking eligible (completed + paid) & membalik saat
+// batal/no-show. Diimplement oleh membership.Repository; nil = no-op.
+type MembershipHook interface {
+	EarnBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+	ReverseBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+}
+
 type Repository struct {
-	db    *sqlx.DB
-	rdb   *redis.Client
-	stock StockHook
+	db         *sqlx.DB
+	rdb        *redis.Client
+	stock      StockHook
+	membership MembershipHook
 }
 
 // SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
 func (r *Repository) SetStockHook(h StockHook) { r.stock = h }
+
+// SetMembershipHook memasang kait kartu stempel/membership (Fase 2).
+func (r *Repository) SetMembershipHook(h MembershipHook) { r.membership = h }
+
+// earnBookingBestEffort menjalankan accrual membership booking di tx terpisah
+// (best-effort: kegagalan tak menggagalkan perubahan status/pembayaran booking).
+// Idempoten via ledger — aman dipanggil dari beberapa titik (completed/settle).
+func (r *Repository) earnBookingBestEffort(ctx context.Context, bookingID uuid.UUID) {
+	if r.membership == nil {
+		return
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return
+	}
+	defer tx.Rollback()
+	if err := r.membership.EarnBookingTx(ctx, tx, bookingID); err != nil {
+		return
+	}
+	_ = tx.Commit()
+}
+
+// reverseBookingBestEffort membalik progress stempel booking (best-effort).
+func (r *Repository) reverseBookingBestEffort(ctx context.Context, bookingID uuid.UUID) {
+	if r.membership == nil {
+		return
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return
+	}
+	defer tx.Rollback()
+	if err := r.membership.ReverseBookingTx(ctx, tx, bookingID); err != nil {
+		return
+	}
+	_ = tx.Commit()
+}
 
 // LogAudit menulis entri log aktivitas terpusat (best-effort).
 func (r *Repository) LogAudit(ctx context.Context, tenantID uuid.UUID, actorUserID *uuid.UUID, action, resourceType string, resourceID *uuid.UUID, metadata map[string]any) {
@@ -1307,6 +1353,14 @@ func (r *Repository) UpdateStatus(ctx context.Context, id, tenantID uuid.UUID, s
 	}); err != nil {
 		return err
 	}
+	// Kartu stempel (Fase 2): booking selesai → coba earn (eligible bila sudah
+	// lunas); dibatalkan/no-show → balik progres bila pernah earn. Best-effort.
+	switch status {
+	case "completed":
+		r.earnBookingBestEffort(ctx, id)
+	case "cancelled", "no_show":
+		r.reverseBookingBestEffort(ctx, id)
+	}
 	r.InvalidateBookingCacheByID(ctx, id)
 	return nil
 }
@@ -1733,6 +1787,9 @@ func (r *Repository) SettlePaymentCash(ctx context.Context, id, tenantID uuid.UU
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	// Kartu stempel: settle bisa terjadi setelah booking completed → coba earn
+	// (EarnBookingTx sendiri yang memastikan status completed). Best-effort.
+	r.earnBookingBestEffort(ctx, id)
 	r.InvalidateBookingCacheByID(ctx, id)
 	return nil
 }

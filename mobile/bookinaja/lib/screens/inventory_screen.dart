@@ -503,7 +503,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ),
             ),
             if (_canAdjust) ...[
-              const SizedBox(width: 8),
+              if (it.kind == 'ingredient') ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: () => _editIngredient(it),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Edit bahan',
+                  icon: const Icon(Icons.edit_outlined, size: 18, color: BK.ink2),
+                ),
+              ],
+              const SizedBox(width: 4),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: BK.accent,
@@ -557,6 +566,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal', subtitle: '$e');
     }
+  }
+
+  // --- Edit konfigurasi bahan ---
+  Future<void> _editIngredient(InventoryItem it) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _EditIngredientSheet(item: it, repo: _repo),
+    );
+    if (saved == true && mounted) _load();
   }
 
   // --- Kartu stok ---
@@ -799,6 +819,243 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           : keyboard
           ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
           : null,
+      decoration: InputDecoration(
+        hintText: hint,
+        filled: true,
+        fillColor: BK.card2,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(BK.r10),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+}
+
+/// Sheet edit konfigurasi bahan baku: nama, satuan, cost, ambang menipis.
+/// Ganti satuan lintas-keluarga (mis. pcs → g) hanya boleh bila bahan belum
+/// punya mutasi/pakai resep — backend yang menegakkan; sheet menampilkan error.
+class _EditIngredientSheet extends StatefulWidget {
+  final InventoryItem item;
+  final InventoryRepository repo;
+  const _EditIngredientSheet({required this.item, required this.repo});
+  @override
+  State<_EditIngredientSheet> createState() => _EditIngredientSheetState();
+}
+
+class _EditIngredientSheetState extends State<_EditIngredientSheet> {
+  late final TextEditingController _name;
+  late final TextEditingController _cost;
+  late final TextEditingController _threshold;
+  late String _unit;
+  bool _saving = false;
+
+  // Satuan dasar per keluarga (yang disimpan backend). Takaran turunan
+  // (mg/ons/kg, sdt/sdm/cup/l, buah/lusin, dst) tersedia otomatis di editor
+  // resep & sheet stok sesuai keluarga yang dipilih di sini.
+  static const _unitOpts = [
+    ('g', 'Berat — gram (mg, ons, kg)'),
+    ('ml', 'Volume — ml (sdt, sdm, cup, liter)'),
+    ('pcs', 'Hitungan — pcs (buah, butir, lusin)'),
+    ('lembar', 'Lembar'),
+    ('sachet', 'Sachet'),
+    ('pack', 'Pack'),
+    ('renceng', 'Renceng'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.item.name);
+    _cost = TextEditingController(
+      text: widget.item.costPrice > 0 ? widget.item.costPrice.toString() : '',
+    );
+    final th = widget.item.lowStockThreshold;
+    _threshold = TextEditingController(
+      text: th == null
+          ? ''
+          : (th == th.roundToDouble()
+              ? th.toStringAsFixed(0)
+              : th.toStringAsFixed(2)),
+    );
+    _unit = baseUnitOf(widget.item.unit);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _cost.dispose();
+    _threshold.dispose();
+    super.dispose();
+  }
+
+  bool get _familyChanged => baseUnitOf(_unit) != baseUnitOf(widget.item.unit);
+
+  Future<void> _submit() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      BkToast.warning(context, 'Nama bahan wajib diisi');
+      return;
+    }
+    final thText = _threshold.text.trim().replaceAll(',', '.');
+    setState(() => _saving = true);
+    try {
+      await widget.repo.updateIngredient(
+        widget.item.id,
+        name: name,
+        unit: _unit,
+        costPrice: parseThousands(_cost.text),
+        lowStockThreshold: thText.isEmpty ? null : double.tryParse(thText),
+        clearThreshold: thText.isEmpty,
+      );
+      if (mounted) {
+        BkToast.success(context, 'Bahan diperbarui');
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.of(context).viewInsets.bottom;
+    final units = [
+      ..._unitOpts,
+      if (!_unitOpts.any((o) => o.$1 == _unit)) (_unit, _unit),
+    ];
+    return Padding(
+      padding: EdgeInsets.only(bottom: pad),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: BK.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text('Edit bahan', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            _label('Nama bahan'),
+            _field(_name, 'mis. Susu UHT'),
+            const SizedBox(height: 12),
+            _label('Satuan'),
+            DropdownButtonFormField<String>(
+              initialValue: _unit,
+              isExpanded: true,
+              dropdownColor: BK.card,
+              items: units
+                  .map((o) => DropdownMenuItem(
+                        value: o.$1,
+                        child: Text(o.$2,
+                            style: BKText.bodyN.copyWith(color: BK.ink)),
+                      ))
+                  .toList(),
+              onChanged: _saving ? null : (v) => setState(() => _unit = v ?? _unit),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: BK.card2,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(BK.r10),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            if (_familyChanged) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: BK.pend.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(BK.r10),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline, size: 16, color: BK.pend),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Mengubah jenis satuan (mis. pcs → gram) hanya bisa bila bahan belum punya mutasi stok atau belum dipakai di resep.',
+                        style: BKText.small.copyWith(color: BK.ink2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            _label('Harga beli / $_unit (opsional)'),
+            _field(_cost, 'mis. 120', keyboard: true, money: true),
+            const SizedBox(height: 12),
+            _label('Ingatkan bila stok menipis (opsional)'),
+            _field(_threshold, 'mis. 200', keyboard: true),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accent,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: _saving ? null : _submit,
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Simpan perubahan'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(t,
+            style: BKText.small.copyWith(
+                color: BK.ink2, fontWeight: FontWeight.w700)),
+      );
+
+  Widget _field(
+    TextEditingController c,
+    String hint, {
+    bool keyboard = false,
+    bool money = false,
+  }) {
+    return TextField(
+      controller: c,
+      enabled: !_saving,
+      keyboardType: (keyboard || money)
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
+      inputFormatters: money
+          ? const [ThousandsInputFormatter()]
+          : keyboard
+              ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
+              : null,
       decoration: InputDecoration(
         hintText: hint,
         filled: true,

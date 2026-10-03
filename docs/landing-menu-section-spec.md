@@ -1,6 +1,6 @@
 # Landing Section `menu` — Integrasi Mode-Aware (Spec)
 
-> Status: **v0.1 draft** · Menambah blok commerce F&B ke page-builder landing yang
+> Status: **Fase 1 SELESAI (display-only, merged main commit e826360c9); Fase 2 order web dirintis (menu-order.tsx)** · verifikasi 2026-09-27 · Menambah blok commerce F&B ke page-builder landing yang
 > ada · Stack: **Next.js (frontend) · Go (backend) · Postgres**
 
 Landing tenant adalah page-builder: 7 section marketing netral + **1 blok commerce**

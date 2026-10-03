@@ -61,9 +61,8 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}
           NEXT_PUBLIC_CF_IMAGES: "1"
-          # Staging root dua tingkat (dev.bookinaja.com) → redirect tenant lewat
-          # rute path, bukan subdomain (hindari SSL wildcard dua tingkat/ACM).
-          NEXT_PUBLIC_TENANT_ROUTING: "path"
+          # Mode SUBDOMAIN (parity prod): tenant = <slug>.dev.bookinaja.com,
+          # ter-cover LE wildcard *.dev.bookinaja.com. Tidak pakai path routing.
         run: |
           cd frontend
           npm ci --prefer-offline --no-audit --no-fund

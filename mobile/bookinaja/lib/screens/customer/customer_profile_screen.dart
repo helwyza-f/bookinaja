@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../config.dart';
 import '../../theme.dart';
 import '../../ui/app_version_info.dart';
 import '../../ui/toast.dart';
@@ -19,7 +20,9 @@ class CustomerProfileScreen extends StatelessWidget {
   const CustomerProfileScreen({super.key});
 
   /// Nomor CS untuk tautan bantuan WhatsApp (tanpa tanda +, format wa.me).
-  static const _supportWa = '6281234567890';
+  /// Satu sumber dgn help merchant via [AppConfig.supportWhatsapp]
+  /// (WABA resmi Bookinaja: +62 821-6463-0383).
+  static String get _supportWa => AppConfig.supportWhatsapp;
 
   @override
   Widget build(BuildContext context) {
@@ -29,37 +32,67 @@ class CustomerProfileScreen extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.fromLTRB(20, 16, 20, FloatingNavScope.reserveOf(context)),
         children: [
-          // --- Header identitas ---
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 30,
-                backgroundColor: BK.accentSoft,
-                backgroundImage: (c?.avatarUrl.isNotEmpty ?? false) ? NetworkImage(c!.avatarUrl) : null,
-                child: (c?.avatarUrl.isEmpty ?? true)
-                    ? Text(
-                        (c?.name.isNotEmpty ?? false) ? c!.name.trim()[0].toUpperCase() : '?',
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: BK.accent),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(c?.name ?? 'Pelanggan',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: BKText.t17),
-                    const SizedBox(height: 2),
-                    Text(c?.phone ?? '', style: BKText.bodyMdN.copyWith(color: BK.ink3)),
-                  ],
+          // --- Header identitas (kartu) ---
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: BK.card,
+              borderRadius: BorderRadius.circular(BK.radius),
+              border: Border.all(color: BK.line),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: BK.accentGradient,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: CircleAvatar(
+                    radius: 28,
+                    backgroundColor: BK.accentSoft,
+                    backgroundImage: (c?.avatarUrl.isNotEmpty ?? false) ? NetworkImage(c!.avatarUrl) : null,
+                    child: (c?.avatarUrl.isEmpty ?? true)
+                        ? Text(
+                            (c?.name.isNotEmpty ?? false) ? c!.name.trim()[0].toUpperCase() : '?',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BK.accent),
+                          )
+                        : null,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(c?.name ?? 'Pelanggan',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.t17),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          const Icon(Icons.phone_iphone_rounded, size: 14, color: BK.ink3),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(c?.phone ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           // --- Kartu loyalitas (tap → detail) ---
           Material(
             color: BK.pendSoft,
@@ -79,10 +112,10 @@ class CustomerProfileScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${c?.tier ?? 'NEW'} · ${c?.loyaltyPoints ?? 0} poin',
+                          Text('Tier ${_tierLabel(c?.tier)}',
                               style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: BK.gold)),
                           const SizedBox(height: 1),
-                          const Text('Lihat tier & cara kumpulkan poin',
+                          const Text('Lihat tier & kartu stempel',
                               style: BKText.captionN),
                         ],
                       ),
@@ -93,9 +126,10 @@ class CustomerProfileScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           // --- Akun & aktivitas (notifikasi lewat lonceng di Jelajah;
           //     loyalitas lewat kartu di atas — tak diulang di sini). ---
+          _sectionLabel('AKUN'),
           _group([
             _MenuItem(Icons.manage_accounts_outlined, 'Kelola akun', 'Profil, password, nomor WhatsApp',
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerAccountScreen()))),
@@ -104,10 +138,12 @@ class CustomerProfileScreen extends StatelessWidget {
             _MenuItem(Icons.rate_review_outlined, 'Beri ulasan', 'Booking selesai yang belum diulas',
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerPendingReviewsScreen()))),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           // --- Menu bantuan & legal ---
+          _sectionLabel('BANTUAN & INFORMASI'),
           _group([
-            _MenuItem(Icons.help_outline, 'Bantuan', 'Hubungi customer service', () => _openHelp(context)),
+            _MenuItem(Icons.chat_bubble_outline_rounded, 'Bantuan', 'Chat customer service via WhatsApp',
+                () => _openHelp(context), tint: BK.live),
             _MenuItem(Icons.description_outlined, 'Syarat & ketentuan', '', () => _openTerms(context)),
             _MenuItem(Icons.privacy_tip_outlined, 'Kebijakan privasi', '', () => _openPrivacy(context)),
             _MenuItem(Icons.info_outline, 'Tentang Bookinaja', 'Versi ${AppVersionInfo.plain}', () => _openAbout(context)),
@@ -128,6 +164,11 @@ class CustomerProfileScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _sectionLabel(String t) => Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text(t, style: BKText.micro.copyWith(letterSpacing: 0.8)),
+      );
 
   Widget _group(List<_MenuItem> items) => Container(
         decoration: BoxDecoration(
@@ -154,10 +195,12 @@ class CustomerProfileScreen extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r8)),
-                  child: Icon(m.icon, size: 17, color: BK.accent),
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                      color: (m.tint ?? BK.accent).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(BK.r8)),
+                  child: Icon(m.icon, size: 18, color: m.tint ?? BK.accent),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -272,10 +315,25 @@ class CustomerProfileScreen extends StatelessWidget {
       ));
 }
 
+String _tierLabel(String? code) {
+  switch ((code ?? 'NEW').toUpperCase()) {
+    case 'VIP':
+      return 'VIP';
+    case 'GOLD':
+      return 'Gold';
+    case 'REGULAR':
+      return 'Reguler';
+    default:
+      return 'Baru';
+  }
+}
+
 class _MenuItem {
-  const _MenuItem(this.icon, this.title, this.subtitle, this.onTap);
+  const _MenuItem(this.icon, this.title, this.subtitle, this.onTap, {this.tint});
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  // Warna aksen ikon (opsional) — mis. hijau WhatsApp utk tile Bantuan.
+  final Color? tint;
 }

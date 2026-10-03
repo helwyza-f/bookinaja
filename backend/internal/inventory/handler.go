@@ -389,6 +389,31 @@ func (h *Handler) CreateIngredient(c *gin.Context) {
 	c.JSON(http.StatusOK, item)
 }
 
+// PUT /admin/inventory/ingredients/:id
+func (h *Handler) UpdateIngredient(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	itemID, err := uuid.Parse(strings.TrimSpace(c.Param("id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "item id invalid"})
+		return
+	}
+	var req UpdateIngredientReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	item, err := h.service.UpdateIngredient(c.Request.Context(), tenantID, itemID, req)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, item)
+}
+
 // POST /admin/inventory/opname/cancel
 func (h *Handler) CancelOpname(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

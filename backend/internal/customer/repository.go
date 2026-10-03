@@ -904,6 +904,90 @@ func (r *Repository) IncrementStats(ctx context.Context, id uuid.UUID, amount in
 	return err
 }
 
+// ApplyOrderSaleTx meng-accrue statistik CRM (kunjungan/belanja/tier) pelanggan
+// dari sebuah sales_order yang baru lunas — dijalankan di dalam tx settle POS
+// (implementasi sales.LoyaltyHook). Idempoten: penanda sales_orders.loyalty_applied_at
+// mencegah dobel-accrue saat retry/settle ulang. No-op bila order tanpa pelanggan.
+func (r *Repository) ApplyOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var row struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		Amount     int64      `db:"amount"`
+		Applied    *time.Time `db:"loyalty_applied_at"`
+	}
+	err := tx.GetContext(ctx, &row, `
+		SELECT customer_id, COALESCE(grand_total, 0)::bigint AS amount, loyalty_applied_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	if row.CustomerID == nil || *row.CustomerID == uuid.Nil || row.Applied != nil {
+		return nil // tanpa pelanggan atau sudah pernah accrue → lewati
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE customers SET
+			total_visits = total_visits + 1,
+			total_spent  = total_spent + $2,
+			last_visit   = NOW(),
+			tier = CASE
+				WHEN (total_visits + 1) >= 50 THEN 'VIP'
+				WHEN (total_visits + 1) >= 15 THEN 'GOLD'
+				ELSE 'REGULAR' END,
+			updated_at = NOW()
+		WHERE id = $1`, *row.CustomerID, row.Amount); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders SET loyalty_applied_at = NOW() WHERE id = $1`, orderID); err != nil {
+		return err
+	}
+	r.InvalidateCustomerMembershipCache(ctx, *row.CustomerID)
+	return nil
+}
+
+// ReturnOrderSaleTx membalik accrual CRM bila order yang sudah accrue dibatalkan/
+// dihapus (implementasi sales.LoyaltyHook). Idempoten: hanya order yang benar-benar
+// pernah accrue (loyalty_applied_at terisi) yang dibalik, lalu penanda dibersihkan.
+func (r *Repository) ReturnOrderSaleTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var row struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		Amount     int64      `db:"amount"`
+		Applied    *time.Time `db:"loyalty_applied_at"`
+	}
+	err := tx.GetContext(ctx, &row, `
+		SELECT customer_id, COALESCE(grand_total, 0)::bigint AS amount, loyalty_applied_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	if row.CustomerID == nil || *row.CustomerID == uuid.Nil || row.Applied == nil {
+		return nil // belum pernah accrue → tak ada yang dibalik
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE customers SET
+			total_visits = GREATEST(total_visits - 1, 0),
+			total_spent  = GREATEST(total_spent - $2, 0),
+			tier = CASE
+				WHEN GREATEST(total_visits - 1, 0) >= 50 THEN 'VIP'
+				WHEN GREATEST(total_visits - 1, 0) >= 15 THEN 'GOLD'
+				ELSE 'REGULAR' END,
+			updated_at = NOW()
+		WHERE id = $1`, *row.CustomerID, row.Amount); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders SET loyalty_applied_at = NULL WHERE id = $1`, orderID); err != nil {
+		return err
+	}
+	r.InvalidateCustomerMembershipCache(ctx, *row.CustomerID)
+	return nil
+}
+
 func (r *Repository) AwardBookingPoints(ctx context.Context, customerID, tenantID, bookingID uuid.UUID, paidAmount int64, points int, description string) (int, error) {
 	if points <= 0 {
 		return 0, nil
@@ -1046,6 +1130,83 @@ func (r *Repository) FindByTenant(ctx context.Context, tenantID uuid.UUID) ([]Cu
 		r.cacheSet(ctx, cacheKey, customers, 5*time.Minute)
 	}
 	return customers, err
+}
+
+// SegmentCustomer = baris ringkas hasil segmentasi CRM (Fase 3).
+type SegmentCustomer struct {
+	ID        uuid.UUID  `db:"id" json:"id"`
+	Name      string     `db:"name" json:"name"`
+	Phone     string     `db:"phone" json:"phone"`
+	BirthDate *time.Time `db:"birth_date" json:"birth_date,omitempty"`
+	Visits    int        `db:"visits" json:"visits"`
+	Spent     int64      `db:"spent" json:"spent"`
+	LastVisit *time.Time `db:"last_visit" json:"last_visit,omitempty"`
+}
+
+// segmentFilter memetakan tipe segmen → klausa WHERE (RFM sederhana, per-tenant).
+// $3 = lapsedDays (dipakai hanya oleh 'lapsed').
+func segmentFilter(segType string) string {
+	switch segType {
+	case "lapsed": // pernah transaksi tapi tak kembali > N hari
+		return "q.last_visit IS NOT NULL AND q.last_visit < NOW() - make_interval(days => $3)"
+	case "vip": // pelanggan bernilai tinggi (banyak kunjungan di tenant ini)
+		return "q.visits >= 10"
+	case "loyal": // repeat aktif
+		return "q.visits >= 3 AND (q.last_visit IS NULL OR q.last_visit >= NOW() - interval '60 days')"
+	case "new": // baru sekali transaksi
+		return "q.visits <= 1"
+	case "birthday": // ulang tahun bulan ini
+		return "q.birth_date IS NOT NULL AND EXTRACT(MONTH FROM q.birth_date) = EXTRACT(MONTH FROM NOW())"
+	default:
+		return "TRUE"
+	}
+}
+
+// SegmentByTenant mengembalikan pelanggan tenant yang cocok segmen RFM. Visits/
+// spent/last_visit dihitung per-tenant dari bookings + sales_orders (bukan angka
+// global di customers). Gate plan diterapkan di route.
+func (r *Repository) SegmentByTenant(ctx context.Context, tenantID uuid.UUID, segType string, lapsedDays, limit int) ([]SegmentCustomer, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	if lapsedDays <= 0 {
+		lapsedDays = 30
+	}
+	rows := []SegmentCustomer{}
+	query := `
+		SELECT * FROM (
+			SELECT c.id, c.name, c.phone, c.birth_date,
+				COALESCE(b.visits, 0) + COALESCE(o.visits, 0) AS visits,
+				(COALESCE(b.spent, 0) + COALESCE(o.spent, 0))::bigint AS spent,
+				NULLIF(GREATEST(
+					COALESCE(b.last_visit, 'epoch'::timestamptz),
+					COALESCE(o.last_visit, 'epoch'::timestamptz)
+				), 'epoch'::timestamptz) AS last_visit
+			FROM customers c
+			LEFT JOIN LATERAL (
+				SELECT COUNT(*) FILTER (WHERE bk.status IN ('confirmed','pending','active','ongoing','completed')) AS visits,
+					COALESCE(SUM(CASE WHEN bk.payment_status IN ('settled','partial_paid','paid') THEN bk.grand_total ELSE 0 END), 0) AS spent,
+					MAX(bk.end_time) FILTER (WHERE bk.status IN ('completed','active','ongoing','confirmed','pending')) AS last_visit
+				FROM bookings bk WHERE bk.customer_id = c.id AND bk.tenant_id = $1
+			) b ON TRUE
+			LEFT JOIN LATERAL (
+				SELECT COUNT(*) FILTER (WHERE so.status <> 'cancelled') AS visits,
+					COALESCE(SUM(CASE WHEN so.payment_status IN ('settled','partial_paid','paid') THEN so.grand_total ELSE 0 END), 0) AS spent,
+					MAX(COALESCE(so.completed_at, so.created_at)) FILTER (WHERE so.status <> 'cancelled') AS last_visit
+				FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
+			) o ON TRUE
+			WHERE EXISTS (SELECT 1 FROM bookings bk WHERE bk.customer_id = c.id AND bk.tenant_id = $1)
+			   OR EXISTS (SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1)
+		) q
+		WHERE ` + segmentFilter(segType) + `
+		ORDER BY q.last_visit DESC NULLS LAST
+		LIMIT $2`
+	args := []any{tenantID, limit}
+	if segType == "lapsed" {
+		args = append(args, lapsedDays) // $3
+	}
+	err := r.db.SelectContext(ctx, &rows, query, args...)
+	return rows, err
 }
 
 func (r *Repository) FindByID(ctx context.Context, id uuid.UUID) (*Customer, error) {

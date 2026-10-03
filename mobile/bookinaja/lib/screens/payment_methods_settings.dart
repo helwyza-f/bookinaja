@@ -298,41 +298,92 @@ class _View extends StatelessWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          // Grab handle
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: BK.line,
+              borderRadius: BorderRadius.circular(BK.rPill),
+            ),
+          ),
           const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Tambah metode manual',
-                style: BKText.title),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Tambah metode manual', style: BKText.title),
+                SizedBox(height: 2),
+                Text('Customer bayar manual lalu unggah bukti — kamu verifikasi.',
+                    style: BKText.hintN),
+              ]),
+            ),
           ),
-          ListTile(
-            leading: const Icon(Icons.account_balance_outlined, color: BK.accent),
-            title: const Text('Transfer bank'),
-            subtitle: const Text('Rekening bank tujuan transfer'),
-            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.transfer)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.qr_code_2_rounded, color: BK.accent),
-            title: const Text('QRIS'),
-            subtitle: const Text('QR statis untuk di-scan customer'),
-            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.qris)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.account_balance_wallet_outlined, color: BK.accent),
-            title: const Text('E-wallet'),
-            subtitle: const Text('DANA / GoPay / OVO / ShopeePay'),
-            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.ewallet)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.tune_rounded, color: BK.accent),
-            title: const Text('Custom / Lainnya'),
-            subtitle: const Text('Bebas — mis. QRIS EDC, Debit EDC. Nama sendiri, tanpa field wajib.'),
-            onTap: () => Navigator.pop(ctx, _addAnd(c, PaymentManualKind.custom)),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          _addOption(ctx, c,
+              icon: Icons.account_balance_outlined,
+              title: 'Transfer bank',
+              subtitle: 'Rekening bank tujuan transfer',
+              kind: PaymentManualKind.transfer),
+          _addOption(ctx, c,
+              icon: Icons.qr_code_2_rounded,
+              title: 'QRIS',
+              subtitle: 'QR statis untuk di-scan customer',
+              kind: PaymentManualKind.qris),
+          _addOption(ctx, c,
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'E-wallet',
+              subtitle: 'DANA / GoPay / OVO / ShopeePay',
+              kind: PaymentManualKind.ewallet),
+          _addOption(ctx, c,
+              icon: Icons.tune_rounded,
+              title: 'Custom / Lainnya',
+              subtitle: 'Bebas — mis. QRIS EDC, Debit EDC. Nama sendiri, tanpa field wajib.',
+              kind: PaymentManualKind.custom),
+          const SizedBox(height: 10),
         ]),
       ),
     );
   }
+
+  /// Satu baris opsi di sheet "Tambah metode manual" — mengikuti bahasa desain
+  /// app: icon-chip lembut + judul + sub + chevron, bukan ListTile Material.
+  Widget _addOption(
+    BuildContext ctx,
+    PaymentMethodsController c, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required PaymentManualKind kind,
+  }) =>
+      InkWell(
+        onTap: () => Navigator.pop(ctx, _addAnd(c, kind)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+          child: Row(children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.r14),
+              ),
+              child: Icon(icon, size: 21, color: BK.accent),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(subtitle, style: BKText.hintN),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+          ]),
+        ),
+      );
 
   // Menambah metode lalu (return apa pun) menutup sheet.
   Object? _addAnd(PaymentMethodsController c, PaymentManualKind kind) {

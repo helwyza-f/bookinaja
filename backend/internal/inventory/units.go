@@ -16,19 +16,32 @@ type unitDef struct {
 }
 
 var unitTable = map[string]unitDef{
-	// berat (base gram)
+	// berat (base gram). "ons" = 100 g (konvensi Indonesia).
+	"mg":   {"g", 0.001},
 	"g":    {"g", 1},
 	"gr":   {"g", 1},
 	"gram": {"g", 1},
+	"ons":  {"g", 100},
 	"kg":   {"g", 1000},
-	// volume (base ml)
+	// volume (base ml). sdt = sendok teh (5 ml), sdm = sendok makan (15 ml).
 	"ml":    {"ml", 1},
+	"sdt":   {"ml", 5},
+	"sdm":   {"ml", 15},
+	"cup":   {"ml", 240},
 	"l":     {"ml", 1000},
 	"liter": {"ml", 1000},
-	// hitung (base pcs)
+	// hitung (base pcs). lusin = 12.
 	"pcs":   {"pcs", 1},
 	"porsi": {"pcs", 1},
 	"buah":  {"pcs", 1},
+	"butir": {"pcs", 1},
+	"biji":  {"pcs", 1},
+	"lusin": {"pcs", 12},
+	// kemasan tanpa konversi tetap ke pcs → keluarga sendiri (faktor 1)
+	"lembar":  {"lembar", 1},
+	"sachet":  {"sachet", 1},
+	"pack":    {"pack", 1},
+	"renceng": {"renceng", 1},
 }
 
 // normUnit menormalkan penulisan satuan (lower + trim).

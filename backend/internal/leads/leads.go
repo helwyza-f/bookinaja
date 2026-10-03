@@ -5,8 +5,11 @@ package leads
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,20 +28,77 @@ var validStages = map[string]bool{
 	"trial": true, "won": true, "lost": true,
 }
 
-// Lead = satu calon merchant.
+// validFit & validPriority = domain terbatas (kosong = belum dinilai).
+var validFit = map[string]bool{"": true, "high": true, "medium": true, "low": true}
+var validPriority = map[string]bool{"": true, "prioritize": true, "research": true, "nurture": true}
+
+// Lead = satu calon merchant. Kolom di-key eksplisit karena repo pakai SELECT *:
+// menambah kolom DB tanpa field di sini membuat SEMUA read gagal (sqlx safe-mode).
 type Lead struct {
 	ID                uuid.UUID  `db:"id" json:"id"`
 	ContactID         *uuid.UUID `db:"contact_id" json:"contact_id,omitempty"`
 	Name              string     `db:"name" json:"name"`
 	Phone             string     `db:"phone" json:"phone"`
+	PhoneNorm         string     `db:"phone_norm" json:"phone_norm"`
 	Source            string     `db:"source" json:"source"`
 	Stage             string     `db:"stage" json:"stage"`
 	OwnerAdmin        string     `db:"owner_admin" json:"owner_admin"`
+	OwnerPICID        *uuid.UUID `db:"owner_pic_id" json:"owner_pic_id,omitempty"`
 	ConvertedTenantID *uuid.UUID `db:"converted_tenant_id" json:"converted_tenant_id,omitempty"`
 	Note              string     `db:"note" json:"note"`
+	BusinessCategory  string     `db:"business_category" json:"business_category"`
+	AppMode           string     `db:"app_mode" json:"app_mode"`
+	City              string     `db:"city" json:"city"`
+	Area              string     `db:"area" json:"area"`
+	Fit               string     `db:"fit" json:"fit"`
+	Priority          string     `db:"priority" json:"priority"`
+	UseCase           string     `db:"use_case" json:"use_case"`
+	SourceURL         string     `db:"source_url" json:"source_url"`
+	ImportBatchID     *uuid.UUID `db:"import_batch_id" json:"import_batch_id,omitempty"`
 	LastActivityAt    *time.Time `db:"last_activity_at" json:"last_activity_at,omitempty"`
+	FirstContactedAt  *time.Time `db:"first_contacted_at" json:"first_contacted_at,omitempty"`
 	CreatedAt         time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt         time.Time  `db:"updated_at" json:"updated_at"`
+}
+
+// normalizePhone menyeragamkan nomor ke format 62xxxx (tanpa '+', spasi, atau
+// tanda hubung). Kosong bila tak ada digit. Dipakai untuk dedup lintas import.
+func normalizePhone(phone string) string {
+	var b strings.Builder
+	for _, r := range phone {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	p := b.String()
+	if p == "" {
+		return ""
+	}
+	if strings.HasPrefix(p, "0") {
+		return "62" + p[1:]
+	}
+	if strings.HasPrefix(p, "620") {
+		return "62" + p[3:]
+	}
+	return p
+}
+
+// normalizeAppMode memetakan label bebas ("Booking + POS", "POS Only") ke domain
+// produk (booking_pos|booking|pos). Kosong bila tak dikenal.
+func normalizeAppMode(v string) string {
+	s := strings.ToLower(strings.TrimSpace(v))
+	hasBooking := strings.Contains(s, "booking")
+	hasPOS := strings.Contains(s, "pos")
+	switch {
+	case hasBooking && hasPOS:
+		return "booking_pos"
+	case hasBooking:
+		return "booking"
+	case hasPOS:
+		return "pos"
+	default:
+		return ""
+	}
 }
 
 // --- Repository ---
@@ -50,10 +110,10 @@ func NewRepository(db *sqlx.DB) *Repository { return &Repository{db: db} }
 // EnsureFromContact membuat lead untuk kontak WA baru bila belum ada (idempotent).
 func (r *Repository) EnsureFromContact(ctx context.Context, contactID uuid.UUID, name, phone string) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO leads (contact_id, name, phone, source, stage, last_activity_at)
-		VALUES ($1,$2,$3,'whatsapp','new', now())
+		INSERT INTO leads (contact_id, name, phone, phone_norm, source, stage, last_activity_at)
+		VALUES ($1,$2,$3,$4,'whatsapp','new', now())
 		ON CONFLICT (contact_id) WHERE contact_id IS NOT NULL DO NOTHING
-	`, contactID, name, phone)
+	`, contactID, name, phone, normalizePhone(phone))
 	return err
 }
 
@@ -61,47 +121,370 @@ func (r *Repository) EnsureFromContact(ctx context.Context, contactID uuid.UUID,
 func (r *Repository) Create(ctx context.Context, l *Lead) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := r.db.QueryRowxContext(ctx, `
-		INSERT INTO leads (name, phone, source, stage, owner_admin, note, last_activity_at)
-		VALUES ($1,$2,$3,$4,$5,$6, now())
+		INSERT INTO leads (name, phone, phone_norm, source, stage, owner_admin, note,
+			business_category, app_mode, city, area, fit, priority, use_case, source_url,
+			last_activity_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, now())
 		RETURNING id
-	`, l.Name, l.Phone, orDefault(l.Source, "manual"), orDefault(l.Stage, "new"),
-		l.OwnerAdmin, l.Note).Scan(&id)
+	`, l.Name, l.Phone, normalizePhone(l.Phone), orDefault(l.Source, "manual"),
+		orDefault(l.Stage, "new"), l.OwnerAdmin, l.Note, l.BusinessCategory, l.AppMode,
+		l.City, l.Area, l.Fit, l.Priority, l.UseCase, l.SourceURL).Scan(&id)
 	return id, err
 }
 
-// List mengembalikan lead terfilter stage (kosong = semua), terbaru dulu.
-func (r *Repository) List(ctx context.Context, stage string) ([]Lead, error) {
-	var out []Lead
-	var err error
-	if stage == "" {
-		err = r.db.SelectContext(ctx, &out, `
-			SELECT * FROM leads ORDER BY last_activity_at DESC NULLS LAST, created_at DESC`)
-	} else {
-		err = r.db.SelectContext(ctx, &out, `
-			SELECT * FROM leads WHERE stage = $1
-			ORDER BY last_activity_at DESC NULLS LAST, created_at DESC`, stage)
+// Filter = kriteria worklist leads. Field kosong = tak menyaring.
+type Filter struct {
+	Stage     string
+	Fit       string
+	Priority  string
+	City      string
+	AppMode   string
+	Owner     string
+	ContactID string // tautan ke whatsapp_contacts (cross-link WA)
+	Q         string // cari di nama/telepon/kategori
+	StaleDays int    // >0: hanya lead non-terminal yang mangkrak >= N hari
+	Limit     int
+	Offset    int
+}
+
+// terminalStages = stage yang tak dihitung "mangkrak".
+const terminalStagesSQL = "('won','lost')"
+
+// List mengembalikan lead terfilter (worklist), fit tinggi & terbaru dulu.
+func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
+	var (
+		clauses []string
+		args    []any
+		i       = 1
+	)
+	add := func(cond string, val any) {
+		clauses = append(clauses, fmt.Sprintf(cond, i))
+		args = append(args, val)
+		i++
 	}
+	if f.Stage != "" {
+		add("stage = $%d", f.Stage)
+	}
+	if f.Fit != "" {
+		add("fit = $%d", f.Fit)
+	}
+	if f.Priority != "" {
+		add("priority = $%d", f.Priority)
+	}
+	if f.City != "" {
+		add("city = $%d", f.City)
+	}
+	if f.AppMode != "" {
+		add("app_mode = $%d", f.AppMode)
+	}
+	if f.Owner != "" {
+		add("owner_admin = $%d", f.Owner)
+	}
+	if f.ContactID != "" {
+		add("contact_id = $%d", f.ContactID)
+	}
+	if q := strings.TrimSpace(f.Q); q != "" {
+		// Satu argumen dipakai tiga placeholder (nama/telepon/kategori).
+		clauses = append(clauses, fmt.Sprintf(
+			"(name ILIKE '%%' || $%d || '%%' OR phone ILIKE '%%' || $%d || '%%' OR business_category ILIKE '%%' || $%d || '%%')",
+			i, i, i))
+		args = append(args, q)
+		i++
+	}
+	if f.StaleDays > 0 {
+		clauses = append(clauses, fmt.Sprintf(
+			"stage NOT IN %s AND COALESCE(last_activity_at, created_at) < now() - ($%d || ' days')::interval",
+			terminalStagesSQL, i))
+		args = append(args, f.StaleDays)
+		i++
+	}
+
+	where := ""
+	if len(clauses) > 0 {
+		where = "WHERE " + strings.Join(clauses, " AND ")
+	}
+	limit := f.Limit
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	query := fmt.Sprintf(`
+		SELECT * FROM leads %s
+		ORDER BY CASE fit WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END,
+			last_activity_at DESC NULLS LAST, created_at DESC
+		LIMIT $%d OFFSET $%d`, where, i, i+1)
+	args = append(args, limit, f.Offset)
+
+	var out []Lead
+	err := r.db.SelectContext(ctx, &out, query, args...)
 	return out, err
 }
 
-// Patch memutakhirkan sebagian field (stage/owner/note). Field nil = tak diubah.
-func (r *Repository) Patch(ctx context.Context, id uuid.UUID, stage, owner, note *string) error {
-	res, err := r.db.ExecContext(ctx, `
+// StageCount = jumlah lead per stage untuk header funnel worklist.
+type Stats struct {
+	ByStage map[string]int `json:"by_stage"`
+	ByCity  map[string]int `json:"by_city"`
+	Total   int            `json:"total"`
+	Stale   int            `json:"stale"`
+}
+
+// Stats meringkas funnel + lead mangkrak (>7 hari, non-terminal).
+func (r *Repository) Stats(ctx context.Context) (*Stats, error) {
+	st := &Stats{ByStage: map[string]int{}, ByCity: map[string]int{}}
+
+	rows, err := r.db.QueryxContext(ctx, `SELECT stage, count(*) FROM leads GROUP BY stage`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var s string
+		var n int
+		if err := rows.Scan(&s, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		st.ByStage[s] = n
+		st.Total += n
+	}
+	rows.Close()
+
+	cityRows, err := r.db.QueryxContext(ctx,
+		`SELECT COALESCE(NULLIF(city,''),'(tanpa kota)'), count(*) FROM leads GROUP BY 1 ORDER BY 2 DESC`)
+	if err != nil {
+		return nil, err
+	}
+	for cityRows.Next() {
+		var c string
+		var n int
+		if err := cityRows.Scan(&c, &n); err != nil {
+			cityRows.Close()
+			return nil, err
+		}
+		st.ByCity[c] = n
+	}
+	cityRows.Close()
+
+	if err := r.db.GetContext(ctx, &st.Stale, fmt.Sprintf(`
+		SELECT count(*) FROM leads
+		WHERE stage NOT IN %s
+			AND COALESCE(last_activity_at, created_at) < now() - interval '7 days'`,
+		terminalStagesSQL)); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// ImportRow = satu baris hasil parse file (sudah dipetakan kolomnya di frontend).
+type ImportRow struct {
+	Name             string `json:"name"`
+	Phone            string `json:"phone"`
+	BusinessCategory string `json:"business_category"`
+	AppMode          string `json:"app_mode"`
+	City             string `json:"city"`
+	Area             string `json:"area"`
+	Fit              string `json:"fit"`
+	Priority         string `json:"priority"`
+	UseCase          string `json:"use_case"`
+	SourceURL        string `json:"source_url"`
+}
+
+// ImportResult = ringkasan hasil bulk import.
+type ImportResult struct {
+	BatchID  uuid.UUID `json:"batch_id"`
+	Total    int       `json:"total"`
+	Created  int       `json:"created"`
+	Updated  int       `json:"updated"`
+	Skipped  int       `json:"skipped"`
+	Messages []string  `json:"messages,omitempty"`
+}
+
+// canonFit/canonPriority menyeragamkan label bebas ke domain.
+func canonFit(v string) string {
+	s := strings.ToLower(strings.TrimSpace(v))
+	if validFit[s] {
+		return s
+	}
+	return ""
+}
+
+func canonPriority(v string) string {
+	s := strings.ToLower(strings.TrimSpace(v))
+	if validPriority[s] {
+		return s
+	}
+	return ""
+}
+
+// BulkImport meng-upsert baris hasil import berdasarkan nomor ternormalisasi.
+// Baru = INSERT (stage 'new'); nomor sudah ada = UPDATE field non-kosong saja
+// (tak menimpa progres sales: stage/owner/note dibiarkan). Baris tanpa nomor
+// valid & tanpa nama dilewati.
+func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow) (*ImportResult, error) {
+	batch := uuid.New()
+	res := &ImportResult{BatchID: batch, Total: len(rows)}
+
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	seen := map[string]bool{}
+	for idx, row := range rows {
+		name := strings.TrimSpace(row.Name)
+		phone := strings.TrimSpace(row.Phone)
+		norm := normalizePhone(phone)
+		if norm == "" && name == "" {
+			res.Skipped++
+			continue
+		}
+		// Dedup dalam satu file: nomor sama muncul lagi -> lewati.
+		if norm != "" {
+			if seen[norm] {
+				res.Skipped++
+				continue
+			}
+			seen[norm] = true
+		}
+
+		fit := canonFit(row.Fit)
+		prio := canonPriority(row.Priority)
+		mode := normalizeAppMode(row.AppMode)
+
+		if norm == "" {
+			// Tanpa nomor: selalu insert (tak bisa dedup).
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO leads (name, phone, phone_norm, source, stage, business_category,
+					app_mode, city, area, fit, priority, use_case, source_url, import_batch_id,
+					last_activity_at)
+				VALUES ($1,$2,'','import','new',$3,$4,$5,$6,$7,$8,$9,$10,$11, now())
+			`, name, phone, row.BusinessCategory, mode, strings.TrimSpace(row.City),
+				strings.TrimSpace(row.Area), fit, prio, strings.TrimSpace(row.UseCase),
+				strings.TrimSpace(row.SourceURL), batch); err != nil {
+				res.Messages = append(res.Messages, fmt.Sprintf("baris %d gagal: %v", idx+1, err))
+				continue
+			}
+			res.Created++
+			continue
+		}
+
+		// Upsert by phone_norm. COALESCE(NULLIF(...,''), kolom) = isi hanya bila baru non-kosong.
+		var inserted bool
+		err := tx.QueryRowxContext(ctx, `
+			INSERT INTO leads (name, phone, phone_norm, source, stage, business_category,
+				app_mode, city, area, fit, priority, use_case, source_url, import_batch_id,
+				last_activity_at)
+			VALUES ($1,$2,$3,'import','new',$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
+			ON CONFLICT (phone_norm) WHERE phone_norm <> '' DO UPDATE SET
+				name = COALESCE(NULLIF(EXCLUDED.name,''), leads.name),
+				business_category = COALESCE(NULLIF(EXCLUDED.business_category,''), leads.business_category),
+				app_mode = COALESCE(NULLIF(EXCLUDED.app_mode,''), leads.app_mode),
+				city = COALESCE(NULLIF(EXCLUDED.city,''), leads.city),
+				area = COALESCE(NULLIF(EXCLUDED.area,''), leads.area),
+				fit = COALESCE(NULLIF(EXCLUDED.fit,''), leads.fit),
+				priority = COALESCE(NULLIF(EXCLUDED.priority,''), leads.priority),
+				use_case = COALESCE(NULLIF(EXCLUDED.use_case,''), leads.use_case),
+				source_url = COALESCE(NULLIF(EXCLUDED.source_url,''), leads.source_url),
+				import_batch_id = EXCLUDED.import_batch_id,
+				updated_at = now()
+			RETURNING (xmax = 0) AS inserted
+		`, name, phone, norm, row.BusinessCategory, mode, strings.TrimSpace(row.City),
+			strings.TrimSpace(row.Area), fit, prio, strings.TrimSpace(row.UseCase),
+			strings.TrimSpace(row.SourceURL), batch).Scan(&inserted)
+		if err != nil {
+			res.Messages = append(res.Messages, fmt.Sprintf("baris %d gagal: %v", idx+1, err))
+			continue
+		}
+		if inserted {
+			res.Created++
+		} else {
+			res.Updated++
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// PatchInput = field yang boleh diubah dari UI. nil = tak diubah.
+type PatchInput struct {
+	Stage            *string
+	OwnerAdmin       *string
+	Note             *string
+	Fit              *string
+	Priority         *string
+	BusinessCategory *string
+	AppMode          *string
+	City             *string
+	Area             *string
+	UseCase          *string
+	SourceURL        *string
+	OwnerPICID       *uuid.UUID
+	OwnerPICIDSet    bool
+}
+
+// Patch memutakhirkan sebagian field lead. Field nil = tak diubah.
+func (r *Repository) Patch(ctx context.Context, id uuid.UUID, in PatchInput) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var before struct {
+		Stage      string `db:"stage"`
+		OwnerAdmin string `db:"owner_admin"`
+		Note       string `db:"note"`
+	}
+	if err = tx.GetContext(ctx, &before, `SELECT stage,owner_admin,note FROM leads WHERE id=$1 FOR UPDATE`, id); errors.Is(err, sql.ErrNoRows) {
+		return errNotFound
+	} else if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `
 		UPDATE leads SET
 			stage = COALESCE($2, stage),
 			owner_admin = COALESCE($3, owner_admin),
 			note = COALESCE($4, note),
+			fit = COALESCE($5, fit),
+			priority = COALESCE($6, priority),
+			business_category = COALESCE($7, business_category),
+			app_mode = COALESCE($8, app_mode),
+			city = COALESCE($9, city),
+			area = COALESCE($10, area),
+			use_case = COALESCE($11, use_case),
+			source_url = COALESCE($12, source_url),
+			owner_pic_id = CASE WHEN $13 THEN $14 ELSE owner_pic_id END,
+			first_contacted_at = CASE
+				WHEN first_contacted_at IS NULL AND COALESCE($2,stage) <> 'new' THEN now()
+				ELSE first_contacted_at END,
 			last_activity_at = now(),
 			updated_at = now()
 		WHERE id = $1
-	`, id, stage, owner, note)
+	`, id, in.Stage, in.OwnerAdmin, in.Note, in.Fit, in.Priority,
+		in.BusinessCategory, in.AppMode, in.City, in.Area, in.UseCase, in.SourceURL,
+		in.OwnerPICIDSet, in.OwnerPICID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errNotFound
 	}
-	return nil
+	if in.OwnerAdmin != nil {
+		if _, err = tx.ExecContext(ctx, `UPDATE whatsapp_contacts c SET assignee=$2,updated_at=now() FROM leads l WHERE l.id=$1 AND l.contact_id=c.id`, id, *in.OwnerAdmin); err != nil {
+			return err
+		}
+	}
+	if in.Stage != nil && *in.Stage != before.Stage {
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'stage_changed',$2,$3 FROM leads WHERE id=$1`, id, before.Stage, *in.Stage)
+	}
+	if in.OwnerAdmin != nil && *in.OwnerAdmin != before.OwnerAdmin {
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'assigned',$2,$3 FROM leads WHERE id=$1`, id, before.OwnerAdmin, *in.OwnerAdmin)
+	}
+	if in.Note != nil && *in.Note != before.Note {
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value) SELECT id,owner_pic_id,'note',$2 FROM leads WHERE id=$1`, id, *in.Note)
+	}
+	return tx.Commit()
 }
 
 // Convert menandai lead 'won' + menautkan tenant hasil konversi.
@@ -133,7 +516,11 @@ func (r *Repository) ContactHook() whatsapp.NewContactHook {
 		if name == "" {
 			name = c.WAPhone
 		}
-		_ = r.EnsureFromContact(ctx, c.ID, name, c.WAPhone)
+		if r.EnsureFromContact(ctx, c.ID, name, c.WAPhone) == nil {
+			if enabled, _ := r.PICSettings(ctx); enabled {
+				_, _ = r.AutoAssignUnowned(ctx, 1)
+			}
+		}
 	}
 }
 
@@ -143,7 +530,23 @@ func (h *Handler) List(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "stage tidak valid"})
 		return
 	}
-	out, err := h.repo.List(c.Request.Context(), stage)
+	staleDays, _ := strconv.Atoi(c.Query("stale_days"))
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	offset, _ := strconv.Atoi(c.Query("offset"))
+	f := Filter{
+		Stage:     stage,
+		Fit:       canonFit(c.Query("fit")),
+		Priority:  canonPriority(c.Query("priority")),
+		City:      strings.TrimSpace(c.Query("city")),
+		AppMode:   normalizeAppMode(c.Query("app_mode")),
+		Owner:     strings.TrimSpace(c.Query("owner")),
+		ContactID: strings.TrimSpace(c.Query("contact_id")),
+		Q:         c.Query("q"),
+		StaleDays: staleDays,
+		Limit:     limit,
+		Offset:    offset,
+	}
+	out, err := h.repo.List(c.Request.Context(), f)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -151,12 +554,58 @@ func (h *Handler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"leads": out})
 }
 
+// Stats mengembalikan ringkasan funnel untuk header worklist.
+func (h *Handler) Stats(c *gin.Context) {
+	st, err := h.repo.Stats(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, st)
+}
+
+// Import menerima baris hasil parse file (frontend sudah memetakan kolom).
+func (h *Handler) Import(c *gin.Context) {
+	var req struct {
+		Rows []ImportRow `json:"rows"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	if len(req.Rows) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tidak ada baris untuk diimpor"})
+		return
+	}
+	if len(req.Rows) > 5000 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "maksimal 5000 baris per impor"})
+		return
+	}
+	res, err := h.repo.BulkImport(c.Request.Context(), req.Rows)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if enabled, _ := h.repo.PICSettings(c.Request.Context()); enabled && res.Created > 0 {
+		_, _ = h.repo.AutoAssignUnowned(c.Request.Context(), res.Created)
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 type createReq struct {
-	Name       string `json:"name"`
-	Phone      string `json:"phone"`
-	Source     string `json:"source"`
-	Note       string `json:"note"`
-	OwnerAdmin string `json:"owner_admin"`
+	Name             string `json:"name"`
+	Phone            string `json:"phone"`
+	Source           string `json:"source"`
+	Note             string `json:"note"`
+	OwnerAdmin       string `json:"owner_admin"`
+	BusinessCategory string `json:"business_category"`
+	AppMode          string `json:"app_mode"`
+	City             string `json:"city"`
+	Area             string `json:"area"`
+	Fit              string `json:"fit"`
+	Priority         string `json:"priority"`
+	UseCase          string `json:"use_case"`
+	SourceURL        string `json:"source_url"`
 }
 
 func (h *Handler) Create(c *gin.Context) {
@@ -172,18 +621,38 @@ func (h *Handler) Create(c *gin.Context) {
 	id, err := h.repo.Create(c.Request.Context(), &Lead{
 		Name: strings.TrimSpace(req.Name), Phone: strings.TrimSpace(req.Phone),
 		Source: req.Source, Note: req.Note, OwnerAdmin: req.OwnerAdmin,
+		BusinessCategory: strings.TrimSpace(req.BusinessCategory),
+		AppMode:          normalizeAppMode(req.AppMode),
+		City:             strings.TrimSpace(req.City),
+		Area:             strings.TrimSpace(req.Area),
+		Fit:              canonFit(req.Fit),
+		Priority:         canonPriority(req.Priority),
+		UseCase:          strings.TrimSpace(req.UseCase),
+		SourceURL:        strings.TrimSpace(req.SourceURL),
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if enabled, _ := h.repo.PICSettings(c.Request.Context()); enabled {
+		_, _ = h.repo.AutoAssignUnowned(c.Request.Context(), 1)
+	}
 	c.JSON(http.StatusCreated, gin.H{"id": id})
 }
 
 type patchReq struct {
-	Stage      *string `json:"stage"`
-	OwnerAdmin *string `json:"owner_admin"`
-	Note       *string `json:"note"`
+	Stage            *string `json:"stage"`
+	OwnerAdmin       *string `json:"owner_admin"`
+	Note             *string `json:"note"`
+	Fit              *string `json:"fit"`
+	Priority         *string `json:"priority"`
+	BusinessCategory *string `json:"business_category"`
+	AppMode          *string `json:"app_mode"`
+	City             *string `json:"city"`
+	Area             *string `json:"area"`
+	UseCase          *string `json:"use_case"`
+	SourceURL        *string `json:"source_url"`
+	OwnerPICID       *string `json:"owner_pic_id"`
 }
 
 func (h *Handler) Patch(c *gin.Context) {
@@ -201,7 +670,56 @@ func (h *Handler) Patch(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "stage tidak valid"})
 		return
 	}
-	if err := h.repo.Patch(c.Request.Context(), id, req.Stage, req.OwnerAdmin, req.Note); err != nil {
+	if req.Fit != nil && !validFit[strings.ToLower(*req.Fit)] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "fit tidak valid"})
+		return
+	}
+	if req.Fit != nil {
+		value := strings.ToLower(strings.TrimSpace(*req.Fit))
+		req.Fit = &value
+	}
+	if req.Priority != nil && !validPriority[strings.ToLower(*req.Priority)] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "priority tidak valid"})
+		return
+	}
+	if req.Priority != nil {
+		value := strings.ToLower(strings.TrimSpace(*req.Priority))
+		req.Priority = &value
+	}
+	if req.AppMode != nil {
+		normalized := normalizeAppMode(*req.AppMode)
+		if strings.TrimSpace(*req.AppMode) != "" && normalized == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "app_mode tidak valid"})
+			return
+		}
+		req.AppMode = &normalized
+	}
+	var ownerPICID *uuid.UUID
+	ownerPICIDSet := req.OwnerPICID != nil
+	if req.OwnerPICID != nil && strings.TrimSpace(*req.OwnerPICID) != "" {
+		parsed, parseErr := uuid.Parse(strings.TrimSpace(*req.OwnerPICID))
+		if parseErr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "owner_pic_id tidak valid"})
+			return
+		}
+		ownerPICID = &parsed
+		var email string
+		if err := h.repo.db.GetContext(c.Request.Context(), &email, `SELECT email FROM crm_pic_members WHERE id=$1`, parsed); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "PIC tidak ditemukan"})
+			return
+		}
+		req.OwnerAdmin = &email
+	} else if ownerPICIDSet {
+		empty := ""
+		req.OwnerAdmin = &empty
+	}
+	if err := h.repo.Patch(c.Request.Context(), id, PatchInput{
+		Stage: req.Stage, OwnerAdmin: req.OwnerAdmin, Note: req.Note,
+		Fit: req.Fit, Priority: req.Priority, BusinessCategory: req.BusinessCategory,
+		AppMode: req.AppMode, City: req.City, Area: req.Area, UseCase: req.UseCase,
+		SourceURL:  req.SourceURL,
+		OwnerPICID: ownerPICID, OwnerPICIDSet: ownerPICIDSet,
+	}); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, errNotFound) {
 			status = http.StatusNotFound

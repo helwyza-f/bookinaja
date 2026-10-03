@@ -90,6 +90,32 @@ class PosRepository {
     return PosOrder.fromJson(_asMap(res));
   }
 
+  /// Terapkan kode promo pada order kasir (server hitung diskon + total).
+  /// POST /sales-orders/:id/apply-promo. Melempar bila kode tak valid.
+  Future<PosOrder> applyPromo(String orderId, String code) async {
+    final res = await _api.post('/sales-orders/$orderId/apply-promo', body: {'code': code});
+    return PosOrder.fromJson(_asMap(res));
+  }
+
+  /// Lepas promo dari order kasir. DELETE /sales-orders/:id/promo.
+  Future<PosOrder> removePromo(String orderId) async {
+    final res = await _api.delete('/sales-orders/$orderId/promo');
+    return PosOrder.fromJson(_asMap(res));
+  }
+
+  /// Tebus reward membership pada order kasir (server hitung diskon + reserve).
+  /// POST /sales-orders/:id/apply-reward. Melempar bila tak ada reward/pelanggan.
+  Future<PosOrder> applyReward(String orderId) async {
+    final res = await _api.post('/sales-orders/$orderId/apply-reward', body: {});
+    return PosOrder.fromJson(_asMap(res));
+  }
+
+  /// Lepas reward dari order kasir. DELETE /sales-orders/:id/reward.
+  Future<PosOrder> removeReward(String orderId) async {
+    final res = await _api.delete('/sales-orders/$orderId/reward');
+    return PosOrder.fromJson(_asMap(res));
+  }
+
   /// Riwayat transaksi kasir terbaru — hanya order walk-in (menu & direct-sale),
   /// dan sembunyikan order 'open' yang belum jadi transaksi.
   Future<List<PosOrder>> listRecentOrders({int limit = 40}) async {

@@ -119,6 +119,8 @@ class PosOrder {
   final String id;
   final String orderNumber;
   final int grandTotal;
+  final int discountAmount; // potongan promo (positif = nilai diskon)
+  final String promoCode; // kode promo terpakai (kosong = tanpa promo)
   final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
   final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
   final int paidAmount;
@@ -145,6 +147,8 @@ class PosOrder {
     required this.id,
     required this.orderNumber,
     required this.grandTotal,
+    this.discountAmount = 0,
+    this.promoCode = '',
     this.ruleDiscount = 0,
     this.ruleNames = '',
     this.paidAmount = 0,
@@ -223,6 +227,8 @@ class PosOrder {
       id: id,
       orderNumber: '${j['order_number'] ?? id}',
       grandTotal: money(j['grand_total']),
+      discountAmount: money(j['discount_amount']),
+      promoCode: '${j['promo_code'] ?? ''}',
       ruleDiscount: money(j['pricing_rule_discount']),
       ruleNames: (j['pricing_rule_snapshot'] is List)
           ? (j['pricing_rule_snapshot'] as List)

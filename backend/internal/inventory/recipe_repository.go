@@ -432,6 +432,80 @@ func (r *Repository) CreateIngredient(ctx context.Context, tenantID uuid.UUID, a
 	return r.getItemByID(ctx, tenantID, itemID)
 }
 
+// UpdateIngredient mengubah konfigurasi bahan baku (nama, satuan, cost, ambang).
+// Guard ganti satuan: bila keluarga berubah (mis. pcs → g), tolak jika bahan
+// sudah punya mutasi stok atau sudah dipakai di baris resep — karena stok
+// tersimpan dalam satuan dasar keluarga lama. Ganti dalam keluarga sama
+// (mis. g → kg) selalu boleh: hanya satuan tampilan yang berubah.
+func (r *Repository) UpdateIngredient(ctx context.Context, tenantID, itemID uuid.UUID, req UpdateIngredientReq) (Item, error) {
+	cur, err := r.getItemByID(ctx, tenantID, itemID)
+	if err != nil {
+		return Item{}, err
+	}
+	if cur.Kind != KindIngredient {
+		return Item{}, fmt.Errorf("item ini bukan bahan baku")
+	}
+
+	name := cur.Name
+	if req.Name != nil {
+		if n := strings.TrimSpace(*req.Name); n != "" {
+			name = n
+		}
+	}
+
+	unit := cur.Unit
+	if req.Unit != nil {
+		newUnit := baseUnitOf(strings.TrimSpace(*req.Unit))
+		if newUnit == "" {
+			newUnit = cur.Unit
+		}
+		if !sameFamily(newUnit, cur.Unit) {
+			// Lintas keluarga → cek apakah aman.
+			var movements int
+			if err := r.db.GetContext(ctx, &movements,
+				`SELECT COUNT(*) FROM stock_movements WHERE tenant_id = $1 AND item_id = $2`,
+				tenantID, itemID); err != nil {
+				return Item{}, err
+			}
+			var usedInRecipe int
+			if err := r.db.GetContext(ctx, &usedInRecipe,
+				`SELECT COUNT(*) FROM recipe_lines WHERE ingredient_id = $1`, itemID); err != nil {
+				return Item{}, err
+			}
+			if movements > 0 || usedInRecipe > 0 {
+				return Item{}, fmt.Errorf(
+					"tak bisa ubah satuan dari %q ke %q: bahan sudah punya mutasi stok atau dipakai di resep. Buat bahan baru dengan satuan benar",
+					cur.Unit, newUnit)
+			}
+		}
+		unit = newUnit
+	}
+
+	// cost_price & low_stock_threshold disimpan sama seperti saat create
+	// (nilai dari klien, tak dikonversi di sini).
+	cost := cur.CostPrice
+	if req.CostPrice != nil {
+		cost = *req.CostPrice
+	}
+	var threshold *float64
+	if req.ClearThreshold {
+		threshold = nil
+	} else if req.LowStockThreshold != nil {
+		threshold = req.LowStockThreshold
+	} else {
+		threshold = cur.LowStockThreshold
+	}
+
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE fnb_items
+		SET name = $3, unit = $4, cost_price = $5, low_stock_threshold = $6
+		WHERE id = $1 AND tenant_id = $2`,
+		itemID, tenantID, name, unit, cost, threshold); err != nil {
+		return Item{}, err
+	}
+	return r.getItemByID(ctx, tenantID, itemID)
+}
+
 // ListIngredients = daftar BAHAN BAKU (is_sellable=false) untuk picker resep.
 // includeSellable=true juga menyertakan item jual terlacak (kasus "campuran":
 // mis. air botol dijual sekaligus jadi bahan) — default false agar picker tidak

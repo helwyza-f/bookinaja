@@ -26,6 +26,25 @@ class CustomersRepository {
     return Customer.fromJson(Map<String, dynamic>.from(m));
   }
 
+  /// Segmen RFM CRM (Fase 3). GET /admin/crm/segments?type=&lapsed_days=&limit=
+  Future<List<SegmentCustomer>> segments(String type,
+      {int lapsedDays = 30, int limit = 200}) async {
+    final res = await _api.get(
+        '/admin/crm/segments?type=$type&lapsed_days=$lapsedDays&limit=$limit');
+    final items = (res is Map ? res['items'] : null) as List? ?? const [];
+    return items
+        .map((e) => SegmentCustomer.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  /// Ringkasan kartu stempel/membership pelanggan di tenant ini (Fase 2).
+  /// GET /admin/memberships/customer/:id → null bila belum jadi member/tak ada program.
+  Future<CustomerMembershipInfo?> membership(String id) async {
+    final res = await _api.get('/admin/memberships/customer/$id');
+    if (res is! Map) return null;
+    return CustomerMembershipInfo.fromJson(Map<String, dynamic>.from(res));
+  }
+
   /// Tambah customer manual (CRM owner). POST /customers → customer terbuat.
   Future<Customer> create(Customer c) async {
     final res = await _api.post('/customers', body: c.toInput());
@@ -78,4 +97,65 @@ class CustomersRepository {
     final res = await _api.get('/public/validate-phone?phone=${Uri.encodeComponent(phone)}');
     return res is Map && res['valid'] == true;
   }
+}
+
+/// Ringkasan kartu stempel pelanggan (Fase 2) untuk detail pelanggan admin.
+class CustomerMembershipInfo {
+  final bool isMember;
+  final bool programActive;
+  final int threshold;
+  final int progress;
+  final int rewardAvailable;
+
+  const CustomerMembershipInfo({
+    this.isMember = false,
+    this.programActive = false,
+    this.threshold = 0,
+    this.progress = 0,
+    this.rewardAvailable = 0,
+  });
+
+  factory CustomerMembershipInfo.fromJson(Map<String, dynamic> j) {
+    final m = j['membership'];
+    final w = j['wallet'];
+    final p = j['program'];
+    int gi(dynamic v) => (v as num?)?.round() ?? 0;
+    return CustomerMembershipInfo(
+      isMember: m is Map,
+      programActive: p is Map && '${p['status'] ?? ''}' == 'active',
+      threshold: p is Map ? gi(p['threshold']) : 0,
+      progress: w is Map ? gi(w['current_cycle_progress']) : 0,
+      rewardAvailable: w is Map ? gi(w['reward_credits_available']) : 0,
+    );
+  }
+}
+
+/// Baris hasil segmentasi RFM CRM (Fase 3).
+class SegmentCustomer {
+  final String id;
+  final String name;
+  final String phone;
+  final int visits;
+  final int spent;
+  final DateTime? lastVisit;
+
+  const SegmentCustomer({
+    this.id = '',
+    this.name = '',
+    this.phone = '',
+    this.visits = 0,
+    this.spent = 0,
+    this.lastVisit,
+  });
+
+  factory SegmentCustomer.fromJson(Map<String, dynamic> j) => SegmentCustomer(
+        id: '${j['id'] ?? ''}',
+        name: '${j['name'] ?? ''}',
+        phone: '${j['phone'] ?? ''}',
+        visits: (j['visits'] as num?)?.round() ?? 0,
+        spent: (j['spent'] as num?)?.round() ?? 0,
+        lastVisit: j['last_visit'] != null
+            ? DateTime.tryParse('${j['last_visit']}')?.toLocal()
+            : null,
+      );
 }

@@ -612,7 +612,7 @@ class _IngredientPickerState extends State<_IngredientPicker> {
   }
 
   Widget _createForm() {
-    final units = ['g', 'kg', 'ml', 'l', 'pcs'];
+    final units = ['g', 'ml', 'pcs', 'lembar', 'sachet', 'pack', 'renceng'];
     return ListView(
       key: const ValueKey('create'),
       children: [

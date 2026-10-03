@@ -274,16 +274,18 @@ func defaultPlanFeatures() map[BillingPlan]map[Feature]struct{} {
 		FeatureAdvancedAnalytics,
 		FeatureInventory,
 		FeaturePricingRulesFlexible, // aturan harga fleksibel (bundel dgn analytics)
+		// Loyalty/membership (kartu stempel + reward) = nilai jual utama Pro untuk
+		// F&B pos_only (override loyalty spec D1: di-gate Pro, bukan Scale).
+		FeatureMembershipEnabled,
+		FeatureMembershipAutoJoin,
+		FeatureMembershipRewardRedeem,
+		FeatureMembershipAnalytics,
 	))
 	// DEPRECATED (di-hold, tak dijual): FeatureWhatsAppBroadcast, FeatureSmartDevice,
 	// FeatureCustomerImport — dikeluarkan dari semua tier. Benefit belum tersedia
 	// utuh di mobile; jangan di-gate+jual. Konstanta dipertahankan agar route yg
 	// masih mereferensikannya tetap kompilasi (efektif selalu 403 = terkunci).
 	scale := merge(pro, setOf(
-		FeatureMembershipEnabled,
-		FeatureMembershipAutoJoin,
-		FeatureMembershipRewardRedeem,
-		FeatureMembershipAnalytics,
 		FeatureRetentionAnalytics,
 		FeatureGrowthAnalytics,
 		FeatureMultiOutletEnabled,
