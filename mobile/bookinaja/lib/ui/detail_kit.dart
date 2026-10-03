@@ -300,17 +300,30 @@ class _DetailTimelineState extends State<DetailTimeline> {
     return IntrinsicHeight(
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Column(children: [
+          // Node bulat: isian lembut + ring berwarna agar menonjol & kebaca
+          // di atas latar kartu.
           Container(
-            width: 30, height: 30,
-            decoration: BoxDecoration(color: e.color.withValues(alpha: .12), shape: BoxShape.circle),
-            child: Icon(e.icon, size: 16, color: e.color),
+            width: 36, height: 36,
+            decoration: BoxDecoration(
+              color: e.color.withValues(alpha: .12),
+              shape: BoxShape.circle,
+              border: Border.all(color: e.color.withValues(alpha: .35), width: 1.5),
+            ),
+            child: Icon(e.icon, size: 18, color: e.color),
           ),
-          if (!last) Expanded(child: Container(width: 2, color: BK.line, margin: const EdgeInsets.symmetric(vertical: 2))),
+          // Garis penghubung dashed antar node.
+          if (!last)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: _DashedLine(color: BK.line),
+              ),
+            ),
         ]),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(
           child: Padding(
-            padding: EdgeInsets.only(bottom: last ? 0 : 16),
+            padding: EdgeInsets.only(top: 2, bottom: last ? 0 : 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(e.title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800))),
@@ -326,6 +339,41 @@ class _DetailTimelineState extends State<DetailTimeline> {
       ]),
     );
   }
+}
+
+/// Garis vertikal putus-putus (dashed) untuk konektor timeline.
+class _DashedLine extends StatelessWidget {
+  final Color color;
+  const _DashedLine({required this.color});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 2,
+        child: CustomPaint(painter: _DashedLinePainter(color), size: const Size(2, double.infinity)),
+      );
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+  const _DashedLinePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 4.0, gap = 4.0;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    double y = 0;
+    final x = size.width / 2;
+    while (y < size.height) {
+      canvas.drawLine(Offset(x, y), Offset(x, (y + dash).clamp(0, size.height)), paint);
+      y += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLinePainter old) => old.color != color;
 }
 
 // ── Sticky action bar ─────────────────────────────────────────────────────────

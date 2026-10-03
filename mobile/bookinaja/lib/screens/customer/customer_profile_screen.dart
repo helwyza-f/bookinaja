@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../config.dart';
 import '../../theme.dart';
 import '../../ui/app_version_info.dart';
 import '../../ui/toast.dart';
@@ -19,8 +20,9 @@ class CustomerProfileScreen extends StatelessWidget {
   const CustomerProfileScreen({super.key});
 
   /// Nomor CS untuk tautan bantuan WhatsApp (tanpa tanda +, format wa.me).
-  /// WABA resmi Bookinaja: +62 821-6463-0383.
-  static const _supportWa = '6282164630383';
+  /// Satu sumber dgn help merchant via [AppConfig.supportWhatsapp]
+  /// (WABA resmi Bookinaja: +62 821-6463-0383).
+  static String get _supportWa => AppConfig.supportWhatsapp;
 
   @override
   Widget build(BuildContext context) {

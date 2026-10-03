@@ -1280,12 +1280,23 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
             })
             .toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (_hasAttention(b)) ...[
-            const _SectionLabel('BUTUH PERHATIAN'),
-            const SizedBox(height: 9),
-            _AttentionBlock(bundle: b, openOrders: _openOrders),
-            const SizedBox(height: 18),
-          ],
+          // Blok "Butuh perhatian" dirender bila report bundle menandai perlu
+          // perhatian (piutang / txn belum lunas) ATAU ada bon terbuka dari
+          // sumber live (_openOrders). Bon terbuka tidak tercatat di /reports,
+          // jadi gate tak boleh hanya bergantung pada bundle `b`.
+          FutureBuilder<List<PosOrder>>(
+            future: _openOrders,
+            builder: (context, snap) {
+              final open = snap.data ?? const <PosOrder>[];
+              if (!_hasAttention(b) && open.isEmpty) return const SizedBox.shrink();
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const _SectionLabel('BUTUH PERHATIAN'),
+                const SizedBox(height: 9),
+                _AttentionBlock(bundle: b, openOrders: _openOrders),
+                const SizedBox(height: 18),
+              ]);
+            },
+          ),
           _SectionLabel('TRANSAKSI TERAKHIR', count: txns.length),
           const SizedBox(height: 9),
           if (txns.isEmpty)

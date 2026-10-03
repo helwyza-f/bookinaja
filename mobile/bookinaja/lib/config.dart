@@ -88,7 +88,7 @@ class AppConfig {
   /// --dart-define=SUPPORT_WHATSAPP=62812xxxxxxx
   static const String supportWhatsapp = String.fromEnvironment(
     'SUPPORT_WHATSAPP',
-    defaultValue: '',
+    defaultValue: '6282164630383',
   );
 
   /// URL dokumentasi/panduan (marketing web).

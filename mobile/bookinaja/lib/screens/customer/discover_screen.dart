@@ -293,12 +293,19 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ? SliverGrid(
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                       maxCrossAxisExtent: 460,
-                      mainAxisExtent: 330,
+                      // Tinggi tile cukup utk kasus tertinggi (hero + nama +
+                      // subline + lokasi + harga + chip kapabilitas). Kartu
+                      // di-Align ke atas agar border memeluk konten & sisa
+                      // ruang jadi gap grid, bukan ruang kosong di dalam kartu.
+                      mainAxisExtent: 348,
                       crossAxisSpacing: 14,
                       mainAxisSpacing: 14,
                     ),
                     delegate: SliverChildBuilderDelegate(
-                      (_, i) => _cardFor(list[i]),
+                      (_, i) => Align(
+                        alignment: Alignment.topCenter,
+                        child: _cardFor(list[i]),
+                      ),
                       childCount: list.length,
                     ),
                   )
