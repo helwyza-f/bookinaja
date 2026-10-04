@@ -67,7 +67,12 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
 
   // Kasir hanya menerima tunai + metode manual (butuh bukti). Pastikan tunai selalu ada.
   List<PosPaymentMethod> _buildMethods(List<PosPaymentMethod> source) {
-    final list = source.where((m) => m.isCash || m.isManual).toList();
+    // Hanya tunai & manual milik tenant. Metode ONLINE (mis. QRIS Bookinaja
+    // platform-managed) dikecualikan: itu untuk pembayaran customer & hanya
+    // diverifikasi tim Bookinaja — kasir tak bisa menyelesaikannya.
+    final list = source
+        .where((m) => (m.isCash || m.isManual) && !m.isOnline && !m.isBookinajaManaged)
+        .toList();
     if (!list.any((m) => m.isCash)) {
       list.insert(0, const PosPaymentMethod(code: 'cash', label: 'Tunai', category: 'cash', verificationType: 'cash'));
     }

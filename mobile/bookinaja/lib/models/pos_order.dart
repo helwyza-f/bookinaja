@@ -4,6 +4,8 @@ class PosPaymentMethod {
   final String label;
   final String category; // cash | qris | bank_transfer | ...
   final String verificationType; // cash | manual | gateway | auto
+  final String channel; // online | offline — online TAK boleh dibayar di kasir
+  final String provider; // mis. bookinaja_qris_static (platform-managed)
   final String instructions;
 
   const PosPaymentMethod({
@@ -11,6 +13,8 @@ class PosPaymentMethod {
     required this.label,
     required this.category,
     required this.verificationType,
+    this.channel = '',
+    this.provider = '',
     this.instructions = '',
   });
 
@@ -22,12 +26,23 @@ class PosPaymentMethod {
   /// Butuh unggah bukti + verifikasi admin (transfer/QRIS statis).
   bool get isManual => !isCash && verificationType.toLowerCase() == 'manual';
 
+  /// Metode online (mis. QRIS Bookinaja platform) — HANYA untuk pembayaran
+  /// customer, diverifikasi tim Bookinaja; kasir tak bisa menyelesaikannya.
+  bool get isOnline => channel.toLowerCase() == 'online';
+
+  /// QRIS Bookinaja platform-managed (dana & verifikasi milik platform).
+  bool get isBookinajaManaged =>
+      provider.toLowerCase() == 'bookinaja_qris_static' ||
+      code.toLowerCase() == 'bookinaja_qris_static';
+
   factory PosPaymentMethod.fromJson(Map<String, dynamic> j) {
     return PosPaymentMethod(
       code: '${j['code'] ?? ''}',
       label: '${j['display_name'] ?? j['label'] ?? j['code'] ?? 'Metode'}',
       category: '${j['category'] ?? ''}',
       verificationType: '${j['verification_type'] ?? ''}',
+      channel: '${j['channel'] ?? ''}',
+      provider: '${j['provider'] ?? ''}',
       instructions: '${j['instructions'] ?? ''}',
     );
   }
