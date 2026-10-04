@@ -70,11 +70,11 @@ export function CustomerPortalShell({ children }: { children: React.ReactNode })
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-2xl px-3 pb-28 pt-3 md:px-4">{children}</main>
+      <main className="mx-auto w-full max-w-2xl px-3 pb-24 pt-3 md:px-4">{children}</main>
 
-      {/* Pill mengambang bawah-tengah (mobile-style) */}
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-4">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-[#E2E6EE] bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-[#0b0f19]/95">
+      {/* Bar docked bawah (mirror tab-bar mobile): semua tab ikon + label. */}
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-[#E2E6EE] bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#060911]/95">
+        <div className="mx-auto flex max-w-2xl items-stretch justify-around px-2 pb-[env(safe-area-inset-bottom)] pt-1.5">
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = item.match(pathname);
@@ -83,15 +83,16 @@ export function CustomerPortalShell({ children }: { children: React.ReactNode })
                 key={item.href}
                 href={item.href}
                 prefetch={false}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2 rounded-full px-4 py-2.5 text-[12px] font-bold transition-all",
+                  "flex flex-1 flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-bold transition-colors",
                   active
-                    ? "bg-[#2F6BFF] text-white shadow-sm"
+                    ? "text-[#2F6BFF]"
                     : "text-[#8A93A8] hover:text-[#2F6BFF] dark:text-slate-400",
                 )}
               >
-                <Icon className="h-[18px] w-[18px]" />
-                <span className={cn(active ? "inline" : "hidden sm:inline")}>{item.label}</span>
+                <Icon className="h-[22px] w-[22px]" />
+                <span>{item.label}</span>
               </Link>
             );
           })}
