@@ -86,6 +86,14 @@ func (r *Repository) SetMembershipHook(h MembershipHook) { r.membership = h }
 // settle (no-op bila hook tak terpasang). Idempoten & aman: kegagalan accrual
 // TIDAK boleh menggagalkan pembayaran (money-path).
 func (r *Repository) applyLoyaltyTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	// Finalisasi redemption promo: reserved→redeemed saat order lunas. Sebelum
+	// ini redemption berstatus 'reserved' (di-apply ke bon terbuka) sehingga
+	// TAK memakan kuota; baru menghitung kuota setelah benar-benar dibayar.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE tenant_promo_redemptions SET status = 'redeemed'
+		WHERE sales_order_id = $1 AND status = 'reserved'`, orderID); err != nil {
+		return err
+	}
 	if r.loyalty != nil {
 		if err := r.loyalty.ApplyOrderSaleTx(ctx, tx, orderID); err != nil {
 			return err
@@ -626,7 +634,12 @@ func (r *Repository) SettleCash(ctx context.Context, tenantID, orderID uuid.UUID
 // pembayaran manual ditolak atau kasir membatalkan. Tidak menyentuh order yang
 // sudah paid/completed (uang sudah masuk).
 func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error {
-	_, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE sales_orders
 		SET
 			status = 'cancelled',
@@ -635,7 +648,18 @@ func (r *Repository) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) er
 		WHERE id = $1
 		  AND tenant_id = $2
 		  AND status IN ('open', 'pending_payment')`, orderID, tenantID)
-	return err
+	if err != nil {
+		return err
+	}
+	// Order dibatalkan → lepas redemption promo (yang masih 'reserved') agar tak
+	// memakan kuota. Hanya saat UPDATE benar-benar membatalkan baris.
+	if n, _ := res.RowsAffected(); n > 0 {
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM tenant_promo_redemptions WHERE sales_order_id = $1`, orderID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // SoftDelete menandai order terhapus (deleted_at) — TERSARING dari semua laporan
@@ -677,6 +701,12 @@ func (r *Repository) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID
 			if err := r.membership.ReverseOrderTx(ctx, tx, orderID); err != nil {
 				return err
 			}
+		}
+		// Lepas redemption promo (reserved/redeemed) → order terhapus tak boleh
+		// memakan kuota promo. Konsisten dgn reverse stok & stempel di atas.
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM tenant_promo_redemptions WHERE sales_order_id = $1`, orderID); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
@@ -1440,11 +1470,15 @@ func (r *Repository) ApplyOrderPromoTx(ctx context.Context, tenantID, orderID, p
 		DELETE FROM tenant_promo_redemptions WHERE sales_order_id = $1`, orderID); err != nil {
 		return err
 	}
+	// Status 'reserved' (bukan langsung 'redeemed') → belum memakan kuota promo
+	// sampai order lunas (di-flip ke 'redeemed' di applyLoyaltyTx saat settle).
+	// Mencegah kuota bocor oleh bon yang dibatalkan/ditinggalkan. Paritas dgn
+	// lifecycle redemption booking.
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO tenant_promo_redemptions (
 			id, promo_id, tenant_id, sales_order_id, customer_id, promo_code, discount_amount,
 			original_amount, final_amount, snapshot, status, redeemed_at, created_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'redeemed',NOW(),NOW())`,
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'reserved',NOW(),NOW())`,
 		uuid.New(), promoID, tenantID, orderID, customerID, code, discount, original, final, snapshot); err != nil {
 		return err
 	}

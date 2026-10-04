@@ -1184,21 +1184,39 @@ func (r *Repository) SegmentByTenant(ctx context.Context, tenantID uuid.UUID, se
 				), 'epoch'::timestamptz) AS last_visit
 			FROM customers c
 			LEFT JOIN LATERAL (
-				SELECT COUNT(*) FILTER (WHERE bk.status IN ('confirmed','pending','active','ongoing','completed')) AS visits,
+				-- Visit = kunjungan nyata (hadir/berjalan/selesai), BUKAN booking
+				-- 'pending'/'confirmed' yang belum terjadi. Selaras dgn spent (paid)
+				-- agar recency/frequency tak tercemar aktivitas belum-terpakai.
+				SELECT COUNT(*) FILTER (WHERE bk.status IN ('completed','active','ongoing')) AS visits,
 					COALESCE(SUM(CASE WHEN bk.payment_status IN ('settled','partial_paid','paid') THEN bk.grand_total ELSE 0 END), 0) AS spent,
-					MAX(bk.end_time) FILTER (WHERE bk.status IN ('completed','active','ongoing','confirmed','pending')) AS last_visit
+					MAX(bk.end_time) FILTER (WHERE bk.status IN ('completed','active','ongoing')) AS last_visit
 				FROM bookings bk WHERE bk.customer_id = c.id AND bk.tenant_id = $1
 			) b ON TRUE
 			LEFT JOIN LATERAL (
-				SELECT COUNT(*) FILTER (WHERE so.status <> 'cancelled') AS visits,
+				-- Visit = order yang benar-benar dibayar (bukan bon terbuka/belum
+				-- bayar yang status<>cancelled), biar win-back/lapsed akurat.
+				SELECT COUNT(*) FILTER (WHERE so.payment_status IN ('settled','partial_paid','paid')) AS visits,
 					COALESCE(SUM(CASE WHEN so.payment_status IN ('settled','partial_paid','paid') THEN so.grand_total ELSE 0 END), 0) AS spent,
-					MAX(COALESCE(so.completed_at, so.created_at)) FILTER (WHERE so.status <> 'cancelled') AS last_visit
+					MAX(COALESCE(so.completed_at, so.created_at)) FILTER (WHERE so.payment_status IN ('settled','partial_paid','paid')) AS last_visit
 				FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1
 			) o ON TRUE
 			WHERE EXISTS (SELECT 1 FROM bookings bk WHERE bk.customer_id = c.id AND bk.tenant_id = $1)
 			   OR EXISTS (SELECT 1 FROM sales_orders so WHERE so.customer_id = c.id AND so.tenant_id = $1)
 		) q
-		WHERE ` + segmentFilter(segType) + `
+		WHERE (` + segmentFilter(segType) + `)
+		  -- Hormati opt-out marketing: jangan munculkan pelanggan yg sudah
+		  -- berhenti berlangganan WA (via kontak WA tenant). Match nomor pada 9
+		  -- digit terakhir agar tahan beda format (08.. vs 62..). NOT EXISTS aman
+		  -- bila tenant belum punya akun/kontak WA.
+		  AND NOT EXISTS (
+		    SELECT 1 FROM whatsapp_contacts wc
+		    JOIN whatsapp_accounts wacc ON wacc.id = wc.account_id
+		    WHERE wacc.owner_type = 'tenant' AND wacc.owner_id = $1
+		      AND wc.marketing_opt_out = TRUE
+		      AND q.phone IS NOT NULL AND q.phone <> ''
+		      AND right(regexp_replace(wc.wa_phone, '\D', '', 'g'), 9)
+		          = right(regexp_replace(q.phone, '\D', '', 'g'), 9)
+		  )
 		ORDER BY q.last_visit DESC NULLS LAST
 		LIMIT $2`
 	args := []any{tenantID, limit}
