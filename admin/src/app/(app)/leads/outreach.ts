@@ -3,7 +3,7 @@ import type { Lead } from "@/lib/wa-crm";
 const TEMPLATE_KEY = "leads_outreach_template";
 
 export const DEFAULT_OUTREACH_TEMPLATE =
-  "Halo {nama} 👋 Saya dari Bookinaja. Kami bantu {usaha} kelola booking & kasir dalam satu aplikasi. Boleh saya kirim info singkatnya?";
+  "Halo {nama} 👋 Saya dari Bookinaja. Kami bantu bisnis {usaha} kelola booking, kasir & pembayaran dalam satu aplikasi — rapi tanpa ribet. Boleh saya kirim info singkatnya?";
 
 // getOutreachTemplate membaca template pesan dari localStorage (fallback default).
 export function getOutreachTemplate(): string {
@@ -25,7 +25,11 @@ export function setOutreachTemplate(v: string) {
 
 // fillTemplate mengisi placeholder dengan data lead (fallback wajar bila kosong).
 export function fillTemplate(tpl: string, lead: Lead): string {
-  const usaha = lead.business_category?.trim() || "usaha Anda";
+  // Kategori disisipkan sbg kata benda di dalam kalimat ("bisnis {usaha}"),
+  // jadi di-lowercase agar natural ("bisnis badminton", bukan "bisnis Badminton").
+  // Fallback "Anda" → "bisnis Anda" saat kategori tak diketahui.
+  const rawCat = lead.business_category?.trim();
+  const usaha = rawCat ? rawCat.toLowerCase() : "Anda";
   return tpl
     .replace(/\{nama\}/gi, lead.name?.trim() || "Kak")
     .replace(/\{usaha\}/gi, usaha)
