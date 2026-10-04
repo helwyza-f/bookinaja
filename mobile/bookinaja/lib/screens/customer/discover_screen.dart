@@ -24,6 +24,7 @@ import '../../state/my_bookings_controller.dart';
 import 'customer_notifications_screen.dart';
 import 'customer_auth_screen.dart';
 import 'tenant_profile_screen.dart';
+import 'table_scan_screen.dart';
 import 'explore_map_screen.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/mascot.dart';
@@ -412,6 +413,23 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           Row(
             children: [
               Expanded(child: _searchFieldV2()),
+              const SizedBox(width: 10),
+              // Scan QR meja — aksi sekunder (situasional, tak semua konteks),
+              // jadi gaya ringan (card + aksen), bukan FAB dominan.
+              InkWell(
+                borderRadius: BorderRadius.circular(BK.r16),
+                onTap: _openTableScan,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.circular(BK.r16),
+                    border: Border.all(color: BK.line),
+                  ),
+                  child: const Icon(Icons.qr_code_scanner_rounded, color: BK.accent, size: 20),
+                ),
+              ),
               const SizedBox(width: 10),
               InkWell(
                 borderRadius: BorderRadius.circular(BK.r16),
@@ -820,6 +838,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         userLng: _pos?.longitude,
       ),
     ));
+  }
+
+  /// Buka pemindai QR meja (aksi sekunder). TableScanScreen menangani navigasi
+  /// ke menu dine-in sendiri setelah QR terbaca.
+  void _openTableScan() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const TableScanScreen()),
+    );
   }
 
   List<String> _categories(List<TenantDirectoryItem> items) {
