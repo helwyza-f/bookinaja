@@ -72,6 +72,8 @@ export default function CustomerBookingDetail() {
   // Metode bayar disembunyikan sampai user menekan CTA (mirror mobile:
   // ringkasan + "Lanjutkan pembayaran" → langkah pilih metode).
   const [showPay, setShowPay] = useState(false);
+  // Pratinjau bukti pembayaran (lightbox) — paritas mobile "ketuk bukti".
+  const [proofPreview, setProofPreview] = useState<string | null>(null);
   const lastRealtimeToastRef = useRef("");
   const hasLoadedRef = useRef(false);
   const detailRefreshTimerRef = useRef<number | null>(null);
@@ -987,6 +989,64 @@ export default function CustomerBookingDetail() {
           </Sheet>
         ) : null}
 
+        {/* Riwayat pembayaran — daftar attempt + thumbnail bukti + status
+            (paritas mobile). */}
+        {paymentAttempts.length ? (
+          <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                Riwayat pembayaran
+              </p>
+              <Badge className="border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                {paymentAttempts.length} entri
+              </Badge>
+            </div>
+            <div className="space-y-2">
+              {paymentAttempts.map((a: any) => (
+                <div
+                  key={a.id}
+                  className="flex items-start gap-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]"
+                >
+                  {a.proof_url ? (
+                    <button
+                      type="button"
+                      onClick={() => setProofPreview(a.proof_url)}
+                      className="shrink-0 overflow-hidden rounded-lg"
+                      aria-label="Perbesar bukti pembayaran"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={a.proof_url} alt="Bukti pembayaran" className="h-12 w-12 object-cover" />
+                    </button>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-sm font-bold text-slate-950 dark:text-white">
+                        Rp {Number(a.amount || 0).toLocaleString("id-ID")}
+                        {attemptScopeLabel(a.payment_scope) ? ` · ${attemptScopeLabel(a.payment_scope)}` : ""}
+                      </p>
+                      <AttemptPill status={a.status} />
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                      {a.method_label || "Pembayaran"}
+                    </p>
+                    {a.proof_url ? (
+                      <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                        Ketuk bukti untuk perbesar
+                      </p>
+                    ) : null}
+                    {["rejected", "denied", "failed"].includes(String(a.status || "").toLowerCase()) &&
+                    a.admin_note ? (
+                      <p className="mt-0.5 text-[11px] text-rose-600 dark:text-rose-400">
+                        Catatan: {a.admin_note}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
         <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -1157,8 +1217,43 @@ export default function CustomerBookingDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Lightbox bukti pembayaran. */}
+      <Dialog open={!!proofPreview} onOpenChange={(o) => !o && setProofPreview(null)}>
+        <DialogContent className="max-w-lg rounded-3xl p-2">
+          <DialogHeader className="px-2 pt-2">
+            <DialogTitle className="text-sm">Bukti pembayaran</DialogTitle>
+          </DialogHeader>
+          {proofPreview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={proofPreview}
+              alt="Bukti pembayaran"
+              className="max-h-[70vh] w-full rounded-2xl object-contain"
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
+}
+
+function AttemptPill({ status }: { status?: string }) {
+  const s = String(status || "").toLowerCase();
+  if (s === "verified" || s === "approved" || s === "settled") {
+    return <Badge className="border-none bg-emerald-500 text-white">Terverifikasi</Badge>;
+  }
+  if (s === "rejected" || s === "denied" || s === "failed") {
+    return <Badge className="border-none bg-red-500 text-white">Ditolak</Badge>;
+  }
+  return <Badge className="border-none bg-amber-500 text-white">Menunggu verifikasi</Badge>;
+}
+
+function attemptScopeLabel(scope?: string) {
+  const s = String(scope || "").toLowerCase();
+  if (s === "deposit") return "DP";
+  if (s === "settlement") return "Pelunasan";
+  return "";
 }
 
 function MiniStat({
