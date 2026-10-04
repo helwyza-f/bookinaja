@@ -17,6 +17,11 @@ class CustomerOrderDetail {
   final String paymentStatus;
   final int subtotal;
   final int discountAmount;
+  /// Penyesuaian aturan harga (pricing rule): negatif = diskon, positif =
+  /// surcharge (mis. Happy Hour). Agregat; rinciannya di [pricingRuleNames].
+  final int pricingRuleDiscount;
+  /// Nama aturan harga yang berlaku (utk label baris, mirror web).
+  final List<String> pricingRuleNames;
   final int grandTotal;
   final int paidAmount;
   final int balanceDue;
@@ -40,6 +45,8 @@ class CustomerOrderDetail {
     this.paymentStatus = '',
     this.subtotal = 0,
     this.discountAmount = 0,
+    this.pricingRuleDiscount = 0,
+    this.pricingRuleNames = const [],
     this.grandTotal = 0,
     this.paidAmount = 0,
     this.balanceDue = 0,
@@ -138,6 +145,12 @@ class CustomerOrderDetail {
       paymentStatus: '${j['payment_status'] ?? ''}'.toLowerCase(),
       subtotal: money(j['subtotal']),
       discountAmount: money(j['discount_amount']),
+      pricingRuleDiscount: money(j['pricing_rule_discount']),
+      pricingRuleNames: asList(j['pricing_rule_snapshot'])
+          .whereType<Map>()
+          .map((e) => '${e['name'] ?? ''}')
+          .where((s) => s.isNotEmpty)
+          .toList(),
       grandTotal: total,
       paidAmount: paid,
       balanceDue: j['balance_due'] != null ? money(j['balance_due']) : (total - paid).clamp(0, total),

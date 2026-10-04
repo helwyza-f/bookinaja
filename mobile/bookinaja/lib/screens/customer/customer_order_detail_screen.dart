@@ -535,7 +535,15 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        if (o.discountAmount > 0) _row('Subtotal', 'Rp${rupiah(o.subtotal)}'),
+        // Tampilkan Subtotal bila ada penyesuaian (diskon ATAU aturan harga),
+        // agar total tak muncul "lebih mahal" tanpa penjelasan. Paritas web.
+        if (o.discountAmount > 0 || o.pricingRuleDiscount != 0)
+          _row('Subtotal', 'Rp${rupiah(o.subtotal)}'),
+        if (o.pricingRuleDiscount != 0)
+          _row(
+            o.pricingRuleNames.isNotEmpty ? o.pricingRuleNames.join(' • ') : 'Aturan harga',
+            '${o.pricingRuleDiscount < 0 ? '- ' : '+ '}Rp${rupiah(o.pricingRuleDiscount.abs())}',
+          ),
         if (o.discountAmount > 0)
           _row('Diskon', '- Rp${rupiah(o.discountAmount)}'),
         _row('Total', 'Rp${rupiah(o.grandTotal)}', strong: true),
