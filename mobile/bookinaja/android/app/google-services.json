@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "39127355505-3e9pnrevaf9sdlfcb8j53luhabqag4gc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.bookinaja.app",
+            "certificate_hash": "f5fac8f65aa3c077dc25d751b20203c09b8959b6"
+          }
+        },
+        {
           "client_id": "39127355505-6aljog9080vvr5sfvo5luhv2ctjl06gb.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -35,6 +43,14 @@
           "android_info": {
             "package_name": "id.bookinaja.app",
             "certificate_hash": "5681dae47a1bd5dad0423fe7bf36a964e4408790"
+          }
+        },
+        {
+          "client_id": "39127355505-ohuaflf5juqmubp4s97oehh6e12g5rav.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.bookinaja.app",
+            "certificate_hash": "1a76fb762d8199cfaf580dee3b496c0446acd750"
           }
         },
         {
