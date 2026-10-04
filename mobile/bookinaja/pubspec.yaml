@@ -116,11 +116,13 @@ dev_dependencies:
 # --- App icon: 3D blue "B" mark on light off-white, adaptive on Android.
 #     Launcher icon TERANG (splash tetap gelap, di bawah). ---
 flutter_launcher_icons:
-  image_path: "assets/branding/ic_light2_full_1024.png"
+  # B sama dgn splash (icon_logo_white_final) → launcher icon identik dgn B
+  # splash. Foreground B di-scale ~60% (aman dari mask adaptive safe-zone 66%).
+  image_path: "assets/branding/ic_b_full.png"
   android: true
   adaptive_icon_background: "#F2F6FB"
-  adaptive_icon_foreground: "assets/branding/ic_light2_foreground.png"
-  adaptive_icon_monochrome: "assets/branding/ic_light2_foreground.png"
+  adaptive_icon_foreground: "assets/branding/ic_b_fg.png"
+  adaptive_icon_monochrome: "assets/branding/ic_b_fg.png"
   min_sdk_android: 21
   remove_alpha_ios: true
   ios: true
@@ -132,8 +134,10 @@ flutter_launcher_icons:
 # --- Splash: Bookinaja wordmark LIGHT — latar off-white #F5FAFE (baked di aset),
 #     color disamakan agar handoff native→Flutter mulus. ---
 flutter_native_splash:
-  # Mark-only (tanpa wordmark) → aman dari crop lingkaran splash Android 12+.
-  # Native & Flutter SplashScreen pakai aset & latar sama → transisi mulus.
+  # Native & Flutter pakai MARK yang SAMA (icon_logo_white_final) di latar brand
+  # #F6F9FC → B di native identik dgn B di Flutter SplashScreen, transisi mulus
+  # (B tak melompat). icon_background_color disamakan dgn latar agar lingkaran
+  # splash Android 12 tak terlihat (menyatu dgn latar).
   color: "#F6F9FC"
   image: "assets/branding/icon_logo_white_final.png"
   android_12:
