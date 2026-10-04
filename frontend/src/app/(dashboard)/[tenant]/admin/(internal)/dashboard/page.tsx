@@ -16,7 +16,6 @@ import {
   Clock3,
   ImagePlus,
   Monitor,
-  PanelsTopLeft,
   RefreshCcw,
   Sparkles,
   Store,
@@ -953,20 +952,9 @@ export default function DashboardPage() {
 
 
   const quickActions = ownerOnly
-    ? [
-        { href: "/admin/bookings", label: "Bookings", icon: CalendarClock },
-        { href: "/admin/pos", label: "POS", icon: Sparkles },
-        { href: "/admin/resources", label: "Resources", icon: Monitor },
-        ...(firstRunOwnerMode
-          ? []
-          : [
-              {
-                href: "/admin/analytics",
-                label: "Analytics",
-                icon: PanelsTopLeft,
-              },
-            ]),
-      ]
+    ? // Owner punya sidebar sbg nav utama → tombol hero yg menduplikasi menu
+      // dihilangkan agar hero lebih lega (kurangi overwhelm). Sisakan Refresh.
+      ([] as Array<{ href: string; label: string; icon: LucideIcon }>)
     : ([
         canReadBookings
           ? { href: "/admin/bookings", label: "Bookings", icon: CalendarClock }
@@ -1115,7 +1103,9 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {glanceStats.length ? (
+        {/* Tenant baru (belum ada data): sembunyikan KPI serba-0 agar fokus ke
+            checklist onboarding, bukan lautan angka 0. */}
+        {glanceStats.length && !firstRunOwnerMode ? (
           <div className="grid grid-cols-2 gap-px border-t border-[var(--admin-line)] bg-[var(--admin-line)] sm:grid-cols-4">
             {glanceStats.map((stat) => (
               <div

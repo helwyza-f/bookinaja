@@ -1,9 +1,9 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, Moon, Sun } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "next-themes";
 import {
@@ -18,6 +18,8 @@ import {
 import { WorkspaceSwitcher } from "@/components/dashboard/workspace-switcher";
 import { NotificationBell } from "@/components/dashboard/notification-bell";
 import {
+  type AdminNavItem,
+  type WorkspaceUtilityNavItem,
   isAdminNavItemActive,
   MAIN_NAV_GROUP_ORDER,
   operationalNavItems,
@@ -82,6 +84,25 @@ export function Sidebar({
     return simpleOwnerUtilityNavKeys.includes(item.key);
   });
 
+  // Nav utama (harian) vs "Lainnya" (collapsible) — mirror mobile bottom-nav +
+  // MoreHub. Hanya berlaku saat sidebar terbuka; mode ikon tetap tampilkan semua.
+  const primaryItems = visibleOperationalItems.filter((i) => !i.secondary);
+  const secondaryItems = visibleOperationalItems.filter((i) => i.secondary);
+  const lainnyaUtilityItems = visibleUtilityItems.filter((i) => i.lainnya);
+  const pinnedUtilityItems = visibleUtilityItems.filter((i) => !i.lainnya);
+  const hasLainnya = secondaryItems.length > 0 || lainnyaUtilityItems.length > 0;
+  // Buka otomatis bila rute aktif berada di dalam "Lainnya" (akses direct-link).
+  const lainnyaActiveOnLoad = useMemo(
+    () =>
+      secondaryItems.some((i) => isAdminNavItemActive(pathname, i.href, operationalHrefs)) ||
+      lainnyaUtilityItems.some(
+        (i) => i.href && (pathname === i.href || pathname.startsWith(`${i.href}/`)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [lainnyaOpen, setLainnyaOpen] = useState(lainnyaActiveOnLoad);
+
   const itemBase = isCollapsed
     ? "mx-auto flex h-10 w-10 items-center justify-center rounded-xl"
     : "flex w-full items-center gap-3 rounded-xl px-3 py-2.5";
@@ -98,6 +119,100 @@ export function Sidebar({
       slug: "",
       role: userData?.role || "owner",
     };
+
+  const groupLabel = new Map(MAIN_NAV_GROUP_ORDER.map((g) => [g.key, g.label] as const));
+  const iconSize = isCollapsed ? "h-4.5 w-4.5" : "h-4 w-4";
+  const groupHeader = (text: string, key?: string) => (
+    <div
+      key={key ?? `grp-${text}`}
+      className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500"
+    >
+      {text}
+    </div>
+  );
+
+  // Satu baris nav operasional (Dashboard / Kalender / Laporan / dst).
+  const renderOpItem = (route: AdminNavItem) => {
+    const isActive = isAdminNavItemActive(pathname, route.href, operationalHrefs);
+    return (
+      <Tooltip key={route.href}>
+        <TooltipTrigger asChild>
+          <Link
+            href={route.href}
+            prefetch={false}
+            data-tour={route.href}
+            className={cn(itemBase, "transition-colors", isActive ? itemActive : itemIdle)}
+          >
+            <route.icon className={cn("shrink-0", iconSize)} />
+            {!isCollapsed ? <span className="truncate text-sm font-semibold">{route.label}</span> : null}
+          </Link>
+        </TooltipTrigger>
+        {isCollapsed ? (
+          <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
+            {route.label}
+          </TooltipContent>
+        ) : null}
+      </Tooltip>
+    );
+  };
+
+  // Satu baris utility (Profil bisnis / Page Builder / Bantuan / Settings / dst).
+  const renderUtilItem = (item: WorkspaceUtilityNavItem) => {
+    const active = item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`));
+    const Icon = item.icon;
+    const commonClass = cn(
+      itemBase,
+      "transition-colors",
+      active ? itemActive : itemIdle,
+      item.key === "upgrade" &&
+        "border border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-500/15",
+    );
+    const content = (
+      <>
+        <Icon className={cn("shrink-0", iconSize)} />
+        {!isCollapsed ? <span className="truncate text-sm font-semibold">{item.label}</span> : null}
+      </>
+    );
+    const node =
+      item.kind === "upgrade" ? (
+        <button type="button" onClick={onOpenUpgrade} className={commonClass}>{content}</button>
+      ) : item.kind === "settings" ? (
+        <button type="button" onClick={onOpenSettings} className={commonClass}>{content}</button>
+      ) : item.kind === "external" && item.href ? (
+        <a href={item.href} target="_blank" rel="noreferrer" className={commonClass}>{content}</a>
+      ) : item.href ? (
+        <Link href={item.href} prefetch={false} className={commonClass}>{content}</Link>
+      ) : null;
+    if (!node) return null;
+    return (
+      <Tooltip key={item.key}>
+        <TooltipTrigger asChild>{node}</TooltipTrigger>
+        {isCollapsed ? (
+          <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
+            {item.label}
+          </TooltipContent>
+        ) : null}
+      </Tooltip>
+    );
+  };
+
+  // Isi seksi "Lainnya" (expanded): item sekunder dikelompokkan + utility lainnya.
+  const renderLainnyaContent = () => {
+    const rows: ReactNode[] = [];
+    let prevGroup: string | undefined;
+    for (const route of secondaryItems) {
+      if (route.group && route.group !== prevGroup) {
+        rows.push(groupHeader(groupLabel.get(route.group) ?? "", `lgrp-${route.group}`));
+      }
+      prevGroup = route.group;
+      rows.push(renderOpItem(route));
+    }
+    if (lainnyaUtilityItems.length) {
+      rows.push(groupHeader("Tampilan & lainnya", "lgrp-util"));
+      for (const item of lainnyaUtilityItems) rows.push(renderUtilItem(item));
+    }
+    return rows;
+  };
 
   return (
     <div className="relative flex h-full flex-col bg-[var(--admin-surface)] font-sans text-slate-900 dark:text-white">
@@ -152,52 +267,33 @@ export function Sidebar({
       >
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide">
           <div className="flex flex-col gap-1">
-          {(() => {
-            const groupLabel = new Map(
-              MAIN_NAV_GROUP_ORDER.map((g) => [g.key, g.label] as const),
-            );
-            let prevGroup: string | undefined;
-            const rows: ReactNode[] = [];
-            for (const route of visibleOperationalItems) {
-              // Header grup niat (mirror more_hub) — hanya saat sidebar terbuka
-              // & grup berganti. Dashboard (tanpa grup) tak memicu header.
-              if (!isCollapsed && route.group && route.group !== prevGroup) {
-                rows.push(
-                  <div
-                    key={`grp-${route.group}`}
-                    className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500"
-                  >
-                    {groupLabel.get(route.group) ?? ""}
-                  </div>,
-                );
-              }
-              prevGroup = route.group;
-              const isActive = isAdminNavItemActive(pathname, route.href, operationalHrefs);
-              rows.push(
-                <Tooltip key={route.href}>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href={route.href}
-                      prefetch={false}
-                      data-tour={route.href}
-                      className={cn(itemBase, "transition-colors", isActive ? itemActive : itemIdle)}
+            {isCollapsed ? (
+              // Mode ikon: tampilkan semua destinasi (primary + Lainnya) sbg ikon.
+              visibleOperationalItems.map(renderOpItem)
+            ) : (
+              <>
+                {primaryItems.map(renderOpItem)}
+                {hasLainnya ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setLainnyaOpen((o) => !o)}
+                      aria-expanded={lainnyaOpen}
+                      className={cn(itemBase, "mt-1 transition-colors", itemIdle)}
                     >
-                      <route.icon className={cn("shrink-0", isCollapsed ? "h-4.5 w-4.5" : "h-4 w-4")} />
-                      {!isCollapsed ? (
-                        <span className="truncate text-sm font-semibold">{route.label}</span>
-                      ) : null}
-                    </Link>
-                  </TooltipTrigger>
-                  {isCollapsed ? (
-                    <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-                      {route.label}
-                    </TooltipContent>
-                  ) : null}
-                </Tooltip>,
-              );
-            }
-            return rows;
-          })()}
+                      <MoreHorizontal className="h-4 w-4 shrink-0" />
+                      <span className="flex-1 truncate text-left text-sm font-semibold">Lainnya</span>
+                      <ChevronDown
+                        className={cn("h-4 w-4 shrink-0 transition-transform", lainnyaOpen && "rotate-180")}
+                      />
+                    </button>
+                    {lainnyaOpen ? (
+                      <div className="flex flex-col gap-1">{renderLainnyaContent()}</div>
+                    ) : null}
+                  </>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
 
@@ -235,58 +331,9 @@ export function Sidebar({
                   </TooltipContent>
                 ) : null}
               </Tooltip>
-              {visibleUtilityItems.map((item) => {
-                const active =
-                  item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`));
-                const Icon = item.icon;
-                const commonClass = cn(
-                  itemBase,
-                  "transition-colors",
-                  active ? itemActive : itemIdle,
-                  item.key === "upgrade" &&
-                    "border border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-500/15",
-                );
-                const content = (
-                  <>
-                    <Icon className={cn("shrink-0", isCollapsed ? "h-4.5 w-4.5" : "h-4 w-4")} />
-                    {!isCollapsed ? (
-                      <span className="truncate text-sm font-semibold">{item.label}</span>
-                    ) : null}
-                  </>
-                );
-
-                const node =
-                  item.kind === "upgrade" ? (
-                    <button type="button" onClick={onOpenUpgrade} className={commonClass}>
-                      {content}
-                    </button>
-                  ) : item.kind === "settings" ? (
-                    <button type="button" onClick={onOpenSettings} className={commonClass}>
-                      {content}
-                    </button>
-                  ) : item.kind === "external" && item.href ? (
-                    <a href={item.href} target="_blank" rel="noreferrer" className={commonClass}>
-                      {content}
-                    </a>
-                  ) : item.href ? (
-                    <Link href={item.href} prefetch={false} className={commonClass}>
-                      {content}
-                    </Link>
-                  ) : null;
-
-                if (!node) return null;
-
-                return (
-                  <Tooltip key={item.key}>
-                    <TooltipTrigger asChild>{node}</TooltipTrigger>
-                    {isCollapsed ? (
-                      <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-                        {item.label}
-                      </TooltipContent>
-                    ) : null}
-                  </Tooltip>
-                );
-              })}
+              {/* Collapsed: semua utility jadi ikon. Expanded: hanya pinned
+                  (Bantuan/Settings/Upgrade); sisanya di dalam "Lainnya". */}
+              {(isCollapsed ? visibleUtilityItems : pinnedUtilityItems).map(renderUtilItem)}
             </div>
           </div>
         ) : null}

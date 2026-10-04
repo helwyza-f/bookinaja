@@ -51,6 +51,9 @@ export type AdminNavItem = {
   // `kasirEnabled`) — beda dari `modes`: di `booking_pos` ikut toggle
   // "Walk-in / customer" di Mode Aplikasi, bukan cuma app_mode saja.
   requiresKasir?: boolean;
+  // true → item masuk seksi "Lainnya" (collapsible), bukan nav utama. Mirror
+  // mobile: bottom-nav hanya destinasi harian; sisanya di MoreHub ("Lainnya").
+  secondary?: boolean;
 };
 
 export type WorkspaceUtilityNavItem = {
@@ -65,6 +68,9 @@ export type WorkspaceUtilityNavItem = {
   icon: LucideIcon;
   href?: string;
   kind: "route" | "upgrade" | "settings" | "external";
+  hint?: string;
+  // true → tampil di dalam seksi "Lainnya" (bukan pinned bawah).
+  lainnya?: boolean;
 };
 
 // Urutan grup niat untuk SIDEBAR UTAMA (beda dari settings): Dashboard pin di
@@ -79,19 +85,23 @@ export const MAIN_NAV_GROUP_ORDER: { key: NonNullable<AdminNavItem["group"]>; la
 // Mode-aware (mirror mobile): booking_only sembunyikan POS/Kasir/Menu;
 // pos_only sembunyikan Kalender/Bookings/Resources. Item tanpa `modes`
 // tampil di semua mode. Diurutkan per grup niat (Dashboard tetap paling atas).
+// Nav utama = destinasi HARIAN (mirror bottom-nav mobile): Dashboard, operasi
+// jual (Kalender/Bookings atau POS/Kasir sesuai mode), dan Laporan. Sisanya
+// (katalog, analitik, biaya) ditandai `secondary` → masuk seksi "Lainnya".
 export const operationalNavItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
   { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", group: "sell", modes: ["booking_only", "booking_pos"] },
   { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", group: "sell", modes: ["booking_only", "booking_pos"] },
   { label: "POS", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
   { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
-  { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"] },
-  { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"] },
-  { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"] },
-  { label: "Customers", icon: Users, href: "/admin/customers", group: "manage" },
-  { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance" },
-  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance" },
   { label: "Laporan", icon: ReceiptText, href: "/admin/reports", group: "finance" },
+  // --- "Lainnya" (collapsible) — dipakai sesekali, bukan tiap menit ---
+  { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"], secondary: true },
+  { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true },
+  { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true },
+  { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true },
+  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance", secondary: true },
+  { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true },
 ];
 
 export const simpleOwnerOperationalNavHrefs = [
@@ -119,9 +129,11 @@ export const simpleOwnerUtilityNavKeys: WorkspaceUtilityNavItem["key"][] = [
 
 export const workspaceUtilityNavItems: WorkspaceUtilityNavItem[] = [
   { key: "upgrade", label: "Upgrade", icon: CreditCard, kind: "upgrade" },
-  { key: "refer", label: "Refer & Earn", icon: Gift, href: "/admin/referral", kind: "route" },
-  { key: "business", label: "Profil bisnis", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route" },
-  { key: "page_builder", label: "Page Builder", icon: Wand2, href: "/admin/page-builder", kind: "route" },
+  // Masuk "Lainnya" (dipakai sesekali, bukan harian):
+  { key: "business", label: "Profil bisnis", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route", lainnya: true, hint: "Identitas, jam, branding, landing" },
+  { key: "page_builder", label: "Page Builder", icon: Wand2, href: "/admin/page-builder", kind: "route", lainnya: true, hint: "Susun halaman bisnis" },
+  { key: "refer", label: "Refer & Earn", icon: Gift, href: "/admin/referral", kind: "route", lainnya: true, hint: "Ajak teman, dapat bonus" },
+  // Pinned paling bawah (pintu lanjutan):
   { key: "guide", label: "Bantuan", icon: LifeBuoy, href: "/admin/help", kind: "route" },
   { key: "settings", label: "Settings", icon: Settings, kind: "settings" },
 ];
