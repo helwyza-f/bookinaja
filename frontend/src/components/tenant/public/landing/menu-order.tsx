@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { getCookie } from "cookies-next";
 import { toast } from "sonner";
 import { Minus, Plus, ShoppingBag, Loader2 } from "lucide-react";
@@ -114,7 +113,6 @@ export function MenuOrderProvider({
   primaryColor: string;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
   const [lines, setLines] = useState<Record<string, CartLine>>({});
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notes, setNotes] = useState("");
@@ -366,7 +364,11 @@ export function MenuOrderProvider({
       setLines({});
       setNotes("");
       setSheetOpen(false);
-      if (orderId) router.push(`/user/me/orders/${orderId}`);
+      // Detail order ada di portal customer (apex). Dari subdomain tenant,
+      // proxy me-redirect /user/* ke apex — jadi WAJIB hard-nav (seperti
+      // goLogin): soft router.push memicu RSC fetch lintas-origin yg bisa
+      // gagal (CORS) & user nyangkut di landing walau order sukses.
+      if (orderId) window.location.assign(`/user/me/orders/${orderId}`);
     } catch (err) {
       const message =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
