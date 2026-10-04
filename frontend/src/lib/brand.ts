@@ -18,3 +18,7 @@ export function bookinajaWaLink(
 ): string {
   return `https://wa.me/${BOOKINAJA_WA_NUMBER}?text=${encodeURIComponent(message)}`;
 }
+
+// Aplikasi Android di Google Play (package id = id.bookinaja.app).
+export const BOOKINAJA_ANDROID_PACKAGE = "id.bookinaja.app";
+export const BOOKINAJA_PLAY_URL = `https://play.google.com/store/apps/details?id=${BOOKINAJA_ANDROID_PACKAGE}`;
