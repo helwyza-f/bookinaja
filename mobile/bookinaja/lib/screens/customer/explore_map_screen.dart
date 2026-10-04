@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../models/discovery.dart';
 import '../../theme.dart';
+import '../../ui/toast.dart';
 import 'tenant_profile_screen.dart';
 
 /// Jelajah peta (dari "Lihat semua"): peta interaktif sebagai latar + marker per
@@ -36,6 +38,63 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
   // null = belum dihitung (peta belum idle) → tampilkan semua pinned dulu.
   List<TenantDirectoryItem>? _visible;
 
+  // Posisi user (titik biru). Diisi dari param pemanggil bila ada, atau diambil
+  // mandiri lewat Geolocator → map tak bergantung caller untuk menampilkan posisi.
+  LatLng? _userLatLng;
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.userLat != null && widget.userLng != null) {
+      _userLatLng = LatLng(widget.userLat!, widget.userLng!);
+    }
+    // Ambil/segarkan lokasi sendiri (silent) agar titik biru muncul walau
+    // caller tak mengopernya. Tak memindah kamera (biar fit-to-tenants dulu).
+    _ensureUserLocation();
+  }
+
+  /// Minta izin + ambil posisi user. [moveCamera] true → geser kamera ke user.
+  Future<void> _ensureUserLocation({bool moveCamera = false}) async {
+    if (_locating) return;
+    _locating = true;
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (moveCamera && mounted) BkToast.error(context, 'Izin lokasi ditolak');
+        return;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (moveCamera && mounted) BkToast.error(context, 'Aktifkan layanan lokasi (GPS)');
+        return;
+      }
+      final p = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition();
+      if (!mounted) return;
+      setState(() => _userLatLng = LatLng(p.latitude, p.longitude));
+      if (moveCamera) {
+        await _controller?.animateCamera(CameraUpdate.newLatLngZoom(_userLatLng!, 15));
+      }
+    } catch (_) {
+      if (moveCamera && mounted) BkToast.error(context, 'Gagal mengambil lokasi');
+    } finally {
+      _locating = false;
+    }
+  }
+
+  /// Recenter ke posisi user; bila belum ada, minta izin & ambil lalu geser.
+  Future<void> _goToMe() async {
+    final me = _userLatLng;
+    if (me != null) {
+      await _controller?.animateCamera(CameraUpdate.newLatLngZoom(me, 15));
+    } else {
+      await _ensureUserLocation(moveCamera: true);
+    }
+  }
+
   List<TenantDirectoryItem> get _pinned => widget.tenants
       .where((t) => t.latitude != null && t.longitude != null)
       .toList();
@@ -56,9 +115,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
   }
 
   LatLng get _initialTarget {
-    if (widget.userLat != null && widget.userLng != null) {
-      return LatLng(widget.userLat!, widget.userLng!);
-    }
+    if (_userLatLng != null) return _userLatLng!;
     final first = _pinned.isNotEmpty ? _pinned.first : null;
     if (first != null) return LatLng(first.latitude!, first.longitude!);
     return _fallback;
@@ -122,7 +179,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
           GoogleMap(
             initialCameraPosition: CameraPosition(target: _initialTarget, zoom: 12),
             markers: _markers,
-            myLocationEnabled: widget.userLat != null,
+            myLocationEnabled: _userLatLng != null,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
             onMapCreated: (c) async {
@@ -144,7 +201,11 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                 children: [
                   _circleBtn(Icons.arrow_back_rounded, () => Navigator.of(context).maybePop()),
                   const Spacer(),
-                  _circleBtn(Icons.center_focus_strong_rounded, _fitToTenants),
+                  Column(children: [
+                    _circleBtn(Icons.my_location_rounded, _goToMe),
+                    const SizedBox(height: 10),
+                    _circleBtn(Icons.center_focus_strong_rounded, _fitToTenants),
+                  ]),
                 ],
               ),
             ),
