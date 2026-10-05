@@ -78,6 +78,19 @@ Future<void> printReceiptManual(BuildContext context, PosResult r) async {
   }
 }
 
+/// Auto-cetak nota booking saat pembayaran BARU lunas — paritas dgn jalur POS
+/// ([autoPrintReceipt]). Senyap & non-blok: hanya bila owner mengaktifkan
+/// auto-print & printer siap (sambung-ulang otomatis bila perlu).
+Future<void> autoPrintBookingReceipt(BuildContext context, BookingDetail d) async {
+  try {
+    final cashier = context.read<AuthController>().account?.name ?? '';
+    final s = await loadReceiptSettings(context);
+    if (!s.printerAutoPrint) return;
+    if (!await ThermalPrinter.instance.ensureConnected()) return;
+    await printBookingReceipt(s, d, cashierName: cashier);
+  } catch (_) {}
+}
+
 /// Cetak nota thermal untuk booking (manual, dari layar Detail Booking). Sama
 /// seperti jalur kasir: beri umpan balik jelas bila printer belum terhubung.
 Future<void> printBookingReceiptManual(BuildContext context, BookingDetail d) async {

@@ -64,6 +64,8 @@ class _DetailView extends StatelessWidget {
     final c = context.read<BookingDetailController>();
     // Ambil CashController sebelum await (context aman) — dipakai bila settle tunai.
     final cash = cashSettled > 0 ? context.read<CashController>() : null;
+    // Status lunas SEBELUM aksi — untuk deteksi transisi → auto-cetak nota.
+    final wasSettled = c.detail?.isPaymentSettled ?? false;
     final toast = BkToast.loading(context, 'Memproses…');
     final ok = await action();
     if (ok) {
@@ -72,6 +74,12 @@ class _DetailView extends StatelessWidget {
       // pop laci saat pelunasan/DP tunai dari booking — paritas dgn POS/Kasir.
       if (cash != null) {
         cash.onCashSettled(amount: cashSettled, bookingId: bookingId);
+      }
+      // Auto-cetak nota saat booking BARU menjadi lunas (settle tunai, verifikasi
+      // bukti, atau DP yang melunasi) — paritas dgn auto-print POS. Senyap.
+      final d = c.detail;
+      if (context.mounted && d != null && !wasSettled && d.isPaymentSettled) {
+        autoPrintBookingReceipt(context, d);
       }
     } else {
       toast.error(c.actionError ?? 'Aksi gagal');
