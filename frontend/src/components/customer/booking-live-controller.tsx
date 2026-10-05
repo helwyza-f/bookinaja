@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -54,7 +54,13 @@ type ControllerProps = {
   // false → sembunyikan tombol "Akhiri Sesi" di dalam kartu (dipindah ke
   // sticky action bar halaman, paritas action bar app). Default true.
   completeInline?: boolean;
+  // false → sembunyikan tile "Tambah Durasi"; perpanjang dipicu dari luar via
+  // ref.openExtend() (paritas: Perpanjang ada di action bar app). Default true.
+  extendInline?: boolean;
 };
+
+// Handle imperatif agar halaman bisa membuka sheet perpanjang dari action bar.
+export type BookingLiveHandle = { openExtend: () => void };
 
 type ConfirmState =
   | {
@@ -116,7 +122,7 @@ function MobileSheet({
   );
 }
 
-export function BookingLiveController({
+export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerProps>(function BookingLiveController({
   active,
   booking,
   menuItems,
@@ -132,7 +138,8 @@ export function BookingLiveController({
   onOrderAddon,
   onComplete,
   completeInline = true,
-}: ControllerProps) {
+  extendInline = true,
+}: ControllerProps, ref) {
   const [extendOpen, setExtendOpen] = useState(false);
   const [fnbOpen, setFnbOpen] = useState(false);
   const [addonOpen, setAddonOpen] = useState(false);
@@ -141,6 +148,8 @@ export function BookingLiveController({
   const [addonSearch, setAddonSearch] = useState("");
   const [menuCart, setMenuCart] = useState<Record<string, CatalogItem & { quantity: number }>>({});
   const [addonCart, setAddonCart] = useState<Record<string, CatalogItem & { quantity: number }>>({});
+
+  useImperativeHandle(ref, () => ({ openExtend: () => setExtendOpen(true) }), []);
   const [selectedExtend, setSelectedExtend] = useState<number>(1);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -219,19 +228,21 @@ export function BookingLiveController({
       {/* Aksi sekunder ringkas (paritas mobile _sessionExtras) + aksi utama
           "Akhiri Sesi" menonjol full-width di bawah. */}
       <div className="grid grid-cols-2 gap-2">
-        <ActionTile
-          compact
-          disabled={!active || !canExtend}
-          title="Tambah Durasi"
-          icon={Timer}
-          tone="blue"
-          onClick={() => setExtendOpen(true)}
-        />
+        {extendInline ? (
+          <ActionTile
+            compact
+            disabled={!active || !canExtend}
+            title="Tambah Durasi"
+            icon={Timer}
+            tone="blue"
+            onClick={() => setExtendOpen(true)}
+          />
+        ) : null}
         {enableFnb ? (
           <ActionTile
             compact
             disabled={!active || !canOrderFnb}
-            title="Pesan Menu"
+            title="Tambah Menu"
             icon={Coffee}
             tone="orange"
             onClick={() => setFnbOpen(true)}
@@ -241,7 +252,7 @@ export function BookingLiveController({
           <ActionTile
             compact
             disabled={!active || !canOrderAddon}
-            title="Tambah Add-on"
+            title="Add-on"
             icon={PlusCircle}
             tone="emerald"
             onClick={() => setAddonOpen(true)}
@@ -408,7 +419,7 @@ export function BookingLiveController({
       />
     </div>
   );
-}
+});
 
 function ConfirmSheet({
   open,
