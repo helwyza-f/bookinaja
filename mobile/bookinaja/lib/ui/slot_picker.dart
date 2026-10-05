@@ -41,15 +41,15 @@ class BkSlotPicker extends StatefulWidget {
 
 // Klasifikasi periode dari menit-mentah jam-mulai — 3 bucket saja (Pagi/Siang/
 // Malam) biar tab tak sampai 5 & lebih simpel dipindai:
-//   Pagi 00:00–10:59 (termasuk dini hari) · Siang 11:00–17:59 (gabung siang+sore)
-//   · Malam 18:00–23:59.
-// Slot overnight (startMin ≥ 24 jam, lewat tengah malam) dinormalisasi ke jam
-// sebenarnya (% 24 jam) sehingga tetap masuk salah satu dari 3 bucket; karena
-// grup diurutkan by menit-mentah, tail overnight otomatis jatuh paling akhir.
+//   Pagi 00:00–10:59 · Siang 11:00–17:59 (gabung siang+sore) · Malam 18:00–23:59.
+// Slot LEWAT TENGAH MALAM (startMin ≥ 24 jam, mis. 00:00–01:00 dini hari pada
+// venue overnight) adalah LANJUTAN sesi malam ini — masukkan ke "Malam" agar
+// urut tepat setelah 23:xx, BUKAN ke "Pagi" (dulu di-%24j → menyaru jadi 00:00
+// pagi tadi & membingungkan: slot pagi muncul padahal hari sudah siang).
 String _periodOf(int startMin) {
-  final m = startMin % (24 * 60);
-  if (m < 11 * 60) return 'Pagi';
-  if (m < 18 * 60) return 'Siang';
+  if (startMin >= 24 * 60) return 'Malam';
+  if (startMin < 11 * 60) return 'Pagi';
+  if (startMin < 18 * 60) return 'Siang';
   return 'Malam';
 }
 
@@ -375,7 +375,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
         final s = future[i];
         final selected = s.label == widget.selected;
         final inSpan = startMin != null && spanEnd != null && s.startMin > startMin && s.startMin < spanEnd && s.available;
-        return _SlotChip(label: s.label, available: s.available, past: false, selected: selected, inSpan: inSpan, onTap: widget.onSelect == null ? null : () => widget.onSelect!(s.label));
+        return _SlotChip(label: s.label, available: s.available, past: false, selected: selected, inSpan: inSpan, nextDay: s.startMin >= 24 * 60, onTap: widget.onSelect == null ? null : () => widget.onSelect!(s.label));
       },
     );
 
@@ -402,9 +402,9 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
 
 class _SlotChip extends StatelessWidget {
   final String label;
-  final bool available, past, selected, inSpan;
+  final bool available, past, selected, inSpan, nextDay;
   final VoidCallback? onTap;
-  const _SlotChip({required this.label, required this.available, required this.past, required this.selected, required this.inSpan, required this.onTap});
+  const _SlotChip({required this.label, required this.available, required this.past, required this.selected, required this.inSpan, this.nextDay = false, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -435,8 +435,14 @@ class _SlotChip extends StatelessWidget {
             border: Border.all(color: border, width: (selected || inSpan) ? 1.5 : 1),
             boxShadow: selected ? [BoxShadow(color: BK.accent.withValues(alpha: .30), blurRadius: 8, offset: const Offset(0, 3))] : null,
           ),
-          child: Text(
-            label,
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: label),
+              // Penanda hari berikutnya utk slot lewat tengah malam (venue
+              // overnight) — mis. "00:00⁺¹" = dini hari besok, bukan pagi tadi.
+              if (nextDay)
+                const TextSpan(text: ' ⁺¹', style: TextStyle(fontWeight: FontWeight.w900)),
+            ]),
             style: BKText.bodySm.copyWith(
               fontWeight: FontWeight.w800,
               color: fg,
