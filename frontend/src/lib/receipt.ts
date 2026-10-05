@@ -29,11 +29,14 @@ type BluetoothRemoteGATTServiceLike = {
 };
 
 type BluetoothRemoteGATTServerLike = {
+  connected?: boolean;
   connect: () => Promise<BluetoothRemoteGATTServerLike>;
   getPrimaryService: (service: string) => Promise<BluetoothRemoteGATTServiceLike>;
 };
 
 type BluetoothDeviceLike = {
+  id?: string;
+  name?: string;
   gatt?: BluetoothRemoteGATTServerLike;
 };
 
@@ -43,6 +46,8 @@ type BluetoothNavigator = Navigator & {
       acceptAllDevices: boolean;
       optionalServices: string[];
     }) => Promise<BluetoothDeviceLike>;
+    // Perangkat yang sudah pernah diizinkan — untuk sambung-ulang tanpa prompt.
+    getDevices?: () => Promise<BluetoothDeviceLike[]>;
   };
 };
 
@@ -237,6 +242,91 @@ const PRINTER_SERVICE_IDS = [
   "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
 ];
 
+// id perangkat yang terakhir dipakai — disimpan agar bisa sambung-ulang senyap
+// via getDevices() tanpa memunculkan popup pemilih tiap cetak.
+const DEVICE_ID_KEY = "receipt_printer_device_id";
+
+const rememberDeviceId = (id?: string) => {
+  if (!id) return;
+  try {
+    window.localStorage.setItem(DEVICE_ID_KEY, id);
+  } catch {
+    // localStorage bisa diblokir (mode privat) — abaikan, cukup cache sesi.
+  }
+};
+
+const savedDeviceId = () => {
+  try {
+    return window.localStorage.getItem(DEVICE_ID_KEY);
+  } catch {
+    return null;
+  }
+};
+
+// Cache koneksi selama sesi tab agar cetak berikutnya tak perlu scan ulang.
+let sessionDevice: BluetoothDeviceLike | null = null;
+let sessionCharacteristic: BluetoothRemoteGATTCharacteristicLike | null = null;
+
+const connectAndFind = async (device: BluetoothDeviceLike) => {
+  if (!device.gatt) return null;
+  const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
+  const characteristic = await findWritablePrinterCharacteristic(server);
+  if (characteristic) {
+    sessionDevice = device;
+    sessionCharacteristic = characteristic;
+    rememberDeviceId(device.id);
+  }
+  return characteristic;
+};
+
+// Dapatkan channel tulis printer. Urutan: koneksi sesi yang masih hidup →
+// sambung-ulang senyap ke perangkat tersimpan (getDevices) → terakhir baru
+// munculkan popup requestDevice (butuh gestur pengguna; dipanggil dari klik).
+const acquirePrinterCharacteristic = async (
+  nav: BluetoothNavigator,
+  { allowPrompt }: { allowPrompt: boolean },
+): Promise<BluetoothRemoteGATTCharacteristicLike> => {
+  // 1. Koneksi sesi masih tersambung.
+  if (sessionDevice?.gatt?.connected && sessionCharacteristic) {
+    return sessionCharacteristic;
+  }
+  // 2. Perangkat sesi tersimpan tapi gatt putus → coba konek ulang.
+  if (sessionDevice) {
+    const reused = await connectAndFind(sessionDevice).catch(() => null);
+    if (reused) return reused;
+  }
+  // 3. Sambung-ulang senyap ke perangkat yang pernah diizinkan.
+  const wantId = savedDeviceId();
+  if (wantId && nav.bluetooth?.getDevices) {
+    try {
+      const devices = await nav.bluetooth.getDevices();
+      const match = devices.find((d) => d.id === wantId);
+      if (match) {
+        const silent = await connectAndFind(match).catch(() => null);
+        if (silent) return silent;
+      }
+    } catch {
+      // getDevices tak didukung/ditolak — lanjut ke prompt.
+    }
+  }
+  // 4. Terakhir: minta pengguna memilih printer (hanya saat diizinkan).
+  if (!allowPrompt || !nav.bluetooth) {
+    throw new Error("Printer belum terhubung. Pilih printer lalu coba lagi.");
+  }
+  const device = await nav.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: PRINTER_SERVICE_IDS,
+  });
+  if (!device.gatt) {
+    throw new Error("Printer tidak menyediakan koneksi GATT.");
+  }
+  const characteristic = await connectAndFind(device);
+  if (!characteristic) {
+    throw new Error("Printer Bluetooth tidak expose channel tulis yang didukung.");
+  }
+  return characteristic;
+};
+
 export const printReceiptBluetooth = async (
   settings: ReceiptSettings | null | undefined,
   booking: ReceiptBooking,
@@ -246,23 +336,19 @@ export const printReceiptBluetooth = async (
     throw new Error("Bluetooth printer hanya tersedia di Chrome/Edge lewat HTTPS atau localhost.");
   }
 
-  const device = await nav.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: PRINTER_SERVICE_IDS,
-  });
-  if (!device.gatt) {
-    throw new Error("Printer tidak menyediakan koneksi GATT.");
-  }
-
-  const server = await device.gatt.connect();
-  const characteristic = await findWritablePrinterCharacteristic(server);
-  if (!characteristic) {
-    throw new Error("Printer Bluetooth tidak expose channel tulis yang didukung.");
-  }
-
   const text = renderReceiptText(settings, booking);
   const payload = buildEscPosPayload(text);
-  await writeInChunks(characteristic, payload);
+
+  const characteristic = await acquirePrinterCharacteristic(nav, { allowPrompt: true });
+  try {
+    await writeInChunks(characteristic, payload);
+  } catch {
+    // Socket basi (sering di BLE thermal) → buang cache & sambung-ulang senyap
+    // sekali lagi tanpa prompt, lalu kirim ulang.
+    sessionCharacteristic = null;
+    const retry = await acquirePrinterCharacteristic(nav, { allowPrompt: false });
+    await writeInChunks(retry, payload);
+  }
 };
 
 const findWritablePrinterCharacteristic = async (server: BluetoothRemoteGATTServerLike) => {
