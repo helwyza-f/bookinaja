@@ -250,6 +250,46 @@ func (r *Repository) UpdateDiscoveryFeedSetting(ctx context.Context, enabled boo
 	return err
 }
 
+// GetSupportWhatsApp membaca nomor WhatsApp support (chat admin Bookinaja) yg
+// dikelola platform admin. Kosong bila belum di-set → pemanggil pakai fallback.
+func (r *Repository) GetSupportWhatsApp(ctx context.Context) (string, error) {
+	var row struct {
+		ValueJSON json.RawMessage `db:"value_json"`
+	}
+	err := r.db.GetContext(ctx, &row, `
+		SELECT value_json
+		FROM platform_feature_settings
+		WHERE key = 'support_contact'
+		LIMIT 1`)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	var payload struct {
+		WhatsApp string `json:"whatsapp"`
+	}
+	if err := json.Unmarshal(row.ValueJSON, &payload); err != nil {
+		return "", nil
+	}
+	return strings.TrimSpace(payload.WhatsApp), nil
+}
+
+// UpdateSupportWhatsApp menyimpan nomor WhatsApp support (digit saja, tanpa +).
+func (r *Repository) UpdateSupportWhatsApp(ctx context.Context, number string) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO platform_feature_settings (key, value_json, updated_at)
+		VALUES ('support_contact', jsonb_build_object('whatsapp', $1::text), NOW())
+		ON CONFLICT (key)
+		DO UPDATE SET
+			value_json = jsonb_build_object('whatsapp', $1::text),
+			updated_at = NOW()`,
+		strings.TrimSpace(number),
+	)
+	return err
+}
+
 func (r *Repository) GetPlanFeatureSettings(ctx context.Context) (*PlanFeatureSettings, error) {
 	if r.rdb != nil {
 		if cached, err := r.rdb.Get(ctx, r.getPlanFeatureMatrixCacheKey()).Result(); err == nil && strings.TrimSpace(cached) != "" {

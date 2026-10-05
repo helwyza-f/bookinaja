@@ -10,6 +10,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 	public := r.Group("/public")
 	{
 		public.GET("/app-version", cfg.PlatformHandler.PublicAppVersion)
+		public.GET("/app-config", cfg.PlatformHandler.PublicAppConfig)
 		public.GET("/tenant-id", cfg.TenantHandler.GetIDBySlug)
 		public.GET("/tenants", cfg.TenantHandler.ListPublicTenants)
 		public.GET("/business-categories", cfg.TenantHandler.PublicBusinessCategories)

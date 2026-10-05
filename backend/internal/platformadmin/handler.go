@@ -492,6 +492,51 @@ func (h *Handler) UpdateQRISPlatformSetting(c *gin.Context) {
 	})
 }
 
+// digitsOnly menyaring jadi angka saja (format wa.me, tanpa + / spasi).
+func digitsOnly(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// GetSupportSetting (platform admin) — baca nomor WA support.
+func (h *Handler) GetSupportSetting(c *gin.Context) {
+	wa, err := h.repo.GetSupportWhatsApp(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat setelan support"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"support_whatsapp": wa})
+}
+
+// UpdateSupportSetting (platform admin) — ubah nomor WA support.
+func (h *Handler) UpdateSupportSetting(c *gin.Context) {
+	var req struct {
+		SupportWhatsApp string `json:"support_whatsapp"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	wa := digitsOnly(req.SupportWhatsApp)
+	if err := h.repo.UpdateSupportWhatsApp(c.Request.Context(), wa); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menyimpan nomor support"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Nomor WhatsApp support diperbarui", "support_whatsapp": wa})
+}
+
+// PublicAppConfig (tanpa auth) — konfigurasi app runtime utk klien mobile,
+// mis. nomor WA support agar bisa diganti dari admin panel tanpa rebuild app.
+func (h *Handler) PublicAppConfig(c *gin.Context) {
+	wa, _ := h.repo.GetSupportWhatsApp(c.Request.Context())
+	c.JSON(http.StatusOK, gin.H{"support_whatsapp": wa})
+}
+
 func (h *Handler) GetDiscoveryFeedSetting(c *gin.Context) {
 	data, err := h.repo.GetDiscoveryFeedSetting(c.Request.Context())
 	if err != nil {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../data/app_runtime_config.dart';
 import '../theme.dart';
 import '../ui/analytics.dart';
 import '../ui/rate_service.dart';
@@ -38,7 +39,7 @@ class HelpSupportScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _section('Hubungi kami'),
-          if (AppConfig.supportWhatsappEnabled)
+          if (AppRuntimeConfig.instance.supportWhatsappEnabled)
             _tile(
               context,
               Icons.chat_outlined,
@@ -47,7 +48,7 @@ class HelpSupportScreen extends StatelessWidget {
               () {
                 AnalyticsService.instance.log('support_contact', {'channel': 'whatsapp'});
                 _launch(context,
-                    'https://wa.me/${AppConfig.supportWhatsapp}?text=${Uri.encodeComponent('Halo, saya butuh bantuan Bookinaja.')}');
+                    'https://wa.me/${AppRuntimeConfig.instance.supportWhatsapp}?text=${Uri.encodeComponent('Halo, saya butuh bantuan Bookinaja.')}');
               },
             ),
           _tile(

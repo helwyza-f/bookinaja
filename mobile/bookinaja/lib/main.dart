@@ -6,6 +6,7 @@ import 'api/api_client.dart';
 import 'data/token_store.dart';
 import 'data/session_refresher.dart';
 import 'data/feedback_settings.dart';
+import 'data/app_runtime_config.dart';
 import 'ui/deep_link_service.dart';
 import 'ui/analytics.dart';
 import 'ui/app_update_service.dart';
@@ -137,6 +138,8 @@ void main() async {
 
   // Cek kontrol update (soft/force) setelah UI siap — best-effort, non-blocking.
   binding.addPostFrameCallback((_) => AppUpdateService.instance.check());
+  // Muat config runtime (mis. nomor WA support dari admin panel) — best-effort.
+  AppRuntimeConfig.instance.load();
 
   runApp(
     BookinajaAdmin(
