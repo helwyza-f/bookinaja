@@ -51,6 +51,9 @@ type ControllerProps = {
   onOrderFnb: (cart: CatalogItem[]) => Promise<void>;
   onOrderAddon: (cart: CatalogItem[]) => Promise<void>;
   onComplete?: () => void;
+  // false → sembunyikan tombol "Akhiri Sesi" di dalam kartu (dipindah ke
+  // sticky action bar halaman, paritas action bar app). Default true.
+  completeInline?: boolean;
 };
 
 type ConfirmState =
@@ -128,6 +131,7 @@ export function BookingLiveController({
   onOrderFnb,
   onOrderAddon,
   onComplete,
+  completeInline = true,
 }: ControllerProps) {
   const [extendOpen, setExtendOpen] = useState(false);
   const [fnbOpen, setFnbOpen] = useState(false);
@@ -244,27 +248,29 @@ export function BookingLiveController({
           />
         ) : null}
       </div>
-      <Button
-        type="button"
-        disabled={!active || !canComplete}
-        onClick={() => {
-          if (!onComplete || !canComplete) return;
-          openConfirm({
-            kind: "complete",
-            title: "Akhiri sesi",
-            description: "Sesi akan ditutup dan pelunasan akan mengikuti status tagihan booking.",
-            confirmLabel: "Akhiri sesi",
-            tone: "slate",
-            action: async () => {
-              await onComplete();
-            },
-          });
-        }}
-        className="h-12 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
-      >
-        <ReceiptText className="mr-2 h-4 w-4" />
-        Akhiri Sesi
-      </Button>
+      {completeInline ? (
+        <Button
+          type="button"
+          disabled={!active || !canComplete}
+          onClick={() => {
+            if (!onComplete || !canComplete) return;
+            openConfirm({
+              kind: "complete",
+              title: "Akhiri sesi",
+              description: "Sesi akan ditutup dan pelunasan akan mengikuti status tagihan booking.",
+              confirmLabel: "Akhiri sesi",
+              tone: "slate",
+              action: async () => {
+                await onComplete();
+              },
+            });
+          }}
+          className="h-12 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
+        >
+          <ReceiptText className="mr-2 h-4 w-4" />
+          Akhiri Sesi
+        </Button>
+      ) : null}
 
       <MobileSheet
         open={extendOpen}

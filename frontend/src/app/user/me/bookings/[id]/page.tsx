@@ -11,10 +11,12 @@ import {
   Ban,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Clock3,
   Copy,
   CreditCard,
   Lock,
+  Play,
   ReceiptText,
   UtensilsCrossed,
   Wallet,
@@ -69,6 +71,9 @@ export default function CustomerBookingDetail() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const [endSessionOpen, setEndSessionOpen] = useState(false);
+  const [endingSession, setEndingSession] = useState(false);
   // Metode bayar disembunyikan sampai user menekan CTA (mirror mobile:
   // ringkasan + "Lanjutkan pembayaran" → langkah pilih metode).
   const [showPay, setShowPay] = useState(false);
@@ -835,6 +840,7 @@ export default function CustomerBookingDetail() {
               onOrderFnb={handleAddFnb}
               onOrderAddon={handleAddons}
               onComplete={handleCompleteSession}
+              completeInline={false}
             />
           </Card>
         ) : null}
@@ -1128,37 +1134,78 @@ export default function CustomerBookingDetail() {
             </Badge>
           </div>
 
-          <div className="space-y-2">
-            {(booking.events || []).length ? (
-              booking.events.map((event: any) => (
-                <div
-                  key={event.id}
-                  className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-950 dark:text-white">
-                        {event.title || event.event_type}
-                      </p>
-                      <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                        {event.description || event.event_type}
-                      </p>
+          {(() => {
+            const all = (booking.events || []) as any[];
+            if (!all.length) {
+              return <EmptyState label="Timeline belum tersedia untuk booking ini." />;
+            }
+            // Ringkas: tampilkan kejadian terbaru, lipat yg lama (paritas timeline
+            // admin "Lihat N kejadian sebelumnya"). Event urut lama→baru.
+            const N = 4;
+            const hidden = Math.max(all.length - N, 0);
+            const visible = showAllEvents ? all : all.slice(-N);
+            const visual = (title: string) => {
+              const t = (title || "").toLowerCase();
+              if (t.includes("batal") || t.includes("cancel") || t.includes("tolak"))
+                return { Icon: Ban, cls: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" };
+              if (t.includes("dp") || t.includes("deposit"))
+                return { Icon: ReceiptText, cls: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300" };
+              if (t.includes("lunas") || t.includes("bayar") || t.includes("pembayaran"))
+                return { Icon: Wallet, cls: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300" };
+              if (t.includes("mulai"))
+                return { Icon: Play, cls: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300" };
+              if (t.includes("selesai") || t.includes("akhir"))
+                return { Icon: CheckCircle2, cls: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300" };
+              if (t.includes("konfirmasi"))
+                return { Icon: CheckCircle2, cls: "bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300" };
+              return { Icon: Clock3, cls: "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300" };
+            };
+            const when = (iso?: string) => {
+              if (!iso) return "";
+              const d = parseISO(iso);
+              const sameDay = d.toDateString() === now.toDateString();
+              return format(d, sameDay ? "HH:mm" : "dd MMM, HH:mm", { locale: idLocale });
+            };
+            return (
+              <div className="space-y-0.5">
+                {hidden > 0 && !showAllEvents ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllEvents(true)}
+                    className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-[var(--bookinaja-600)]"
+                  >
+                    <ChevronDown className="h-4 w-4" /> Lihat {hidden} kejadian sebelumnya
+                  </button>
+                ) : null}
+                {visible.map((event: any) => {
+                  const { Icon, cls } = visual(event.title || event.event_type);
+                  const sub = [event.actor_name || event.actor_type, event.description]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <div key={event.id} className="flex items-start gap-3 py-2">
+                      <div className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", cls)}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                            {event.title || event.event_type}
+                          </p>
+                          <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
+                            {when(event.created_at)}
+                          </span>
+                        </div>
+                        {sub ? (
+                          <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">{sub}</p>
+                        ) : null}
+                      </div>
                     </div>
-                    <Badge className="border-none bg-white text-slate-600 dark:bg-white/10 dark:text-slate-200">
-                      {event.actor_type}
-                    </Badge>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-                    {event.created_at
-                      ? format(parseISO(event.created_at), "dd MMM yyyy, HH:mm", { locale: idLocale })
-                      : "-"}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <EmptyState label="Timeline belum tersedia untuk booking ini." />
-            )}
-          </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </Card>
 
         <Button
@@ -1227,6 +1274,61 @@ export default function CustomerBookingDetail() {
               className="max-h-[70vh] w-full rounded-2xl object-contain"
             />
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Sticky action bar (paritas action bar app): aksi utama sesi aktif di
+          bawah, di atas bottom-nav portal. Aksi sekunder tetap di kartu kontrol. */}
+      {hasPaidDp && isActiveStatus ? (
+        <>
+          <div className="h-20" aria-hidden />
+          <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#0b0f19]/95">
+            <div className="mx-auto w-full max-w-2xl px-3 py-2.5">
+              <Button
+                onClick={() => setEndSessionOpen(true)}
+                className="h-12 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
+              >
+                <ReceiptText className="mr-2 h-4 w-4" />
+                Akhiri Sesi
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      <Dialog open={endSessionOpen} onOpenChange={(o) => !endingSession && setEndSessionOpen(o)}>
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Akhiri sesi?</DialogTitle>
+            <DialogDescription>
+              Sesi akan ditutup dan pelunasan mengikuti status tagihan booking.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              variant="outline"
+              className="rounded-2xl"
+              onClick={() => setEndSessionOpen(false)}
+              disabled={endingSession}
+            >
+              Kembali
+            </Button>
+            <Button
+              className="rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+              onClick={async () => {
+                setEndingSession(true);
+                try {
+                  await handleCompleteSession();
+                  setEndSessionOpen(false);
+                } finally {
+                  setEndingSession(false);
+                }
+              }}
+              disabled={endingSession}
+            >
+              {endingSession ? "Mengakhiri..." : "Akhiri sesi"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

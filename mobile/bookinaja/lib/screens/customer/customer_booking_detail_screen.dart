@@ -217,6 +217,12 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   _sectionLabel('Riwayat pembayaran'),
                   _attemptsCard(d),
                 ],
+                // Timeline aktivitas — komponen bersama (paritas admin): ikon/warna
+                // per-event + lipat kejadian lama. Dulu hanya ada di web & admin.
+                if (d.events.isNotEmpty) ...[
+                  _sectionLabel('Timeline'),
+                  DetailTimeline(entries: [for (final e in d.events) _bookingEntry(e)]),
+                ],
                 if (d.cancellationReason.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _cancelReasonCard(d),
@@ -1046,6 +1052,43 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           Text(title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: color)),
         ],
       );
+
+  // Map TimelineEvent → entry (ikon/warna per jenis) — selaras timeline admin.
+  DetailTimelineEntry _bookingEntry(TimelineEvent e) {
+    final t = e.title.toLowerCase();
+    IconData icon;
+    Color color;
+    if (t.contains('batal') || t.contains('cancel') || t.contains('tolak')) {
+      (icon, color) = (Icons.block_rounded, BK.crit);
+    } else if (t.contains('lunas') || t.contains('bayar') || t.contains('pembayaran')) {
+      (icon, color) = (Icons.account_balance_wallet_rounded, BK.live);
+    } else if (t.contains('mulai')) {
+      (icon, color) = (Icons.play_arrow_rounded, BK.live);
+    } else if (t.contains('selesai') || t.contains('akhir')) {
+      (icon, color) = (Icons.check_circle_rounded, BK.live);
+    } else if (t.contains('konfirmasi')) {
+      (icon, color) = (Icons.verified_rounded, BK.accent);
+    } else if (t.contains('dp') || t.contains('deposit')) {
+      (icon, color) = (Icons.payments_rounded, BK.pend);
+    } else {
+      (icon, color) = (Icons.history_rounded, BK.ink3);
+    }
+    final sub = [
+      if (e.actorName.isNotEmpty) e.actorName else e.actorType,
+      if (e.description.isNotEmpty) e.description,
+    ].where((s) => s.isNotEmpty).join(' · ');
+    return DetailTimelineEntry(icon: icon, color: color, title: e.title, subtitle: sub.isEmpty ? null : sub, time: _when(e.createdAt));
+  }
+
+  static String _when(String iso) {
+    final d = DateTime.tryParse(iso)?.toLocal();
+    if (d == null) return '';
+    final hm = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final now = DateTime.now();
+    if (d.year == now.year && d.month == now.month && d.day == now.day) return hm;
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${d.day} ${mon[d.month - 1]} $hm';
+  }
 
   Widget _row(String k, String v, {bool strong = false, bool danger = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
