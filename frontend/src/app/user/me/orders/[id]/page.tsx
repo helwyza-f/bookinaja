@@ -157,7 +157,12 @@ export default function CustomerOrderDetailPage() {
 
   const cancelOrder = async () => {
     if (busy) return;
-    if (!window.confirm("Batalkan pesanan? Hanya bisa sebelum dapur mulai menyiapkan.")) return;
+    if (
+      !window.confirm(
+        "Batalkan pesanan? Pesanan ini belum dibayar — pembatalan gratis, tanpa biaya. Hanya bisa sebelum dapur mulai menyiapkan.",
+      )
+    )
+      return;
     setBusy(true);
     try {
       await api.post(`/user/me/orders/${params.id}/cancel`);

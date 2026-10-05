@@ -126,11 +126,15 @@ export async function updateBookinajaPayoutAccount(input: {
   payout_account_name: string;
   payout_account_number: string;
 }) {
-  const res = await api.put<BookinajaPayoutAccount>(
+  const res = await api.put<{ message: string; data: BookinajaPayoutAccount }>(
     "/admin/bookinaja-payout-account",
-    input,
+    {
+      bank_name: input.payout_bank_name,
+      account_name: input.payout_account_name,
+      account_number: input.payout_account_number,
+    },
   );
-  return res.data;
+  return res.data.data;
 }
 
 // Terms mengembalikan 404 saat belum diterbitkan platform — anggap null.

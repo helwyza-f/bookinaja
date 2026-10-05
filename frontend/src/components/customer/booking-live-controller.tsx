@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,16 @@ type ControllerProps = {
   onOrderFnb: (cart: CatalogItem[]) => Promise<void>;
   onOrderAddon: (cart: CatalogItem[]) => Promise<void>;
   onComplete?: () => void;
+  // false → sembunyikan tombol "Akhiri Sesi" di dalam kartu (dipindah ke
+  // sticky action bar halaman, paritas action bar app). Default true.
+  completeInline?: boolean;
+  // false → sembunyikan tile "Tambah Durasi"; perpanjang dipicu dari luar via
+  // ref.openExtend() (paritas: Perpanjang ada di action bar app). Default true.
+  extendInline?: boolean;
 };
+
+// Handle imperatif agar halaman bisa membuka sheet perpanjang dari action bar.
+export type BookingLiveHandle = { openExtend: () => void };
 
 type ConfirmState =
   | {
@@ -113,7 +122,7 @@ function MobileSheet({
   );
 }
 
-export function BookingLiveController({
+export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerProps>(function BookingLiveController({
   active,
   booking,
   menuItems,
@@ -128,7 +137,9 @@ export function BookingLiveController({
   onOrderFnb,
   onOrderAddon,
   onComplete,
-}: ControllerProps) {
+  completeInline = true,
+  extendInline = true,
+}: ControllerProps, ref) {
   const [extendOpen, setExtendOpen] = useState(false);
   const [fnbOpen, setFnbOpen] = useState(false);
   const [addonOpen, setAddonOpen] = useState(false);
@@ -137,6 +148,8 @@ export function BookingLiveController({
   const [addonSearch, setAddonSearch] = useState("");
   const [menuCart, setMenuCart] = useState<Record<string, CatalogItem & { quantity: number }>>({});
   const [addonCart, setAddonCart] = useState<Record<string, CatalogItem & { quantity: number }>>({});
+
+  useImperativeHandle(ref, () => ({ openExtend: () => setExtendOpen(true) }), []);
   const [selectedExtend, setSelectedExtend] = useState<number>(1);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -212,18 +225,24 @@ export function BookingLiveController({
 
   return (
     <div className="space-y-3">
+      {/* Aksi sekunder ringkas (paritas mobile _sessionExtras) + aksi utama
+          "Akhiri Sesi" menonjol full-width di bawah. */}
       <div className="grid grid-cols-2 gap-2">
-        <ActionTile
-          disabled={!active || !canExtend}
-          title="Tambah Durasi"
-          icon={Timer}
-          tone="blue"
-          onClick={() => setExtendOpen(true)}
-        />
+        {extendInline ? (
+          <ActionTile
+            compact
+            disabled={!active || !canExtend}
+            title="Tambah Durasi"
+            icon={Timer}
+            tone="blue"
+            onClick={() => setExtendOpen(true)}
+          />
+        ) : null}
         {enableFnb ? (
           <ActionTile
+            compact
             disabled={!active || !canOrderFnb}
-            title="Pesan Menu"
+            title="Tambah Menu"
             icon={Coffee}
             tone="orange"
             onClick={() => setFnbOpen(true)}
@@ -231,18 +250,19 @@ export function BookingLiveController({
         ) : null}
         {enableAddons ? (
           <ActionTile
+            compact
             disabled={!active || !canOrderAddon}
-            title="Tambah Add-on"
+            title="Add-on"
             icon={PlusCircle}
             tone="emerald"
             onClick={() => setAddonOpen(true)}
           />
         ) : null}
-        <ActionTile
+      </div>
+      {completeInline ? (
+        <Button
+          type="button"
           disabled={!active || !canComplete}
-          title="Akhiri Sesi"
-          icon={ReceiptText}
-          tone="slate"
           onClick={() => {
             if (!onComplete || !canComplete) return;
             openConfirm({
@@ -256,9 +276,12 @@ export function BookingLiveController({
               },
             });
           }}
-          filled
-        />
-      </div>
+          className="h-12 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
+        >
+          <ReceiptText className="mr-2 h-4 w-4" />
+          Akhiri Sesi
+        </Button>
+      ) : null}
 
       <MobileSheet
         open={extendOpen}
@@ -396,7 +419,7 @@ export function BookingLiveController({
       />
     </div>
   );
-}
+});
 
 function ConfirmSheet({
   open,
@@ -467,6 +490,7 @@ function ActionTile({
   tone,
   disabled,
   filled,
+  compact,
   onClick,
 }: {
   title: string;
@@ -474,8 +498,19 @@ function ActionTile({
   tone: "blue" | "orange" | "emerald" | "slate";
   disabled?: boolean;
   filled?: boolean;
+  compact?: boolean;
   onClick?: () => void;
 }) {
+  const iconBox = cn(
+    "flex items-center justify-center rounded-xl",
+    compact ? "h-8 w-8" : "mb-3 h-9 w-9",
+    !filled && tone === "blue" && "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300",
+    !filled && tone === "orange" && "bg-orange-50 text-orange-500 dark:bg-orange-500/10 dark:text-orange-300",
+    !filled && tone === "emerald" && "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300",
+    filled
+      ? "bg-white/10 text-white dark:bg-slate-950/10 dark:text-slate-950"
+      : tone === "slate" && "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200",
+  );
   return (
     <Button
       type="button"
@@ -483,23 +518,15 @@ function ActionTile({
       variant="outline"
       onClick={onClick}
       className={cn(
-        "h-auto min-h-[82px] flex-col items-start justify-between rounded-[1.25rem] px-3 py-3 text-left",
+        "h-auto rounded-[1.25rem] text-left",
+        // Compact: ikon + label sebaris (ringkas, paritas mobile). Default: tile tinggi.
+        compact ? "min-h-[56px] flex-row items-center gap-2.5 px-3 py-2.5" : "min-h-[82px] flex-col items-start justify-between px-3 py-3",
         filled
           ? "border-slate-950 bg-slate-950 text-white hover:bg-slate-800 dark:border-white dark:bg-white dark:text-slate-950"
           : "border-slate-200 bg-white text-slate-950 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06]",
       )}
     >
-      <div
-        className={cn(
-          "mb-3 flex h-9 w-9 items-center justify-center rounded-xl",
-          !filled && tone === "blue" && "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300",
-          !filled && tone === "orange" && "bg-orange-50 text-orange-500 dark:bg-orange-500/10 dark:text-orange-300",
-          !filled && tone === "emerald" && "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300",
-          filled
-            ? "bg-white/10 text-white dark:bg-slate-950/10 dark:text-slate-950"
-            : tone === "slate" && "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200",
-        )}
-      >
+      <div className={iconBox}>
         <Icon className="h-4 w-4" />
       </div>
       <span className="text-sm font-semibold">{title}</span>

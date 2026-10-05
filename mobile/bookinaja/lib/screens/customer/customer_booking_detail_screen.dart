@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../ui/mascot.dart';
+import '../../ui/adaptive_sheet.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
 import '../../models/booking_detail.dart';
@@ -217,6 +218,12 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   _sectionLabel('Riwayat pembayaran'),
                   _attemptsCard(d),
                 ],
+                // Timeline aktivitas — komponen bersama (paritas admin): ikon/warna
+                // per-event + lipat kejadian lama. Dulu hanya ada di web & admin.
+                if (d.events.isNotEmpty) ...[
+                  _sectionLabel('Timeline'),
+                  DetailTimeline(entries: [for (final e in d.events) _bookingEntry(e)]),
+                ],
                 if (d.cancellationReason.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _cancelReasonCard(d),
@@ -347,7 +354,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _addFnb() async {
     final repo = context.read<CustomerBookingRepository>();
-    final picked = await showModalBottomSheet<List<({String id, int qty})>>(
+    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
@@ -372,7 +379,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _addAddon(BookingDetail d) async {
     final repo = context.read<CustomerBookingRepository>();
-    final picked = await showModalBottomSheet<List<({String id, int qty})>>(
+    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
@@ -551,7 +558,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       return;
     }
     final repo = context.read<CustomerBookingRepository>();
-    final picked = await showModalBottomSheet<({DateTime start, DateTime end})>(
+    final picked = await showAdaptiveSheet<({DateTime start, DateTime end})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: BK.bg,
@@ -924,7 +931,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   }
 
   Future<void> _confirmCancel(BookingDetail d) async {
-    final reason = await _askCancel(d.cancelRequireReason);
+    final reason = await _askCancel(d);
     if (reason == null || !mounted) return; // urung
     final repo = context.read<CustomerBookingRepository>();
     await _runAction(() => repo.cancel(widget.bookingId, reason: reason), success: 'Booking dibatalkan');
@@ -945,7 +952,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _confirmExtend(BookingDetail d) async {
     final repo = context.read<CustomerBookingRepository>();
-    final units = await showModalBottomSheet<int>(
+    final units = await showAdaptiveSheet<int>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
@@ -980,7 +987,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   /// Dialog konfirmasi batal. Return null = urung; string (bisa kosong bila tak
   /// wajib) = lanjut batalkan. Kalau [requireReason], teks wajib diisi.
-  Future<String?> _askCancel(bool requireReason) {
+  Future<String?> _askCancel(BookingDetail d) {
+    final requireReason = d.cancelRequireReason;
+    // Perjelas konsekuensi biaya: belum bayar → gratis; sudah bayar → refund
+    // mengikuti kebijakan tenant.
+    final unpaid = d.paidAmount <= 0;
+    final consequence = unpaid
+        ? 'Booking ini belum dibayar — pembatalan gratis, tanpa biaya.'
+        : 'Kamu sudah membayar Rp${rupiah(d.paidAmount)}. Pengembalian dana mengikuti kebijakan tenant.';
     final ctrl = TextEditingController();
     return showDialog<String>(
       context: context,
@@ -994,7 +1008,9 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Tindakan ini tidak bisa dibatalkan.', style: BKText.bodyMdN),
+                Text(consequence, style: BKText.bodyMdN),
+                const SizedBox(height: 6),
+                const Text('Tindakan ini tidak bisa diurungkan.', style: BKText.smallN),
                 const SizedBox(height: 12),
                 TextField(
                   controller: ctrl,
@@ -1037,6 +1053,43 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           Text(title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: color)),
         ],
       );
+
+  // Map TimelineEvent → entry (ikon/warna per jenis) — selaras timeline admin.
+  DetailTimelineEntry _bookingEntry(TimelineEvent e) {
+    final t = e.title.toLowerCase();
+    IconData icon;
+    Color color;
+    if (t.contains('batal') || t.contains('cancel') || t.contains('tolak')) {
+      (icon, color) = (Icons.block_rounded, BK.crit);
+    } else if (t.contains('lunas') || t.contains('bayar') || t.contains('pembayaran')) {
+      (icon, color) = (Icons.account_balance_wallet_rounded, BK.live);
+    } else if (t.contains('mulai')) {
+      (icon, color) = (Icons.play_arrow_rounded, BK.live);
+    } else if (t.contains('selesai') || t.contains('akhir')) {
+      (icon, color) = (Icons.check_circle_rounded, BK.live);
+    } else if (t.contains('konfirmasi')) {
+      (icon, color) = (Icons.verified_rounded, BK.accent);
+    } else if (t.contains('dp') || t.contains('deposit')) {
+      (icon, color) = (Icons.payments_rounded, BK.pend);
+    } else {
+      (icon, color) = (Icons.history_rounded, BK.ink3);
+    }
+    final sub = [
+      if (e.actorName.isNotEmpty) e.actorName else e.actorType,
+      if (e.description.isNotEmpty) e.description,
+    ].where((s) => s.isNotEmpty).join(' · ');
+    return DetailTimelineEntry(icon: icon, color: color, title: e.title, subtitle: sub.isEmpty ? null : sub, time: _when(e.createdAt));
+  }
+
+  static String _when(String iso) {
+    final d = DateTime.tryParse(iso)?.toLocal();
+    if (d == null) return '';
+    final hm = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final now = DateTime.now();
+    if (d.year == now.year && d.month == now.month && d.day == now.day) return hm;
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return '${d.day} ${mon[d.month - 1]} $hm';
+  }
 
   Widget _row(String k, String v, {bool strong = false, bool danger = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),

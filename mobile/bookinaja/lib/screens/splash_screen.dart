@@ -23,7 +23,7 @@ class _SplashScreenState extends State<SplashScreen>
   // WAJIB sama dengan `color:` & `android_12.color:` di flutter_native_splash.
   static const Color _brandLight = Color(0xFFF6F9FC); // design-ok: brand splash light, samakan dgn native
   // Glow brand-blue (#2F6BFF) dipakai langsung sbg 0x14/0x00 di RadialGradient.
-  static const Color _taglineInk = Color(0xFF8A93A8); // abu lembut utk tagline
+  static const Color _taglineInk = Color(0xFF8A93A8); // design-ok: abu lembut one-off utk tagline splash
 
   // --- Geometri (semua dari analisis piksel aset resmi 1254²) ---
   static const double _markW = 313; // == 313dp native → B identik, tak melompat saat handoff.
@@ -100,7 +100,7 @@ class _SplashScreenState extends State<SplashScreen>
                         gradient: RadialGradient(
                           center: Alignment(0, -0.08),
                           radius: 0.9,
-                          colors: [Color(0x142F6BFF), Color(0x00F6F9FC)],
+                          colors: [Color(0x142F6BFF), Color(0x00F6F9FC)], // design-ok: glow brand-blue one-off splash
                           stops: [0.0, 1.0],
                         ),
                       ),

@@ -424,6 +424,7 @@ class PosController extends ChangeNotifier {
     promoBusy = true;
     promoError = null;
     notifyListeners();
+    final createdHere = _pendingOrderId == null;
     try {
       final id = await _ensureOrder();
       final order = await _repo.applyPromo(id, code);
@@ -433,6 +434,8 @@ class PosController extends ChangeNotifier {
       return true;
     } catch (e) {
       promoError = '$e'.replaceFirst('Exception: ', '');
+      // Atomik: order yg baru dibuat utk percobaan promo yg gagal jangan disisakan.
+      if (createdHere) _rollbackFreshOrder();
       return false;
     } finally {
       promoBusy = false;
@@ -471,6 +474,7 @@ class PosController extends ChangeNotifier {
     rewardBusy = true;
     rewardError = null;
     notifyListeners();
+    final createdHere = _pendingOrderId == null;
     try {
       final id = await _ensureOrder();
       final order = await _repo.applyReward(id);
@@ -483,6 +487,8 @@ class PosController extends ChangeNotifier {
       return true;
     } catch (e) {
       rewardError = '$e'.replaceFirst('Exception: ', '');
+      // Atomik: order yg baru dibuat utk percobaan ini jangan ditinggalkan.
+      if (createdHere) _rollbackFreshOrder();
       return false;
     } finally {
       rewardBusy = false;
@@ -525,6 +531,17 @@ class PosController extends ChangeNotifier {
     final id = _pendingOrderId;
     _pendingOrderId = null;
     _resetPromo();
+    if (id != null) _repo.cancelOrder(id).catchError((_) {});
+  }
+
+  /// Rollback order pending yg BARU dibuat dalam percobaan apply promo/reward yg
+  /// gagal — agar tak meninggalkan transaksi hantu (notif "Pesanan baru") saat
+  /// kasir baru "mengecek". TIDAK menyentuh state promo/reward/error agar pesan
+  /// gagal tetap bisa ditampilkan pemanggil. Hanya dipanggil bila order memang
+  /// dibuat oleh percobaan ini (createdHere).
+  void _rollbackFreshOrder() {
+    final id = _pendingOrderId;
+    _pendingOrderId = null;
     if (id != null) _repo.cancelOrder(id).catchError((_) {});
   }
 

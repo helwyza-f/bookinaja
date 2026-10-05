@@ -1779,7 +1779,13 @@ func (s *Service) emitOrderRealtime(eventType string, order *Order, meta map[str
 
 	// Push "pesanan masuk" ke staff tenant untuk order BARU (best-effort, async).
 	// Kecualikan pelaku (kasir yang membuat) agar tak menotifikasi diri sendiri.
-	if s.notifier != nil && strings.Contains(strings.ToLower(eventType), "created") {
+	//
+	// HANYA untuk self-order customer (order.created). Order bikinan KASIR
+	// (order.menu.created) TIDAK memicu push: order itu dibuat di konter oleh
+	// staf sendiri — sering lazy (saat cek promo/reward/buka bon) sebelum benar2
+	// dikomit — jadi push "Pesanan baru" prematur & bising. Order kasir tetap
+	// tampil di POS lane lewat realtime publish di atas.
+	if s.notifier != nil && eventType == "order.created" {
 		title := "Pesanan baru"
 		body := order.ResourceName
 		if body == "" {

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../config.dart';
+import '../../data/app_runtime_config.dart';
 import '../../theme.dart';
 import '../../ui/app_version_info.dart';
 import '../../ui/toast.dart';
@@ -20,9 +20,8 @@ class CustomerProfileScreen extends StatelessWidget {
   const CustomerProfileScreen({super.key});
 
   /// Nomor CS untuk tautan bantuan WhatsApp (tanpa tanda +, format wa.me).
-  /// Satu sumber dgn help merchant via [AppConfig.supportWhatsapp]
-  /// (WABA resmi Bookinaja: +62 821-6463-0383).
-  static String get _supportWa => AppConfig.supportWhatsapp;
+  /// Runtime dari admin panel ([AppRuntimeConfig]), fallback default build.
+  static String get _supportWa => AppRuntimeConfig.instance.supportWhatsapp;
 
   @override
   Widget build(BuildContext context) {
@@ -142,8 +141,11 @@ class CustomerProfileScreen extends StatelessWidget {
           // --- Menu bantuan & legal ---
           _sectionLabel('BANTUAN & INFORMASI'),
           _group([
-            _MenuItem(Icons.chat_bubble_outline_rounded, 'Bantuan', 'Chat customer service via WhatsApp',
-                () => _openHelp(context), tint: BK.live),
+            // Tampil hanya bila nomor WA support tersedia (runtime dari admin
+            // panel, fallback default build) — paritas gating sisi admin.
+            if (AppRuntimeConfig.instance.supportWhatsappEnabled)
+              _MenuItem(Icons.chat_bubble_outline_rounded, 'Bantuan', 'Chat customer service via WhatsApp',
+                  () => _openHelp(context), tint: BK.live),
             _MenuItem(Icons.description_outlined, 'Syarat & ketentuan', '', () => _openTerms(context)),
             _MenuItem(Icons.privacy_tip_outlined, 'Kebijakan privasi', '', () => _openPrivacy(context)),
             _MenuItem(Icons.info_outline, 'Tentang Bookinaja', 'Versi ${AppVersionInfo.plain}', () => _openAbout(context)),

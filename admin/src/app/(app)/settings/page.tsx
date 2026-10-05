@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AppVersionCard } from "@/components/app-version-card";
+import { SupportSettingsCard } from "@/components/support-settings-card";
 import { QrisBookinajaSettingsCard } from "@/components/qris-bookinaja-settings-card";
 import { QrisTermsSettingsCard } from "@/components/qris-terms-settings-card";
 
@@ -124,6 +125,8 @@ export default function SettingsPage() {
       <QrisTermsSettingsCard />
 
       <AppVersionCard />
+
+      <SupportSettingsCard />
     </div>
   );
 }

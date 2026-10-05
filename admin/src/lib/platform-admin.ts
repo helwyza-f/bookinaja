@@ -414,6 +414,21 @@ export async function updateQRISPlatformSetting(payload: QRISPlatformSetting) {
   return res.data?.data as QRISPlatformSetting;
 }
 
+export type SupportSetting = { support_whatsapp: string };
+
+export function getPlatformSupportSetting() {
+  return safeGet<SupportSetting>("/platform/support-settings", {
+    support_whatsapp: "",
+  });
+}
+
+export async function updatePlatformSupportSetting(supportWhatsapp: string) {
+  const res = await api.put("/platform/support-settings", {
+    support_whatsapp: supportWhatsapp,
+  });
+  return res.data as SupportSetting;
+}
+
 export type QRISTermsVersion = {
   id: string;
   version: string;

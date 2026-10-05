@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../utils/cdn_image.dart';
 import '../ui/toast.dart';
+import '../ui/adaptive_sheet.dart';
 import '../ui/responsive.dart';
 import '../ui/status.dart';
 import '../ui/mascot.dart';
@@ -425,7 +426,7 @@ class _KasirScreenState extends State<KasirScreen> {
   Future<void> _openCart(BuildContext context) async {
     final ctrl = context.read<PosController>();
     // 'pay' = lanjut ke pembayaran; 'open' = simpan sebagai pesanan terbuka.
-    final action = await showModalBottomSheet<String>(
+    final action = await showAdaptiveSheet<String>(
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
@@ -912,6 +913,9 @@ class _CartBody extends StatelessWidget {
     final ctrl = context.watch<PosController>();
     final lines = ctrl.cart;
     final empty = lines.isEmpty;
+    // Reward membership hanya ditawarkan bila fitur tebus reward aktif di plan —
+    // tak perlu menampilkan tombol yg pasti gagal saat fitur nonaktif.
+    final rewardEnabled = context.read<AuthController>().hasFeature('membership_reward_redeem_enabled');
 
     final list = empty
         ? const Center(
@@ -1039,7 +1043,7 @@ class _CartBody extends StatelessWidget {
           if (!empty) _CustomerRow(ctrl: ctrl),
           if (!empty) _TableRow(ctrl: ctrl),
           if (!empty) _PromoRow(ctrl: ctrl),
-          if (!empty && ctrl.hasCustomer) _RewardRow(ctrl: ctrl),
+          if (!empty && ctrl.hasCustomer && rewardEnabled) _RewardRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
           // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal —
           // harga tetap dikonfirmasi saat pesanan dibuat.
@@ -1668,7 +1672,7 @@ Future<T?> _showPosPicker<T>(
       ),
     );
   }
-  return showModalBottomSheet<T>(
+  return showAdaptiveSheet<T>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -2259,7 +2263,7 @@ Future<void> _openPayment(BuildContext context, PosController ctrl) async {
   if (ctrl.cartCount == 0) return;
   // Order belum dibuat di titik ini — dibuat saat konfirmasi bayar, jadi
   // menutup sheet tanpa bayar tidak meninggalkan order menggantung.
-  final outcome = await showModalBottomSheet<PosPaymentOutcome>(
+  final outcome = await showAdaptiveSheet<PosPaymentOutcome>(
     context: context,
     backgroundColor: BK.card,
     isScrollControlled: true,

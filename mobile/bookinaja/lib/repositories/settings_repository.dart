@@ -126,14 +126,17 @@ class SettingsRepository {
     final res = await _api.put(
       '/admin/bookinaja-payout-account',
       body: {
-        'payout_bank_name': bankName,
-        'payout_account_name': accountName,
-        'payout_account_number': accountNumber,
+        'bank_name': bankName,
+        'account_name': accountName,
+        'account_number': accountNumber,
       },
     );
-    return BookinajaPayoutAccount.fromJson(
-      res is Map ? Map<String, dynamic>.from(res) : {},
-    );
+    // Response dibungkus {message, data} oleh backend.
+    final map = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+    final data = map['data'] is Map
+        ? Map<String, dynamic>.from(map['data'] as Map)
+        : map;
+    return BookinajaPayoutAccount.fromJson(data);
   }
 
   /// Terms aktif; null bila belum diterbitkan platform (404).
