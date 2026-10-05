@@ -415,8 +415,8 @@ export default function CustomerBookingDetail() {
   const paymentLabel = useMemo(() => {
     if (paymentStatus === "settled") return "Lunas";
     if (paymentStatus === "awaiting_verification") return "Menunggu Verifikasi";
-    if (paymentStatus === "partial_paid") return "DP masuk";
-    if (paymentStatus === "paid") return balanceDue > 0 ? "DP masuk" : "Lunas";
+    if (paymentStatus === "partial_paid") return balanceDue > 0 ? "Menunggu pelunasan" : "DP masuk";
+    if (paymentStatus === "paid") return balanceDue > 0 ? "Menunggu pelunasan" : "Lunas";
     if (paymentStatus === "pending") return "Menunggu Pembayaran";
     if (paymentStatus === "expired") return "Kadaluarsa";
     if (paymentStatus === "failed") return "Gagal";
@@ -1033,17 +1033,7 @@ export default function CustomerBookingDetail() {
             </div>
           ) : null}
 
-          {paySurface ? (
-            <Button
-              onClick={() => setShowPay(true)}
-              className="mt-4 h-12 w-full rounded-2xl bg-blue-600 text-base font-semibold text-white hover:bg-blue-500"
-            >
-              <Wallet className="mr-2 h-4 w-4" />
-              {paySurface.scope === "settlement"
-                ? `Lunasi sisa · Rp ${paySurface.amount.toLocaleString("id-ID")}`
-                : "Lanjutkan pembayaran"}
-            </Button>
-          ) : null}
+          {/* CTA bayar/lunasi dipindah ke sticky action bar bawah (paritas mobile). */}
         </Card>
 
         {/* Metode bayar dibuka sebagai sheet (mirror layar bayar mobile). */}
@@ -1343,26 +1333,54 @@ export default function CustomerBookingDetail() {
 
       {/* Sticky action bar (paritas action bar app): aksi utama sesi aktif di
           bawah, di atas bottom-nav portal. Aksi sekunder tetap di kartu kontrol. */}
-      {hasPaidDp && isActiveStatus ? (
+      {/* Action bar bawah tetap (paritas _actionBar mobile): sesi aktif →
+          Perpanjang/Selesai; selain itu & perlu bayar → Batalkan + bayar/lunasi. */}
+      {(hasPaidDp && isActiveStatus) || paySurface ? (
         <>
           <div className="h-20" aria-hidden />
           <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#0b0f19]/95">
             <div className="mx-auto flex w-full max-w-2xl items-stretch gap-2 px-3 py-2.5">
-              <Button
-                variant="outline"
-                onClick={() => liveRef.current?.openExtend()}
-                className="h-12 flex-1 rounded-2xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
-              >
-                <Timer className="mr-2 h-4 w-4" />
-                Perpanjang
-              </Button>
-              <Button
-                onClick={() => setEndSessionOpen(true)}
-                className="h-12 flex-[2] rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
-              >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-                Selesai sesi
-              </Button>
+              {hasPaidDp && isActiveStatus ? (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => liveRef.current?.openExtend()}
+                    className="h-12 flex-1 rounded-2xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
+                  >
+                    <Timer className="mr-2 h-4 w-4" />
+                    Perpanjang
+                  </Button>
+                  <Button
+                    onClick={() => setEndSessionOpen(true)}
+                    className="h-12 flex-[2] rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
+                  >
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                    Selesai sesi
+                  </Button>
+                </>
+              ) : paySurface ? (
+                <>
+                  {booking?.can_customer_cancel ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => setCancelOpen(true)}
+                      className="h-12 flex-1 rounded-2xl border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    >
+                      <Ban className="mr-2 h-4 w-4" />
+                      Batalkan
+                    </Button>
+                  ) : null}
+                  <Button
+                    onClick={() => setShowPay(true)}
+                    className="h-12 flex-[2] rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
+                  >
+                    <Wallet className="mr-2 h-4 w-4" />
+                    {paySurface.scope === "settlement"
+                      ? `Lunasi sisa · Rp ${paySurface.amount.toLocaleString("id-ID")}`
+                      : "Lanjutkan pembayaran"}
+                  </Button>
+                </>
+              ) : null}
             </div>
           </div>
         </>

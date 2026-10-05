@@ -374,7 +374,9 @@ class BookingDetail {
   String get paymentLabel {
     if (isPaymentSettled) return 'Lunas';
     if (paymentStatus == 'partial_paid' || paymentStatus == 'paid') {
-      return isFullMode ? 'Pembayaran masuk' : 'DP masuk';
+      if (isFullMode) return 'Pembayaran masuk';
+      // Masih ada sisa → tekankan kewajiban pelunasan (lebih jelas dari "DP masuk").
+      return balanceDue > 0 ? 'Menunggu pelunasan' : 'DP masuk';
     }
     if (paymentStatus == 'awaiting_verification') return 'Menunggu verifikasi';
     if (paymentStatus == 'expired') return 'Kadaluarsa';
