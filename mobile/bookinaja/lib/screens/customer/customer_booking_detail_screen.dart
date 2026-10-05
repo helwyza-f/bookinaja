@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../theme.dart';
 import '../../ui/mascot.dart';
+import '../../ui/adaptive_sheet.dart';
 import '../../ui/skeletons.dart';
 import '../../ui/error_text.dart';
 import '../../models/booking_detail.dart';
@@ -353,7 +354,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _addFnb() async {
     final repo = context.read<CustomerBookingRepository>();
-    final picked = await showModalBottomSheet<List<({String id, int qty})>>(
+    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
@@ -378,7 +379,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _addAddon(BookingDetail d) async {
     final repo = context.read<CustomerBookingRepository>();
-    final picked = await showModalBottomSheet<List<({String id, int qty})>>(
+    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
@@ -557,7 +558,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       return;
     }
     final repo = context.read<CustomerBookingRepository>();
-    final picked = await showModalBottomSheet<({DateTime start, DateTime end})>(
+    final picked = await showAdaptiveSheet<({DateTime start, DateTime end})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: BK.bg,
@@ -951,7 +952,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   Future<void> _confirmExtend(BookingDetail d) async {
     final repo = context.read<CustomerBookingRepository>();
-    final units = await showModalBottomSheet<int>(
+    final units = await showAdaptiveSheet<int>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,

@@ -16,6 +16,7 @@ import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
 import '../models/permissions.dart';
 import '../ui/session_widgets.dart';
+import '../ui/adaptive_sheet.dart';
 import '../ui/detail_kit.dart';
 import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
@@ -101,7 +102,7 @@ class _DetailView extends StatelessWidget {
   }) async {
     final ctrl = TextEditingController();
     bool expanded = required; // wajib → langsung tampil
-    final result = await showModalBottomSheet<String?>(
+    final result = await showAdaptiveSheet<String?>(
       context: context,
       backgroundColor: BK.bg,
       isScrollControlled: true,
@@ -863,7 +864,7 @@ class _DetailView extends StatelessWidget {
   Future<void> _extendSheet(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
     final catalog = context.read<CatalogRepository>();
-    final count = await showModalBottomSheet<int>(
+    final count = await showAdaptiveSheet<int>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => ExtendSheet(detail: d, loadBusy: (date) async => (await catalog.availability(d.resourceId, date)).busy),
@@ -876,7 +877,7 @@ class _DetailView extends StatelessWidget {
   Future<void> _fnbSheet(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
     final repo = context.read<PosRepository>();
-    final picked = await showModalBottomSheet<List<({String id, int qty})>>(
+    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<MenuItem>(
@@ -895,7 +896,7 @@ class _DetailView extends StatelessWidget {
   Future<void> _addonSheet(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
     final repo = context.read<CatalogRepository>();
-    final picked = await showModalBottomSheet<List<({String id, int qty})>>(
+    final picked = await showAdaptiveSheet<List<({String id, int qty})>>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => CartPickerSheet<Addon>(
@@ -920,7 +921,7 @@ class _DetailView extends StatelessWidget {
     final c = context.read<BookingDetailController>();
     final amount = scope == 'settlement' ? d.balanceDue : d.depositAmount;
     final title = scope == 'settlement' ? 'Lunasi pembayaran' : 'Catat ${d.depositTerm}';
-    final result = await showModalBottomSheet<({String method, String proofUrl, String note, bool isCash})>(
+    final result = await showAdaptiveSheet<({String method, String proofUrl, String note, bool isCash})>(
       context: context, backgroundColor: BK.card, isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (sheetCtx) => _ManualPaySheet(controller: c, title: title, amount: amount, methods: d.manualMethods),

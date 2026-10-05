@@ -10,6 +10,7 @@ import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../ui/adaptive_sheet.dart';
 import '../ui/delete_txn_dialog.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
@@ -320,7 +321,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Future<void> _openPromoSheet(PosOrder order) async {
     final ctrl = TextEditingController();
-    final code = await showModalBottomSheet<String>(
+    final code = await showAdaptiveSheet<String>(
       context: context, backgroundColor: BK.bg, isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
@@ -680,7 +681,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   Future<void> _addItems(PosOrder order) async {
-    final lines = await showModalBottomSheet<List<CartLine>>(
+    final lines = await showAdaptiveSheet<List<CartLine>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -713,7 +714,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // Pakai sheet pembayaran yang sama dengan kasir (metode terfilter + uang
     // diterima + unggah bukti). orderId diisi → settle order yang sudah ada.
     final billed = order.balanceDue > 0 ? order.balanceDue : order.grandTotal;
-    final outcome = await showModalBottomSheet<PosPaymentOutcome>(
+    final outcome = await showAdaptiveSheet<PosPaymentOutcome>(
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
