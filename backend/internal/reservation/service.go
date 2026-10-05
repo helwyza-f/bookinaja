@@ -1128,7 +1128,13 @@ func (s *Service) CancelForCustomer(ctx context.Context, bookingID, tenantID, cu
 	if err != nil {
 		return nil, err
 	}
-	if !policy.CustomerCancelEnabled {
+	// Booking yang belum dibayar (paid_amount <= 0) tak berkewajiban apa pun →
+	// customer selalu boleh batal (tetap tunduk status & cutoff di bawah),
+	// walau tenant belum mengaktifkan pembatalan mandiri. Hanya booking yang
+	// sudah ada uang masuk (DP/lunas) yang butuh toggle tenant (ada implikasi
+	// refund sesuai refund_mode).
+	freeCancel := detail.PaidAmount <= 0
+	if !policy.CustomerCancelEnabled && !freeCancel {
 		return nil, errors.New("PEMBATALAN MANDIRI TIDAK DIAKTIFKAN OLEH BISNIS")
 	}
 
@@ -1779,7 +1785,7 @@ func (s *Service) annotateCustomerCancel(ctx context.Context, detail *BookingDet
 		return
 	}
 	detail.CancelRequireReason = policy.RequireReason
-	detail.CanCustomerCancel = evaluateCustomerCancel(policy, detail.Status, detail.StartTime)
+	detail.CanCustomerCancel = evaluateCustomerCancel(policy, detail.Status, detail.StartTime, detail.PaidAmount)
 	detail.CanCustomerReschedule = evaluateCustomerReschedule(policy, detail.Status, detail.StartTime)
 }
 
@@ -1805,9 +1811,14 @@ func evaluateCustomerReschedule(policy CancellationPolicy, status string, startT
 }
 
 // evaluateCustomerCancel menentukan apakah booking boleh dibatalkan customer
-// sekarang (enabled + status termasuk + belum lewat cutoff).
-func evaluateCustomerCancel(policy CancellationPolicy, status string, startTime time.Time) bool {
-	if !policy.CustomerCancelEnabled {
+// sekarang. Gerbang: status termasuk allowed + belum lewat cutoff, DAN salah
+// satu dari — tenant mengaktifkan pembatalan mandiri, ATAU belum ada uang masuk
+// (paidAmount <= 0). Booking yang belum dibayar tak menimbulkan kewajiban/refund
+// apa pun, jadi customer selalu boleh membatalkannya (tetap tunduk cutoff),
+// terlepas dari toggle tenant yang defaultnya nonaktif.
+func evaluateCustomerCancel(policy CancellationPolicy, status string, startTime time.Time, paidAmount float64) bool {
+	freeCancel := paidAmount <= 0
+	if !policy.CustomerCancelEnabled && !freeCancel {
 		return false
 	}
 	current := strings.ToLower(strings.TrimSpace(status))
