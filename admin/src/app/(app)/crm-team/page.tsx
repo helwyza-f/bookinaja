@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import Link from "next/link";
-import { ListChecks, Loader2, Pencil, Plus, RefreshCw, Target, UserCheck, UsersRound } from "lucide-react";
+import { KeyRound, ListChecks, Loader2, Pencil, Plus, RefreshCw, Target, UserCheck, UsersRound } from "lucide-react";
 import { archivePICMember, autoAssign, createPICMember, getPICDashboard, listPICMembers, setAutoDistribution, updatePICMember, type PICMember, type PICMemberInput, type PICRole, type PICStatus } from "@/lib/crm-team";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ const PERMISSIONS = [
 const emptyForm: PICMemberInput = {
   name: "", email: "", role: "agent", permission_keys: ["leads.read", "leads.update"],
   status: "active", supervisor_id: undefined, monthly_target: 0, round_robin_enabled: true,
+  password: "",
 };
 
 function formatMinutes(value: number) {
@@ -104,7 +105,7 @@ export default function CRMTeamPage() {
             const stat = (dashboard?.members ?? []).find((row) => row.id === member.id);
             const progress = member.monthly_target ? Math.min(100, ((stat?.won_this_month ?? 0) / member.monthly_target) * 100) : 0;
             return <TableRow key={member.id}>
-              <TableCell><div className="font-medium">{member.name}</div><div className="text-xs text-muted-foreground">{member.email}</div></TableCell>
+              <TableCell><div className="flex items-center gap-1.5 font-medium">{member.name}{member.has_login && <KeyRound className="h-3 w-3 text-emerald-600" aria-label="Bisa login" />}</div><div className="text-xs text-muted-foreground">{member.email}</div></TableCell>
               <TableCell><Badge variant="outline">{member.role}</Badge>{member.supervisor_name && <div className="mt-1 text-xs text-muted-foreground">Supervisor: {member.supervisor_name}</div>}</TableCell>
               <TableCell><Badge variant={member.status === "active" ? "default" : "secondary"}>{member.status === "active" ? "Aktif" : member.status === "leave" ? "Cuti" : "Nonaktif"}</Badge>{member.round_robin_enabled && member.status === "active" && <div className="mt-1 text-[10px] text-emerald-600">Round-robin</div>}</TableCell>
               <TableCell>{stat?.active_leads ?? 0}<span className="text-xs text-muted-foreground"> aktif</span></TableCell>
@@ -134,7 +135,7 @@ function PICDialog({ open, member, members, onClose, onSaved }: { open: boolean;
   const key = member?.id ?? "new";
 
   return <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-    <DialogContent key={key} className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" onOpenAutoFocus={() => setForm(member ? { name: member.name, email: member.email, role: member.role, permission_keys: member.permission_keys, status: member.status, supervisor_id: member.supervisor_id, monthly_target: member.monthly_target, round_robin_enabled: member.round_robin_enabled } : emptyForm)}>
+    <DialogContent key={key} className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" onOpenAutoFocus={() => setForm(member ? { name: member.name, email: member.email, role: member.role, permission_keys: member.permission_keys, status: member.status, supervisor_id: member.supervisor_id, monthly_target: member.monthly_target, round_robin_enabled: member.round_robin_enabled, password: "" } : emptyForm)}>
       <DialogHeader><DialogTitle>{member ? "Edit anggota PIC" : "Tambah anggota PIC"}</DialogTitle><DialogDescription>Email menjadi identitas assignment yang dipakai bersama oleh Leads dan WhatsApp Inbox.</DialogDescription></DialogHeader>
       <div className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Nama" value={form.name} onChange={(name) => setForm((old) => ({ ...old, name }))} /><Field label="Email" type="email" value={form.email} onChange={(email) => setForm((old) => ({ ...old, email }))} /></div>
@@ -146,6 +147,11 @@ function PICDialog({ open, member, members, onClose, onSaved }: { open: boolean;
         <Choice label="Supervisor" value={form.supervisor_id || "none"} options={[["none","Tanpa supervisor"], ...members.filter((row) => row.id !== member?.id && row.status !== "inactive").map((row) => [row.id,row.name] as [string,string])]} onChange={(supervisor_id) => setForm((old) => ({ ...old, supervisor_id: supervisor_id === "none" ? undefined : supervisor_id }))} />
         <div><Label className="text-xs">Permission</Label><div className="mt-2 grid gap-2 sm:grid-cols-2">{PERMISSIONS.map(([key,label]) => <label key={key} className="flex items-center gap-2 rounded-md border p-2 text-sm"><input type="checkbox" className="accent-primary" checked={form.permission_keys.includes(key)} onChange={(event) => setForm((old) => ({ ...old, permission_keys: event.target.checked ? [...old.permission_keys,key] : old.permission_keys.filter((item) => item !== key) }))} />{label}</label>)}</div></div>
         <label className="flex items-center gap-2 rounded-md border p-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={form.round_robin_enabled} onChange={(event) => setForm((old) => ({ ...old, round_robin_enabled: event.target.checked }))} />Ikut distribusi lead round-robin saat status aktif</label>
+        <div className="grid gap-1">
+          <Label className="text-xs">Password login {member?.has_login && <span className="text-emerald-600">· login aktif</span>}</Label>
+          <Input type="password" autoComplete="new-password" value={form.password ?? ""} placeholder={member ? "Kosongkan jika tidak diubah" : "Min. 6 karakter (opsional)"} onChange={(event) => setForm((old) => ({ ...old, password: event.target.value }))} />
+          <p className="text-[11px] text-muted-foreground">Isi untuk memberi akses login ke dev-admin bagi PIC ini (login pakai email di atas). Kosong = tanpa login.</p>
+        </div>
       </div>
       <DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button><Button disabled={saving || !form.name.trim() || !form.email.trim()} onClick={async () => { setSaving(true); try { if (member) await updatePICMember(member.id,form); else await createPICMember(form); toast.success(member ? "PIC diperbarui" : "PIC ditambahkan"); onSaved(); } catch { toast.error("Gagal menyimpan PIC. Pastikan email belum dipakai."); } finally { setSaving(false); } }}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan</Button></DialogFooter>
     </DialogContent>

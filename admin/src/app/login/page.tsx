@@ -4,7 +4,12 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { setCookie } from "cookies-next";
 import { toast } from "sonner";
-import api, { PLATFORM_TOKEN_COOKIE, PLATFORM_EMAIL_COOKIE } from "@/lib/api";
+import api, {
+  PLATFORM_TOKEN_COOKIE,
+  PLATFORM_EMAIL_COOKIE,
+  PLATFORM_ROLE_COOKIE,
+  PLATFORM_PERMS_COOKIE,
+} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,30 +29,38 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  function persistSession(token: string, userEmail: string, role: string, perms: string[]) {
+    const opts = { maxAge: 60 * 60 * 24 * 3, path: "/", sameSite: "lax" as const };
+    setCookie(PLATFORM_TOKEN_COOKIE, token, opts);
+    if (userEmail) setCookie(PLATFORM_EMAIL_COOKIE, userEmail, opts);
+    setCookie(PLATFORM_ROLE_COOKIE, role, opts);
+    setCookie(PLATFORM_PERMS_COOKIE, perms.join(","), opts);
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await api.post("/platform/login", { email, password });
-      const token = res.data?.token;
-      const role = res.data?.user?.role;
-      if (!token || role !== "platform_admin") {
-        throw new Error("Bukan akun platform admin");
+      // 1) Coba login owner (platform admin).
+      try {
+        const res = await api.post("/platform/login", { email, password });
+        const token = res.data?.token;
+        if (token && res.data?.user?.role === "platform_admin") {
+          persistSession(token, res.data?.user?.email || email, "platform_admin", []);
+          router.replace(search.get("next") || "/");
+          return;
+        }
+      } catch {
+        // lanjut ke login PIC
       }
-      setCookie(PLATFORM_TOKEN_COOKIE, token, {
-        maxAge: 60 * 60 * 24 * 3,
-        path: "/",
-        sameSite: "lax",
-      });
-      const adminEmail = res.data?.user?.email || email;
-      if (adminEmail) {
-        setCookie(PLATFORM_EMAIL_COOKIE, adminEmail, {
-          maxAge: 60 * 60 * 24 * 3,
-          path: "/",
-          sameSite: "lax",
-        });
-      }
-      const next = search.get("next") || "/";
+      // 2) Coba login anggota PIC CRM.
+      const picRes = await api.post("/platform/crm/login", { email, password });
+      const picToken = picRes.data?.token;
+      if (!picToken) throw new Error("Email atau password salah.");
+      const perms: string[] = picRes.data?.user?.permission_keys ?? [];
+      persistSession(picToken, picRes.data?.user?.email || email, "crm_pic", perms);
+      // PIC selalu masuk ke modul CRM (Leads).
+      const next = search.get("next") || "/leads";
       router.replace(next);
     } catch (err: unknown) {
       const msg =

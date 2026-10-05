@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getCookie } from "cookies-next";
+import { PLATFORM_ROLE_COOKIE, PLATFORM_PERMS_COOKIE } from "@/lib/api";
 import {
   LayoutDashboard,
   Building2,
@@ -38,7 +41,15 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 
-type NavItem = { title: string; url: string; icon: React.ElementType };
+// crm: item ini bagian modul CRM (boleh dilihat PIC). perm: permission minimal
+// yang harus dimiliki PIC. Item tanpa `crm` = khusus owner (platform_admin).
+type NavItem = {
+  title: string;
+  url: string;
+  icon: React.ElementType;
+  crm?: boolean;
+  perm?: string;
+};
 
 const groups: { label: string; items: NavItem[] }[] = [
   {
@@ -65,8 +76,8 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Komunikasi",
     items: [
       { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
-      { title: "Leads", url: "/leads", icon: UserPlus },
-      { title: "Tim CRM", url: "/crm-team", icon: UserCog },
+      { title: "Leads", url: "/leads", icon: UserPlus, crm: true, perm: "leads.read" },
+      { title: "Tim CRM", url: "/crm-team", icon: UserCog, crm: true, perm: "reports.read" },
       { title: "WA Broadcast", url: "/wa-broadcast", icon: Send },
       { title: "Broadcast", url: "/broadcast", icon: Megaphone },
       { title: "Email", url: "/emails", icon: Mail },
@@ -89,6 +100,25 @@ export function AppSidebar() {
   const isActive = (url: string) =>
     url === "/" ? pathname === "/" : pathname.startsWith(url);
 
+  const [role, setRole] = useState<string>("platform_admin");
+  const [perms, setPerms] = useState<string[]>([]);
+  useEffect(() => {
+    setRole((getCookie(PLATFORM_ROLE_COOKIE) as string) || "platform_admin");
+    const raw = (getCookie(PLATFORM_PERMS_COOKIE) as string) || "";
+    setPerms(raw ? raw.split(",").map((p) => p.trim()).filter(Boolean) : []);
+  }, []);
+
+  const isPIC = role === "crm_pic";
+  const canSee = (item: NavItem) => {
+    if (!isPIC) return true; // owner lihat semua
+    if (!item.crm) return false; // PIC hanya modul CRM
+    return !item.perm || perms.includes(item.perm);
+  };
+
+  const visibleGroups = groups
+    .map((group) => ({ ...group, items: group.items.filter(canSee) }))
+    .filter((group) => group.items.length > 0);
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -108,7 +138,7 @@ export function AppSidebar() {
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">Bookinaja</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    Platform Admin
+                    {isPIC ? "Tim CRM" : "Platform Admin"}
                   </span>
                 </div>
               </Link>
@@ -117,7 +147,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => (
+        {visibleGroups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarMenu>
