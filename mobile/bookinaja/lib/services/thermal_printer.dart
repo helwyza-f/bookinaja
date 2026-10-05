@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
@@ -5,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/receipt_logo.dart';
 
@@ -21,6 +23,19 @@ class BtPrinter {
 class ThermalPrinter {
   ThermalPrinter._();
   static final ThermalPrinter instance = ThermalPrinter._();
+
+  // Printer thermal BT sering memutus koneksi saat idle. Kita simpan MAC+nama
+  // printer terpilih secara lokal agar bisa menyambung ulang otomatis tanpa
+  // memaksa pengguna memilih ulang dari layar Setelan tiap kali.
+  static const _kMac = 'thermal_printer_mac';
+  static const _kName = 'thermal_printer_name';
+
+  // Rantai Future untuk menserialkan penulisan ke socket BT. Dua cetak/kick
+  // laci yang beririsan bisa mengacak buffer (byte drop) — jalankan berurutan.
+  Future<void> _writeChain = Future.value();
+
+  // Cache logo yang sudah di-raster hitam-putih, agar tak fetch+olah tiap cetak.
+  final Map<String, img.Image> _logoCache = {};
 
   /// Minta izin Bluetooth runtime (Android 12+: scan/connect; lama: lokasi).
   /// iOS: izin diminta otomatis oleh sistem saat akses pertama.
@@ -60,6 +75,76 @@ class ThermalPrinter {
     await PrintBluetoothThermal.disconnect;
   }
 
+  /// Simpan printer terpilih untuk sambung-ulang otomatis.
+  Future<void> rememberPrinter(String mac, String name) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_kMac, mac);
+      await p.setString(_kName, name);
+    } catch (_) {}
+  }
+
+  /// Lupakan printer tersimpan (dipanggil saat pengguna memutus manual).
+  Future<void> forgetPrinter() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.remove(_kMac);
+      await p.remove(_kName);
+    } catch (_) {}
+  }
+
+  /// Printer tersimpan terakhir (null bila belum pernah dipilih).
+  Future<BtPrinter?> savedPrinter() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final mac = p.getString(_kMac);
+      if (mac == null || mac.isEmpty) return null;
+      return BtPrinter(p.getString(_kName) ?? '', mac);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pastikan printer siap: bila sudah tersambung → true; bila putus tapi ada
+  /// printer tersimpan → coba sambung ulang senyap (cek izin + BT nyala). False
+  /// bila belum pernah dipilih atau sambung-ulang gagal. Idempoten & murah saat
+  /// sudah tersambung (jalur cepat), aman dipanggil sebelum tiap cetak.
+  Future<bool> ensureConnected() async {
+    if (await isConnected) return true;
+    final saved = await savedPrinter();
+    if (saved == null) return false;
+    if (!await ensurePermissions()) return false;
+    if (!await bluetoothEnabled) return false;
+    try {
+      return await connect(saved.mac);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Serialkan akses tulis ke printer (satu kirim pada satu waktu).
+  Future<T> _serialize<T>(Future<T> Function() task) {
+    final completer = Completer<T>();
+    _writeChain = _writeChain.then((_) async {
+      try {
+        completer.complete(await task());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
+
+  /// Kirim byte + satu kali coba sambung-ulang bila gagal (socket basi / byte
+  /// drop khas printer BT 58mm murah).
+  Future<bool> _writeWithRetry(List<int> bytes) async {
+    if (await PrintBluetoothThermal.writeBytes(bytes)) return true;
+    if (await ensureConnected()) {
+      return PrintBluetoothThermal.writeBytes(bytes);
+    }
+    return false;
+  }
+
   /// Cetak struk ESC/POS dengan kustomisasi:
   /// - [logoUrl]: logo header (di-fetch, dikonversi hitam-putih otomatis, lalu
   ///   di-raster). Gagal ambil/decode → dilewati tanpa menggagalkan cetak.
@@ -81,7 +166,7 @@ class ThermalPrinter {
     String headerAlign = 'center',
     String footerAlign = 'center',
   }) async {
-    if (!await isConnected) return false;
+    if (!await ensureConnected()) return false;
     final profile = await CapabilityProfile.load();
     final size = paperSize == '80' ? PaperSize.mm80 : PaperSize.mm58;
     final gen = Generator(size, profile);
@@ -138,8 +223,9 @@ class ThermalPrinter {
     bytes += gen.feed(3);
     // Kirim SEKALI utuh. Memotong buffer di tengah perintah raster (GS v 0) +
     // jeda antar-potong bikin printer BT 58mm drop byte → logo pecah/bergeser.
-    // Biarkan buffer printer sendiri yang menghaluskan feed.
-    return PrintBluetoothThermal.writeBytes(bytes);
+    // Biarkan buffer printer sendiri yang menghaluskan feed. Diserialkan agar
+    // tak beririsan dengan cetak/kick laci lain.
+    return _serialize(() => _writeWithRetry(bytes));
   }
 
   PosAlign _align(String v) {
@@ -159,6 +245,9 @@ class ThermalPrinter {
   Future<img.Image?> _loadMonochromeLogo(String url, String paperSize) async {
     final u = url.trim();
     if (u.isEmpty) return null;
+    final cacheKey = '$u|$paperSize';
+    final cached = _logoCache[cacheKey];
+    if (cached != null) return cached;
     try {
       final res = await http.get(Uri.parse(u)).timeout(const Duration(seconds: 6));
       if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
@@ -167,7 +256,9 @@ class ThermalPrinter {
       // Auto hitam-putih murni + flatten ke putih + batasi lebar cetak. Util
       // yang sama dipakai saat upload agar hasil konsisten.
       final maxW = paperSize == '80' ? 576 : 384;
-      return toThermalLogo(src, maxW: maxW, maxH: maxW);
+      final logo = toThermalLogo(src, maxW: maxW, maxH: maxW);
+      _logoCache[cacheKey] = logo;
+      return logo;
     } catch (_) {
       return null;
     }
@@ -177,10 +268,11 @@ class ThermalPrinter {
   /// ESC/POS kick command). [pin] = 2 atau 5 (beda merek). Return false bila
   /// printer tak terhubung — pemanggil menangani fallback secara senyap.
   Future<bool> openDrawer({int pin = 2}) async {
-    if (!await isConnected) return false;
+    if (!await ensureConnected()) return false;
     final profile = await CapabilityProfile.load();
     final gen = Generator(PaperSize.mm58, profile);
     final which = pin == 5 ? PosDrawer.pin5 : PosDrawer.pin2;
-    return PrintBluetoothThermal.writeBytes(gen.drawer(pin: which));
+    final bytes = gen.drawer(pin: which);
+    return _serialize(() => _writeWithRetry(bytes));
   }
 }

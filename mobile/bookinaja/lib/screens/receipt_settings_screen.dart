@@ -191,6 +191,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       final ok = await _printer.connect(picked.mac);
       if (!mounted) return;
       if (ok) {
+        // Simpan MAC+nama agar bisa sambung-ulang otomatis tiap cetak.
+        await _printer.rememberPrinter(picked.mac, picked.name);
+        if (!mounted) return;
         setState(() => _s = _s.copyWith(
             printerEnabled: true, printerName: picked.name, printerStatus: 'connected'));
         BkToast.success(context, 'Printer terhubung', subtitle: picked.name);
@@ -236,7 +239,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
   Future<void> _printTest() async {
     setState(() => _printing = true);
     try {
-      if (!await _printer.isConnected) {
+      if (!await _printer.ensureConnected()) {
         if (mounted) BkToast.error(context, 'Printer belum terhubung');
         return;
       }
@@ -265,6 +268,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
 
   Future<void> _disconnectPrinter() async {
     await _printer.disconnect();
+    await _printer.forgetPrinter();
     if (!mounted) return;
     setState(() => _s = _s.copyWith(printerEnabled: false, printerStatus: 'disconnected'));
     if (!_locked) await _save();

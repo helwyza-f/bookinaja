@@ -51,7 +51,7 @@ Future<void> autoPrintReceipt(BuildContext context, PosResult r) async {
     final cashier = context.read<AuthController>().account?.name ?? '';
     final s = await loadReceiptSettings(context);
     if (!s.printerAutoPrint) return;
-    if (!await ThermalPrinter.instance.isConnected) return;
+    if (!await ThermalPrinter.instance.ensureConnected()) return;
     await printPosReceipt(s, r, cashierName: cashier);
   } catch (_) {}
 }
@@ -59,7 +59,7 @@ Future<void> autoPrintReceipt(BuildContext context, PosResult r) async {
 /// Cetak manual dari tombol success screen. Beri umpan balik jelas bila printer
 /// belum terhubung.
 Future<void> printReceiptManual(BuildContext context, PosResult r) async {
-  if (!await ThermalPrinter.instance.isConnected) {
+  if (!await ThermalPrinter.instance.ensureConnected()) {
     if (context.mounted) {
       BkToast.error(context, 'Printer belum terhubung',
           subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
@@ -81,7 +81,7 @@ Future<void> printReceiptManual(BuildContext context, PosResult r) async {
 /// Cetak nota thermal untuk booking (manual, dari layar Detail Booking). Sama
 /// seperti jalur kasir: beri umpan balik jelas bila printer belum terhubung.
 Future<void> printBookingReceiptManual(BuildContext context, BookingDetail d) async {
-  if (!await ThermalPrinter.instance.isConnected) {
+  if (!await ThermalPrinter.instance.ensureConnected()) {
     if (context.mounted) {
       BkToast.error(context, 'Printer belum terhubung',
           subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
