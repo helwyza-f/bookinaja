@@ -912,6 +912,9 @@ class _CartBody extends StatelessWidget {
     final ctrl = context.watch<PosController>();
     final lines = ctrl.cart;
     final empty = lines.isEmpty;
+    // Reward membership hanya ditawarkan bila fitur tebus reward aktif di plan —
+    // tak perlu menampilkan tombol yg pasti gagal saat fitur nonaktif.
+    final rewardEnabled = context.read<AuthController>().hasFeature('membership_reward_redeem_enabled');
 
     final list = empty
         ? const Center(
@@ -1039,7 +1042,7 @@ class _CartBody extends StatelessWidget {
           if (!empty) _CustomerRow(ctrl: ctrl),
           if (!empty) _TableRow(ctrl: ctrl),
           if (!empty) _PromoRow(ctrl: ctrl),
-          if (!empty && ctrl.hasCustomer) _RewardRow(ctrl: ctrl),
+          if (!empty && ctrl.hasCustomer && rewardEnabled) _RewardRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
           // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal —
           // harga tetap dikonfirmasi saat pesanan dibuat.
