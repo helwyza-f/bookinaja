@@ -460,7 +460,8 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Batalkan pesanan?'),
         content: const Text(
-          'Pesanan akan dibatalkan. Ini hanya bisa dilakukan sebelum dapur mulai menyiapkan.',
+          'Pesanan ini belum dibayar — pembatalan gratis, tanpa biaya. '
+          'Hanya bisa dilakukan sebelum dapur mulai menyiapkan.',
         ),
         actions: [
           TextButton(

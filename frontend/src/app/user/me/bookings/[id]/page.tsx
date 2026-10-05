@@ -1182,8 +1182,10 @@ export default function CustomerBookingDetail() {
           <DialogHeader>
             <DialogTitle>Batalkan booking?</DialogTitle>
             <DialogDescription>
-              Booking {bookingReference} akan dibatalkan. Tindakan ini tidak bisa
-              dibatalkan kembali.
+              {paidAmount <= 0
+                ? "Booking ini belum dibayar — pembatalan gratis, tanpa biaya."
+                : `Kamu sudah membayar Rp ${paidAmount.toLocaleString("id-ID")}. Pengembalian dana mengikuti kebijakan tenant.`}{" "}
+              Tindakan ini tidak bisa diurungkan.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

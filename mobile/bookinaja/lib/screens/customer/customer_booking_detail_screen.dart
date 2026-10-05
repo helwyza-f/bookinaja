@@ -924,7 +924,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   }
 
   Future<void> _confirmCancel(BookingDetail d) async {
-    final reason = await _askCancel(d.cancelRequireReason);
+    final reason = await _askCancel(d);
     if (reason == null || !mounted) return; // urung
     final repo = context.read<CustomerBookingRepository>();
     await _runAction(() => repo.cancel(widget.bookingId, reason: reason), success: 'Booking dibatalkan');
@@ -980,7 +980,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   /// Dialog konfirmasi batal. Return null = urung; string (bisa kosong bila tak
   /// wajib) = lanjut batalkan. Kalau [requireReason], teks wajib diisi.
-  Future<String?> _askCancel(bool requireReason) {
+  Future<String?> _askCancel(BookingDetail d) {
+    final requireReason = d.cancelRequireReason;
+    // Perjelas konsekuensi biaya: belum bayar → gratis; sudah bayar → refund
+    // mengikuti kebijakan tenant.
+    final unpaid = d.paidAmount <= 0;
+    final consequence = unpaid
+        ? 'Booking ini belum dibayar — pembatalan gratis, tanpa biaya.'
+        : 'Kamu sudah membayar Rp${rupiah(d.paidAmount)}. Pengembalian dana mengikuti kebijakan tenant.';
     final ctrl = TextEditingController();
     return showDialog<String>(
       context: context,
@@ -994,7 +1001,9 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Tindakan ini tidak bisa dibatalkan.', style: BKText.bodyMdN),
+                Text(consequence, style: BKText.bodyMdN),
+                const SizedBox(height: 6),
+                const Text('Tindakan ini tidak bisa diurungkan.', style: BKText.smallN),
                 const SizedBox(height: 12),
                 TextField(
                   controller: ctrl,
