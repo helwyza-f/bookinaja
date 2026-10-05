@@ -20,6 +20,7 @@ import '../ui/detail_kit.dart';
 import '../ui/image_source_sheet.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../ui/receipt_actions.dart';
 import '../ui/delete_txn_dialog.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
@@ -345,6 +346,8 @@ class _DetailView extends StatelessWidget {
               _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
             if (d.canSendReceipt && auth.can(Perm.receiptsSend))
               _primary('Kirim nota (WhatsApp)', BK.ink, disabled ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'), outline: true),
+            if (d.canSendReceipt && auth.can(Perm.receiptsSend))
+              _primary('Cetak nota', BK.ink, disabled ? null : () => printBookingReceiptManual(context, d), outline: true),
             if (!d.isFinal && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
               _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
             if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.bookingsUpdate)) _overrideLink(context, disabled),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/booking_detail.dart';
 import '../models/receipt_settings.dart';
 import '../repositories/settings_repository.dart';
+import '../services/booking_receipt.dart';
 import '../services/pos_receipt.dart';
 import '../services/thermal_printer.dart';
 import '../state/auth_controller.dart';
@@ -71,6 +73,28 @@ Future<void> printReceiptManual(BuildContext context, PosResult r) async {
     final ok = await printPosReceipt(s, r, cashierName: cashier);
     if (!context.mounted) return;
     ok ? BkToast.success(context, 'Struk tercetak') : BkToast.error(context, 'Gagal mencetak');
+  } catch (e) {
+    if (context.mounted) BkToast.error(context, 'Gagal mencetak', subtitle: '$e');
+  }
+}
+
+/// Cetak nota thermal untuk booking (manual, dari layar Detail Booking). Sama
+/// seperti jalur kasir: beri umpan balik jelas bila printer belum terhubung.
+Future<void> printBookingReceiptManual(BuildContext context, BookingDetail d) async {
+  if (!await ThermalPrinter.instance.isConnected) {
+    if (context.mounted) {
+      BkToast.error(context, 'Printer belum terhubung',
+          subtitle: 'Hubungkan printer di menu Nota / Struk dulu.');
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  try {
+    final cashier = context.read<AuthController>().account?.name ?? '';
+    final s = await loadReceiptSettings(context);
+    final ok = await printBookingReceipt(s, d, cashierName: cashier);
+    if (!context.mounted) return;
+    ok ? BkToast.success(context, 'Nota tercetak') : BkToast.error(context, 'Gagal mencetak');
   } catch (e) {
     if (context.mounted) BkToast.error(context, 'Gagal mencetak', subtitle: '$e');
   }
