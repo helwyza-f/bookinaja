@@ -1413,6 +1413,7 @@ func (h *Handler) GetBookinajaPayoutAccount(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, data)
 }
+
 func (h *Handler) UpdateBookinajaPayoutAccount(c *gin.Context) {
 	tenantID, actorID, ok := ownerFinanceIDs(c)
 	if !ok {
@@ -1420,12 +1421,12 @@ func (h *Handler) UpdateBookinajaPayoutAccount(c *gin.Context) {
 		return
 	}
 	var req struct {
-		BankName      string `json:"payout_bank_name"`
-		AccountName   string `json:"payout_account_name"`
-		AccountNumber string `json:"payout_account_number"`
+		BankName      string `json:"bank_name"`
+		AccountName   string `json:"account_name"`
+		AccountNumber string `json:"account_number"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload rekening tidak valid"})
 		return
 	}
 	data, err := h.service.UpdateBookinajaPayoutAccount(c.Request.Context(), tenantID, actorID, req.BankName, req.AccountName, req.AccountNumber)
@@ -1433,7 +1434,7 @@ func (h *Handler) UpdateBookinajaPayoutAccount(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, data)
+	c.JSON(http.StatusOK, gin.H{"message": "Rekening payout QRIS Bookinaja diperbarui", "data": data})
 }
 
 func (h *Handler) UpdateDepositSettings(c *gin.Context) {
