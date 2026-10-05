@@ -1043,65 +1043,64 @@ export default function CustomerBookingDetail() {
             </Badge>
           </div>
 
-          <div className="mt-4 space-y-4">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="mt-3 space-y-3">
+            <div>
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
                 <Wallet className="h-4 w-4 text-blue-600" />
                 Layanan utama
               </div>
-              {groupedMainOptions.length ? (
-                groupedMainOptions.map((opt: any) => (
-                  <LineRow
-                    key={`${opt.item_name}-${opt.item_type}`}
-                    title={opt.item_name}
-                    subtitle={`${opt.quantity} ${getUnitLabel(booking.unit_duration)} · Rp ${Number(opt.unitPrice || 0).toLocaleString("id-ID")}`}
-                    value={`Rp ${Number(opt.totalPrice || 0).toLocaleString("id-ID")}`}
-                  />
-                ))
-              ) : (
-                <EmptyState label="Belum ada layanan utama." />
-              )}
+              <div className="mt-0.5 divide-y divide-slate-100 dark:divide-white/5">
+                {groupedMainOptions.length ? (
+                  groupedMainOptions.map((opt: any) => (
+                    <LineRow
+                      key={`${opt.item_name}-${opt.item_type}`}
+                      title={opt.item_name}
+                      subtitle={`${opt.quantity} ${getUnitLabel(booking.unit_duration)} · Rp ${Number(opt.unitPrice || 0).toLocaleString("id-ID")}`}
+                      value={`Rp ${Number(opt.totalPrice || 0).toLocaleString("id-ID")}`}
+                    />
+                  ))
+                ) : (
+                  <p className="py-2 text-xs text-slate-400 dark:text-slate-500">Belum ada layanan utama.</p>
+                )}
+              </div>
             </div>
 
-            {enableAddons || hasAddonSnapshot ? (
-              <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-white/10">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+            {/* Grup kosong disembunyikan (paritas mobile) — hanya tampil bila ada item. */}
+            {groupedAddonOptions.length ? (
+              <div className="border-t border-slate-200 pt-3 dark:border-white/10">
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
                   <CreditCard className="h-4 w-4 text-emerald-600" />
                   Add-on
                 </div>
-                {groupedAddonOptions.length ? (
-                  groupedAddonOptions.map((opt: any) => (
+                <div className="mt-0.5 divide-y divide-slate-100 dark:divide-white/5">
+                  {groupedAddonOptions.map((opt: any) => (
                     <LineRow
                       key={`${opt.item_name}-${opt.item_type}`}
                       title={opt.item_name}
                       subtitle={`${opt.quantity} unit · Rp ${Number(opt.unitPrice || 0).toLocaleString("id-ID")}`}
                       value={`Rp ${Number(opt.totalPrice || 0).toLocaleString("id-ID")}`}
                     />
-                  ))
-                ) : (
-                  <EmptyState label="Belum ada add-on." />
-                )}
+                  ))}
+                </div>
               </div>
             ) : null}
 
-            {enableFnb || hasFnbSnapshot ? (
-              <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-white/10">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+            {groupedOrders.length ? (
+              <div className="border-t border-slate-200 pt-3 dark:border-white/10">
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
                   <UtensilsCrossed className="h-4 w-4 text-orange-500" />
                   Pesanan Menu
                 </div>
-                {groupedOrders.length ? (
-                  groupedOrders.map((order: any) => (
+                <div className="mt-0.5 divide-y divide-slate-100 dark:divide-white/5">
+                  {groupedOrders.map((order: any) => (
                     <LineRow
                       key={String(order.item_name || "").toLowerCase()}
                       title={order.item_name}
                       subtitle={`${order.quantity} porsi · Rp ${Number(order.price_at_purchase || 0).toLocaleString("id-ID")}`}
                       value={`Rp ${Number(order.subtotal || 0).toLocaleString("id-ID")}`}
                     />
-                  ))
-                ) : (
-                  <EmptyState label="Belum ada pesanan Menu." />
-                )}
+                  ))}
+                </div>
               </div>
             ) : null}
           </div>
@@ -1400,12 +1399,12 @@ function LineRow({
   value: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+    <div className="flex items-start justify-between gap-3 py-2">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-950 dark:text-white">{title}</p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+        <p className="text-sm font-medium text-slate-950 dark:text-white">{title}</p>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
       </div>
-      <p className="shrink-0 text-sm font-semibold text-slate-950 dark:text-white">
+      <p className="shrink-0 text-sm font-semibold tabular-nums text-slate-950 dark:text-white">
         {value}
       </p>
     </div>
