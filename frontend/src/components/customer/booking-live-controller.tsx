@@ -212,8 +212,11 @@ export function BookingLiveController({
 
   return (
     <div className="space-y-3">
+      {/* Aksi sekunder ringkas (paritas mobile _sessionExtras) + aksi utama
+          "Akhiri Sesi" menonjol full-width di bawah. */}
       <div className="grid grid-cols-2 gap-2">
         <ActionTile
+          compact
           disabled={!active || !canExtend}
           title="Tambah Durasi"
           icon={Timer}
@@ -222,6 +225,7 @@ export function BookingLiveController({
         />
         {enableFnb ? (
           <ActionTile
+            compact
             disabled={!active || !canOrderFnb}
             title="Pesan Menu"
             icon={Coffee}
@@ -231,6 +235,7 @@ export function BookingLiveController({
         ) : null}
         {enableAddons ? (
           <ActionTile
+            compact
             disabled={!active || !canOrderAddon}
             title="Tambah Add-on"
             icon={PlusCircle}
@@ -238,27 +243,28 @@ export function BookingLiveController({
             onClick={() => setAddonOpen(true)}
           />
         ) : null}
-        <ActionTile
-          disabled={!active || !canComplete}
-          title="Akhiri Sesi"
-          icon={ReceiptText}
-          tone="slate"
-          onClick={() => {
-            if (!onComplete || !canComplete) return;
-            openConfirm({
-              kind: "complete",
-              title: "Akhiri sesi",
-              description: "Sesi akan ditutup dan pelunasan akan mengikuti status tagihan booking.",
-              confirmLabel: "Akhiri sesi",
-              tone: "slate",
-              action: async () => {
-                await onComplete();
-              },
-            });
-          }}
-          filled
-        />
       </div>
+      <Button
+        type="button"
+        disabled={!active || !canComplete}
+        onClick={() => {
+          if (!onComplete || !canComplete) return;
+          openConfirm({
+            kind: "complete",
+            title: "Akhiri sesi",
+            description: "Sesi akan ditutup dan pelunasan akan mengikuti status tagihan booking.",
+            confirmLabel: "Akhiri sesi",
+            tone: "slate",
+            action: async () => {
+              await onComplete();
+            },
+          });
+        }}
+        className="h-12 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
+      >
+        <ReceiptText className="mr-2 h-4 w-4" />
+        Akhiri Sesi
+      </Button>
 
       <MobileSheet
         open={extendOpen}
@@ -467,6 +473,7 @@ function ActionTile({
   tone,
   disabled,
   filled,
+  compact,
   onClick,
 }: {
   title: string;
@@ -474,8 +481,19 @@ function ActionTile({
   tone: "blue" | "orange" | "emerald" | "slate";
   disabled?: boolean;
   filled?: boolean;
+  compact?: boolean;
   onClick?: () => void;
 }) {
+  const iconBox = cn(
+    "flex items-center justify-center rounded-xl",
+    compact ? "h-8 w-8" : "mb-3 h-9 w-9",
+    !filled && tone === "blue" && "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300",
+    !filled && tone === "orange" && "bg-orange-50 text-orange-500 dark:bg-orange-500/10 dark:text-orange-300",
+    !filled && tone === "emerald" && "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300",
+    filled
+      ? "bg-white/10 text-white dark:bg-slate-950/10 dark:text-slate-950"
+      : tone === "slate" && "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200",
+  );
   return (
     <Button
       type="button"
@@ -483,23 +501,15 @@ function ActionTile({
       variant="outline"
       onClick={onClick}
       className={cn(
-        "h-auto min-h-[82px] flex-col items-start justify-between rounded-[1.25rem] px-3 py-3 text-left",
+        "h-auto rounded-[1.25rem] text-left",
+        // Compact: ikon + label sebaris (ringkas, paritas mobile). Default: tile tinggi.
+        compact ? "min-h-[56px] flex-row items-center gap-2.5 px-3 py-2.5" : "min-h-[82px] flex-col items-start justify-between px-3 py-3",
         filled
           ? "border-slate-950 bg-slate-950 text-white hover:bg-slate-800 dark:border-white dark:bg-white dark:text-slate-950"
           : "border-slate-200 bg-white text-slate-950 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06]",
       )}
     >
-      <div
-        className={cn(
-          "mb-3 flex h-9 w-9 items-center justify-center rounded-xl",
-          !filled && tone === "blue" && "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300",
-          !filled && tone === "orange" && "bg-orange-50 text-orange-500 dark:bg-orange-500/10 dark:text-orange-300",
-          !filled && tone === "emerald" && "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300",
-          filled
-            ? "bg-white/10 text-white dark:bg-slate-950/10 dark:text-slate-950"
-            : tone === "slate" && "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200",
-        )}
-      >
+      <div className={iconBox}>
         <Icon className="h-4 w-4" />
       </div>
       <span className="text-sm font-semibold">{title}</span>

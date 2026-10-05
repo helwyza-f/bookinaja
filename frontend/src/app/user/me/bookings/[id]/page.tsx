@@ -527,7 +527,8 @@ export default function CustomerBookingDetail() {
     setActivating(true);
     try {
       await api.post(`/user/me/bookings/${params.id}/activate`);
-      setPaymentNotice("Sesi berhasil diaktifkan.");
+      // Sukses cukup lewat toast (paritas mobile) — tak perlu banner persist yg
+      // memperpanjang halaman; countdown LIVE di hero sudah jadi penanda aktif.
       toast.success("Sesi berhasil diaktifkan");
       await fetchDetail();
       await fetchLiveContext();
@@ -711,6 +712,31 @@ export default function CustomerBookingDetail() {
               </p>
             </div>
           </div>
+
+          {/* Countdown MENYATU di hero (paritas mobile) — bukan kartu terpisah. */}
+          {hasPaidDp && countdownData ? (
+            <div className="mt-3 flex items-center justify-between rounded-2xl bg-white/12 px-3 py-2.5">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+                  {countdownData.label}
+                </p>
+                <p
+                  className={cn(
+                    "mt-0.5 text-2xl font-semibold tabular-nums tracking-tight",
+                    countdownData.type === "LIVE" && countdownData.isCritical && "text-amber-300",
+                  )}
+                >
+                  {countdownData.h}:{countdownData.m}:{countdownData.s}
+                </p>
+                {countdownData.type === "LIVE" && countdownData.isCritical ? (
+                  <p className="mt-0.5 text-[11px] text-amber-200">Waktu hampir habis.</p>
+                ) : null}
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
+                {countdownData.type === "LIVE" ? "Sesi berjalan" : "Menunggu mulai"}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {!hasPaidDp && sessionStatus !== "cancelled" && balanceDue > 0 ? (
@@ -734,39 +760,6 @@ export default function CustomerBookingDetail() {
               })()}
               , atau slot dilepas otomatis untuk orang lain.
             </p>
-          </div>
-        ) : null}
-
-        {hasPaidDp && countdownData ? (
-          <div
-            className={cn(
-              "rounded-[1.75rem] border p-4 shadow-sm",
-              countdownData.type === "LIVE"
-                ? "border-slate-900 bg-slate-950 text-white dark:border-white/10 dark:bg-[#0e1628]"
-                : "border-cyan-300 bg-cyan-500 text-white dark:border-cyan-400/40 dark:bg-cyan-500",
-            )}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
-                  {countdownData.label}
-                </p>
-                <p
-                  className={cn(
-                    "mt-2 text-3xl font-semibold tabular-nums tracking-tight",
-                    countdownData.type === "LIVE" && countdownData.isCritical && "text-amber-300",
-                  )}
-                >
-                  {countdownData.h}:{countdownData.m}:{countdownData.s}
-                </p>
-              </div>
-              <Badge className="border-none bg-white/12 text-white dark:bg-white/12">
-                {countdownData.type === "LIVE" ? "Sesi berjalan" : "Menunggu mulai"}
-              </Badge>
-            </div>
-            {countdownData.type === "LIVE" && countdownData.isCritical ? (
-              <p className="mt-3 text-sm text-amber-200">Waktu hampir habis.</p>
-            ) : null}
           </div>
         ) : null}
 
