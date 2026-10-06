@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { DiscoveryCompactCard } from "@/components/discovery/discovery-cards";
+import { DiscoveryTenantCard } from "@/components/discovery/discovery-tenant-card";
 import { DiscoveryCategoryTiles } from "@/components/discovery/category-tiles";
 import {
   type DiscoveryFeedResponse,
@@ -18,9 +18,6 @@ import {
   getDiscoveryEventMetadata,
   getDiscoveryItemHref,
   scoreDiscoveryTenant,
-  getDiscoveryItemSummary,
-  getDiscoveryItemTitle,
-  discoveryFooterLabel,
 } from "@/lib/discovery";
 import {
   discoveryImpressionKey,
@@ -232,18 +229,11 @@ export default function DiscoveryPageClient({
             {visibleItems.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {visibleItems.map((tenant, index) => (
-                  <DiscoveryCompactCard
+                  <DiscoveryTenantCard
                     key={tenant.id}
                     tenant={tenant}
                     priority={index < 2}
                     href={getDiscoverHref(tenant)}
-                    ctaLabel={tenant.item_kind === "post" ? "Buka postingan" : "Buka tenant"}
-                    summary={getDiscoveryItemSummary(tenant)}
-                    footer={
-                      tenant.item_kind === "post"
-                        ? `${getDiscoveryItemTitle(tenant)} • ${tenant.post_detail_views_7d || 0} dilihat`
-                        : discoveryFooterLabel(tenant)
-                    }
                     onVisible={() => markImpression(tenant, index)}
                     onClick={() =>
                       trackDiscoveryEvent({

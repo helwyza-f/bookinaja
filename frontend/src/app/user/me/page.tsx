@@ -12,16 +12,13 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/customer/customer-kit";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DiscoveryShowcaseCard } from "@/components/discovery/discovery-cards";
+import { DiscoveryTenantCard } from "@/components/discovery/discovery-tenant-card";
 import { DiscoveryCategoryTiles } from "@/components/discovery/category-tiles";
 import {
   type DiscoveryFeedResponse,
   type DiscoveryTenant,
   getDiscoveryEventMetadata,
   getDiscoveryItemHref,
-  getDiscoveryItemCta,
-  getDiscoveryItemReason,
-  isDiscoveryPromoPost,
   scoreDiscoveryTenant,
 } from "@/lib/discovery";
 import {
@@ -396,29 +393,11 @@ export default function UserDashboardPage() {
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {[...(featuredTenant ? [featuredTenant] : []), ...discoveryGrid.filter((item) => item.id !== featuredTenant?.id)].slice(0, 6).map((tenant, index) => (
-          <DiscoveryShowcaseCard
+          <DiscoveryTenantCard
             key={tenant.id}
             tenant={tenant}
             href={getDiscoverHref(tenant)}
-            ctaLabel={getDiscoveryItemCta(tenant)}
-            tone={
-              tenant.item_kind !== "post"
-                ? "emerald"
-                : isDiscoveryPromoPost(tenant)
-                  ? "amber"
-                  : "blue"
-            }
-            meta={
-              getDiscoveryItemReason(tenant) ||
-              (tenant.item_kind === "post"
-                ? "Konten ini cukup jelas untuk bantu kamu memutuskan apakah tenant ini layak dibuka lebih lanjut."
-                : "Bisnis ini sudah punya konteks yang cukup untuk dibandingkan tanpa buka banyak halaman.")
-            }
-            stat={
-              tenant.item_kind === "post"
-                ? `${tenant.post_detail_views_7d || 0} buka detail`
-                : `${tenant.resource_count || 0} resource aktif`
-            }
+            priority={index < 2}
             onVisible={() => markImpression(tenant, "home-grid", "compact", index)}
             onClick={() =>
               trackDiscoveryEvent({
