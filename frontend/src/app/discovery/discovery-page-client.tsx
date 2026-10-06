@@ -3,27 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import {
-  Search,
-  LayoutGrid,
-  Coffee,
-  UtensilsCrossed,
-  Utensils,
-  Sandwich,
-  Croissant,
-  CupSoda,
-  Gamepad2,
-  Dumbbell,
-  Palette,
-  Sofa,
-  Store,
-} from "lucide-react";
+import { Search } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { DiscoveryCompactCard } from "@/components/discovery/discovery-cards";
+import { DiscoveryCategoryTiles } from "@/components/discovery/category-tiles";
 import {
   type DiscoveryFeedResponse,
   type DiscoveryTenant,
@@ -214,40 +201,11 @@ export default function DiscoveryPageClient({
         </section>
 
         {/* Tile kategori (ala mobile) */}
-        {categories.length > 1 ? (
-          <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none">
-            {categories.map((category) => {
-              const Icon = categoryIcon(category);
-              const active = activeCategory === category;
-              return (
-                <button
-                  key={category}
-                  onClick={() => setActiveCategory(category)}
-                  className="group/tile flex shrink-0 flex-col items-center gap-2"
-                >
-                  <span
-                    className={cn(
-                      "flex h-14 w-14 items-center justify-center rounded-2xl transition-all",
-                      active
-                        ? "bg-blue-600 text-white shadow-[0_10px_22px_-8px_rgba(37,99,235,0.6)]"
-                        : "border border-slate-200 bg-white text-blue-600 group-hover/tile:border-blue-300 group-hover/tile:shadow-sm",
-                    )}
-                  >
-                    <Icon className="h-6 w-6" />
-                  </span>
-                  <span
-                    className={cn(
-                      "max-w-[4.5rem] truncate text-xs font-semibold",
-                      active ? "text-blue-700" : "text-slate-600",
-                    )}
-                  >
-                    {formatCategoryLabel(category)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+        <DiscoveryCategoryTiles
+          categories={categories}
+          activeCategory={activeCategory}
+          onChange={setActiveCategory}
+        />
 
         {loading ? (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -342,44 +300,6 @@ export default function DiscoveryPageClient({
   );
 }
 
-function categoryIcon(category: string) {
-  switch (category) {
-    case FILTER_ALL:
-      return LayoutGrid;
-    case "cafe":
-      return Coffee;
-    case "restaurant":
-      return UtensilsCrossed;
-    case "rumah_makan":
-      return Utensils;
-    case "fast_food":
-      return Sandwich;
-    case "bakery":
-      return Croissant;
-    case "kedai_minuman":
-      return CupSoda;
-    case "gaming_hub":
-      return Gamepad2;
-    case "sport_center":
-      return Dumbbell;
-    case "creative_space":
-      return Palette;
-    case "social_space":
-      return Sofa;
-    default:
-      return Store;
-  }
-}
-
 function getDiscoverHref(tenant: DiscoveryTenant) {
   return getDiscoveryItemHref(tenant) || getTenantUrl(tenant.slug);
-}
-
-function formatCategoryLabel(category: string) {
-  if (category === FILTER_ALL) return category;
-  return category
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(" ");
 }

@@ -12,10 +12,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/customer/customer-kit";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  DiscoveryCategoryChips,
-  DiscoveryShowcaseCard,
-} from "@/components/discovery/discovery-cards";
+import { DiscoveryShowcaseCard } from "@/components/discovery/discovery-cards";
+import { DiscoveryCategoryTiles } from "@/components/discovery/category-tiles";
 import {
   type DiscoveryFeedResponse,
   type DiscoveryTenant,
@@ -275,7 +273,7 @@ export default function UserDashboardPage() {
         />
       </div>
 
-      <DiscoveryCategoryChips
+      <DiscoveryCategoryTiles
         categories={categories}
         activeCategory={activeCategory}
         onChange={setActiveCategory}

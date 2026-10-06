@@ -14,10 +14,14 @@ export type PICMember = {
   supervisor_name?: string;
   monthly_target: number;
   round_robin_enabled: boolean;
+  has_login?: boolean;
   last_assigned_at?: string;
 };
 
-export type PICMemberInput = Omit<PICMember, "id" | "supervisor_name" | "last_assigned_at">;
+export type PICMemberInput = Omit<
+  PICMember,
+  "id" | "supervisor_name" | "last_assigned_at" | "has_login"
+> & { password?: string };
 
 export type PICPerformance = {
   id: string;

@@ -2,9 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getCookie, deleteCookie } from "cookies-next";
+import { getCookie, setCookie, deleteCookie } from "cookies-next";
 import { LogOut, Loader2 } from "lucide-react";
-import api, { PLATFORM_TOKEN_COOKIE } from "@/lib/api";
+import api, {
+  PLATFORM_TOKEN_COOKIE,
+  PLATFORM_ROLE_COOKIE,
+  PLATFORM_PERMS_COOKIE,
+  PLATFORM_EMAIL_COOKIE,
+} from "@/lib/api";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -63,26 +68,49 @@ export default function AppLayout({
       toLogin();
       return;
     }
+    const role = (getCookie(PLATFORM_ROLE_COOKIE) as string) || "platform_admin";
+    const clearAndLogin = () => {
+      deleteCookie(PLATFORM_TOKEN_COOKIE);
+      deleteCookie(PLATFORM_ROLE_COOKIE);
+      deleteCookie(PLATFORM_PERMS_COOKIE);
+      toLogin();
+    };
+    if (role === "crm_pic") {
+      // Validasi sesi PIC + segarkan permission dari server.
+      api
+        .get("/platform/crm/me")
+        .then((res) => {
+          const perms: string[] = res.data?.permission_keys ?? [];
+          setCookie(PLATFORM_PERMS_COOKIE, perms.join(","), {
+            maxAge: 60 * 60 * 24 * 3,
+            path: "/",
+            sameSite: "lax",
+          });
+          setEmail(res.data?.email || "");
+          setReady(true);
+        })
+        .catch(clearAndLogin);
+      return;
+    }
     api
       .get("/platform/me")
       .then((res) => {
         if (res.data?.role !== "platform_admin") {
-          deleteCookie(PLATFORM_TOKEN_COOKIE);
-          toLogin();
+          clearAndLogin();
           return;
         }
         setEmail(res.data?.email || "");
         setReady(true);
       })
-      .catch(() => {
-        deleteCookie(PLATFORM_TOKEN_COOKIE);
-        toLogin();
-      });
+      .catch(clearAndLogin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function logout() {
     deleteCookie(PLATFORM_TOKEN_COOKIE);
+    deleteCookie(PLATFORM_ROLE_COOKIE);
+    deleteCookie(PLATFORM_PERMS_COOKIE);
+    deleteCookie(PLATFORM_EMAIL_COOKIE);
     router.replace("/login");
   }
 

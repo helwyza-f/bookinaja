@@ -26,6 +26,7 @@ type PICMember struct {
 	SupervisorName    string         `db:"supervisor_name" json:"supervisor_name"`
 	MonthlyTarget     int            `db:"monthly_target" json:"monthly_target"`
 	RoundRobinEnabled bool           `db:"round_robin_enabled" json:"round_robin_enabled"`
+	HasLogin          bool           `db:"has_login" json:"has_login"`
 	LastAssignedAt    *string        `db:"last_assigned_at" json:"last_assigned_at,omitempty"`
 	CreatedAt         string         `db:"created_at" json:"created_at"`
 	UpdatedAt         string         `db:"updated_at" json:"updated_at"`
@@ -40,6 +41,9 @@ type PICInput struct {
 	SupervisorID      string   `json:"supervisor_id"`
 	MonthlyTarget     int      `json:"monthly_target"`
 	RoundRobinEnabled bool     `json:"round_robin_enabled"`
+	// Password opsional: diisi saat owner men-set/mengganti kredensial login PIC.
+	// Kosong = tidak mengubah password (saat update) / tanpa login (saat create).
+	Password string `json:"password,omitempty"`
 }
 
 type PICPerformance struct {
@@ -63,7 +67,8 @@ func (r *Repository) ListPICMembers(ctx context.Context) ([]PICMember, error) {
 	err := r.db.SelectContext(ctx, &out, `
 		SELECT p.id, p.name, p.email, p.role, p.permission_keys, p.status,
 			p.supervisor_id, COALESCE(s.name,'') supervisor_name, p.monthly_target,
-			p.round_robin_enabled, p.last_assigned_at::text, p.created_at::text, p.updated_at::text
+			p.round_robin_enabled, (p.password_hash <> '') AS has_login,
+			p.last_assigned_at::text, p.created_at::text, p.updated_at::text
 		FROM crm_pic_members p
 		LEFT JOIN crm_pic_members s ON s.id = p.supervisor_id
 		ORDER BY CASE p.status WHEN 'active' THEN 0 WHEN 'leave' THEN 1 ELSE 2 END, p.name`)
@@ -116,11 +121,15 @@ func (r *Repository) CreatePICMember(ctx context.Context, in PICInput) (uuid.UUI
 	if len(in.PermissionKeys) == 0 {
 		in.PermissionKeys = defaultPICPermissions(in.Role)
 	}
+	passwordHash, err := hashPICPassword(in.Password)
+	if err != nil {
+		return uuid.Nil, err
+	}
 	var id uuid.UUID
 	err = r.db.GetContext(ctx, &id, `
-		INSERT INTO crm_pic_members (name,email,role,permission_keys,status,supervisor_id,monthly_target,round_robin_enabled)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, in.Name, in.Email, in.Role,
-		pq.Array(in.PermissionKeys), in.Status, supervisorID, in.MonthlyTarget, in.RoundRobinEnabled)
+		INSERT INTO crm_pic_members (name,email,role,permission_keys,status,supervisor_id,monthly_target,round_robin_enabled,password_hash)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, in.Name, in.Email, in.Role,
+		pq.Array(in.PermissionKeys), in.Status, supervisorID, in.MonthlyTarget, in.RoundRobinEnabled, passwordHash)
 	return id, err
 }
 
@@ -145,6 +154,16 @@ func (r *Repository) UpdatePICMember(ctx context.Context, id uuid.UUID, in PICIn
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errNotFound
+	}
+	// Ganti password hanya bila diisi (kosong = biarkan kredensial lama).
+	if strings.TrimSpace(in.Password) != "" {
+		passwordHash, hErr := hashPICPassword(in.Password)
+		if hErr != nil {
+			return hErr
+		}
+		if _, hErr = r.db.ExecContext(ctx, `UPDATE crm_pic_members SET password_hash=$2, updated_at=now() WHERE id=$1`, id, passwordHash); hErr != nil {
+			return hErr
+		}
 	}
 	// Email adalah identitas assignment kompatibel dengan sistem lama.
 	_, err = r.db.ExecContext(ctx, `

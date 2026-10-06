@@ -183,6 +183,27 @@ func parseJWT(tokenString string) (*jwt.Token, error) {
 }
 
 func setAuthContext(c *gin.Context, claims jwt.MapClaims) {
+	// Token PIC CRM (admin.bookinaja.com): hanya akses modul CRM, bukan platform.
+	if picID, ok := claims["pic_id"]; ok && picID != nil && strings.TrimSpace(fmt.Sprintf("%v", picID)) != "" {
+		c.Set("picID", strings.TrimSpace(fmt.Sprintf("%v", picID)))
+		c.Set("userRole", claims["role"])
+		c.Set("authType", "crm_pic")
+		if raw, ok := claims["pic_permissions"]; ok && raw != nil {
+			perms := make([]string, 0)
+			switch items := raw.(type) {
+			case []any:
+				for _, item := range items {
+					if trimmed := strings.TrimSpace(fmt.Sprintf("%v", item)); trimmed != "" && trimmed != "<nil>" {
+						perms = append(perms, trimmed)
+					}
+				}
+			case []string:
+				perms = items
+			}
+			c.Set("picPermissions", perms)
+		}
+		return
+	}
 	if accountID, ok := claims["account_id"]; ok && accountID != nil && strings.TrimSpace(fmt.Sprintf("%v", accountID)) != "00000000-0000-0000-0000-000000000000" {
 		c.Set("accountID", accountID)
 		c.Set("userRole", claims["role"])
@@ -300,6 +321,47 @@ func PlatformOnly() gin.HandlerFunc {
 			return
 		}
 		c.Next()
+	}
+}
+
+// CRMAccess mengizinkan platform admin (owner, akses penuh) ATAU anggota PIC CRM
+// (token role=crm_pic). Dipakai untuk rute modul CRM/leads di admin.bookinaja.com.
+// Rute platform lain tetap PlatformOnly sehingga PIC tak bisa menyentuhnya.
+func CRMAccess() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		role := c.GetString("userRole")
+		if role == "platform_admin" || role == "crm_pic" {
+			c.Next()
+			return
+		}
+		c.JSON(http.StatusForbidden, gin.H{"error": "Hanya tim CRM yang diizinkan"})
+		c.Abort()
+	}
+}
+
+// RequireCRMPermission menuntut salah satu permission CRM. Platform admin (owner)
+// selalu lolos; anggota PIC dicek terhadap picPermissions dari token.
+func RequireCRMPermission(required ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.GetString("userRole") == "platform_admin" {
+			c.Next()
+			return
+		}
+		raw, _ := c.Get("picPermissions")
+		perms, _ := raw.([]string)
+		requiredSet := map[string]struct{}{}
+		for _, key := range required {
+			if key = strings.TrimSpace(key); key != "" {
+				requiredSet[key] = struct{}{}
+			}
+		}
+		for _, p := range perms {
+			if _, ok := requiredSet[strings.TrimSpace(p)]; ok {
+				c.Next()
+				return
+			}
+		}
+		abortForbidden(c, "Akses modul CRM ditolak")
 	}
 }
 

@@ -124,22 +124,30 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.GET("/wa/broadcasts/:id", cfg.WhatsAppAdminHandler.GetBroadcast)
 				platformProtected.POST("/wa/broadcasts/:id/cancel", cfg.WhatsAppAdminHandler.CancelBroadcast)
 			}
-			// Leads (calon merchant) pipeline.
-			if cfg.LeadsHandler != nil {
-				platformProtected.GET("/leads", cfg.LeadsHandler.List)
-				platformProtected.GET("/leads/stats", cfg.LeadsHandler.Stats)
-				platformProtected.POST("/leads", cfg.LeadsHandler.Create)
-				platformProtected.POST("/leads/import", cfg.LeadsHandler.Import)
-				platformProtected.PATCH("/leads/:id", cfg.LeadsHandler.Patch)
-				platformProtected.POST("/leads/:id/convert", cfg.LeadsHandler.Convert)
-				platformProtected.GET("/leads/:id/activities", cfg.LeadsHandler.ListActivities)
-				platformProtected.GET("/crm/pic-members", cfg.LeadsHandler.ListPICMembers)
-				platformProtected.POST("/crm/pic-members", cfg.LeadsHandler.CreatePICMember)
-				platformProtected.PUT("/crm/pic-members/:id", cfg.LeadsHandler.UpdatePICMember)
-				platformProtected.DELETE("/crm/pic-members/:id", cfg.LeadsHandler.ArchivePICMember)
-				platformProtected.GET("/crm/pic-dashboard", cfg.LeadsHandler.PICDashboard)
-				platformProtected.POST("/crm/auto-assign", cfg.LeadsHandler.AutoAssign)
-				platformProtected.PUT("/crm/pic-settings", cfg.LeadsHandler.UpdatePICSettings)
+		}
+
+		// Modul CRM/leads: dapat diakses platform admin (owner) ATAU anggota PIC
+		// yang login (role=crm_pic), dengan izin per-rute. Rute platform lain tetap
+		// owner-only karena berada di grup PlatformOnly di atas.
+		if cfg.LeadsHandler != nil {
+			crmArea := protected.Group("/platform")
+			crmArea.Use(middleware.CRMAccess())
+			{
+				crmArea.GET("/crm/me", cfg.LeadsHandler.MeCRM)
+				crmArea.GET("/leads", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.List)
+				crmArea.GET("/leads/stats", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Stats)
+				crmArea.POST("/leads", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Create)
+				crmArea.POST("/leads/import", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Import)
+				crmArea.PATCH("/leads/:id", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Patch)
+				crmArea.POST("/leads/:id/convert", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Convert)
+				crmArea.GET("/leads/:id/activities", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.ListActivities)
+				crmArea.GET("/crm/pic-members", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.ListPICMembers)
+				crmArea.POST("/crm/pic-members", middleware.RequireCRMPermission("team.manage"), cfg.LeadsHandler.CreatePICMember)
+				crmArea.PUT("/crm/pic-members/:id", middleware.RequireCRMPermission("team.manage"), cfg.LeadsHandler.UpdatePICMember)
+				crmArea.DELETE("/crm/pic-members/:id", middleware.RequireCRMPermission("team.manage"), cfg.LeadsHandler.ArchivePICMember)
+				crmArea.GET("/crm/pic-dashboard", middleware.RequireCRMPermission("reports.read"), cfg.LeadsHandler.PICDashboard)
+				crmArea.POST("/crm/auto-assign", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.AutoAssign)
+				crmArea.PUT("/crm/pic-settings", middleware.RequireCRMPermission("team.manage"), cfg.LeadsHandler.UpdatePICSettings)
 			}
 		}
 
