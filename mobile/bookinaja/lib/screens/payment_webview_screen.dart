@@ -41,7 +41,12 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
           return NavigationDecision.navigate;
         },
       ))
-      ..loadRequest(Uri.parse(widget.url));
+      // Paksa Bahasa Indonesia untuk halaman hosted gateway (mis. invoice
+      // Xendit) via Accept-Language; geolokasi IP jadi fallback.
+      ..loadRequest(
+        Uri.parse(widget.url),
+        headers: const {'Accept-Language': 'id-ID,id;q=0.9'},
+      );
   }
 
   /// Deteksi kembali ke halaman sukses. Kita redirect gateway ke
