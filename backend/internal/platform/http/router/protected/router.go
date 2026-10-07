@@ -1,6 +1,8 @@
 package protected
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"github.com/helwiza/backend/internal/middleware"
 	"github.com/helwiza/backend/internal/platform/access"
@@ -77,23 +79,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.GET("/tenants/:tenant_id/notif-history", cfg.PlatformHandler.TenantMidtransNotifications)
 			platformProtected.GET("/customers", cfg.PlatformHandler.Customers)
 			platformProtected.GET("/transactions", cfg.PlatformHandler.Transactions)
-			platformProtected.GET("/payment-reconciliations", cfg.PlatformHandler.PaymentReconciliations)
-			platformProtected.GET("/payment-reconciliations/:id", cfg.PlatformHandler.PaymentReconciliationDetail)
-			platformProtected.POST("/payment-reconciliations/:id/verify", cfg.PlatformHandler.VerifyPaymentReconciliation)
-			platformProtected.POST("/payment-reconciliations/:id/reject", cfg.PlatformHandler.RejectPaymentReconciliation)
-			platformProtected.POST("/payment-reconciliations/:id/needs-review", cfg.PlatformHandler.NeedsReviewPaymentReconciliation)
-			platformProtected.GET("/balance-withdrawals", cfg.PlatformHandler.BalanceWithdrawals)
-			platformProtected.POST("/balance-withdrawals/:id/process", cfg.PlatformHandler.ProcessBalanceWithdrawal)
-			platformProtected.POST("/balance-withdrawals/:id/reject", cfg.PlatformHandler.RejectBalanceWithdrawal)
-			platformProtected.POST("/balance-withdrawals/:id/payout", cfg.PlatformHandler.PayoutBalanceWithdrawal)
-			platformProtected.GET("/subscription-payments", cfg.PlatformHandler.ListSubscriptionPayments)
-			platformProtected.PATCH("/subscription-payments/:orderID", cfg.PlatformHandler.ReviewSubscriptionPayment)
 			platformProtected.GET("/subscription-payment-config", cfg.PlatformHandler.GetSubscriptionPaymentConfig)
 			platformProtected.PUT("/subscription-payment-config", cfg.PlatformHandler.UpdateSubscriptionPaymentConfig)
-			platformProtected.GET("/qris-service-terms", cfg.PlatformHandler.ListQRISTerms)
-			platformProtected.POST("/qris-service-terms", cfg.PlatformHandler.PublishQRISTerms)
-			platformProtected.GET("/qris-settings", cfg.PlatformHandler.GetQRISPlatformSetting)
-			platformProtected.PUT("/qris-settings", cfg.PlatformHandler.UpdateQRISPlatformSetting)
 			platformProtected.GET("/support-settings", cfg.PlatformHandler.GetSupportSetting)
 			platformProtected.PUT("/support-settings", cfg.PlatformHandler.UpdateSupportSetting)
 			platformProtected.POST("/upload", func(c *gin.Context) {
@@ -366,6 +353,18 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			{
 				ownerAdmin := ownerArea.Group("/admin")
 				{
+					// SHIM kompat app mobile lama: fitur "QRIS Bookinaja" (saldo &
+					// payout platform-managed) sudah dihapus. Endpoint GET-nya
+					// dibalas kosong/nol agar layar usang app lama tak error (bukan
+					// 404). POST dibiarkan hilang; fitur memang dihentikan.
+					emptyItems := func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"items": []any{}}) }
+					emptyObj := func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{}) }
+					ownerAdmin.GET("/bookinaja-balance", emptyObj)
+					ownerAdmin.GET("/bookinaja-balance/withdrawals", emptyItems)
+					ownerAdmin.GET("/bookinaja-balance/transactions", emptyItems)
+					ownerAdmin.GET("/bookinaja-balance/auto-withdraw", emptyObj)
+					ownerAdmin.GET("/bookinaja-payout-account", emptyObj)
+
 					// Akun owner & payout referral tetap owner-only (tak didelegasikan).
 					// Setelan profil/konten/pembayaran/nota dipindah ke grup delegasi
 					// (adminArea) dengan izin granular — lihat blok delegasi di atas.
@@ -377,18 +376,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.POST("/account/email/verify/request", cfg.TenantHandler.RequestOwnerEmailVerification)
 					ownerAdmin.DELETE("/account", cfg.TenantHandler.DeleteOwnerAccount)
 					ownerAdmin.GET("/referral-payout-settings", cfg.TenantHandler.GetReferralPayoutSettings)
-					ownerAdmin.GET("/bookinaja-balance", cfg.TenantHandler.GetBookinajaBalance)
-					ownerAdmin.GET("/bookinaja-balance/withdrawals", cfg.TenantHandler.ListBookinajaWithdrawals)
-					ownerAdmin.GET("/bookinaja-balance/transactions", cfg.TenantHandler.ListBookinajaBalanceTransactions)
-					ownerAdmin.POST("/bookinaja-balance/withdrawals", cfg.TenantHandler.CreateBookinajaWithdrawal)
-					ownerAdmin.POST("/bookinaja-balance/withdrawals/:id/cancel", cfg.TenantHandler.CancelBookinajaWithdrawal)
-					ownerAdmin.GET("/bookinaja-balance/auto-withdraw", cfg.TenantHandler.GetAutoWithdrawSettings)
-					ownerAdmin.PUT("/bookinaja-balance/auto-withdraw", cfg.TenantHandler.UpdateAutoWithdrawSettings)
-					ownerAdmin.GET("/bookinaja-payout-account", cfg.TenantHandler.GetBookinajaPayoutAccount)
-					ownerAdmin.PUT("/bookinaja-payout-account", cfg.TenantHandler.UpdateBookinajaPayoutAccount)
-					ownerAdmin.GET("/bookinaja-qris/terms", cfg.TenantHandler.GetActiveQRISTerms)
-					ownerAdmin.POST("/bookinaja-qris/terms/accept", cfg.TenantHandler.AcceptActiveQRISTerms)
-					ownerAdmin.POST("/upload", func(c *gin.Context) {
+						ownerAdmin.POST("/upload", func(c *gin.Context) {
 						upload.HandleSingleUpload(c, "tenants")
 					})
 					ownerAdmin.POST("/upload/direct/initiate", func(c *gin.Context) {
@@ -423,11 +411,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					billingGroup.GET("/orders", cfg.BillingHandler.ListOrders)
 					billingGroup.POST("/checkout", cfg.BillingHandler.Checkout)
 					billingGroup.POST("/bookings/checkout", cfg.BillingHandler.BookingCheckout)
-					// Pembayaran langganan manual (QRIS Bookinaja) saat gateway prod belum ada.
+					// Shim kompat app mobile lama (langganan selalu via gateway).
 					billingGroup.GET("/subscription-payment-options", cfg.BillingHandler.SubscriptionPaymentOptions)
-					billingGroup.POST("/checkout/manual", cfg.BillingHandler.StartManualSubscription)
-					billingGroup.POST("/subscription/:orderID/proof", cfg.BillingHandler.SubmitManualSubscriptionProof)
-					billingGroup.POST("/subscription/:orderID/cancel", cfg.BillingHandler.CancelManualSubscriptionOrder)
 				}
 
 				settingsGroup := ownerArea.Group("/admin/settings")

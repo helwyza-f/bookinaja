@@ -53,14 +53,6 @@ class BillingRepository {
           );
   }
 
-  /// Opsi metode bayar langganan (manual QRIS / gateway / sandbox).
-  Future<SubscriptionPaymentOptions> getSubscriptionPaymentOptions() async {
-    final res = await _api.get('/billing/subscription-payment-options');
-    return res is Map
-        ? SubscriptionPaymentOptions.fromJson(res)
-        : const SubscriptionPaymentOptions();
-  }
-
   Future<List<SubscriptionOrder>> getSubscriptionOrders({
     int limit = 20,
   }) async {
@@ -74,35 +66,5 @@ class BillingRepository {
 
   Future<void> cancelSubscriptionOrder(String orderId) async {
     await _api.post('/billing/subscription/$orderId/cancel', body: const {});
-  }
-
-  /// Buat tagihan langganan jalur manual (QRIS Bookinaja) → instruksi bayar.
-  Future<ManualSubscriptionRes> startManualSubscription({
-    required String plan,
-    required BillingInterval interval,
-  }) async {
-    final res = await _api.post(
-      '/billing/checkout/manual',
-      body: {'plan': plan, 'interval': interval.wire},
-    );
-    return ManualSubscriptionRes.fromJson(res is Map ? res : {});
-  }
-
-  /// Unggah bukti transfer langganan (reuse upload aset owner) → URL publik.
-  Future<String> uploadSubscriptionProof(String filePath) async {
-    final res = await _api.uploadFile('/admin/upload', filePath);
-    return res is Map ? '${res['url'] ?? ''}' : '';
-  }
-
-  /// Kirim bukti transfer → tagihan menunggu verifikasi admin platform.
-  Future<void> submitSubscriptionProof(
-    String orderId,
-    String proofUrl, {
-    String note = '',
-  }) async {
-    await _api.post(
-      '/billing/subscription/$orderId/proof',
-      body: {'proof_url': proofUrl, 'note': note},
-    );
   }
 }

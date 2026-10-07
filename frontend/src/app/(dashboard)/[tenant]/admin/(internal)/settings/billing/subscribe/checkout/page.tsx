@@ -11,7 +11,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import api from "@/lib/api";
-import { uploadImage } from "@/lib/upload";
 import { formatPlanLabel, resolvePlanState } from "@/lib/plan-access";
 import { isOwner } from "@/lib/admin-access";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
@@ -59,17 +58,6 @@ export default function SettingsBillingCheckoutPage() {
   const [plans, setPlans] = useState<BillingPlanDefinition[]>([...BILLING_PLANS]);
   const [checkingMidtrans, setCheckingMidtrans] = useState(false);
   const [midtransReady, setMidtransReady] = useState(false);
-  // Alur bayar langganan manual (QRIS Bookinaja) saat gateway prod belum ada.
-  const [manualOrder, setManualOrder] = useState<{
-    order_id: string;
-    amount: number;
-    plan: string;
-    interval: string;
-    qris_image_url: string;
-    qris_merchant: string;
-  } | null>(null);
-  const [manualProofUrl, setManualProofUrl] = useState("");
-  const [manualBusy, setManualBusy] = useState(false);
 
   useEffect(() => {
     api
@@ -190,30 +178,7 @@ export default function SettingsBillingCheckoutPage() {
       return;
     }
     try {
-      // Metode granular dari admin platform: manual QRIS / gateway / sandbox.
-      const opts = (await api.get("/billing/subscription-payment-options")).data as {
-        manual_qris_enabled?: boolean;
-        gateway_enabled?: boolean;
-        gateway_is_sandbox?: boolean;
-      };
-      if (opts?.manual_qris_enabled) {
-        const mres = await api.post("/billing/checkout/manual", {
-          plan: selectedPlan,
-          interval: isAnnual ? "annual" : "monthly",
-        });
-        setManualOrder(mres.data);
-        setManualProofUrl("");
-        return;
-      }
-      if (opts?.gateway_enabled && opts?.gateway_is_sandbox) {
-        toast.error("Gateway masih mode demo (sandbox). Hubungi Bookinaja untuk aktivasi.");
-        return;
-      }
-      if (!opts?.gateway_enabled) {
-        toast.error("Belum ada metode pembayaran langganan yang aktif.");
-        return;
-      }
-
+      // Langganan ditagih lewat payment gateway (Xendit) akun platform.
       const res = await api.post("/billing/checkout", {
         plan: selectedPlan,
         interval: isAnnual ? "annual" : "monthly",
@@ -245,42 +210,6 @@ export default function SettingsBillingCheckoutPage() {
       toast.error(message);
     }
   };
-
-  async function onPickManualProof(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setManualBusy(true);
-    try {
-      const url = await uploadImage(file);
-      if (!url) throw new Error("empty");
-      setManualProofUrl(url);
-      toast.success("Bukti terunggah");
-    } catch {
-      toast.error("Gagal mengunggah bukti");
-    } finally {
-      setManualBusy(false);
-    }
-  }
-
-  async function submitManualProof() {
-    if (!manualOrder || !manualProofUrl) {
-      toast.error("Unggah bukti transfer dulu");
-      return;
-    }
-    setManualBusy(true);
-    try {
-      await api.post(`/billing/subscription/${manualOrder.order_id}/proof`, {
-        proof_url: manualProofUrl,
-      });
-      toast.success("Terkirim — menunggu verifikasi tim Bookinaja");
-      router.push("/admin/settings/billing");
-    } catch {
-      toast.error("Gagal mengirim bukti");
-    } finally {
-      setManualBusy(false);
-    }
-  }
 
   return (
     <div className="space-y-5 p-4 pb-20 sm:space-y-6 sm:p-6">
@@ -418,56 +347,14 @@ export default function SettingsBillingCheckoutPage() {
               </p>
             </div>
 
-            {manualOrder ? (
-              <div className="mt-5 space-y-3 rounded-xl border border-slate-200 p-4 dark:border-white/10">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Scan QRIS {manualOrder.qris_merchant || "Bookinaja"} — Rp
-                  {manualOrder.amount.toLocaleString("id-ID")}
-                </p>
-                {manualOrder.qris_image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={manualOrder.qris_image_url}
-                    alt="QRIS Bookinaja"
-                    className="mx-auto h-56 w-56 rounded-lg object-contain"
-                  />
-                ) : null}
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Bayar tepat Rp{manualOrder.amount.toLocaleString("id-ID")}, lalu unggah
-                  bukti transfer. Langganan aktif setelah diverifikasi tim Bookinaja.
-                </p>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={onPickManualProof}
-                  className="block w-full text-xs"
-                />
-                {manualProofUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={manualProofUrl}
-                    alt="Bukti transfer"
-                    className="h-32 w-full rounded-lg object-cover"
-                  />
-                ) : null}
-                <Button
-                  onClick={submitManualProof}
-                  disabled={manualBusy || !manualProofUrl}
-                  className="h-11 w-full rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
-                >
-                  {manualBusy ? "Memproses…" : "Kirim & tunggu verifikasi"}
-                </Button>
-              </div>
-            ) : (
-              <Button
-                onClick={checkout}
-                disabled={checkingMidtrans || !canManage}
-                className="mt-5 h-12 w-full rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
-              >
-                {checkingMidtrans ? "Menyiapkan checkout..." : "Lanjut ke pembayaran"}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            )}
+            <Button
+              onClick={checkout}
+              disabled={checkingMidtrans || !canManage}
+              className="mt-5 h-12 w-full rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+            >
+              {checkingMidtrans ? "Menyiapkan checkout..." : "Lanjut ke pembayaran"}
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
 
             {!canManage ? (
               <p className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300">

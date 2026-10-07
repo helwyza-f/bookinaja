@@ -16,7 +16,6 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/audit"
 	"github.com/helwiza/backend/internal/platform/bookingslot"
-	"github.com/helwiza/backend/internal/platform/qrissettings"
 	"github.com/helwiza/backend/internal/tenant"
 )
 
@@ -643,7 +642,7 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 	cacheKey := reservationTenantPaymentMethodsCacheKey(tenantID)
 	var methods []BookingPaymentMethod
 	if r.cacheGet(ctx, cacheKey, &methods) {
-		return r.injectBookinajaManagedAssets(ctx, tenantID, methods), nil
+		return methods, nil
 	}
 
 	load := func() ([]BookingPaymentMethod, error) {
@@ -670,45 +669,8 @@ func (r *Repository) loadTenantPaymentMethods(ctx context.Context, tenantID uuid
 		}
 	}
 
-	// Cache metadata mentah (tanpa aset platform) supaya URL QR terbaru selalu
-	// diinjeksi saat baca — jangan simpan hasil injeksi ke cache.
 	r.cacheSet(ctx, cacheKey, methods, 5*time.Minute)
-	return r.injectBookinajaManagedAssets(ctx, tenantID, methods), nil
-}
-
-// injectBookinajaManagedAssets menyisipkan aset QRIS Bookinaja yang dikelola
-// platform (gambar QR + nama merchant, dari platform_feature_settings) ke
-// metadata metode bookinaja_qris_static sebelum dikirim ke customer. Idempoten;
-// tak menimpa nilai yang sudah ada.
-func (r *Repository) injectBookinajaManagedAssets(ctx context.Context, tenantID uuid.UUID, methods []BookingPaymentMethod) []BookingPaymentMethod {
-	setting, err := qrissettings.Get(ctx, r.db)
-	var consented bool
-	_ = r.db.GetContext(ctx, &consented, `SELECT EXISTS(SELECT 1 FROM qris_service_terms q JOIN tenant_qris_service_consents c ON c.terms_id=q.id AND c.tenant_id=$1 AND c.revoked_at IS NULL WHERE q.is_active=TRUE)`, tenantID)
-	result := make([]BookingPaymentMethod, 0, len(methods))
-	for i := range methods {
-		if !strings.EqualFold(strings.TrimSpace(methods[i].Provider), "bookinaja_qris_static") {
-			result = append(result, methods[i])
-			continue
-		}
-		if err != nil || setting.ImageURL == "" || !consented {
-			continue
-		}
-		meta := map[string]any{}
-		if len(methods[i].Metadata) > 0 {
-			_ = json.Unmarshal(methods[i].Metadata, &meta)
-		}
-		if v, ok := meta["qr_image_url"].(string); !ok || strings.TrimSpace(v) == "" {
-			meta["qr_image_url"] = setting.ImageURL
-		}
-		if v, ok := meta["merchant_name"].(string); !ok || strings.TrimSpace(v) == "" {
-			meta["merchant_name"] = setting.MerchantName
-		}
-		if b, err := json.Marshal(meta); err == nil {
-			methods[i].Metadata = b
-		}
-		result = append(result, methods[i])
-	}
-	return result
+	return methods, nil
 }
 
 func (r *Repository) seedDefaultTenantPaymentMethods(ctx context.Context, tenantID uuid.UUID) error {
@@ -723,7 +685,6 @@ func (r *Repository) seedDefaultTenantPaymentMethods(ctx context.Context, tenant
 		{Code: "midtrans", DisplayName: "Pembayaran Online (QRIS, VA, E-wallet)", Category: "gateway", VerificationType: "auto", Channel: "online", Provider: "midtrans", Instructions: "Pembayaran diverifikasi otomatis oleh payment gateway tenant.", IsActive: true, SortOrder: 10, Metadata: JSONB(`{}`)},
 		{Code: "bank_transfer", DisplayName: "Transfer Bank", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "bank_transfer", Instructions: "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 20, Metadata: JSONB(`{}`)},
 		{Code: "qris_static", DisplayName: "QRIS Static", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "qris_static", Instructions: "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.", IsActive: false, SortOrder: 30, Metadata: JSONB(`{}`)},
-		{Code: "bookinaja_qris_static", DisplayName: "QRIS Bookinaja", Category: "manual", VerificationType: "manual", Channel: "online", Provider: "bookinaja_qris_static", Instructions: "Scan QRIS Bookinaja, unggah bukti, lalu tunggu verifikasi tim Bookinaja.", IsActive: false, SortOrder: 35, Metadata: JSONB(`{"manual_kind":"qris","fund_owner":"platform","verification_owner":"platform","managed_asset":true}`)},
 		{Code: "cash", DisplayName: "Cash / Bayar di Tempat", Category: "manual", VerificationType: "manual", Channel: "offline", Provider: "cash", Instructions: "Pembayaran diterima langsung oleh admin atau kasir tenant.", IsActive: true, SortOrder: 40, Metadata: JSONB(`{}`)},
 	}
 	for _, item := range defaults {

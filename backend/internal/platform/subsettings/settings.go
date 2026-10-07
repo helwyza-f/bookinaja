@@ -1,7 +1,7 @@
 // Package subsettings menyimpan konfigurasi metode pembayaran LANGGANAN
 // (subscription tenant→platform) di platform_feature_settings key
-// 'subscription_payment'. Granular: manual QRIS on/off, gateway on/off, dan
-// penanda gateway masih sandbox (untuk peringatan "demo" di UI tenant).
+// 'subscription_payment'. Langganan ditagih lewat payment gateway (Xendit)
+// akun platform; flag sandbox hanya untuk peringatan "demo" di UI tenant.
 package subsettings
 
 import (
@@ -16,10 +16,8 @@ import (
 const settingKey = "subscription_payment"
 
 type Config struct {
-	// ManualQRISEnabled: tampilkan jalur bayar langganan via QRIS Bookinaja
-	// (statis + verifikasi manual admin).
-	ManualQRISEnabled bool `json:"manual_qris_enabled"`
-	// GatewayEnabled: tampilkan jalur bayar via gateway (Midtrans/Xendit).
+	// GatewayEnabled: tampilkan jalur bayar langganan via payment gateway
+	// (Xendit) akun platform.
 	GatewayEnabled bool `json:"gateway_enabled"`
 	// GatewayIsSandbox: gateway masih sandbox → UI tenant beri peringatan jelas
 	// "masih demo, belum bisa dipakai" dan jalur gateway tidak benar-benar
@@ -27,9 +25,9 @@ type Config struct {
 	GatewayIsSandbox bool `json:"gateway_is_sandbox"`
 }
 
-// Default: sebelum gateway prod ada, hanya manual QRIS yang aktif.
+// Default: langganan ditagih via payment gateway produksi (Xendit).
 func defaults() Config {
-	return Config{ManualQRISEnabled: true, GatewayEnabled: false, GatewayIsSandbox: true}
+	return Config{GatewayEnabled: true, GatewayIsSandbox: false}
 }
 
 // Get membaca konfigurasi (default bila belum diset).

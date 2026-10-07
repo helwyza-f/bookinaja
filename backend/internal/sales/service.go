@@ -17,8 +17,6 @@ import (
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
-	"github.com/helwiza/backend/internal/platform/qrisnotify"
-	"github.com/helwiza/backend/internal/platform/qrissettings"
 	"github.com/helwiza/backend/internal/promo"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/pricing"
@@ -37,7 +35,6 @@ type Service struct {
 	notifier     StaffNotifier
 	custNotifier CustomerNotifier
 	tables       TableValidator
-	qrisNotifier *qrisnotify.Service
 	promoSvc     *promo.Service // apply/lepas promo di kasir (opsional; nil = fitur off)
 }
 
@@ -128,10 +125,6 @@ func (s *Service) RemoveReward(ctx context.Context, tenantID, orderID uuid.UUID)
 	}
 	return s.repo.GetByID(ctx, tenantID, orderID)
 }
-
-// SetQRISNotifier menyuntik outbox notifikasi Fonnte untuk rekonsiliasi QRIS
-// Bookinaja (opsional; nil = tanpa notifikasi).
-func (s *Service) SetQRISNotifier(n *qrisnotify.Service) { s.qrisNotifier = n }
 
 // TableValidator memvalidasi meja dine-in milik tenant & aktif, mengembalikan
 // label meja untuk snapshot order. Diimplementasi oleh tables.Service; di-set via
@@ -830,21 +823,6 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 	if method.VerificationType != "manual" {
 		return PaymentCheckoutRes{}, errors.New("metode ini tidak memakai verifikasi manual")
 	}
-	platformOwned := strings.EqualFold(strings.TrimSpace(method.Provider), "bookinaja_qris_static")
-	if platformOwned {
-		setting, settingErr := qrissettings.Get(ctx, s.db)
-		var consented bool
-		consentErr := s.db.GetContext(ctx, &consented, `SELECT EXISTS(SELECT 1 FROM qris_service_terms q JOIN tenant_qris_service_consents c ON c.terms_id=q.id AND c.tenant_id=$1 AND c.revoked_at IS NULL WHERE q.is_active=TRUE)`, tenantID)
-		if settingErr != nil || consentErr != nil || setting.ImageURL == "" || !consented {
-			return PaymentCheckoutRes{}, errors.New("QRIS Bookinaja belum siap digunakan; periksa aset QR dan persetujuan tenant")
-		}
-	}
-	if platformOwned && input.AutoVerify {
-		return PaymentCheckoutRes{}, errors.New("QRIS Bookinaja hanya dapat diverifikasi oleh tim Bookinaja")
-	}
-	if platformOwned && strings.TrimSpace(input.ProofURL) == "" {
-		return PaymentCheckoutRes{}, errors.New("bukti pembayaran QRIS Bookinaja wajib diunggah")
-	}
 	// Metode offline (cash, QRIS/Debit EDC) hanya diterima langsung di lokasi.
 	// Jalur customer (bukan AutoVerify kasir) tak boleh mengajukan pembayaran
 	// online untuk metode offline — pertahanan server bila klien lama masih
@@ -872,11 +850,6 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 	verificationOwner := "tenant"
 	settlementStatus := "not_applicable"
 	attemptStatus := "awaiting_verification"
-	if platformOwned {
-		verificationOwner = "platform"
-		settlementStatus = "not_ready"
-		attemptStatus = "awaiting_platform_verification"
-	}
 	meta := map[string]any{
 		"previous_payment_status": order.PaymentStatus,
 		"previous_order_status":   order.Status,
@@ -904,55 +877,6 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		SubmittedAt:       &submittedAt,
 		CreatedAt:         now,
 		UpdatedAt:         now,
-	}
-	if platformOwned {
-		tx, err := s.db.BeginTxx(ctx, nil)
-		if err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		defer tx.Rollback()
-		if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "sales-order-payment:"+orderID.String()); err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		var pending int
-		if err = tx.GetContext(ctx, &pending, `SELECT COUNT(*) FROM sales_order_payment_attempts WHERE sales_order_id=$1 AND verification_type='manual' AND status IN ('submitted','awaiting_verification','awaiting_platform_verification')`, orderID); err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		if pending > 0 {
-			return PaymentCheckoutRes{}, errors.New("sudah ada pembayaran manual yang menunggu verifikasi admin")
-		}
-		if err = s.repo.CreatePaymentAttemptTx(ctx, tx, attempt); err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		if err = s.repo.SetPaymentAttemptOwnershipTx(ctx, tx, attempt.ID, verificationOwner, settlementStatus); err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		reconID, err := s.repo.CreatePlatformReconciliationTx(ctx, tx, "sales_order", orderID, attempt)
-		if err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		if s.qrisNotifier != nil {
-			err = s.qrisNotifier.EnqueueReconciliation(ctx, tx, qrisnotify.ReconciliationNotice{
-				ReconciliationID: reconID, AttemptID: attempt.ID, TenantID: tenantID, CustomerID: order.CustomerID,
-				Amount: attempt.Amount, Reference: attempt.ReferenceCode, SourceType: "sales_order",
-				SourceCode: strings.TrimSpace(order.OrderNumber), SubmittedAt: submittedAt,
-			})
-			if err != nil {
-				return PaymentCheckoutRes{}, err
-			}
-		}
-		if err = s.repo.MarkOrderAwaitingVerificationTx(ctx, tx, orderID); err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		if err = tx.Commit(); err != nil {
-			return PaymentCheckoutRes{}, err
-		}
-		if s.qrisNotifier != nil {
-			go s.qrisNotifier.DispatchDue(context.Background())
-		}
-		s.recordEvent(ctx, tenantID, orderID, "payment_submitted", "Pembayaran diajukan (menunggu verifikasi Bookinaja)", attempt.Amount, method.Code)
-		s.notifyOrderChange(ctx, tenantID, orderID, "payment.awaiting_verification", map[string]any{"method_code": method.Code, "flow": "direct_sale"})
-		return PaymentCheckoutRes{Amount: order.BalanceDue, Currency: "IDR", SalesOrderID: orderID.String(), DisplayLabel: "Pelunasan", MethodCode: method.Code, MethodLabel: method.DisplayName, Status: attemptStatus, Instructions: method.Instructions, Reference: reference, ProofUpload: true}, nil
 	}
 	if err := s.repo.CreatePaymentAttempt(ctx, attempt); err != nil {
 		return PaymentCheckoutRes{}, err
@@ -1012,7 +936,7 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 		"flow":        "direct_sale",
 	})
 	// Push staff: bukti bayar order menunggu diverifikasi.
-	if s.notifier != nil && !platformOwned {
+	if s.notifier != nil {
 		body := fmt.Sprintf("Order kirim bukti transfer Rp%.0f. Tinjau di kasir.", order.BalanceDue)
 		data := map[string]string{"type": "order.awaiting_verification", "order_id": orderID.String()}
 		go s.notifier.NotifyTenantStaff(context.Background(), tenantID.String(), "", "Perlu verifikasi", body, data)
@@ -1034,102 +958,6 @@ func (s *Service) SubmitManualPayment(ctx context.Context, tenantID, orderID uui
 
 func (s *Service) VerifyManualPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes string) error {
 	return s.verifyManualPayment(ctx, tenantID, attemptID, approve, notes, false, "")
-}
-
-func (s *Service) PlatformVerifyManualPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes, actor string) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	after, err := s.PlatformVerifyManualPaymentTx(ctx, tx, tenantID, attemptID, approve, notes, actor)
-	if err != nil {
-		return err
-	}
-	if err = tx.Commit(); err != nil {
-		return err
-	}
-	if after != nil {
-		after()
-	}
-	return nil
-}
-
-// PlatformVerifyManualPaymentTx menjaga perubahan order, attempt, stok, dan
-// ledger rekonsiliasi dapat dikomit sebagai satu unit oleh platform admin.
-func (s *Service) PlatformVerifyManualPaymentTx(ctx context.Context, tx *sqlx.Tx, tenantID, attemptID uuid.UUID, approve bool, notes, actor string) (func(), error) {
-	attempt, err := s.repo.GetPaymentAttemptForUpdate(ctx, tx, attemptID, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	if attempt.VerificationType != "manual" || attempt.VerificationOwner != "platform" {
-		return nil, errors.New("pembayaran ini bukan rekonsiliasi QRIS Bookinaja")
-	}
-	if (approve && attempt.Status == "verified" && attempt.SettlementStatus == "available") || (!approve && attempt.Status == "rejected" && attempt.SettlementStatus == "cancelled") {
-		return nil, nil
-	}
-	if attempt.Status != "awaiting_platform_verification" {
-		return nil, errors.New("attempt ini sudah diproses")
-	}
-	order, err := s.repo.GetOrderPaymentStateForUpdate(ctx, tx, tenantID, attempt.SalesOrderID)
-	if err != nil {
-		return nil, err
-	}
-	adminNote := strings.TrimSpace(notes)
-	if approve && order.BalanceDue <= 0 {
-		return nil, errors.New("order sudah lunas dari pembayaran lain")
-	}
-	if !approve {
-		var meta map[string]any
-		_ = json.Unmarshal(attempt.Metadata, &meta)
-		if meta == nil {
-			meta = map[string]any{}
-		}
-		if err := s.repo.RestoreOrderPaymentStatusTx(ctx, tx, attempt.SalesOrderID,
-			getMetadataString(meta, "previous_payment_status", "pending"),
-			getMetadataFloat(meta, "previous_paid_amount"),
-			getMetadataFloat(meta, "previous_balance_due"),
-			getMetadataString(meta, "previous_order_status", "pending_payment")); err != nil {
-			return nil, err
-		}
-		if err := s.repo.MarkPaymentAttemptStatusTx(ctx, tx, attempt.ID, "rejected", nil, &adminNote); err != nil {
-			return nil, err
-		}
-		if err := s.repo.MarkPaymentAttemptPlatformReviewedTx(ctx, tx, attempt.ID, actor, "cancelled"); err != nil {
-			return nil, err
-		}
-	} else {
-		if err := s.repo.ApplyManualSettlementPaymentTx(ctx, tx, attempt.SalesOrderID, attempt.MethodCode, false); err != nil {
-			return nil, err
-		}
-		if err := s.repo.MarkPaymentAttemptStatusTx(ctx, tx, attempt.ID, "verified", nil, &adminNote); err != nil {
-			return nil, err
-		}
-		if err := s.repo.MarkPaymentAttemptPlatformReviewedTx(ctx, tx, attempt.ID, actor, "available"); err != nil {
-			return nil, err
-		}
-	}
-	after := func() {
-		if approve {
-			s.recordEvent(context.Background(), tenantID, attempt.SalesOrderID, "payment", "Pembayaran terverifikasi Bookinaja", attempt.Amount, attempt.MethodCode)
-			s.notifyOrderChange(context.Background(), tenantID, attempt.SalesOrderID, "payment.manual.verified", map[string]any{"attempt_id": attempt.ID.String(), "flow": "direct_sale"})
-		} else {
-			s.recordEvent(context.Background(), tenantID, attempt.SalesOrderID, "payment_rejected", "Pembayaran ditolak Bookinaja", attempt.Amount, attempt.MethodCode)
-			s.notifyOrderChange(context.Background(), tenantID, attempt.SalesOrderID, "payment.rejected", map[string]any{"attempt_id": attempt.ID.String(), "flow": "direct_sale"})
-		}
-		if s.custNotifier != nil && order.CustomerID != nil {
-			if approve {
-				go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID, "order_payment_verified", "Pembayaran diterima", "Pembayaran pesananmu sudah disetujui tim Bookinaja.", map[string]string{"order_id": attempt.SalesOrderID.String(), "type": "order"})
-			} else {
-				body := "Pembayaran pesananmu ditolak tim Bookinaja. Cek detail lalu coba lagi."
-				if adminNote != "" {
-					body = "Pembayaran ditolak: " + adminNote
-				}
-				go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID, "order_payment_rejected", "Pembayaran ditolak", body, map[string]string{"order_id": attempt.SalesOrderID.String(), "type": "order"})
-			}
-		}
-	}
-	return after, nil
 }
 
 func (s *Service) verifyManualPayment(ctx context.Context, tenantID, attemptID uuid.UUID, approve bool, notes string, platform bool, actor string) error {
@@ -1275,10 +1103,6 @@ func (s *Service) WithdrawCustomerManualPayment(ctx context.Context, tenantID *u
 	if attempt == nil {
 		return errors.New("tidak ada pengajuan pembayaran yang bisa dibatalkan")
 	}
-	if attempt.VerificationOwner == "platform" {
-		return errors.New("pembayaran QRIS Bookinaja yang sudah diajukan tidak dapat dibatalkan; hubungi tim Bookinaja")
-	}
-
 	var meta map[string]any
 	_ = json.Unmarshal(attempt.Metadata, &meta)
 	if meta == nil {
@@ -1828,16 +1652,8 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 	if err != nil {
 		return nil, err
 	}
-	// Aset QRIS Bookinaja platform-managed dibaca sekali dari
-	// platform_feature_settings, lalu diinjeksi ke tiap metode bookinaja.
-	setting, _ := qrissettings.Get(ctx, s.db)
-	var consented bool
-	_ = s.db.GetContext(ctx, &consented, `SELECT EXISTS(SELECT 1 FROM qris_service_terms q JOIN tenant_qris_service_consents c ON c.terms_id=q.id AND c.tenant_id=$1 AND c.revoked_at IS NULL WHERE q.is_active=TRUE)`, tenantID)
 	result := make([]OrderPaymentMethod, 0, len(items))
 	for _, item := range items {
-		if strings.EqualFold(strings.TrimSpace(item.Provider), "bookinaja_qris_static") && (setting.ImageURL == "" || !consented) {
-			continue
-		}
 		result = append(result, OrderPaymentMethod{
 			Code:             item.Code,
 			DisplayName:      item.DisplayName,
@@ -1848,7 +1664,7 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 			Instructions:     item.Instructions,
 			IsActive:         item.IsActive,
 			SortOrder:        item.SortOrder,
-			Metadata:         injectBookinajaManagedAssetMeta(item.Provider, JSONB(item.Metadata), setting),
+			Metadata:         JSONB(item.Metadata),
 		})
 	}
 	return result, nil
@@ -1857,28 +1673,6 @@ func (s *Service) listTenantPaymentMethods(ctx context.Context, tenantID uuid.UU
 // injectBookinajaManagedAssetMeta menyisipkan aset QRIS Bookinaja platform-managed
 // (gambar QR + nama merchant) ke metadata metode bookinaja_qris_static sebelum
 // dikirim ke customer. Idempoten; tak menimpa nilai yang sudah ada.
-func injectBookinajaManagedAssetMeta(provider string, metadata JSONB, setting qrissettings.Setting) JSONB {
-	if !strings.EqualFold(strings.TrimSpace(provider), "bookinaja_qris_static") {
-		return metadata
-	}
-	if setting.ImageURL == "" {
-		return metadata
-	}
-	meta := map[string]any{}
-	if len(metadata) > 0 {
-		_ = json.Unmarshal(metadata, &meta)
-	}
-	if v, ok := meta["qr_image_url"].(string); !ok || strings.TrimSpace(v) == "" {
-		meta["qr_image_url"] = setting.ImageURL
-	}
-	if v, ok := meta["merchant_name"].(string); !ok || strings.TrimSpace(v) == "" {
-		meta["merchant_name"] = setting.MerchantName
-	}
-	if b, err := json.Marshal(meta); err == nil {
-		return JSONB(b)
-	}
-	return metadata
-}
 
 func mustJSON(v any) JSONB {
 	b, _ := json.Marshal(v)
