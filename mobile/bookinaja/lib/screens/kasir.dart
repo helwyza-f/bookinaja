@@ -540,7 +540,9 @@ class _SearchBarState extends State<_SearchBar> {
                   ),
           ),
           filled: true,
-          fillColor: BK.bg,
+          // Putih (bukan BK.bg) agar kontras dgn latar halaman — sebelumnya
+          // menyatu & nyaris tak terlihat. Senada kartu & chip kategori.
+          fillColor: BK.card,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(BK.rSm),
