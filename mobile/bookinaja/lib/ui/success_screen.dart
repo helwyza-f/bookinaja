@@ -201,10 +201,13 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
                   child: Column(children: [
                     if (widget.heroLabel != null)
                       Text(widget.heroLabel!,
-                          style: BKText.bodyMd.copyWith(color: widget.accent)),
+                          style: BKText.bodyMd.copyWith(
+                              color: widget.accent, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
+                    // Angka hero (mis. Kembalian) sengaja besar — info paling
+                    // dicari kasir saat menerima tunai. Diperbesar agar menonjol.
                     Text(widget.heroValue!,
-                        style: TextStyle(fontSize: compact ? 26 : 34, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
+                        style: TextStyle(fontSize: compact ? 34 : 40, fontWeight: FontWeight.w900, color: widget.accent, height: 1.1)),
                   ]),
                 ),
               ],
@@ -225,7 +228,9 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
 
     if (isTab) {
       final card = ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
+        // Lebih lebar di tablet (khususnya landscape ringkas) agar kartu tak
+        // tampak sempit/"gepeng" di layar lebar.
+        constraints: BoxConstraints(maxWidth: compact ? 560 : 480),
         child: Container(
           padding: EdgeInsets.fromLTRB(32, compact ? 24 : 40, 32, compact ? 24 : 32),
           decoration: BoxDecoration(

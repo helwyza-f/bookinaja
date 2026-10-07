@@ -616,9 +616,7 @@ class PosController extends ChangeNotifier {
           total: order.grandTotal,
           cashReceived: cashReceived,
           items: order.items,
-          paymentMethod: order.paymentMethod.isEmpty
-              ? resolvePaymentMethodLabel(method)
-              : order.paymentMethodDisplay,
+          paymentMethod: _methodLabelForReceipt(method, fallbackLabel: order.paymentMethodLabel),
           createdAt: order.createdAt,
         ),
       );
@@ -655,9 +653,7 @@ class PosController extends ChangeNotifier {
           orderNumber: order.orderNumber,
           total: order.grandTotal,
           items: order.items,
-          paymentMethod: order.paymentMethod.isEmpty
-              ? resolvePaymentMethodLabel(method)
-              : order.paymentMethodDisplay,
+          paymentMethod: _methodLabelForReceipt(method, fallbackLabel: order.paymentMethodLabel),
           createdAt: order.createdAt,
         ),
       );
@@ -907,12 +903,28 @@ class PosController extends ChangeNotifier {
     }
   }
 
+  /// Label tampil metode bayar untuk struk/nota. Saat membangun [PosResult],
+  /// order sering di-fetch SEBELUM dibayar sehingga `order.paymentMethod` &
+  /// display_name-nya belum terisi — mengakibatkan resolver jatuh ke kode mentah
+  /// (mis. "custom_mu9mnso6"). Di sini display_name diambil dari daftar metode
+  /// tenant ([paymentMethods]) berdasar kode yang dipilih kasir, baru di-resolve.
+  String _methodLabelForReceipt(String code, {String fallbackLabel = ''}) {
+    final match = paymentMethods.where((p) => p.code == code);
+    final label = match.isNotEmpty ? match.first.label : fallbackLabel;
+    return resolvePaymentMethodLabel(code, label);
+  }
+
   void _finalize(PosResult result) {
     lastResult = result;
     _pendingOrderId = null;
     _resetPromo();
     _cart.clear();
     _resetCustomer();
+    // Bersihkan pencarian agar order berikutnya mulai dari katalog penuh — tanpa
+    // ini sisa query lama tetap menyaring grid (tampak "kosong/sedikit") padahal
+    // kotak search bisa terlihat kosong. Kategori dibiarkan (terlihat & dipilih
+    // sadar oleh kasir). notifyListeners dilakukan pemanggil (_run).
+    query = '';
   }
 
   void clearResult() {

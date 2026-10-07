@@ -137,7 +137,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
         '${dir.path}/qris-${slug.isEmpty ? 'pembayaran' : slug}.png',
       );
       await file.writeAsBytes(res.bodyBytes);
-      await Share.shareXFiles([XFile(file.path)], subject: 'QRIS $label');
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'QRIS $label'));
     } catch (_) {
       if (!mounted) return;
       BkToast.error(context, 'Gagal menyimpan QRIS');

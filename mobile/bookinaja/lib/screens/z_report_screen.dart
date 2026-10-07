@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cash.dart';
+import '../models/permissions.dart';
 import '../repositories/cash_repository.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../ui/adaptive_sheet.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/receipt_actions.dart' show loadReceiptSettings;
+import '../utils/money_input.dart';
 import '../utils/z_report_print.dart';
 
 /// Z-Report satu sesi kas. Dua state:
@@ -85,6 +88,124 @@ class _ZReportScreenState extends State<ZReportScreen> {
     }
   }
 
+  /// Koreksi hitung fisik shift yang sudah ditutup (owner salah ketik uang laci
+  /// saat closing). "Kas seharusnya" tidak bisa diubah (angka sistem); yang
+  /// dibetulkan hanya uang fisik, lalu selisih dihitung ulang di server.
+  Future<void> _adjustCount(CashSession s) async {
+    final expected = s.expected;
+    final ctrl = TextEditingController(text: s.counted == null ? '' : '${s.counted}');
+    final noteCtrl = TextEditingController();
+    bool saving = false;
+
+    await showAdaptiveSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheet) {
+          final counted = parseThousands(ctrl.text);
+          final newVar = counted - expected;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+                18,
+                16,
+                18,
+                // Tablet: dialog (showAdaptiveSheet) sudah diangkat Dialog di atas
+                // keyboard; HP (bottom sheet) perlu diangkat sendiri.
+                (isTabletDevice(sheetCtx) ? 0.0 : MediaQuery.of(sheetCtx).viewInsets.bottom) + 18),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Koreksi hitung fisik', style: BKText.title),
+              const SizedBox(height: 4),
+              Text('Betulkan uang fisik laci bila salah ketik saat tutup buku. Kas seharusnya (sistem) tidak berubah.',
+                  style: BKText.bodySm.copyWith(color: BK.ink2)),
+              const SizedBox(height: 16),
+              _row('Kas seharusnya (sistem)', 'Rp ${rupiah(expected)}', bold: true),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                onChanged: (_) => setSheet(() {}),
+                style: BKText.bodyStrong,
+                decoration: InputDecoration(
+                  labelText: 'Hitung fisik (uang di laci)',
+                  prefixText: 'Rp ',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: newVar == 0 ? BK.liveSoft : BK.critSoft,
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                ),
+                child: Row(children: [
+                  Icon(newVar == 0 ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+                      size: 18, color: newVar == 0 ? BK.live : BK.crit),
+                  const SizedBox(width: 10),
+                  Text(
+                    newVar == 0
+                        ? 'Selisih baru Rp 0 — cocok'
+                        : 'Selisih baru ${newVar < 0 ? '−' : ''}Rp ${rupiah(newVar.abs())}',
+                    style: BKText.bodySm.copyWith(
+                        fontWeight: FontWeight.w800, color: newVar == 0 ? BK.live : BK.crit),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: noteCtrl,
+                maxLines: 2,
+                minLines: 1,
+                style: BKText.bodyMd,
+                decoration: InputDecoration(
+                  labelText: 'Catatan koreksi (opsional)',
+                  hintText: 'mis. salah ketik, kurang satu nol',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                  onPressed: saving || ctrl.text.trim().isEmpty
+                      ? null
+                      : () async {
+                          setSheet(() => saving = true);
+                          try {
+                            await context.read<CashRepository>().adjustCount(
+                                  s.id,
+                                  countedAmount: counted,
+                                  note: noteCtrl.text.trim(),
+                                );
+                            if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                            if (!mounted) return;
+                            BkToast.success(context, 'Hitung fisik dikoreksi');
+                            await _load();
+                          } catch (e) {
+                            setSheet(() => saving = false);
+                            if (sheetCtx.mounted) {
+                              BkToast.error(sheetCtx, 'Gagal mengoreksi',
+                                  subtitle: '$e'.replaceFirst('Exception: ', ''));
+                            }
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Simpan koreksi'),
+                ),
+              ),
+            ]),
+          );
+        },
+      ),
+    );
+    ctrl.dispose();
+    noteCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _session;
@@ -100,6 +221,12 @@ class _ZReportScreenState extends State<ZReportScreen> {
         centerTitle: false,
         title: const Text('Z-Report', style: BKText.title),
         actions: [
+          if (s != null && !s.isOpen && context.read<AuthController>().can(Perm.posCashSettle))
+            IconButton(
+              tooltip: 'Koreksi hitung fisik',
+              onPressed: () => _adjustCount(s),
+              icon: const Icon(Icons.edit_note_rounded, color: BK.ink2, size: 22),
+            ),
           if (s != null)
             IconButton(
               tooltip: 'Cetak Z-Report',

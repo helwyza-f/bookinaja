@@ -28,6 +28,8 @@ import 'crm_segments_screen.dart';
 import 'membership_settings_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
+import 'cash_drawer_settings_screen.dart';
+import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
 
 class MoreHubScreen extends StatelessWidget {
@@ -94,8 +96,8 @@ class MoreHubScreen extends StatelessWidget {
         ),
     ];
 
-    // JUALAN & LAYANAN — cara terima order (operasional) + tuas pertumbuhan.
-    final jualan = <Widget>[
+    // OPERASIONAL — cara terima order sehari-hari (meja/self-order).
+    final operasional = <Widget>[
       if (auth.kasirEnabled && auth.can(Perm.fnbRead))
         _tile(
           context,
@@ -112,7 +114,11 @@ class MoreHubScreen extends StatelessWidget {
           'Tayang & self-order vs pure kasir',
           () => go(const DineInPublishScreen()),
         ),
-      // Promo di sini karena di-edit rutin & berdampak langsung ke pendapatan.
+    ];
+
+    // PERTUMBUHAN — tuas pendapatan: promo, loyalty, segmentasi, aturan harga.
+    final pertumbuhan = <Widget>[
+      // Promo di-edit rutin & berdampak langsung ke pendapatan.
       if (auth.can(Perm.promosRead))
         _tile(
           context,
@@ -181,20 +187,22 @@ class MoreHubScreen extends StatelessWidget {
           'Catat pengeluaran',
           () => go(const ExpensesScreen()),
         ),
-      // Semua hal pembayaran (metode, gateway, laci, nota, DP, self-order,
-      // pembatalan) disatukan di satu hub — owner atau staff ber-izin setelan.
-      if (auth.canAny(const [Perm.settingsPayments, Perm.settingsReceipts]))
+      // Hub pembayaran: metode, gateway, QRIS, DP & pembatalan. (Nota & cash
+      // drawer dipindah ke PENGATURAN — itu setelan POS/perangkat.)
+      if (auth.can(Perm.settingsPayments))
         _tile(
           context,
           Icons.credit_card_outlined,
           'Pembayaran & kebijakan',
-          'Metode, gateway, DP, self-order, nota',
+          'Metode, gateway, QRIS, DP & pembatalan',
           () => go(const PaymentSettingsHubScreen()),
         ),
     ];
 
-    // TAMPILAN & HALAMAN — profil bisnis & konten landing (settings.content).
-    final tampilan = <Widget>[
+    // PENGATURAN — setup bisnis & sistem, ditaruh paling bawah (jarang dibuka
+    // dibanding operasional harian). Gabung profil bisnis + tim + lanjutan.
+    final hasAdvanced = owner || auth.can(Perm.staffManage);
+    final pengaturan = <Widget>[
       if (auth.can(Perm.settingsContent))
         _tile(
           context,
@@ -203,13 +211,25 @@ class MoreHubScreen extends StatelessWidget {
           'Identitas, jam, branding, tema, landing',
           () => go(const BusinessProfileHubScreen()),
         ),
-    ];
-
-    // SISTEM & AKUN — hanya yang sering dipakai (kelola tim). Setelan lanjutan
-    // (mode aplikasi, akun owner, umpan balik, log) diciutkan ke sub-halaman
-    // "Pengaturan lanjutan" agar hub utama tetap ringkas.
-    final hasAdvanced = owner || auth.can(Perm.staffManage);
-    final sistem = <Widget>[
+      // Nota/struk & Cash drawer = setelan POS/perangkat (dipindah dari hub
+      // Pembayaran, karena bukan metode/kebijakan bayar).
+      if (auth.can(Perm.settingsReceipts))
+        _tile(
+          context,
+          Icons.receipt_long_outlined,
+          'Nota / struk',
+          'Branding, template & printer',
+          () => go(const ReceiptSettingsScreen()),
+          proFeatures: const ['advanced_receipt_branding'],
+        ),
+      if (auth.can(Perm.posCashSettle))
+        _tile(
+          context,
+          Icons.point_of_sale_outlined,
+          'Cash drawer',
+          'Laci kas & sesi shift (opsional)',
+          () => go(const CashDrawerSettingsScreen()),
+        ),
       if (auth.can(Perm.staffManage))
         _tile(
           context,
@@ -248,9 +268,15 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          if (jualan.isNotEmpty) ...[
-            const _SectionLabel('JUALAN & LAYANAN'),
-            ...jualan,
+          if (operasional.isNotEmpty) ...[
+            const _SectionLabel('OPERASIONAL'),
+            ...operasional,
+            const SizedBox(height: 18),
+          ],
+
+          if (pertumbuhan.isNotEmpty) ...[
+            const _SectionLabel('PERTUMBUHAN'),
+            ...pertumbuhan,
             const SizedBox(height: 18),
           ],
 
@@ -273,17 +299,10 @@ class MoreHubScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
 
-          // TAMPILAN & HALAMAN — muncul untuk owner atau staff ber-settings.content.
-          if (tampilan.isNotEmpty) ...[
-            const _SectionLabel('TAMPILAN & HALAMAN'),
-            ...tampilan,
-            const SizedBox(height: 18),
-          ],
-
-          // SISTEM & AKUN — item didelegasikan (kelola tim, log) + owner-only.
-          if (sistem.isNotEmpty) ...[
-            const _SectionLabel('SISTEM & AKUN'),
-            ...sistem,
+          // PENGATURAN — setup bisnis + tim + lanjutan (paling bawah).
+          if (pengaturan.isNotEmpty) ...[
+            const _SectionLabel('PENGATURAN'),
+            ...pengaturan,
             const SizedBox(height: 18),
           ],
           _tile(

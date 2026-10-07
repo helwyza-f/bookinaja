@@ -379,6 +379,16 @@ class SettingsRepository {
         : profile;
   }
 
+  /// PUT /admin/legal — simpan Syarat Layanan & Kebijakan Privasi tenant.
+  /// Endpoint khusus (bukan /admin/profile) agar tak perlu kirim objek Tenant
+  /// utuh & tak berisiko menol-kan field lain. Nilai dibaca dari getProfile().
+  Future<void> saveLegal({required String terms, required String privacy}) async {
+    await _api.put('/admin/legal', body: {
+      'terms_content': terms,
+      'privacy_content': privacy,
+    });
+  }
+
   // --- Page builder (landing) ---
 
   /// GET /admin/page-builder → {profile, page{version,sections[]}, theme,

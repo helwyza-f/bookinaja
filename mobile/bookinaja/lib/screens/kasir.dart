@@ -210,7 +210,10 @@ class _KasirScreenState extends State<KasirScreen> {
                             16,
                             _kGridTop(context),
                             16,
-                            16,
+                            // +inset keyboard: saat mencari, keyboard naik &
+                            // menutup bagian bawah grid — padding ini membuat
+                            // hasil bisa di-scroll ke atas keyboard (tak "ketutup").
+                            16 + MediaQuery.of(context).viewInsets.bottom,
                           ),
                           // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
                           // (maxCrossAxisExtent ~160) supaya katalog lebih padat —
@@ -341,7 +344,7 @@ class _KasirScreenState extends State<KasirScreen> {
         child: Row(
           children: [
             SizedBox(
-              width: 240,
+              width: 264, // +10% agar hint "Cari menu…" tak terpotong & lebih mudah diketuk
               child: _SearchBar(
                 value: ctrl.query,
                 onChanged: ctrl.setQuery,
@@ -466,7 +469,13 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 }
 
-class _SearchBar extends StatelessWidget {
+/// Kotak pencarian menu. TERKONTROL: teks disetir [TextEditingController] yang
+/// disinkronkan dengan [value] (query di PosController). Tanpa ini, TextField
+/// polos menyimpan teksnya sendiri lepas dari state — saat layar rebuild/berganti
+/// layout, teks bisa ter-recycle sehingga kotak tampak kosong padahal filter
+/// masih aktif ("nyangkut", grid kosong/sedikit). Sinkron dua arah memungkinkan
+/// reset dari luar (mis. pasca-transaksi) dan tombol "bersihkan".
+class _SearchBar extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final EdgeInsets padding;
@@ -477,11 +486,38 @@ class _SearchBar extends StatelessWidget {
   });
 
   @override
+  State<_SearchBar> createState() => _SearchBarState();
+}
+
+class _SearchBarState extends State<_SearchBar> {
+  late final TextEditingController _c = TextEditingController(text: widget.value);
+
+  @override
+  void didUpdateWidget(covariant _SearchBar old) {
+    super.didUpdateWidget(old);
+    // Sinkronkan bila query diubah dari LUAR (reset pasca-transaksi dll) tanpa
+    // mengganggu kursor saat kasir sedang mengetik (value == teks → no-op).
+    if (widget.value != _c.text) {
+      _c.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding,
+      padding: widget.padding,
       child: TextField(
-        onChanged: onChanged,
+        controller: _c,
+        onChanged: widget.onChanged,
         textInputAction: TextInputAction.search,
         style: BKText.bodyLgN.copyWith(color: BK.ink),
         decoration: InputDecoration(
@@ -493,8 +529,23 @@ class _SearchBar extends StatelessWidget {
             color: BK.ink3,
             size: 20,
           ),
+          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _c,
+            builder: (_, v, _) => v.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    tooltip: 'Bersihkan',
+                    icon: const Icon(Icons.close_rounded, color: BK.ink3, size: 18),
+                    onPressed: () {
+                      _c.clear();
+                      widget.onChanged('');
+                    },
+                  ),
+          ),
           filled: true,
-          fillColor: BK.bg,
+          // Putih (bukan BK.bg) agar kontras dgn latar halaman — sebelumnya
+          // menyatu & nyaris tak terlihat. Senada kartu & chip kategori.
+          fillColor: BK.card,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(BK.rSm),

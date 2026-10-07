@@ -1219,6 +1219,31 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Pengaturan nota diperbarui", "data": updated})
 }
 
+// UpdateLegal — simpan Syarat Layanan & Kebijakan Privasi tenant.
+// PUT /admin/legal
+func (h *Handler) UpdateLegal(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, _ := uuid.Parse(tIDRaw.(string))
+	actorID, _ := uuid.Parse(c.GetString("userID"))
+	var req struct {
+		TermsContent   string `json:"terms_content"`
+		PrivacyContent string `json:"privacy_content"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format data tidak valid"})
+		return
+	}
+	if err := h.service.UpdateLegal(c.Request.Context(), actorID, tID, req.TermsContent, req.PrivacyContent); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Syarat & kebijakan privasi diperbarui"})
+}
+
 func (h *Handler) UpdatePaymentMethods(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {

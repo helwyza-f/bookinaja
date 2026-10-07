@@ -39,11 +39,10 @@ Future<T?> showAdaptiveSheet<T>({
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r20)),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 480, maxHeight: maxH),
-          // Hormati keyboard: dorong isi ke atas di dalam dialog.
-          child: Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-            child: builder(ctx),
-          ),
+          // Keyboard sudah ditangani oleh Dialog (menambah viewInsets ke
+          // insetPadding-nya). JANGAN menambah padding lagi di sini — dulu bikin
+          // isi terdorong dobel tinggi keyboard (field & tombol janggal/ketutup).
+          child: builder(ctx),
         ),
       ),
     );

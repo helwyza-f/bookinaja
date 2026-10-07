@@ -12,6 +12,7 @@ import 'business_info_screen.dart';
 import 'business_basic_screen.dart';
 import 'business_landing_screen.dart';
 import 'business_theme_screen.dart';
+import 'legal_settings_screen.dart';
 import 'operating_hours_screen.dart';
 import 'landing_preview_screen.dart';
 import '../widgets/adaptive_page.dart';
@@ -166,6 +167,13 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             title: 'Halaman landing',
             sub: 'Susun & atur section booking site',
             onTap: () => _go(const BusinessLandingScreen()),
+          ),
+          _tile(
+            context,
+            icon: Icons.gavel_outlined,
+            title: 'Syarat & Privasi',
+            sub: 'Opsional — kosong = ikut kebijakan Bookinaja',
+            onTap: () => _go(const LegalSettingsScreen()),
           ),
           // TODO: aktifkan (buang soon + wire ke BusinessDiscoveryScreen) begitu
           // feed Explore Bookinaja sudah berjalan. Layar sudah siap.

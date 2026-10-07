@@ -49,10 +49,12 @@ class _ManualSubscriptionPaymentScreenState
       await file.writeAsBytes(response.bodyBytes, flush: true);
       if (!mounted) return;
 
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png')],
-        subject: 'QRIS Bookinaja',
-        text: 'QRIS pembayaran langganan Bookinaja',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'image/png')],
+          subject: 'QRIS Bookinaja',
+          text: 'QRIS pembayaran langganan Bookinaja',
+        ),
       );
     } catch (_) {
       if (mounted) BkToast.error(context, 'Gagal mengunduh QRIS');

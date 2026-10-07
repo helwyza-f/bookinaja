@@ -609,6 +609,11 @@ type Tenant struct {
 	Tagline  string         `db:"tagline" json:"tagline"`   // Judul BESAR di Hero Section
 	AboutUs  string         `db:"about_us" json:"about_us"` // Deskripsi panjang (Copywriting)
 	Features pq.StringArray `db:"features" json:"features"` // List keunggulan (RTX 4090, 1Gbps, dll)
+	// Syarat & Kebijakan Privasi milik tenant (opsional, migration 000135).
+	// Kosong → web fallback ke kebijakan platform Bookinaja. WAJIB dipetakan di
+	// struct ini: GetByID pakai SELECT * mode aman — kolom tanpa field menggagalkan scan.
+	TermsContent   string `db:"terms_content" json:"terms_content"`
+	PrivacyContent string `db:"privacy_content" json:"privacy_content"`
 
 	// --- VISUAL CONFIG ---
 	PrimaryColor string         `db:"primary_color" json:"primary_color"`
@@ -770,6 +775,8 @@ type PublicTenantProfile struct {
 	Tagline          string         `db:"tagline" json:"tagline"`
 	AboutUs          string         `db:"about_us" json:"about_us"`
 	Features         pq.StringArray `db:"features" json:"features"`
+	TermsContent     string         `db:"terms_content" json:"terms_content"`
+	PrivacyContent   string         `db:"privacy_content" json:"privacy_content"`
 	PrimaryColor     string         `db:"primary_color" json:"primary_color"`
 	LogoURL          string         `db:"logo_url" json:"logo_url"`
 	BannerURL        string         `db:"banner_url" json:"banner_url"`

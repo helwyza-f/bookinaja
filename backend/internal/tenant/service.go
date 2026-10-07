@@ -4155,6 +4155,29 @@ func (s *Service) UpdateReceiptSettings(ctx context.Context, actorUserID uuid.UU
 	return &req, nil
 }
 
+// UpdateLegal menyimpan Syarat Layanan & Kebijakan Privasi tenant (opsional).
+// Endpoint khusus agar tak bertabrakan dengan update profil/nota.
+func (s *Service) UpdateLegal(ctx context.Context, actorUserID, id uuid.UUID, terms, privacy string) error {
+	if err := s.repo.UpdateLegal(ctx, id, strings.TrimSpace(terms), strings.TrimSpace(privacy)); err != nil {
+		return err
+	}
+	metadata, _ := json.Marshal(map[string]any{
+		"has_terms":   strings.TrimSpace(terms) != "",
+		"has_privacy": strings.TrimSpace(privacy) != "",
+	})
+	_ = s.repo.CreateAuditLog(ctx, AuditLog{
+		ID:           uuid.New(),
+		TenantID:     id,
+		ActorUserID:  &actorUserID,
+		Action:       "update_legal",
+		ResourceType: "tenant",
+		ResourceID:   &id,
+		Metadata:     metadata,
+		CreatedAt:    time.Now().UTC(),
+	})
+	return nil
+}
+
 func (s *Service) ListStaff(ctx context.Context, tenantID uuid.UUID) ([]User, error) {
 	return s.repo.ListUsersByTenant(ctx, tenantID)
 }

@@ -265,6 +265,44 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 	return s.buildView(ctx, closed)
 }
 
+// AdjustClosedCount membetulkan hitung fisik (counted) sebuah shift yang SUDAH
+// ditutup — mis. owner salah ketik uang laci saat closing. Hanya counted & note
+// yang berubah; expected tetap (angka server-authoritative). Variance dihitung
+// ulang dari expected tersimpan. Semua perubahan diaudit.
+func (s *Service) AdjustClosedCount(ctx context.Context, tenantID, actor, sessionID uuid.UUID, countedAmount int64, note string) (*SessionView, error) {
+	if countedAmount < 0 {
+		return nil, ErrInvalidAmount
+	}
+	sess, err := s.repo.GetSession(ctx, tenantID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if sess.Status != "closed" {
+		return nil, errors.New("hanya shift yang sudah ditutup yang bisa dikoreksi")
+	}
+	variance := countedAmount - sess.ExpectedAmount
+	var prevCounted int64
+	if sess.CountedAmount != nil {
+		prevCounted = *sess.CountedAmount
+	}
+	if err := s.repo.AdjustCount(ctx, tenantID, sessionID, countedAmount, variance, strings.TrimSpace(note)); err != nil {
+		return nil, err
+	}
+	s.repo.LogAudit(ctx, tenantID, &actor, "cash_session_count_adjusted", "cash_session", &sessionID,
+		map[string]any{
+			"expected":     sess.ExpectedAmount,
+			"counted_old":  prevCounted,
+			"counted_new":  countedAmount,
+			"variance_new": variance,
+			"note":         strings.TrimSpace(note),
+		})
+	fixed, err := s.repo.GetSession(ctx, tenantID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return s.buildView(ctx, fixed)
+}
+
 // --- Movements ---
 
 // RecordMovement mencatat mutasi kas. sale/cash_in/cash_out butuh shift terbuka.

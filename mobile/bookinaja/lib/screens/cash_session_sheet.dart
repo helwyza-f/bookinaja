@@ -14,6 +14,7 @@ import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/receipt_actions.dart' show loadReceiptSettings;
 import '../utils/money_input.dart';
+import '../utils/print_prefs.dart';
 import '../utils/z_report_print.dart';
 import 'reports_screen.dart';
 import 'z_report_screen.dart';
@@ -260,13 +261,21 @@ class _CashBody extends StatelessWidget {
   Future<void> _closeShift(BuildContext context, CashController ctrl, CashSession s) async {
     final counted = await _askAmount(context, title: 'Tutup shift', label: 'Kas fisik terhitung', allowZero: true);
     if (counted == null || !context.mounted) return;
-    final bizName = context.read<AuthController>().workspace?.name ?? '';
+    final ws = context.read<AuthController>().workspace;
+    final bizName = ws?.name ?? '';
+    // Hormati preferensi lokal: owner bisa mematikan auto-cetak Z-Report dari
+    // Setelan Nota (per-perangkat). Dibaca sebelum close agar context aman.
+    final autoPrintZ = await PrintPrefs.zReportAutoPrint(ws?.id ?? '');
+    if (!context.mounted) return;
     try {
       final closed = await ctrl.closeSession(countedAmount: counted);
       // Setelan nota tenant (logo/alamat/footer) agar Z-Report ber-header identik struk.
       final rs = context.mounted ? await loadReceiptSettings(context) : null;
-      // Auto-cetak Z-Report final (best-effort — no-op bila printer tak terhubung).
-      unawaited(printSessionZReport(businessName: bizName, session: closed, receipt: rs));
+      // Auto-cetak Z-Report final (best-effort — no-op bila printer tak terhubung),
+      // hanya bila diaktifkan.
+      if (autoPrintZ) {
+        unawaited(printSessionZReport(businessName: bizName, session: closed, receipt: rs));
+      }
       if (!context.mounted) return;
       // Tangkap navigator root SEBELUM pop; context sheet defunct setelah pop.
       final rootNav = Navigator.of(context, rootNavigator: true);
