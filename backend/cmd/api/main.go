@@ -30,7 +30,6 @@ import (
 	"github.com/helwiza/backend/internal/platform/mailer"
 	midtranssvc "github.com/helwiza/backend/internal/platform/midtrans"
 	platformmqtt "github.com/helwiza/backend/internal/platform/mqtt"
-	"github.com/helwiza/backend/internal/platform/qrisnotify"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platform/whatsapp"
 	"github.com/helwiza/backend/internal/platformadmin"
@@ -188,9 +187,6 @@ func main() {
 	scheduler := reservation.NewScheduler(db, reservationRepo, smartDeviceSvc)
 	scheduler.SetRealtime(realtimeHub) // overtime → bus realtime (auto-refresh admin)
 	billingSvc := billing.NewService(db, billingRepo, realtimeHub)
-	qrisNotifier := qrisnotify.NewService(db, nil)
-	billingSvc.SetQRISNotifier(qrisNotifier)
-	salesSvc.SetQRISNotifier(qrisNotifier)
 	platformSvc := platformadmin.NewService(resendMailer, platformRepo)
 	if _, err := platformSvc.LoadPlanFeatureSettings(context.Background()); err != nil {
 		log.Printf("platform plan features bootstrap skipped: %v", err)
@@ -221,7 +217,6 @@ func main() {
 	membershipHdl := membership.NewHandler(membership.NewService(membershipRepo, db))
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
-	platformHdl.SetPaymentVerifiers(billingSvc, salesSvc)
 	platformHdl.SetRealtime(realtimeHub)
 	midtransSvc := midtranssvc.NewService(db, midtransRepo, realtimeHub, customerSvc)
 	midtransHdl := midtranssvc.NewHandler(midtransSvc)
@@ -350,8 +345,6 @@ func main() {
 	dispatcher.Start()
 	reconciler.Start()
 	scheduler.Start()
-	qrisNotifier.Start()
-	tenant.NewAutoWithdrawScheduler(tenantRepo).Start()
 	waBroadcastSender.Start()
 
 	port := resolvePort()

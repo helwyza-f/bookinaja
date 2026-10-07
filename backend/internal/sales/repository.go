@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/helwiza/backend/internal/platform/qrisfee"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 
@@ -801,45 +800,6 @@ func (r *Repository) CreatePaymentAttemptTx(ctx context.Context, exec sqlx.ExtCo
 		item.Metadata, item.SubmittedAt, item.VerifiedAt, item.RejectedAt, item.ExpiresAt, item.CreatedAt, item.UpdatedAt,
 	)
 	return err
-}
-
-func (r *Repository) SetPaymentAttemptOwnership(ctx context.Context, id uuid.UUID, owner, settlementStatus string) error {
-	return r.SetPaymentAttemptOwnershipTx(ctx, r.db, id, owner, settlementStatus)
-}
-
-func (r *Repository) SetPaymentAttemptOwnershipTx(ctx context.Context, exec sqlx.ExtContext, id uuid.UUID, owner, settlementStatus string) error {
-	_, err := exec.ExecContext(ctx, `UPDATE sales_order_payment_attempts SET verification_owner=$2, settlement_status=$3 WHERE id=$1`, id, owner, settlementStatus)
-	return err
-}
-
-func (r *Repository) CreatePlatformReconciliation(ctx context.Context, sourceType string, sourceID uuid.UUID, attempt paymentAttemptRecord) (uuid.UUID, error) {
-	return r.CreatePlatformReconciliationTx(ctx, r.db, sourceType, sourceID, attempt)
-}
-
-func (r *Repository) CreatePlatformReconciliationTx(ctx context.Context, exec sqlx.ExtContext, sourceType string, sourceID uuid.UUID, attempt paymentAttemptRecord) (uuid.UUID, error) {
-	fee, net := qrisfee.Calculate(attempt.Amount, qrisfee.RegularMDRBasisPoints)
-	reconID := uuid.New()
-	_, err := exec.ExecContext(ctx, `
-		INSERT INTO platform_payment_reconciliations (
-			id, tenant_id, source_type, source_id, payment_attempt_id, provider, reference_code,
-			gross_amount, provider_fee, provider_fee_rate_bps, platform_fee, net_amount,
-			status, settlement_status, proof_url, payer_note, created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,'bookinaja_qris_static',$6,$7,$8,70,0,$9,
-			'awaiting_platform_verification','not_ready',$10,$11,$12,$12)
-		ON CONFLICT (source_type, payment_attempt_id) DO NOTHING`,
-		reconID, attempt.TenantID, sourceType, sourceID, attempt.ID, attempt.ReferenceCode,
-		attempt.Amount, fee, net, attempt.ProofURL, attempt.PayerNote, attempt.CreatedAt,
-	)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	_, err = exec.ExecContext(ctx, `INSERT INTO qris_financial_audit_events(id,tenant_id,actor_type,actor_id,event_type,resource_type,resource_id,metadata)
-		VALUES($1,$2,'customer','','reconciliation.created','reconciliation',$3,jsonb_build_object('gross_amount',$4::bigint,'reference',$5::text))`,
-		uuid.New(), attempt.TenantID, attempt.ID, attempt.Amount, attempt.ReferenceCode)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return reconID, nil
 }
 
 func (r *Repository) ListPaymentAttempts(ctx context.Context, orderID, tenantID uuid.UUID) ([]OrderPaymentAttempt, error) {

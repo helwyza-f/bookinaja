@@ -2,8 +2,6 @@ package platformadmin
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"strconv"
@@ -37,12 +35,10 @@ func midtransConfigured() bool {
 }
 
 type Handler struct {
-	svc             *Service
-	repo            *Repository
-	notifier        Notifier
-	bookingVerifier BookingPlatformVerifier
-	salesVerifier   SalesPlatformVerifier
-	realtime        interface {
+	svc      *Service
+	repo     *Repository
+	notifier Notifier
+	realtime interface {
 		Publish(string, platformrealtime.Event) error
 	}
 }
@@ -55,278 +51,10 @@ func NewHandler(svc *Service, repo *Repository) *Handler {
 // notification.Service dibuat).
 func (h *Handler) SetNotifier(n Notifier) { h.notifier = n }
 
-func (h *Handler) SetPaymentVerifiers(booking BookingPlatformVerifier, sales SalesPlatformVerifier) {
-	h.bookingVerifier, h.salesVerifier = booking, sales
-}
-
 func (h *Handler) SetRealtime(b interface {
 	Publish(string, platformrealtime.Event) error
 }) {
 	h.realtime = b
-}
-
-func (h *Handler) emitFinance(tenantID uuid.UUID, eventType string, entityID uuid.UUID) {
-	if h.realtime == nil {
-		return
-	}
-	e := platformrealtime.NewEvent(eventType)
-	e.TenantID, e.EntityType, e.EntityID = tenantID.String(), "bookinaja_finance", entityID.String()
-	_ = h.realtime.Publish(platformrealtime.TenantFinanceChannel(tenantID.String()), e)
-}
-
-func (h *Handler) emitSubscriptionPayment(tenantID uuid.UUID, orderID, action string) {
-	if h.realtime == nil {
-		return
-	}
-	eventType := "subscription.payment_rejected"
-	status := "rejected"
-	if action == "approve" {
-		eventType = "subscription.payment_approved"
-		status = "paid"
-	}
-	e := platformrealtime.NewEvent(eventType)
-	e.TenantID, e.EntityType, e.EntityID = tenantID.String(), "subscription_payment", orderID
-	e.Summary = map[string]any{"status": status}
-	e.Refs = map[string]any{"order_id": orderID}
-	_ = h.realtime.Publish(platformrealtime.TenantFinanceChannel(tenantID.String()), e)
-	_ = h.realtime.Publish(platformrealtime.TenantDashboardChannel(tenantID.String()), e)
-}
-
-func (h *Handler) PaymentReconciliations(c *gin.Context) {
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "25"))
-	data, err := h.repo.ListPaymentReconciliations(c.Request.Context(), c.Query("status"), c.Query("settlement_status"), c.Query("tenant_id"), page, pageSize)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	respondData(c, data)
-}
-
-func (h *Handler) PaymentReconciliationDetail(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "id tidak valid"})
-		return
-	}
-	item, err := h.repo.GetPaymentReconciliation(c.Request.Context(), id)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "rekonsiliasi tidak ditemukan"})
-		return
-	}
-	respondData(c, item)
-}
-
-func (h *Handler) reviewPaymentReconciliation(c *gin.Context, action string) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "id tidak valid"})
-		return
-	}
-	var req struct {
-		Note string `json:"note"`
-	}
-	_ = c.ShouldBindJSON(&req)
-	actor := reconciliationActor(c.GetString("userID"))
-	if action == "needs-review" {
-		if err := h.repo.MarkReconciliationNeedsReview(c.Request.Context(), id, actor, req.Note); err != nil {
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"message": "rekonsiliasi ditandai perlu pemeriksaan"})
-		return
-	}
-	item, err := h.repo.GetPaymentReconciliation(c.Request.Context(), id)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "rekonsiliasi tidak ditemukan"})
-		return
-	}
-	approve := action == "verify"
-	if !approve && strings.TrimSpace(req.Note) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "alasan penolakan wajib diisi"})
-		return
-	}
-	tx, err := h.repo.db.BeginTxx(c.Request.Context(), nil)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	defer tx.Rollback()
-	if _, err = tx.ExecContext(c.Request.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`, item.TenantID.String()); err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-		return
-	}
-	item, err = h.repo.GetPaymentReconciliationForUpdate(c.Request.Context(), tx, id)
-	if err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-		return
-	}
-	var afterCommit func()
-	switch item.SourceType {
-	case "booking":
-		if h.bookingVerifier == nil {
-			err = errors.New("verifier booking belum tersedia")
-		} else {
-			afterCommit, err = h.bookingVerifier.PlatformVerifyManualBookingPaymentTx(c.Request.Context(), tx, item.TenantID, item.PaymentAttemptID, approve, req.Note, actor)
-		}
-	case "sales_order":
-		if h.salesVerifier == nil {
-			err = errors.New("verifier order belum tersedia")
-		} else {
-			afterCommit, err = h.salesVerifier.PlatformVerifyManualPaymentTx(c.Request.Context(), tx, item.TenantID, item.PaymentAttemptID, approve, req.Note, actor)
-		}
-	default:
-		err = errors.New("sumber rekonsiliasi tidak dikenal")
-	}
-	if err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-		return
-	}
-	if err := h.repo.FinalizePaymentReconciliationTx(c.Request.Context(), tx, item, approve, actor, req.Note); err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-		return
-	}
-	if afterCommit != nil {
-		afterCommit()
-	}
-	h.emitFinance(item.TenantID, map[bool]string{true: "finance.reconciliation.verified", false: "finance.reconciliation.rejected"}[approve], item.ID)
-	c.JSON(http.StatusOK, gin.H{"message": map[bool]string{true: "pembayaran diverifikasi", false: "pembayaran ditolak"}[approve]})
-}
-
-func (h *Handler) VerifyPaymentReconciliation(c *gin.Context) {
-	h.reviewPaymentReconciliation(c, "verify")
-}
-func (h *Handler) RejectPaymentReconciliation(c *gin.Context) {
-	h.reviewPaymentReconciliation(c, "reject")
-}
-func (h *Handler) NeedsReviewPaymentReconciliation(c *gin.Context) {
-	h.reviewPaymentReconciliation(c, "needs-review")
-}
-
-func (h *Handler) BalanceWithdrawals(c *gin.Context) {
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	size, _ := strconv.Atoi(c.DefaultQuery("page_size", "25"))
-	data, err := h.repo.ListBalanceWithdrawals(c.Request.Context(), c.Query("status"), page, size)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	respondData(c, data)
-}
-
-func (h *Handler) updateBalanceWithdrawal(c *gin.Context, action string) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "id tidak valid"})
-		return
-	}
-	var req struct {
-		Note      string `json:"note"`
-		Reference string `json:"reference"`
-		ProofURL  string `json:"proof_url"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
-		return
-	}
-	item, lookupErr := h.repo.GetBalanceWithdrawal(c.Request.Context(), id)
-	if lookupErr != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "withdrawal tidak ditemukan"})
-		return
-	}
-	if err := h.repo.UpdateBalanceWithdrawal(c.Request.Context(), id, action, reconciliationActor(c.GetString("userID")), req.Note, req.Reference, req.ProofURL); err != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-		return
-	}
-	h.emitFinance(item.TenantID, "finance.withdrawal."+action, id)
-	// Kabari tenant bahwa status penarikan berubah (inbox + push). Non-blocking
-	// terhadap respons; kegagalan notif tak menggagalkan aksi.
-	if h.notifier != nil {
-		if title, body := withdrawalNotice(action, item.Amount); title != "" {
-			h.notifier.NotifyTenantStaff(c.Request.Context(), item.TenantID.String(), "", title, body, map[string]string{
-				"type":          "finance",
-				"withdrawal_id": id.String(),
-			})
-		}
-	}
-	c.JSON(http.StatusOK, gin.H{"message": "withdrawal diperbarui"})
-}
-
-// withdrawalNotice menyusun judul & isi notifikasi tenant per aksi payout.
-func withdrawalNotice(action string, amount int64) (string, string) {
-	nominal := "Rp" + formatThousands(amount)
-	switch action {
-	case "process":
-		return "Penarikan saldo diproses",
-			"Pengajuan penarikan " + nominal + " sedang diproses tim Bookinaja."
-	case "reject":
-		return "Penarikan saldo ditolak",
-			"Pengajuan penarikan " + nominal + " ditolak. Cek catatan admin di menu Saldo Bookinaja."
-	case "payout":
-		return "Penarikan saldo berhasil",
-			"Penarikan " + nominal + " sudah ditransfer ke rekening payout Anda."
-	default:
-		return "", ""
-	}
-}
-
-// formatThousands memformat angka rupiah dengan pemisah ribuan titik.
-func formatThousands(v int64) string {
-	neg := v < 0
-	if neg {
-		v = -v
-	}
-	digits := fmt.Sprintf("%d", v)
-	var b strings.Builder
-	for i, c := range digits {
-		if i > 0 && (len(digits)-i)%3 == 0 {
-			b.WriteByte('.')
-		}
-		b.WriteRune(c)
-	}
-	if neg {
-		return "-" + b.String()
-	}
-	return b.String()
-}
-func (h *Handler) ProcessBalanceWithdrawal(c *gin.Context) { h.updateBalanceWithdrawal(c, "process") }
-func (h *Handler) RejectBalanceWithdrawal(c *gin.Context)  { h.updateBalanceWithdrawal(c, "reject") }
-func (h *Handler) PayoutBalanceWithdrawal(c *gin.Context)  { h.updateBalanceWithdrawal(c, "payout") }
-
-func (h *Handler) ListQRISTerms(c *gin.Context) {
-	items, err := h.repo.ListQRISTerms(c.Request.Context())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	respondData(c, gin.H{"items": items})
-}
-func (h *Handler) PublishQRISTerms(c *gin.Context) {
-	var req struct {
-		Version     string     `json:"version"`
-		Title       string     `json:"title"`
-		ContentURL  string     `json:"content_url"`
-		ContentText string     `json:"content_text"`
-		EffectiveAt *time.Time `json:"effective_at"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
-		return
-	}
-	when := time.Now().UTC()
-	if req.EffectiveAt != nil {
-		when = *req.EffectiveAt
-	}
-	item, err := h.repo.PublishQRISTerms(c.Request.Context(), req.Version, req.Title, req.ContentURL, req.ContentText, when)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"data": item})
 }
 
 func (h *Handler) Login(c *gin.Context) {
@@ -453,41 +181,6 @@ func (h *Handler) UpdatePaymentGatewaySetting(c *gin.Context) {
 			"updated_at":          data.UpdatedAt,
 			"midtrans_configured": midtransConfigured(),
 			"xendit_configured":   xenditConfigured(),
-		},
-	})
-}
-
-func (h *Handler) GetQRISPlatformSetting(c *gin.Context) {
-	data, err := h.repo.GetQRISPlatformSetting(c.Request.Context())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	respondData(c, gin.H{
-		"image_url":     data.ImageURL,
-		"merchant_name": data.MerchantName,
-	})
-}
-
-func (h *Handler) UpdateQRISPlatformSetting(c *gin.Context) {
-	var req struct {
-		ImageURL     string `json:"image_url"`
-		MerchantName string `json:"merchant_name"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload QRIS Bookinaja tidak valid"})
-		return
-	}
-	data, err := h.repo.UpdateQRISPlatformSetting(c.Request.Context(), req.ImageURL, req.MerchantName)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{
-		"message": "QRIS Bookinaja diperbarui",
-		"data": gin.H{
-			"image_url":     data.ImageURL,
-			"merchant_name": data.MerchantName,
 		},
 	})
 }

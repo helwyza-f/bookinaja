@@ -110,12 +110,6 @@ const defaults: PaymentMethodItem[] = [
   },
 ];
 
-// QRIS Bookinaja adalah metode platform-managed: QR & identitas provider
-// dikelola Bookinaja, aktivasi butuh rekening payout + consent T&C. Diatur di
-// halaman khusus, bukan editor metode generik.
-const isBookinajaManaged = (item: PaymentMethodItem): boolean =>
-  item.provider === "bookinaja_qris_static" || item.code === "bookinaja_qris_static";
-
 // Jenis metode diturunkan dari kategori/code/provider — bukan dari code tetap —
 // agar tenant bisa punya lebih dari satu rekening/QRIS (code unik arbitrer).
 // Selaras dengan PaymentMethod.manualKind di mobile.
@@ -440,59 +434,6 @@ export default function PaymentMethodsSettingsPage() {
             const kind = methodKind(item);
             const busy = savingMethodCode === item.code || savingMethodCode === "all";
             const ready = getMethodValidationErrors(item).length === 0;
-
-            if (isBookinajaManaged(item)) {
-              return (
-                <div
-                  key={item.code}
-                  className="rounded-[1.35rem] border border-[var(--bookinaja-200)] bg-[linear-gradient(180deg,rgba(240,246,255,0.9),rgba(255,255,255,0.95))] p-4 shadow-sm dark:border-[rgba(74,141,255,0.28)] dark:bg-[linear-gradient(180deg,rgba(74,141,255,0.08),rgba(255,255,255,0.02))]"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-2xl bg-[var(--bookinaja-50)] p-3 text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
-                      <QrCode className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-                          QRIS Bookinaja
-                        </h2>
-                        <span
-                          className={cn(
-                            "rounded-md px-2.5 py-1 text-[11px] font-medium",
-                            item.is_active
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                              : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300",
-                          )}
-                        >
-                          {item.is_active ? "Aktif" : "Nonaktif"}
-                        </span>
-                        <span className="rounded-md bg-[var(--bookinaja-50)] px-2.5 py-1 text-[11px] font-medium text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
-                          Dikelola Bookinaja
-                        </span>
-                      </div>
-                      <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                        QR & identitas provider dikelola platform. Pembayaran
-                        diverifikasi manual oleh tim Bookinaja; saldo masuk ke dompet
-                        Bookinaja Anda.
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                        Aktivasi butuh rekening payout & persetujuan Terms &amp;
-                        Conditions.
-                      </p>
-                      <div className="mt-3">
-                        <Link
-                          href="/admin/settings/qris-bookinaja"
-                          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--bookinaja-600)] px-3.5 text-xs font-medium text-white hover:bg-[var(--bookinaja-700)]"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Atur QRIS Bookinaja
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            }
 
             return (
               <div

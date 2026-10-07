@@ -157,37 +157,6 @@ List<PlanDef> sellablePlansWith(
   ];
 }
 
-/// Opsi metode bayar langganan (dari platform, granular).
-class SubscriptionPaymentOptions {
-  final bool manualQrisEnabled;
-  final bool gatewayEnabled;
-  final bool gatewayIsSandbox;
-  final String gatewayProvider;
-  final String qrisImageUrl;
-  final String qrisMerchant;
-
-  const SubscriptionPaymentOptions({
-    this.manualQrisEnabled = false,
-    this.gatewayEnabled = false,
-    this.gatewayIsSandbox = false,
-    this.gatewayProvider = 'midtrans',
-    this.qrisImageUrl = '',
-    this.qrisMerchant = '',
-  });
-
-  factory SubscriptionPaymentOptions.fromJson(Map j) =>
-      SubscriptionPaymentOptions(
-        manualQrisEnabled: j['manual_qris_enabled'] == true,
-        gatewayEnabled: j['gateway_enabled'] == true,
-        gatewayIsSandbox: j['gateway_is_sandbox'] == true,
-        gatewayProvider: '${j['gateway_provider'] ?? 'midtrans'}',
-        qrisImageUrl: '${j['qris_image_url'] ?? ''}',
-        qrisMerchant: '${j['qris_merchant'] ?? ''}',
-      );
-
-  String get gatewayDisplayName =>
-      gatewayProvider.toLowerCase() == 'xendit' ? 'Xendit' : 'Midtrans';
-}
 
 class SubscriptionOrder {
   final String id;
@@ -240,33 +209,3 @@ class SubscriptionOrder {
       const {'pending', 'awaiting_verification'}.contains(status.toLowerCase());
 }
 
-/// Hasil buat tagihan langganan manual (instruksi bayar QRIS).
-class ManualSubscriptionRes {
-  final String orderId;
-  final int amount;
-  final String plan;
-  final String interval;
-  final String displayLabel;
-  final String qrisImageUrl;
-  final String qrisMerchant;
-
-  const ManualSubscriptionRes({
-    required this.orderId,
-    this.amount = 0,
-    this.plan = '',
-    this.interval = '',
-    this.displayLabel = '',
-    this.qrisImageUrl = '',
-    this.qrisMerchant = '',
-  });
-
-  factory ManualSubscriptionRes.fromJson(Map j) => ManualSubscriptionRes(
-    orderId: '${j['order_id'] ?? ''}',
-    amount: (j['amount'] as num?)?.toInt() ?? 0,
-    plan: '${j['plan'] ?? ''}',
-    interval: '${j['interval'] ?? ''}',
-    displayLabel: '${j['display_label'] ?? ''}',
-    qrisImageUrl: '${j['qris_image_url'] ?? ''}',
-    qrisMerchant: '${j['qris_merchant'] ?? ''}',
-  );
-}
