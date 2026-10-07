@@ -913,6 +913,11 @@ class PosController extends ChangeNotifier {
     _resetPromo();
     _cart.clear();
     _resetCustomer();
+    // Bersihkan pencarian agar order berikutnya mulai dari katalog penuh — tanpa
+    // ini sisa query lama tetap menyaring grid (tampak "kosong/sedikit") padahal
+    // kotak search bisa terlihat kosong. Kategori dibiarkan (terlihat & dipilih
+    // sadar oleh kasir). notifyListeners dilakukan pemanggil (_run).
+    query = '';
   }
 
   void clearResult() {
