@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../models/cash.dart';
 import '../services/thermal_printer.dart';
+import '../state/auth_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
+import '../utils/print_prefs.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
 import '../widgets/adaptive_page.dart';
@@ -25,12 +27,14 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _testing = false;
+  bool _zAutoPrint = true; // auto-cetak Z-Report saat tutup shift (lokal/perangkat)
 
   @override
   void initState() {
     super.initState();
     _ctrl = context.read<CashController>();
     _load();
+    _loadZAutoPrint();
   }
 
   Future<void> _load() async {
@@ -40,6 +44,21 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
       _draft = _ctrl.settings;
       _loading = false;
     });
+  }
+
+  // Auto-cetak Z-Report = preferensi PERANGKAT (lokal), bukan setelan server —
+  // printing device-bound & tiap tenant/perangkat beda printer. Dipisah dari
+  // _save() CashSettings.
+  Future<void> _loadZAutoPrint() async {
+    final wsId = context.read<AuthController>().workspace?.id ?? '';
+    final v = await PrintPrefs.zReportAutoPrint(wsId);
+    if (mounted) setState(() => _zAutoPrint = v);
+  }
+
+  Future<void> _setZAutoPrint(bool v) async {
+    setState(() => _zAutoPrint = v);
+    final wsId = context.read<AuthController>().workspace?.id ?? '';
+    await PrintPrefs.setZReportAutoPrint(wsId, v);
   }
 
   Future<void> _save() async {
@@ -262,6 +281,15 @@ class _CashDrawerSettingsScreenState extends State<CashDrawerSettingsScreen> {
                 'sehingga tiap hari punya laporan tutup buku.',
             value: _draft.requireDailyClose,
             onChanged: (v) => setState(() => _draft = _draft.copyWith(requireDailyClose: v)),
+          ),
+          _divider(),
+          _switch(
+            icon: Icons.receipt_long_rounded,
+            title: 'Auto-cetak Z-Report saat tutup shift',
+            subtitle: 'Cetak laporan tutup buku otomatis tiap menutup shift. '
+                'Pengaturan ini khusus perangkat ini.',
+            value: _zAutoPrint,
+            onChanged: _setZAutoPrint,
           ),
         ],
       ]),
