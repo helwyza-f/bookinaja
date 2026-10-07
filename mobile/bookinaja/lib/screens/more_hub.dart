@@ -28,6 +28,8 @@ import 'crm_segments_screen.dart';
 import 'membership_settings_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
+import 'cash_drawer_settings_screen.dart';
+import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
 
 class MoreHubScreen extends StatelessWidget {
@@ -185,14 +187,14 @@ class MoreHubScreen extends StatelessWidget {
           'Catat pengeluaran',
           () => go(const ExpensesScreen()),
         ),
-      // Semua hal pembayaran (metode, gateway, laci, nota, DP, self-order,
-      // pembatalan) disatukan di satu hub — owner atau staff ber-izin setelan.
-      if (auth.canAny(const [Perm.settingsPayments, Perm.settingsReceipts]))
+      // Hub pembayaran: metode, gateway, QRIS, DP & pembatalan. (Nota & cash
+      // drawer dipindah ke PENGATURAN — itu setelan POS/perangkat.)
+      if (auth.can(Perm.settingsPayments))
         _tile(
           context,
           Icons.credit_card_outlined,
           'Pembayaran & kebijakan',
-          'Metode, gateway, DP, self-order, nota',
+          'Metode, gateway, QRIS, DP & pembatalan',
           () => go(const PaymentSettingsHubScreen()),
         ),
     ];
@@ -208,6 +210,25 @@ class MoreHubScreen extends StatelessWidget {
           'Profil bisnis',
           'Identitas, jam, branding, tema, landing',
           () => go(const BusinessProfileHubScreen()),
+        ),
+      // Nota/struk & Cash drawer = setelan POS/perangkat (dipindah dari hub
+      // Pembayaran, karena bukan metode/kebijakan bayar).
+      if (auth.can(Perm.settingsReceipts))
+        _tile(
+          context,
+          Icons.receipt_long_outlined,
+          'Nota / struk',
+          'Branding, template & printer',
+          () => go(const ReceiptSettingsScreen()),
+          proFeatures: const ['advanced_receipt_branding'],
+        ),
+      if (auth.can(Perm.posCashSettle))
+        _tile(
+          context,
+          Icons.point_of_sale_outlined,
+          'Cash drawer',
+          'Laci kas & sesi shift (opsional)',
+          () => go(const CashDrawerSettingsScreen()),
         ),
       if (auth.can(Perm.staffManage))
         _tile(

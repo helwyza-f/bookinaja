@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../state/auth_controller.dart';
 import '../theme.dart';
-import '../models/permissions.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/pro_badge.dart';
@@ -11,8 +10,6 @@ import 'payment_methods_settings.dart';
 import 'payment_gateway_settings.dart';
 import 'payment_setup_wizard_screen.dart';
 import 'qris_bookinaja_hub.dart';
-import 'cash_drawer_settings_screen.dart';
-import 'receipt_settings_screen.dart';
 import 'booking_dp_settings.dart';
 import 'cancellation_settings.dart';
 
@@ -54,14 +51,8 @@ class PaymentSettingsHubScreen extends StatelessWidget {
               'Midtrans / Xendit otomatis',
               () => Navigator.of(context).push(adaptiveRoute(const PaymentGatewaySettingsScreen())),
               proFeatures: const ['payment_method_management']),
-          if (auth.can(Perm.posCashSettle))
-            _tile(context, Icons.point_of_sale_outlined, 'Cash drawer',
-                'Laci kas & sesi shift (opsional)',
-                () => Navigator.of(context).push(adaptiveRoute(const CashDrawerSettingsScreen()))),
-          _tile(context, Icons.receipt_long_outlined, 'Nota / struk',
-              'Branding, template & printer',
-              () => Navigator.of(context).push(adaptiveRoute(const ReceiptSettingsScreen())),
-              proFeatures: const ['advanced_receipt_branding']),
+          // Cash drawer & Nota/struk dipindah ke "Pengaturan" (Lainnya) — itu
+          // setelan POS/perangkat, bukan metode/kebijakan pembayaran.
           const SizedBox(height: 18),
 
           // KEBIJAKAN — khusus booking (DP & pembatalan). Alur bayar self-order
