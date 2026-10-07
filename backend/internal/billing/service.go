@@ -857,6 +857,7 @@ func createXenditInvoice(ctx context.Context, client *http.Client, secret, redir
 		"amount":               amount,
 		"description":          itemName,
 		"currency":             "IDR",
+		"locale":               "id",
 		"success_redirect_url": redirectURL,
 		"failure_redirect_url": redirectURL,
 	}
