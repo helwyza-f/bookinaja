@@ -160,6 +160,42 @@ func (h *Handler) CloseSession(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"session": view})
 }
 
+type adjustCountReq struct {
+	CountedAmount int64  `json:"counted_amount"`
+	Note          string `json:"note"`
+}
+
+// POST /admin/cash/session/:id/adjust-count — koreksi hitung fisik shift yang
+// sudah ditutup (owner salah ketik saat closing). Variance dihitung ulang.
+func (h *Handler) AdjustCount(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	actor, ok := actorID(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "userID invalid"})
+		return
+	}
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id sesi invalid"})
+		return
+	}
+	var req adjustCountReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	view, err := h.service.AdjustClosedCount(c.Request.Context(), tenantID, actor, id, req.CountedAmount, req.Note)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"session": view})
+}
+
 type movementReq struct {
 	Kind      string `json:"kind"`
 	Amount    int64  `json:"amount"`

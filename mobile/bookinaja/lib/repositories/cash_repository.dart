@@ -73,6 +73,17 @@ class CashRepository {
     return CashSession.fromJson(_session(res));
   }
 
+  /// Koreksi hitung fisik shift yang SUDAH ditutup (owner salah ketik saat
+  /// closing). Variance dihitung ulang di server dari expected tersimpan.
+  Future<CashSession> adjustCount(String sessionId,
+      {required int countedAmount, String note = ''}) async {
+    final res = await _api.post('/admin/cash/session/$sessionId/adjust-count', body: {
+      'counted_amount': countedAmount,
+      'note': note,
+    });
+    return CashSession.fromJson(_session(res));
+  }
+
   Future<void> cashIn(int amount, {String reason = ''}) =>
       _movement('cash_in', amount: amount, reason: reason);
   Future<void> cashOut(int amount, {String reason = ''}) =>

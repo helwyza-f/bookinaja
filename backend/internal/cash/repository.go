@@ -142,6 +142,28 @@ func (r *Repository) CloseSession(ctx context.Context, tenantID, id uuid.UUID, c
 	return nil
 }
 
+// AdjustCount membetulkan hitung fisik (counted) & variance pada shift yang
+// SUDAH DITUTUP — mis. owner salah ketik uang laci saat closing. Expected tak
+// diubah (itu angka server-authoritative dari movements). Catatan ditimpa bila
+// diberikan.
+func (r *Repository) AdjustCount(ctx context.Context, tenantID, id uuid.UUID, counted, variance int64, note string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE cash_sessions SET
+			counted_amount = $3,
+			variance = $4,
+			note = CASE WHEN $5 <> '' THEN $5 ELSE note END
+		WHERE id = $1 AND tenant_id = $2 AND status = 'closed'`,
+		id, tenantID, counted, variance, note)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("shift tidak ditemukan atau belum ditutup")
+	}
+	return nil
+}
+
 // --- Movements ---
 
 func (r *Repository) AddMovement(ctx context.Context, m Movement) (*Movement, error) {

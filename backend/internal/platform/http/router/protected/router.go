@@ -552,6 +552,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				cashGroup.GET("/session/current", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.CurrentSession)
 				cashGroup.POST("/session/open", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.OpenSession)
 				cashGroup.POST("/session/close", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.CloseSession)
+				// Koreksi hitung fisik shift yang sudah ditutup (owner salah ketik saat closing).
+				cashGroup.POST("/session/:id/adjust-count", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.AdjustCount)
 				cashGroup.GET("/session/:id/report", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.SessionReport)
 				cashGroup.GET("/sessions", middleware.RequirePermission(tenant.PermissionPosRead), cfg.CashHandler.ListSessions)
 				// Laporan harian mandiri (tutup buku per hari, tak butuh sesi kas aktif).
