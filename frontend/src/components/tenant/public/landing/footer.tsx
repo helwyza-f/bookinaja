@@ -475,8 +475,10 @@ export function TenantFooter({
           </div>
 
           <div className={cn("flex items-center gap-5 text-[10px] font-bold uppercase tracking-[0.18em]", lowContrastTextClass)}>
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/terms">Terms</Link>
+            {/* Legal milik tenant (fallback ke kebijakan platform bila belum diisi).
+                Pakai route tenant /t/<slug>/* agar tak 404 di konteks tenant. */}
+            <Link href={profile.slug ? `/t/${profile.slug}/privacy` : "/privacy"}>Privacy</Link>
+            <Link href={profile.slug ? `/t/${profile.slug}/terms` : "/terms"}>Terms</Link>
           </div>
         </div>
       </div>

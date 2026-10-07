@@ -360,6 +360,8 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.tagline, '') AS tagline,
 			COALESCE(t.about_us, '') AS about_us,
 			COALESCE(t.features, ARRAY[]::text[]) AS features,
+			COALESCE(t.terms_content, '') AS terms_content,
+			COALESCE(t.privacy_content, '') AS privacy_content,
 			COALESCE(t.primary_color, '#3b82f6') AS primary_color,
 			COALESCE(t.logo_url, '') AS logo_url,
 			COALESCE(t.banner_url, '') AS banner_url,
@@ -1120,6 +1122,27 @@ func (r *Repository) CreateWithAdmin(ctx context.Context, t Tenant, u User) erro
 		r.getPublicDiscoverFeedCacheKey(),
 		fmt.Sprintf("tenant_id_by_slug:%s", strings.ToLower(strings.TrimSpace(t.Slug))),
 	)
+	return nil
+}
+
+// UpdateLegal menyimpan Syarat & Kebijakan Privasi tenant lewat UPDATE terfokus
+// (bukan shared Update) agar PUT dari editor profil/nota tak bisa menol-kan
+// field lain, dan sebaliknya. Invalidasi cache profil publik agar langsung tayang.
+func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms, privacy string) error {
+	var slug string
+	if err := r.db.QueryRowContext(ctx, `
+		UPDATE tenants SET terms_content = $2, privacy_content = $3
+		WHERE id = $1
+		RETURNING slug`, tenantID, terms, privacy).Scan(&slug); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		slug = strings.ToLower(strings.TrimSpace(slug))
+		_ = r.rdb.Del(ctx,
+			r.getProfileCacheKey(slug),
+			r.getPublicProfileCacheKey(slug),
+		).Err()
+	}
 	return nil
 }
 

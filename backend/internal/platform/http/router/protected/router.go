@@ -339,6 +339,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					// Setelan konten & profil
 					delegAdmin.GET("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetProfile)
 					delegAdmin.PUT("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateProfile)
+					// Syarat Layanan & Kebijakan Privasi tenant (endpoint khusus; profil GET sudah memuat nilainya).
+					delegAdmin.PUT("/legal", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateLegal)
 					delegAdmin.GET("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetPageBuilder)
 					delegAdmin.PUT("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdatePageBuilder)
 					delegAdmin.GET("/tenant/identity", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantIdentity)
