@@ -106,7 +106,12 @@ class _ZReportScreenState extends State<ZReportScreen> {
           final newVar = counted - expected;
           return Padding(
             padding: EdgeInsets.fromLTRB(
-                18, 16, 18, MediaQuery.of(sheetCtx).viewInsets.bottom + 18),
+                18,
+                16,
+                18,
+                // Tablet: dialog (showAdaptiveSheet) sudah diangkat Dialog di atas
+                // keyboard; HP (bottom sheet) perlu diangkat sendiri.
+                (isTabletDevice(sheetCtx) ? 0.0 : MediaQuery.of(sheetCtx).viewInsets.bottom) + 18),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Koreksi hitung fisik', style: BKText.title),
               const SizedBox(height: 4),

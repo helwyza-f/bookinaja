@@ -210,7 +210,10 @@ class _KasirScreenState extends State<KasirScreen> {
                             16,
                             _kGridTop(context),
                             16,
-                            16,
+                            // +inset keyboard: saat mencari, keyboard naik &
+                            // menutup bagian bawah grid — padding ini membuat
+                            // hasil bisa di-scroll ke atas keyboard (tak "ketutup").
+                            16 + MediaQuery.of(context).viewInsets.bottom,
                           ),
                           // HP: 2 kolom. Tablet: kolom menyesuaikan lebar
                           // (maxCrossAxisExtent ~160) supaya katalog lebih padat —
@@ -341,7 +344,7 @@ class _KasirScreenState extends State<KasirScreen> {
         child: Row(
           children: [
             SizedBox(
-              width: 240,
+              width: 264, // +10% agar hint "Cari menu…" tak terpotong & lebih mudah diketuk
               child: _SearchBar(
                 value: ctrl.query,
                 onChanged: ctrl.setQuery,

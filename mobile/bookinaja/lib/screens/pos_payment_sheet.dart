@@ -7,6 +7,7 @@ import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import '../theme.dart';
+import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/image_source_sheet.dart';
 import '../utils/money_input.dart';
@@ -212,8 +213,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     // tombol "Terima pembayaran" selalu terjangkau — tak ikut ter-scroll saat
     // metode banyak / field terbuka / keyboard naik.
     final maxH = MediaQuery.of(context).size.height * 0.9;
+    // Keyboard: di HP (bottom sheet) kita yang mengangkat isi; di TABLET sheet
+    // dirender sebagai Dialog yang sudah mengangkat sendiri — jangan dobel.
+    final kbInset = isTabletDevice(context) ? 0.0 : MediaQuery.of(context).viewInsets.bottom;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: kbInset),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxH),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
