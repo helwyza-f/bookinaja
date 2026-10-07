@@ -111,6 +111,43 @@ func (r *Repository) GetOrderByOrderID(ctx context.Context, orderID string) (Bil
 	return o, err
 }
 
+// ExpireStalePendingOrders menandai order langganan 'pending' yang sudah lewat
+// TTL sebagai 'expired' agar riwayat tak penuh tagihan menggantung.
+func (r *Repository) ExpireStalePendingOrders(ctx context.Context, exec sqlx.ExtContext, tenantID uuid.UUID, olderThan time.Duration) error {
+	cutoff := time.Now().UTC().Add(-olderThan)
+	_, err := exec.ExecContext(ctx, `
+		UPDATE billing_orders
+		SET status = 'expired', updated_at = NOW()
+		WHERE tenant_id = $1 AND status = 'pending' AND created_at < $2`, tenantID, cutoff)
+	return err
+}
+
+// FindReusablePendingOrder mencari order langganan pending yang masih segar &
+// identik (plan/interval/amount) agar checkout berulang memakai ulang invoice
+// yang sama alih-alih membuat tagihan baru (cegah orphan menumpuk).
+func (r *Repository) FindReusablePendingOrder(ctx context.Context, exec sqlx.ExtContext, tenantID uuid.UUID, plan, interval string, amount int64, freshWithin time.Duration) (*BillingOrder, error) {
+	cutoff := time.Now().UTC().Add(-freshWithin)
+	var o BillingOrder
+	err := sqlx.GetContext(ctx, exec, &o, `
+		SELECT *
+		FROM billing_orders
+		WHERE tenant_id = $1
+		  AND status = 'pending'
+		  AND plan = $2
+		  AND billing_interval = $3
+		  AND amount = $4
+		  AND created_at >= $5
+		ORDER BY created_at DESC
+		LIMIT 1`, tenantID, plan, interval, amount, cutoff)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &o, nil
+}
+
 func (r *Repository) ListOrdersByTenant(ctx context.Context, tenantID uuid.UUID, limit int) ([]BillingOrder, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20

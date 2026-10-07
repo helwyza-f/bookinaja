@@ -80,6 +80,33 @@ func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug s
 		return CheckoutRes{}, err
 	}
 
+	// Bereskan tagihan langganan pending yang menggantung, lalu pakai ulang
+	// invoice pending yang masih segar & identik — mencegah checkout berulang
+	// (buka-tutup) menumpuk order "menunggu pembayaran" yatim.
+	const pendingOrderTTL = 30 * time.Minute
+	_ = s.repo.ExpireStalePendingOrders(ctx, s.db, tenantID, pendingOrderTTL)
+	if reuse, rerr := s.repo.FindReusablePendingOrder(ctx, s.db, tenantID, plan, interval, amount, pendingOrderTTL); rerr == nil && reuse != nil {
+		var meta struct {
+			SnapToken   string `json:"snap_token"`
+			RedirectURL string `json:"redirect_url"`
+		}
+		if len(reuse.MidtransRaw) > 0 {
+			_ = json.Unmarshal(reuse.MidtransRaw, &meta)
+		}
+		if meta.SnapToken != "" || meta.RedirectURL != "" {
+			return CheckoutRes{
+				OrderID:      reuse.OrderID,
+				SnapToken:    meta.SnapToken,
+				RedirectURL:  meta.RedirectURL,
+				Amount:       amount,
+				Currency:     "IDR",
+				Plan:         plan,
+				Interval:     interval,
+				DisplayLabel: display,
+			}, nil
+		}
+	}
+
 	orderID := fmt.Sprintf("sub-%s-%d", tenantSlug, time.Now().UnixNano())
 
 	snapToken, redirectURL, err := CreateGatewayCharge(ctx, s.db, s.http, env.TenantURL(tenantSlug, "/admin/settings/billing"), orderID, amount, display)
