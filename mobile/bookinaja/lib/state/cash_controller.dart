@@ -158,6 +158,27 @@ class CashController extends ChangeNotifier {
     }
   }
 
+  /// Pasangan [onCashSettled]: dipanggil setelah order TUNAI di-void/hapus,
+  /// membalik penjualan tunai yang sempat tercatat agar "kas seharusnya" laci
+  /// tidak menggelembung (akar bug selisih palsu saat order cash dibatalkan).
+  /// Best-effort & senyap. Hanya membalik bila:
+  /// - fitur sesi aktif & ada shift terbuka, dan
+  /// - order di-settle DI DALAM shift yang sedang terbuka (settledAt tidak
+  ///   sebelum shift dibuka) — agar penjualan dari shift lain tak terbalik ke
+  ///   shift ini.
+  Future<void> onCashVoided({required int amount, DateTime? settledAt}) async {
+    if (!anyFeatureOn) return;
+    if (!settings.sessionEnabled || session == null || amount <= 0) return;
+    final openedAt = session!.openedAt;
+    if (openedAt != null && settledAt != null && settledAt.isBefore(openedAt)) {
+      return;
+    }
+    try {
+      await _repo.cashOut(amount, reason: 'Pembalik: order tunai dihapus');
+      await refreshSession();
+    } catch (_) {}
+  }
+
   void _setBusy(bool v) {
     busy = v;
     notifyListeners();
