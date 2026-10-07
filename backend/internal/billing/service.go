@@ -24,6 +24,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/platform/subsettings"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -69,6 +70,12 @@ func NewService(db *sqlx.DB, repo *Repository, realtime ...realtimeBroadcaster) 
 		http:     &http.Client{Timeout: 20 * time.Second},
 		realtime: broadcaster,
 	}
+}
+
+// SubscriptionGatewayConfig mengembalikan konfigurasi pembayaran langganan
+// (gateway on/off + sandbox). Dipakai shim kompat endpoint lama.
+func (s *Service) SubscriptionGatewayConfig(ctx context.Context) (subsettings.Config, error) {
+	return subsettings.Get(ctx, s.db)
 }
 
 func (s *Service) Checkout(ctx context.Context, tenantID uuid.UUID, tenantSlug string, req CheckoutReq) (CheckoutRes, error) {

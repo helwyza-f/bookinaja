@@ -16,6 +16,22 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
+// GET /api/v1/billing/subscription-payment-options — SHIM kompatibilitas untuk
+// app mobile versi lama. Langganan kini selalu via payment gateway (QRIS manual
+// Bookinaja sudah dihapus), jadi manual_qris_enabled selalu false → app lama
+// otomatis jatuh ke jalur gateway /billing/checkout yang masih ada.
+func (h *Handler) SubscriptionPaymentOptions(c *gin.Context) {
+	gatewayEnabled, gatewaySandbox := true, false
+	if cfg, err := h.svc.SubscriptionGatewayConfig(c.Request.Context()); err == nil {
+		gatewayEnabled, gatewaySandbox = cfg.GatewayEnabled, cfg.GatewayIsSandbox
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"manual_qris_enabled": false,
+		"gateway_enabled":     gatewayEnabled,
+		"gateway_is_sandbox":  gatewaySandbox,
+	})
+}
+
 // POST /api/v1/billing/checkout (auth required)
 func (h *Handler) Checkout(c *gin.Context) {
 	tenantIDVal, ok := c.Get("tenantID")

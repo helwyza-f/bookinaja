@@ -1,6 +1,8 @@
 package protected
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"github.com/helwiza/backend/internal/middleware"
 	"github.com/helwiza/backend/internal/platform/access"
@@ -351,6 +353,18 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			{
 				ownerAdmin := ownerArea.Group("/admin")
 				{
+					// SHIM kompat app mobile lama: fitur "QRIS Bookinaja" (saldo &
+					// payout platform-managed) sudah dihapus. Endpoint GET-nya
+					// dibalas kosong/nol agar layar usang app lama tak error (bukan
+					// 404). POST dibiarkan hilang; fitur memang dihentikan.
+					emptyItems := func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"items": []any{}}) }
+					emptyObj := func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{}) }
+					ownerAdmin.GET("/bookinaja-balance", emptyObj)
+					ownerAdmin.GET("/bookinaja-balance/withdrawals", emptyItems)
+					ownerAdmin.GET("/bookinaja-balance/transactions", emptyItems)
+					ownerAdmin.GET("/bookinaja-balance/auto-withdraw", emptyObj)
+					ownerAdmin.GET("/bookinaja-payout-account", emptyObj)
+
 					// Akun owner & payout referral tetap owner-only (tak didelegasikan).
 					// Setelan profil/konten/pembayaran/nota dipindah ke grup delegasi
 					// (adminArea) dengan izin granular — lihat blok delegasi di atas.
@@ -397,6 +411,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					billingGroup.GET("/orders", cfg.BillingHandler.ListOrders)
 					billingGroup.POST("/checkout", cfg.BillingHandler.Checkout)
 					billingGroup.POST("/bookings/checkout", cfg.BillingHandler.BookingCheckout)
+					// Shim kompat app mobile lama (langganan selalu via gateway).
+					billingGroup.GET("/subscription-payment-options", cfg.BillingHandler.SubscriptionPaymentOptions)
 				}
 
 				settingsGroup := ownerArea.Group("/admin/settings")
