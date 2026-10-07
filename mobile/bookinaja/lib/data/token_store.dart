@@ -33,8 +33,9 @@ class TokenStore {
   ];
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage(
-    // Android: EncryptedSharedPreferences (AES) di-back Keystore.
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    // Android: flutter_secure_storage v10+ selalu terenkripsi (Keystore);
+    // param encryptedSharedPreferences sudah dihapus dari AndroidOptions.
+    aOptions: AndroidOptions(),
     // iOS: item Keychain hanya bisa dibaca setelah unlock pertama, tetap ada
     // walau app di-uninstall di beberapa OS — cukup untuk token sesi.
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),

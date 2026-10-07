@@ -168,10 +168,12 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       final file = File('${dir.path}/qr-meja-$safe.png');
       await file.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png')],
-        subject: 'QR Meja ${t.label}',
-        text: 'QR Pesan di Meja — ${t.label}',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'image/png')],
+          subject: 'QR Meja ${t.label}',
+          text: 'QR Pesan di Meja — ${t.label}',
+        ),
       );
     } catch (e) {
       if (mounted) {
@@ -198,10 +200,12 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       final file = File('${dir.path}/qr-meja-semua.pdf');
       await file.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'application/pdf')],
-        subject: 'QR Meja — ${_tables.length} meja',
-        text: 'Kumpulan QR Pesan di Meja',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf')],
+          subject: 'QR Meja — ${_tables.length} meja',
+          text: 'Kumpulan QR Pesan di Meja',
+        ),
       );
     } catch (e) {
       if (mounted) {

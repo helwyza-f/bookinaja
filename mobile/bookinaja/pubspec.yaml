@@ -33,7 +33,7 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
 
   # Foundation: state, networking, local storage
   provider: ^6.1.2
@@ -43,7 +43,7 @@ dependencies:
   shared_preferences: ^2.3.2
   # Simpan token auth + profil (PII) di Keychain (iOS) / Keystore-backed
   # EncryptedSharedPreferences (Android), bukan prefs plaintext.
-  flutter_secure_storage: ^9.2.4
+  flutter_secure_storage: ^11.2.0
   # Ambil foto bukti pembayaran (kamera/galeri) di sisi admin.
   image_picker: ^1.1.2
   # Scan QR pesanan customer di sisi kasir (buka detail order dari QR "tunjukkan
@@ -64,10 +64,10 @@ dependencies:
   # Decode + konversi hitam-putih logo nota sebelum di-raster ke printer thermal.
   image: ^4.0.0
   # Minta izin Bluetooth/lokasi runtime (Android 12+ butuh BLUETOOTH_SCAN/CONNECT).
-  permission_handler: ^11.3.1
+  permission_handler: ^13.0.2
   # Export laporan: tulis CSV/PDF/XLSX ke file sementara lalu bagikan via share sheet OS.
   path_provider: ^2.1.4
-  share_plus: ^10.1.2
+  share_plus: ^13.3.1
   # Export per-section: PDF terformat (pdf) + berbagi/cetak (printing). XLSX ditulis
   # sendiri via archive (paket excel pin archive^3 → bentrok image/splash archive^4).
   pdf: ^3.11.1
@@ -80,7 +80,7 @@ dependencies:
   # google_maps_flutter, "lokasi saya" via geolocator. Pencarian alamat via
   # Places Autocomplete (New) + reverse-geocode via Geocoding API (http).
   google_maps_flutter: ^2.9.0
-  geolocator: ^13.0.2
+  geolocator: ^14.1.1
 
   # Umpan balik: SFX pendek (success/error/notify)
   audioplayers: ^6.1.0
@@ -89,14 +89,14 @@ dependencies:
   firebase_core: ^4.13.0
   firebase_messaging: ^16.7.0
   flutter_local_notifications: ^22.3.0
-  app_links: ^6.3.2
-  cached_network_image: ^3.4.1
+  app_links: ^7.2.2
+  cached_network_image: ^4.0.3
   # Dipakai sbg generator (CLI) DAN runtime: preserve()/remove() menahan native
   # splash sampai app siap → handoff native→Flutter nol-seam.
   flutter_native_splash: ^2.4.6
   in_app_review: ^2.0.12
   firebase_analytics: ^12.6.0
-  package_info_plus: ^9.0.1
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

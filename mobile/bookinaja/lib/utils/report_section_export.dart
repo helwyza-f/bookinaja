@@ -177,9 +177,11 @@ Future<void> exportSectionXlsx(BuildContext context, ReportExportDoc doc) async 
     final file = File('${dir.path}/${_fileBase(doc)}.xlsx');
     await file.writeAsBytes(bytes, flush: true);
     if (!context.mounted) return;
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
-      subject: 'Laporan ${doc.sectionLabel} — ${doc.periodLabel}',
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
+        subject: 'Laporan ${doc.sectionLabel} — ${doc.periodLabel}',
+      ),
     );
   } catch (e) {
     if (context.mounted) {

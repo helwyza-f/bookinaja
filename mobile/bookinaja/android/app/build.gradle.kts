@@ -21,7 +21,9 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "id.bookinaja.app"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android (terbaru) butuh compileSdk 37; platform
+    // android-37.0 terpasang. Override karena flutter.compileSdkVersion masih 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
