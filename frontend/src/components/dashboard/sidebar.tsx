@@ -1,9 +1,8 @@
 "use client";
 
-import { type ReactNode, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Moon, Sun } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "next-themes";
 import {
@@ -21,7 +20,6 @@ import {
   type AdminNavItem,
   type WorkspaceUtilityNavItem,
   isAdminNavItemActive,
-  MAIN_NAV_GROUP_ORDER,
   operationalNavItems,
   simpleOwnerOperationalNavHrefs,
   simpleOwnerUtilityNavKeys,
@@ -84,24 +82,14 @@ export function Sidebar({
     return simpleOwnerUtilityNavKeys.includes(item.key);
   });
 
-  // Nav utama (harian) vs "Lainnya" (collapsible) — mirror mobile bottom-nav +
-  // MoreHub. Hanya berlaku saat sidebar terbuka; mode ikon tetap tampilkan semua.
+  // Nav utama = destinasi HARIAN (mirror bottom-nav mobile). Semua modul lain
+  // (katalog, master data, keuangan, pengaturan, growth) hidup di hub tunggal
+  // /admin/more — satu pintu "Lainnya", bukan collapsible. (IA F2)
   const primaryItems = visibleOperationalItems.filter((i) => !i.secondary);
-  const secondaryItems = visibleOperationalItems.filter((i) => i.secondary);
-  const lainnyaUtilityItems = visibleUtilityItems.filter((i) => i.lainnya);
-  const pinnedUtilityItems = visibleUtilityItems.filter((i) => !i.lainnya);
-  const hasLainnya = secondaryItems.length > 0 || lainnyaUtilityItems.length > 0;
-  // Buka otomatis bila rute aktif berada di dalam "Lainnya" (akses direct-link).
-  const lainnyaActiveOnLoad = useMemo(
-    () =>
-      secondaryItems.some((i) => isAdminNavItemActive(pathname, i.href, operationalHrefs)) ||
-      lainnyaUtilityItems.some(
-        (i) => i.href && (pathname === i.href || pathname.startsWith(`${i.href}/`)),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+  // Pinned: pintu Settings dilebur ke "Lainnya" (hub), jadi disaring di sini.
+  const pinnedUtilityItems = visibleUtilityItems.filter(
+    (i) => !i.lainnya && i.key !== "settings",
   );
-  const [lainnyaOpen, setLainnyaOpen] = useState(lainnyaActiveOnLoad);
 
   const itemBase = isCollapsed
     ? "mx-auto flex h-10 w-10 items-center justify-center rounded-xl"
@@ -120,16 +108,7 @@ export function Sidebar({
       role: userData?.role || "owner",
     };
 
-  const groupLabel = new Map(MAIN_NAV_GROUP_ORDER.map((g) => [g.key, g.label] as const));
   const iconSize = isCollapsed ? "h-4.5 w-4.5" : "h-4 w-4";
-  const groupHeader = (text: string, key?: string) => (
-    <div
-      key={key ?? `grp-${text}`}
-      className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500"
-    >
-      {text}
-    </div>
-  );
 
   // Satu baris nav operasional (Dashboard / Kalender / Laporan / dst).
   const renderOpItem = (route: AdminNavItem) => {
@@ -196,23 +175,28 @@ export function Sidebar({
     );
   };
 
-  // Isi seksi "Lainnya" (expanded): item sekunder dikelompokkan + utility lainnya.
-  const renderLainnyaContent = () => {
-    const rows: ReactNode[] = [];
-    let prevGroup: string | undefined;
-    for (const route of secondaryItems) {
-      if (route.group && route.group !== prevGroup) {
-        rows.push(groupHeader(groupLabel.get(route.group) ?? "", `lgrp-${route.group}`));
-      }
-      prevGroup = route.group;
-      rows.push(renderOpItem(route));
-    }
-    if (lainnyaUtilityItems.length) {
-      rows.push(groupHeader("Tampilan & lainnya", "lgrp-util"));
-      for (const item of lainnyaUtilityItems) rows.push(renderUtilItem(item));
-    }
-    return rows;
-  };
+  // Satu pintu "Lainnya" → hub /admin/more (mirror MoreHub mobile). Tampil untuk
+  // semua peran (owner & staff) sebagai akses ke seluruh modul non-harian.
+  const lainnyaActive = pathname === "/admin/more" || pathname.startsWith("/admin/more/");
+  const renderLainnyaLink = () => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          href="/admin/more"
+          prefetch={false}
+          className={cn(itemBase, "transition-colors", lainnyaActive ? itemActive : itemIdle)}
+        >
+          <MoreHorizontal className={cn("shrink-0", iconSize)} />
+          {!isCollapsed ? <span className="truncate text-sm font-semibold">Lainnya</span> : null}
+        </Link>
+      </TooltipTrigger>
+      {isCollapsed ? (
+        <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
+          Lainnya
+        </TooltipContent>
+      ) : null}
+    </Tooltip>
+  );
 
   return (
     <div className="relative flex h-full flex-col bg-[var(--admin-surface)] font-sans text-slate-900 dark:text-white">
@@ -267,33 +251,10 @@ export function Sidebar({
       >
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide">
           <div className="flex flex-col gap-1">
-            {isCollapsed ? (
-              // Mode ikon: tampilkan semua destinasi (primary + Lainnya) sbg ikon.
-              visibleOperationalItems.map(renderOpItem)
-            ) : (
-              <>
-                {primaryItems.map(renderOpItem)}
-                {hasLainnya ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setLainnyaOpen((o) => !o)}
-                      aria-expanded={lainnyaOpen}
-                      className={cn(itemBase, "mt-1 transition-colors", itemIdle)}
-                    >
-                      <MoreHorizontal className="h-4 w-4 shrink-0" />
-                      <span className="flex-1 truncate text-left text-sm font-semibold">Lainnya</span>
-                      <ChevronDown
-                        className={cn("h-4 w-4 shrink-0 transition-transform", lainnyaOpen && "rotate-180")}
-                      />
-                    </button>
-                    {lainnyaOpen ? (
-                      <div className="flex flex-col gap-1">{renderLainnyaContent()}</div>
-                    ) : null}
-                  </>
-                ) : null}
-              </>
-            )}
+            {/* Nav harian (primary) + satu pintu Lainnya → hub. Sama di mode
+                ikon maupun ekspan (mirror bottom-nav mobile). */}
+            {primaryItems.map(renderOpItem)}
+            {renderLainnyaLink()}
           </div>
         </div>
 
