@@ -10,6 +10,7 @@ import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../widgets/langganan_hero.dart';
 import '../widgets/plan_cards.dart';
 import '../widgets/subscription_actions.dart';
 import 'subscription_history_screen.dart';
@@ -212,101 +213,9 @@ class SubscriptionStatusCard extends StatelessWidget {
       periodEnd: periodEnd,
     );
 
-    final Widget pill = switch (v.kind) {
-      SubKind.inactive => Pill.crit(v.pill),
-      SubKind.trial => Pill.pend(v.pill),
-      SubKind.active => Pill.live(v.pill),
-      SubKind.unknown => Pill.mut(v.pill),
-    };
-
-    // Warna & ikon senada tone (trial = oranye, mengikuti badge "Trial").
-    final (Color accentC, Color softC, IconData icon) = switch (v.kind) {
-      SubKind.trial => (BK.pend, BK.pendSoft, Icons.rocket_launch_rounded),
-      SubKind.active => (BK.live, BK.liveSoft, Icons.verified_rounded),
-      SubKind.inactive => (BK.crit, BK.critSoft, Icons.lock_clock_rounded),
-      SubKind.unknown => (BK.ink2, BK.card2, Icons.card_membership_rounded),
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        // Tint lembut di kiri-atas memudar ke putih — modern & tak ramai.
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [softC, BK.card],
-          stops: const [0, 0.75],
-        ),
-        borderRadius: BorderRadius.circular(BK.radius),
-        border: Border.all(color: BK.line),
-        boxShadow: BK.elev1,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Ikon badge di kartu putih mengambang.
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.r14),
-                  boxShadow: BK.elev1,
-                ),
-                alignment: Alignment.center,
-                child: Icon(icon, color: accentC, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'PAKET AKTIF',
-                      style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(v.headline, style: BKText.t20),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (loading)
-                const BKSkeleton(width: 70, height: 20, radius: 20)
-              else
-                pill,
-            ],
-          ),
-          if (v.countdown != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: BK.card,
-                borderRadius: BorderRadius.circular(BK.r10),
-                border: Border.all(color: BK.line),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.schedule_rounded, size: 13, color: accentC),
-                const SizedBox(width: 5),
-                Text(
-                  v.countdown!,
-                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: accentC),
-                ),
-              ]),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Text(
-            v.meaning,
-            style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
-          ),
-        ],
-      ),
-    );
+    // Satu sumber desain dgn hero di MoreHub (konsisten). Di sini sbg header:
+    // tanpa tombol CTA (daftar paket ada tepat di bawah) & tak navigasi.
+    return LanggananHero(view: v, showCta: false, interactive: false);
   }
 }
 
