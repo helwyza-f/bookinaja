@@ -86,7 +86,7 @@ class SubView {
         kind: SubKind.trial,
         tone: SubTone.trial,
         pill: 'Trial',
-        headline: 'Mencicipi Pro',
+        headline: 'Masa coba Pro',
         meaning: 'Semua fitur Pro terbuka selama masa coba.',
         countdown: trialDaysLeft == null
             ? null
