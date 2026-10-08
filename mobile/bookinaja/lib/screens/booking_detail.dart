@@ -820,25 +820,15 @@ class _DetailView extends StatelessWidget {
 
   // Catat DP / pembayaran muka: langsung cash kalau tak ada metode manual,
   // kalau ada → sheet pilih metode (Tunai / transfer / e-wallet).
-  void _payDeposit(BuildContext context, BookingDetail d) {
-    final c = context.read<BookingDetailController>();
-    if (d.manualMethods.isEmpty) {
-      _run(context, c.recordDeposit, '${d.depositTerm} dicatat',
-          cashSettled: d.depositAmount, bookingId: d.id);
-    } else {
+  // Selalu buka sheet pembayaran agar admin memilih metode (Tunai + metode non-
+  // tunai yang dikonfigurasi, termasuk offline QRIS/EDC bila verifikasi manual) —
+  // paritas dgn sheet POS. Tanpa metode non-tunai pun sheet tetap menawarkan
+  // Tunai, jadi tak pernah lagi "catat diam-diam" tanpa pilihan metode.
+  void _payDeposit(BuildContext context, BookingDetail d) =>
       _paymentSheet(context, d, 'deposit');
-    }
-  }
 
-  void _paySettle(BuildContext context, BookingDetail d) {
-    final c = context.read<BookingDetailController>();
-    if (d.manualMethods.isEmpty) {
-      _run(context, c.settle, 'Pembayaran lunas',
-          cashSettled: d.balanceDue, bookingId: d.id);
-    } else {
+  void _paySettle(BuildContext context, BookingDetail d) =>
       _paymentSheet(context, d, 'settlement');
-    }
-  }
 
   // ISO → "dd Mmm HH:mm" (dipakai di riwayat pembayaran).
   static String _stamp(String iso) {
