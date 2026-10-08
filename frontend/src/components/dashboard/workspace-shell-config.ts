@@ -42,7 +42,10 @@ export const shellUtilityItems: ShellUtilityItem[] = [
 ];
 
 export function getSettingsDefaultRoute() {
-  return "/admin/settings";
+  // IA F2: pintu "Settings/Lainnya" kini mendarat di hub tunggal /admin/more
+  // (menggantikan index Settings ber-sidebar). Halaman settings detail tetap
+  // di /admin/settings/* sebagai tujuan tile.
+  return "/admin/more";
 }
 
 export function getWorkspaceFallbackRoute() {

@@ -140,14 +140,15 @@ class CashController extends ChangeNotifier {
   }
 
   /// Dipanggil setelah pembayaran TUNAI sukses di POS. Best-effort & senyap:
-  /// - catat penjualan tunai bila ada shift terbuka
+  /// - refresh sesi (penjualan tunai dihitung server dari order, lihat backend
+  ///   cash.SessionCashReceipts) — TAK perlu catat 'sale' ke cash_movements
+  ///   lagi; order yg dihapus otomatis keluar dari laci & feed.
   /// - pop laci bila diaktifkan
   /// Tak pernah melempar error yang bisa mengganggu alur checkout.
   Future<void> onCashSettled({required int amount, String? bookingId}) async {
     if (!anyFeatureOn) return;
     if (settings.sessionEnabled && session != null && amount > 0) {
       try {
-        await _repo.recordSale(amount, bookingId: bookingId);
         await refreshSession();
       } catch (_) {}
     }
@@ -158,26 +159,11 @@ class CashController extends ChangeNotifier {
     }
   }
 
-  /// Pasangan [onCashSettled]: dipanggil setelah order TUNAI di-void/hapus,
-  /// membalik penjualan tunai yang sempat tercatat agar "kas seharusnya" laci
-  /// tidak menggelembung (akar bug selisih palsu saat order cash dibatalkan).
-  /// Best-effort & senyap. Hanya membalik bila:
-  /// - fitur sesi aktif & ada shift terbuka, dan
-  /// - order di-settle DI DALAM shift yang sedang terbuka (settledAt tidak
-  ///   sebelum shift dibuka) — agar penjualan dari shift lain tak terbalik ke
-  ///   shift ini.
-  Future<void> onCashVoided({required int amount, DateTime? settledAt}) async {
-    if (!anyFeatureOn) return;
-    if (!settings.sessionEnabled || session == null || amount <= 0) return;
-    final openedAt = session!.openedAt;
-    if (openedAt != null && settledAt != null && settledAt.isBefore(openedAt)) {
-      return;
-    }
-    try {
-      await _repo.cashOut(amount, reason: 'Pembalik: order tunai dihapus');
-      await refreshSession();
-    } catch (_) {}
-  }
+  // CATATAN: dulu ada onCashVoided() yang mencatat `cash_out` "Pembalik" saat
+  // order tunai dihapus. Dihapus: server kini menghitung "penjualan tunai" /
+  // "kas seharusnya" dari order HIDUP saja (deleted_at IS NULL, lihat backend
+  // cash.SessionCashReceipts), jadi order dihapus otomatis keluar dari laci.
+  // Mencatat pembalik lagi akan DOBEL-KURANG. Jangan dihidupkan kembali.
 
   void _setBusy(bool v) {
     busy = v;

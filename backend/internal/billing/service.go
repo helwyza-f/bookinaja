@@ -303,7 +303,7 @@ func (s *Service) ResolveBookingTenantID(ctx context.Context, bookingID uuid.UUI
 	return s.repo.GetTenantIDByBookingID(ctx, s.db, bookingID)
 }
 
-func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.UUID, bookingID uuid.UUID, customerID *uuid.UUID, scope, methodCode, note, proofURL string) (BookingCheckoutRes, error) {
+func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.UUID, bookingID uuid.UUID, customerID *uuid.UUID, scope, methodCode, note, proofURL string, byAdmin bool) (BookingCheckoutRes, error) {
 	method, err := s.repo.GetTenantPaymentMethod(ctx, s.db, tenantID, strings.ToLower(strings.TrimSpace(methodCode)))
 	if err != nil {
 		return BookingCheckoutRes{}, errors.New("metode pembayaran tidak aktif")
@@ -341,12 +341,25 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 		return BookingCheckoutRes{}, errors.New("booking ini tidak memiliki DP yang perlu dibayar")
 	}
 
+	// Pembayaran yang DICATAT ADMIN/STAFF lewat sheet booking dianggap sudah
+	// diterima secara fisik di konter → tandai LANGSUNG verified/lunas (paritas
+	// dengan cash), apa pun metodenya (offline non-tunai ATAU online-manual
+	// transfer/e-wallet). Foto bukti jadi arsip opsional, bukan gerbang.
+	// Bukti yang DISUBMIT CUSTOMER tetap melewati awaiting_verification lalu
+	// diverifikasi staff. Cash DP ditangani jalur record-deposit khusus.
+	immediate := byAdmin
+
 	now := time.Now().UTC()
 	submittedAt := now
 	reference := buildReferenceCode("MANUAL")
 	verificationOwner := "tenant"
 	settlementStatus := "not_applicable"
 	attemptStatus := "awaiting_verification"
+	var verifiedAt *time.Time
+	if immediate {
+		attemptStatus = "verified"
+		verifiedAt = &now
+	}
 	if err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		exists, err := s.repo.HasPendingManualPaymentAttempt(ctx, tx, bookingID, scope)
 		if err != nil {
@@ -361,6 +374,9 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 		meta["previous_booking_status"] = booking.Status
 		meta["previous_paid_amount"] = booking.PaidAmount
 		meta["previous_balance_due"] = booking.BalanceDue
+		if immediate {
+			meta["source"] = "admin_instant"
+		}
 
 		attempt := BookingPaymentAttempt{
 			ID:                uuid.New(),
@@ -381,6 +397,7 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 			ProofURL:          strings.TrimSpace(proofURL),
 			Metadata:          mustJSON(meta),
 			SubmittedAt:       &submittedAt,
+			VerifiedAt:        verifiedAt,
 			CreatedAt:         now,
 			UpdatedAt:         now,
 		}
@@ -388,11 +405,47 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 			return err
 		}
 
+		if immediate {
+			// Terapkan langsung ke booking (payment_status/paid_amount/balance_due/
+			// settled_at + payment_method asli) seperti verifikasi manual yang disetujui.
+			if scope == "settlement" {
+				return s.repo.ApplyManualSettlementPayment(ctx, tx, bookingID, method.Code)
+			}
+			return s.repo.ApplyManualDepositPayment(ctx, tx, bookingID, method.Code)
+		}
+
 		return s.repo.MarkBookingAwaitingVerification(ctx, tx, bookingID)
 	}); err != nil {
 		return BookingCheckoutRes{}, err
 	}
 	s.repo.InvalidateReservationBookingCache(ctx, bookingID)
+
+	if immediate {
+		eventType := "payment.dp.paid"
+		if scope == "settlement" {
+			eventType = "payment.settlement.paid"
+		}
+		if info, err := s.repo.GetBookingNotificationContext(ctx, s.db, bookingID); err == nil {
+			s.emitManualPaymentRealtime(eventType, info, scope, reference, method)
+			if s.custNotifier != nil && info.CustomerID != uuid.Nil {
+				data := map[string]string{"booking_id": bookingID.String()}
+				go s.custNotifier.NotifyCustomer(context.Background(), info.CustomerID, "payment_verified",
+					"Pembayaran diterima", fmt.Sprintf("%s via %s sudah tercatat. Terima kasih!", display, method.DisplayName), data)
+			}
+		}
+		return BookingCheckoutRes{
+			Amount:       float64(amount),
+			Currency:     "IDR",
+			BookingID:    bookingID.String(),
+			DisplayLabel: display,
+			MethodCode:   method.Code,
+			MethodLabel:  method.DisplayName,
+			Status:       attemptStatus,
+			Instructions: method.Instructions,
+			Reference:    reference,
+			ProofUpload:  false,
+		}, nil
+	}
 
 	if info, err := s.repo.GetBookingNotificationContext(ctx, s.db, bookingID); err == nil {
 		s.emitManualPaymentRealtime("payment.awaiting_verification", info, scope, reference, method)

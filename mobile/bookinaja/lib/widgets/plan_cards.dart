@@ -86,78 +86,105 @@ class PlanCards extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: EdgeInsets.fromLTRB(16, rec ? 20 : 16, 16, 16),
           decoration: BoxDecoration(
             color: BK.card,
-            borderRadius: BorderRadius.circular(BK.r14),
-            border: Border.all(color: rec ? BK.accent : BK.line, width: rec ? 2 : 1),
+            borderRadius: BorderRadius.circular(BK.r16),
+            border: Border.all(color: rec ? BK.accent : BK.line, width: rec ? 1.6 : 1),
+            boxShadow: rec
+                ? const [BoxShadow(color: BK.shadowAccent, blurRadius: 22, offset: Offset(0, 10))]
+                : BK.elev1,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Header: nama + harga (angka besar, /bln samar).
               Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(p.name,
-                        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.name,
+                            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                        if (interval.isAnnual) ...[
+                          const SizedBox(height: 2),
+                          Text('Ditagih Rp${rupiah(p.annual)}/tahun',
+                              style: BKText.hintN.copyWith(color: BK.ink3)),
+                        ],
+                      ],
+                    ),
                   ),
-                  Text('Rp${rupiah(p.monthlyDisplay(interval))}',
-                      style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
-                  const Text('/bln', style: BKText.smallN),
-                ],
-              ),
-              if (interval.isAnnual) ...[
-                const SizedBox(height: 2),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text('Ditagih Rp${rupiah(p.annual)}/tahun',
-                      style: BKText.smallN),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                runSpacing: 4,
-                children: [
-                  for (final h in p.highlights)
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.check, size: 13, color: BK.live),
-                      const SizedBox(width: 3),
-                      Text(h, style: BKText.hintN.copyWith(color: BK.ink2)),
-                    ]),
+                  const SizedBox(width: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text('Rp${rupiah(p.monthlyDisplay(interval))}',
+                          style: BKText.t20.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: rec ? BK.accent : BK.ink)),
+                      const SizedBox(width: 2),
+                      Text('/bln', style: BKText.smallN.copyWith(color: BK.ink3)),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
+              Container(height: 1, color: BK.line),
+              const SizedBox(height: 12),
+              // Fitur: satu baris per item, check dalam lingkaran lembut.
+              for (final h in p.highlights) ...[
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(
+                        color: BK.liveSoft, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.check_rounded, size: 12, color: BK.live),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(h,
+                        style: BKText.bodySm.copyWith(
+                            color: BK.ink2, fontWeight: FontWeight.w500)),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+              ],
+              const SizedBox(height: 4),
               SizedBox(
                 width: double.infinity,
                 child: rec
                     ? FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: BK.accent,
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                         ),
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
                             ? const _BtnSpinner(color: Colors.white)
                             : Text('$selectCtaPrefix ${p.name}',
-                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                                style: const TextStyle(fontWeight: FontWeight.w800)),
                       )
                     : OutlinedButton(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: BK.ink,
                           backgroundColor: BK.card2,
                           side: const BorderSide(color: BK.line),
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r10)),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                         ),
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
                             ? const _BtnSpinner(color: BK.ink)
                             : Text('$selectCtaPrefix ${p.name}',
-                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                                style: const TextStyle(fontWeight: FontWeight.w800)),
                       ),
               ),
             ],
@@ -165,13 +192,21 @@ class PlanCards extends StatelessWidget {
         ),
         if (rec)
           Positioned(
-            top: -9,
-            left: 13,
+            top: -11,
+            left: 16,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.r6)),
-              child: const Text('Paling masuk akal',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: BK.accent)),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: BK.accent,
+                borderRadius: BorderRadius.circular(BK.r16),
+                boxShadow: const [BoxShadow(color: BK.shadowAccent, blurRadius: 10, offset: Offset(0, 3))],
+              ),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.star_rounded, size: 12, color: Colors.white),
+                SizedBox(width: 4),
+                Text('Rekomendasi',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.2)),
+              ]),
             ),
           ),
       ],

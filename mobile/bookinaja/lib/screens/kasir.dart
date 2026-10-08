@@ -18,6 +18,8 @@ import '../ui/receipt_actions.dart';
 import '../state/pos_controller.dart';
 import '../state/cash_controller.dart';
 import '../state/auth_controller.dart';
+import '../models/permissions.dart';
+import 'fnb_menu_screen.dart' show showAddFnbItemSheet;
 import 'kasir_open_orders.dart';
 import 'pos_payment_sheet.dart';
 import 'cash_session_sheet.dart';
@@ -77,6 +79,8 @@ class _KasirScreenState extends State<KasirScreen> {
     final cash = context.watch<CashController>();
     final session = cash.session;
     final stale = session?.stale == true;
+    // CTA tambah menu hanya untuk yang berizin kelola menu F&B.
+    final canAddMenu = context.watch<AuthController>().can(Perm.fnbCreate);
     return Scaffold(
       appBar: AppBar(
         backgroundColor: BK.bg,
@@ -199,11 +203,22 @@ class _KasirScreenState extends State<KasirScreen> {
                               : MascotPose.noResult,
                           color: BK.ink3,
                           title: ctrl.query.isEmpty
-                              ? 'Menu kosong'
-                              : 'Tidak ada hasil',
+                              ? 'Belum ada menu'
+                              : 'Menu tidak ditemukan',
                           hint: ctrl.query.isEmpty
-                              ? 'Tambahkan item menu lewat pengaturan.'
+                              ? (canAddMenu
+                                  ? 'Tambahkan item menu pertama langsung dari sini.'
+                                  : 'Minta admin menambahkan item menu dulu.')
                               : 'Coba kata kunci lain.',
+                          action: (ctrl.query.isEmpty && canAddMenu)
+                              ? FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                      backgroundColor: BK.accent),
+                                  onPressed: () => _addMenu(context),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Tambah menu'),
+                                )
+                              : null,
                         )
                       : GridView.builder(
                           padding: EdgeInsets.fromLTRB(
@@ -233,8 +248,14 @@ class _KasirScreenState extends State<KasirScreen> {
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
                                 ),
-                          itemCount: ctrl.visibleMenu.length,
-                          itemBuilder: (_, i) => _MenuCard(ctrl.visibleMenu[i]),
+                          // Kartu "Tambah menu" (outline putus-putus) sbg item
+                          // TERAKHIR katalog — hanya saat berizin & tidak sedang
+                          // mencari, agar bisa tambah item langsung dari kasir.
+                          itemCount: ctrl.visibleMenu.length +
+                              ((canAddMenu && ctrl.query.isEmpty) ? 1 : 0),
+                          itemBuilder: (_, i) => i >= ctrl.visibleMenu.length
+                              ? _AddMenuCard(onTap: () => _addMenu(context))
+                              : _MenuCard(ctrl.visibleMenu[i]),
                         ),
                 ),
               ),
@@ -467,6 +488,15 @@ class _KasirScreenState extends State<KasirScreen> {
       context,
     ).push(adaptiveRoute(const KasirOpenOrdersScreen()));
   }
+
+  /// Tambah item menu baru langsung dari kasir (tanpa keluar layar). Dipakai saat
+  /// ada pesanan dengan item yang belum terdaftar. Setelah tersimpan, muat ulang
+  /// katalog agar item langsung bisa dimasukkan ke keranjang.
+  Future<void> _addMenu(BuildContext context) async {
+    final ctrl = context.read<PosController>();
+    final item = await showAddFnbItemSheet(context);
+    if (item != null) await ctrl.load();
+  }
 }
 
 /// Kotak pencarian menu. TERKONTROL: teks disetir [TextEditingController] yang
@@ -666,6 +696,92 @@ class _MenuCardSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Kartu "Tambah menu" — item terakhir katalog, outline garis putus-putus.
+/// Tap → form tambah item F&B langsung dari kasir.
+class _AddMenuCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AddMenuCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.radius),
+      onTap: onTap,
+      child: CustomPaint(
+        painter: _DashedBorderPainter(
+          color: BK.accent.withValues(alpha: 0.55),
+          radius: BK.radius,
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: const BoxDecoration(
+                  color: BK.accentSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.add_rounded, color: BK.accent, size: 24),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Tambah menu',
+                textAlign: TextAlign.center,
+                style: BKText.bodySm.copyWith(
+                  color: BK.accent,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Border rounded-rect garis putus-putus (tanpa dependency tambahan).
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  const _DashedBorderPainter({required this.color, this.radius = 18});
+
+  static const double _dash = 6;
+  static const double _gap = 5;
+  static const double _stroke = 1.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke;
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final src = Path()..addRRect(rrect);
+    final dashed = Path();
+    for (final metric in src.computeMetrics()) {
+      var dist = 0.0;
+      while (dist < metric.length) {
+        dashed.addPath(
+          metric.extractPath(dist, (dist + _dash).clamp(0, metric.length)),
+          Offset.zero,
+        );
+        dist += _dash + _gap;
+      }
+    }
+    canvas.drawPath(dashed, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
 }
 
 class _MenuCard extends StatelessWidget {

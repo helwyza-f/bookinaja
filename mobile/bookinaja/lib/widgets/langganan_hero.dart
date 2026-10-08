@@ -10,17 +10,37 @@ import '../theme.dart';
 /// Semua copy & state dari [SubView] (satu sumber kebenaran). Aktif = kartu
 /// putih tenang; trial/non-aktif = hero berwarna (non-aktif merah, sisanya biru).
 class LanggananHero extends StatelessWidget {
-  const LanggananHero({super.key});
+  /// Override state (mis. di layar Langganan yg memakai data /billing lebih
+  /// otoritatif). Null → pakai [AuthController.subView].
+  final SubView? view;
+
+  /// Tombol "Pilih paket →". Dimatikan saat hero dipakai sebagai header di
+  /// layar Langganan (daftar paket sudah ada tepat di bawahnya).
+  final bool showCta;
+
+  /// Tap membuka [SubscriptionScreen]. Dimatikan saat sudah di layar itu.
+  final bool interactive;
+
+  const LanggananHero({
+    super.key,
+    this.view,
+    this.showCta = true,
+    this.interactive = true,
+  });
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
-    final v = auth.subView;
+    final v = view ?? auth.subView;
 
-    void open() => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const SubscriptionScreen()));
+    final VoidCallback? open = interactive
+        ? () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SubscriptionScreen()))
+        : null;
 
-    if (v.isActive) return _ActiveHero(view: v, onTap: open);
+    if (v.isActive) {
+      return _ActiveHero(view: v, onTap: open, showCta: showCta);
+    }
 
     // Warna kartu naik bertingkat sesuai fase grace (soft→friksi→lock).
     final Color bg = switch (v.tone) {
@@ -76,24 +96,26 @@ class LanggananHero extends StatelessWidget {
           ],
           const SizedBox(height: 4),
           Text(v.meaning, style: BKText.bodySmN.copyWith(color: Colors.white, height: 1.4)),
-          const SizedBox(height: 13),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: brandHero ? BK.heroTop : bg,
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+          if (showCta) ...[
+            const SizedBox(height: 13),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: brandHero ? BK.heroTop : bg,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                ),
+                onPressed: open,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(v.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_forward, size: 16),
+                ]),
               ),
-              onPressed: open,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(v.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(width: 6),
-                const Icon(Icons.arrow_forward, size: 16),
-              ]),
             ),
-          ),
+          ],
         ]),
       ),
     );
@@ -102,8 +124,9 @@ class LanggananHero extends StatelessWidget {
 
 class _ActiveHero extends StatelessWidget {
   final SubView view;
-  final VoidCallback onTap;
-  const _ActiveHero({required this.view, required this.onTap});
+  final VoidCallback? onTap;
+  final bool showCta;
+  const _ActiveHero({required this.view, required this.onTap, this.showCta = true});
 
   @override
   Widget build(BuildContext context) {
@@ -124,21 +147,23 @@ class _ActiveHero extends StatelessWidget {
             const SizedBox(height: 3),
             Text(view.countdown!, style: BKText.bodySmN.copyWith(color: BK.ink2)),
           ],
-          const SizedBox(height: 13),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: BK.ink,
-                backgroundColor: BK.card2,
-                side: const BorderSide(color: BK.line),
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+          if (showCta) ...[
+            const SizedBox(height: 13),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: BK.ink,
+                  backgroundColor: BK.card2,
+                  side: const BorderSide(color: BK.line),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                ),
+                onPressed: onTap,
+                child: Text(view.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
-              onPressed: onTap,
-              child: Text(view.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
-          ),
+          ],
         ]),
       ),
     );

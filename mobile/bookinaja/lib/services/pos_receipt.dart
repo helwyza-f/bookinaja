@@ -19,6 +19,20 @@ Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName
     return '$label${' ' * pad}$right';
   }
 
+  // Baris nominal bertanda (−/+) untuk penyesuaian harga & diskon.
+  String signedRow(String label, int value) {
+    final sign = value < 0 ? '-' : '+';
+    final right = '$sign Rp${rupiah(value.abs())}';
+    final pad = (width - label.length - right.length).clamp(1, width);
+    return '$label${' ' * pad}$right';
+  }
+
+  // Ada penyesuaian (aturan harga fleksibel / promo) → tampilkan Subtotal + baris
+  // penyesuaian agar jumlah baris SINKRON dengan Total (bukan lompat item→Total).
+  final hasRule = r.ruleDiscount != 0 && r.ruleNames.trim().isNotEmpty;
+  final hasPromo = r.promoDiscount != 0;
+  final showBreakdown = hasRule || hasPromo;
+
   final lines = <String>[
     'No. Order   : ${r.orderNumber}',
     if (r.createdAt != null) 'Tanggal     : ${_fmtDate(r.createdAt!)}',
@@ -30,6 +44,11 @@ Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName
       '  ${it.quantity} x Rp${rupiah(it.unitPrice)}',
     ],
     '-' * width,
+    if (showBreakdown) ...[
+      amountRow('Subtotal', r.itemsSubtotal),
+      if (hasRule) signedRow(_clip(r.ruleNames.trim(), width - 14), r.ruleDiscount),
+      if (hasPromo) signedRow('Diskon', -r.promoDiscount),
+    ],
     amountRow('Total', r.total),
     if (r.cashReceived != null) amountRow('Tunai', r.cashReceived!),
     if (r.cashReceived != null) amountRow('Kembalian', r.change),

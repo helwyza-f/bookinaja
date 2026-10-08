@@ -186,7 +186,10 @@ class _Home extends StatelessWidget {
       ReportKind.pelanggan,
       ReportKind.pembatalan,
       ReportKind.labarugi,
-      ReportKind.okupansi,
+      // Okupansi hanya punya sumbu data bila ada booking (resource) atau POS
+      // (meja). Di mode tanpa keduanya tile ini yatim → sembunyikan. Selaras
+      // dengan _OkupansiSection: showResource=bookingEnabled, showTable=hasPosActivity.
+      if (auth.bookingEnabled || auth.hasPosActivity) ReportKind.okupansi,
       // Audit transaksi dihapus — hanya untuk yang dipercaya menghapus (owner/
       // staf berizin), selaras gating endpoint /reports/deleted.
       if (auth.canAny(const ['bookings.delete', 'orders.delete'])) ReportKind.dihapus,
@@ -242,6 +245,20 @@ class _ReportMenuTile extends StatelessWidget {
   final VoidCallback onTap;
   const _ReportMenuTile({required this.kind, required this.onTap});
 
+  /// Subtitle mode-aware: okupansi menyebut hanya sumbu yang relevan dengan
+  /// mode aktif (resource untuk booking, meja untuk POS) agar tak menjanjikan
+  /// data yang takkan ada.
+  String _subtitle(BuildContext context) {
+    if (kind != ReportKind.okupansi) return kind.subtitle;
+    final auth = context.watch<AuthController>();
+    final res = auth.bookingEnabled;
+    final meja = auth.hasPosActivity;
+    if (res && meja) return 'Pemakaian resource & meja';
+    if (res) return 'Pemakaian resource';
+    if (meja) return 'Pemakaian meja';
+    return kind.subtitle;
+  }
+
   @override
   Widget build(BuildContext context) {
     return BKCard(
@@ -263,7 +280,7 @@ class _ReportMenuTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(kind.label, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(kind.subtitle, style: BKText.hintN),
+                Text(_subtitle(context), style: BKText.hintN),
               ]),
             ),
             const Icon(Icons.chevron_right_rounded, color: BK.ink3),

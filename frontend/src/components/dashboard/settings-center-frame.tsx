@@ -24,24 +24,22 @@ export function SettingsCenterFrame({ children }: { children: React.ReactNode })
     [pathname, primaryHrefs, primaryItems],
   );
 
-  const isIndexPage = pathname === "/admin/settings";
-
+  // IA F3: index Settings dilebur ke hub /admin/more; frame ini hanya
+  // membungkus halaman settings detail (bukan permukaan nav terpisah).
   return (
     <div className="min-h-[calc(100vh-5.5rem)] px-3 pb-20 pt-3 md:px-5 md:pb-6">
       <div className="mx-auto w-full max-w-[1080px]">
-        {isIndexPage ? (
-          children
-        ) : (
+        {
           <div className="overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-[0_24px_80px_-36px_rgba(15,23,42,0.18)] dark:border-slate-800 dark:bg-slate-950 dark:shadow-[0_28px_90px_-40px_rgba(0,0,0,0.55)]">
             <div className="border-b border-slate-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-950 md:px-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <Link
-                    href="/admin/settings"
+                    href="/admin/more"
                     className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    Kembali ke Settings
+                    Kembali ke Lainnya
                   </Link>
                   <h1 className="mt-3 text-[1.6rem] font-semibold tracking-tight text-slate-950 dark:text-white">
                     {activeItem?.label || "Settings"}
@@ -57,7 +55,7 @@ export function SettingsCenterFrame({ children }: { children: React.ReactNode })
               {children}
             </main>
           </div>
-        )}
+        }
       </div>
     </div>
   );

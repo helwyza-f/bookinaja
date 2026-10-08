@@ -20,6 +20,11 @@ class PosResult {
   final List<PosOrderLine> items; // rincian item untuk struk
   final String paymentMethod; // label metode bayar untuk struk
   final DateTime? createdAt; // waktu order untuk struk
+  // Rincian harga agar nota SINKRON saat ada aturan harga fleksibel / promo:
+  // subtotal baris + ruleDiscount (delta happy hour, dsb) − promoDiscount = total.
+  final int ruleDiscount; // delta aturan harga (negatif = turun)
+  final String ruleNames; // nama aturan terpakai (untuk label baris)
+  final int promoDiscount; // potongan promo (positif = nilai diskon)
   const PosResult({
     required this.orderNumber,
     required this.total,
@@ -28,7 +33,13 @@ class PosResult {
     this.items = const [],
     this.paymentMethod = '',
     this.createdAt,
+    this.ruleDiscount = 0,
+    this.ruleNames = '',
+    this.promoDiscount = 0,
   });
+
+  /// Jumlah subtotal baris (harga dasar, sebelum aturan & promo).
+  int get itemsSubtotal => items.fold(0, (a, l) => a + l.subtotal);
 
   int get change => cashReceived == null
       ? 0
@@ -618,6 +629,9 @@ class PosController extends ChangeNotifier {
           items: order.items,
           paymentMethod: _methodLabelForReceipt(method, fallbackLabel: order.paymentMethodLabel),
           createdAt: order.createdAt,
+          ruleDiscount: order.ruleDiscount,
+          ruleNames: order.ruleNames,
+          promoDiscount: order.discountAmount,
         ),
       );
     });
@@ -655,6 +669,9 @@ class PosController extends ChangeNotifier {
           items: order.items,
           paymentMethod: _methodLabelForReceipt(method, fallbackLabel: order.paymentMethodLabel),
           createdAt: order.createdAt,
+          ruleDiscount: order.ruleDiscount,
+          ruleNames: order.ruleNames,
+          promoDiscount: order.discountAmount,
         ),
       );
     });

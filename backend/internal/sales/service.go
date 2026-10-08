@@ -1231,6 +1231,17 @@ func (s *Service) SoftDelete(ctx context.Context, tenantID, orderID uuid.UUID, r
 		return nil // sudah terhapus
 	}
 	s.recordEvent(ctx, tenantID, orderID, "deleted", "Pesanan dihapus dari laporan", 0, reason)
+	// Log ke audit umum (Log Aktivitas) — hapus order = aksi sensitif (menyangkut
+	// uang & laporan). Melengkapi layar "Transaksi Dihapus" (detail nominal).
+	var actor *uuid.UUID
+	if id, perr := uuid.Parse(deletedBy); perr == nil {
+		actor = &id
+	}
+	s.repo.LogAudit(ctx, tenantID, actor, "pos_order_deleted", "sales_order", &orderID, map[string]any{
+		"order_number": order.OrderNumber,
+		"amount":       order.PaidAmount,
+		"reason":       reason,
+	})
 	return s.repo.SoftDelete(ctx, tenantID, orderID, reason, deletedBy)
 }
 

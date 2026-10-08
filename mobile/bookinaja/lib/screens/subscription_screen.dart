@@ -10,6 +10,7 @@ import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../widgets/langganan_hero.dart';
 import '../widgets/plan_cards.dart';
 import '../widgets/subscription_actions.dart';
 import 'subscription_history_screen.dart';
@@ -212,51 +213,9 @@ class SubscriptionStatusCard extends StatelessWidget {
       periodEnd: periodEnd,
     );
 
-    final Widget pill = switch (v.kind) {
-      SubKind.inactive => Pill.crit(v.pill),
-      SubKind.trial => Pill.pend(v.pill),
-      SubKind.active => Pill.live(v.pill),
-      SubKind.unknown => Pill.mut(v.pill),
-    };
-
-    return BKCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'PAKET AKTIF',
-                  style: BKText.small.copyWith(
-                    color: BK.ink3,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ),
-              if (loading)
-                const BKSkeleton(width: 70, height: 20, radius: 20)
-              else
-                pill,
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(v.headline, style: BKText.t20),
-          if (v.countdown != null) ...[
-            const SizedBox(height: 3),
-            Text(
-              v.countdown!,
-              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ],
-          const SizedBox(height: 5),
-          Text(
-            v.meaning,
-            style: BKText.bodySmN.copyWith(color: BK.ink2, height: 1.4),
-          ),
-        ],
-      ),
-    );
+    // Satu sumber desain dgn hero di MoreHub (konsisten). Di sini sbg header:
+    // tanpa tombol CTA (daftar paket ada tepat di bawah) & tak navigasi.
+    return LanggananHero(view: v, showCta: false, interactive: false);
   }
 }
 

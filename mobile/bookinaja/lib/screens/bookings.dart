@@ -326,8 +326,9 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         }
         List<Booking> eventsFor(DateTime day) => byDay[DateUtils.dateOnly(day)] ?? const [];
 
+        // Terbaru di atas: urut jam-mulai menurun.
         final agenda = [...eventsFor(_selected)]
-          ..sort((a, b) => (a.startAt ?? DateTime(0)).compareTo(b.startAt ?? DateTime(0)));
+          ..sort((a, b) => (b.startAt ?? DateTime(0)).compareTo(a.startAt ?? DateTime(0)));
 
         return RefreshIndicator(
           onRefresh: ctrl.load,
@@ -375,6 +376,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     return BKCard(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       child: TableCalendar<Booking>(
+        locale: 'id_ID',
         firstDay: DateTime.utc(2020, 1, 1),
         lastDay: DateTime.utc(2035, 12, 31),
         focusedDay: _focused,
@@ -460,8 +462,17 @@ class _AgendaRow extends StatelessWidget {
       },
       child: BKCard(
         child: Row(children: [
+          // Aksen warna status untuk pindai cepat (live/lunas/review/dp/…).
+          Container(
+            width: 4, height: 40,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(
+              color: statusColor(b.status),
+              borderRadius: BorderRadius.circular(BK.rPill),
+            ),
+          ),
           SizedBox(
-            width: 52,
+            width: 48,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(b.startAt != null
                       ? '${b.startAt!.hour.toString().padLeft(2, '0')}:${b.startAt!.minute.toString().padLeft(2, '0')}'
@@ -656,6 +667,15 @@ Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
     ]),
   );
 }
+
+/// Warna nada status booking — dipakai untuk aksen (mis. strip baris agenda).
+Color statusColor(BookingStatus s) => switch (s) {
+      BookingStatus.live || BookingStatus.paid => BK.live,
+      BookingStatus.review => BK.crit,
+      BookingStatus.dp => BK.pend,
+      BookingStatus.pending => BK.accent,
+      BookingStatus.cancelled || BookingStatus.noShow => BK.ink3,
+    };
 
 /// Pill status booking konsisten di seluruh app.
 Pill statusPill(BookingStatus s) {

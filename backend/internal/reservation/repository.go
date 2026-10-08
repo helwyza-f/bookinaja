@@ -1542,7 +1542,7 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 				WHEN status = 'pending' THEN 'confirmed'
 				ELSE status
 			END,
-			payment_method = 'admin_recorded',
+			payment_method = 'cash',
 			paid_amount = GREATEST(paid_amount, deposit_amount),
 			balance_due = GREATEST(grand_total - GREATEST(paid_amount, deposit_amount), 0),
 			settled_at = CASE
@@ -1571,8 +1571,8 @@ func (r *Repository) RecordDepositByAdmin(ctx context.Context, id, tenantID uuid
 			$1,$2,$3,$4,$5,$6,$7,$8,$9,
 			$10,$11,$12,$13,$14,$15,$16,$17,$18,$19
 		)`,
-		uuid.New(), id, tenantID, before.CustomerID, "admin_recorded", "Admin recorded deposit", "manual", "manual", "deposit",
-		int64(before.DepositAmount), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded"}`), now, now, now, now,
+		uuid.New(), id, tenantID, before.CustomerID, "cash", "Tunai", "manual", "manual", "deposit",
+		int64(before.DepositAmount), "verified", reference, "Diterima langsung oleh admin", adminNote, []byte(`{"source":"admin_recorded","method":"cash"}`), now, now, now, now,
 	); err != nil {
 		return err
 	}

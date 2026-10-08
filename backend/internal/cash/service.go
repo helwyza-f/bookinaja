@@ -120,15 +120,23 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 	if err != nil {
 		return nil, err
 	}
-	// Tunai di luar sesi (celah sebelum shift dibuka) masuk laci → bagian dari
-	// "kas seharusnya" agar rekonsiliasi tak menampilkan surplus misterius.
-	unrecorded := s.unrecordedCashSales(ctx, sess)
-	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut + unrecorded
-	// Rincian item terjual selama shift: rentang [opened_at, closed_at/now).
+	// Rentang shift [opened_at, closed_at/now).
 	end := time.Now()
 	if sess.ClosedAt != nil {
 		end = *sess.ClosedAt
 	}
+	// "Penjualan tunai" laci = penerimaan tunai dari order HIDUP (deleted_at IS
+	// NULL), bukan SUM(cash_movements kind='sale') yg tak kenal penghapusan.
+	// Order dihapus dianggap tak pernah masuk kas (lihat SessionCashReceipts).
+	cashSales, err := s.repo.SessionCashReceipts(ctx, sess.TenantID, sess.OpenedAt, end)
+	if err != nil {
+		return nil, err
+	}
+	totals.Sales = cashSales
+	// Tunai di luar sesi (celah sebelum shift dibuka) masuk laci → bagian dari
+	// "kas seharusnya" agar rekonsiliasi tak menampilkan surplus misterius.
+	unrecorded := s.unrecordedCashSales(ctx, sess)
+	expected := sess.OpeningFloat + cashSales + totals.CashIn - totals.CashOut + unrecorded
 	payments, err := s.repo.SessionPayments(ctx, sess.TenantID, sess.OpenedAt, end)
 	if err != nil {
 		return nil, err
@@ -137,7 +145,7 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 	if err != nil {
 		return nil, err
 	}
-	return &SessionView{
+	view := &SessionView{
 		Session:             *sess,
 		Totals:              totals,
 		Expected:            expected,
@@ -146,7 +154,17 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 		Payments:            payments,
 		Sales:               sales,
 		UnrecordedCashSales: unrecorded,
-	}, nil
+	}
+	// Sesi tertutup: selaraskan expected & selisih TAMPILAN dgn angka otoritatif
+	// (recompute), agar sesi lama yg terlanjur tersimpan dgn penjualan tunai
+	// menggelembung (menghitung order yg kemudian dihapus) ikut terkoreksi tanpa
+	// migrasi data. Nilai tersimpan di DB tetap sbg jejak.
+	if sess.CountedAmount != nil {
+		v := *sess.CountedAmount - expected
+		view.ExpectedAmount = expected
+		view.Variance = &v
+	}
+	return view, nil
 }
 
 // unrecordedCashSales: total penerimaan TUNAI pada celah [tutup sesi
@@ -250,8 +268,15 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	// Penjualan tunai otoritatif (order hidup), konsisten dgn buildView — order
+	// yg dihapus tak dihitung masuk kas. Window = [opened_at, sekarang) krn sesi
+	// baru akan ditutup (closed_at di-set oleh repo.CloseSession setelah ini).
+	cashSales, err := s.repo.SessionCashReceipts(ctx, sess.TenantID, sess.OpenedAt, time.Now())
+	if err != nil {
+		return nil, err
+	}
 	// Konsisten dgn buildView: tunai di luar sesi ikut "kas seharusnya".
-	expected := sess.OpeningFloat + totals.Sales + totals.CashIn - totals.CashOut + s.unrecordedCashSales(ctx, sess)
+	expected := sess.OpeningFloat + cashSales + totals.CashIn - totals.CashOut + s.unrecordedCashSales(ctx, sess)
 	variance := countedAmount - expected
 	if err := s.repo.CloseSession(ctx, tenantID, sess.ID, closedBy, expected, countedAmount, variance, strings.TrimSpace(note)); err != nil {
 		return nil, err

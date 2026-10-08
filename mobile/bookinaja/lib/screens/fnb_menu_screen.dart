@@ -12,6 +12,7 @@ import '../repositories/inventory_repository.dart';
 import '../models/permissions.dart';
 import 'recipe_editor_screen.dart';
 import '../theme.dart';
+import '../ui/adaptive_sheet.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../utils/fnb_category.dart';
@@ -30,6 +31,33 @@ class FnbMenuScreen extends StatelessWidget {
       create: (ctx) => FnbMenuController(ctx.read<FnbRepository>()),
       child: const _View(),
     );
+  }
+}
+
+/// Buka form "Tambah item menu" dari layar mana pun (mis. Kasir) tanpa pindah
+/// halaman — biar staf tak perlu keluar ke pengelolaan menu saat ada item yang
+/// belum terdaftar. Membuat [FnbMenuController] transient (auto-load kategori)
+/// dari [FnbRepository] app-wide, menyimpan, lalu dispose. Mengembalikan item
+/// yang berhasil dibuat (null bila batal/gagal); pemanggil me-refresh daftarnya.
+Future<FnbItem?> showAddFnbItemSheet(BuildContext context) async {
+  final c = FnbMenuController(context.read<FnbRepository>());
+  try {
+    final result = await showAdaptiveSheet<_FormResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ItemFormSheet(controller: c),
+    );
+    if (result?.item == null) return null;
+    final ok = await c.save(result!.item!);
+    if (context.mounted) {
+      ok
+          ? BkToast.success(context, 'Item ditambahkan')
+          : BkToast.error(context, c.error ?? 'Gagal menyimpan');
+    }
+    return ok ? result.item : null;
+  } finally {
+    c.dispose();
   }
 }
 
@@ -207,7 +235,7 @@ class _View extends StatelessWidget {
   }
 
   Future<void> _openForm(BuildContext context, FnbMenuController c, {FnbItem? item}) async {
-    final result = await showModalBottomSheet<_FormResult>(
+    final result = await showAdaptiveSheet<_FormResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

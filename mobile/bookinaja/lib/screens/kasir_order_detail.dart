@@ -8,7 +8,6 @@ import '../realtime/realtime_event.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
 import '../state/pos_controller.dart';
-import '../state/cash_controller.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
@@ -404,19 +403,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final reason = await showDeleteTxnDialog(context, label: 'order');
     if (reason == null || !mounted) return;
     setState(() => _acting = true);
-    // Bila order ini di-settle TUNAI, balik penjualan tunai di laci sebelum
-    // menavigasi keluar (konteks sesi masih valid). Senyap & best-effort.
-    final cash = context.read<CashController>();
-    final reverseCash =
-        order.paymentMethod == 'cash' && order.paidAmount > 0;
+    // Order dihapus dianggap TAK PERNAH masuk kas: "penjualan tunai" / "kas
+    // seharusnya" kini dihitung server dari order HIDUP saja (deleted_at IS
+    // NULL), jadi menghapus otomatis mengeluarkannya dari rekonsiliasi laci —
+    // tanpa perlu ledger pembalik (yang justru akan dobel-kurang). Lihat
+    // backend cash.SessionCashReceipts.
     try {
       await context.read<PosController>().deleteOrder(order.id, reason: reason);
-      if (reverseCash) {
-        await cash.onCashVoided(
-          amount: order.paidAmount,
-          settledAt: order.completedAt,
-        );
-      }
       if (!mounted) return;
       BkToast.success(context, 'Order dihapus dari laporan');
       Navigator.of(context).pop();

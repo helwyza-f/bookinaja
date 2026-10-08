@@ -51,6 +51,7 @@ class ActivityEntry {
       'booking_deposit_override': 'Override DP booking',
       // Kasir & biaya
       'pos_order_created': 'Membuat order kasir',
+      'pos_order_deleted': 'Menghapus order kasir',
       'expense_created': 'Mencatat biaya',
       'expense_updated': 'Mengubah biaya',
       'expense_deleted': 'Menghapus biaya',
