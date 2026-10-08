@@ -223,7 +223,7 @@ const isSameDay = (date: string | undefined, target: Date) => {
 
 export default function DashboardPage() {
   const searchParams = useSearchParams();
-  const { user: sessionUser } = useAdminSession();
+  const { user: sessionUser, appMode, kasirEnabled } = useAdminSession();
   const signupIntent = useMemo(
     () => readSignupIntentFromParams(searchParams),
     [searchParams],
@@ -950,6 +950,46 @@ export default function DashboardPage() {
   const firstRunOwnerMode =
     ownerOnly && (onboardingWelcome || !hasOperationalData);
 
+  // Empty-state sadar mode: arahkan ke kerja nyata tenant, bukan ajakan
+  // generik (mirror first-run mobile). pos_only → Kasir; booking → Booking.
+  const emptyQuickStart = (() => {
+    const bookingEnabled = appMode !== "pos_only";
+    const sellHref = kasirEnabled ? "/admin/kasir" : "/admin/pos";
+    const sellLabel = kasirEnabled ? "Buka Kasir" : "Buka POS";
+    if (!bookingEnabled) {
+      return {
+        title: "Siap mulai jualan",
+        description:
+          "Catat transaksi pertama lewat Kasir — ringkasan penjualan otomatis muncul di sini.",
+        actions: [
+          { href: "/admin/kasir", label: "Buka Kasir", primary: true },
+          { href: "/admin/fnb", label: "Tambah menu", primary: false },
+        ],
+      };
+    }
+    if (appMode === "booking_only") {
+      return {
+        title: "Siap terima booking",
+        description:
+          "Tambahkan unit yang bisa dibooking, lalu buat booking pertama — ringkasan muncul di sini.",
+        actions: [
+          { href: "/admin/bookings/new", label: "Buat booking", primary: true },
+          { href: "/admin/resources", label: "Tambah resource", primary: false },
+        ],
+      };
+    }
+    return {
+      title: "Siap mulai operasional",
+      description:
+        "Jalankan booking atau kasir — ringkasan penjualan & agenda muncul di sini otomatis.",
+      actions: [
+        { href: "/admin/bookings/new", label: "Buat booking", primary: true },
+        { href: sellHref, label: sellLabel, primary: false },
+        { href: "/admin/resources", label: "Tambah resource", primary: false },
+      ],
+    };
+  })();
+
 
   const quickActions = ownerOnly
     ? // Owner punya sidebar sbg nav utama → tombol hero yg menduplikasi menu
@@ -1279,25 +1319,22 @@ export default function DashboardPage() {
         />
       ) : !loading && !hasOperationalData ? (
         <AdminSurfaceEmpty
-          title="Belum ada aktivitas operasional"
-          description="Dashboard belum perlu dibaca dalam mode analitik. Isi dulu area kerja inti: resource, booking, dan POS."
+          title={emptyQuickStart.title}
+          description={emptyQuickStart.description}
           action={
             <div className="flex flex-wrap justify-center gap-3">
-              <Button asChild className="rounded-xl">
-                <Link href="/admin/resources" prefetch={false}>
-                  Tambah resource
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="rounded-xl">
-                <Link href="/admin/bookings" prefetch={false}>
-                  Buka bookings
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="rounded-xl">
-                <Link href="/admin/pos" prefetch={false}>
-                  Buka POS
-                </Link>
-              </Button>
+              {emptyQuickStart.actions.map((a) => (
+                <Button
+                  key={a.href}
+                  asChild
+                  variant={a.primary ? "default" : "outline"}
+                  className="rounded-xl"
+                >
+                  <Link href={a.href} prefetch={false}>
+                    {a.label}
+                  </Link>
+                </Button>
+              ))}
             </div>
           }
         />
