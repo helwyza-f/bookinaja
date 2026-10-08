@@ -905,8 +905,9 @@ class _DetailView extends StatelessWidget {
     }
   }
 
-  /// Satu sheet pembayaran: pilih Tunai (langsung) atau metode manual
-  /// (transfer/e-wallet + foto bukti + catatan) → attempt awaiting_verification.
+  /// Satu sheet pembayaran: Tunai (langsung lunas) · metode OFFLINE non-tunai
+  /// (QRIS statis/Debit EDC → langsung verified di backend) · metode ONLINE manual
+  /// (transfer/e-wallet + bukti → attempt awaiting_verification).
   Future<void> _paymentSheet(BuildContext context, BookingDetail d, String scope) async {
     final c = context.read<BookingDetailController>();
     final amount = scope == 'settlement' ? d.balanceDue : d.depositAmount;
@@ -922,8 +923,17 @@ class _DetailView extends StatelessWidget {
           scope == 'settlement' ? 'Pembayaran lunas' : '${d.depositTerm} dicatat',
           cashSettled: amount, bookingId: d.id);
     } else {
+      // Metode OFFLINE non-tunai (QRIS statis, Debit EDC) diterima fisik di konter
+      // → backend menandai langsung verified (bukan menunggu verifikasi). Metode
+      // ONLINE manual (transfer/e-wallet berbukti) tetap menunggu verifikasi.
+      final method = d.manualMethods.firstWhere(
+        (m) => m.code == result.method,
+        orElse: () => PaymentMethodOption(
+            code: result.method, displayName: result.method, category: '', verificationType: 'manual', isActive: true),
+      );
+      final instant = !method.isOnline;
       await _run(context, () => c.submitManualPayment(scope: scope, method: result.method, proofUrl: result.proofUrl, note: result.note),
-          'Pembayaran dicatat — menunggu verifikasi');
+          instant ? 'Pembayaran dicatat' : 'Pembayaran dicatat — menunggu verifikasi');
     }
   }
 }
@@ -1077,7 +1087,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         for (final m in widget.methods)
           _methodTile(
             icon: _methodIcon(m), label: m.displayName,
-            subtitle: 'Bukti opsional · menunggu verifikasi',
+            subtitle: m.isOnline ? 'Bukti opsional · menunggu verifikasi' : 'Diterima di tempat · langsung lunas',
             selected: _method == m.code,
             onTap: () => setState(() => _method = m.code),
           ),
@@ -1088,14 +1098,21 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
       const SizedBox(height: 2),
       _methodGrid(widget.methods),
       const SizedBox(height: 8),
-      Row(children: const [
-        Icon(Icons.info_outline_rounded, size: 13, color: BK.ink3),
-        SizedBox(width: 6),
-        Expanded(
-          child: Text('Metode non-tunai: bukti opsional · menunggu verifikasi',
-              style: BKText.smallN),
-        ),
-      ]),
+      Builder(builder: (_) {
+        final sel = widget.methods.where((m) => m.code == _method).toList();
+        final offlineSel = sel.isNotEmpty && !sel.first.isOnline;
+        return Row(children: [
+          const Icon(Icons.info_outline_rounded, size: 13, color: BK.ink3),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+                offlineSel
+                    ? 'Diterima di tempat: langsung tercatat lunas'
+                    : 'Metode non-tunai: bukti opsional · menunggu verifikasi',
+                style: BKText.smallN),
+          ),
+        ]);
+      }),
     ]);
   }
 
