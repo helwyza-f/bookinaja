@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
@@ -66,6 +67,8 @@ import 'ui/push_service.dart';
 
 void main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  // Data format tanggal Bahasa Indonesia (nama bulan/hari) untuk kalender & intl.
+  await initializeDateFormatting('id_ID', null);
   // Tahan native splash tetap di layar sampai app siap (booting selesai) — jadi
   // TAK ada splash-ganda / kedip: native langsung menyerahkan ke frame app.
   // Dilepas di [_AuthGate] saat booting selesai; ada safety-timeout di bawah
