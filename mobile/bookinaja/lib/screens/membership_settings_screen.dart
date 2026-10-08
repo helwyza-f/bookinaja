@@ -22,7 +22,8 @@ class MembershipSettingsScreen extends StatefulWidget {
       _MembershipSettingsScreenState();
 }
 
-class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
+class _MembershipSettingsScreenState extends State<MembershipSettingsScreen>
+    with TickerProviderStateMixin {
   MembershipProgram _p = const MembershipProgram();
   bool _loading = true;
   bool _busy = false;
@@ -30,10 +31,15 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   final _rewardCtrl = TextEditingController();
   List<MenuItem> _menu = [];
   bool _menuLoaded = false;
+  late AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 2000),
+      vsync: this,
+    )..repeat(reverse: true);
     // Preview ikut hidup saat nilai reward diketik.
     _rewardCtrl.addListener(() {
       if (mounted) setState(() {});
@@ -58,6 +64,7 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   @override
   void dispose() {
     _rewardCtrl.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -143,65 +150,204 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   }
 
   Widget _form() {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    return Stack(
       children: [
-        _previewCard(),
-        const SizedBox(height: 14),
-        BKCard(
-          padding: EdgeInsets.zero,
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Aktifkan Kartu Stempel', style: BKText.bodyStrong),
-                      const SizedBox(height: 2),
-                      Text('Mulai kumpulkan stempel & terbitkan reward.',
-                          style: BKText.hintN),
-                    ],
+        ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+          children: [
+            _previewCard(),
+            const SizedBox(height: 24),
+            _sectionHeader('Pengaturan Program', Icons.settings_rounded, BK.accent),
+            const SizedBox(height: 12),
+            BKCard(
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Text('Aktifkan Kartu Stempel', style: BKText.bodyStrong),
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'Mulai kumpulkan stempel & terbitkan reward.',
+                              child: Icon(Icons.info_outline, size: 16, color: BK.ink3),
+                            ),
+                          ]),
+                          const SizedBox(height: 2),
+                          Text('Mulai kumpulkan stempel & terbitkan reward.',
+                              style: BKText.hintN),
+                        ],
+                      ),
+                    ),
+                    Tooltip(
+                      message: _p.enabled ? 'Matikan program' : 'Aktifkan program',
+                      child: AnimatedScale(
+                        scale: _p.enabled ? 1.0 : 0.95,
+                        duration: const Duration(milliseconds: 200),
+                        child: Switch(
+                          value: _p.enabled,
+                          activeThumbColor: BK.accent,
+                          onChanged: _busy
+                              ? null
+                              : (v) => setState(() => _p = _p.copyWith(enabled: v)),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+                if (_p.enabled) ...[
+                  const Divider(height: 1, color: BK.line),
+                  _sectionDividerSmall(),
+                  _countModeRow(),
+                  if (_p.countMode == 'item') ...[
+                    const Divider(height: 1, color: BK.line),
+                    _sectionDividerSmall(),
+                    _itemScopeRow(),
+                  ],
+                  const Divider(height: 1, color: BK.line),
+                  _sectionDividerSmall(),
+                  _stepperRow(
+                    'Stempel per reward',
+                    'Jumlah transaksi untuk 1 reward.',
+                    _p.threshold,
+                    (v) => setState(() => _p = _p.copyWith(threshold: v)),
                   ),
-                ),
-                Switch(
-                  value: _p.enabled,
-                  activeThumbColor: BK.accent,
-                  onChanged: _busy
-                      ? null
-                      : (v) => setState(() => _p = _p.copyWith(enabled: v)),
-                ),
+                  const Divider(height: 1, color: BK.line),
+                  _sectionDividerSmall(),
+                  _rewardTypeRow(),
+                  const Divider(height: 1, color: BK.line),
+                  _sectionDividerSmall(),
+                  _rewardValueRow(),
+                ],
               ]),
             ),
+            const SizedBox(height: 24),
             if (_p.enabled) ...[
-              const Divider(height: 1, color: BK.line),
-              _countModeRow(),
-              if (_p.countMode == 'item') ...[
-                const Divider(height: 1, color: BK.line),
-                _itemScopeRow(),
-              ],
-              const Divider(height: 1, color: BK.line),
-              _stepperRow(
-                'Stempel per reward',
-                'Jumlah transaksi untuk 1 reward.',
-                _p.threshold,
-                (v) => setState(() => _p = _p.copyWith(threshold: v)),
-              ),
-              const Divider(height: 1, color: BK.line),
-              _rewardTypeRow(),
-              const Divider(height: 1, color: BK.line),
-              _rewardValueRow(),
+              _sectionHeader('Ringkasan', Icons.summarize_rounded, BK.gold),
+              const SizedBox(height: 12),
+              _summaryCard(),
+              const SizedBox(height: 24),
             ],
-          ]),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                'Fitur membership tersedia pada paket Pro ke atas.',
+                style: BKText.captionN.copyWith(color: BK.ink3),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        BKButton.primary('Simpan',
-            expand: true, size: BKSize.lg, loading: _busy, onPressed: _save),
-        const SizedBox(height: 10),
-        Text(
-          'Fitur membership tersedia pada paket Pro ke atas.',
-          style: BKText.hintN,
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  BK.bg.withValues(alpha: 0),
+                  BK.bg.withValues(alpha: 0.95),
+                  BK.bg,
+                ],
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            child: BKButton.primary(
+              _busy ? 'Menyimpan...' : 'Simpan Perubahan',
+              expand: true,
+              size: BKSize.lg,
+              loading: _busy,
+              onPressed: _save,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionHeader(String title, IconData icon, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(BK.rSm),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 12),
+          Text(title, style: BKText.h3.copyWith(color: BK.ink)),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionDividerSmall() {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 2),
+      child: SizedBox.shrink(),
+    );
+  }
+
+  Widget _summaryCard() {
+    final reward = int.tryParse(_rewardCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? _p.rewardValue;
+    final rewardText = _p.rewardType == 'discount'
+        ? 'Diskon Rp${rupiah(reward)}'
+        : 'Item gratis${reward > 0 ? ' (Rp${rupiah(reward)})' : ''}';
+    return BKCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _summaryRow('Metode Pengumpulan',
+            _p.countMode == 'visit' ? 'Per Kunjungan' : 'Per Item Tertentu',
+            BK.accent),
+          const SizedBox(height: 12),
+          _summaryRow('Transaksi per Reward',
+            '${_p.threshold} transaksi',
+            BK.accent),
+          const SizedBox(height: 12),
+          _summaryRow('Jenis Reward',
+            rewardText,
+            BK.gold),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value, Color color) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: BKText.captionN.copyWith(color: BK.ink3)),
+            const SizedBox(height: 4),
+            Text(value,
+              style: BKText.bodyStrong.copyWith(color: color),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+        Container(
+          width: 3,
+          height: 24,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(BK.r8),
+          ),
         ),
       ],
     );
@@ -209,42 +355,190 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
 
   Widget _stepperRow(
       String title, String sub, int value, ValueChanged<int> onChanged) {
+    final isMobile = MediaQuery.of(context).size.width < 600;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: BKText.bodyStrong),
-            const SizedBox(height: 2),
-            Text(sub, style: BKText.hintN),
-          ]),
-        ),
-        IconButton(
-          icon: const Icon(Icons.remove_circle_outline, color: BK.ink3),
-          onPressed:
-              (_busy || value <= 1) ? null : () => onChanged(value - 1),
-        ),
-        Text('$value',
-            style: BKText.title.copyWith(fontWeight: FontWeight.w800)),
-        IconButton(
-          icon: const Icon(Icons.add_circle_outline, color: BK.accent),
-          onPressed:
-              (_busy || value >= 50) ? null : () => onChanged(value + 1),
-        ),
-      ]),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Text(title, style: BKText.bodyStrong),
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: sub,
+                                child: Icon(Icons.info_outline,
+                                    size: 16, color: BK.ink3),
+                              ),
+                            ]),
+                            const SizedBox(height: 2),
+                            Text(sub, style: BKText.hintN),
+                          ]),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: BK.accentSoft,
+                      borderRadius: BorderRadius.circular(BK.r16),
+                      border: Border.all(color: BK.accent.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _stepperButton(
+                          Icons.remove_rounded,
+                          () => onChanged(value - 1),
+                          (_busy || value <= 1),
+                          'Kurangi',
+                        ),
+                        const SizedBox(width: 16),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(scale: animation, child: child),
+                          child: Text(
+                            '$value',
+                            key: ValueKey<int>(value),
+                            style: BKText.h2.copyWith(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 28,
+                              color: BK.accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        _stepperButton(
+                          Icons.add_rounded,
+                          () => onChanged(value + 1),
+                          (_busy || value >= 50),
+                          'Tambah',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Row(children: [
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Text(title, style: BKText.bodyStrong),
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: sub,
+                          child: Icon(Icons.info_outline,
+                              size: 16, color: BK.ink3),
+                        ),
+                      ]),
+                      const SizedBox(height: 2),
+                      Text(sub, style: BKText.hintN),
+                    ]),
+              ),
+              _stepperButton(
+                Icons.remove_rounded,
+                () => onChanged(value - 1),
+                (_busy || value <= 1),
+                'Kurangi',
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: Text(
+                    '$value',
+                    key: ValueKey<int>(value),
+                    style: BKText.h2.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: BK.accent,
+                    ),
+                  ),
+                ),
+              ),
+              _stepperButton(
+                Icons.add_rounded,
+                () => onChanged(value + 1),
+                (_busy || value >= 50),
+                'Tambah',
+              ),
+            ]),
     );
   }
 
-  /// Preview kartu stempel seperti yang dilihat pelanggan — hidup, ikut berubah
-  /// saat threshold/nilai reward diubah.
+  Widget _stepperButton(
+    IconData icon,
+    VoidCallback onPressed,
+    bool isDisabled,
+    String tooltip,
+  ) {
+    return Tooltip(
+      message: tooltip,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: isDisabled ? BK.card2 : Colors.white,
+          borderRadius: BorderRadius.circular(BK.r10),
+          border: Border.all(
+            color: isDisabled ? BK.line : BK.accent.withValues(alpha: 0.3),
+            width: 1.5,
+          ),
+          boxShadow: !isDisabled
+              ? [
+                  BoxShadow(
+                    color: BK.accent.withValues(alpha: 0.1),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: isDisabled ? null : onPressed,
+            borderRadius: BorderRadius.circular(BK.r10),
+            child: Icon(
+              icon,
+              color: isDisabled ? BK.ink3 : BK.accent,
+              size: 22,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Preview kartu stempel dengan animasi pulse untuk reward circle.
   Widget _previewCard() {
+    final isMobile = MediaQuery.of(context).size.width < 600;
     final total = _p.threshold.clamp(1, 12);
     final reward = int.tryParse(_rewardCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? _p.rewardValue;
     final rewardText = _p.rewardType == 'discount'
         ? 'Diskon Rp${rupiah(reward)}'
         : 'Item gratis${reward > 0 ? ' (Rp${rupiah(reward)})' : ''}';
-    return Container(
-      padding: const EdgeInsets.all(16),
+
+    final circleSize = isMobile ? 24.0 : 28.0;
+    final spacing = isMobile ? 8.0 : 10.0;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(BK.rLg),
         gradient: const LinearGradient(
@@ -252,107 +546,207 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        boxShadow: const [
-          BoxShadow(color: BK.shadowAccent, blurRadius: 18, offset: Offset(0, 8)),
+        boxShadow: [
+          BoxShadow(
+            color: BK.shadowAccent,
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: const Icon(Icons.card_giftcard_rounded,
+                  color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 _p.name.isEmpty ? 'Kartu Stempel' : _p.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: BKText.bodyStrong.copyWith(
-                    color: Colors.white, fontWeight: FontWeight.w800),
+                    color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(BK.rPill),
+            AnimatedOpacity(
+              opacity: 0.8,
+              duration: const Duration(milliseconds: 300),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                ),
+                child: Text('Preview',
+                    style: BKText.captionN.copyWith(
+                        color: Colors.white, fontWeight: FontWeight.w700)),
               ),
-              child: Text('Preview',
-                  style: BKText.small.copyWith(
-                      color: Colors.white, fontWeight: FontWeight.w800)),
             ),
           ]),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (int i = 0; i < total; i++)
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < 2 ? Colors.white : Colors.white.withValues(alpha: 0.16),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+          const SizedBox(height: 18),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (int i = 0; i < total; i++)
+                  AnimatedScale(
+                    scale: i == total - 1 ? 1.0 : 0.9,
+                    duration: Duration(milliseconds: 300 + (i * 50)),
+                    child: _stampCircle(i, total, circleSize, i == total - 1 && _p.enabled),
                   ),
-                  child: i < 2
-                      ? const Icon(Icons.check_rounded, size: 15, color: BK.accent)
-                      : (i == total - 1
-                          ? const Icon(Icons.card_giftcard_rounded,
-                              size: 14, color: Colors.white)
-                          : null),
-                ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text('Kumpulkan $total stempel → $rewardText',
-              style: BKText.captionN.copyWith(color: Colors.white)),
+              style: BKText.captionN.copyWith(
+                  color: Colors.white, fontSize: isMobile ? 12 : 13, fontWeight: FontWeight.w600)),
         ],
       ),
     );
   }
 
+  Widget _stampCircle(int index, int total, double size, bool isReward) {
+    final isStamped = index < 2;
+    return ScaleTransition(
+      scale: isReward
+          ? Tween<double>(begin: 1.0, end: 1.08).animate(_pulseController)
+          : AlwaysStoppedAnimation(1.0),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isStamped ? Colors.white : Colors.white.withValues(alpha: 0.12),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: isStamped ? 0.8 : 0.4),
+            width: 2,
+          ),
+          boxShadow: isStamped
+              ? [
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    spreadRadius: 1,
+                  )
+                ]
+              : null,
+        ),
+        child: isStamped
+            ? const Icon(Icons.check_rounded, size: 14, color: BK.accent)
+            : (index == total - 1
+                ? const Icon(Icons.card_giftcard_rounded, size: 14, color: Colors.white)
+                : null),
+      ),
+    );
+  }
+
   Widget _countModeRow() {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    final description =
+        'Per transaksi, atau hanya bila beli item tertentu.';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Cara dapat stempel', style: BKText.bodyStrong),
-            const SizedBox(height: 2),
-            Text('Per transaksi, atau hanya bila beli item tertentu.',
-                style: BKText.hintN),
-          ]),
-        ),
-        SegmentedButton<String>(
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
-            ButtonSegment(value: 'visit', label: Text('Kunjungan')),
-            ButtonSegment(value: 'item', label: Text('Item')),
-          ],
-          selected: {_p.countMode},
-          onSelectionChanged: _busy
-              ? null
-              : (s) {
-                  setState(() => _p = _p.copyWith(countMode: s.first));
-                  if (s.first == 'item') _ensureMenu();
-                },
-        ),
-      ]),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Text('Cara dapat stempel', style: BKText.bodyStrong),
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: description,
+                    child: Icon(Icons.info_outline, size: 16, color: BK.ink3),
+                  ),
+                ]),
+                const SizedBox(height: 2),
+                Text(description, style: BKText.hintN),
+                const SizedBox(height: 12),
+                SegmentedButton<String>(
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: MaterialStateProperty.all(
+                        Size(double.infinity, 36)),
+                  ),
+                  segments: const [
+                    ButtonSegment(value: 'visit', label: Text('Kunjungan')),
+                    ButtonSegment(value: 'item', label: Text('Item')),
+                  ],
+                  selected: {_p.countMode},
+                  onSelectionChanged: _busy
+                      ? null
+                      : (s) {
+                          setState(() => _p = _p.copyWith(countMode: s.first));
+                          if (s.first == 'item') _ensureMenu();
+                        },
+                ),
+              ],
+            )
+          : Row(children: [
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Text('Cara dapat stempel', style: BKText.bodyStrong),
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: description,
+                          child:
+                              Icon(Icons.info_outline, size: 16, color: BK.ink3),
+                        ),
+                      ]),
+                      const SizedBox(height: 2),
+                      Text(description, style: BKText.hintN),
+                    ]),
+              ),
+              SegmentedButton<String>(
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: const [
+                  ButtonSegment(value: 'visit', label: Text('Kunjungan')),
+                  ButtonSegment(value: 'item', label: Text('Item')),
+                ],
+                selected: {_p.countMode},
+                onSelectionChanged: _busy
+                    ? null
+                    : (s) {
+                        setState(() => _p = _p.copyWith(countMode: s.first));
+                        if (s.first == 'item') _ensureMenu();
+                      },
+              ),
+            ]),
     );
   }
 
   Widget _itemScopeRow() {
+    final description = 'Stempel hanya diberi bila transaksi memuat salah satu item ini.';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Item yang memberi stempel', style: BKText.bodyStrong),
+          Row(children: [
+            Text('Item yang memberi stempel', style: BKText.bodyStrong),
+            const SizedBox(width: 6),
+            Tooltip(
+              message: description,
+              child: Icon(Icons.info_outline, size: 16, color: BK.ink3),
+            ),
+          ]),
           const SizedBox(height: 2),
-          Text('Stempel hanya diberi bila transaksi memuat salah satu item ini.',
-              style: BKText.hintN),
+          Text(description, style: BKText.hintN),
           const SizedBox(height: 10),
           if (!_menuLoaded)
             const Padding(
@@ -370,7 +764,7 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
               children: [
                 for (final m in _menu)
                   FilterChip(
-                    label: Text(m.name),
+                    label: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     selected: _p.itemFnbIds.contains(m.id),
                     onSelected: _busy
                         ? null
@@ -401,45 +795,97 @@ class _MembershipSettingsScreenState extends State<MembershipSettingsScreen> {
   }
 
   Widget _rewardTypeRow() {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    final description = 'Item gratis atau potongan nominal.';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Jenis reward', style: BKText.bodyStrong),
-            const SizedBox(height: 2),
-            Text('Item gratis atau potongan nominal.', style: BKText.hintN),
-          ]),
-        ),
-        SegmentedButton<String>(
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
-            ButtonSegment(value: 'free_item', label: Text('Item gratis')),
-            ButtonSegment(value: 'discount', label: Text('Diskon')),
-          ],
-          selected: {_p.rewardType},
-          onSelectionChanged: _busy
-              ? null
-              : (s) => setState(() => _p = _p.copyWith(rewardType: s.first)),
-        ),
-      ]),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Text('Jenis reward', style: BKText.bodyStrong),
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: description,
+                    child: Icon(Icons.info_outline, size: 16, color: BK.ink3),
+                  ),
+                ]),
+                const SizedBox(height: 2),
+                Text(description, style: BKText.hintN),
+                const SizedBox(height: 12),
+                SegmentedButton<String>(
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: MaterialStateProperty.all(
+                        Size(double.infinity, 36)),
+                  ),
+                  segments: const [
+                    ButtonSegment(value: 'free_item', label: Text('Item gratis')),
+                    ButtonSegment(value: 'discount', label: Text('Diskon')),
+                  ],
+                  selected: {_p.rewardType},
+                  onSelectionChanged: _busy
+                      ? null
+                      : (s) =>
+                          setState(() => _p = _p.copyWith(rewardType: s.first)),
+                ),
+              ],
+            )
+          : Row(children: [
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Text('Jenis reward', style: BKText.bodyStrong),
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: description,
+                          child:
+                              Icon(Icons.info_outline, size: 16, color: BK.ink3),
+                        ),
+                      ]),
+                      const SizedBox(height: 2),
+                      Text(description, style: BKText.hintN),
+                    ]),
+              ),
+              SegmentedButton<String>(
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: const [
+                  ButtonSegment(value: 'free_item', label: Text('Item gratis')),
+                  ButtonSegment(value: 'discount', label: Text('Diskon')),
+                ],
+                selected: {_p.rewardType},
+                onSelectionChanged: _busy
+                    ? null
+                    : (s) =>
+                        setState(() => _p = _p.copyWith(rewardType: s.first)),
+              ),
+            ]),
     );
   }
 
   Widget _rewardValueRow() {
+    final description = 'Potongan yang diberikan saat reward ditebus.';
+    final labelText = _p.rewardType == 'free_item'
+        ? 'Nilai item gratis (Rp)'
+        : 'Nilai diskon reward (Rp)';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-              _p.rewardType == 'free_item'
-                  ? 'Nilai item gratis (Rp)'
-                  : 'Nilai diskon reward (Rp)',
-              style: BKText.bodyStrong),
+          Row(children: [
+            Text(labelText, style: BKText.bodyStrong),
+            const SizedBox(width: 6),
+            Tooltip(
+              message: description,
+              child: Icon(Icons.info_outline, size: 16, color: BK.ink3),
+            ),
+          ]),
           const SizedBox(height: 2),
-          Text('Potongan yang diberikan saat reward ditebus.',
-              style: BKText.hintN),
+          Text(description, style: BKText.hintN),
           const SizedBox(height: 8),
           TextField(
             controller: _rewardCtrl,
