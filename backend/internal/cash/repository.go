@@ -320,11 +320,47 @@ func (r *Repository) unionSaleLines(ctx context.Context, productSQL, resourceSQL
 	return lines, nil
 }
 
+// SessionMovements = feed "Riwayat Mutasi" shift. Mutasi laci asli (kas
+// masuk/keluar, buka laci) dari cash_movements; baris "Penjualan" DISINTESIS
+// dari penerimaan tunai order HIDUP (deleted_at IS NULL) pada window shift —
+// bukan dari cash_movements kind='sale'. Jadi order dihapus otomatis hilang
+// dari feed, konsisten dgn total "penjualan tunai" (lihat SessionCashReceipts).
 func (r *Repository) SessionMovements(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Movement, error) {
 	var out []Movement
+	const zeroUUID = "00000000-0000-0000-0000-000000000000"
 	err := r.db.SelectContext(ctx, &out, `
-		SELECT * FROM cash_movements
-		WHERE session_id = $1 AND tenant_id = $2
+		SELECT id, session_id, tenant_id, kind, amount, booking_id, reason, created_by, created_at FROM (
+			-- Mutasi laci asli (buka laci, kas masuk/keluar manual). 'sale' lama
+			-- di cash_movements sengaja DIBUANG → digantikan sintesis dari order.
+			SELECT cm.id, cm.session_id, cm.tenant_id, cm.kind, cm.amount,
+			       cm.booking_id, cm.reason, cm.created_by, cm.created_at
+			FROM cash_movements cm
+			WHERE cm.session_id = $1 AND cm.tenant_id = $2 AND cm.kind <> 'sale'
+			UNION ALL
+			-- Penjualan tunai POS (order hidup) dalam window shift.
+			SELECT e.id, s.id AS session_id, e.tenant_id, 'sale'::varchar AS kind, e.amount,
+			       NULL::uuid AS booking_id, ''::text AS reason,
+			       '` + zeroUUID + `'::uuid AS created_by, e.created_at
+			FROM cash_sessions s
+			JOIN sales_order_events e ON e.tenant_id = s.tenant_id AND e.event_type = 'payment'
+			  AND e.created_at >= s.opened_at AND e.created_at < COALESCE(s.closed_at, now())
+			JOIN sales_orders so ON so.id = e.sales_order_id AND so.deleted_at IS NULL
+			LEFT JOIN tenant_payment_methods pm ON pm.tenant_id = s.tenant_id AND pm.code = e.method_code
+			WHERE s.id = $1 AND s.tenant_id = $2
+			  AND (LOWER(e.method_code) = 'cash' OR LOWER(COALESCE(pm.provider, '')) = 'cash' OR LOWER(COALESCE(pm.verification_type, '')) = 'cash')
+			UNION ALL
+			-- Penjualan tunai booking (booking hidup) dalam window shift.
+			SELECT a.id, s.id AS session_id, a.tenant_id, 'sale'::varchar AS kind, a.amount,
+			       a.booking_id, ''::text AS reason,
+			       '` + zeroUUID + `'::uuid AS created_by, COALESCE(a.verified_at, a.created_at) AS created_at
+			FROM cash_sessions s
+			JOIN booking_payment_attempts a ON a.tenant_id = s.tenant_id AND a.status = 'verified'
+			  AND COALESCE(a.verified_at, a.created_at) >= s.opened_at AND COALESCE(a.verified_at, a.created_at) < COALESCE(s.closed_at, now())
+			JOIN bookings b ON b.id = a.booking_id AND b.deleted_at IS NULL
+			LEFT JOIN tenant_payment_methods pm2 ON pm2.tenant_id = s.tenant_id AND pm2.code = a.method_code
+			WHERE s.id = $1 AND s.tenant_id = $2
+			  AND (LOWER(a.method_code) = 'cash' OR LOWER(COALESCE(pm2.provider, '')) = 'cash' OR LOWER(COALESCE(pm2.verification_type, '')) = 'cash')
+		) x
 		ORDER BY created_at ASC`, sessionID, tenantID)
 	return out, err
 }
@@ -353,7 +389,7 @@ func (r *Repository) ListSessions(ctx context.Context, tenantID uuid.UUID, start
 			COALESCE(cs.sales, 0)                           AS sales,
 			COALESCE(m.cash_in, 0)                          AS cash_in,
 			COALESCE(m.cash_out, 0)                         AS cash_out,
-			COALESCE(m.txn_count, 0)                        AS txn_count,
+			COALESCE(cs.txn, 0)                             AS txn_count,
 			-- expected/variance TAMPILAN pakai penjualan tunai otoritatif (order
 			-- hidup) → sesi lama yg menghitung order terhapus ikut terkoreksi.
 			(s.opening_float + COALESCE(cs.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0)) AS expected_live
@@ -363,15 +399,14 @@ func (r *Repository) ListSessions(ctx context.Context, tenantID uuid.UUID, start
 		LEFT JOIN (
 			SELECT session_id,
 				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_in'), 0) AS cash_in,
-				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_out'), 0) AS cash_out,
-				COALESCE(COUNT(*) FILTER (WHERE kind = 'sale'), 0)       AS txn_count
+				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_out'), 0) AS cash_out
 			FROM cash_movements GROUP BY session_id
 		) m ON m.session_id = s.id
 		-- Penjualan tunai otoritatif per sesi: penerimaan tunai order HIDUP pada
 		-- window shift (sama definisi dgn SessionCashReceipts). Order dihapus tak
 		-- terhitung (tak kenal cash_movements yg tak kenal penghapusan).
 		LEFT JOIN LATERAL (
-			SELECT COALESCE(SUM(p.amount), 0) AS sales FROM (
+			SELECT COALESCE(SUM(p.amount), 0) AS sales, COUNT(*) AS txn FROM (
 				SELECT e.amount
 				FROM sales_order_events e
 				JOIN sales_orders so ON so.id = e.sales_order_id AND so.deleted_at IS NULL

@@ -88,8 +88,8 @@ class CashRepository {
       _movement('cash_in', amount: amount, reason: reason);
   Future<void> cashOut(int amount, {String reason = ''}) =>
       _movement('cash_out', amount: amount, reason: reason);
-  Future<void> recordSale(int amount, {String? bookingId}) =>
-      _movement('sale', amount: amount, bookingId: bookingId);
+  // recordSale('sale') dihapus: penjualan tunai laci kini dihitung server dari
+  // order hidup (backend cash.SessionCashReceipts), bukan cash_movements.
   Future<void> logDrawerOpen({String reason = ''}) =>
       _movement('drawer_open', amount: 0, reason: reason);
 

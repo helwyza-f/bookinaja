@@ -140,14 +140,15 @@ class CashController extends ChangeNotifier {
   }
 
   /// Dipanggil setelah pembayaran TUNAI sukses di POS. Best-effort & senyap:
-  /// - catat penjualan tunai bila ada shift terbuka
+  /// - refresh sesi (penjualan tunai dihitung server dari order, lihat backend
+  ///   cash.SessionCashReceipts) — TAK perlu catat 'sale' ke cash_movements
+  ///   lagi; order yg dihapus otomatis keluar dari laci & feed.
   /// - pop laci bila diaktifkan
   /// Tak pernah melempar error yang bisa mengganggu alur checkout.
   Future<void> onCashSettled({required int amount, String? bookingId}) async {
     if (!anyFeatureOn) return;
     if (settings.sessionEnabled && session != null && amount > 0) {
       try {
-        await _repo.recordSale(amount, bookingId: bookingId);
         await refreshSession();
       } catch (_) {}
     }
