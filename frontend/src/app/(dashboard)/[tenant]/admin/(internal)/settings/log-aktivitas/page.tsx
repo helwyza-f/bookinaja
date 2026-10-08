@@ -48,6 +48,7 @@ const ACTION_LABELS: Record<string, string> = {
   booking_deposit_recorded: "Mencatat DP booking",
   booking_deposit_override: "Override DP booking",
   pos_order_created: "Membuat order kasir",
+  pos_order_deleted: "Menghapus order kasir",
   expense_created: "Mencatat biaya",
   expense_updated: "Mengubah biaya",
   expense_deleted: "Menghapus biaya",
