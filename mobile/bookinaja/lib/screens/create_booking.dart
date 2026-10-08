@@ -1614,10 +1614,12 @@ class _FlowState extends State<_Flow> {
 
   Widget _slotSection(CreateBookingController c) {
     final slots = c.slots;
+    final walkIn = _walkInRow(c);
     if (slots.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          walkIn,
           _label('SLOT MULAI'),
           Container(
             width: double.infinity,
@@ -1635,13 +1637,164 @@ class _FlowState extends State<_Flow> {
         ],
       );
     }
-    return BkSlotPicker(
-      slots: slots,
-      selected: c.slot,
-      spanMinutes: c.unitMinutes * c.duration,
-      onSelect: c.selectSlot,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        walkIn,
+        if (c.slotIsCustom) _customStartChip(c),
+        _orPickSlotDivider(),
+        BkSlotPicker(
+          slots: slots,
+          selected: c.slotIsCustom ? null : c.slot,
+          spanMinutes: c.unitMinutes * c.duration,
+          onSelect: c.selectSlot,
+          startMinOverride: c.customStartMin,
+        ),
+      ],
     );
   }
+
+  // Pemisah antara aksi walk-in (jam bebas) dan grid slot terjadwal.
+  Widget _orPickSlotDivider() => Padding(
+    padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
+    child: Row(
+      children: [
+        const Expanded(child: Divider(height: 1, color: BK.line)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Text(
+            'atau pilih slot',
+            style: BKText.small.copyWith(color: BK.ink3),
+          ),
+        ),
+        const Expanded(child: Divider(height: 1, color: BK.line)),
+      ],
+    ),
+  );
+
+  // Baris walk-in: "Mulai sekarang" (hari berjalan) + "Jam custom" (time picker).
+  // Jam bebas & boleh lewat — endpoint /bookings/manual menerimanya.
+  Widget _walkInRow(CreateBookingController c) {
+    Widget btn({
+      required IconData icon,
+      required String text,
+      required bool primary,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.r10),
+          onTap: onTap,
+          child: Container(
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: primary ? BK.accentSoft : BK.card,
+              borderRadius: BorderRadius.circular(BK.r10),
+              border: Border.all(color: primary ? BK.accent : BK.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: primary ? BK.accent : BK.ink2),
+                const SizedBox(width: 6),
+                Text(
+                  text,
+                  style: BKText.bodySm.copyWith(
+                    color: primary ? BK.accent : BK.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          if (c.isToday) ...[
+            btn(
+              icon: Icons.play_arrow_rounded,
+              text: 'Mulai sekarang',
+              primary: true,
+              onTap: c.setStartNow,
+            ),
+            const SizedBox(width: 8),
+          ],
+          btn(
+            icon: Icons.schedule_rounded,
+            text: 'Jam custom',
+            primary: false,
+            onTap: () => _pickCustomStart(c),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickCustomStart(CreateBookingController c) async {
+    final now = TimeOfDay.now();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: now,
+      helpText: 'Jam mulai walk-in',
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final ok = c.setCustomStart(picked.hour, picked.minute);
+    if (!ok && mounted) {
+      BkToast.error(
+        context,
+        'Di luar jam operasional',
+        subtitle: 'Pilih jam dalam rentang jam buka tenant.',
+      );
+    }
+  }
+
+  // Chip start custom terpilih (di luar grid) + aksi hapus → balik ke grid.
+  Widget _customStartChip(CreateBookingController c) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: BK.accentSoft,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.accent),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.schedule_rounded, size: 16, color: BK.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Mulai ${c.slot} · jam custom (walk-in)',
+              style: BKText.bodySm.copyWith(
+                color: BK.accent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              if (c.slot != null) c.selectSlot(c.slot!);
+            },
+            child: const Padding(
+              padding: EdgeInsets.all(4),
+              child: Icon(Icons.close_rounded, size: 16, color: BK.accent),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _row(String k, String v, {Color valueColor = BK.ink}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),

@@ -59,6 +59,17 @@ class CreateBookingController extends ChangeNotifier {
   int _slotIntervalMin = 0; // 0 = Auto (step ikut durasi)
   bool busyLoading = false;
   String? slot; // "HH:mm" (hanya untuk paket berbasis jam/sesi)
+  // Start dari jam-bebas (walk-in: "Mulai sekarang" / "Jam custom"), bukan dari
+  // grid slot. Endpoint /bookings/manual membolehkan jam bebas & start lewat,
+  // jadi ini murni penanda UI agar chip terpilih tampil di luar grid.
+  bool slotIsCustom = false;
+  // Menit-mentah start custom (bisa ≥ 24j untuk overnight). Dipakai _selStartMin
+  // agar tanggal start overnight tak ambigu dari label "HH:mm".
+  int _customStartMin = 0;
+
+  /// Menit-mentah start saat mode jam-custom aktif (untuk highlight span di
+  /// slot picker); null bila start mengikuti grid.
+  int? get customStartMin => slotIsCustom ? _customStartMin : null;
   int duration = 1;
   final Set<String> selectedAddonIds = {};
 
@@ -152,6 +163,7 @@ class CreateBookingController extends ChangeNotifier {
   // Menit-mentah slot terpilih (cari di daftar slot; overnight → ≥24j). Fallback
   // parse label bila tak ketemu.
   int _selStartMin() {
+    if (slotIsCustom) return _customStartMin;
     for (final s in slots) {
       if (s.label == slot) return s.startMin;
     }
@@ -379,6 +391,7 @@ class CreateBookingController extends ChangeNotifier {
     resource = r;
     pkg = null;
     slot = null;
+    slotIsCustom = false;
     duration = 1;
     selectedAddonIds.clear();
     date = DateTime.now();
@@ -395,6 +408,7 @@ class CreateBookingController extends ChangeNotifier {
     resource = null;
     pkg = null;
     slot = null;
+    slotIsCustom = false;
     submitError = null;
     _resetPromo();
     notifyListeners();
@@ -403,6 +417,7 @@ class CreateBookingController extends ChangeNotifier {
   Future<void> selectPackage(ResourcePackage p) async {
     pkg = p;
     slot = null;
+    slotIsCustom = false;
     duration = 1;
     _resetPromo();
     notifyListeners();
@@ -412,6 +427,7 @@ class CreateBookingController extends ChangeNotifier {
   Future<void> setDate(DateTime d) async {
     date = d;
     slot = null;
+    slotIsCustom = false;
     _resetPromo();
     notifyListeners();
     if (pkg != null && !isInterday) await _loadAvailability();
@@ -434,7 +450,37 @@ class CreateBookingController extends ChangeNotifier {
 
   void selectSlot(String s) {
     slot = s;
+    slotIsCustom = false; // tap grid → kembali ke mode slot terjadwal
     // Slot baru bisa mengubah durasi maksimum — kembalikan ke 1 kalau tak muat.
+    if (duration > maxDuration) duration = 1;
+    _resetPromo();
+    notifyListeners();
+  }
+
+  /// Walk-in: mulai pada jam saat ini (hari berjalan). Jam bebas, tak terikat
+  /// interval slot — endpoint /bookings/manual menerima start di masa lalu.
+  void setStartNow() {
+    final now = DateTime.now();
+    _setCustomStartMinutes(now.hour * 60 + now.minute);
+  }
+
+  /// Walk-in: set jam mulai manual (HH:mm). Dibatasi dalam jam operasional
+  /// tenant (termasuk overnight via menit-mentah ≥ 24j); start di masa lalu pada
+  /// hari berjalan diizinkan. Kembalikan false bila di luar jam buka.
+  bool setCustomStart(int hour, int minute) {
+    var min = hour * 60 + minute;
+    // Overnight: jam dini hari (< buka) termasuk bagian setelah tengah malam →
+    // geser ke domain menit-mentah (≥ 24j) agar lolos rentang [open, close].
+    if (_closeMin > 24 * 60 && min < _openMin) min += 24 * 60;
+    if (min < _openMin || min + unitMinutes > _closeMin) return false;
+    _setCustomStartMinutes(min);
+    return true;
+  }
+
+  void _setCustomStartMinutes(int startMin) {
+    slot = _fmt(startMin);
+    _customStartMin = startMin;
+    slotIsCustom = true;
     if (duration > maxDuration) duration = 1;
     _resetPromo();
     notifyListeners();

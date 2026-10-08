@@ -27,12 +27,19 @@ class BkSlotPicker extends StatefulWidget {
   /// null = mode baca-saja (peek ketersediaan): chip tampil tapi tak bisa dipilih.
   final ValueChanged<String>? onSelect;
 
+  /// Menit-mentah start (bisa ≥24j overnight) saat start TIDAK sejajar grid —
+  /// mis. walk-in jam custom (10:32). Picker memakai ini untuk highlight span
+  /// slot yang akan terpakai walau tak ada chip yang jadi "selected". null =
+  /// start diturunkan dari [selected] seperti biasa.
+  final int? startMinOverride;
+
   const BkSlotPicker({
     super.key,
     required this.slots,
     required this.selected,
     required this.spanMinutes,
     required this.onSelect,
+    this.startMinOverride,
   });
 
   @override
@@ -143,11 +150,14 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     if (groups.isEmpty) return const SizedBox.shrink();
 
     // Menit-mentah slot terpilih (bisa ≥24j utk overnight) → span & timeline benar.
-    int? startMin;
-    for (final s in widget.slots) {
-      if (s.label == widget.selected) {
-        startMin = s.startMin;
-        break;
+    // Override dipakai saat start di luar grid (walk-in jam custom).
+    int? startMin = widget.startMinOverride;
+    if (startMin == null) {
+      for (final s in widget.slots) {
+        if (s.label == widget.selected) {
+          startMin = s.startMin;
+          break;
+        }
       }
     }
     final spanEnd = startMin != null && widget.spanMinutes > 0 ? startMin + widget.spanMinutes : null;
