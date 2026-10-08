@@ -25,6 +25,7 @@ import '../ui/receipt_actions.dart';
 import '../ui/delete_txn_dialog.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
+import '../utils/money_input.dart';
 import '../widgets/adaptive_page.dart';
 
 class BookingDetailScreen extends StatelessWidget with FullWidthPage {
@@ -923,17 +924,11 @@ class _DetailView extends StatelessWidget {
           scope == 'settlement' ? 'Pembayaran lunas' : '${d.depositTerm} dicatat',
           cashSettled: amount, bookingId: d.id);
     } else {
-      // Metode OFFLINE non-tunai (QRIS statis, Debit EDC) diterima fisik di konter
-      // → backend menandai langsung verified (bukan menunggu verifikasi). Metode
-      // ONLINE manual (transfer/e-wallet berbukti) tetap menunggu verifikasi.
-      final method = d.manualMethods.firstWhere(
-        (m) => m.code == result.method,
-        orElse: () => PaymentMethodOption(
-            code: result.method, displayName: result.method, category: '', verificationType: 'manual', isActive: true),
-      );
-      final instant = !method.isOnline;
+      // Dicatat admin lewat sheet ini → backend menandai LANGSUNG verified/lunas
+      // (apa pun metodenya), foto bukti jadi arsip opsional. Tak ada langkah
+      // "menunggu verifikasi" untuk pembayaran yang dicatat admin.
       await _run(context, () => c.submitManualPayment(scope: scope, method: result.method, proofUrl: result.proofUrl, note: result.note),
-          instant ? 'Pembayaran dicatat' : 'Pembayaran dicatat — menunggu verifikasi');
+          'Pembayaran dicatat');
     }
   }
 }
@@ -952,6 +947,7 @@ class _ManualPaySheet extends StatefulWidget {
 class _ManualPaySheetState extends State<_ManualPaySheet> {
   final _picker = ImagePicker();
   final _note = TextEditingController();
+  final _cashCtrl = TextEditingController(); // "uang diterima" (tunai) — hitung kembalian
   String? _method;
   String? _proofPath; // path lokal foto yang dipilih
   String? _proofUrl; // url setelah terunggah
@@ -959,9 +955,15 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   bool _showNote = false; // catatan admin dikolaps sampai diminta
   String? _error;
 
+  // Uang diterima & kembalian (tunai) — pola PosPaymentSheet. cashReceived 0 =
+  // "uang pas" (lewati); bila diisi harus >= total sebelum konfirmasi.
+  int get _cashReceived => parseThousands(_cashCtrl.text);
+  int get _change => _cashReceived - widget.amount;
+
   @override
   void dispose() {
     _note.dispose();
+    _cashCtrl.dispose();
     super.dispose();
   }
 
@@ -1015,7 +1017,9 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
   @override
   Widget build(BuildContext context) {
     final isCash = _method == _cashCode;
-    final canSubmit = _method != null && !_uploading;
+    // Tunai: bila "uang diterima" diisi, tak boleh kurang dari total.
+    final cashShort = isCash && _cashReceived > 0 && _change < 0;
+    final canSubmit = _method != null && !_uploading && !cashShort;
     // Tinggi di-cap & CTA dipatok (di luar scroll) agar "Catat pembayaran" selalu
     // terjangkau walau metode banyak / field terbuka / keyboard naik.
     final maxH = MediaQuery.of(context).size.height * 0.9;
@@ -1050,6 +1054,8 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
                 Text('METODE PEMBAYARAN', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 0.4)),
                 const SizedBox(height: 10),
                 _methodSelector(isCash),
+                // Tunai: input uang diterima + kembalian (pola POS).
+                if (isCash) ...[const SizedBox(height: 16), ..._cashFields()],
                 // Foto bukti + catatan hanya relevan untuk pembayaran non-tunai.
                 if (_method != null && !isCash) ...[const SizedBox(height: 16), ..._proofNoteFields()],
               ]),
@@ -1087,7 +1093,7 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         for (final m in widget.methods)
           _methodTile(
             icon: _methodIcon(m), label: m.displayName,
-            subtitle: m.isOnline ? 'Bukti opsional · menunggu verifikasi' : 'Diterima di tempat · langsung lunas',
+            subtitle: 'Bukti opsional · langsung tercatat',
             selected: _method == m.code,
             onTap: () => setState(() => _method = m.code),
           ),
@@ -1098,21 +1104,14 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
       const SizedBox(height: 2),
       _methodGrid(widget.methods),
       const SizedBox(height: 8),
-      Builder(builder: (_) {
-        final sel = widget.methods.where((m) => m.code == _method).toList();
-        final offlineSel = sel.isNotEmpty && !sel.first.isOnline;
-        return Row(children: [
-          const Icon(Icons.info_outline_rounded, size: 13, color: BK.ink3),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-                offlineSel
-                    ? 'Diterima di tempat: langsung tercatat lunas'
-                    : 'Metode non-tunai: bukti opsional · menunggu verifikasi',
-                style: BKText.smallN),
-          ),
-        ]);
-      }),
+      Row(children: const [
+        Icon(Icons.info_outline_rounded, size: 13, color: BK.ink3),
+        SizedBox(width: 6),
+        Expanded(
+          child: Text('Metode non-tunai: bukti opsional · langsung tercatat',
+              style: BKText.smallN),
+        ),
+      ]),
     ]);
   }
 
@@ -1154,6 +1153,96 @@ class _ManualPaySheetState extends State<_ManualPaySheet> {
         ]),
       ),
     );
+  }
+
+  /// Uang diterima + kembalian (tunai) — paritas dengan PosPaymentSheet. Chip
+  /// cepat mengisi field; kembalian dihitung real-time. Opsional (uang pas).
+  List<Widget> _cashFields() {
+    final change = _change;
+    final selected = _cashReceived;
+    return [
+      Text('Uang diterima (opsional)', style: BKText.caption.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _cashCtrl,
+        keyboardType: TextInputType.number,
+        inputFormatters: const [ThousandsInputFormatter()],
+        onChanged: (_) => setState(() {}),
+        style: BKText.h2,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'Ketik jumlah uang',
+          hintStyle: BKText.bodyLg.copyWith(color: BK.ink3),
+          filled: true,
+          fillColor: BK.bg,
+          prefixIcon: Padding(
+            padding: const EdgeInsets.only(left: 14, right: 6),
+            child: Text('Rp', style: BKText.title.copyWith(color: BK.ink2)),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent, width: 1.5)),
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 40,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.zero,
+          children: [
+            for (final v in _quickCash()) ...[_cashChip(v, selected == v), const SizedBox(width: 8)],
+          ],
+        ),
+      ),
+      if (_cashReceived > 0) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: change >= 0 ? BK.bg : const Color(0x14D14D4D), // design-ok: aksen varian one-off
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: change >= 0 ? BK.line : BK.crit),
+          ),
+          child: Row(children: [
+            Text(change >= 0 ? 'Kembalian' : 'Uang kurang', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w600, color: BK.ink2)),
+            const Spacer(),
+            Text('Rp${rupiah(change.abs())}', style: BKText.h2.copyWith(color: change >= 0 ? BK.ink : BK.crit)),
+          ]),
+        ),
+      ],
+    ];
+  }
+
+  /// Chip nominal uang diterima — tap untuk pilih, tap lagi untuk batal.
+  Widget _cashChip(int value, bool on) {
+    return GestureDetector(
+      onTap: () => setState(() => _cashCtrl.text = on ? '' : rupiah(value)),
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: on ? BK.accentSoft : BK.bg,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.4 : 1),
+        ),
+        child: Text('Rp${rupiah(value)}', style: BKText.bodyMd.copyWith(color: on ? BK.accent : BK.ink)),
+      ),
+    );
+  }
+
+  /// Saran nominal: uang pas + pembulatan ke atas (5k/10k/20k/50k/100k).
+  List<int> _quickCash() {
+    final t = widget.amount;
+    final out = <int>{t};
+    for (final step in [5000, 10000, 20000, 50000, 100000]) {
+      final rounded = ((t / step).ceil()) * step;
+      if (rounded > t) out.add(rounded);
+    }
+    final list = out.toList()..sort();
+    return list.take(4).toList();
   }
 
   /// Bukti & catatan (opsional) dikolaps jadi chip — tak lagi memakan ~200px.

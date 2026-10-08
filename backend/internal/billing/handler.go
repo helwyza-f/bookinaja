@@ -263,7 +263,11 @@ func (h *Handler) SubmitManualBookingPayment(c *gin.Context) {
 		}
 	}
 
-	res, err := h.svc.SubmitManualBookingPayment(c.Request.Context(), tenantID, bookingID, customerID, req.Scope, req.Method, req.Note, req.ProofURL)
+	// Admin/staff hadir dengan userID di context (route tenant-admin ber-permission);
+	// customer hanya membawa customerID. Pembayaran yang dicatat admin → instan.
+	_, byAdmin := c.Get("userID")
+
+	res, err := h.svc.SubmitManualBookingPayment(c.Request.Context(), tenantID, bookingID, customerID, req.Scope, req.Method, req.Note, req.ProofURL, byAdmin)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
