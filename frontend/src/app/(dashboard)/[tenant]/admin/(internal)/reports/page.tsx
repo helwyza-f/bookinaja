@@ -4,8 +4,10 @@
 
 import Link from "next/link";
 import {
+  Ban,
   ChevronRight,
   ReceiptText,
+  Trash2,
   Users,
   Wallet,
   Calculator,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { hasPermission } from "@/lib/admin-access";
 
 type ReportMenu = {
   title: string;
@@ -23,9 +26,12 @@ type ReportMenu = {
 };
 
 export default function ReportsIndexPage() {
-  const { appMode, kasirEnabled } = useAdminSession();
+  const { appMode, kasirEnabled, user } = useAdminSession();
   const bookingEnabled = appMode !== "pos_only";
   const posActive = appMode !== "booking_only";
+  // Audit "Transaksi dihapus" hanya utk yg dipercaya menghapus (owner/staf
+  // berizin) — selaras gating endpoint /reports/deleted.
+  const canSeeDeleted = hasPermission(user, ["bookings.delete", "orders.delete"]);
 
   // Deskripsi & ketersediaan tile mengikuti mode (mirror reports_screen.dart):
   // sumber pemasukan = booking vs penjualan langsung; Rekap Kas hanya saat ada
@@ -66,6 +72,22 @@ export default function ReportsIndexPage() {
       href: "/admin/reports/customers",
       icon: Users,
     },
+    {
+      title: "Pembatalan & refund",
+      description: "Nota yang dibatalkan, no-show, atau perlu refund.",
+      href: "/admin/reports/cancellations",
+      icon: Ban,
+    },
+    ...(canSeeDeleted
+      ? [
+          {
+            title: "Transaksi dihapus",
+            description: "Audit nota yang dihapus (soft-delete) untuk pemeriksaan.",
+            href: "/admin/reports/deleted",
+            icon: Trash2,
+          } satisfies ReportMenu,
+        ]
+      : []),
     ...(showCash
       ? [
           {
