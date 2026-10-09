@@ -246,19 +246,22 @@ class _DetailView extends StatelessWidget {
     );
     return SafeArea(
       top: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: canSend
-                ? Row(children: [
-                    Expanded(child: printBtn),
-                    const SizedBox(width: 10),
-                    Expanded(child: waBtn),
-                  ])
-                : printBtn,
-          ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: canSend
+                  ? Row(children: [
+                      Expanded(child: printBtn),
+                      const SizedBox(width: 10),
+                      Expanded(child: waBtn),
+                    ])
+                  : Row(children: [Expanded(child: printBtn)]),
+            ),
+          ],
         ),
       ),
     );
