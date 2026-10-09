@@ -130,6 +130,49 @@ export default function KasirPage() {
   const total = cartLines.reduce((s, l) => s + l.lineTotal, 0);
   const count = cartLines.reduce((s, l) => s + l.qty, 0);
 
+  // Pricing preview (happy hour/peak) — harga efektif dihitung server; di sini
+  // hanya untuk TAMPILAN agar total tak meleset dari yang dicatat server saat
+  // ada aturan harga. Mirror pricingPreview() mobile.
+  const [preview, setPreview] = useState<{
+    grandTotal: number;
+    ruleDiscount: number;
+    rules: { name: string; delta: number }[];
+  } | null>(null);
+  useEffect(() => {
+    if (total <= 0) {
+      setPreview(null);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      api
+        .post("/sales-orders/pricing-preview", { subtotal: total })
+        .then((res) => {
+          if (!alive) return;
+          const d = res.data || {};
+          setPreview({
+            grandTotal: Number(d.grand_total || total),
+            ruleDiscount: Number(d.pricing_rule_discount || 0),
+            rules: Array.isArray(d.applied_pricing_rules)
+              ? d.applied_pricing_rules.map((r: Record<string, unknown>) => ({
+                  name: String(r.name || ""),
+                  delta: Number(r.delta || 0),
+                }))
+              : [],
+          });
+        })
+        .catch(() => {
+          if (alive) setPreview(null);
+        });
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [total]);
+  const hasRuleEffect = Boolean(preview && preview.ruleDiscount !== 0 && preview.rules.length);
+  const effectiveTotal = hasRuleEffect && preview ? preview.grandTotal : total;
+
   const add = (id: string) => setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   const decKey = (id: string) =>
     setCart((c) => {
@@ -148,7 +191,7 @@ export default function KasirPage() {
       const items = cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty }));
       const res = await api.post("/sales-orders/menu", { items });
       await api.post(`/sales-orders/${res.data?.id}/settle-cash`, { payment_method: "cash" });
-      toast.success(`Lunas — ${formatIDR(total)}`);
+      toast.success(`Lunas — ${formatIDR(effectiveTotal)}`);
       clearCart();
       void cash.reload();
       setSheetOpen(false);
@@ -390,7 +433,10 @@ export default function KasirPage() {
           >
             <CartBody
               cartLines={cartLines}
-              total={total}
+              total={effectiveTotal}
+              baseTotal={total}
+              ruleActive={hasRuleEffect}
+              ruleLabel={preview?.rules[0]?.name || "Aturan harga"}
               count={count}
               saving={saving}
               onAdd={addKey}
@@ -416,7 +462,7 @@ export default function KasirPage() {
             </span>
             Lihat pesanan
           </span>
-          <span className="text-base font-bold tabular-nums">{formatIDR(total)}</span>
+          <span className="text-base font-bold tabular-nums">{formatIDR(effectiveTotal)}</span>
         </button>
       ) : null}
 
@@ -441,7 +487,10 @@ export default function KasirPage() {
             </div>
             <CartBody
               cartLines={cartLines}
-              total={total}
+              total={effectiveTotal}
+              baseTotal={total}
+              ruleActive={hasRuleEffect}
+              ruleLabel={preview?.rules[0]?.name || "Aturan harga"}
               count={count}
               saving={saving}
               onAdd={addKey}
@@ -461,6 +510,9 @@ export default function KasirPage() {
 function CartBody({
   cartLines,
   total,
+  baseTotal,
+  ruleActive,
+  ruleLabel,
   count,
   saving,
   onAdd,
@@ -472,6 +524,9 @@ function CartBody({
 }: {
   cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
   total: number;
+  baseTotal: number;
+  ruleActive: boolean;
+  ruleLabel: string;
   count: number;
   saving: boolean;
   onAdd: (k: string) => void;
@@ -549,9 +604,23 @@ function CartBody({
         )}
       </div>
       <div className="shrink-0 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
+        {ruleActive ? (
+          <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+            <span className="truncate">{ruleLabel}</span>
+            <span className="tabular-nums">
+              {total < baseTotal ? "−" : "+"}
+              {formatIDR(Math.abs(baseTotal - total))}
+            </span>
+          </div>
+        ) : null}
         <div className="mb-3 flex items-center justify-between text-base font-bold tabular-nums">
           <span>Total</span>
-          <span>{formatIDR(total)}</span>
+          <span className="flex items-baseline gap-2">
+            {ruleActive ? (
+              <span className="text-xs font-medium text-slate-400 line-through">{formatIDR(baseTotal)}</span>
+            ) : null}
+            {formatIDR(total)}
+          </span>
         </div>
         <div className="flex gap-2">
           <button
