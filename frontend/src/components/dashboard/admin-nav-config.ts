@@ -32,7 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
-import { catalogLabels } from "@/lib/category-taxonomy";
+import { catalogLabels, isFnbCategory } from "@/lib/category-taxonomy";
 
 export type AdminNavItem = {
   label: string;
@@ -52,6 +52,10 @@ export type AdminNavItem = {
   // `kasirEnabled`) — beda dari `modes`: di `booking_pos` ikut toggle
   // "Walk-in / customer" di Mode Aplikasi, bukan cuma app_mode saja.
   requiresKasir?: boolean;
+  // true → hanya untuk bisnis F&B (self-order/Pesan di Meja = konsep makan di
+  // tempat). Non-F&B menyembunyikannya. Kategori kosong dianggap F&B (tenant
+  // lama). Lihat isFnbCategory / catalogLabels.
+  requiresFnb?: boolean;
   // true → item masuk seksi "Lainnya" (collapsible), bukan nav utama. Mirror
   // mobile: bottom-nav hanya destinasi harian; sisanya di MoreHub ("Lainnya").
   secondary?: boolean;
@@ -211,6 +215,7 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Self-order customer & alur bayar",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
+    requiresFnb: true,
   },
   {
     // Kelola meja + QR "Pesan di Meja" (mirror tables_admin_screen mobile).
@@ -220,6 +225,7 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Pesan di Meja (self-order dine-in)",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
+    requiresFnb: true,
   },
   {
     label: "Mode Aplikasi",
@@ -325,4 +331,13 @@ export const growthNavItems: AdminNavItem[] = [
 export function navLabel(item: AdminNavItem, tenantCategory?: string): string {
   if (item.href === "/admin/fnb") return catalogLabels(tenantCategory).title;
   return item.label;
+}
+
+// Item self-order/Pesan di Meja (requiresFnb) hanya tampil untuk bisnis F&B —
+// disembunyikan dari tenant non-F&B di semua renderer nav/hub/settings.
+export function navItemAllowedForCategory(
+  item: Pick<AdminNavItem, "requiresFnb">,
+  tenantCategory?: string,
+): boolean {
+  return !item.requiresFnb || isFnbCategory(tenantCategory);
 }

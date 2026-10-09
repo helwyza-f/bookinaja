@@ -14,6 +14,7 @@ import '../models/pos_order.dart';
 import '../repositories/reports_repository.dart';
 import '../state/async_value.dart';
 import '../state/auth_controller.dart';
+import '../utils/catalog_labels.dart';
 import '../state/dashboard_controller.dart';
 import '../state/pos_controller.dart';
 import '../state/reports_controller.dart';
@@ -345,7 +346,9 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     }
 
     // Next-best-action pos_only: kasir siap tapi belum terima order customer.
-    if (kasirSetupDone && !_fnbPublished) {
+    // Self-order/Pesan di Meja = konsep F&B → jangan ajak tenant non-F&B.
+    final isFnb = isFnbCategory(context.read<AuthController>().businessCategory);
+    if (isFnb && kasirSetupDone && !_fnbPublished) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 18),
         child: GestureDetector(

@@ -8,6 +8,7 @@ import '../config.dart';
 import '../repositories/settings_repository.dart';
 import '../state/async_value.dart';
 import '../state/auth_controller.dart';
+import '../utils/catalog_labels.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_basic_screen.dart';
@@ -121,7 +122,9 @@ class _View extends StatelessWidget {
         ],
         // Self-order (opsional) untuk tenant kasir: buat meja + QR. Tayang
         // "Makan di tempat" sendiri sudah ada di dalam _PublishCard (makan inline).
-        if (kasirEnabled && posOnly) ...[
+        if (kasirEnabled &&
+            posOnly &&
+            isFnbCategory(context.read<AuthController>().businessCategory)) ...[
           const SizedBox(height: 22),
           _sectionHeader('TERIMA ORDER CUSTOMER (OPSIONAL)'),
           const SizedBox(height: 10),

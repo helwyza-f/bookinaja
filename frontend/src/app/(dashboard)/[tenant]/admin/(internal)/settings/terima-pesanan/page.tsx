@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { AxiosError } from "axios";
-import { AlertCircle, ArrowRight, Info, RadioTower } from "lucide-react";
+import { AlertCircle, ArrowRight, Info, RadioTower, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { isFnbCategory } from "@/lib/category-taxonomy";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
@@ -68,7 +70,36 @@ const etalaseBlockLabel = (code: string): string => {
   }
 };
 
+// Self-order/Pesan di Meja = konsep F&B (makan di tempat). Non-F&B tak pakai.
+function SelfOrderNotFnbNotice() {
+  return (
+    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-500/10 text-slate-500">
+        <UtensilsCrossed className="h-7 w-7" />
+      </span>
+      <h1 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">Khusus bisnis F&amp;B</h1>
+      <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+        Terima pesanan customer &amp; Pesan di Meja hanya untuk bisnis makanan/minuman.
+        Jualan produkmu tetap bisa lewat <span className="font-semibold">Kasir</span>.
+      </p>
+      <Link
+        href="/admin/kasir"
+        className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
+      >
+        Buka Kasir
+        <ArrowRight className="h-4 w-4" />
+      </Link>
+    </main>
+  );
+}
+
 export default function TerimaPesananPage() {
+  const { tenantCategory } = useAdminSession();
+  if (!isFnbCategory(tenantCategory)) return <SelfOrderNotFnbNotice />;
+  return <TerimaPesananInner />;
+}
+
+function TerimaPesananInner() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [etalaseBusy, setEtalaseBusy] = useState(false);
