@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   Ban,
   ChevronRight,
+  Coins,
   ReceiptText,
   Trash2,
   Users,
@@ -63,6 +64,12 @@ export default function ReportsIndexPage() {
       description: `Arus transaksi harian dari ${incomeSource}.`,
       href: "/admin/reports/transactions",
       icon: ReceiptText,
+    },
+    {
+      title: "Piutang (belum lunas)",
+      description: "Umur sisa tagihan saat ini per rentang 0–7 / 8–30 / >30 hari.",
+      href: "/admin/reports/receivables",
+      icon: Coins,
     },
     {
       title: "Pelanggan",
