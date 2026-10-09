@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Coins,
   ReceiptText,
+  Scale,
   Trash2,
   Users,
   Wallet,
@@ -58,6 +59,12 @@ export default function ReportsIndexPage() {
       description: "Catatan biaya operasional berdasarkan kategori, supplier, tanggal, dan nominal.",
       href: "/admin/reports/expenses",
       icon: Wallet,
+    },
+    {
+      title: "Laba rugi",
+      description: "Omzet dikurangi pengeluaran untuk periode terpilih, lengkap dengan margin.",
+      href: "/admin/reports/profit-loss",
+      icon: Scale,
     },
     {
       title: "Semua transaksi",
