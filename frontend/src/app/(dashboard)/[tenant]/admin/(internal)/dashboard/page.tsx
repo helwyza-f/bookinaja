@@ -20,7 +20,6 @@ import {
   Sparkles,
   Store,
   Timer,
-  TrendingUp,
   Users,
   Wallet,
   X,
@@ -33,18 +32,12 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/admin-access";
-import {
-  getSignupIntentPlanLabel,
-  readSignupIntentFromParams,
-  signupIntentToQuery,
-} from "@/lib/signup-intent";
 import { toast } from "sonner";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { PaymentSetupNudge } from "@/components/dashboard/payment-setup-nudge";
 import { ProductTour, type TourStep } from "@/components/dashboard/product-tour";
 import {
-  AdminSurfaceEmpty,
   AdminSurfaceError,
 } from "@/components/dashboard/admin-surface-state";
 import { useRealtime } from "@/lib/realtime/use-realtime";
@@ -172,14 +165,6 @@ type CompactMetric = {
   tone: MetricTone;
 };
 
-type DecisionPulseItem = {
-  label: string;
-  value: string;
-  detail: string;
-  href: string;
-  icon: LucideIcon;
-};
-
 type ActionFeedRow = {
   id: string;
   kind?: string;
@@ -223,11 +208,7 @@ const isSameDay = (date: string | undefined, target: Date) => {
 
 export default function DashboardPage() {
   const searchParams = useSearchParams();
-  const { user: sessionUser, appMode, kasirEnabled } = useAdminSession();
-  const signupIntent = useMemo(
-    () => readSignupIntentFromParams(searchParams),
-    [searchParams],
-  );
+  const { user: sessionUser, appMode } = useAdminSession();
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
@@ -721,8 +702,12 @@ export default function DashboardPage() {
 
   const glanceStats = useMemo<CompactMetric[]>(() => {
     const items: CompactMetric[] = [];
+    // Mode-aware: tenant pos_only tak punya booking → jangan tampilkan tile
+    // "Booking hari ini"/"Sesi aktif" (angka tak relevan). Revenue harian sudah
+    // jadi headline hero, jadi tak diulang sebagai tile.
+    const bookingEnabled = appMode !== "pos_only";
 
-    if (canReadBookings) {
+    if (bookingEnabled && canReadBookings) {
       items.push({
         label: "Booking hari ini",
         value: metrics.todayBookings.toString(),
@@ -772,6 +757,7 @@ export default function DashboardPage() {
 
     return items.slice(0, 4);
   }, [
+    appMode,
     canManagePos,
     canManageResources,
     canReadBookings,
@@ -803,78 +789,6 @@ export default function DashboardPage() {
       }),
     [topBookings],
   );
-
-  const decisionPulseItems = useMemo<DecisionPulseItem[]>(() => {
-    const items: DecisionPulseItem[] = [];
-
-    if (canManagePos && metrics.verificationCount > 0) {
-      items.push({
-        label: "Verifikasi pembayaran",
-        value: `${metrics.verificationCount} menunggu`,
-        detail: "Cek pembayaran manual yang belum disetujui.",
-        href: "/admin/pos",
-        icon: Sparkles,
-      });
-    } else if (canManagePos && metrics.actionRequiredCount > 0) {
-      items.push({
-        label: "Antrian operasional",
-        value: `${metrics.actionRequiredCount} aksi`,
-        detail: "Ada sesi atau pembayaran yang perlu dituntaskan.",
-        href: "/admin/pos",
-        icon: Clock3,
-      });
-    }
-
-    if (canReadBookings) {
-      items.push({
-        label: "Booking hari ini",
-        value: `${metrics.todayBookings} booking`,
-        detail:
-          metrics.activeSessions > 0
-            ? `${metrics.activeSessions} sesi sedang berjalan.`
-            : "Belum ada sesi live saat ini.",
-        href: "/admin/bookings",
-        icon: CalendarClock,
-      });
-    }
-
-    if (canManageResources) {
-      items.push({
-        label: "Okupansi live",
-        value: `${metrics.occupiedPercent}%`,
-        detail: `${metrics.availableResources}/${metrics.totalResources} unit masih siap dipakai.`,
-        href: "/admin/resources",
-        icon: Monitor,
-      });
-    }
-
-    if (ownerOnly) {
-      items.push({
-        label: "Pace 7 hari",
-        value: `Rp ${formatIDR(weeklySummary.totalRevenue)}`,
-        detail: `Puncak di ${weeklySummary.peakLabel} dengan Rp ${formatIDR(weeklySummary.peakRevenue)}.`,
-        href: "/admin/analytics",
-        icon: TrendingUp,
-      });
-    }
-
-    return items.slice(0, 3);
-  }, [
-    canManagePos,
-    canManageResources,
-    canReadBookings,
-    metrics.actionRequiredCount,
-    metrics.activeSessions,
-    metrics.availableResources,
-    metrics.occupiedPercent,
-    metrics.todayBookings,
-    metrics.totalResources,
-    metrics.verificationCount,
-    ownerOnly,
-    weeklySummary.peakLabel,
-    weeklySummary.peakRevenue,
-    weeklySummary.totalRevenue,
-  ]);
 
   const onboardingSteps = useMemo<OnboardingStep[]>(() => {
     if (!ownerOnly || !onboardingSummary?.steps?.length) return [];
@@ -930,66 +844,6 @@ export default function DashboardPage() {
     onboardingDismissKey,
     onboardingWelcome,
   ]);
-
-  const intendedPlanLabel = getSignupIntentPlanLabel(signupIntent);
-  const intendedIntervalLabel =
-    signupIntent.interval === "monthly" ? "bulanan" : "tahunan";
-  const intendedCheckoutQuery = signupIntentToQuery({
-    ...signupIntent,
-    interval: signupIntent.interval || "annual",
-  }).toString();
-  const intendedBillingHref = signupIntent.plan
-    ? `/admin/settings/billing/subscribe/checkout?${intendedCheckoutQuery}`
-    : "/admin/settings/billing/subscribe";
-  const hasOperationalData =
-    resources.length > 0 ||
-    sessions.length > 0 ||
-    bookings.length > 0 ||
-    actionFeed.length > 0 ||
-    customersCount > 0;
-  const firstRunOwnerMode =
-    ownerOnly && (onboardingWelcome || !hasOperationalData);
-
-  // Empty-state sadar mode: arahkan ke kerja nyata tenant, bukan ajakan
-  // generik (mirror first-run mobile). pos_only → Kasir; booking → Booking.
-  const emptyQuickStart = (() => {
-    const bookingEnabled = appMode !== "pos_only";
-    const sellHref = kasirEnabled ? "/admin/kasir" : "/admin/pos";
-    const sellLabel = kasirEnabled ? "Buka Kasir" : "Buka POS";
-    if (!bookingEnabled) {
-      return {
-        title: "Siap mulai jualan",
-        description:
-          "Catat transaksi pertama lewat Kasir — ringkasan penjualan otomatis muncul di sini.",
-        actions: [
-          { href: "/admin/kasir", label: "Buka Kasir", primary: true },
-          { href: "/admin/fnb", label: "Tambah menu", primary: false },
-        ],
-      };
-    }
-    if (appMode === "booking_only") {
-      return {
-        title: "Siap terima booking",
-        description:
-          "Tambahkan unit yang bisa dibooking, lalu buat booking pertama — ringkasan muncul di sini.",
-        actions: [
-          { href: "/admin/bookings/new", label: "Buat booking", primary: true },
-          { href: "/admin/resources", label: "Tambah resource", primary: false },
-        ],
-      };
-    }
-    return {
-      title: "Siap mulai operasional",
-      description:
-        "Jalankan booking atau kasir — ringkasan penjualan & agenda muncul di sini otomatis.",
-      actions: [
-        { href: "/admin/bookings/new", label: "Buat booking", primary: true },
-        { href: sellHref, label: sellLabel, primary: false },
-        { href: "/admin/resources", label: "Tambah resource", primary: false },
-      ],
-    };
-  })();
-
 
   const quickActions = ownerOnly
     ? // Owner punya sidebar sbg nav utama → tombol hero yg menduplikasi menu
@@ -1143,9 +997,9 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Tenant baru (belum ada data): sembunyikan KPI serba-0 agar fokus ke
-            checklist onboarding, bukan lautan angka 0. */}
-        {glanceStats.length && !firstRunOwnerMode ? (
+        {/* KPI mode-aware selalu tampil (walau 0) — kerangka dashboard tak
+            pernah kosong; onboarding checklist muncul terpisah di bawah. */}
+        {glanceStats.length ? (
           <div className="grid grid-cols-2 gap-px border-t border-[var(--admin-line)] bg-[var(--admin-line)] sm:grid-cols-4">
             {glanceStats.map((stat) => (
               <div
@@ -1317,127 +1171,6 @@ export default function DashboardPage() {
             </Button>
           }
         />
-      ) : !loading && !hasOperationalData ? (
-        <AdminSurfaceEmpty
-          title={emptyQuickStart.title}
-          description={emptyQuickStart.description}
-          action={
-            <div className="flex flex-wrap justify-center gap-3">
-              {emptyQuickStart.actions.map((a) => (
-                <Button
-                  key={a.href}
-                  asChild
-                  variant={a.primary ? "default" : "outline"}
-                  className="rounded-xl"
-                >
-                  <Link href={a.href} prefetch={false}>
-                    {a.label}
-                  </Link>
-                </Button>
-              ))}
-            </div>
-          }
-        />
-      ) : firstRunOwnerMode ? (
-        <section className="grid gap-3 xl:grid-cols-[1.1fr_0.9fr]">
-          <DashboardPanel
-            eyebrow="Fokus sekarang"
-            title="Satu pintu operasional"
-            description="Owner baru tidak perlu baca semua modul dulu. Jalankan alur inti dari sini."
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
-              {decisionPulseItems.length ? (
-                decisionPulseItems.map((item) => (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    prefetch={false}
-                    className="group rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] p-4 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
-                        <item.icon className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                          {item.label}
-                        </div>
-                        <div className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">
-                          {item.value}
-                        </div>
-                        <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                          {item.detail}
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                ))
-              ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400 sm:col-span-2">
-                  Belum ada sinyal operasional penting. Artinya setup awal sudah
-                  cukup aman untuk mulai terima booking.
-                </div>
-              )}
-            </div>
-          </DashboardPanel>
-
-          <DashboardPanel
-            eyebrow="Aksi berikutnya"
-            title="Lanjutkan tanpa bingung"
-            description="Pilih satu aksi yang paling masuk akal untuk owner baru."
-          >
-            <div className="space-y-2.5">
-              <Link
-                href="/admin/bookings/new"
-                prefetch={false}
-                className="flex items-center justify-between rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-4 py-3 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
-              >
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                    Input booking manual
-                  </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Kalau owner mau simulasi ringan, lakukan dari flow booking
-                    asli.
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
-              </Link>
-              <Link
-                href="/admin/resources"
-                prefetch={false}
-                className="flex items-center justify-between rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-4 py-3 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
-              >
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                    Rapikan resource & harga
-                  </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Pastikan unit dan paket utama sudah benar sebelum live.
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
-              </Link>
-              <Link
-                href={intendedBillingHref}
-                prefetch={false}
-                className="flex items-center justify-between rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-4 py-3 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
-              >
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                    {signupIntent.plan
-                      ? `Lanjut billing ${intendedPlanLabel} ${intendedIntervalLabel}`
-                      : "Pilih paket berlangganan"}
-                  </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Masuk ke billing setelah area operasional inti terasa jelas.
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
-              </Link>
-            </div>
-          </DashboardPanel>
-        </section>
       ) : (
         <>
           {canReadBookings ? (
