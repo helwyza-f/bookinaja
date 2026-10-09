@@ -33,6 +33,25 @@ type CatalogItem = {
   imageUrl?: string;
 };
 
+// Metode bayar kasir (mirror PosPaymentMethod mobile): tunai + manual offline.
+type PaymentMethod = {
+  code: string;
+  label: string;
+  verification_type: string;
+  channel: string;
+  provider: string;
+};
+const CASH_METHOD: PaymentMethod = {
+  code: "cash",
+  label: "Tunai",
+  verification_type: "cash",
+  channel: "offline",
+  provider: "",
+};
+function isCashMethod(m: Pick<PaymentMethod, "code" | "verification_type">) {
+  return m.code.toLowerCase() === "cash" || m.verification_type.toLowerCase() === "cash";
+}
+
 // Inisial 1-2 huruf dari nama item — dipakai di placeholder saat tak ada foto,
 // mirror `_placeholderInitials` mobile (kasir.dart).
 function initialsOf(name: string): string {
@@ -52,6 +71,9 @@ export default function KasirPage() {
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [methods, setMethods] = useState<PaymentMethod[]>([CASH_METHOD]);
+  const [methodCode, setMethodCode] = useState("cash");
+  const [payNote, setPayNote] = useState("");
 
   // Tinggi header sticky berubah-ubah (banner stale kas muncul/hilang) — cart
   // panel desktop mengukur ini via ResizeObserver supaya top-offset & max-height
@@ -92,6 +114,41 @@ export default function KasirPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Metode bayar tenant yang boleh di kasir (tunai + manual offline).
+  useEffect(() => {
+    api
+      .get("/sales-orders/payment-methods")
+      .then((res) => {
+        const raw: Record<string, unknown>[] = Array.isArray(res.data?.items)
+          ? res.data.items
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        const list = raw
+          .map((m) => ({
+            code: String(m.code || ""),
+            label: String(m.label || m.name || m.code || ""),
+            verification_type: String(m.verification_type || ""),
+            channel: String(m.channel || ""),
+            provider: String(m.provider || ""),
+          }))
+          .filter((m) => {
+            if (!m.code) return false;
+            if (m.channel.toLowerCase() === "online") return false;
+            if (m.provider.toLowerCase().startsWith("bookinaja")) return false;
+            const cash = isCashMethod(m);
+            return cash || m.verification_type.toLowerCase() === "manual";
+          });
+        if (!list.some((m) => isCashMethod(m))) list.unshift(CASH_METHOD);
+        list.sort((a, b) => (isCashMethod(a) ? 0 : 1) - (isCashMethod(b) ? 0 : 1));
+        setMethods(list);
+      })
+      .catch(() => setMethods([CASH_METHOD]));
+  }, []);
+
+  const selectedMethod = methods.find((m) => m.code === methodCode) || CASH_METHOD;
+  const selectedIsCash = isCashMethod(selectedMethod);
 
   const catalogById = useMemo(() => {
     const map: Record<string, CatalogItem> = {};
@@ -190,10 +247,20 @@ export default function KasirPage() {
     try {
       const items = cartLines.map((l) => ({ fnb_item_id: l.item.id, quantity: l.qty }));
       const res = await api.post("/sales-orders/menu", { items });
-      await api.post(`/sales-orders/${res.data?.id}/settle-cash`, { payment_method: "cash" });
-      toast.success(`Lunas — ${formatIDR(effectiveTotal)}`);
+      const orderId = res.data?.id;
+      if (selectedIsCash) {
+        await api.post(`/sales-orders/${orderId}/settle-cash`, { payment_method: methodCode });
+        toast.success(`Lunas — ${formatIDR(effectiveTotal)}`);
+        void cash.reload();
+      } else {
+        await api.post(`/sales-orders/${orderId}/manual-payment`, {
+          method: methodCode,
+          ...(payNote.trim() ? { note: payNote.trim() } : {}),
+        });
+        toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
+      }
+      setPayNote("");
       clearCart();
-      void cash.reload();
       setSheetOpen(false);
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -444,6 +511,12 @@ export default function KasirPage() {
               onClear={clearCart}
               onPay={pay}
               onOpenBon={openBon}
+              methods={methods}
+              methodCode={methodCode}
+              onSelectMethod={setMethodCode}
+              isCash={selectedIsCash}
+              note={payNote}
+              onNote={setPayNote}
             />
           </div>
         </aside>
@@ -498,6 +571,12 @@ export default function KasirPage() {
               onClear={clearCart}
               onPay={pay}
               onOpenBon={openBon}
+              methods={methods}
+              methodCode={methodCode}
+              onSelectMethod={setMethodCode}
+              isCash={selectedIsCash}
+              note={payNote}
+              onNote={setPayNote}
               hideHeader
             />
           </div>
@@ -520,6 +599,12 @@ function CartBody({
   onClear,
   onPay,
   onOpenBon,
+  methods,
+  methodCode,
+  onSelectMethod,
+  isCash,
+  note,
+  onNote,
   hideHeader,
 }: {
   cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
@@ -534,6 +619,12 @@ function CartBody({
   onClear: () => void;
   onPay: () => void;
   onOpenBon: () => void;
+  methods: PaymentMethod[];
+  methodCode: string;
+  onSelectMethod: (code: string) => void;
+  isCash: boolean;
+  note: string;
+  onNote: (v: string) => void;
   hideHeader?: boolean;
 }) {
   const empty = cartLines.length === 0;
@@ -622,6 +713,33 @@ function CartBody({
             {formatIDR(total)}
           </span>
         </div>
+        {methods.length > 1 ? (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {methods.map((m) => (
+              <button
+                key={m.code}
+                type="button"
+                onClick={() => onSelectMethod(m.code)}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                  methodCode === m.code
+                    ? "border-amber-500 bg-amber-500 text-white"
+                    : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {!isCash ? (
+          <input
+            value={note}
+            onChange={(e) => onNote(e.target.value)}
+            placeholder="Catatan pembayaran (opsional)"
+            className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+          />
+        ) : null}
         <div className="flex gap-2">
           <button
             type="button"
@@ -638,7 +756,11 @@ function CartBody({
             className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 text-[15px] font-bold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >
             {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-            {saving ? "Memproses…" : `Bayar cash ${total > 0 ? formatIDR(total) : ""}`}
+            {saving
+              ? "Memproses…"
+              : isCash
+                ? `Bayar ${total > 0 ? formatIDR(total) : ""}`
+                : `Catat ${(methods.find((m) => m.code === methodCode)?.label || "pembayaran").toLowerCase()}`}
           </button>
         </div>
         <p className="mt-2 text-center text-[11px] text-slate-400">Masuk buku Menu — terpisah dari booking.</p>
