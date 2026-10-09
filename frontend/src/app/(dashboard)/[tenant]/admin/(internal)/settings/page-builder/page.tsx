@@ -1698,6 +1698,16 @@ function BusinessStudioPanel({
                   placeholder="Ajakan singkat sebelum daftar menu."
                 />
               </Field>
+              <Field label="Teks notice katalog (saat belum terima pesanan online)">
+                <Textarea
+                  value={String(menuSection.props?.catalog_notice || "")}
+                  onChange={(event) =>
+                    onSectionPropChange(menuSection.id, "catalog_notice", event.target.value)
+                  }
+                  className="min-h-20"
+                  placeholder="Mis. Katalog produk kami. Pesan langsung di tempat / hubungi kami."
+                />
+              </Field>
               <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3 dark:border-white/10">
                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                   Tampilkan harga

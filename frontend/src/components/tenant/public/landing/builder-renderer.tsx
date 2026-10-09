@@ -16,6 +16,7 @@ import { MenuSectionBody } from "./menu-section";
 import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
 import { ActivePricingBanner } from "./active-pricing-banner";
 import { getLandingPresetTone } from "./theme-preset";
+import { catalogLabels } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import {
   type BookingFormConfig,
@@ -128,7 +129,7 @@ export function LandingBuilderRenderer({
     tagline: normalizedProfile.tagline || "Booking online yang lebih cepat dan jelas.",
     description:
       normalizedProfile.about_us ||
-      "Kelola tampilan halaman publik yang lebih sesuai dengan karakter bisnis kamu.",
+      `Selamat datang di ${normalizedProfile.name || "bisnis kami"}.`,
     features: normalizedProfile.features?.length
       ? normalizedProfile.features
       : ["Fleksibel", "Cepat", "Bisa diubah tenant"],
@@ -523,7 +524,18 @@ function renderSection({
           </div>
         </section>
       );
-    case "menu":
+    case "menu": {
+      // Default adaptif jenis bisnis: F&B → "Menu/Pilih menu favoritmu";
+      // non-F&B (bengkel/cuci/retail) → "Katalog/Produk". Tetap bisa di-override
+      // lewat section.props di Page Builder.
+      const menuLabels = catalogLabels(profile.business_category);
+      const menuTitleDefault = menuLabels.title; // "Menu" | "Katalog"
+      const menuDescDefault = menuLabels.isFnb
+        ? "Pilih menu favoritmu."
+        : `Lihat ${menuLabels.noun} & layanan kami.`;
+      // Teks notice katalog-saja (editable; default adaptif).
+      const catalogNoticeDefault = `Katalog ${menuLabels.noun} kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat.`;
+      const catalogNoticeText = String(section.props?.catalog_notice || catalogNoticeDefault);
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
@@ -535,10 +547,10 @@ function renderSection({
           >
             <div className="mb-10 space-y-4 text-center">
               <h2 className={cn("text-4xl font-[1000] uppercase italic tracking-tighter md:text-6xl", themeVisuals.heroTitleClass)}>
-                {String(section.props?.title || "Menu")}
+                {String(section.props?.title || menuTitleDefault)}
               </h2>
               <p className={cn("mx-auto max-w-2xl text-sm font-medium md:text-base", themeVisuals.bodyClass)}>
-                {String(section.props?.description || "Pilih menu favoritmu.")}
+                {String(section.props?.description || menuDescDefault)}
               </p>
             </div>
             <div className="mx-auto w-full max-w-[1180px]">
@@ -566,6 +578,7 @@ function renderSection({
                             : "catalog"
                     }
                     tableLabel={tableLabel}
+                    catalogNoticeText={catalogNoticeText}
                     primaryColor={theme.primary_color}
                     preset={theme.preset}
                     radiusStyle={theme.radius_style}
@@ -590,6 +603,7 @@ function renderSection({
           </div>
         </section>
       );
+    }
     case "gallery":
       const galleryImages = (profile.gallery || []).filter((image) => Boolean(image?.trim()));
       // Pratinjau owner: galeri kosong tetap dirender sebagai slot hantu
