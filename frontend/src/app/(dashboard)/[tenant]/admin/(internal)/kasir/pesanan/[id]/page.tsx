@@ -8,6 +8,9 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { hasTenantFeature } from "@/lib/plan-access";
+import { uploadImage } from "@/lib/upload";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -53,6 +56,7 @@ type Order = {
   balance_due: number;
   discount_amount?: number;
   promo_code?: string;
+  reward_redeemed_at?: string | null;
   channel: string;
   table_label?: string;
   customer_name?: string;
@@ -84,6 +88,13 @@ const EVENT_LABEL: Record<string, string> = {
 
 export default function KasirPesananDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { user } = useAdminSession();
+  const rewardEnabled = user
+    ? hasTenantFeature(
+        user as Parameters<typeof hasTenantFeature>[0],
+        "membership_reward_redeem_enabled",
+      )
+    : false;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"pay" | "cancel" | null>(null);
@@ -92,6 +103,8 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [note, setNote] = useState("");
   const [promoInput, setPromoInput] = useState("");
   const [promoBusy, setPromoBusy] = useState(false);
+  const [proofUrl, setProofUrl] = useState("");
+  const [uploadingProof, setUploadingProof] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -169,10 +182,12 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
         await api.post(`/sales-orders/${order.id}/manual-payment`, {
           method: methodCode,
           ...(note.trim() ? { note: note.trim() } : {}),
+          ...(proofUrl ? { proof_url: proofUrl } : {}),
         });
         toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
       }
       setNote("");
+      setProofUrl("");
       await load();
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -208,6 +223,36 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(msg || "Gagal menghapus promo");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const applyReward = async () => {
+    if (!order) return;
+    setPromoBusy(true);
+    try {
+      await api.post(`/sales-orders/${order.id}/apply-reward`, {});
+      toast.success("Reward diterapkan");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Reward tidak tersedia untuk pelanggan ini");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const removeReward = async () => {
+    if (!order) return;
+    setPromoBusy(true);
+    try {
+      await api.delete(`/sales-orders/${order.id}/reward`);
+      toast.success("Reward dilepas");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal melepas reward");
     } finally {
       setPromoBusy(false);
     }
@@ -323,8 +368,23 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           </div>
         ) : null}
         {unpaid ? (
-          <div className="border-t border-slate-100 px-4 py-3 dark:border-white/5">
-            {order.promo_code ? (
+          <div className="space-y-2 border-t border-slate-100 px-4 py-3 dark:border-white/5">
+            {/* Reward XOR promo (mirror kasir mobile). */}
+            {order.reward_redeemed_at ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  Reward member aktif
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void removeReward()}
+                  disabled={promoBusy}
+                  className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50"
+                >
+                  Lepas
+                </button>
+              </div>
+            ) : order.promo_code ? (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   Promo {order.promo_code} aktif
@@ -339,22 +399,34 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                 </button>
               </div>
             ) : (
-              <div className="flex gap-2">
-                <input
-                  value={promoInput}
-                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                  placeholder="Kode promo"
-                  className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
-                />
-                <button
-                  type="button"
-                  onClick={() => void applyPromo()}
-                  disabled={promoBusy || !promoInput.trim()}
-                  className="h-10 shrink-0 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-50 dark:border-white/10 dark:text-slate-200"
-                >
-                  {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Terapkan"}
-                </button>
-              </div>
+              <>
+                <div className="flex gap-2">
+                  <input
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                    placeholder="Kode promo"
+                    className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void applyPromo()}
+                    disabled={promoBusy || !promoInput.trim()}
+                    className="h-10 shrink-0 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-50 dark:border-white/10 dark:text-slate-200"
+                  >
+                    {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Terapkan"}
+                  </button>
+                </div>
+                {rewardEnabled && order.customer_name ? (
+                  <button
+                    type="button"
+                    onClick={() => void applyReward()}
+                    disabled={promoBusy}
+                    className="h-10 w-full rounded-xl border border-emerald-200 text-sm font-bold text-emerald-700 disabled:opacity-50 dark:border-emerald-500/30 dark:text-emerald-300"
+                  >
+                    Pakai reward member
+                  </button>
+                ) : null}
+              </>
             )}
           </div>
         ) : null}
@@ -409,12 +481,44 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
             ) : null}
 
             {!selectedIsCash ? (
-              <input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Catatan pembayaran (opsional)"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
-              />
+              <div className="space-y-2">
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Catatan pembayaran (opsional)"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+                />
+                <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-500 dark:border-white/15 dark:text-slate-300">
+                  {uploadingProof ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Mengunggah…
+                    </>
+                  ) : proofUrl ? (
+                    "Bukti terunggah · ganti"
+                  ) : (
+                    "Upload bukti bayar (opsional)"
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={uploadingProof}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingProof(true);
+                      try {
+                        setProofUrl(await uploadImage(file));
+                        toast.success("Bukti terunggah");
+                      } catch {
+                        toast.error("Gagal mengunggah bukti");
+                      } finally {
+                        setUploadingProof(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
             ) : null}
 
             <div className="flex gap-2">

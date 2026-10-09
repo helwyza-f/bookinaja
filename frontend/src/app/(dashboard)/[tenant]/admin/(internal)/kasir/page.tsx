@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
+import { uploadImage } from "@/lib/upload";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -76,6 +77,8 @@ export default function KasirPage() {
   const [payNote, setPayNote] = useState("");
   const [cashReceived, setCashReceived] = useState("");
   const [keepOpen, setKeepOpen] = useState(false);
+  const [proofUrl, setProofUrl] = useState("");
+  const [uploadingProof, setUploadingProof] = useState(false);
 
   // Tinggi header sticky berubah-ubah (banner stale kas muncul/hilang) — cart
   // panel desktop mengukur ini via ResizeObserver supaya top-offset & max-height
@@ -261,11 +264,13 @@ export default function KasirPage() {
         await api.post(`/sales-orders/${orderId}/manual-payment`, {
           method: methodCode,
           ...(payNote.trim() ? { note: payNote.trim() } : {}),
+          ...(proofUrl ? { proof_url: proofUrl } : {}),
           ...(keepOpen ? { keep_open: true } : {}),
         });
         toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
       }
       setPayNote("");
+      setProofUrl("");
       setCashReceived("");
       setKeepOpen(false);
       clearCart();
@@ -529,6 +534,10 @@ export default function KasirPage() {
               onCashReceived={setCashReceived}
               keepOpen={keepOpen}
               onKeepOpen={setKeepOpen}
+              proofUrl={proofUrl}
+              onProof={setProofUrl}
+              uploadingProof={uploadingProof}
+              onUploadingProof={setUploadingProof}
             />
           </div>
         </aside>
@@ -593,6 +602,10 @@ export default function KasirPage() {
               onCashReceived={setCashReceived}
               keepOpen={keepOpen}
               onKeepOpen={setKeepOpen}
+              proofUrl={proofUrl}
+              onProof={setProofUrl}
+              uploadingProof={uploadingProof}
+              onUploadingProof={setUploadingProof}
               hideHeader
             />
           </div>
@@ -625,6 +638,10 @@ function CartBody({
   onCashReceived,
   keepOpen,
   onKeepOpen,
+  proofUrl,
+  onProof,
+  uploadingProof,
+  onUploadingProof,
   hideHeader,
 }: {
   cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
@@ -649,6 +666,10 @@ function CartBody({
   onCashReceived: (v: string) => void;
   keepOpen: boolean;
   onKeepOpen: (v: boolean) => void;
+  proofUrl: string;
+  onProof: (v: string) => void;
+  uploadingProof: boolean;
+  onUploadingProof: (v: boolean) => void;
   hideHeader?: boolean;
 }) {
   const empty = cartLines.length === 0;
@@ -757,12 +778,44 @@ function CartBody({
           </div>
         ) : null}
         {!isCash ? (
-          <input
-            value={note}
-            onChange={(e) => onNote(e.target.value)}
-            placeholder="Catatan pembayaran (opsional)"
-            className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
-          />
+          <div className="mb-2 space-y-2">
+            <input
+              value={note}
+              onChange={(e) => onNote(e.target.value)}
+              placeholder="Catatan pembayaran (opsional)"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+            />
+            <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-500 dark:border-white/15 dark:text-slate-300">
+              {uploadingProof ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Mengunggah…
+                </>
+              ) : proofUrl ? (
+                "Bukti terunggah · ganti"
+              ) : (
+                "Upload bukti bayar (opsional)"
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={uploadingProof}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  onUploadingProof(true);
+                  try {
+                    onProof(await uploadImage(file));
+                    toast.success("Bukti terunggah");
+                  } catch {
+                    toast.error("Gagal mengunggah bukti");
+                  } finally {
+                    onUploadingProof(false);
+                  }
+                }}
+              />
+            </label>
+          </div>
         ) : null}
         {isCash && !keepOpen ? (
           <div className="mb-2 space-y-1.5">
