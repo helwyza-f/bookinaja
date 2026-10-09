@@ -366,11 +366,13 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   // F&B → chip kategori kanonik (Makanan/Minuman/Snack) + default "Makanan";
   // non-F&B → tanpa kanonik, kategori bebas lewat "+ Baru".
   late final bool _isFnb;
+  late final CatalogLabels _labels;
 
   @override
   void initState() {
     super.initState();
-    _isFnb = isFnbCategory(context.read<AuthController>().businessCategory);
+    _labels = catalogLabels(context.read<AuthController>().businessCategory);
+    _isFnb = _labels.isFnb;
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
     _price = TextEditingController(text: e != null && e.price > 0 ? rupiah(e.price) : '');
@@ -468,7 +470,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
         title: const Text('Hapus item?', style: BKText.title),
-        content: Text('“${widget.existing!.name}” akan dihapus permanen dari menu.',
+        content: Text('“${widget.existing!.name}” akan dihapus permanen dari ${_labels.noun}.',
             style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
@@ -520,7 +522,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                       Text(_isEdit ? 'Edit item' : 'Tambah item',
                           style: BKText.t17),
                       const SizedBox(height: 1),
-                      const Text('Menu', style: BKText.hintN),
+                      Text(_labels.title, style: BKText.hintN),
                     ]),
                   ),
                   IconButton(
@@ -542,10 +544,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                       if (_imageUrl == null && _localPreview == null && !_uploading)
                         Expanded(
                           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Tambah foto menu',
+                            Text('Tambah foto ${_labels.noun}',
                                 style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                             SizedBox(height: 3),
-                            Text('Menu berfoto lebih menonjol di katalog kasir',
+                            Text('${_labels.nounCap} berfoto lebih menonjol di katalog kasir',
                                 style: BKText.hintN.copyWith(height: 1.3)),
                           ]),
                         )
@@ -558,14 +560,14 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     const SizedBox(height: 14),
                     // Nama & Harga sebaris (kiri–kanan).
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(flex: 3, child: _field('Nama item', _name, hint: 'mis. Nasi Goreng')),
+                      Expanded(flex: 3, child: _field('Nama item', _name, hint: _isFnb ? 'mis. Nasi Goreng' : 'mis. Paket cuci')),
                       const SizedBox(width: 12),
                       Expanded(flex: 2, child: _field('Harga (Rp)', _price, hint: '25.000', keyboard: TextInputType.number, onChanged: _onPriceChanged)),
                     ]),
                     const SizedBox(height: 14),
                     _categorySelector(),
                     const SizedBox(height: 14),
-                    _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat menu', maxLines: 2),
+                    _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat ${_labels.noun}', maxLines: 2),
                     const SizedBox(height: 14),
                     _availabilityToggle(),
                     // Bagian stok hanya muncul bila modul Stok & Inventory aktif.
