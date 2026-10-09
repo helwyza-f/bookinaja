@@ -92,13 +92,10 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
   { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", group: "sell", modes: ["booking_only", "booking_pos"] },
   { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", group: "sell", modes: ["booking_only", "booking_pos"] },
-  // IA F4: satu destinasi harian "Pesanan" (papan order terbuka). Alur buat
-  // order (Kasir) jadi tombol "Order baru" di dalam board (mirror bottom-nav
-  // mobile: slot "Pesanan" + tombol tengah "Order kasir"). Di `pos_only` item
-  // Kasir dilebur ke tombol itu; `booking_pos` tetap punya entri Kasir eksplisit
-  // karena walk-in/customer di sana opsional (toggle Mode Aplikasi).
+  // "Pesanan" = papan order terbuka; "Kasir" = alur buat order. Keduanya nav
+  // harian (tombol "Order baru" di board Pesanan tetap ada sbg shortcut).
   { label: "Pesanan", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
-  { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["booking_pos"], requiresKasir: true },
+  { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
   { label: "Laporan", icon: ReceiptText, href: "/admin/reports", group: "finance" },
   // --- "Lainnya" (collapsible) — dipakai sesekali, bukan tiap menit ---
   { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"], secondary: true },
