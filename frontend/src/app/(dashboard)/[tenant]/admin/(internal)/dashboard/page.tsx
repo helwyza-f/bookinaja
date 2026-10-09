@@ -234,6 +234,10 @@ export default function DashboardPage() {
   );
   const tenantId = sessionUser?.tenant_id || "";
   const ownerOnly = role === "owner";
+  // Mode-aware section gating: pos_only tak punya booking/resource → sembunyikan
+  // panel booking-framed (sesi lantai, leaderboard resource/booking) agar
+  // dashboard pos fokus ke pendapatan + antrian, bukan jargon booking.
+  const bookingEnabled = appMode !== "pos_only";
   const canReadBookings =
     ownerOnly ||
     hasPermission({ role, permission_keys: permissions }, "bookings.read");
@@ -1173,8 +1177,16 @@ export default function DashboardPage() {
         />
       ) : (
         <>
-          {canReadBookings ? (
-            <section className="grid gap-3 xl:grid-cols-[1.55fr_0.85fr]">
+          {(bookingEnabled && canReadBookings) || canManagePos ? (
+            <section
+              className={cn(
+                "grid gap-3",
+                bookingEnabled && canReadBookings
+                  ? "xl:grid-cols-[1.55fr_0.85fr]"
+                  : "",
+              )}
+            >
+              {bookingEnabled && canReadBookings ? (
               <DashboardPanel
                 eyebrow="Live"
                 title="Sedang berjalan"
@@ -1202,6 +1214,7 @@ export default function DashboardPage() {
                   </div>
                 ) : null}
               </DashboardPanel>
+              ) : null}
 
               <DashboardPanel
                 eyebrow="Prioritas"
@@ -1225,7 +1238,12 @@ export default function DashboardPage() {
           ) : null}
 
           {ownerOnly ? (
-            <section className="grid gap-3 xl:grid-cols-[1.5fr_0.85fr]">
+            <section
+              className={cn(
+                "grid gap-3",
+                bookingEnabled ? "xl:grid-cols-[1.5fr_0.85fr]" : "",
+              )}
+            >
               <DashboardLineChartPanel
                 eyebrow="7 hari"
                 title="Tren pendapatan"
@@ -1236,6 +1254,7 @@ export default function DashboardPage() {
                 formatValue={(value) => `Rp ${formatIDR(value)}`}
               />
 
+              {bookingEnabled ? (
               <DashboardPanel
                 eyebrow="Transaksi"
                 title="Transaksi terbaru"
@@ -1292,9 +1311,11 @@ export default function DashboardPage() {
                   </Button>
                 </div>
               </DashboardPanel>
+              ) : null}
             </section>
           ) : null}
 
+          {bookingEnabled ? (
           <section className="grid gap-3 xl:grid-cols-[1fr_1fr]">
             <DashboardLeaderboardPanel
               eyebrow="Resource"
@@ -1320,6 +1341,7 @@ export default function DashboardPage() {
               }
             />
           </section>
+          ) : null}
 
           {!ownerOnly && quickActions.length === 0 ? (
             <DashboardPanel
