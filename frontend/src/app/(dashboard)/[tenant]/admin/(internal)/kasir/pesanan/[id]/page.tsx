@@ -51,6 +51,8 @@ type Order = {
   grand_total: number;
   paid_amount: number;
   balance_due: number;
+  discount_amount?: number;
+  promo_code?: string;
   channel: string;
   table_label?: string;
   customer_name?: string;
@@ -88,6 +90,8 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [methodCode, setMethodCode] = useState("cash");
   const [note, setNote] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [promoBusy, setPromoBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -175,6 +179,37 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       toast.error(msg || "Gagal menyelesaikan pembayaran");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const applyPromo = async () => {
+    if (!order || !promoInput.trim()) return;
+    setPromoBusy(true);
+    try {
+      await api.post(`/sales-orders/${order.id}/apply-promo`, { code: promoInput.trim() });
+      toast.success("Promo diterapkan");
+      setPromoInput("");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Kode promo tidak valid");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const removePromo = async () => {
+    if (!order) return;
+    setPromoBusy(true);
+    try {
+      await api.delete(`/sales-orders/${order.id}/promo`);
+      toast.success("Promo dihapus");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal menghapus promo");
+    } finally {
+      setPromoBusy(false);
     }
   };
 
@@ -266,7 +301,18 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
             </div>
           ))}
         </div>
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm font-bold dark:border-white/5">
+        {(order.discount_amount || 0) > 0 ? (
+          <div className="flex items-center justify-between border-t border-slate-100 px-4 pt-3 text-xs text-emerald-600 dark:border-white/5 dark:text-emerald-400">
+            <span>Diskon promo{order.promo_code ? ` · ${order.promo_code}` : ""}</span>
+            <span className="tabular-nums">−{formatIDR(order.discount_amount || 0)}</span>
+          </div>
+        ) : null}
+        <div
+          className={cn(
+            "flex items-center justify-between px-4 py-3 text-sm font-bold",
+            (order.discount_amount || 0) > 0 ? "" : "border-t border-slate-100 dark:border-white/5",
+          )}
+        >
           <span>Total</span>
           <span className="tabular-nums">{formatIDR(order.grand_total)}</span>
         </div>
@@ -274,6 +320,42 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           <div className="flex items-center justify-between px-4 pb-3 text-xs text-slate-500 dark:text-slate-400">
             <span>Terbayar</span>
             <span className="tabular-nums">{formatIDR(order.paid_amount)}</span>
+          </div>
+        ) : null}
+        {unpaid ? (
+          <div className="border-t border-slate-100 px-4 py-3 dark:border-white/5">
+            {order.promo_code ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Promo {order.promo_code} aktif
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void removePromo()}
+                  disabled={promoBusy}
+                  className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50"
+                >
+                  Hapus
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder="Kode promo"
+                  className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+                />
+                <button
+                  type="button"
+                  onClick={() => void applyPromo()}
+                  disabled={promoBusy || !promoInput.trim()}
+                  className="h-10 shrink-0 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-50 dark:border-white/10 dark:text-slate-200"
+                >
+                  {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Terapkan"}
+                </button>
+              </div>
+            )}
           </div>
         ) : null}
       </div>
