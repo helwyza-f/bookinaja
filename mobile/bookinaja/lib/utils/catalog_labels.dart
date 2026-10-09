@@ -17,10 +17,18 @@ const _makan = {
   'kedai_minuman',
 };
 
-/// True bila kategori bisnis termasuk F&B.
+/// True bila slug kategori memang F&B (keanggotaan murni; kosong = false).
+/// Dipakai saat kategori sudah pasti terisi (mis. aksen feed Jelajah).
+bool isMakanCategory(String? category) {
+  return _makan.contains((category ?? '').trim().toLowerCase());
+}
+
+/// True bila kategori bisnis termasuk F&B — atau KOSONG (tenant belum/transient;
+/// default F&B agar istilah katalog cafe-friendly). Beda dari [isMakanCategory]
+/// pada perlakuan kosong.
 bool isFnbCategory(String? businessCategory) {
   final v = (businessCategory ?? '').trim().toLowerCase();
-  return v.isEmpty || _makan.contains(v);
+  return v.isEmpty || isMakanCategory(v);
 }
 
 /// Istilah katalog untuk sebuah kategori bisnis.

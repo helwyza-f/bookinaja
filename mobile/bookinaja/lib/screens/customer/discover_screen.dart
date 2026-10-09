@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../realtime/realtime_bus.dart';
 import '../../realtime/realtime_event.dart';
 import '../../theme.dart';
+import '../../utils/catalog_labels.dart';
 import '../../ui/bk_image.dart';
 import '../../ui/responsive.dart';
 import '../../ui/toast.dart';
@@ -942,14 +943,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 }
 
 /// Kategori F&B kanonik → diwarnai oranye "Makan"; sisanya biru "Booking".
-bool _catIsMakan(String key) => const {
-      'cafe',
-      'restaurant',
-      'rumah_makan',
-      'fast_food',
-      'bakery',
-      'kedai_minuman',
-    }.contains(key);
+// Satu sumber kebenaran set F&B: utils/catalog_labels.dart (isMakanCategory).
+bool _catIsMakan(String key) => isMakanCategory(key);
 
 /// Ikon Material per kategori kanonik (sinkron dgn taxonomy backend).
 IconData _catIcon(String key) {
