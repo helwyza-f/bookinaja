@@ -681,6 +681,10 @@ type Tenant struct {
 	ReceiptWhatsAppText string     `db:"receipt_whatsapp_text" json:"receipt_whatsapp_text"`
 	ReceiptTemplate     string     `db:"receipt_template" json:"receipt_template"`
 	ReceiptShowAddons   bool       `db:"receipt_show_addons" json:"receipt_show_addons"`
+	ReceiptShowTitle    bool       `db:"receipt_show_title" json:"receipt_show_title"`
+	ReceiptShowSubtitle bool       `db:"receipt_show_subtitle" json:"receipt_show_subtitle"`
+	ReceiptShowAddress  bool       `db:"receipt_show_address" json:"receipt_show_address"`
+	ReceiptShowFooter   bool       `db:"receipt_show_footer" json:"receipt_show_footer"`
 	ReceiptChannel      string     `db:"receipt_channel" json:"receipt_channel"`
 	ReceiptLogoURL      string     `db:"receipt_logo_url" json:"receipt_logo_url"`
 	ReceiptAddress      string     `db:"receipt_address" json:"receipt_address"`

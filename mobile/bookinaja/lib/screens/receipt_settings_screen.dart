@@ -245,11 +245,11 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       }
       final s = _collect();
       final ok = await _printer.printReceipt(
-        title: s.title,
-        subtitle: s.subtitle,
-        address: s.address,
+        title: s.showTitle ? s.title : '',
+        subtitle: s.showSubtitle ? s.subtitle : '',
+        address: s.showAddress ? s.address : '',
         body: s.renderBody(posOnly: _posOnly),
-        footer: s.footer,
+        footer: s.showFooter ? s.footer : '',
         logoUrl: s.logoUrl,
         paperSize: s.paperSize,
         headerAlign: s.headerAlign,
@@ -315,17 +315,21 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
                     _logoCard(),
                     const SizedBox(height: 18),
                     _label('BRANDING'),
-                    _field('Judul nota', _title, hint: 'Struk Bookinaja', onChanged: _touch),
+                    _field('Judul nota', _title, hint: 'Struk Bookinaja', onChanged: _touch,
+                        show: _s.showTitle, onToggle: (v) => setState(() => _s = _s.copyWith(showTitle: v))),
                     const SizedBox(height: 10),
-                    _field('Subjudul', _subtitle, hint: 'Bukti transaksi resmi', onChanged: _touch),
+                    _field('Subjudul', _subtitle, hint: 'Bukti transaksi resmi', onChanged: _touch,
+                        show: _s.showSubtitle, onToggle: (v) => setState(() => _s = _s.copyWith(showSubtitle: v))),
                     const SizedBox(height: 10),
                     _field('Alamat', _address,
-                        hint: 'Alamat yang tampil di struk', maxLines: 2, onChanged: _touch),
+                        hint: 'Alamat yang tampil di struk', maxLines: 3, onChanged: _touch,
+                        show: _s.showAddress, onToggle: (v) => setState(() => _s = _s.copyWith(showAddress: v))),
                     const SizedBox(height: 10),
-                    _field('Footer', _footer, hint: 'Terima kasih sudah berkunjung', onChanged: _touch),
+                    _field('Footer', _footer, hint: 'Terima kasih sudah berkunjung', maxLines: 4, onChanged: _touch,
+                        show: _s.showFooter, onToggle: (v) => setState(() => _s = _s.copyWith(showFooter: v))),
                     const SizedBox(height: 10),
                     _field('Teks WhatsApp', _waText,
-                        hint: 'Pesan pengiring saat struk dikirim via WhatsApp', maxLines: 2, onChanged: _touch),
+                        hint: 'Pesan pengiring saat struk dikirim via WhatsApp', maxLines: 3, onChanged: _touch),
                     const SizedBox(height: 18),
                     _label('TATA LETAK'),
                     _layoutCard(),
@@ -796,13 +800,13 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
               ),
               const SizedBox(height: 6),
             ],
-            if (s.title.isNotEmpty)
+            if (s.showTitle && s.title.isNotEmpty)
               Text(s.title, textAlign: headerText,
                   style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w900, color: ink)),
-            if (s.subtitle.isNotEmpty)
+            if (s.showSubtitle && s.subtitle.isNotEmpty)
               Text(s.subtitle, textAlign: headerText,
                   style: const TextStyle(fontSize: 10, color: ink)),
-            if (s.address.isNotEmpty)
+            if (s.showAddress && s.address.isNotEmpty)
               Text(s.address, textAlign: headerText,
                   style: const TextStyle(fontSize: 9.5, color: ink, height: 1.3)),
           ]),
@@ -810,7 +814,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           // Body rincian (selalu kiri, monospace). Gaya menyesuaikan mode.
           Text(s.renderBody(posOnly: _posOnly),
               style: const TextStyle(fontSize: 9.5, fontFamily: 'monospace', color: ink, height: 1.5)),
-          if (s.footer.isNotEmpty) ...[
+          if (s.showFooter && s.footer.isNotEmpty) ...[
             dashed(),
             Text(s.footer,
                 textAlign: _textAlignFor(s.footerAlign),
@@ -828,13 +832,38 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
       );
 
   Widget _field(String label, TextEditingController controller,
-      {String? hint, int maxLines = 1, VoidCallback? onChanged}) {
+      {String? hint, int maxLines = 1, VoidCallback? onChanged, bool? show, ValueChanged<bool>? onToggle}) {
+    // Saat punya toggle & dimatikan, baris ini tak tampil di nota — redupkan
+    // field agar jelas (teks tetap tersimpan, bisa diedit).
+    final hidden = show == false;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+      Row(children: [
+        Expanded(
+          child: Text(label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+        ),
+        if (show != null) ...[
+          Text(hidden ? 'Disembunyikan' : 'Tampil',
+              style: BKText.micro.copyWith(fontWeight: FontWeight.w600, color: hidden ? BK.ink3 : BK.live)),
+          const SizedBox(width: 4),
+          Transform.scale(
+            scale: 0.8,
+            child: Switch(
+              value: show,
+              activeThumbColor: BK.accent,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onChanged: onToggle,
+            ),
+          ),
+        ],
+      ]),
       const SizedBox(height: 5),
-      TextField(
+      Opacity(
+        opacity: hidden ? 0.5 : 1,
+        child: TextField(
         controller: controller,
         maxLines: maxLines,
+        minLines: 1,
+        keyboardType: maxLines == 1 ? TextInputType.text : TextInputType.multiline,
         onChanged: onChanged == null ? null : (_) => onChanged(),
         style: BKText.bodyN.copyWith(color: BK.ink),
         decoration: InputDecoration(
@@ -851,6 +880,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
         ),
+      ),
       ),
     ]);
   }

@@ -1205,10 +1205,18 @@ func (h *Handler) UpdateReceiptSettings(c *gin.Context) {
 	// key yang absen sebagai TRUE (default kolom & perilaku lama = add-on tampil);
 	// hanya nilai `false` eksplisit dari mobile yang menyembunyikan rincian add-on.
 	var probe struct {
-		ReceiptShowAddons *bool `json:"receipt_show_addons"`
+		ReceiptShowAddons   *bool `json:"receipt_show_addons"`
+		ReceiptShowTitle    *bool `json:"receipt_show_title"`
+		ReceiptShowSubtitle *bool `json:"receipt_show_subtitle"`
+		ReceiptShowAddress  *bool `json:"receipt_show_address"`
+		ReceiptShowFooter   *bool `json:"receipt_show_footer"`
 	}
 	_ = c.ShouldBindBodyWith(&probe, binding.JSON)
 	req.ReceiptShowAddons = probe.ReceiptShowAddons == nil || *probe.ReceiptShowAddons
+	req.ReceiptShowTitle = probe.ReceiptShowTitle == nil || *probe.ReceiptShowTitle
+	req.ReceiptShowSubtitle = probe.ReceiptShowSubtitle == nil || *probe.ReceiptShowSubtitle
+	req.ReceiptShowAddress = probe.ReceiptShowAddress == nil || *probe.ReceiptShowAddress
+	req.ReceiptShowFooter = probe.ReceiptShowFooter == nil || *probe.ReceiptShowFooter
 
 	updated, err := h.service.UpdateReceiptSettings(c.Request.Context(), actorID, tID, req)
 	if err != nil {
