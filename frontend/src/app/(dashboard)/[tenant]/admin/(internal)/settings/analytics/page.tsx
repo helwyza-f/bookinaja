@@ -199,7 +199,11 @@ const buildDateSpine = (days: number) =>
   });
 
 export default function SettingsAnalyticsPage() {
-  const { user } = useAdminSession();
+  const { user, appMode, kasirEnabled } = useAdminSession();
+  // Mode-aware: pos_only tak punya booking → sembunyikan metrik/booking;
+  // booking_only tanpa kasir tak punya direct sale → sembunyikan POS.
+  const bookingEnabled = appMode !== "pos_only";
+  const posActive = appMode !== "booking_only" || kasirEnabled;
   const role = String(user?.role || "staff").toLowerCase();
   const permissions = user?.permission_keys || [];
   const tenantId = user?.tenant_id || "";
@@ -676,22 +680,26 @@ export default function SettingsAnalyticsPage() {
               tone="indigo"
               loading={loading}
             />
-            <DashboardMetricCard
-              label="Revenue booking"
-              value={`Rp ${formatIDR(summary.bookingRevenue)}`}
-              hint={`${Number(bookingSummary?.bookings_count || 0)} booking`}
-              icon={CalendarClock}
-              tone="cyan"
-              loading={loading}
-            />
-            <DashboardMetricCard
-              label="Revenue direct sale"
-              value={`Rp ${formatIDR(summary.posRevenue)}`}
-              hint={`${salesSummary.ordersCount} order`}
-              icon={Wallet}
-              tone="emerald"
-              loading={loading}
-            />
+            {bookingEnabled ? (
+              <DashboardMetricCard
+                label="Revenue booking"
+                value={`Rp ${formatIDR(summary.bookingRevenue)}`}
+                hint={`${Number(bookingSummary?.bookings_count || 0)} booking`}
+                icon={CalendarClock}
+                tone="cyan"
+                loading={loading}
+              />
+            ) : null}
+            {posActive ? (
+              <DashboardMetricCard
+                label="Revenue direct sale"
+                value={`Rp ${formatIDR(summary.posRevenue)}`}
+                hint={`${salesSummary.ordersCount} order`}
+                icon={Wallet}
+                tone="emerald"
+                loading={loading}
+              />
+            ) : null}
             <DashboardMetricCard
               label="Pengeluaran"
               value={`Rp ${formatIDR(summary.expenseTotal)}`}
@@ -752,8 +760,12 @@ export default function SettingsAnalyticsPage() {
                 <InfoChip label="Period end" value={formatPeriodEnd(subscription?.current_period_end)} />
                 <InfoChip label="Need action" value={`${actionFeed.length} antrean`} />
                 <InfoChip label="Customers" value={`${customers.length} customer`} />
-                <InfoChip label="POS settled" value={`${salesSummary.settledCount} order`} />
-                <InfoChip label="Resource" value={`${resources.length} unit`} />
+                {posActive ? (
+                  <InfoChip label="POS settled" value={`${salesSummary.settledCount} order`} />
+                ) : null}
+                {bookingEnabled ? (
+                  <InfoChip label="Resource" value={`${resources.length} unit`} />
+                ) : null}
               </div>
             </DashboardPanel>
 
@@ -813,7 +825,7 @@ function AnalyticsHero({
             Analytics
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Pantau booking, direct sale, pengeluaran, dan performa tenant.
+            Pantau pemasukan, pengeluaran, dan performa tenant.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button onClick={onRefresh} variant="outline" className="h-9 rounded-xl px-3">
