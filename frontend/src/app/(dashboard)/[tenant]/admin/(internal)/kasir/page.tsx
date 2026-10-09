@@ -86,12 +86,9 @@ export default function KasirPage() {
   const [saving, setSaving] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [methods, setMethods] = useState<PaymentMethod[]>([CASH_METHOD]);
-  const [methodCode, setMethodCode] = useState("cash");
-  const [payNote, setPayNote] = useState("");
-  const [cashReceived, setCashReceived] = useState("");
-  const [keepOpen, setKeepOpen] = useState(false);
-  const [proofUrl, setProofUrl] = useState("");
-  const [uploadingProof, setUploadingProof] = useState(false);
+  // Sheet pembayaran (mirror PosPaymentSheet mobile) — selalu muncul saat tekan
+  // Bayar, walau cuma tunai: pilih metode, nominal cepat/custom, kembalian.
+  const [paySheetOpen, setPaySheetOpen] = useState(false);
 
   // Pelanggan + promo + reward di tingkat keranjang (mirror PosController mobile).
   // Promo/reward butuh order id di server, jadi sebuah "pending order" dibuat
@@ -180,9 +177,6 @@ export default function KasirPage() {
       })
       .catch(() => setMethods([CASH_METHOD]));
   }, []);
-
-  const selectedMethod = methods.find((m) => m.code === methodCode) || CASH_METHOD;
-  const selectedIsCash = isCashMethod(selectedMethod);
 
   const catalogById = useMemo(() => {
     const map: Record<string, CatalogItem> = {};
@@ -433,37 +427,36 @@ export default function KasirPage() {
     }
   };
 
-  // Reset form bayar + keranjang + pelanggan setelah checkout tuntas.
+  // Reset keranjang + pelanggan + sheet setelah checkout tuntas.
   const afterCheckout = () => {
-    setPayNote("");
-    setProofUrl("");
-    setCashReceived("");
-    setKeepOpen(false);
     setCustomer(null);
     resetOrderState();
     setCart({});
     setSheetOpen(false);
+    setPaySheetOpen(false);
   };
 
-  const pay = async () => {
+  // Eksekusi pembayaran dari sheet. cashReceived hanya untuk tampilan kembalian
+  // (tak dikirim — settle-cash tak butuh). Mirror PosController.pay* mobile.
+  const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean }) => {
     if (cartLines.length === 0) return;
     setSaving(true);
     try {
       // Pakai ulang pending order (promo/reward sudah menempel di sana) atau buat baru.
       const orderId = await ensureOrder();
-      if (selectedIsCash) {
+      if (opts.isCash) {
         await api.post(`/sales-orders/${orderId}/settle-cash`, {
-          payment_method: methodCode,
-          ...(keepOpen ? { keep_open: true } : {}),
+          payment_method: opts.methodCode,
+          ...(opts.keepOpen ? { keep_open: true } : {}),
         });
-        toast.success(keepOpen ? "Pembayaran dicatat — bon tetap buka" : `Lunas — ${formatIDR(effectiveTotal)}`);
+        toast.success(opts.keepOpen ? "Pembayaran dicatat — bon tetap buka" : `Lunas — ${formatIDR(effectiveTotal)}`);
         void cash.reload();
       } else {
         await api.post(`/sales-orders/${orderId}/manual-payment`, {
-          method: methodCode,
-          ...(payNote.trim() ? { note: payNote.trim() } : {}),
-          ...(proofUrl ? { proof_url: proofUrl } : {}),
-          ...(keepOpen ? { keep_open: true } : {}),
+          method: opts.methodCode,
+          ...(opts.note.trim() ? { note: opts.note.trim() } : {}),
+          ...(opts.proofUrl ? { proof_url: opts.proofUrl } : {}),
+          ...(opts.keepOpen ? { keep_open: true } : {}),
         });
         toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
       }
@@ -690,7 +683,7 @@ export default function KasirPage() {
               onAdd={addKey}
               onDec={decKey}
               onClear={clearCart}
-              onPay={pay}
+              onPay={() => setPaySheetOpen(true)}
               onOpenBon={openBon}
               customer={customer}
               onOpenCustomer={() => setCustomerOpen(true)}
@@ -705,20 +698,6 @@ export default function KasirPage() {
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
-              methods={methods}
-              methodCode={methodCode}
-              onSelectMethod={setMethodCode}
-              isCash={selectedIsCash}
-              note={payNote}
-              onNote={setPayNote}
-              cashReceived={cashReceived}
-              onCashReceived={setCashReceived}
-              keepOpen={keepOpen}
-              onKeepOpen={setKeepOpen}
-              proofUrl={proofUrl}
-              onProof={setProofUrl}
-              uploadingProof={uploadingProof}
-              onUploadingProof={setUploadingProof}
             />
           </div>
         </aside>
@@ -771,7 +750,7 @@ export default function KasirPage() {
               onAdd={addKey}
               onDec={decKey}
               onClear={clearCart}
-              onPay={pay}
+              onPay={() => setPaySheetOpen(true)}
               onOpenBon={openBon}
               customer={customer}
               onOpenCustomer={() => setCustomerOpen(true)}
@@ -786,20 +765,6 @@ export default function KasirPage() {
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
-              methods={methods}
-              methodCode={methodCode}
-              onSelectMethod={setMethodCode}
-              isCash={selectedIsCash}
-              note={payNote}
-              onNote={setPayNote}
-              cashReceived={cashReceived}
-              onCashReceived={setCashReceived}
-              keepOpen={keepOpen}
-              onKeepOpen={setKeepOpen}
-              proofUrl={proofUrl}
-              onProof={setProofUrl}
-              uploadingProof={uploadingProof}
-              onUploadingProof={setUploadingProof}
               hideHeader
             />
           </div>
@@ -811,6 +776,15 @@ export default function KasirPage() {
       ) : null}
       {promoOpen ? (
         <PromoDialog busy={promoBusy} onClose={() => setPromoOpen(false)} onApply={applyPromo} />
+      ) : null}
+      {paySheetOpen ? (
+        <PaymentSheet
+          total={effectiveTotal}
+          methods={methods}
+          saving={saving}
+          onClose={() => setPaySheetOpen(false)}
+          onConfirm={pay}
+        />
       ) : null}
     </div>
   );
@@ -1037,20 +1011,6 @@ function CartBody({
   onRemovePromo,
   onApplyReward,
   onRemoveReward,
-  methods,
-  methodCode,
-  onSelectMethod,
-  isCash,
-  note,
-  onNote,
-  cashReceived,
-  onCashReceived,
-  keepOpen,
-  onKeepOpen,
-  proofUrl,
-  onProof,
-  uploadingProof,
-  onUploadingProof,
   hideHeader,
 }: {
   cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
@@ -1078,20 +1038,6 @@ function CartBody({
   onRemovePromo: () => void;
   onApplyReward: () => void;
   onRemoveReward: () => void;
-  methods: PaymentMethod[];
-  methodCode: string;
-  onSelectMethod: (code: string) => void;
-  isCash: boolean;
-  note: string;
-  onNote: (v: string) => void;
-  cashReceived: string;
-  onCashReceived: (v: string) => void;
-  keepOpen: boolean;
-  onKeepOpen: (v: boolean) => void;
-  proofUrl: string;
-  onProof: (v: string) => void;
-  uploadingProof: boolean;
-  onUploadingProof: (v: boolean) => void;
   hideHeader?: boolean;
 }) {
   const empty = cartLines.length === 0;
@@ -1291,102 +1237,6 @@ function CartBody({
             {formatIDR(total)}
           </span>
         </div>
-        {methods.length > 1 ? (
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {methods.map((m) => (
-              <button
-                key={m.code}
-                type="button"
-                onClick={() => onSelectMethod(m.code)}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                  methodCode === m.code
-                    ? "border-amber-500 bg-amber-500 text-white"
-                    : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {!isCash ? (
-          <div className="mb-2 space-y-2">
-            <input
-              value={note}
-              onChange={(e) => onNote(e.target.value)}
-              placeholder="Catatan pembayaran (opsional)"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
-            />
-            <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-500 dark:border-white/15 dark:text-slate-300">
-              {uploadingProof ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Mengunggah…
-                </>
-              ) : proofUrl ? (
-                "Bukti terunggah · ganti"
-              ) : (
-                "Upload bukti bayar (opsional)"
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                disabled={uploadingProof}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  onUploadingProof(true);
-                  try {
-                    onProof(await uploadImage(file));
-                    toast.success("Bukti terunggah");
-                  } catch {
-                    toast.error("Gagal mengunggah bukti");
-                  } finally {
-                    onUploadingProof(false);
-                  }
-                }}
-              />
-            </label>
-          </div>
-        ) : null}
-        {isCash && !keepOpen ? (
-          <div className="mb-2 space-y-1.5">
-            <input
-              inputMode="numeric"
-              value={cashReceived}
-              onChange={(e) => onCashReceived(e.target.value.replace(/[^0-9]/g, ""))}
-              placeholder="Uang diterima (opsional)"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
-            />
-            {Number(cashReceived) > 0 ? (
-              <div className="flex items-center justify-between px-1 text-xs font-semibold tabular-nums">
-                <span className="text-slate-500">Kembalian</span>
-                <span
-                  className={cn(
-                    Number(cashReceived) - total < 0
-                      ? "text-rose-500"
-                      : "text-emerald-600 dark:text-emerald-400",
-                  )}
-                >
-                  {formatIDR(Math.max(0, Number(cashReceived) - total))}
-                  {Number(cashReceived) - total < 0 ? " (kurang)" : ""}
-                </span>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        {!empty ? (
-          <label className="mb-2 flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300">
-            <span>Bon tetap buka (prabayar)</span>
-            <input
-              type="checkbox"
-              checked={keepOpen}
-              onChange={(e) => onKeepOpen(e.target.checked)}
-              className="h-4 w-4 accent-amber-500"
-            />
-          </label>
-        ) : null}
         <div className="flex gap-2">
           <button
             type="button"
@@ -1403,15 +1253,272 @@ function CartBody({
             className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 text-[15px] font-bold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >
             {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-            {saving
-              ? "Memproses…"
-              : isCash
-                ? `Bayar ${total > 0 ? formatIDR(total) : ""}`
-                : `Catat ${(methods.find((m) => m.code === methodCode)?.label || "pembayaran").toLowerCase()}`}
+            {saving ? "Memproses…" : `Bayar ${total > 0 ? formatIDR(total) : ""}`}
           </button>
         </div>
         <p className="mt-2 text-center text-[11px] text-slate-400">Masuk buku Menu — terpisah dari booking.</p>
       </div>
     </>
+  );
+}
+
+// Nominal cepat uang diterima — total + pembulatan ke atas 5k/10k/20k/50k/100k,
+// ambil 4. Mirror `_quickCash` mobile.
+function quickCash(total: number): number[] {
+  if (total <= 0) return [];
+  const out = new Set<number>([total]);
+  for (const step of [5000, 10000, 20000, 50000, 100000]) {
+    const rounded = Math.ceil(total / step) * step;
+    if (rounded > total) out.add(rounded);
+  }
+  return Array.from(out)
+    .sort((a, b) => a - b)
+    .slice(0, 4);
+}
+
+/** Sheet pembayaran kasir — mirror `PosPaymentSheet` mobile. Selalu muncul saat
+ *  tekan Bayar (walau cuma tunai): pilih metode, nominal cepat/custom + kembalian
+ *  (tunai), catatan + bukti (manual), dan switch bon-tetap-buka (prabayar). */
+function PaymentSheet({
+  total,
+  methods,
+  saving,
+  onClose,
+  onConfirm,
+}: {
+  total: number;
+  methods: PaymentMethod[];
+  saving: boolean;
+  onClose: () => void;
+  onConfirm: (opts: {
+    methodCode: string;
+    isCash: boolean;
+    note: string;
+    proofUrl: string;
+    keepOpen: boolean;
+  }) => void;
+}) {
+  const [methodCode, setMethodCode] = useState(methods[0]?.code || "cash");
+  const [cashDigits, setCashDigits] = useState("");
+  const [note, setNote] = useState("");
+  const [proofUrl, setProofUrl] = useState("");
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [keepOpen, setKeepOpen] = useState(false);
+
+  const method = methods.find((m) => m.code === methodCode) || methods[0] || CASH_METHOD;
+  const isCash = isCashMethod(method);
+  const cashReceived = Number(cashDigits || 0);
+  const change = cashReceived - total;
+  // Tunai bayar-tutup: uang diketik tapi kurang → blokir. Kosong = tak dilacak, boleh.
+  const canConfirm = !(isCash && !keepOpen && cashReceived > 0 && change < 0);
+  const quick = quickCash(total);
+  const cashDisplay = cashDigits ? Number(cashDigits).toLocaleString("id-ID") : "";
+
+  const confirmLabel = saving
+    ? "Memproses…"
+    : keepOpen
+      ? "Bayar, bon tetap buka"
+      : isCash
+        ? "Terima pembayaran"
+        : `Catat ${method.label.toLowerCase()}`;
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
+      <div className="relative flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-white dark:bg-[#0f0f17] md:max-w-md md:rounded-3xl">
+        <div className="flex items-center justify-between px-5 pb-2 pt-4">
+          <span className="text-base font-bold text-slate-900 dark:text-white">Pembayaran</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
+            aria-label="Tutup"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
+          {/* Hero total tagihan */}
+          <div className="rounded-2xl bg-amber-500/10 px-4 py-3.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total tagihan</div>
+            <div className="mt-0.5 text-2xl font-black tabular-nums text-slate-900 dark:text-white">
+              {formatIDR(total)}
+            </div>
+          </div>
+
+          {/* Metode pembayaran — tile, selalu tampil walau cuma tunai. */}
+          <div className="mb-2 mt-4 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+            Metode pembayaran
+          </div>
+          <div className="space-y-2">
+            {methods.map((m) => {
+              const on = m.code === methodCode;
+              const cash = isCashMethod(m);
+              return (
+                <button
+                  key={m.code}
+                  type="button"
+                  onClick={() => setMethodCode(m.code)}
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition",
+                    on
+                      ? "border-amber-500 bg-amber-500/10"
+                      : "border-slate-200 dark:border-white/10",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                      on ? "border-amber-500 bg-amber-500 text-white" : "border-slate-300 dark:border-white/20",
+                    )}
+                  >
+                    {on ? <span className="h-2 w-2 rounded-full bg-white" /> : null}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {m.label}
+                    </span>
+                    {!cash ? (
+                      <span className="block text-[11px] text-slate-400">Bukti opsional · menunggu verifikasi</span>
+                    ) : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tunai bayar-tutup: nominal cepat + custom + kembalian. */}
+          {isCash && !keepOpen ? (
+            <div className="mt-4">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                Uang diterima (opsional)
+              </div>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-slate-400">
+                  Rp
+                </span>
+                <input
+                  inputMode="numeric"
+                  value={cashDisplay}
+                  onChange={(e) => setCashDigits(e.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="Ketik jumlah uang"
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-lg font-bold tabular-nums outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+                />
+              </div>
+              {quick.length > 0 ? (
+                <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+                  {quick.map((v) => {
+                    const on = cashReceived === v;
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setCashDigits(on ? "" : String(v))}
+                        className={cn(
+                          "shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold tabular-nums transition",
+                          on
+                            ? "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                            : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+                        )}
+                      >
+                        {formatIDR(v)}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {cashReceived > 0 ? (
+                <div
+                  className={cn(
+                    "mt-2 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm font-bold tabular-nums",
+                    change >= 0
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                      : "border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300",
+                  )}
+                >
+                  <span>{change >= 0 ? "Kembalian" : "Uang kurang"}</span>
+                  <span>{formatIDR(Math.abs(change))}</span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Manual: catatan + bukti. */}
+          {!isCash ? (
+            <div className="mt-4 space-y-2">
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Catatan pembayaran (opsional)"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+              />
+              <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-500 dark:border-white/15 dark:text-slate-300">
+                {uploadingProof ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Mengunggah…
+                  </>
+                ) : proofUrl ? (
+                  "Bukti terunggah · ganti"
+                ) : (
+                  "Lampirkan bukti bayar (opsional)"
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingProof}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingProof(true);
+                    try {
+                      setProofUrl(await uploadImage(file));
+                      toast.success("Bukti terunggah");
+                    } catch {
+                      toast.error("Gagal mengunggah bukti");
+                    } finally {
+                      setUploadingProof(false);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {/* Bon tetap buka (prabayar). */}
+          <label className="mt-4 flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-slate-900 dark:text-white">
+                Bon tetap terbuka setelah bayar
+              </span>
+              <span className="mt-0.5 block text-[11px] text-slate-400">
+                {keepOpen
+                  ? "Prabayar — item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
+                  : "Bayar & tutup transaksi sekarang."}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={keepOpen}
+              onChange={(e) => setKeepOpen(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
+            />
+          </label>
+        </div>
+
+        <div className="border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen })}
+            disabled={!canConfirm || saving}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-500 text-[15px] font-bold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
+          >
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
