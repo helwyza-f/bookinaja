@@ -221,25 +221,41 @@ class _DetailView extends StatelessWidget {
         ),
         data: (d) => _body(context, d),
       ),
-      // CTA cetak nota di bawah — selalu tersedia utk reprint (tak tergantung
-      // status lunas), bila detail termuat & user punya izin.
-      bottomNavigationBar: (c.detail != null && auth.can(Perm.receiptsSend))
-          ? SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: BK.ink,
-                    minimumSize: const Size.fromHeight(50),
-                  ),
-                  onPressed: c.acting ? null : () => printBookingReceiptManual(context, c.detail!),
-                  icon: const Icon(Icons.print_outlined, size: 18),
-                  label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: Colors.white)),
-                ),
-              ),
-            )
-          : null,
+      // CTA nota di bawah — Cetak selalu tersedia utk reprint (tak tergantung
+      // status lunas); Kirim WhatsApp jadi CTA kedua bila nota layak dikirim
+      // (sudah lunas). Keduanya butuh izin receipts.send.
+      bottomNavigationBar: _receiptBar(context, c, auth),
+    );
+  }
+
+  Widget? _receiptBar(BuildContext context, BookingDetailController c, AuthController auth) {
+    final d = c.detail;
+    if (d == null || !auth.can(Perm.receiptsSend)) return null;
+    final canSend = d.canSendReceipt;
+    final printBtn = FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: BK.ink, minimumSize: const Size.fromHeight(50)),
+      onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
+      icon: const Icon(Icons.print_outlined, size: 18),
+      label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: Colors.white)),
+    );
+    final waBtn = FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: BK.live, minimumSize: const Size.fromHeight(50)),
+      onPressed: c.acting ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'),
+      icon: const Icon(Icons.chat_rounded, size: 18),
+      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: Colors.white)),
+    );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: canSend
+            ? Row(children: [
+                Expanded(child: printBtn),
+                const SizedBox(width: 10),
+                Expanded(child: waBtn),
+              ])
+            : printBtn,
+      ),
     );
   }
 
@@ -394,10 +410,8 @@ class _DetailView extends StatelessWidget {
               _catalogButtons(context, d, disabled),
             if (!d.isFinal && d.canReschedule && auth.can(Perm.bookingsUpdate))
               _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
-            if (d.canSendReceipt && auth.can(Perm.receiptsSend))
-              _primary('Kirim nota (WhatsApp)', BK.ink, disabled ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'), outline: true),
-            // Cetak nota (thermal) dipindah ke ikon printer di AppBar — selalu
-            // tersedia utk reprint, tak lagi tergantung status lunas.
+            // Cetak nota (thermal) & Kirim WhatsApp dipindah ke CTA bawah
+            // (_receiptBar) — selalu tersedia utk reprint, tak memenuhi body.
             if (!d.isFinal && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
               _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
             if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.bookingsUpdate)) _overrideLink(context, disabled),
