@@ -19,7 +19,12 @@ import { QRCodeCanvas } from "qrcode.react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { offersSelfOrder } from "@/lib/category-taxonomy";
+import {
+  offersSelfOrder,
+  selfOrderBoardLabel,
+  selfOrderSpot,
+  selfOrderSpotCap,
+} from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,6 +104,10 @@ export default function TablesAdminPage() {
 }
 
 function TablesAdminInner() {
+  const { tenantCategory } = useAdminSession();
+  const spot = selfOrderSpot(tenantCategory); // "meja" | "titik"
+  const spotCap = selfOrderSpotCap(tenantCategory); // "Meja" | "Titik"
+  const board = selfOrderBoardLabel(tenantCategory); // "Pesan di Meja" | "Pesan Mandiri"
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tables, setTables] = useState<TenantTable[]>([]);
@@ -130,11 +139,11 @@ function TablesAdminInner() {
         // best-effort — jangan gagalkan layar bila status tak terbaca.
       }
     } catch (e) {
-      setError(errText(e, "Gagal memuat meja"));
+      setError(errText(e, `Gagal memuat ${spot}`));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [spot]);
 
   useEffect(() => {
     void load();
@@ -148,11 +157,11 @@ function TablesAdminInner() {
       const res = await api.post("/tables", { label });
       const t = res.data as TenantTable;
       setTables((cur) => [...cur, { ...t, is_active: t.is_active !== false }]);
-      toast.success(`Meja ${label} ditambahkan`);
+      toast.success(`${spotCap} ${label} ditambahkan`);
       setAddLabel("");
       setAddOpen(false);
     } catch (e) {
-      toast.error("Gagal menambah meja", { description: errText(e, "Coba lagi.") });
+      toast.error(`Gagal menambah ${spot}`, { description: errText(e, "Coba lagi.") });
     } finally {
       setAdding(false);
     }
@@ -164,14 +173,14 @@ function TablesAdminInner() {
       const updated = res.data as TenantTable;
       setTables((cur) => cur.map((x) => (x.id === t.id ? updated : x)));
     } catch (e) {
-      toast.error("Gagal memperbarui meja", { description: errText(e, "Coba lagi.") });
+      toast.error(`Gagal memperbarui ${spot}`, { description: errText(e, "Coba lagi.") });
     }
   };
 
   const rotate = async (t: TenantTable) => {
     if (
       !window.confirm(
-        `Putar QR meja "${t.label}"?\n\nQR lama akan berhenti bekerja. Cetak & tempel QR baru di meja.`,
+        `Putar QR ${spot} "${t.label}"?\n\nQR lama akan berhenti bekerja. Cetak & tempel QR baru di ${spot}.`,
       )
     )
       return;
@@ -187,13 +196,13 @@ function TablesAdminInner() {
   };
 
   const remove = async (t: TenantTable) => {
-    if (!window.confirm(`Hapus meja "${t.label}"?\n\nTindakan ini tidak bisa dibatalkan.`)) return;
+    if (!window.confirm(`Hapus ${spot} "${t.label}"?\n\nTindakan ini tidak bisa dibatalkan.`)) return;
     try {
       await api.delete(`/tables/${t.id}`);
       setTables((cur) => cur.filter((x) => x.id !== t.id));
-      toast.success("Meja dihapus");
+      toast.success(`${spotCap} dihapus`);
     } catch (e) {
-      toast.error("Gagal menghapus meja", { description: errText(e, "Coba lagi.") });
+      toast.error(`Gagal menghapus ${spot}`, { description: errText(e, "Coba lagi.") });
     }
   };
 
@@ -203,20 +212,20 @@ function TablesAdminInner() {
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-slate-950 dark:text-white">Meja &amp; QR</h1>
+          <h1 className="text-lg font-semibold text-slate-950 dark:text-white">{spotCap} &amp; QR</h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Tiap meja punya QR sendiri untuk &ldquo;Pesan di Meja&rdquo;.
+            Tiap {spot} punya QR sendiri untuk &ldquo;{board}&rdquo;.
           </p>
         </div>
         {tables.length > 0 && (
           <Button onClick={() => setAddOpen(true)} className="gap-2">
             <Plus className="h-4 w-4" />
-            Tambah meja
+            Tambah {spot}
           </Button>
         )}
       </div>
 
-      {!loading && !error && <StatusStrip on={fnbPublished} hasTables={tables.length > 0} />}
+      {!loading && !error && <StatusStrip on={fnbPublished} hasTables={tables.length > 0} spot={spot} />}
 
       {loading ? (
         <div className="space-y-2.5">
@@ -236,20 +245,20 @@ function TablesAdminInner() {
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 py-14 text-center dark:border-white/15">
           <QrCode className="h-12 w-12 text-slate-400" />
           <div>
-            <div className="text-base font-bold text-slate-900 dark:text-white">Belum ada meja</div>
+            <div className="text-base font-bold text-slate-900 dark:text-white">Belum ada {spot}</div>
             <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500 dark:text-slate-400">
-              Customer scan QR di meja untuk pesan tanpa antre di kasir.
+              Customer scan QR di {spot} untuk pesan tanpa antre di kasir.
             </p>
           </div>
           <Button onClick={() => setAddOpen(true)} className="gap-2">
             <Plus className="h-4 w-4" />
-            Tambah meja pertama
+            Tambah {spot} pertama
           </Button>
         </div>
       ) : (
         <div className="space-y-2.5">
           <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-            {tables.length} meja · {activeCount} aktif
+            {tables.length} {spot} · {activeCount} aktif
           </p>
           {tables.map((t) => (
             <div
@@ -261,7 +270,7 @@ function TablesAdminInner() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
-                  Meja {t.label}
+                  {spotCap} {t.label}
                 </div>
                 <div
                   className={cn(
@@ -283,7 +292,7 @@ function TablesAdminInner() {
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Menu meja">
+                  <Button variant="ghost" size="icon" aria-label={`Menu ${spot}`}>
                     <MoreVertical className="h-5 w-5" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -298,7 +307,7 @@ function TablesAdminInner() {
                     onClick={() => void remove(t)}
                     className="text-red-600 focus:text-red-600 dark:text-red-400"
                   >
-                    Hapus meja
+                    Hapus {spot}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -311,7 +320,7 @@ function TablesAdminInner() {
       <Dialog open={addOpen} onOpenChange={(o) => !adding && setAddOpen(o)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Tambah meja</DialogTitle>
+            <DialogTitle>Tambah {spot}</DialogTitle>
           </DialogHeader>
           <div className="space-y-1.5">
             <Input
@@ -324,7 +333,7 @@ function TablesAdminInner() {
               placeholder="mis. 1, A2, VIP"
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Ditampilkan sebagai &ldquo;Meja 1&rdquo; ke pelanggan.
+              Ditampilkan sebagai &ldquo;{spotCap} 1&rdquo; ke pelanggan.
             </p>
           </div>
           <DialogFooter>
@@ -339,22 +348,22 @@ function TablesAdminInner() {
       </Dialog>
 
       {/* Dialog QR */}
-      <QrDialog table={qrTable} onClose={() => setQrTable(null)} />
+      <QrDialog table={qrTable} onClose={() => setQrTable(null)} spotCap={spotCap} />
     </div>
   );
 }
 
-function StatusStrip({ on, hasTables }: { on: boolean; hasTables: boolean }) {
+function StatusStrip({ on, hasTables, spot }: { on: boolean; hasTables: boolean; spot: string }) {
   const title = on
     ? "Menerima pesanan customer"
     : hasTables
-      ? "QR meja belum berfungsi"
+      ? `QR ${spot} belum berfungsi`
       : "Belum menerima pesanan customer";
   const sub = on
-    ? "Customer bisa scan QR meja atau pesan dari app."
+    ? `Customer bisa scan QR ${spot} atau pesan dari app.`
     : hasTables
       ? 'QR sudah dibuat, tapi customer yang scan akan lihat "belum menerima pesanan". Nyalakan "Terima pesanan customer" agar QR aktif.'
-      : 'QR meja baru aktif setelah kamu nyalakan "Terima pesanan customer".';
+      : `QR ${spot} baru aktif setelah kamu nyalakan "Terima pesanan customer".`;
   return (
     <Link
       href="/admin/settings/terima-pesanan"
@@ -382,14 +391,14 @@ function StatusStrip({ on, hasTables }: { on: boolean; hasTables: boolean }) {
   );
 }
 
-function QrDialog({ table, onClose }: { table: TenantTable | null; onClose: () => void }) {
+function QrDialog({ table, onClose, spotCap }: { table: TenantTable | null; onClose: () => void; spotCap: string }) {
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const url = table ? apexTableUrl(table.qr_token) : "";
 
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Tautan meja disalin");
+      toast.success("Tautan QR disalin");
     } catch {
       toast.error("Gagal menyalin tautan");
     }
@@ -400,7 +409,7 @@ function QrDialog({ table, onClose }: { table: TenantTable | null; onClose: () =
     if (!canvas || !table) return;
     const safe = (table.label.trim() || table.id).replace(/[^A-Za-z0-9_-]+/g, "-");
     const link = document.createElement("a");
-    link.download = `qr-meja-${safe}.png`;
+    link.download = `qr-${spotCap.toLowerCase()}-${safe}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
   };
@@ -409,7 +418,7 @@ function QrDialog({ table, onClose }: { table: TenantTable | null; onClose: () =
     <Dialog open={!!table} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{table ? `QR Meja ${table.label}` : "QR Meja"}</DialogTitle>
+          <DialogTitle>{table ? `QR ${spotCap} ${table.label}` : `QR ${spotCap}`}</DialogTitle>
         </DialogHeader>
         {table && (
           <div className="flex flex-col items-center gap-4">
@@ -417,7 +426,7 @@ function QrDialog({ table, onClose }: { table: TenantTable | null; onClose: () =
               <QRCodeCanvas value={url} size={220} level="M" marginSize={2} />
             </div>
             <p className="text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Cetak &amp; tempel QR ini di meja. Customer scan → buka menu (di app bila terpasang,
+              Cetak &amp; tempel QR ini di {spotCap.toLowerCase()}. Customer scan → buka katalog (di app bila terpasang,
               atau langsung di web) → pesan tanpa antre di kasir.
             </p>
             <div className="flex w-full items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 dark:bg-white/[0.06]">

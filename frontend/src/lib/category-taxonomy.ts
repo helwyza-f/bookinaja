@@ -116,6 +116,20 @@ export function selfOrderBoardLabel(businessCategory?: string): string {
   return isFnbCategory(businessCategory) ? "Pesan di Meja" : "Pesan Mandiri";
 }
 
+/** Kata unit titik self-order: F&B "meja"; non-F&B "titik". */
+export function selfOrderSpot(businessCategory?: string): string {
+  return isFnbCategory(businessCategory) ? "meja" : "titik";
+}
+/** Versi kapital dari selfOrderSpot ("Meja"/"Titik"). */
+export function selfOrderSpotCap(businessCategory?: string): string {
+  const s = selfOrderSpot(businessCategory);
+  return s[0].toUpperCase() + s.slice(1);
+}
+/** Nama channel "di tempat": F&B "Makan di tempat"; non-F&B "Di tempat". */
+export function dineInChannelLabel(businessCategory?: string): string {
+  return isFnbCategory(businessCategory) ? "Makan di tempat" : "Di tempat";
+}
+
 // Istilah modul katalog yang adaptif ke jenis bisnis. F&B → "Menu" + kategori
 // Makanan/Minuman/Snack; selain itu → "Produk/Katalog" dengan kategori bebas.
 // SATU sumber kebenaran untuk katalog admin (Menu/F&B) & kasir, disinkronkan

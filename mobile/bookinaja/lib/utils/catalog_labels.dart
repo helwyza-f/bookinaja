@@ -54,6 +54,21 @@ bool offersSelfOrder(String? businessCategory) {
 String selfOrderBoardLabel(String? businessCategory) =>
     isFnbCategory(businessCategory) ? 'Pesan di Meja' : 'Pesan Mandiri';
 
+/// Kata unit titik self-order: F&B "meja", non-F&B ber-tempat-duduk "titik"
+/// (station/studio/lapangan). Huruf kecil; pakai [selfOrderSpotCap] utk kapital.
+String selfOrderSpot(String? businessCategory) =>
+    isFnbCategory(businessCategory) ? 'meja' : 'titik';
+
+/// Versi kapital dari [selfOrderSpot] ("Meja" / "Titik").
+String selfOrderSpotCap(String? businessCategory) {
+  final s = selfOrderSpot(businessCategory);
+  return '${s[0].toUpperCase()}${s.substring(1)}';
+}
+
+/// Nama channel/feed "di tempat": F&B "Makan di tempat"; non-F&B "Di tempat".
+String dineInChannelLabel(String? businessCategory) =>
+    isFnbCategory(businessCategory) ? 'Makan di tempat' : 'Di tempat';
+
 /// Istilah katalog untuk sebuah kategori bisnis.
 class CatalogLabels {
   final bool isFnb;

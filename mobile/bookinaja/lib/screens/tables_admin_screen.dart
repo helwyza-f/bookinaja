@@ -11,6 +11,7 @@ import '../config.dart';
 import '../theme.dart';
 import '../repositories/tables_admin_repository.dart';
 import '../state/auth_controller.dart';
+import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../utils/table_qr_poster.dart';
 import '../widgets/adaptive_page.dart';
@@ -79,7 +80,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _TableFormSheet(),
+      builder: (_) => _TableFormSheet(spot: _spot, spotCap: _spotCap),
     );
     if (raw == null) return;
     final label = _normalizeTableLabel(raw);
@@ -171,8 +172,8 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
-          subject: 'QR Meja ${t.label}',
-          text: 'QR Pesan di Meja — ${t.label}',
+          subject: 'QR $_spotCap ${t.label}',
+          text: 'QR $_board — ${t.label}',
         ),
       );
     } catch (e) {
@@ -203,8 +204,8 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'application/pdf')],
-          subject: 'QR Meja — ${_tables.length} meja',
-          text: 'Kumpulan QR Pesan di Meja',
+          subject: 'QR $_spotCap — ${_tables.length} $_spot',
+          text: 'Kumpulan QR $_board',
         ),
       );
     } catch (e) {
@@ -224,7 +225,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('QR Meja ${t.label}'),
+        title: Text('QR $_spotCap ${t.label}'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -240,7 +241,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text('Cetak & tempel QR ini di meja. Customer scan → buka menu (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
+              Text('Cetak & tempel QR ini di $_spot. Customer scan → buka katalog (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
                   textAlign: TextAlign.center, style: BKText.captionN.copyWith(height: 1.4)),
               const SizedBox(height: 12),
               // Tautan untuk uji/bagikan (mis. tanpa printer / lewat chat).
@@ -286,6 +287,11 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     );
   }
 
+  // Istilah titik self-order adaptif (meja utk F&B, titik utk non-F&B seating).
+  String get _spot => selfOrderSpot(context.read<AuthController>().businessCategory);
+  String get _spotCap => selfOrderSpotCap(context.read<AuthController>().businessCategory);
+  String get _board => selfOrderBoardLabel(context.read<AuthController>().businessCategory);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -294,7 +300,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         backgroundColor: BK.bg,
         foregroundColor: BK.ink,
         elevation: 0,
-        title: const Text('Meja & QR', style: BKText.title),
+        title: Text('$_spotCap & QR', style: BKText.title),
         actions: [
           if (_tables.isNotEmpty)
             _exportingAll
@@ -317,7 +323,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
               onPressed: _addDialog,
               backgroundColor: BK.accent,
               icon: const Icon(Icons.add),
-              label: const Text('Tambah meja'),
+              label: Text('Tambah $_spot'),
             ),
       body: Column(
         children: [
@@ -339,12 +345,12 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     final edge = on ? BK.live : BK.pend;
     final title = on
         ? 'Menerima pesanan customer'
-        : (hasTables ? 'QR meja belum berfungsi' : 'Belum menerima pesanan customer');
+        : (hasTables ? 'QR $_spot belum berfungsi' : 'Belum menerima pesanan customer');
     final sub = on
-        ? 'Customer bisa scan QR meja atau pesan dari app.'
+        ? 'Customer bisa scan QR $_spot atau pesan dari app.'
         : (hasTables
             ? 'QR sudah dibuat, tapi customer yang scan akan lihat "belum menerima pesanan". Nyalakan "Terima pesanan customer" agar QR aktif.'
-            : 'QR meja baru aktif setelah kamu nyalakan "Terima pesanan customer".');
+            : 'QR $_spot baru aktif setelah kamu nyalakan "Terima pesanan customer".');
     return InkWell(
       onTap: _openPublishControl,
       borderRadius: BorderRadius.circular(BK.r14),
@@ -403,16 +409,16 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             children: [
               const Icon(Icons.table_restaurant_outlined, size: 48, color: BK.ink3),
               const SizedBox(height: 12),
-              Text('Belum ada meja', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              Text('Belum ada $_spot', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text('Tiap meja punya QR sendiri. Customer scan QR di meja untuk pesan tanpa antre di kasir.',
+              Text('Tiap $_spot punya QR sendiri. Customer scan QR di $_spot untuk pesan tanpa antre di kasir.',
                   textAlign: TextAlign.center, style: BKText.bodySmN.copyWith(height: 1.4)),
               const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: _addDialog,
                 style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Tambah meja pertama'),
+                label: Text('Tambah $_spot pertama'),
               ),
             ],
           ),
@@ -430,7 +436,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
           if (i == 0) {
             return Padding(
               padding: const EdgeInsets.only(bottom: 2, left: 2),
-              child: Text('${_tables.length} meja · $active aktif',
+              child: Text('${_tables.length} $_spot · $active aktif',
                   style: BKText.caption.copyWith(fontWeight: FontWeight.w700)),
             );
           }
@@ -461,7 +467,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Meja ${t.label}', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                Text('$_spotCap ${t.label}', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(
                   t.isActive ? 'Aktif' : 'Nonaktif',
@@ -492,7 +498,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
             itemBuilder: (_) => [
               PopupMenuItem(value: 'toggle', child: Text(t.isActive ? 'Nonaktifkan' : 'Aktifkan')),
               const PopupMenuItem(value: 'rotate', child: Text('Putar QR (token baru)')),
-              const PopupMenuItem(value: 'delete', child: Text('Hapus meja')),
+              PopupMenuItem(value: 'delete', child: Text('Hapus $_spot')),
             ],
           ),
         ],
@@ -504,7 +510,9 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
 /// Sheet tambah meja — pengganti dialog modal. Mengembalikan nomor/kode meja
 /// mentah (di-normalisasi pemanggil) atau null bila batal.
 class _TableFormSheet extends StatefulWidget {
-  const _TableFormSheet();
+  const _TableFormSheet({required this.spot, required this.spotCap});
+  final String spot;
+  final String spotCap;
   @override
   State<_TableFormSheet> createState() => _TableFormSheetState();
 }
@@ -546,7 +554,7 @@ class _TableFormSheetState extends State<_TableFormSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 12, 8, 8),
               child: Row(children: [
-                Expanded(child: Text('Tambah meja', style: BKText.t17)),
+                Expanded(child: Text('Tambah ${widget.spot}', style: BKText.t17)),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.close_rounded, color: BK.ink3),
@@ -557,7 +565,7 @@ class _TableFormSheetState extends State<_TableFormSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Nomor / kode meja', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
+                Text('Nomor / kode ${widget.spot}', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _ctrl,
@@ -580,7 +588,7 @@ class _TableFormSheetState extends State<_TableFormSheet> {
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 8),
-                Text('Ditampilkan sebagai "Meja 1" ke pelanggan.',
+                Text('Ditampilkan sebagai "${widget.spotCap} 1" ke pelanggan.',
                     style: BKText.hintN),
                 const SizedBox(height: 18),
                 Row(children: [

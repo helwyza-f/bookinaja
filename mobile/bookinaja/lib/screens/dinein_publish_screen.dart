@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../repositories/settings_repository.dart';
+import '../state/auth_controller.dart';
+import '../utils/catalog_labels.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
@@ -27,6 +29,8 @@ class DineInPublishScreen extends StatefulWidget {
 }
 
 class _DineInPublishScreenState extends State<DineInPublishScreen> {
+  // Istilah self-order adaptif jenis bisnis (F&B vs non-F&B seating).
+  String get _cat => context.read<AuthController>().businessCategory;
   bool _loading = true;
   bool _busy = false;
   bool _published = false;
@@ -309,7 +313,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
               style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
           SizedBox(height: 6),
           Text(
-            'Aktif: bisnismu tampil di "Makan di tempat" dan customer bisa memesan sendiri lewat app, scan QR meja, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
+            'Aktif: bisnismu tampil di "${dineInChannelLabel(_cat)}" dan customer bisa memesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
             'Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
             style: TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.5),
           ),
@@ -422,7 +426,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           _timingOption(
             value: 'pay_later',
             title: 'Bayar nanti',
-            desc: 'Customer pesan dulu, bayar belakangan (mis. sebelum pulang). Cocok untuk dine-in santai.',
+            desc: 'Customer pesan dulu, bayar belakangan (mis. sebelum pulang). Cocok untuk suasana santai.',
           ),
         ]),
       );

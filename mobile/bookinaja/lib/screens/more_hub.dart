@@ -102,12 +102,13 @@ class MoreHubScreen extends StatelessWidget {
     // retail) disembunyikan. Label fitur netral utk non-F&B ("Pesan Mandiri").
     final selfOrder = offersSelfOrder(auth.businessCategory);
     final boardLabel = selfOrderBoardLabel(auth.businessCategory);
+    final spotCap = selfOrderSpotCap(auth.businessCategory);
     final operasional = <Widget>[
       if (selfOrder && auth.kasirEnabled && auth.can(Perm.fnbRead))
         _tile(
           context,
           Icons.qr_code_2_outlined,
-          'Meja / $boardLabel',
+          '$spotCap / $boardLabel',
           'QR self-order',
           () => go(const TablesAdminScreen()),
         ),

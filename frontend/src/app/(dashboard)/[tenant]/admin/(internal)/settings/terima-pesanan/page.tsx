@@ -7,7 +7,7 @@ import { AlertCircle, ArrowRight, Info, RadioTower, Store } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { offersSelfOrder } from "@/lib/category-taxonomy";
+import { dineInChannelLabel, offersSelfOrder, selfOrderSpot } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -101,6 +101,9 @@ export default function TerimaPesananPage() {
 }
 
 function TerimaPesananInner() {
+  const { tenantCategory } = useAdminSession();
+  const channel = dineInChannelLabel(tenantCategory); // "Makan di tempat" | "Di tempat"
+  const spot = selfOrderSpot(tenantCategory); // "meja" | "titik"
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [etalaseBusy, setEtalaseBusy] = useState(false);
@@ -244,8 +247,8 @@ function TerimaPesananInner() {
               Terima pesanan customer
             </h1>
             <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Aktif: bisnismu tampil di &ldquo;Makan di tempat&rdquo; dan customer bisa memesan
-              sendiri lewat app, scan QR meja, atau web. Pesanan masuk ke kasir untuk dibayar.
+              Aktif: bisnismu tampil di &ldquo;{channel}&rdquo; dan customer bisa memesan
+              sendiri lewat app, scan QR {spot}, atau web. Pesanan masuk ke kasir untuk dibayar.
               Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar
               ditolak. Kasir internalmu tetap jalan seperti biasa.
             </p>
