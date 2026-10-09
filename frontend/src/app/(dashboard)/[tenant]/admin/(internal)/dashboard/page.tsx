@@ -1004,7 +1004,18 @@ export default function DashboardPage() {
         {/* KPI mode-aware selalu tampil (walau 0) — kerangka dashboard tak
             pernah kosong; onboarding checklist muncul terpisah di bawah. */}
         {glanceStats.length ? (
-          <div className="grid grid-cols-2 gap-px border-t border-[var(--admin-line)] bg-[var(--admin-line)] sm:grid-cols-4">
+          <div
+            className={cn(
+              "grid gap-px border-t border-[var(--admin-line)] bg-[var(--admin-line)]",
+              // Kolom ikut jumlah tile agar tak ada sel kosong (mis. pos_only 2
+              // tile tak menyisakan blok abu di kanan).
+              glanceStats.length >= 4
+                ? "grid-cols-2 sm:grid-cols-4"
+                : glanceStats.length === 3
+                  ? "grid-cols-3"
+                  : "grid-cols-2",
+            )}
+          >
             {glanceStats.map((stat) => (
               <div
                 key={stat.label}
