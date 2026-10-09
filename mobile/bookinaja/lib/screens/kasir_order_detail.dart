@@ -176,16 +176,23 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   /// bila auto-print gagal. Order terbuka memakai _actionsBar (bayar/tambah).
   Widget _printCta(PosOrder order) => SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: BK.ink,
-              minimumSize: const Size.fromHeight(50),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accentSoft,
+                  foregroundColor: BK.accent,
+                  elevation: 0,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: _acting ? null : () => _reprint(order),
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
+              ),
             ),
-            onPressed: _acting ? null : () => _reprint(order),
-            icon: const Icon(Icons.print_outlined, size: 18),
-            label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: Colors.white)),
           ),
         ),
       );

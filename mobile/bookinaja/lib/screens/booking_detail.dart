@@ -233,28 +233,33 @@ class _DetailView extends StatelessWidget {
     if (d == null || !auth.can(Perm.receiptsSend)) return null;
     final canSend = d.canSendReceipt;
     final printBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.ink, minimumSize: const Size.fromHeight(50)),
+      style: FilledButton.styleFrom(backgroundColor: BK.accentSoft, foregroundColor: BK.accent, elevation: 0, minimumSize: const Size.fromHeight(48)),
       onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
       icon: const Icon(Icons.print_outlined, size: 18),
-      label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: Colors.white)),
+      label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
     );
     final waBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.live, minimumSize: const Size.fromHeight(50)),
+      style: FilledButton.styleFrom(backgroundColor: BK.liveSoft, foregroundColor: BK.live, elevation: 0, minimumSize: const Size.fromHeight(48)),
       onPressed: c.acting ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'),
       icon: const Icon(Icons.chat_rounded, size: 18),
-      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: Colors.white)),
+      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: BK.live)),
     );
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: canSend
-            ? Row(children: [
-                Expanded(child: printBtn),
-                const SizedBox(width: 10),
-                Expanded(child: waBtn),
-              ])
-            : printBtn,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: canSend
+                ? Row(children: [
+                    Expanded(child: printBtn),
+                    const SizedBox(width: 10),
+                    Expanded(child: waBtn),
+                  ])
+                : printBtn,
+          ),
+        ),
       ),
     );
   }
