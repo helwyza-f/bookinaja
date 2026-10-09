@@ -39,6 +39,8 @@ import api from "@/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { FnbItemDialog, type FnbItem } from "@/components/fnb/fnb-item-dialong";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { catalogLabels } from "@/lib/category-taxonomy";
 
 type MenuItem = FnbItem;
 
@@ -101,6 +103,8 @@ function FnbSkeleton() {
 }
 
 export default function FnbManagementPage() {
+  const { tenantCategory } = useAdminSession();
+  const labels = catalogLabels(tenantCategory);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -371,13 +375,13 @@ export default function FnbManagementPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-                    Katalog Menu
+                    Katalog {labels.Noun}
                   </div>
                   <h1 className="text-[1.35rem] font-semibold leading-none tracking-tight text-slate-950 dark:text-white md:text-[1.45rem]">
-                    Menu operasional
+                    {labels.Noun} operasional
                   </h1>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Kelola katalog, stok siap jual, dan transaksi menu dari satu layar.
+                    Kelola katalog, stok siap jual, dan transaksi {labels.noun} dari satu layar.
                   </p>
                 </div>
               </div>
@@ -455,7 +459,7 @@ export default function FnbManagementPage() {
                 }}
                 className="h-9 rounded-lg bg-[var(--bookinaja-600)] px-3.5 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
               >
-                <Plus className="mr-2 h-4 w-4" /> Tambah menu
+                <Plus className="mr-2 h-4 w-4" /> {labels.addLabel}
               </Button>
               <Button
                 onClick={() => setTransactionOpen(true)}
@@ -472,7 +476,7 @@ export default function FnbManagementPage() {
               <Input
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari menu / kategori"
+                placeholder={`Cari ${labels.noun} / kategori`}
                 className="h-9 rounded-lg bg-slate-50 pl-10 dark:border-white/15 dark:bg-white/[0.04]"
               />
             </div>
@@ -715,7 +719,7 @@ export default function FnbManagementPage() {
             Katalog masih kosong
           </h3>
           <p className="mb-6 mt-2 max-w-md text-sm text-slate-500">
-            Tambahkan menu pertama supaya kasir dan customer bisa mulai memilih produk.
+            Tambahkan {labels.noun} pertama supaya kasir dan customer bisa mulai memilih.
           </p>
           <Button
             onClick={() => {
@@ -724,7 +728,7 @@ export default function FnbManagementPage() {
             }}
             className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-5 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
           >
-            Tambah menu
+            {labels.addLabel}
           </Button>
         </div>
       )}
@@ -733,6 +737,9 @@ export default function FnbManagementPage() {
         onOpenChange={setOpen}
         editingItem={editingItem}
         onSuccess={fetchMenu}
+        isFnb={labels.isFnb}
+        noun={labels.noun}
+        addLabel={labels.addLabel}
       />
       <Dialog
         open={transactionOpen}

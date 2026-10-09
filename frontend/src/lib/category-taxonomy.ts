@@ -83,3 +83,56 @@ export function categoryIcon(value: string): LucideIcon {
 export function isMakanCategory(value: string): boolean {
   return MAKAN.has(value);
 }
+
+// Istilah modul katalog yang adaptif ke jenis bisnis. F&B → "Menu" + kategori
+// Makanan/Minuman/Snack; selain itu → "Produk/Katalog" dengan kategori bebas.
+// SATU sumber kebenaran untuk katalog admin (Menu/F&B) & kasir, disinkronkan
+// dengan mobile (utils/catalog_labels.dart). Kategori kosong/tak dikenal
+// dianggap F&B supaya tenant lama (mayoritas F&B) tak berubah tak terduga.
+export type CatalogLabels = {
+  isFnb: boolean;
+  /** Kata benda huruf kecil: "menu" | "produk". */
+  noun: string;
+  /** Kata benda kapital: "Menu" | "Produk". */
+  Noun: string;
+  /** Judul halaman katalog: "Menu" | "Katalog". */
+  title: string;
+  /** Badge/sumber di kasir: "buku Menu" | "Katalog". */
+  book: string;
+  /** Placeholder pencarian: "Cari menu…" | "Cari produk…". */
+  searchHint: string;
+  /** Judul empty-state: "Belum ada menu" | "Belum ada produk". */
+  emptyTitle: string;
+  /** Teks tombol tambah: "Tambah menu" | "Tambah produk". */
+  addLabel: string;
+  /** Default kategori form — F&B saja; non-F&B kosong (kategori bebas). */
+  defaultCategories: string[];
+};
+
+export function catalogLabels(businessCategory?: string): CatalogLabels {
+  const fnb = !businessCategory || isMakanCategory(businessCategory);
+  if (fnb) {
+    return {
+      isFnb: true,
+      noun: "menu",
+      Noun: "Menu",
+      title: "Menu",
+      book: "buku Menu",
+      searchHint: "Cari menu…",
+      emptyTitle: "Belum ada menu",
+      addLabel: "Tambah menu",
+      defaultCategories: ["Makanan", "Minuman", "Snack"],
+    };
+  }
+  return {
+    isFnb: false,
+    noun: "produk",
+    Noun: "Produk",
+    title: "Katalog",
+    book: "Katalog",
+    searchHint: "Cari produk…",
+    emptyTitle: "Belum ada produk",
+    addLabel: "Tambah produk",
+    defaultCategories: [],
+  };
+}

@@ -151,6 +151,10 @@ class BootstrapResult {
   /// Kosong untuk owner (owner bypass semua cek).
   final List<String> permissionKeys;
 
+  /// Kategori bisnis tenant (gaming_hub, cafe, restaurant, dll). Dari
+  /// `tenant.business_category`. Menyetir istilah katalog (Menu vs Produk).
+  final String businessCategory;
+
   const BootstrapResult({
     required this.appMode,
     required this.grace,
@@ -158,6 +162,7 @@ class BootstrapResult {
     this.planFeatures = const [],
     this.role = '',
     this.permissionKeys = const [],
+    this.businessCategory = '',
   });
 }
 
@@ -323,6 +328,7 @@ class AuthRepository {
         permissionKeys: (user['permission_keys'] is List)
             ? (user['permission_keys'] as List).map((e) => '$e').toList()
             : const [],
+        businessCategory: '${tenant['business_category'] ?? ''}'.toLowerCase(),
       );
     } catch (_) {
       // Backend lama / offline → jangan menghukum tenant: app penuh & tanpa grace.

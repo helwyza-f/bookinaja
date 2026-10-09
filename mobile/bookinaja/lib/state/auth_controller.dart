@@ -66,6 +66,10 @@ class AuthController extends ChangeNotifier {
   String _plan = '';
   List<String> _planFeatures = const [];
 
+  // Kategori bisnis tenant aktif (dari bootstrap) — menyetir istilah katalog
+  // (Menu vs Produk). Lihat utils/catalog_labels.dart.
+  String _businessCategory = '';
+
   // Peran + izin efektif user di workspace aktif (dari bootstrap). Sumber
   // kebenaran gating UI sadar-izin (staff vs owner). Owner: role='owner',
   // _permissions kosong tapi can() selalu true (bypass, selaras backend).
@@ -147,6 +151,9 @@ class AuthController extends ChangeNotifier {
   /// Fitur [key] termasuk dalam paket efektif tenant? (mis. 'inventory').
   bool hasFeature(String key) => _planFeatures.contains(key);
 
+  /// Kategori bisnis tenant aktif (gaming_hub, cafe, dll). Kosong = belum tahu.
+  String get businessCategory => _businessCategory;
+
   /// Owner workspace aktif — hanya owner yang boleh area owner (billing, profil,
   /// pengaturan, staff, publish). Sumber utama = bootstrap (`user.role`), fallback
   /// ke role workspace dari picker sebelum bootstrap selesai.
@@ -192,6 +199,7 @@ class AuthController extends ChangeNotifier {
     _planFeatures = res.planFeatures;
     if (res.role.isNotEmpty) _bootstrapRole = res.role;
     _permissions = res.permissionKeys.toSet();
+    if (res.businessCategory.isNotEmpty) _businessCategory = res.businessCategory;
     if (notify) notifyListeners();
   }
 

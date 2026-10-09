@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { hasTenantFeature } from "@/lib/plan-access";
+import { catalogLabels } from "@/lib/category-taxonomy";
 import { CashSessionButton, CashStaleBanner, useCashSession } from "@/components/pos/cash-session-button";
 import { uploadImage } from "@/lib/upload";
 
@@ -73,7 +74,8 @@ function initialsOf(name: string): string {
 }
 
 export default function KasirPage() {
-  const { kasirEnabled, user } = useAdminSession();
+  const { kasirEnabled, user, tenantCategory } = useAdminSession();
+  const labels = catalogLabels(tenantCategory);
   const rewardEnabled = user
     ? hasTenantFeature(user as Parameters<typeof hasTenantFeature>[0], "membership_reward_redeem_enabled")
     : false;
@@ -555,7 +557,7 @@ export default function KasirPage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari menu…"
+                placeholder={labels.searchHint}
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
               />
             </div>
@@ -584,9 +586,9 @@ export default function KasirPage() {
             <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-400 dark:border-white/10">
               {menuItems.length === 0 ? (
                 <>
-                  Belum ada menu.{" "}
+                  {labels.emptyTitle}.{" "}
                   <Link href="/admin/fnb" className="font-semibold text-blue-600">
-                    Tambah di halaman Menu
+                    Tambah di halaman {labels.title}
                   </Link>
                   .
                 </>
@@ -698,6 +700,7 @@ export default function KasirPage() {
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
+              book={labels.book}
             />
           </div>
         </aside>
@@ -765,6 +768,7 @@ export default function KasirPage() {
               onRemovePromo={removePromo}
               onApplyReward={applyReward}
               onRemoveReward={removeReward}
+              book={labels.book}
               hideHeader
             />
           </div>
@@ -1011,6 +1015,7 @@ function CartBody({
   onRemovePromo,
   onApplyReward,
   onRemoveReward,
+  book,
   hideHeader,
 }: {
   cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
@@ -1038,6 +1043,7 @@ function CartBody({
   onRemovePromo: () => void;
   onApplyReward: () => void;
   onRemoveReward: () => void;
+  book: string;
   hideHeader?: boolean;
 }) {
   const empty = cartLines.length === 0;
@@ -1047,7 +1053,7 @@ function CartBody({
         <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-3.5 dark:border-white/10">
           <span className="text-sm font-bold">Keranjang{count > 0 ? ` · ${count}` : ""}</span>
           <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-bold text-amber-600 dark:text-amber-300">
-            buku Menu
+            {book}
           </span>
           <span className="flex-1" />
           {!empty ? (
@@ -1256,7 +1262,7 @@ function CartBody({
             {saving ? "Memproses…" : `Bayar ${total > 0 ? formatIDR(total) : ""}`}
           </button>
         </div>
-        <p className="mt-2 text-center text-[11px] text-slate-400">Masuk buku Menu — terpisah dari booking.</p>
+        <p className="mt-2 text-center text-[11px] text-slate-400">Masuk {book} — terpisah dari booking.</p>
       </div>
     </>
   );
