@@ -1926,8 +1926,11 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 		defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Self-order di meja (QR)", "Pesanan langsung ke kasir", "Pembayaran lebih tertata"}
 	default:
 		if isFnb {
+			// Kategori custom + mode jualan (pos_only) — bisa F&B maupun jasa/retail
+			// (bengkel, cuci motor, toko). Pakai istilah NETRAL "Katalog" agar tak
+			// menyiratkan "Menu" F&B untuk bisnis katalog-only.
 			defaultColor = "#f5730a"
-			defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Kasir lebih cepat", "Pesanan lebih rapi", "Pembayaran lebih tertata"}
+			defaultFeatures = pq.StringArray{"Katalog digital siap pakai", "Kasir lebih cepat", "Transaksi lebih rapi", "Pembayaran lebih tertata"}
 		} else {
 			defaultFeatures = pq.StringArray{"Booking lebih rapi", "Dashboard operasional siap pakai", "Pembayaran lebih terstruktur", "Customer management lebih jelas"}
 		}

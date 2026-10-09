@@ -16,7 +16,7 @@ import { MenuSectionBody } from "./menu-section";
 import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
 import { ActivePricingBanner } from "./active-pricing-banner";
 import { getLandingPresetTone } from "./theme-preset";
-import { catalogLabels } from "@/lib/category-taxonomy";
+import { catalogLabels, isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import {
   type BookingFormConfig,
@@ -303,16 +303,30 @@ function renderSection({
   const testimonials = readObjectArray(section.props?.items);
   const faqs = readObjectArray(section.props?.items);
   switch (section.type) {
-    case "hero":
+    case "hero": {
+      // Bisnis katalog-only (non-F&B & tak bisa self-order: bengkel/cuci/retail):
+      // default badge & CTA jangan booking-sentris. Tetap bisa di-override tenant.
+      const heroCat = profile.business_category;
+      const isCatalogOnly = !isFnbCategory(heroCat) && !offersSelfOrder(heroCat);
+      const heroSlogan = isCatalogOnly
+        ? profile.slogan || "Katalog & Layanan"
+        : profile.slogan;
+      const heroCta =
+        bookingForm.cta_button_label &&
+        bookingForm.cta_button_label !== "Cek Ketersediaan"
+          ? bookingForm.cta_button_label
+          : isCatalogOnly
+            ? "Lihat Katalog"
+            : bookingForm.cta_button_label;
       return (
         <div key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type}>
           <TenantHero
-            profile={profile}
+            profile={{ ...profile, slogan: heroSlogan }}
             content={{
               ...content,
               tagline: String(section.props?.tagline || content.tagline),
               description: String(section.props?.description || content.description),
-              ctaLabel: bookingForm.cta_button_label,
+              ctaLabel: heroCta,
             }}
             theme={{
               primary: theme.primary_color,
@@ -324,6 +338,7 @@ function renderSection({
           />
         </div>
       );
+    }
     case "highlights":
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="relative z-10 -mt-1 px-6 py-12 md:px-8 md:py-18">
