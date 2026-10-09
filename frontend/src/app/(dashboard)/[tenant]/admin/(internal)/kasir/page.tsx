@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  UtensilsCrossed,
   ShoppingBag,
   Plus,
   Minus,
@@ -328,52 +327,28 @@ export default function KasirPage() {
 
   return (
     <div className="font-plus-jakarta">
-      {/* Sticky header */}
+      {/* Bar aksi slim (tanpa judul/appbar — layar fokus katalog). */}
       <div
         ref={headerRef}
         className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95"
       >
         <CashStaleBanner cash={cash} />
-        <div className="flex flex-col gap-3 px-3 py-3 md:flex-row md:items-center md:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
-              <UtensilsCrossed className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                Kasir
-              </h1>
-              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                Jual cepat · masuk buku Menu
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={load}
-              className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 md:hidden"
-              aria-label="Refresh"
-            >
-              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 md:ml-auto">
-            <Link
-              href="/admin/kasir/pesanan"
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-500 transition hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
-            >
-              <ReceiptText className="h-3.5 w-3.5" /> Pesanan
-            </Link>
-            <CashSessionButton cash={cash} />
-            <button
-              type="button"
-              onClick={load}
-              className="hidden h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 md:flex"
-              aria-label="Refresh"
-            >
-              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-            </button>
-          </div>
+        <div className="flex items-center gap-2 px-3 py-2 md:px-5">
+          <Link
+            href="/admin/kasir/pesanan"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-500 transition hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+          >
+            <ReceiptText className="h-3.5 w-3.5" /> Pesanan
+          </Link>
+          <CashSessionButton cash={cash} />
+          <button
+            type="button"
+            onClick={load}
+            className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
+            aria-label="Refresh"
+          >
+            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+          </button>
         </div>
       </div>
 
@@ -509,7 +484,7 @@ export default function KasirPage() {
         <aside className="hidden border-l border-slate-200 dark:border-white/10 md:block">
           <div
             className="sticky flex flex-col overflow-hidden"
-            style={{ top: headerHeight, maxHeight: `calc(100vh - ${headerHeight}px)` }}
+            style={{ top: headerHeight, height: `calc(100vh - ${headerHeight}px)` }}
           >
             <CartBody
               cartLines={cartLines}
