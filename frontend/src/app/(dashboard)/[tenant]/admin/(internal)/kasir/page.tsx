@@ -74,6 +74,8 @@ export default function KasirPage() {
   const [methods, setMethods] = useState<PaymentMethod[]>([CASH_METHOD]);
   const [methodCode, setMethodCode] = useState("cash");
   const [payNote, setPayNote] = useState("");
+  const [cashReceived, setCashReceived] = useState("");
+  const [keepOpen, setKeepOpen] = useState(false);
 
   // Tinggi header sticky berubah-ubah (banner stale kas muncul/hilang) — cart
   // panel desktop mengukur ini via ResizeObserver supaya top-offset & max-height
@@ -249,17 +251,23 @@ export default function KasirPage() {
       const res = await api.post("/sales-orders/menu", { items });
       const orderId = res.data?.id;
       if (selectedIsCash) {
-        await api.post(`/sales-orders/${orderId}/settle-cash`, { payment_method: methodCode });
-        toast.success(`Lunas — ${formatIDR(effectiveTotal)}`);
+        await api.post(`/sales-orders/${orderId}/settle-cash`, {
+          payment_method: methodCode,
+          ...(keepOpen ? { keep_open: true } : {}),
+        });
+        toast.success(keepOpen ? "Pembayaran dicatat — bon tetap buka" : `Lunas — ${formatIDR(effectiveTotal)}`);
         void cash.reload();
       } else {
         await api.post(`/sales-orders/${orderId}/manual-payment`, {
           method: methodCode,
           ...(payNote.trim() ? { note: payNote.trim() } : {}),
+          ...(keepOpen ? { keep_open: true } : {}),
         });
         toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
       }
       setPayNote("");
+      setCashReceived("");
+      setKeepOpen(false);
       clearCart();
       setSheetOpen(false);
     } catch (error) {
@@ -517,6 +525,10 @@ export default function KasirPage() {
               isCash={selectedIsCash}
               note={payNote}
               onNote={setPayNote}
+              cashReceived={cashReceived}
+              onCashReceived={setCashReceived}
+              keepOpen={keepOpen}
+              onKeepOpen={setKeepOpen}
             />
           </div>
         </aside>
@@ -577,6 +589,10 @@ export default function KasirPage() {
               isCash={selectedIsCash}
               note={payNote}
               onNote={setPayNote}
+              cashReceived={cashReceived}
+              onCashReceived={setCashReceived}
+              keepOpen={keepOpen}
+              onKeepOpen={setKeepOpen}
               hideHeader
             />
           </div>
@@ -605,6 +621,10 @@ function CartBody({
   isCash,
   note,
   onNote,
+  cashReceived,
+  onCashReceived,
+  keepOpen,
+  onKeepOpen,
   hideHeader,
 }: {
   cartLines: { key: string; item: CatalogItem; qty: number; lineTotal: number }[];
@@ -625,6 +645,10 @@ function CartBody({
   isCash: boolean;
   note: string;
   onNote: (v: string) => void;
+  cashReceived: string;
+  onCashReceived: (v: string) => void;
+  keepOpen: boolean;
+  onKeepOpen: (v: boolean) => void;
   hideHeader?: boolean;
 }) {
   const empty = cartLines.length === 0;
@@ -739,6 +763,43 @@ function CartBody({
             placeholder="Catatan pembayaran (opsional)"
             className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
           />
+        ) : null}
+        {isCash && !keepOpen ? (
+          <div className="mb-2 space-y-1.5">
+            <input
+              inputMode="numeric"
+              value={cashReceived}
+              onChange={(e) => onCashReceived(e.target.value.replace(/[^0-9]/g, ""))}
+              placeholder="Uang diterima (opsional)"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 dark:border-white/10 dark:bg-white/5"
+            />
+            {Number(cashReceived) > 0 ? (
+              <div className="flex items-center justify-between px-1 text-xs font-semibold tabular-nums">
+                <span className="text-slate-500">Kembalian</span>
+                <span
+                  className={cn(
+                    Number(cashReceived) - total < 0
+                      ? "text-rose-500"
+                      : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                >
+                  {formatIDR(Math.max(0, Number(cashReceived) - total))}
+                  {Number(cashReceived) - total < 0 ? " (kurang)" : ""}
+                </span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {!empty ? (
+          <label className="mb-2 flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300">
+            <span>Bon tetap buka (prabayar)</span>
+            <input
+              type="checkbox"
+              checked={keepOpen}
+              onChange={(e) => onKeepOpen(e.target.checked)}
+              className="h-4 w-4 accent-amber-500"
+            />
+          </label>
         ) : null}
         <div className="flex gap-2">
           <button
