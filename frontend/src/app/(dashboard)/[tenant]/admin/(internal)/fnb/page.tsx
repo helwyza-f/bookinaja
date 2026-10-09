@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { FnbItemDialog, type FnbItem } from "@/components/fnb/fnb-item-dialong";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { catalogLabels } from "@/lib/category-taxonomy";
+import { hasTenantFeature } from "@/lib/plan-access";
 
 type MenuItem = FnbItem;
 
@@ -50,8 +51,11 @@ function FnbSkeleton() {
 }
 
 export default function FnbManagementPage() {
-  const { tenantCategory } = useAdminSession();
+  const { tenantCategory, user } = useAdminSession();
   const labels = catalogLabels(tenantCategory);
+  const inventoryEnabled = user
+    ? hasTenantFeature(user as Parameters<typeof hasTenantFeature>[0], "inventory")
+    : false;
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -376,6 +380,8 @@ export default function FnbManagementPage() {
         isFnb={labels.isFnb}
         noun={labels.noun}
         addLabel={labels.addLabel}
+        existingCategories={categories.filter((c) => c !== "all")}
+        inventoryEnabled={inventoryEnabled}
       />
     </div>
   );
