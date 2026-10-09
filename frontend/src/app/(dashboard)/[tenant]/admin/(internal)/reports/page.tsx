@@ -7,6 +7,7 @@ import {
   Ban,
   ChevronRight,
   Coins,
+  Gauge,
   ReceiptText,
   Scale,
   Trash2,
@@ -85,6 +86,17 @@ export default function ReportsIndexPage() {
         : "Daftar pelanggan, kontak, total belanja, dan aktivitas terakhir.",
       href: "/admin/reports/customers",
       icon: Users,
+    },
+    {
+      title: "Okupansi",
+      description:
+        bookingEnabled && posActive
+          ? "Pemakaian resource & meja per periode."
+          : bookingEnabled
+            ? "Pemakaian resource per periode."
+            : "Pemakaian meja per periode.",
+      href: "/admin/reports/occupancy",
+      icon: Gauge,
     },
     {
       title: "Pembatalan & refund",
