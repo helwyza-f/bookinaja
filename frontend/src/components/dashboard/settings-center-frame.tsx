@@ -4,22 +4,17 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { isAdminNavItemActive, navItemAllowedForCategory, settingsNavItems } from "@/components/dashboard/admin-nav-config";
+import { isAdminNavItemActive, settingsNavItems } from "@/components/dashboard/admin-nav-config";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { getAdminRouteGate } from "@/lib/admin-access";
 
 export function SettingsCenterFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, tenantCategory } = useAdminSession();
+  const { user } = useAdminSession();
 
   const primaryItems = useMemo(
-    () =>
-      settingsNavItems.filter(
-        (item) =>
-          navItemAllowedForCategory(item, tenantCategory) &&
-          getAdminRouteGate(item.href, user).visible,
-      ),
-    [user, tenantCategory],
+    () => settingsNavItems.filter((item) => getAdminRouteGate(item.href, user).visible),
+    [user],
   );
   const primaryHrefs = useMemo(() => primaryItems.map((item) => item.href), [primaryItems]);
   const activeItem = useMemo(

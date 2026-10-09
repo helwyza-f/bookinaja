@@ -109,14 +109,8 @@ export type CatalogLabels = {
   defaultCategories: string[];
 };
 
-// True bila kategori bisnis termasuk F&B (atau kosong — tenant lama mayoritas
-// F&B). Dipakai untuk menyetir istilah katalog & gating self-order/Pesan di Meja.
-export function isFnbCategory(businessCategory?: string): boolean {
-  return !businessCategory || isMakanCategory(businessCategory);
-}
-
 export function catalogLabels(businessCategory?: string): CatalogLabels {
-  const fnb = isFnbCategory(businessCategory);
+  const fnb = !businessCategory || isMakanCategory(businessCategory);
   if (fnb) {
     return {
       isFnb: true,

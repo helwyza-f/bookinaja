@@ -97,11 +97,9 @@ class MoreHubScreen extends StatelessWidget {
         ),
     ];
 
-    // OPERASIONAL — cara terima order sehari-hari (meja/self-order). Self-order/
-    // Pesan di Meja = konsep F&B (makan di tempat) → hanya untuk bisnis F&B.
-    final isFnb = isFnbCategory(auth.businessCategory);
+    // OPERASIONAL — cara terima order sehari-hari (meja/self-order).
     final operasional = <Widget>[
-      if (isFnb && auth.kasirEnabled && auth.can(Perm.fnbRead))
+      if (auth.kasirEnabled && auth.can(Perm.fnbRead))
         _tile(
           context,
           Icons.qr_code_2_outlined,
@@ -109,7 +107,7 @@ class MoreHubScreen extends StatelessWidget {
           'QR self-order dine-in',
           () => go(const TablesAdminScreen()),
         ),
-      if (isFnb && auth.can(Perm.settingsContent) && auth.kasirEnabled)
+      if (auth.can(Perm.settingsContent) && auth.kasirEnabled)
         _tile(
           context,
           Icons.room_service_outlined,
