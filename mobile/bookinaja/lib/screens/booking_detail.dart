@@ -189,14 +189,25 @@ class _DetailView extends StatelessWidget {
         backgroundColor: BK.bg, elevation: 0,
         title: Text('#${fallback.code}', style: BKText.titleSm),
         actions: [
-          // Cetak ulang nota — selalu tersedia saat detail termuat & user punya
-          // izin, agar bisa reprint bila auto-print gagal (tak tergantung status
-          // lunas).
-          if (c.detail != null && auth.can(Perm.receiptsSend))
-            IconButton(
-              tooltip: 'Cetak nota',
-              icon: const Icon(Icons.print_outlined),
-              onPressed: c.acting ? null : () => printBookingReceiptManual(context, c.detail!),
+          // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 —
+          // jarang dipakai & tak perlu dominan. Hanya booking terminal + izin.
+          if (c.detail != null && c.detail!.isFinal && auth.can(Perm.bookingsDelete))
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (v) {
+                if (v == 'delete') _confirmDelete(context);
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'delete',
+                  enabled: !c.acting,
+                  child: Row(children: const [
+                    Icon(Icons.delete_outline, size: 18, color: BK.crit),
+                    SizedBox(width: 10),
+                    Text('Hapus dari laporan', style: TextStyle(color: BK.crit)),
+                  ]),
+                ),
+              ],
             ),
           if (c.acting) const Padding(padding: EdgeInsets.only(right: 16), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))),
         ],
@@ -210,6 +221,25 @@ class _DetailView extends StatelessWidget {
         ),
         data: (d) => _body(context, d),
       ),
+      // CTA cetak nota di bawah — selalu tersedia utk reprint (tak tergantung
+      // status lunas), bila detail termuat & user punya izin.
+      bottomNavigationBar: (c.detail != null && auth.can(Perm.receiptsSend))
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BK.ink,
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  onPressed: c.acting ? null : () => printBookingReceiptManual(context, c.detail!),
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: Colors.white)),
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -465,21 +495,8 @@ class _DetailView extends StatelessWidget {
           ),
           const Padding(padding: EdgeInsets.only(top: 4), child: Text('Hanya untuk booking yang belum dimulai.', textAlign: TextAlign.center, style: BKText.smallN)),
         ],
-        // Hapus dari laporan — hanya booking terminal (selesai/batal/no-show) &
-        // butuh permission bookings.delete (owner-only default). Soft-delete:
-        // hilang dari SEMUA laporan, tak bisa dibalikkan dari app.
-        if (d.isFinal && auth.can(Perm.bookingsDelete)) ...[
-          const SizedBox(height: 18),
-          Center(
-            child: TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-              onPressed: disabled ? null : () => _confirmDelete(context),
-              icon: const Icon(Icons.delete_outline, size: 16),
-              label: const Text('Hapus dari laporan'),
-            ),
-          ),
-          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Menghapus dari laporan & riwayat secara permanen. Tak bisa dibalikkan.', textAlign: TextAlign.center, style: BKText.smallN)),
-        ],
+        // "Hapus dari laporan" dipindah ke menu titik-3 di AppBar (aksi
+        // destruktif jarang, tak perlu dominan di body).
     ];
 
     // Layar review/aksi → satu panel lebih rapi hierarkinya (dua panel memecah
