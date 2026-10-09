@@ -7,6 +7,7 @@ import { MobileNav } from "@/components/dashboard/mobile-nav";
 import { NotificationBell } from "@/components/dashboard/notification-bell";
 import { AdminSessionProvider } from "@/components/dashboard/admin-session-context";
 import { cn } from "@/lib/utils";
+import { catalogLabels } from "@/lib/category-taxonomy";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getCentralAdminAuthUrl } from "@/lib/tenant";
 import {
@@ -153,7 +154,7 @@ export default function DashboardInternalLayout({
     return <DashboardLayoutSkeleton isCollapsed={isCollapsed} />;
   }
 
-  const pageTitle = resolveAdminPageTitle(normalizedPath);
+  const pageTitle = resolveAdminPageTitle(normalizedPath, tenantCategory);
 
   return (
     <AdminSessionProvider value={sessionValue}>
@@ -232,7 +233,7 @@ export default function DashboardInternalLayout({
   );
 }
 
-function resolveAdminPageTitle(pathname: string) {
+function resolveAdminPageTitle(pathname: string, tenantCategory?: string) {
   const routeUtilities = workspaceUtilityNavItems
     .filter((item) => item.kind === "route" && item.href?.startsWith("/admin"))
     .map((item) => ({ href: item.href || "", label: item.label }));
@@ -241,7 +242,10 @@ function resolveAdminPageTitle(pathname: string) {
     .find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
 
   if (matched) {
-    return matched.label;
+    // Katalog (/admin/fnb) → label adaptif jenis bisnis (Menu vs Katalog).
+    return matched.href === "/admin/fnb"
+      ? catalogLabels(tenantCategory).title
+      : matched.label;
   }
 
   if (pathname === "/admin/settings" || pathname.startsWith("/admin/settings/")) {

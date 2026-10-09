@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
+import { catalogLabels } from "@/lib/category-taxonomy";
 
 export type AdminNavItem = {
   label: string;
@@ -317,3 +318,11 @@ export const growthNavItems: AdminNavItem[] = [
     group: "appearance",
   },
 ];
+
+// Label nav yang adaptif jenis bisnis. Saat ini hanya entri katalog (/admin/fnb)
+// yang berubah: "Menu" (F&B) vs "Katalog" (non-F&B). Dipanggil renderer nav
+// (sidebar/mobile/more) dgn tenantCategory dari sesi. Lihat catalogLabels.
+export function navLabel(item: AdminNavItem, tenantCategory?: string): string {
+  if (item.href === "/admin/fnb") return catalogLabels(tenantCategory).title;
+  return item.label;
+}

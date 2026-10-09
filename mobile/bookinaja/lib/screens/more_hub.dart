@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../ui/app_version_info.dart';
 import '../models/permissions.dart';
+import '../utils/catalog_labels.dart';
 import '../state/auth_controller.dart';
 import '../widgets/pro_badge.dart';
 import '../state/inventory_controller.dart';
@@ -71,7 +72,7 @@ class MoreHubScreen extends StatelessWidget {
         _tile(
           context,
           Icons.ramen_dining_outlined,
-          'Menu',
+          catalogLabels(auth.businessCategory).title,
           'Kelola item & stok',
           () => go(const FnbMenuScreen()),
         ),
