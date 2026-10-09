@@ -26,6 +26,23 @@ type OrderEvent = {
   created_at?: string | null;
 };
 
+// Metode bayar kasir (mirror PosPaymentMethod mobile). Hanya tunai + manual
+// offline (QRIS statis/transfer) yang boleh dibayar di kasir; metode ONLINE
+// (gateway) & platform-managed dikecualikan.
+type PaymentMethod = {
+  code: string;
+  label: string;
+  verification_type: string;
+  channel: string;
+  provider: string;
+};
+
+function isCashMethod(m: Pick<PaymentMethod, "code" | "verification_type">) {
+  const code = m.code.toLowerCase();
+  const vt = m.verification_type.toLowerCase();
+  return code === "cash" || vt === "cash";
+}
+
 type Order = {
   id: string;
   order_number: string;
@@ -68,6 +85,9 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"pay" | "cancel" | null>(null);
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [methodCode, setMethodCode] = useState("cash");
+  const [note, setNote] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,18 +105,70 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     void load();
   }, [load]);
 
+  // Metode bayar tenant yang boleh dipakai di kasir (tunai + manual offline).
+  useEffect(() => {
+    api
+      .get("/sales-orders/payment-methods")
+      .then((res) => {
+        const raw: Record<string, unknown>[] = Array.isArray(res.data?.items)
+          ? res.data.items
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        const list = raw
+          .map((m) => ({
+            code: String(m.code || ""),
+            label: String(m.label || m.name || m.code || ""),
+            verification_type: String(m.verification_type || ""),
+            channel: String(m.channel || ""),
+            provider: String(m.provider || ""),
+          }))
+          .filter((m) => {
+            if (!m.code) return false;
+            if (m.channel.toLowerCase() === "online") return false; // gateway online tak di kasir
+            if (m.provider.toLowerCase().startsWith("bookinaja")) return false; // platform-managed
+            const cash = isCashMethod(m);
+            const manual = !cash && m.verification_type.toLowerCase() === "manual";
+            return cash || manual;
+          });
+        // Pastikan tunai selalu ada & paling depan.
+        if (!list.some((m) => isCashMethod(m))) {
+          list.unshift({ code: "cash", label: "Tunai", verification_type: "cash", channel: "offline", provider: "" });
+        }
+        list.sort((a, b) => (isCashMethod(a) ? 0 : 1) - (isCashMethod(b) ? 0 : 1));
+        setMethods(list);
+      })
+      .catch(() => {
+        setMethods([{ code: "cash", label: "Tunai", verification_type: "cash", channel: "offline", provider: "" }]);
+      });
+  }, []);
+
   const canCancel = (o: Order) => {
     const hasMoneyIn = o.paid_amount > 0 || o.payment_status === "partial_paid" || o.payment_status === "settled";
     if (hasMoneyIn) return false;
     return o.status === "open" || o.status === "pending_payment";
   };
 
-  const settleCash = async () => {
+  const selectedMethod = methods.find((m) => m.code === methodCode);
+  const selectedIsCash = selectedMethod ? isCashMethod(selectedMethod) : true;
+
+  const pay = async () => {
     if (!order) return;
     setBusy("pay");
     try {
-      await api.post(`/sales-orders/${order.id}/settle-cash`, { payment_method: "cash" });
-      toast.success(`Lunas — ${formatIDR(order.balance_due || order.grand_total)}`);
+      if (selectedIsCash) {
+        // Tunai (atau metode offline berbasis tunai) → langsung lunas + laci kas.
+        await api.post(`/sales-orders/${order.id}/settle-cash`, { payment_method: methodCode });
+        toast.success(`Lunas — ${formatIDR(order.balance_due || order.grand_total)}`);
+      } else {
+        // Manual (QRIS statis / transfer) → catat, menunggu verifikasi.
+        await api.post(`/sales-orders/${order.id}/manual-payment`, {
+          method: methodCode,
+          ...(note.trim() ? { note: note.trim() } : {}),
+        });
+        toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
+      }
+      setNote("");
       await load();
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -233,26 +305,59 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
 
       {unpaid ? (
         <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17] md:sticky md:rounded-2xl md:border">
-          <div className="mx-auto flex max-w-xl gap-2">
-            {canCancel(order) ? (
+          <div className="mx-auto max-w-xl space-y-3">
+            {methods.length > 1 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {methods.map((m) => (
+                  <button
+                    key={m.code}
+                    type="button"
+                    onClick={() => setMethodCode(m.code)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                      methodCode === m.code
+                        ? "border-blue-500 bg-blue-500 text-white"
+                        : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {!selectedIsCash ? (
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Catatan pembayaran (opsional)"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+              />
+            ) : null}
+
+            <div className="flex gap-2">
+              {canCancel(order) ? (
+                <button
+                  type="button"
+                  onClick={() => void cancelOrder()}
+                  disabled={busy !== null}
+                  className="flex h-12 flex-1 items-center justify-center rounded-xl border border-rose-200 text-sm font-bold text-rose-600 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-300"
+                >
+                  {busy === "cancel" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Batalkan"}
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => void cancelOrder()}
+                onClick={() => void pay()}
                 disabled={busy !== null}
-                className="flex h-12 flex-1 items-center justify-center rounded-xl border border-rose-200 text-sm font-bold text-rose-600 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-300"
+                className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-bold text-white disabled:opacity-50"
               >
-                {busy === "cancel" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Batalkan"}
+                {busy === "pay" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {selectedIsCash
+                  ? `Bayar ${(selectedMethod?.label || "tunai").toLowerCase()} ${formatIDR(order.balance_due || order.grand_total)}`
+                  : `Catat ${selectedMethod?.label || "pembayaran"}`}
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void settleCash()}
-              disabled={busy !== null}
-              className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-bold text-white disabled:opacity-50"
-            >
-              {busy === "pay" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Bayar cash {formatIDR(order.balance_due || order.grand_total)}
-            </button>
+            </div>
           </div>
         </div>
       ) : null}
