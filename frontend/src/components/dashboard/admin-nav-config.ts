@@ -32,7 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
-import { catalogLabels } from "@/lib/category-taxonomy";
+import { catalogLabels, offersSelfOrder } from "@/lib/category-taxonomy";
 
 export type AdminNavItem = {
   label: string;
@@ -52,6 +52,10 @@ export type AdminNavItem = {
   // `kasirEnabled`) — beda dari `modes`: di `booking_pos` ikut toggle
   // "Walk-in / customer" di Mode Aplikasi, bukan cuma app_mode saja.
   requiresKasir?: boolean;
+  // true → fitur self-order (Pesan di Meja/Mandiri). Hanya untuk bisnis
+  // ber-tempat-duduk (F&B atau booking seating); no-seating (cuci motor, retail)
+  // menyembunyikannya. Lihat offersSelfOrder.
+  requiresSelfOrder?: boolean;
   // true → item masuk seksi "Lainnya" (collapsible), bukan nav utama. Mirror
   // mobile: bottom-nav hanya destinasi harian; sisanya di MoreHub ("Lainnya").
   secondary?: boolean;
@@ -211,15 +215,17 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Self-order customer & alur bayar",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
+    requiresSelfOrder: true,
   },
   {
     // Kelola meja + QR "Pesan di Meja" (mirror tables_admin_screen mobile).
     label: "Meja & QR",
     href: "/admin/settings/meja",
     icon: QrCode,
-    hint: "Pesan di Meja (self-order dine-in)",
+    hint: "Self-order via QR",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
+    requiresSelfOrder: true,
   },
   {
     label: "Mode Aplikasi",
@@ -325,4 +331,13 @@ export const growthNavItems: AdminNavItem[] = [
 export function navLabel(item: AdminNavItem, tenantCategory?: string): string {
   if (item.href === "/admin/fnb") return catalogLabels(tenantCategory).title;
   return item.label;
+}
+
+// Item self-order (requiresSelfOrder) hanya untuk bisnis ber-tempat-duduk —
+// disembunyikan dari no-seating (cuci motor, retail) di semua renderer nav.
+export function navItemAllowedForCategory(
+  item: Pick<AdminNavItem, "requiresSelfOrder">,
+  tenantCategory?: string,
+): boolean {
+  return !item.requiresSelfOrder || offersSelfOrder(tenantCategory);
 }

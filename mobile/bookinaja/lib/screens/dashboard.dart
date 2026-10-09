@@ -347,7 +347,9 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     }
 
     // Next-best-action pos_only: kasir siap tapi belum terima order customer.
-    if (kasirSetupDone && !_fnbPublished) {
+    // Hanya untuk bisnis ber-tempat-duduk (self-order) — no-seating tak ditawari.
+    final offersSelf = offersSelfOrder(context.read<AuthController>().businessCategory);
+    if (offersSelf && kasirSetupDone && !_fnbPublished) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 18),
         child: GestureDetector(
@@ -366,7 +368,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
                   Text('Kasir siap. Terima order dari customer?',
                       style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                   SizedBox(height: 1),
-                  Text('Aktifkan "Makan di tempat" agar customer bisa pesan sendiri (QR/app).',
+                  Text('Aktifkan "${selfOrderBoardLabel(context.read<AuthController>().businessCategory)}" agar customer bisa pesan sendiri (QR/app).',
                       style: BKText.hintN),
                 ]),
               ),

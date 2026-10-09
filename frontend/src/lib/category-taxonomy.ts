@@ -84,6 +84,38 @@ export function isMakanCategory(value: string): boolean {
   return MAKAN.has(value);
 }
 
+/** True bila kategori bisnis F&B — atau KOSONG (transient; default F&B agar
+ *  istilah katalog cafe-friendly). */
+export function isFnbCategory(businessCategory?: string): boolean {
+  return !businessCategory || isMakanCategory(businessCategory.trim().toLowerCase());
+}
+
+// Kategori booking ber-"tempat duduk" (customer di suatu titik: station/studio/
+// lapangan/ruang) — relevan untuk self-order mandiri walau non-F&B. Sinkron
+// dengan mobile (catalog_labels.dart _seatingBooking).
+const SEATING_BOOKING = new Set([
+  "gaming_hub",
+  "creative_space",
+  "sport_center",
+  "social_space",
+]);
+
+/** Bisnis ini masuk akal menawarkan self-order? F&B (ada meja) atau kategori
+ *  booking ber-tempat-duduk. No-seating (cuci motor, bengkel, retail, bebas/tak
+ *  dikenal) → false (self-order disembunyikan). */
+export function offersSelfOrder(businessCategory?: string): boolean {
+  return (
+    isFnbCategory(businessCategory) ||
+    SEATING_BOOKING.has((businessCategory || "").trim().toLowerCase())
+  );
+}
+
+/** Nama fitur self-order: F&B "Pesan di Meja"; non-F&B ber-tempat-duduk
+ *  "Pesan Mandiri" (netral). */
+export function selfOrderBoardLabel(businessCategory?: string): string {
+  return isFnbCategory(businessCategory) ? "Pesan di Meja" : "Pesan Mandiri";
+}
+
 // Istilah modul katalog yang adaptif ke jenis bisnis. F&B → "Menu" + kategori
 // Makanan/Minuman/Snack; selain itu → "Produk/Katalog" dengan kategori bebas.
 // SATU sumber kebenaran untuk katalog admin (Menu/F&B) & kasir, disinkronkan

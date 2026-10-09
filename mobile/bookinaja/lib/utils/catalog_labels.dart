@@ -31,6 +31,29 @@ bool isFnbCategory(String? businessCategory) {
   return v.isEmpty || isMakanCategory(v);
 }
 
+// Kategori booking yang punya "tempat duduk" (customer berada di suatu titik:
+// station/studio/lapangan/ruang) → relevan untuk self-order mandiri, walau
+// bukan F&B. Mirror SEATING_BOOKING web (category-taxonomy.ts).
+const _seatingBooking = {
+  'gaming_hub',
+  'creative_space',
+  'sport_center',
+  'social_space',
+};
+
+/// Bisnis ini masuk akal menawarkan self-order (Pesan di Meja / Mandiri)?
+/// F&B (ada meja) ATAU kategori booking ber-tempat-duduk. Kategori tanpa tempat
+/// duduk (cuci motor, bengkel, retail, bebas/tak dikenal) → false (disembunyikan).
+bool offersSelfOrder(String? businessCategory) {
+  final v = (businessCategory ?? '').trim().toLowerCase();
+  return isFnbCategory(v) || _seatingBooking.contains(v);
+}
+
+/// Nama fitur self-order sesuai jenis bisnis: F&B "Pesan di Meja" (makan di
+/// tempat); non-F&B ber-tempat-duduk "Pesan Mandiri" (netral).
+String selfOrderBoardLabel(String? businessCategory) =>
+    isFnbCategory(businessCategory) ? 'Pesan di Meja' : 'Pesan Mandiri';
+
 /// Istilah katalog untuk sebuah kategori bisnis.
 class CatalogLabels {
   final bool isFnb;

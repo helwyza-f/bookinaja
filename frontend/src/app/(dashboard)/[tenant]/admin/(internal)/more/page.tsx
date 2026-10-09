@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   type AdminNavItem,
   growthNavItems,
+  navItemAllowedForCategory,
   navLabel,
   operationalNavItems,
   settingsNavItems,
@@ -83,6 +84,7 @@ export default function AdminMoreHubPage() {
 
   const items: HubItem[] = sources
     .filter((item) => !item.modes || item.modes.includes(appMode))
+    .filter((item) => navItemAllowedForCategory(item, tenantCategory))
     .map((item): HubItem | null => {
       const gate = getAdminRouteGate(item.href, user);
       if (!gate.visible) return null;
