@@ -241,15 +241,32 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
           ),
           const SizedBox(width: 11),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.displayLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong.copyWith(color: s.enabled ? BK.ink : BK.ink3)),
-              if (s.variant.isNotEmpty)
-                Text('Gaya: ${s.variant}', style: BKText.smallN),
-            ]),
+            child: InkWell(
+              onTap: _fieldsFor(s.type).isEmpty ? null : () => _editSection(s),
+              borderRadius: BorderRadius.circular(BK.r8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.displayLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.bodyStrong.copyWith(color: s.enabled ? BK.ink : BK.ink3)),
+                  const SizedBox(height: 1),
+                  Text(
+                      _fieldsFor(s.type).isEmpty
+                          ? (s.variant.isNotEmpty ? 'Gaya: ${s.variant}' : 'Section')
+                          : 'Ketuk untuk edit teks',
+                      style: BKText.smallN.copyWith(color: BK.accent)),
+                ]),
+              ),
+            ),
           ),
+          if (_fieldsFor(s.type).isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 18, color: BK.ink3),
+              tooltip: 'Edit teks',
+              onPressed: () => _editSection(s),
+            ),
           Switch.adaptive(
             value: s.enabled,
             activeThumbColor: BK.accent,
@@ -261,6 +278,145 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         ]),
       ),
     );
+  }
+
+  /// Skema field konten per tipe section (mirror editor web). Key = prop yang
+  /// dibaca renderer landing. Kosong = section tanpa teks editable (mis. contact).
+  List<_PropField> _fieldsFor(String type) {
+    switch (type.toLowerCase()) {
+      case 'hero':
+        return const [
+          _PropField('tagline', 'Tagline utama'),
+          _PropField('description', 'Deskripsi hero', multiline: true),
+          _PropField('features', 'Keunggulan (satu per baris)', list: true),
+        ];
+      case 'highlights':
+        return const [
+          _PropField('title', 'Judul section'),
+          _PropField('description', 'Deskripsi', multiline: true),
+          _PropField('features', 'Poin keunggulan (satu per baris)', list: true),
+        ];
+      case 'catalog':
+      case 'resources':
+      case 'services':
+        return const [
+          _PropField('title', 'Judul section'),
+          _PropField('description', 'Deskripsi', multiline: true),
+        ];
+      case 'menu':
+        return const [
+          _PropField('title', 'Judul section'),
+          _PropField('description', 'Deskripsi', multiline: true),
+          _PropField('catalog_notice', 'Teks notice katalog (saat belum terima pesanan online)', multiline: true),
+        ];
+      case 'about':
+      case 'about_us':
+        return const [
+          _PropField('title', 'Judul section'),
+          _PropField('description', 'Isi cerita bisnis', multiline: true),
+        ];
+      case 'gallery':
+        return const [
+          _PropField('eyebrow', 'Eyebrow'),
+          _PropField('title', 'Judul section'),
+          _PropField('description', 'Deskripsi', multiline: true),
+        ];
+      case 'testimonials':
+      case 'reviews':
+      case 'faq':
+        return const [_PropField('title', 'Judul section')];
+      default:
+        return const [];
+    }
+  }
+
+  /// Bottom sheet editor konten section — field dibangun dinamis dari [_fieldsFor].
+  Future<void> _editSection(_Section s) async {
+    final fields = _fieldsFor(s.type);
+    if (fields.isEmpty) return;
+    final controllers = <String, TextEditingController>{};
+    for (final f in fields) {
+      final raw = s.props[f.key];
+      final text = f.list
+          ? (raw is List ? raw.map((e) => '$e').join('\n') : '${raw ?? ''}')
+          : '${raw ?? ''}';
+      controllers[f.key] = TextEditingController(text: text);
+    }
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Edit ${s.displayLabel}', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('Kosongkan untuk pakai teks default otomatis.', style: BKText.smallN),
+              const SizedBox(height: 14),
+              for (final f in fields) ...[
+                Text(f.label, style: BKText.hint.copyWith(fontWeight: FontWeight.w700, color: BK.ink2)),
+                const SizedBox(height: 5),
+                TextField(
+                  controller: controllers[f.key],
+                  maxLines: f.list ? 5 : (f.multiline ? 4 : 1),
+                  minLines: 1,
+                  keyboardType: (f.multiline || f.list) ? TextInputType.multiline : TextInputType.text,
+                  style: BKText.bodyN.copyWith(color: BK.ink),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: BK.card2,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.line)),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(BK.rSm), borderSide: const BorderSide(color: BK.accent)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (saved == true) {
+      for (final f in fields) {
+        final text = controllers[f.key]!.text.trim();
+        if (f.list) {
+          final items = text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+          if (items.isEmpty) {
+            s.props.remove(f.key);
+          } else {
+            s.props[f.key] = items;
+          }
+        } else if (text.isEmpty) {
+          s.props.remove(f.key); // kosong → pakai default adaptif
+        } else {
+          s.props[f.key] = text;
+        }
+      }
+      setState(() => _dirty = true);
+    }
+    for (final c in controllers.values) {
+      c.dispose();
+    }
   }
 
   IconData _iconFor(String type) {
@@ -298,6 +454,15 @@ class _BusinessLandingScreenState extends State<BusinessLandingScreen> {
         return Icons.view_agenda_outlined;
     }
   }
+}
+
+/// Definisi satu field editable dalam editor konten section (schema-driven).
+class _PropField {
+  final String key;
+  final String label;
+  final bool multiline;
+  final bool list; // nilai = List<String> (satu item per baris)
+  const _PropField(this.key, this.label, {this.multiline = false, this.list = false});
 }
 
 /// Section landing ringan (mirror LandingBuilderSection backend). `props`/`variant`
