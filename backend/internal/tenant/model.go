@@ -815,9 +815,9 @@ func catalogLandingSection() LandingBuilderSection {
 }
 
 func menuLandingSection() LandingBuilderSection {
+	// Tanpa title/description baked: biar frontend pakai default ADAPTIF per
+	// kategori (F&B "Menu"; non-F&B "Katalog"). Owner tetap bisa override.
 	return LandingBuilderSection{ID: "menu", Type: "menu", Label: "Menu", Enabled: true, Variant: "grouped", Props: map[string]interface{}{
-		"title":            "Menu",
-		"description":      "Pilih menu favoritmu.",
 		"show_unavailable": true,
 		"show_prices":      true,
 		"order_hint":       "app",

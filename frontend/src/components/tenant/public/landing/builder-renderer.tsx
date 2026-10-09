@@ -551,6 +551,14 @@ function renderSection({
       // Teks notice katalog-saja (editable; default adaptif).
       const catalogNoticeDefault = `Katalog ${menuLabels.noun} kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat.`;
       const catalogNoticeText = String(section.props?.catalog_notice || catalogNoticeDefault);
+      // Perlakukan string legacy default ("Menu"/"Pilih menu favoritmu.") sebagai
+      // BELUM di-set → pakai default adaptif. Tenant F&B tak terdampak (default
+      // adaptifnya memang "Menu"). Sumber baked bisa dari config lama/komposisi.
+      const rawMenuTitle = String(section.props?.title || "").trim();
+      const menuTitle = !rawMenuTitle || rawMenuTitle === "Menu" ? menuTitleDefault : rawMenuTitle;
+      const rawMenuDesc = String(section.props?.description || "").trim();
+      const menuDesc =
+        !rawMenuDesc || rawMenuDesc === "Pilih menu favoritmu." ? menuDescDefault : rawMenuDesc;
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
@@ -562,10 +570,10 @@ function renderSection({
           >
             <div className="mb-10 space-y-4 text-center">
               <h2 className={cn("text-4xl font-[1000] uppercase italic tracking-tighter md:text-6xl", themeVisuals.heroTitleClass)}>
-                {String(section.props?.title || menuTitleDefault)}
+                {menuTitle}
               </h2>
               <p className={cn("mx-auto max-w-2xl text-sm font-medium md:text-base", themeVisuals.bodyClass)}>
-                {String(section.props?.description || menuDescDefault)}
+                {menuDesc}
               </p>
             </div>
             <div className="mx-auto w-full max-w-[1180px]">
