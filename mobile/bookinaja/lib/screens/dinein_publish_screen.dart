@@ -353,8 +353,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 : _published
                     ? 'Sudah tayang otomatis karena kamu menerima pesanan customer.'
                     : effectiveOn
-                        ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat menu (belum bisa pesan online).'
-                        : 'Tampilkan katalog menu di halaman publik (slug.bookinaja.com), tanpa order online.',
+                        ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat ${catalogLabels(_cat).noun} (belum bisa pesan online).'
+                        : 'Tampilkan katalog ${catalogLabels(_cat).noun} di halaman publik (slug.bookinaja.com), tanpa order online.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),

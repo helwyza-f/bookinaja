@@ -297,7 +297,7 @@ class _PublishCard extends StatelessWidget {
               SizedBox(height: 3),
               Text(
                   posOnly
-                      ? 'Katalog menu-mu bisa dilihat pelanggan. Bagikan linknya biar makin ramai.'
+                      ? '${catalogLabels(context.read<AuthController>().businessCategory).nounCap}-mu bisa dilihat pelanggan. Bagikan linknya biar makin ramai.'
                       : 'Pelanggan bisa menemukan & memesan. Bagikan linknya biar makin ramai.',
                   style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),
@@ -362,7 +362,7 @@ class _PublishCard extends StatelessWidget {
               SizedBox(height: 3),
               Text(
                   posOnly
-                      ? 'Semua langkah wajib beres. Terbitkan halaman katalog menu-mu ke pelanggan.'
+                      ? 'Semua langkah wajib beres. Terbitkan halaman katalog ${catalogLabels(context.read<AuthController>().businessCategory).noun}-mu ke pelanggan.'
                       : 'Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan.',
                   style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),

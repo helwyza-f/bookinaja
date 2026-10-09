@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../config.dart';
+import '../../utils/catalog_labels.dart';
 import '../../models/discovery.dart';
 import '../../models/fnb_item.dart';
 import '../../repositories/discovery_repository.dart';
@@ -448,7 +449,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
                             if (p.appMode != 'booking_only') ...[
                               if (!p.offersDinein && p.menuPreview.isNotEmpty) ...[
                                 const SizedBox(height: 16),
-                                _catalogNotice(),
+                                _catalogNotice(p.businessCategory),
                               ],
                               ..._menuSectionWidgets(p),
                             ],
@@ -744,7 +745,8 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
   }
 
   /// Notice etalase (katalog-saja): tenant belum menerima pesanan online.
-  Widget _catalogNotice() => Container(
+  /// Istilah menyesuaikan jenis bisnis (menu/produk) agar tak selalu "menu".
+  Widget _catalogNotice(String businessCategory) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: BK.pendSoft,
@@ -756,7 +758,7 @@ class _TenantProfileScreenState extends State<TenantProfileScreen> {
           SizedBox(width: 9),
           Expanded(
             child: Text(
-              'Belum terima pesanan online — jelajahi menu di sini, pesan langsung di tempat.',
+              'Belum terima pesanan online — jelajahi ${catalogLabels(businessCategory).noun} di sini, pesan langsung di tempat.',
               style: BKText.hintN.copyWith(color: BK.ink2, height: 1.45),
             ),
           ),
