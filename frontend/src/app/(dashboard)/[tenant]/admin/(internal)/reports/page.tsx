@@ -5,6 +5,7 @@
 import Link from "next/link";
 import {
   Ban,
+  Boxes,
   ChevronRight,
   Coins,
   Gauge,
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
-import { hasPermission } from "@/lib/admin-access";
+import { canAccessAdminRoute, hasPermission } from "@/lib/admin-access";
 
 type ReportMenu = {
   title: string;
@@ -35,6 +36,8 @@ export default function ReportsIndexPage() {
   // Audit "Transaksi dihapus" hanya utk yg dipercaya menghapus (owner/staf
   // berizin) — selaras gating endpoint /reports/deleted.
   const canSeeDeleted = hasPermission(user, ["bookings.delete", "orders.delete"]);
+  // "Stok" = akses modul Inventory yang sudah ada (gated plan + izin baca).
+  const canSeeStock = canAccessAdminRoute("/admin/inventory", user);
 
   // Deskripsi & ketersediaan tile mengikuti mode (mirror reports_screen.dart):
   // sumber pemasukan = booking vs penjualan langsung; Rekap Kas hanya saat ada
@@ -111,6 +114,16 @@ export default function ReportsIndexPage() {
             description: "Audit nota yang dihapus (soft-delete) untuk pemeriksaan.",
             href: "/admin/reports/deleted",
             icon: Trash2,
+          } satisfies ReportMenu,
+        ]
+      : []),
+    ...(canSeeStock
+      ? [
+          {
+            title: "Stok",
+            description: "Posisi stok, nilai persediaan, dan pergerakan di modul Inventory.",
+            href: "/admin/inventory",
+            icon: Boxes,
           } satisfies ReportMenu,
         ]
       : []),
