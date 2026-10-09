@@ -1,5 +1,7 @@
 "use client";
 
+"use client";
+
 import Link from "next/link";
 import {
   ChevronRight,
@@ -11,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
 
 type ReportMenu = {
   title: string;
@@ -19,40 +22,63 @@ type ReportMenu = {
   icon: LucideIcon;
 };
 
-const reportMenus: ReportMenu[] = [
-  {
-    title: "Pendapatan",
-    description: "Ringkasan pemasukan dari booking dan penjualan langsung, lengkap dengan total dibayar dan sisa tagihan.",
-    href: "/admin/reports/revenue",
-    icon: TrendingUp,
-  },
-  {
-    title: "Pengeluaran",
-    description: "Catatan biaya operasional berdasarkan kategori, supplier, tanggal, dan nominal.",
-    href: "/admin/reports/expenses",
-    icon: Wallet,
-  },
-  {
-    title: "Semua transaksi",
-    description: "Gabungan booking dan penjualan langsung untuk melihat arus transaksi harian.",
-    href: "/admin/reports/transactions",
-    icon: ReceiptText,
-  },
-  {
-    title: "Pelanggan",
-    description: "Daftar pelanggan, kontak, total kunjungan, belanja, dan aktivitas terakhir.",
-    href: "/admin/reports/customers",
-    icon: Users,
-  },
-  {
-    title: "Rekap Kas & Shift",
-    description: "Riwayat sesi kas (shift) per hari — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
-    href: "/admin/reports/cash-sessions",
-    icon: Calculator,
-  },
-];
-
 export default function ReportsIndexPage() {
+  const { appMode, kasirEnabled } = useAdminSession();
+  const bookingEnabled = appMode !== "pos_only";
+  const posActive = appMode !== "booking_only";
+
+  // Deskripsi & ketersediaan tile mengikuti mode (mirror reports_screen.dart):
+  // sumber pemasukan = booking vs penjualan langsung; Rekap Kas hanya saat ada
+  // aktivitas POS (pos_only / booking_pos dgn walk-in) — booking_only murni
+  // tanpa kasir tak punya sesi laci.
+  const incomeSource =
+    bookingEnabled && posActive
+      ? "booking dan penjualan langsung"
+      : bookingEnabled
+        ? "booking"
+        : "penjualan langsung";
+  const showCash = posActive || kasirEnabled;
+
+  const reportMenus: ReportMenu[] = [
+    {
+      title: "Pendapatan",
+      description: `Ringkasan pemasukan dari ${incomeSource}, lengkap dengan total dibayar dan sisa tagihan.`,
+      href: "/admin/reports/revenue",
+      icon: TrendingUp,
+    },
+    {
+      title: "Pengeluaran",
+      description: "Catatan biaya operasional berdasarkan kategori, supplier, tanggal, dan nominal.",
+      href: "/admin/reports/expenses",
+      icon: Wallet,
+    },
+    {
+      title: "Semua transaksi",
+      description: `Arus transaksi harian dari ${incomeSource}.`,
+      href: "/admin/reports/transactions",
+      icon: ReceiptText,
+    },
+    {
+      title: "Pelanggan",
+      description: bookingEnabled
+        ? "Daftar pelanggan, kontak, total kunjungan, belanja, dan aktivitas terakhir."
+        : "Daftar pelanggan, kontak, total belanja, dan aktivitas terakhir.",
+      href: "/admin/reports/customers",
+      icon: Users,
+    },
+    ...(showCash
+      ? [
+          {
+            title: "Rekap Kas & Shift",
+            description:
+              "Riwayat sesi kas (shift) per hari — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.",
+            href: "/admin/reports/cash-sessions",
+            icon: Calculator,
+          } satisfies ReportMenu,
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-4 p-4 md:p-6">
       <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-950">
@@ -63,7 +89,9 @@ export default function ReportsIndexPage() {
           Laporan
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-          Pantau pemasukan, pengeluaran, pelanggan, dan rekap kas dalam satu tempat.
+          {showCash
+            ? "Pantau pemasukan, pengeluaran, pelanggan, dan rekap kas dalam satu tempat."
+            : "Pantau pemasukan, pengeluaran, dan pelanggan dalam satu tempat."}
         </p>
       </header>
 
