@@ -271,9 +271,10 @@ const MENU_SECTION: BuilderSection = {
   label: "Menu",
   enabled: true,
   variant: "grouped", // grouped (per kategori) | list | grid
+  // Tanpa default title/description: biar jatuh ke default ADAPTIF per kategori
+  // di renderer (F&B "Menu/Pilih menu favoritmu"; non-F&B "Katalog/..."). Owner
+  // tetap bisa override lewat Page Builder.
   props: {
-    title: "Menu",
-    description: "Pilih menu favoritmu.",
     show_unavailable: true, // tampilkan item Habis (badge) atau sembunyikan
     show_prices: true,
     order_hint: "app", // Fase 1: "app" | "none" — cara pesan (banner)
