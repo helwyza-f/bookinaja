@@ -118,6 +118,16 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: Text(order?.orderNumber ?? 'Detail transaksi', style: BKText.titleSm),
+        actions: [
+          // Cetak ulang nota — selalu tersedia saat order termuat (open maupun
+          // terminal) agar bisa reprint bila auto-print gagal.
+          if (order != null)
+            IconButton(
+              tooltip: 'Cetak nota',
+              icon: const Icon(Icons.print_outlined),
+              onPressed: _acting ? null : () => _reprint(order),
+            ),
+        ],
       ),
       body: _tabletCenter(context, _loading
           ? const LoadingList(count: 3)
@@ -379,15 +389,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: 18),
       child: Column(children: [
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
+        TextButton.icon(
+          style: TextButton.styleFrom(
             foregroundColor: BK.crit,
-            side: const BorderSide(color: BK.crit),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            minimumSize: const Size.fromHeight(48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           ),
           onPressed: _acting ? null : () => _confirmDeleteOrder(order),
-          icon: const Icon(Icons.delete_outline, size: 18),
+          icon: const Icon(Icons.delete_outline, size: 16),
           label: const Text('Hapus dari laporan'),
         ),
         const Padding(
@@ -659,6 +667,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
       ],
     );
+  }
+
+  /// Cetak ulang nota dari detail transaksi. Bangun PosResult dari order yang
+  /// sudah termuat (pola sama dgn _closeBon) lalu pakai jalur cetak manual yang
+  /// memberi umpan balik jelas bila printer belum terhubung.
+  Future<void> _reprint(PosOrder order) async {
+    final r = PosResult(
+      orderNumber: order.orderNumber,
+      total: order.grandTotal,
+      items: order.items,
+      paymentMethod: order.paymentMethodDisplay,
+      createdAt: order.createdAt,
+    );
+    await printReceiptManual(context, r);
   }
 
   Future<void> _closeBon(PosOrder order) async {

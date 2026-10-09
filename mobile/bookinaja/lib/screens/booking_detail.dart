@@ -182,12 +182,22 @@ class _DetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.watch<BookingDetailController>();
+    final auth = context.watch<AuthController>();
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg, elevation: 0,
         title: Text('#${fallback.code}', style: BKText.titleSm),
         actions: [
+          // Cetak ulang nota — selalu tersedia saat detail termuat & user punya
+          // izin, agar bisa reprint bila auto-print gagal (tak tergantung status
+          // lunas).
+          if (c.detail != null && auth.can(Perm.receiptsSend))
+            IconButton(
+              tooltip: 'Cetak nota',
+              icon: const Icon(Icons.print_outlined),
+              onPressed: c.acting ? null : () => printBookingReceiptManual(context, c.detail!),
+            ),
           if (c.acting) const Padding(padding: EdgeInsets.only(right: 16), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))),
         ],
       ),
@@ -356,8 +366,8 @@ class _DetailView extends StatelessWidget {
               _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
             if (d.canSendReceipt && auth.can(Perm.receiptsSend))
               _primary('Kirim nota (WhatsApp)', BK.ink, disabled ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'), outline: true),
-            if (d.canSendReceipt && auth.can(Perm.receiptsSend))
-              _primary('Cetak nota', BK.ink, disabled ? null : () => printBookingReceiptManual(context, d), outline: true),
+            // Cetak nota (thermal) dipindah ke ikon printer di AppBar — selalu
+            // tersedia utk reprint, tak lagi tergantung status lunas.
             if (!d.isFinal && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
               _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
             if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.bookingsUpdate)) _overrideLink(context, disabled),
@@ -460,11 +470,13 @@ class _DetailView extends StatelessWidget {
         // hilang dari SEMUA laporan, tak bisa dibalikkan dari app.
         if (d.isFinal && auth.can(Perm.bookingsDelete)) ...[
           const SizedBox(height: 18),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: BK.crit, side: const BorderSide(color: BK.crit), padding: const EdgeInsets.symmetric(vertical: 14)),
-            onPressed: disabled ? null : () => _confirmDelete(context),
-            icon: const Icon(Icons.delete_outline, size: 18),
-            label: const Text('Hapus dari laporan'),
+          Center(
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: BK.crit, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              onPressed: disabled ? null : () => _confirmDelete(context),
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: const Text('Hapus dari laporan'),
+            ),
           ),
           const Padding(padding: EdgeInsets.only(top: 4), child: Text('Menghapus dari laporan & riwayat secara permanen. Tak bisa dibalikkan.', textAlign: TextAlign.center, style: BKText.smallN)),
         ],
