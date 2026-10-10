@@ -36,6 +36,9 @@ const categories = [
   { id: "fast_food", label: "Cepat Saji", model: "fnb" },
   { id: "bakery", label: "Bakery & Dessert", model: "fnb" },
   { id: "kedai_minuman", label: "Kedai Minuman / Boba", model: "fnb" },
+  { id: "catering", label: "Katering", model: "fnb" },
+  { id: "warung_kopi", label: "Warung Kopi / Angkringan", model: "fnb" },
+  { id: "food_truck", label: "Food Truck", model: "fnb" },
   { id: "other", label: "Kategori lain", model: "other" },
 ];
 
