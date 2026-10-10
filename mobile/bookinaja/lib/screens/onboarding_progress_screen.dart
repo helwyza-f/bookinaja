@@ -8,6 +8,7 @@ import '../config.dart';
 import '../repositories/settings_repository.dart';
 import '../state/async_value.dart';
 import '../state/auth_controller.dart';
+import '../utils/catalog_labels.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_basic_screen.dart';
@@ -95,6 +96,8 @@ class _View extends StatelessWidget {
     // urutannya: kasir walk-in dulu, self-order customer menyusul (opsional).
     final kasirEnabled = context.read<AuthController>().kasirEnabled;
     final posOnly = !context.read<AuthController>().bookingEnabled;
+    // Self-order hanya untuk bisnis ber-tempat-duduk (no-seating disembunyikan).
+    final selfOrder = context.read<AuthController>().offersSelfOrder;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -121,14 +124,14 @@ class _View extends StatelessWidget {
         ],
         // Self-order (opsional) untuk tenant kasir: buat meja + QR. Tayang
         // "Makan di tempat" sendiri sudah ada di dalam _PublishCard (makan inline).
-        if (kasirEnabled && posOnly) ...[
+        if (selfOrder && kasirEnabled && posOnly) ...[
           const SizedBox(height: 22),
           _sectionHeader('TERIMA ORDER CUSTOMER (OPSIONAL)'),
           const SizedBox(height: 10),
           _NextStepCard(
             icon: Icons.qr_code_2_rounded,
-            title: 'Buat meja & QR',
-            subtitle: 'Cetak QR per meja agar customer bisa scan & pesan sendiri.',
+            title: 'Buat titik & QR',
+            subtitle: 'Cetak QR per titik/meja agar customer bisa scan & pesan sendiri.',
             onTap: () async {
               await Navigator.of(context).push(adaptiveRoute(const TablesAdminScreen()));
               await c.load();
@@ -294,7 +297,7 @@ class _PublishCard extends StatelessWidget {
               SizedBox(height: 3),
               Text(
                   posOnly
-                      ? 'Katalog menu-mu bisa dilihat pelanggan. Bagikan linknya biar makin ramai.'
+                      ? '${catalogLabels(context.read<AuthController>().businessCategory).nounCap}-mu bisa dilihat pelanggan. Bagikan linknya biar makin ramai.'
                       : 'Pelanggan bisa menemukan & memesan. Bagikan linknya biar makin ramai.',
                   style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),
@@ -359,7 +362,7 @@ class _PublishCard extends StatelessWidget {
               SizedBox(height: 3),
               Text(
                   posOnly
-                      ? 'Semua langkah wajib beres. Terbitkan halaman katalog menu-mu ke pelanggan.'
+                      ? 'Semua langkah wajib beres. Terbitkan halaman katalog ${catalogLabels(context.read<AuthController>().businessCategory).noun}-mu ke pelanggan.'
                       : 'Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan.',
                   style: BKText.bodySmN.copyWith(color: BK.onImage, height: 1.4)),
             ]),

@@ -20,6 +20,7 @@ import {
   type AdminNavItem,
   type WorkspaceUtilityNavItem,
   isAdminNavItemActive,
+  navLabel,
   operationalNavItems,
   simpleOwnerOperationalNavHrefs,
   simpleOwnerUtilityNavKeys,
@@ -62,6 +63,7 @@ export function Sidebar({
     trialInfo,
     appMode,
     kasirEnabled,
+    tenantCategory,
   } = useAdminSession();
   const userData = (user as SidebarUser | null) ?? null;
   const simpleOwnerMode = userData?.role === "owner";
@@ -113,6 +115,7 @@ export function Sidebar({
   // Satu baris nav operasional (Dashboard / Kalender / Laporan / dst).
   const renderOpItem = (route: AdminNavItem) => {
     const isActive = isAdminNavItemActive(pathname, route.href, operationalHrefs);
+    const label = navLabel(route, tenantCategory);
     return (
       <Tooltip key={route.href}>
         <TooltipTrigger asChild>
@@ -123,12 +126,12 @@ export function Sidebar({
             className={cn(itemBase, "transition-colors", isActive ? itemActive : itemIdle)}
           >
             <route.icon className={cn("shrink-0", iconSize)} />
-            {!isCollapsed ? <span className="truncate text-sm font-semibold">{route.label}</span> : null}
+            {!isCollapsed ? <span className="truncate text-sm font-semibold">{label}</span> : null}
           </Link>
         </TooltipTrigger>
         {isCollapsed ? (
           <TooltipContent side="right" className="ml-2 border-none bg-[var(--bookinaja-900)] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-            {route.label}
+            {label}
           </TooltipContent>
         ) : null}
       </Tooltip>

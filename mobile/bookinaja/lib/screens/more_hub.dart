@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../ui/app_version_info.dart';
 import '../models/permissions.dart';
+import '../utils/catalog_labels.dart';
 import '../state/auth_controller.dart';
 import '../widgets/pro_badge.dart';
 import '../state/inventory_controller.dart';
@@ -71,7 +72,7 @@ class MoreHubScreen extends StatelessWidget {
         _tile(
           context,
           Icons.ramen_dining_outlined,
-          'Menu',
+          catalogLabels(auth.businessCategory).title,
           'Kelola item & stok',
           () => go(const FnbMenuScreen()),
         ),
@@ -96,14 +97,20 @@ class MoreHubScreen extends StatelessWidget {
         ),
     ];
 
-    // OPERASIONAL — cara terima order sehari-hari (meja/self-order).
+    // OPERASIONAL — cara terima order sehari-hari (self-order). "Terima pesanan"
+    // selalu tampil untuk bisnis ber-kasir sbg pintu OPT-IN self-order (termasuk
+    // non-default spt bengkel/retail). QR hanya muncul saat self-order aktif
+    // (efektif). Label fitur netral utk non-F&B ("Pesan Mandiri").
+    final selfOrder = auth.offersSelfOrder;
+    final boardLabel = selfOrderBoardLabel(auth.businessCategory);
+    final spotCap = selfOrderSpotCap(auth.businessCategory);
     final operasional = <Widget>[
-      if (auth.kasirEnabled && auth.can(Perm.fnbRead))
+      if (selfOrder && auth.kasirEnabled && auth.can(Perm.fnbRead))
         _tile(
           context,
           Icons.qr_code_2_outlined,
-          'Meja / Pesan di Meja',
-          'QR self-order dine-in',
+          '$spotCap / $boardLabel',
+          'QR self-order',
           () => go(const TablesAdminScreen()),
         ),
       if (auth.can(Perm.settingsContent) && auth.kasirEnabled)
@@ -111,7 +118,7 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.room_service_outlined,
           'Terima pesanan customer',
-          'Tayang & self-order vs pure kasir',
+          selfOrder ? 'Tayang & self-order vs pure kasir' : 'Aktifkan self-order (pesan online)',
           () => go(const DineInPublishScreen()),
         ),
     ];

@@ -65,6 +65,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
     (value: 'fast_food', label: 'Cepat Saji', model: 'fnb'),
     (value: 'bakery', label: 'Bakery & Dessert', model: 'fnb'),
     (value: 'kedai_minuman', label: 'Kedai Minuman / Boba', model: 'fnb'),
+    (value: 'catering', label: 'Katering', model: 'fnb'),
+    (value: 'warung_kopi', label: 'Warung Kopi / Angkringan', model: 'fnb'),
+    (value: 'food_truck', label: 'Food Truck', model: 'fnb'),
   ];
 
   // Aktif saat tenant memilih "Lainnya" (kategori custom di luar kanonik).

@@ -6,6 +6,8 @@ import type { AxiosError } from "axios";
 import { AlertCircle, ArrowRight, Info, RadioTower } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { dineInChannelLabel, offersSelfOrder, selfOrderSpot } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -68,7 +70,59 @@ const etalaseBlockLabel = (code: string): string => {
   }
 };
 
+// Self-order hanya untuk bisnis ber-tempat-duduk (F&B atau booking seating).
+// Kartu aktivasi self-order (opt-in). Default dari kategori, bisa di-override:
+// bisnis non-default (bengkel/retail) bisa nyalakan; F&B bisa matikan.
+function SelfOrderEnableCard({ enabled, category }: { enabled: boolean; category?: string }) {
+  const [busy, setBusy] = useState(false);
+  const isDefaultCat = offersSelfOrder(category);
+  const toggle = async (v: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.put("/admin/tenant/self-order", { enabled: v });
+      toast.success(v ? "Self-order diaktifkan" : "Self-order dimatikan");
+      // Muat ulang agar bootstrap (gate nav & halaman) ikut ter-update.
+      window.location.reload();
+    } catch {
+      toast.error("Gagal menyimpan pengaturan self-order");
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="flex items-start justify-between gap-4 rounded-2xl border-slate-200 bg-white p-4 dark:border-white/15 dark:bg-[#0f0f17]">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-slate-900 dark:text-white">
+          Fitur self-order (pesan online)
+        </div>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {enabled
+            ? "Customer bisa memesan sendiri (QR, app, web). Matikan untuk mode pure kasir."
+            : isDefaultCat
+              ? "Nyalakan agar customer bisa memesan sendiri (QR/app/web)."
+              : "Bisnismu default-nya katalog saja. Nyalakan kalau mau menerima pesanan online (mis. jual makanan/minuman sambil menunggu)."}
+        </p>
+      </div>
+      <Switch checked={enabled} disabled={busy} onCheckedChange={toggle} />
+    </Card>
+  );
+}
+
 export default function TerimaPesananPage() {
+  const { tenantCategory, offersSelfOrder: on } = useAdminSession();
+  const enabled = on !== false;
+  return (
+    <div className="space-y-4">
+      <SelfOrderEnableCard enabled={enabled} category={tenantCategory} />
+      {enabled && <TerimaPesananInner />}
+    </div>
+  );
+}
+
+function TerimaPesananInner() {
+  const { tenantCategory } = useAdminSession();
+  const channel = dineInChannelLabel(tenantCategory); // "Makan di tempat" | "Di tempat"
+  const spot = selfOrderSpot(tenantCategory); // "meja" | "titik"
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [etalaseBusy, setEtalaseBusy] = useState(false);
@@ -212,8 +266,8 @@ export default function TerimaPesananPage() {
               Terima pesanan customer
             </h1>
             <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Aktif: bisnismu tampil di &ldquo;Makan di tempat&rdquo; dan customer bisa memesan
-              sendiri lewat app, scan QR meja, atau web. Pesanan masuk ke kasir untuk dibayar.
+              Aktif: bisnismu tampil di &ldquo;{channel}&rdquo; dan customer bisa memesan
+              sendiri lewat app, scan QR {spot}, atau web. Pesanan masuk ke kasir untuk dibayar.
               Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar
               ditolak. Kasir internalmu tetap jalan seperti biasa.
             </p>

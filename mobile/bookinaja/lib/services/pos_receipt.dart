@@ -57,11 +57,11 @@ Future<bool> printPosReceipt(ReceiptSettings s, PosResult r, {String cashierName
   ];
 
   return ThermalPrinter.instance.printReceipt(
-    title: s.title,
-    subtitle: s.subtitle,
-    address: s.address,
+    title: s.showTitle ? s.title : '',
+    subtitle: s.showSubtitle ? s.subtitle : '',
+    address: s.showAddress ? s.address : '',
     body: lines.join('\n'),
-    footer: s.footer,
+    footer: s.showFooter ? s.footer : '',
     logoUrl: s.logoUrl,
     paperSize: s.paperSize,
     headerAlign: s.headerAlign,

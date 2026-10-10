@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
+import { catalogLabels } from "@/lib/category-taxonomy";
 
 export type AdminNavItem = {
   label: string;
@@ -51,6 +52,10 @@ export type AdminNavItem = {
   // `kasirEnabled`) — beda dari `modes`: di `booking_pos` ikut toggle
   // "Walk-in / customer" di Mode Aplikasi, bukan cuma app_mode saja.
   requiresKasir?: boolean;
+  // true → fitur self-order (Pesan di Meja/Mandiri). Hanya untuk bisnis
+  // ber-tempat-duduk (F&B atau booking seating); no-seating (cuci motor, retail)
+  // menyembunyikannya. Lihat offersSelfOrder.
+  requiresSelfOrder?: boolean;
   // true → item masuk seksi "Lainnya" (collapsible), bukan nav utama. Mirror
   // mobile: bottom-nav hanya destinasi harian; sisanya di MoreHub ("Lainnya").
   secondary?: boolean;
@@ -92,7 +97,9 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
   { label: "Kalender", icon: CalendarRange, href: "/admin/bookings/calendar", group: "sell", modes: ["booking_only", "booking_pos"] },
   { label: "Bookings", icon: ClipboardList, href: "/admin/bookings", group: "sell", modes: ["booking_only", "booking_pos"] },
-  { label: "POS", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
+  // "Pesanan" = papan order terbuka; "Kasir" = alur buat order. Keduanya nav
+  // harian (tombol "Order baru" di board Pesanan tetap ada sbg shortcut).
+  { label: "Pesanan", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
   { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
   { label: "Laporan", icon: ReceiptText, href: "/admin/reports", group: "finance" },
   // --- "Lainnya" (collapsible) — dipakai sesekali, bukan tiap menit ---
@@ -208,15 +215,17 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Self-order customer & alur bayar",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
+    requiresSelfOrder: true,
   },
   {
     // Kelola meja + QR "Pesan di Meja" (mirror tables_admin_screen mobile).
     label: "Meja & QR",
     href: "/admin/settings/meja",
     icon: QrCode,
-    hint: "Pesan di Meja (self-order dine-in)",
+    hint: "Self-order via QR",
     group: "sell",
     modes: ["pos_only", "booking_pos"],
+    requiresSelfOrder: true,
   },
   {
     label: "Mode Aplikasi",
@@ -315,3 +324,21 @@ export const growthNavItems: AdminNavItem[] = [
     group: "appearance",
   },
 ];
+
+// Label nav yang adaptif jenis bisnis. Saat ini hanya entri katalog (/admin/fnb)
+// yang berubah: "Menu" (F&B) vs "Katalog" (non-F&B). Dipanggil renderer nav
+// (sidebar/mobile/more) dgn tenantCategory dari sesi. Lihat catalogLabels.
+export function navLabel(item: AdminNavItem, tenantCategory?: string): string {
+  if (item.href === "/admin/fnb") return catalogLabels(tenantCategory).title;
+  return item.label;
+}
+
+// Item self-order (requiresSelfOrder) hanya tampil bila tenant mengaktifkan
+// self-order (efektif: override tenant + default kategori, dihitung backend).
+// Default true agar tak mengunci saat flag belum termuat.
+export function navItemAllowedForCategory(
+  item: Pick<AdminNavItem, "requiresSelfOrder">,
+  offersSelfOrderEffective: boolean = true,
+): boolean {
+  return !item.requiresSelfOrder || offersSelfOrderEffective;
+}

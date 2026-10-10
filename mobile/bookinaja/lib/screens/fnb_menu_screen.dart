@@ -16,6 +16,7 @@ import '../ui/adaptive_sheet.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
 import '../utils/fnb_category.dart';
+import '../utils/catalog_labels.dart';
 import '../utils/cdn_image.dart';
 import '../ui/mascot.dart';
 import '../ui/scroll_hide_header.dart';
@@ -67,15 +68,16 @@ class _View extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.watch<FnbMenuController>();
-    final canCreate = context.watch<AuthController>().can(Perm.fnbCreate);
+    final auth = context.watch<AuthController>();
+    final canCreate = auth.can(Perm.fnbCreate);
+    final labels = catalogLabels(auth.businessCategory);
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         centerTitle: false,
         backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Menu',
-            style: BKText.title),
+        title: Text(labels.title, style: BKText.title),
       ),
       floatingActionButton: (c.state.hasData && canCreate)
           ? FloatingActionButton.extended(
@@ -92,7 +94,7 @@ class _View extends StatelessWidget {
           mascot: MascotPose.error,
           icon: Icons.wifi_off_rounded,
           color: BK.crit,
-          title: 'Gagal memuat menu',
+          title: 'Gagal memuat ${labels.noun}',
           hint: '$e',
           action: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: BK.accent),
@@ -116,7 +118,7 @@ class _View extends StatelessWidget {
                   mascot: MascotPose.empty,
                   icon: Icons.ramen_dining_outlined,
                   color: BK.ink3,
-                  title: 'Belum ada menu',
+                  title: catalogLabels(context.read<AuthController>().businessCategory).emptyTitle,
                   hint: 'Tambahkan item pertama lewat tombol di bawah.',
                   action: context.watch<AuthController>().can(Perm.fnbCreate)
                       ? FilledButton.icon(
@@ -184,7 +186,7 @@ class _View extends StatelessWidget {
             onChanged: c.search,
             style: BKText.bodyLgN.copyWith(color: BK.ink),
             decoration: InputDecoration(
-              hintText: 'Cari menu…',
+              hintText: catalogLabels(context.read<AuthController>().businessCategory).searchHint,
               hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
               prefixIcon: const Icon(Icons.search, color: BK.ink3, size: 20),
               isDense: true,
@@ -361,9 +363,16 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
 
   bool get _isEdit => widget.existing != null;
 
+  // F&B → chip kategori kanonik (Makanan/Minuman/Snack) + default "Makanan";
+  // non-F&B → tanpa kanonik, kategori bebas lewat "+ Baru".
+  late final bool _isFnb;
+  late final CatalogLabels _labels;
+
   @override
   void initState() {
     super.initState();
+    _labels = catalogLabels(context.read<AuthController>().businessCategory);
+    _isFnb = _labels.isFnb;
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
     _price = TextEditingController(text: e != null && e.price > 0 ? rupiah(e.price) : '');
@@ -461,7 +470,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
         title: const Text('Hapus item?', style: BKText.title),
-        content: Text('“${widget.existing!.name}” akan dihapus permanen dari menu.',
+        content: Text('“${widget.existing!.name}” akan dihapus permanen dari ${_labels.noun}.',
             style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
@@ -513,7 +522,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                       Text(_isEdit ? 'Edit item' : 'Tambah item',
                           style: BKText.t17),
                       const SizedBox(height: 1),
-                      const Text('Menu', style: BKText.hintN),
+                      Text(_labels.title, style: BKText.hintN),
                     ]),
                   ),
                   IconButton(
@@ -535,10 +544,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                       if (_imageUrl == null && _localPreview == null && !_uploading)
                         Expanded(
                           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Tambah foto menu',
+                            Text('Tambah foto ${_labels.noun}',
                                 style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
                             SizedBox(height: 3),
-                            Text('Menu berfoto lebih menonjol di katalog kasir',
+                            Text('${_labels.nounCap} berfoto lebih menonjol di katalog kasir',
                                 style: BKText.hintN.copyWith(height: 1.3)),
                           ]),
                         )
@@ -551,14 +560,14 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     const SizedBox(height: 14),
                     // Nama & Harga sebaris (kiri–kanan).
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(flex: 3, child: _field('Nama item', _name, hint: 'mis. Nasi Goreng')),
+                      Expanded(flex: 3, child: _field('Nama item', _name, hint: _isFnb ? 'mis. Nasi Goreng' : 'mis. Paket cuci')),
                       const SizedBox(width: 12),
                       Expanded(flex: 2, child: _field('Harga (Rp)', _price, hint: '25.000', keyboard: TextInputType.number, onChanged: _onPriceChanged)),
                     ]),
                     const SizedBox(height: 14),
                     _categorySelector(),
                     const SizedBox(height: 14),
-                    _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat menu', maxLines: 2),
+                    _field('Deskripsi (opsional)', _desc, hint: 'Catatan singkat ${_labels.noun}', maxLines: 2),
                     const SizedBox(height: 14),
                     _availabilityToggle(),
                     // Bagian stok hanya muncul bila modul Stok & Inventory aktif.
@@ -672,9 +681,11 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     );
   }
 
-  /// Kategori awal: item baru default "Makanan"; edit → ternormalisasi.
-  String _initialCategory(String? raw) =>
-      (raw ?? '').trim().isEmpty ? 'Makanan' : normalizeFnbCategory(raw);
+  /// Kategori awal: item baru default "Makanan" (F&B) atau kosong (non-F&B);
+  /// edit → ternormalisasi.
+  String _initialCategory(String? raw) => (raw ?? '').trim().isEmpty
+      ? (_isFnb ? 'Makanan' : '')
+      : normalizeFnbCategory(raw);
 
   /// Kategori kustom yang dibuat lewat dialog dalam sesi form ini (belum
   /// tersimpan di item mana pun, jadi tak muncul di controller.categories).
@@ -684,7 +695,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   /// kategori ad-hoc sesi ini + kategori item saat ini bila di luar daftar.
   /// Semua ternormalisasi & dedup, urutan: kanonik dulu lalu sisanya A–Z.
   List<String> get _categoryOptions {
-    final canonical = [...fnbCategories];
+    final canonical = _isFnb ? [...fnbCategories] : <String>[];
     final extras = <String>{};
     for (final raw in widget.controller.categories) {
       final norm = normalizeFnbCategory(raw);

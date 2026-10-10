@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../repositories/settings_repository.dart';
+import '../state/auth_controller.dart';
+import '../utils/catalog_labels.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
@@ -27,6 +29,8 @@ class DineInPublishScreen extends StatefulWidget {
 }
 
 class _DineInPublishScreenState extends State<DineInPublishScreen> {
+  // Istilah self-order adaptif jenis bisnis (F&B vs non-F&B seating).
+  String get _cat => context.read<AuthController>().businessCategory;
   bool _loading = true;
   bool _busy = false;
   bool _published = false;
@@ -45,6 +49,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   // Alur bayar self-order: 'pay_first' (bayar dulu) | 'pay_later' (bayar nanti).
   String _timing = 'pay_first';
   bool _timingBusy = false;
+  // Aktivasi kapabilitas self-order (opt-in, override default kategori).
+  bool _selfBusy = false;
 
   @override
   void initState() {
@@ -232,6 +238,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthController>();
+    final selfOrderOn = auth.offersSelfOrder;
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -243,9 +251,19 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
       ),
       body: _loading
           ? const BKSettingsSkeleton()
-          : ListView(
+          // Self-order OFF (default kategori non-self-order & belum opt-in) →
+          // tampilkan HANYA kartu aktivasi + penjelasan. Nyalakan dulu baru
+          // kontrol publish/meja/timing muncul.
+          : !selfOrderOn
+              ? ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [_selfOrderCard(auth)],
+                )
+              : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
+                _selfOrderCard(auth),
+                const SizedBox(height: 16),
                 _intro(),
                 const SizedBox(height: 16),
                 _etalaseCard(),
@@ -297,6 +315,60 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
     );
   }
 
+  Future<void> _toggleSelfOrder(AuthController auth, bool value) async {
+    if (_selfBusy) return;
+    setState(() => _selfBusy = true);
+    try {
+      // true → paksa aktif; false → paksa nonaktif. (Tak pakai null/ikut-default
+      // dari UI ini agar niat owner eksplisit & jelas.)
+      await auth.setSelfOrderEnabled(value);
+      if (!mounted) return;
+      BkToast.success(context, value ? 'Self-order diaktifkan' : 'Self-order dimatikan');
+      await _load();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _selfBusy = false);
+    }
+  }
+
+  // Kartu aktivasi self-order (opt-in). Default dari kategori, tapi bisa
+  // di-override: bengkel/retail yg mau pesan online bisa nyalakan; F&B bisa
+  // matikan. Lihat EffectiveSelfOrder di backend.
+  Widget _selfOrderCard(AuthController auth) {
+    final on = auth.offersSelfOrder;
+    final isDefaultCat = offersSelfOrder(_cat); // apakah kategori memang default self-order
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: on ? BK.accent.withValues(alpha: 0.5) : BK.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SwitchListTile(
+          value: on,
+          onChanged: _selfBusy ? null : (v) => _toggleSelfOrder(auth, v),
+          activeThumbColor: BK.accent,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          title: const Text('Fitur self-order (pesan online)', style: BKText.t145),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _selfBusy
+                  ? 'Menyimpan…'
+                  : on
+                      ? 'Customer bisa pesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Matikan untuk mode pure kasir.'
+                      : isDefaultCat
+                          ? 'Nyalakan agar customer bisa memesan sendiri (QR/app/web).'
+                          : 'Bisnismu default-nya katalog saja. Nyalakan kalau mau menerima pesanan online (mis. jual makanan/minuman sambil menunggu).',
+              style: BKText.captionN.copyWith(height: 1.4),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _intro() => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -309,7 +381,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
               style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
           SizedBox(height: 6),
           Text(
-            'Aktif: bisnismu tampil di "Makan di tempat" dan customer bisa memesan sendiri lewat app, scan QR meja, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
+            'Aktif: bisnismu tampil di "${dineInChannelLabel(_cat)}" dan customer bisa memesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
             'Nonaktif: mode pure kasir — tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
             style: TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.5),
           ),
@@ -349,8 +421,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 : _published
                     ? 'Sudah tayang otomatis karena kamu menerima pesanan customer.'
                     : effectiveOn
-                        ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat menu (belum bisa pesan online).'
-                        : 'Tampilkan katalog menu di halaman publik (slug.bookinaja.com), tanpa order online.',
+                        ? 'Halaman katalogmu tayang di slug.bookinaja.com. Customer bisa lihat ${catalogLabels(_cat).noun} (belum bisa pesan online).'
+                        : 'Tampilkan katalog ${catalogLabels(_cat).noun} di halaman publik (slug.bookinaja.com), tanpa order online.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),
@@ -422,7 +494,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
           _timingOption(
             value: 'pay_later',
             title: 'Bayar nanti',
-            desc: 'Customer pesan dulu, bayar belakangan (mis. sebelum pulang). Cocok untuk dine-in santai.',
+            desc: 'Customer pesan dulu, bayar belakangan (mis. sebelum pulang). Cocok untuk suasana santai.',
           ),
         ]),
       );

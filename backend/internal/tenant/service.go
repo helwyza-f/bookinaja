@@ -1921,13 +1921,16 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 	case "social_space":
 		defaultColor = "#4f46e5"
 		defaultFeatures = pq.StringArray{"Reservasi ruangan lebih rapi", "Paket durasi lebih fleksibel", "Customer repeat lebih mudah", "Landing bisnis siap dipakai"}
-	case "cafe", "restaurant", "rumah_makan", "fast_food", "bakery", "kedai_minuman":
+	case "cafe", "restaurant", "rumah_makan", "fast_food", "bakery", "kedai_minuman", "catering", "warung_kopi", "food_truck":
 		defaultColor = "#f5730a"
 		defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Self-order di meja (QR)", "Pesanan langsung ke kasir", "Pembayaran lebih tertata"}
 	default:
 		if isFnb {
+			// Kategori custom + mode jualan (pos_only) — bisa F&B maupun jasa/retail
+			// (bengkel, cuci motor, toko). Pakai istilah NETRAL "Katalog" agar tak
+			// menyiratkan "Menu" F&B untuk bisnis katalog-only.
 			defaultColor = "#f5730a"
-			defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Kasir lebih cepat", "Pesanan lebih rapi", "Pembayaran lebih tertata"}
+			defaultFeatures = pq.StringArray{"Katalog digital siap pakai", "Kasir lebih cepat", "Transaksi lebih rapi", "Pembayaran lebih tertata"}
 		} else {
 			defaultFeatures = pq.StringArray{"Booking lebih rapi", "Dashboard operasional siap pakai", "Pembayaran lebih terstruktur", "Customer management lebih jelas"}
 		}
@@ -3354,6 +3357,23 @@ func (s *Service) DineInPublishReadiness(ctx context.Context, tenantID uuid.UUID
 // SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in).
 // Saat mengaktifkan, wajib lolos readiness (blocking kosong). Menonaktifkan selalu
 // diizinkan. Mengembalikan reasons blocking bila ditolak.
+// SetSelfOrderEnabled menyetel override kapabilitas self-order tenant.
+// nil = ikut default kategori. Bila dimatikan (efektif false) sementara
+// "Terima pesanan" (fnb_published) menyala, matikan juga agar konsisten —
+// percuma tampil bisa-pesan kalau UI self-order disembunyikan.
+func (s *Service) SetSelfOrderEnabled(ctx context.Context, tenantID uuid.UUID, enabled *bool) error {
+	if err := s.repo.SetSelfOrderEnabled(ctx, tenantID, enabled); err != nil {
+		return err
+	}
+	curr, err := s.repo.GetByID(ctx, tenantID)
+	if err == nil && curr != nil {
+		if !EffectiveSelfOrder(curr.BusinessCategory, enabled) && curr.FnbPublished {
+			_ = s.repo.SetFnbPublished(ctx, tenantID, false)
+		}
+	}
+	return nil
+}
+
 func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) ([]string, error) {
 	if published {
 		ready, blocking, _, err := s.DineInPublishReadiness(ctx, tenantID)
@@ -3735,7 +3755,6 @@ func (s *Service) UpdatePaymentMethods(ctx context.Context, actorUserID uuid.UUI
 
 	return items, nil
 }
-
 
 func (s *Service) GetReferralSummary(ctx context.Context, id uuid.UUID) (map[string]any, error) {
 	tenant, err := s.repo.GetByID(ctx, id)

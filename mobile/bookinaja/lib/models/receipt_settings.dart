@@ -20,6 +20,12 @@ class ReceiptSettings {
   final bool showPayment; // baris Metode / Status
   final bool showAddons; // rincian ADD-ON (dikontrol backend via receipt_show_addons)
 
+  // --- Toggle tampil/sembunyi per-baris header & footer (teks tetap tersimpan) ---
+  final bool showTitle; // Judul nota
+  final bool showSubtitle; // Subjudul
+  final bool showAddress; // Alamat
+  final bool showFooter; // Footer penutup
+
   final bool printerEnabled;
   final String printerName;
   final String printerMode; // 'bluetooth'
@@ -46,6 +52,10 @@ class ReceiptSettings {
     this.showDeposit = true,
     this.showPayment = true,
     this.showAddons = true,
+    this.showTitle = true,
+    this.showSubtitle = true,
+    this.showAddress = true,
+    this.showFooter = true,
     this.printerEnabled = false,
     this.printerName = '',
     this.printerMode = 'bluetooth',
@@ -123,6 +133,10 @@ class ReceiptSettings {
       showDeposit: has('{deposit_amount}'),
       showPayment: has('{payment_method}'),
       showAddons: j['receipt_show_addons'] == null ? true : j['receipt_show_addons'] == true,
+      showTitle: j['receipt_show_title'] == null ? true : j['receipt_show_title'] == true,
+      showSubtitle: j['receipt_show_subtitle'] == null ? true : j['receipt_show_subtitle'] == true,
+      showAddress: j['receipt_show_address'] == null ? true : j['receipt_show_address'] == true,
+      showFooter: j['receipt_show_footer'] == null ? true : j['receipt_show_footer'] == true,
       printerEnabled: j['printer_enabled'] == true,
       printerName: s('printer_name'),
       printerMode: s('printer_mode').isEmpty ? 'bluetooth' : s('printer_mode'),
@@ -157,6 +171,10 @@ class ReceiptSettings {
         'receipt_whatsapp_text': whatsappText,
         'receipt_template': composedTemplate,
         'receipt_show_addons': showAddons,
+        'receipt_show_title': showTitle,
+        'receipt_show_subtitle': showSubtitle,
+        'receipt_show_address': showAddress,
+        'receipt_show_footer': showFooter,
         'receipt_channel': printerEnabled ? 'printer' : 'whatsapp',
         'printer_enabled': printerEnabled,
         'printer_name': printerName,
@@ -181,6 +199,10 @@ class ReceiptSettings {
     bool? showDeposit,
     bool? showPayment,
     bool? showAddons,
+    bool? showTitle,
+    bool? showSubtitle,
+    bool? showAddress,
+    bool? showFooter,
     bool? printerEnabled,
     String? printerName,
     bool? printerAutoPrint,
@@ -202,6 +224,10 @@ class ReceiptSettings {
         showDeposit: showDeposit ?? this.showDeposit,
         showPayment: showPayment ?? this.showPayment,
         showAddons: showAddons ?? this.showAddons,
+        showTitle: showTitle ?? this.showTitle,
+        showSubtitle: showSubtitle ?? this.showSubtitle,
+        showAddress: showAddress ?? this.showAddress,
+        showFooter: showFooter ?? this.showFooter,
         printerEnabled: printerEnabled ?? this.printerEnabled,
         printerName: printerName ?? this.printerName,
         printerMode: printerMode,

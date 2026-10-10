@@ -16,6 +16,7 @@ import { MenuSectionBody } from "./menu-section";
 import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
 import { ActivePricingBanner } from "./active-pricing-banner";
 import { getLandingPresetTone } from "./theme-preset";
+import { catalogLabels, isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import {
   type BookingFormConfig,
@@ -128,7 +129,7 @@ export function LandingBuilderRenderer({
     tagline: normalizedProfile.tagline || "Booking online yang lebih cepat dan jelas.",
     description:
       normalizedProfile.about_us ||
-      "Kelola tampilan halaman publik yang lebih sesuai dengan karakter bisnis kamu.",
+      `Selamat datang di ${normalizedProfile.name || "bisnis kami"}.`,
     features: normalizedProfile.features?.length
       ? normalizedProfile.features
       : ["Fleksibel", "Cepat", "Bisa diubah tenant"],
@@ -302,16 +303,30 @@ function renderSection({
   const testimonials = readObjectArray(section.props?.items);
   const faqs = readObjectArray(section.props?.items);
   switch (section.type) {
-    case "hero":
+    case "hero": {
+      // Bisnis katalog-only (non-F&B & tak bisa self-order: bengkel/cuci/retail):
+      // default badge & CTA jangan booking-sentris. Tetap bisa di-override tenant.
+      const heroCat = profile.business_category;
+      const isCatalogOnly = !isFnbCategory(heroCat) && !offersSelfOrder(heroCat);
+      const heroSlogan = isCatalogOnly
+        ? profile.slogan || "Katalog & Layanan"
+        : profile.slogan;
+      const heroCta =
+        bookingForm.cta_button_label &&
+        bookingForm.cta_button_label !== "Cek Ketersediaan"
+          ? bookingForm.cta_button_label
+          : isCatalogOnly
+            ? "Lihat Katalog"
+            : bookingForm.cta_button_label;
       return (
         <div key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type}>
           <TenantHero
-            profile={profile}
+            profile={{ ...profile, slogan: heroSlogan }}
             content={{
               ...content,
               tagline: String(section.props?.tagline || content.tagline),
               description: String(section.props?.description || content.description),
-              ctaLabel: bookingForm.cta_button_label,
+              ctaLabel: heroCta,
             }}
             theme={{
               primary: theme.primary_color,
@@ -323,6 +338,7 @@ function renderSection({
           />
         </div>
       );
+    }
     case "highlights":
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="relative z-10 -mt-1 px-6 py-12 md:px-8 md:py-18">
@@ -523,7 +539,26 @@ function renderSection({
           </div>
         </section>
       );
-    case "menu":
+    case "menu": {
+      // Default adaptif jenis bisnis: F&B → "Menu/Pilih menu favoritmu";
+      // non-F&B (bengkel/cuci/retail) → "Katalog/Produk". Tetap bisa di-override
+      // lewat section.props di Page Builder.
+      const menuLabels = catalogLabels(profile.business_category);
+      const menuTitleDefault = menuLabels.title; // "Menu" | "Katalog"
+      const menuDescDefault = menuLabels.isFnb
+        ? "Pilih menu favoritmu."
+        : `Lihat ${menuLabels.noun} & layanan kami.`;
+      // Teks notice katalog-saja (editable; default adaptif).
+      const catalogNoticeDefault = `Katalog ${menuLabels.noun} kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat.`;
+      const catalogNoticeText = String(section.props?.catalog_notice || catalogNoticeDefault);
+      // Perlakukan string legacy default ("Menu"/"Pilih menu favoritmu.") sebagai
+      // BELUM di-set → pakai default adaptif. Tenant F&B tak terdampak (default
+      // adaptifnya memang "Menu"). Sumber baked bisa dari config lama/komposisi.
+      const rawMenuTitle = String(section.props?.title || "").trim();
+      const menuTitle = !rawMenuTitle || rawMenuTitle === "Menu" ? menuTitleDefault : rawMenuTitle;
+      const rawMenuDesc = String(section.props?.description || "").trim();
+      const menuDesc =
+        !rawMenuDesc || rawMenuDesc === "Pilih menu favoritmu." ? menuDescDefault : rawMenuDesc;
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
@@ -535,10 +570,10 @@ function renderSection({
           >
             <div className="mb-10 space-y-4 text-center">
               <h2 className={cn("text-4xl font-[1000] uppercase italic tracking-tighter md:text-6xl", themeVisuals.heroTitleClass)}>
-                {String(section.props?.title || "Menu")}
+                {menuTitle}
               </h2>
               <p className={cn("mx-auto max-w-2xl text-sm font-medium md:text-base", themeVisuals.bodyClass)}>
-                {String(section.props?.description || "Pilih menu favoritmu.")}
+                {menuDesc}
               </p>
             </div>
             <div className="mx-auto w-full max-w-[1180px]">
@@ -566,6 +601,7 @@ function renderSection({
                             : "catalog"
                     }
                     tableLabel={tableLabel}
+                    catalogNoticeText={catalogNoticeText}
                     primaryColor={theme.primary_color}
                     preset={theme.preset}
                     radiusStyle={theme.radius_style}
@@ -590,6 +626,7 @@ function renderSection({
           </div>
         </section>
       );
+    }
     case "gallery":
       const galleryImages = (profile.gallery || []).filter((image) => Boolean(image?.trim()));
       // Pratinjau owner: galeri kosong tetap dirender sebagai slot hantu

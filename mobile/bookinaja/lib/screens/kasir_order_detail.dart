@@ -118,6 +118,28 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         backgroundColor: BK.bg,
         elevation: 0,
         title: Text(order?.orderNumber ?? 'Detail transaksi', style: BKText.titleSm),
+        actions: [
+          // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 —
+          // jarang dipakai & tak perlu dominan. Hanya order terminal + izin.
+          if (order != null && _canDeleteOrder(order))
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (v) {
+                if (v == 'delete') _confirmDeleteOrder(order);
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'delete',
+                  enabled: !_acting,
+                  child: Row(children: const [
+                    Icon(Icons.delete_outline, size: 18, color: BK.crit),
+                    SizedBox(width: 10),
+                    Text('Hapus dari laporan', style: TextStyle(color: BK.crit)),
+                  ]),
+                ),
+              ],
+            ),
+        ],
       ),
       body: _tabletCenter(context, _loading
           ? const LoadingList(count: 3)
@@ -142,9 +164,46 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       title: 'Data tidak ditemukan',
                     )
                   : _content(order)),
-      bottomNavigationBar:
-          (order != null && _isOpen) ? _tabletBottomCenter(context, _actionsBar(order)) : null,
+      bottomNavigationBar: order == null
+          ? null
+          : _isOpen
+              ? _tabletBottomCenter(context, _actionsBar(order))
+              : _tabletBottomCenter(context, _printCta(order)),
     );
+  }
+
+  /// CTA cetak nota di bawah untuk order yang sudah ditutup/terminal — reprint
+  /// bila auto-print gagal. Order terbuka memakai _actionsBar (bayar/tambah).
+  Widget _printCta(PosOrder order) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Tombol tunggal: ukur selebar konten & taruh di tengah (bukan
+              // full-width yg bikin label tampak mepet kanan di portrait).
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accentSoft,
+                  foregroundColor: BK.accent,
+                  elevation: 0,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                ),
+                onPressed: _acting ? null : () => _reprint(order),
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  bool _canDeleteOrder(PosOrder order) {
+    final s = order.status.toLowerCase();
+    final terminal = s == 'completed' || s == 'closed' || s == 'cancelled';
+    return terminal && context.read<AuthController>().can(Perm.ordersDelete);
   }
 
   // Pusatkan & batasi lebar KONTEN body di tablet (720) — konsisten dgn detail
@@ -271,7 +330,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
         const SizedBox(height: 18),
         ..._timelineSection(order),
-        _deleteSection(context, order),
       ],
     );
   }
@@ -366,37 +424,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     } finally {
       if (mounted) setState(() => _acting = false);
     }
-  }
-
-  /// Hapus order dari laporan — hanya order terminal (selesai/batal) & butuh
-  /// permission orders.delete (owner-only default). Soft-delete: hilang dari
-  /// semua laporan, tak bisa dibalikkan dari app.
-  Widget _deleteSection(BuildContext context, PosOrder order) {
-    final s = order.status.toLowerCase();
-    final terminal = s == 'completed' || s == 'closed' || s == 'cancelled';
-    final canDelete = context.read<AuthController>().can(Perm.ordersDelete);
-    if (!terminal || !canDelete) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: Column(children: [
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: BK.crit,
-            side: const BorderSide(color: BK.crit),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            minimumSize: const Size.fromHeight(48),
-          ),
-          onPressed: _acting ? null : () => _confirmDeleteOrder(order),
-          icon: const Icon(Icons.delete_outline, size: 18),
-          label: const Text('Hapus dari laporan'),
-        ),
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text('Menghapus dari laporan & riwayat permanen. Tak bisa dibalikkan.',
-              textAlign: TextAlign.center, style: BKText.smallN),
-        ),
-      ]),
-    );
   }
 
   Future<void> _confirmDeleteOrder(PosOrder order) async {
@@ -659,6 +686,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
       ],
     );
+  }
+
+  /// Cetak ulang nota dari detail transaksi. Bangun PosResult dari order yang
+  /// sudah termuat (pola sama dgn _closeBon) lalu pakai jalur cetak manual yang
+  /// memberi umpan balik jelas bila printer belum terhubung.
+  Future<void> _reprint(PosOrder order) async {
+    final r = PosResult(
+      orderNumber: order.orderNumber,
+      total: order.grandTotal,
+      items: order.items,
+      paymentMethod: order.paymentMethodDisplay,
+      createdAt: order.createdAt,
+    );
+    await printReceiptManual(context, r);
   }
 
   Future<void> _closeBon(PosOrder order) async {

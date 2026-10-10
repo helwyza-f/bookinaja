@@ -14,6 +14,7 @@ import '../models/pos_order.dart';
 import '../repositories/reports_repository.dart';
 import '../state/async_value.dart';
 import '../state/auth_controller.dart';
+import '../utils/catalog_labels.dart';
 import '../state/dashboard_controller.dart';
 import '../state/pos_controller.dart';
 import '../state/reports_controller.dart';
@@ -332,6 +333,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     // langkah berikutnya (aktifkan "Makan di tempat" agar customer bisa self-
     // order). Bila sudah tayang → benar-benar selesai, kartu hilang.
     final posOnly = !context.watch<AuthController>().bookingEnabled;
+    final labels = catalogLabels(context.read<AuthController>().businessCategory);
     final kasirSetupDone = posOnly && total > 0 && done >= total;
     if (posOnly) {
       // Sembunyi bila: sudah tayang "Makan di tempat", status fnb belum termuat
@@ -345,7 +347,9 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     }
 
     // Next-best-action pos_only: kasir siap tapi belum terima order customer.
-    if (kasirSetupDone && !_fnbPublished) {
+    // Hanya untuk bisnis ber-tempat-duduk (self-order) — no-seating tak ditawari.
+    final offersSelf = context.read<AuthController>().offersSelfOrder;
+    if (offersSelf && kasirSetupDone && !_fnbPublished) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 18),
         child: GestureDetector(
@@ -364,7 +368,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
                   Text('Kasir siap. Terima order dari customer?',
                       style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
                   SizedBox(height: 1),
-                  Text('Aktifkan "Makan di tempat" agar customer bisa pesan sendiri (QR/app).',
+                  Text('Aktifkan "${selfOrderBoardLabel(context.read<AuthController>().businessCategory)}" agar customer bisa pesan sendiri (QR/app).',
                       style: BKText.hintN),
                 ]),
               ),
@@ -390,7 +394,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
     if (posOnly) {
       icon = Icons.checklist_rounded;
       title = 'Selesaikan setup kasir';
-      subtitle = 'Lengkapi $done/$total langkah: menu & pembayaran';
+      subtitle = 'Lengkapi $done/$total langkah: ${labels.noun} & pembayaran';
     } else if (ready) {
       icon = Icons.rocket_launch_outlined;
       title = 'Siap terbit — bisnismu belum tayang';
@@ -1231,9 +1235,13 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
     // order), "Pesanan", & "Laporan" sudah jadi tombol tengah / destinasi nav —
     // tak diulang di sini agar tak redundan. Sisakan yang tak ada di nav: Menu
     // F&B (sering diubah kasir) & Biaya.
+    final catLabels = catalogLabels(auth.businessCategory);
     final quick = <Widget>[
       if (auth.can(Perm.fnbRead))
-        _QuickAction(Icons.ramen_dining_outlined, 'Menu', BK.accent,
+        _QuickAction(
+            catLabels.isFnb ? Icons.ramen_dining_outlined : Icons.sell_outlined,
+            catLabels.title,
+            BK.accent,
             onTap: () => _go(context, const FnbMenuScreen())),
       if (cash.sessionEnabled)
         _QuickAction(Icons.account_balance_wallet_outlined, 'Kas', BK.pend,

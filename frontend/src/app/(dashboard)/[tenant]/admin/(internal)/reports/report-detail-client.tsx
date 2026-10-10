@@ -15,7 +15,9 @@ export type ReportKind =
   | "revenue"
   | "expenses"
   | "transactions"
-  | "customers";
+  | "customers"
+  | "cancellations"
+  | "deleted";
 
 type ReportConfig = {
   title: string;
@@ -75,6 +77,22 @@ const configs: Record<ReportKind, ReportConfig> = {
     columns: ["nama", "telepon", "email", "kunjungan", "belanja", "terakhir"],
     moneyColumns: ["belanja"],
     dateColumns: ["terakhir"],
+  },
+  cancellations: {
+    title: "Pembatalan & refund",
+    description: "Nota yang dibatalkan, no-show, atau perlu refund dalam periode ini.",
+    filename: "bookinaja-pembatalan.csv",
+    columns: ["jenis", "nomor", "pelanggan", "jenis_batal", "status", "total", "dibayar", "tanggal"],
+    moneyColumns: ["total", "dibayar"],
+    dateColumns: ["tanggal"],
+  },
+  deleted: {
+    title: "Transaksi dihapus",
+    description: "Audit nota yang dihapus (soft-delete) — booking & penjualan langsung.",
+    filename: "bookinaja-transaksi-dihapus.csv",
+    columns: ["jenis", "nomor", "pelanggan", "status", "total", "dibayar", "tanggal"],
+    moneyColumns: ["total", "dibayar"],
+    dateColumns: ["tanggal"],
   },
 };
 
@@ -429,7 +447,25 @@ async function fetchReportRows(kind: ReportKind, filters: ReportFilters): Promis
   return { rows, summary: res.data?.summary || {}, total: Number(res.data?.total || 0) };
 }
 
+const cancellationKindLabels: Record<string, string> = {
+  cancelled: "Dibatalkan",
+  no_show: "No-show",
+  refund: "Refund",
+};
+
 function normalizeReportRow(kind: ReportKind, row: Record<string, unknown>) {
+  if (kind === "cancellations" || kind === "deleted") {
+    return {
+      jenis: row.tipe || row.jenis || "-",
+      nomor: row.ref || row.nomor || "-",
+      pelanggan: row.customer || row.pelanggan || "-",
+      jenis_batal: labelFromMap(row.kind, cancellationKindLabels),
+      status: labelFromMap(row.status_bayar || row.status, statusLabels),
+      total: Number(row.total || 0),
+      dibayar: Number(row.paid || row.dibayar || 0),
+      tanggal: row.tanggal || "",
+    };
+  }
   if (kind === "revenue" || kind === "transactions") {
     return {
       jenis: row.tipe || row.jenis || "-",

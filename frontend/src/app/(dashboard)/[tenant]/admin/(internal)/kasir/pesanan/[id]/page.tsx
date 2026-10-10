@@ -8,6 +8,9 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { hasTenantFeature } from "@/lib/plan-access";
+import { uploadImage } from "@/lib/upload";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -26,6 +29,23 @@ type OrderEvent = {
   created_at?: string | null;
 };
 
+// Metode bayar kasir (mirror PosPaymentMethod mobile). Hanya tunai + manual
+// offline (QRIS statis/transfer) yang boleh dibayar di kasir; metode ONLINE
+// (gateway) & platform-managed dikecualikan.
+type PaymentMethod = {
+  code: string;
+  label: string;
+  verification_type: string;
+  channel: string;
+  provider: string;
+};
+
+function isCashMethod(m: Pick<PaymentMethod, "code" | "verification_type">) {
+  const code = m.code.toLowerCase();
+  const vt = m.verification_type.toLowerCase();
+  return code === "cash" || vt === "cash";
+}
+
 type Order = {
   id: string;
   order_number: string;
@@ -34,6 +54,9 @@ type Order = {
   grand_total: number;
   paid_amount: number;
   balance_due: number;
+  discount_amount?: number;
+  promo_code?: string;
+  reward_redeemed_at?: string | null;
   channel: string;
   table_label?: string;
   customer_name?: string;
@@ -65,9 +88,23 @@ const EVENT_LABEL: Record<string, string> = {
 
 export default function KasirPesananDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { user } = useAdminSession();
+  const rewardEnabled = user
+    ? hasTenantFeature(
+        user as Parameters<typeof hasTenantFeature>[0],
+        "membership_reward_redeem_enabled",
+      )
+    : false;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"pay" | "cancel" | null>(null);
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [methodCode, setMethodCode] = useState("cash");
+  const [note, setNote] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [proofUrl, setProofUrl] = useState("");
+  const [uploadingProof, setUploadingProof] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,24 +122,139 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     void load();
   }, [load]);
 
+  // Metode bayar tenant yang boleh dipakai di kasir (tunai + manual offline).
+  useEffect(() => {
+    api
+      .get("/sales-orders/payment-methods")
+      .then((res) => {
+        const raw: Record<string, unknown>[] = Array.isArray(res.data?.items)
+          ? res.data.items
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        const list = raw
+          .map((m) => ({
+            code: String(m.code || ""),
+            label: String(m.label || m.name || m.code || ""),
+            verification_type: String(m.verification_type || ""),
+            channel: String(m.channel || ""),
+            provider: String(m.provider || ""),
+          }))
+          .filter((m) => {
+            if (!m.code) return false;
+            if (m.channel.toLowerCase() === "online") return false; // gateway online tak di kasir
+            if (m.provider.toLowerCase().startsWith("bookinaja")) return false; // platform-managed
+            const cash = isCashMethod(m);
+            const manual = !cash && m.verification_type.toLowerCase() === "manual";
+            return cash || manual;
+          });
+        // Pastikan tunai selalu ada & paling depan.
+        if (!list.some((m) => isCashMethod(m))) {
+          list.unshift({ code: "cash", label: "Tunai", verification_type: "cash", channel: "offline", provider: "" });
+        }
+        list.sort((a, b) => (isCashMethod(a) ? 0 : 1) - (isCashMethod(b) ? 0 : 1));
+        setMethods(list);
+      })
+      .catch(() => {
+        setMethods([{ code: "cash", label: "Tunai", verification_type: "cash", channel: "offline", provider: "" }]);
+      });
+  }, []);
+
   const canCancel = (o: Order) => {
     const hasMoneyIn = o.paid_amount > 0 || o.payment_status === "partial_paid" || o.payment_status === "settled";
     if (hasMoneyIn) return false;
     return o.status === "open" || o.status === "pending_payment";
   };
 
-  const settleCash = async () => {
+  const selectedMethod = methods.find((m) => m.code === methodCode);
+  const selectedIsCash = selectedMethod ? isCashMethod(selectedMethod) : true;
+
+  const pay = async () => {
     if (!order) return;
     setBusy("pay");
     try {
-      await api.post(`/sales-orders/${order.id}/settle-cash`, { payment_method: "cash" });
-      toast.success(`Lunas — ${formatIDR(order.balance_due || order.grand_total)}`);
+      if (selectedIsCash) {
+        // Tunai (atau metode offline berbasis tunai) → langsung lunas + laci kas.
+        await api.post(`/sales-orders/${order.id}/settle-cash`, { payment_method: methodCode });
+        toast.success(`Lunas — ${formatIDR(order.balance_due || order.grand_total)}`);
+      } else {
+        // Manual (QRIS statis / transfer) → catat, menunggu verifikasi.
+        await api.post(`/sales-orders/${order.id}/manual-payment`, {
+          method: methodCode,
+          ...(note.trim() ? { note: note.trim() } : {}),
+          ...(proofUrl ? { proof_url: proofUrl } : {}),
+        });
+        toast.success("Pembayaran dicatat", { description: "Menunggu verifikasi bila diperlukan." });
+      }
+      setNote("");
+      setProofUrl("");
       await load();
     } catch (error) {
       const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(msg || "Gagal menyelesaikan pembayaran");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const applyPromo = async () => {
+    if (!order || !promoInput.trim()) return;
+    setPromoBusy(true);
+    try {
+      await api.post(`/sales-orders/${order.id}/apply-promo`, { code: promoInput.trim() });
+      toast.success("Promo diterapkan");
+      setPromoInput("");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Kode promo tidak valid");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const removePromo = async () => {
+    if (!order) return;
+    setPromoBusy(true);
+    try {
+      await api.delete(`/sales-orders/${order.id}/promo`);
+      toast.success("Promo dihapus");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal menghapus promo");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const applyReward = async () => {
+    if (!order) return;
+    setPromoBusy(true);
+    try {
+      await api.post(`/sales-orders/${order.id}/apply-reward`, {});
+      toast.success("Reward diterapkan");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Reward tidak tersedia untuk pelanggan ini");
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const removeReward = async () => {
+    if (!order) return;
+    setPromoBusy(true);
+    try {
+      await api.delete(`/sales-orders/${order.id}/reward`);
+      toast.success("Reward dilepas");
+      await load();
+    } catch (error) {
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || "Gagal melepas reward");
+    } finally {
+      setPromoBusy(false);
     }
   };
 
@@ -194,7 +346,18 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
             </div>
           ))}
         </div>
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm font-bold dark:border-white/5">
+        {(order.discount_amount || 0) > 0 ? (
+          <div className="flex items-center justify-between border-t border-slate-100 px-4 pt-3 text-xs text-emerald-600 dark:border-white/5 dark:text-emerald-400">
+            <span>Diskon promo{order.promo_code ? ` · ${order.promo_code}` : ""}</span>
+            <span className="tabular-nums">−{formatIDR(order.discount_amount || 0)}</span>
+          </div>
+        ) : null}
+        <div
+          className={cn(
+            "flex items-center justify-between px-4 py-3 text-sm font-bold",
+            (order.discount_amount || 0) > 0 ? "" : "border-t border-slate-100 dark:border-white/5",
+          )}
+        >
           <span>Total</span>
           <span className="tabular-nums">{formatIDR(order.grand_total)}</span>
         </div>
@@ -202,6 +365,69 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           <div className="flex items-center justify-between px-4 pb-3 text-xs text-slate-500 dark:text-slate-400">
             <span>Terbayar</span>
             <span className="tabular-nums">{formatIDR(order.paid_amount)}</span>
+          </div>
+        ) : null}
+        {unpaid ? (
+          <div className="space-y-2 border-t border-slate-100 px-4 py-3 dark:border-white/5">
+            {/* Reward XOR promo (mirror kasir mobile). */}
+            {order.reward_redeemed_at ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  Reward member aktif
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void removeReward()}
+                  disabled={promoBusy}
+                  className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50"
+                >
+                  Lepas
+                </button>
+              </div>
+            ) : order.promo_code ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Promo {order.promo_code} aktif
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void removePromo()}
+                  disabled={promoBusy}
+                  className="text-xs font-semibold text-rose-500 hover:text-rose-600 disabled:opacity-50"
+                >
+                  Hapus
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  <input
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                    placeholder="Kode promo"
+                    className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm uppercase outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void applyPromo()}
+                    disabled={promoBusy || !promoInput.trim()}
+                    className="h-10 shrink-0 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-700 disabled:opacity-50 dark:border-white/10 dark:text-slate-200"
+                  >
+                    {promoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Terapkan"}
+                  </button>
+                </div>
+                {rewardEnabled && order.customer_name ? (
+                  <button
+                    type="button"
+                    onClick={() => void applyReward()}
+                    disabled={promoBusy}
+                    className="h-10 w-full rounded-xl border border-emerald-200 text-sm font-bold text-emerald-700 disabled:opacity-50 dark:border-emerald-500/30 dark:text-emerald-300"
+                  >
+                    Pakai reward member
+                  </button>
+                ) : null}
+              </>
+            )}
           </div>
         ) : null}
       </div>
@@ -233,26 +459,91 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
 
       {unpaid ? (
         <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17] md:sticky md:rounded-2xl md:border">
-          <div className="mx-auto flex max-w-xl gap-2">
-            {canCancel(order) ? (
+          <div className="mx-auto max-w-xl space-y-3">
+            {methods.length > 1 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {methods.map((m) => (
+                  <button
+                    key={m.code}
+                    type="button"
+                    onClick={() => setMethodCode(m.code)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                      methodCode === m.code
+                        ? "border-blue-500 bg-blue-500 text-white"
+                        : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300",
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {!selectedIsCash ? (
+              <div className="space-y-2">
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Catatan pembayaran (opsional)"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
+                />
+                <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-500 dark:border-white/15 dark:text-slate-300">
+                  {uploadingProof ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Mengunggah…
+                    </>
+                  ) : proofUrl ? (
+                    "Bukti terunggah · ganti"
+                  ) : (
+                    "Upload bukti bayar (opsional)"
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={uploadingProof}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingProof(true);
+                      try {
+                        setProofUrl(await uploadImage(file));
+                        toast.success("Bukti terunggah");
+                      } catch {
+                        toast.error("Gagal mengunggah bukti");
+                      } finally {
+                        setUploadingProof(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            ) : null}
+
+            <div className="flex gap-2">
+              {canCancel(order) ? (
+                <button
+                  type="button"
+                  onClick={() => void cancelOrder()}
+                  disabled={busy !== null}
+                  className="flex h-12 flex-1 items-center justify-center rounded-xl border border-rose-200 text-sm font-bold text-rose-600 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-300"
+                >
+                  {busy === "cancel" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Batalkan"}
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => void cancelOrder()}
+                onClick={() => void pay()}
                 disabled={busy !== null}
-                className="flex h-12 flex-1 items-center justify-center rounded-xl border border-rose-200 text-sm font-bold text-rose-600 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-300"
+                className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-bold text-white disabled:opacity-50"
               >
-                {busy === "cancel" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Batalkan"}
+                {busy === "pay" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {selectedIsCash
+                  ? `Bayar ${(selectedMethod?.label || "tunai").toLowerCase()} ${formatIDR(order.balance_due || order.grand_total)}`
+                  : `Catat ${selectedMethod?.label || "pembayaran"}`}
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void settleCash()}
-              disabled={busy !== null}
-              className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-bold text-white disabled:opacity-50"
-            >
-              {busy === "pay" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Bayar cash {formatIDR(order.balance_due || order.grand_total)}
-            </button>
+            </div>
           </div>
         </div>
       ) : null}

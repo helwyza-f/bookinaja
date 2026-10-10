@@ -13,6 +13,8 @@ type MenuSectionBodyProps = {
   orderHint: string; // "none" | "app" | "catalog" | "table_off"
   /** Label meja bila datang dari scan QR (untuk banner "table_off"). */
   tableLabel?: string | null;
+  /** Teks notice katalog-saja (editable via Page Builder; default adaptif). */
+  catalogNoticeText?: string;
   primaryColor: string;
   preset: string;
   radiusStyle: string;
@@ -37,6 +39,7 @@ export function MenuSectionBody({
   showPrices,
   orderHint,
   tableLabel,
+  catalogNoticeText,
   primaryColor,
   preset,
   radiusStyle,
@@ -100,7 +103,8 @@ export function MenuSectionBody({
       : orderHint === "table_off"
         ? `${tableName ? `${tableName} — ` : ""}pemesanan online dari HP sedang nonaktif. Silakan pesan langsung ke pelayan atau kasir.`
         : orderHint === "catalog"
-          ? "Katalog menu kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat."
+          ? (catalogNoticeText?.trim() ||
+            "Katalog kami. Pemesanan online belum tersedia — silakan pesan langsung di tempat.")
           : null;
   const orderBanner = bannerCopy ? (
     <div

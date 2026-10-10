@@ -9,6 +9,7 @@ import {
   Sandwich,
   Sofa,
   Store,
+  Truck,
   Utensils,
   UtensilsCrossed,
   type LucideIcon,
@@ -33,6 +34,9 @@ const SHORT_LABELS: Record<string, string> = {
   fast_food: "Cepat Saji",
   bakery: "Bakery",
   kedai_minuman: "Minuman",
+  catering: "Katering",
+  warung_kopi: "Warkop",
+  food_truck: "Food Truck",
 };
 
 // Ikon per kategori (mirror _catIcon mobile, dipetakan ke lucide).
@@ -47,6 +51,9 @@ const ICONS: Record<string, LucideIcon> = {
   fast_food: Sandwich,
   bakery: Croissant,
   kedai_minuman: CupSoda,
+  catering: Utensils,
+  warung_kopi: Coffee,
+  food_truck: Truck,
 };
 
 // Kategori F&B kanonik (mirror _catIsMakan mobile).
@@ -57,6 +64,9 @@ const MAKAN = new Set([
   "fast_food",
   "bakery",
   "kedai_minuman",
+  "catering",
+  "warung_kopi",
+  "food_truck",
 ]);
 
 function titleCase(value: string): string {
@@ -82,4 +92,103 @@ export function categoryIcon(value: string): LucideIcon {
 /** True bila kategori termasuk F&B (dipakai untuk aksen warna "Makan"). */
 export function isMakanCategory(value: string): boolean {
   return MAKAN.has(value);
+}
+
+/** True bila kategori bisnis F&B — atau KOSONG (transient; default F&B agar
+ *  istilah katalog cafe-friendly). */
+export function isFnbCategory(businessCategory?: string): boolean {
+  return !businessCategory || isMakanCategory(businessCategory.trim().toLowerCase());
+}
+
+// Kategori booking ber-"tempat duduk" (customer di suatu titik: station/studio/
+// lapangan/ruang) — relevan untuk self-order mandiri walau non-F&B. Sinkron
+// dengan mobile (catalog_labels.dart _seatingBooking).
+const SEATING_BOOKING = new Set([
+  "gaming_hub",
+  "creative_space",
+  "sport_center",
+  "social_space",
+]);
+
+/** Bisnis ini masuk akal menawarkan self-order? F&B (ada meja) atau kategori
+ *  booking ber-tempat-duduk. No-seating (cuci motor, bengkel, retail, bebas/tak
+ *  dikenal) → false (self-order disembunyikan). */
+export function offersSelfOrder(businessCategory?: string): boolean {
+  return (
+    isFnbCategory(businessCategory) ||
+    SEATING_BOOKING.has((businessCategory || "").trim().toLowerCase())
+  );
+}
+
+/** Nama fitur self-order: F&B "Pesan di Meja"; non-F&B ber-tempat-duduk
+ *  "Pesan Mandiri" (netral). */
+export function selfOrderBoardLabel(businessCategory?: string): string {
+  return isFnbCategory(businessCategory) ? "Pesan di Meja" : "Pesan Mandiri";
+}
+
+/** Kata unit titik self-order: F&B "meja"; non-F&B "titik". */
+export function selfOrderSpot(businessCategory?: string): string {
+  return isFnbCategory(businessCategory) ? "meja" : "titik";
+}
+/** Versi kapital dari selfOrderSpot ("Meja"/"Titik"). */
+export function selfOrderSpotCap(businessCategory?: string): string {
+  const s = selfOrderSpot(businessCategory);
+  return s[0].toUpperCase() + s.slice(1);
+}
+/** Nama channel "di tempat": F&B "Makan di tempat"; non-F&B "Di tempat". */
+export function dineInChannelLabel(businessCategory?: string): string {
+  return isFnbCategory(businessCategory) ? "Makan di tempat" : "Di tempat";
+}
+
+// Istilah modul katalog yang adaptif ke jenis bisnis. F&B → "Menu" + kategori
+// Makanan/Minuman/Snack; selain itu → "Produk/Katalog" dengan kategori bebas.
+// SATU sumber kebenaran untuk katalog admin (Menu/F&B) & kasir, disinkronkan
+// dengan mobile (utils/catalog_labels.dart). Kategori kosong/tak dikenal
+// dianggap F&B supaya tenant lama (mayoritas F&B) tak berubah tak terduga.
+export type CatalogLabels = {
+  isFnb: boolean;
+  /** Kata benda huruf kecil: "menu" | "produk". */
+  noun: string;
+  /** Kata benda kapital: "Menu" | "Produk". */
+  Noun: string;
+  /** Judul halaman katalog: "Menu" | "Katalog". */
+  title: string;
+  /** Badge/sumber di kasir: "buku Menu" | "Katalog". */
+  book: string;
+  /** Placeholder pencarian: "Cari menu…" | "Cari produk…". */
+  searchHint: string;
+  /** Judul empty-state: "Belum ada menu" | "Belum ada produk". */
+  emptyTitle: string;
+  /** Teks tombol tambah: "Tambah menu" | "Tambah produk". */
+  addLabel: string;
+  /** Default kategori form — F&B saja; non-F&B kosong (kategori bebas). */
+  defaultCategories: string[];
+};
+
+export function catalogLabels(businessCategory?: string): CatalogLabels {
+  const fnb = !businessCategory || isMakanCategory(businessCategory);
+  if (fnb) {
+    return {
+      isFnb: true,
+      noun: "menu",
+      Noun: "Menu",
+      title: "Menu",
+      book: "buku Menu",
+      searchHint: "Cari menu…",
+      emptyTitle: "Belum ada menu",
+      addLabel: "Tambah menu",
+      defaultCategories: ["Makanan", "Minuman", "Snack"],
+    };
+  }
+  return {
+    isFnb: false,
+    noun: "produk",
+    Noun: "Produk",
+    title: "Katalog",
+    book: "Katalog",
+    searchHint: "Cari produk…",
+    emptyTitle: "Belum ada produk",
+    addLabel: "Tambah produk",
+    defaultCategories: [],
+  };
 }

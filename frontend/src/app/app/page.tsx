@@ -23,7 +23,10 @@ export default function AccountAppPage() {
       } catch {
         if (!alive) return;
         setMessage("Sesi habis. Mengalihkan ke login...");
-        router.replace("/login?next=/app/workspaces");
+        // Hard redirect: router.replace App Router bisa ketelan setelah
+        // session di-clear oleh interceptor 401 → user stuck di pesan ini.
+        // window.location.replace dijamin pindah (pola sama dgn api.ts).
+        window.location.replace("/login?next=/app/workspaces");
       }
     }
 

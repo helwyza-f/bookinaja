@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   ChevronLeft,
   ShoppingCart,
+  Plus,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -578,7 +579,7 @@ export default function POSPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const activeId = searchParams.get("active");
-  const { user: adminUser } = useAdminSession();
+  const { user: adminUser, kasirEnabled } = useAdminSession();
   const tenantId = adminUser?.tenant_id || "";
 
   const [actions, setActions] = useState<POSFeedItem[]>([]);
@@ -931,7 +932,7 @@ export default function POSPage() {
         <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] text-white">
-            POS
+            Pesanan
           </Badge>
           <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
             <Button
@@ -963,6 +964,17 @@ export default function POSPage() {
               <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} />
               Refresh
             </Button>
+            {/* IA F4: "Order baru" = alur buat order (Kasir), mirror tombol
+                tengah bottom-nav mobile. Board ini = daftar Pesanan. */}
+            {kasirEnabled ? (
+              <Button
+                onClick={() => router.push("/admin/kasir")}
+                className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Order baru
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>

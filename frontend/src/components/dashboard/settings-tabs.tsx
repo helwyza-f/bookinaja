@@ -4,18 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getAdminRouteGate } from "@/lib/admin-access";
 import { cn } from "@/lib/utils";
-import { settingsNavItems } from "./admin-nav-config";
+import { navItemAllowedForCategory, settingsNavItems } from "./admin-nav-config";
 import { useAdminSession } from "./admin-session-context";
 import { Badge } from "@/components/ui/badge";
 
 export function SettingsTabs() {
   const pathname = usePathname();
-  const { user, appMode } = useAdminSession();
+  const { user, appMode, offersSelfOrder } = useAdminSession();
 
   return (
     <div className="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex w-max gap-2 pb-1">
-        {settingsNavItems.filter((tab) => (!tab.modes || tab.modes.includes(appMode)) && getAdminRouteGate(tab.href, user).visible).map((tab) => {
+        {settingsNavItems.filter((tab) => (!tab.modes || tab.modes.includes(appMode)) && navItemAllowedForCategory(tab, offersSelfOrder) && getAdminRouteGate(tab.href, user).visible).map((tab) => {
           const gate = getAdminRouteGate(tab.href, user);
           const active =
             pathname === tab.href || pathname.startsWith(`${tab.href}/`);

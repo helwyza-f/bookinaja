@@ -19,6 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import {
   type AdminNavItem,
   growthNavItems,
+  navItemAllowedForCategory,
+  navLabel,
   operationalNavItems,
   settingsNavItems,
 } from "@/components/dashboard/admin-nav-config";
@@ -48,7 +50,7 @@ const HUB_BUCKETS: HubBucket[] = [
 ];
 
 export default function AdminMoreHubPage() {
-  const { user, appMode, growthVisible } = useAdminSession();
+  const { user, appMode, growthVisible, tenantCategory, offersSelfOrder } = useAdminSession();
 
   // Sumber tile hub = item sekunder operasional (katalog/master data, analitik,
   // biaya) + seluruh settingsNavItems + growth (bila aktif) + tile ekstra yang
@@ -82,11 +84,12 @@ export default function AdminMoreHubPage() {
 
   const items: HubItem[] = sources
     .filter((item) => !item.modes || item.modes.includes(appMode))
+    .filter((item) => navItemAllowedForCategory(item, offersSelfOrder))
     .map((item): HubItem | null => {
       const gate = getAdminRouteGate(item.href, user);
       if (!gate.visible) return null;
       return {
-        label: item.label,
+        label: navLabel(item, tenantCategory),
         href: item.href,
         hint: item.hint,
         icon: item.icon,

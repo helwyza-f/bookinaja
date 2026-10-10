@@ -42,6 +42,44 @@ var CanonicalCategories = []BizCategory{
 	{Key: "fast_food", Label: "Cepat Saji", Model: CategoryModelFnb, Icon: "🍔"},
 	{Key: "bakery", Label: "Bakery & Dessert", Model: CategoryModelFnb, Icon: "🧁"},
 	{Key: "kedai_minuman", Label: "Kedai Minuman / Boba", Model: CategoryModelFnb, Icon: "🧋"},
+	{Key: "catering", Label: "Katering", Model: CategoryModelFnb, Icon: "🍱"},
+	{Key: "warung_kopi", Label: "Warung Kopi / Angkringan", Model: CategoryModelFnb, Icon: "🍵"},
+	{Key: "food_truck", Label: "Food Truck", Model: CategoryModelFnb, Icon: "🚚"},
+}
+
+// seatingBookingCategories = kategori booking ber-"tempat duduk" (customer di
+// satu titik: station/studio/lapangan/ruang) → masuk akal self-order "Mandiri".
+// Mirror SEATING_BOOKING di web category-taxonomy.ts & mobile catalog_labels.dart.
+var seatingBookingCategories = map[string]bool{
+	"gaming_hub":     true,
+	"creative_space": true,
+	"sport_center":   true,
+	"social_space":   true,
+}
+
+// isMakanCategory melaporkan apakah key kategori termasuk F&B kanonik.
+func isMakanCategory(key string) bool {
+	c, ok := canonicalByKey[strings.ToLower(strings.TrimSpace(key))]
+	return ok && c.Model == CategoryModelFnb
+}
+
+// OffersSelfOrderCategory = default self-order berdasar kategori: F&B ATAU
+// kategori ber-tempat-duduk. Kategori kosong dianggap F&B (default cafe-friendly).
+func OffersSelfOrderCategory(category string) bool {
+	k := strings.ToLower(strings.TrimSpace(category))
+	if k == "" {
+		return true
+	}
+	return isMakanCategory(k) || seatingBookingCategories[k]
+}
+
+// EffectiveSelfOrder = kapabilitas self-order efektif: override eksplisit tenant
+// bila ada (SelfOrderEnabled), else default kategori (OffersSelfOrderCategory).
+func EffectiveSelfOrder(category string, enabled *bool) bool {
+	if enabled != nil {
+		return *enabled
+	}
+	return OffersSelfOrderCategory(category)
 }
 
 // canonicalByKey mempercepat lookup.

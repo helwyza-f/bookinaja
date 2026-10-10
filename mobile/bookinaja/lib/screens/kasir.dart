@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../utils/cdn_image.dart';
+import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/responsive.dart';
@@ -80,7 +81,9 @@ class _KasirScreenState extends State<KasirScreen> {
     final session = cash.session;
     final stale = session?.stale == true;
     // CTA tambah menu hanya untuk yang berizin kelola menu F&B.
-    final canAddMenu = context.watch<AuthController>().can(Perm.fnbCreate);
+    final auth = context.watch<AuthController>();
+    final canAddMenu = auth.can(Perm.fnbCreate);
+    final labels = catalogLabels(auth.businessCategory);
     return Scaffold(
       appBar: AppBar(
         backgroundColor: BK.bg,
@@ -203,12 +206,12 @@ class _KasirScreenState extends State<KasirScreen> {
                               : MascotPose.noResult,
                           color: BK.ink3,
                           title: ctrl.query.isEmpty
-                              ? 'Belum ada menu'
-                              : 'Menu tidak ditemukan',
+                              ? labels.emptyTitle
+                              : '${labels.nounCap} tidak ditemukan',
                           hint: ctrl.query.isEmpty
                               ? (canAddMenu
-                                  ? 'Tambahkan item menu pertama langsung dari sini.'
-                                  : 'Minta admin menambahkan item menu dulu.')
+                                  ? 'Tambahkan item ${labels.noun} pertama langsung dari sini.'
+                                  : 'Minta admin menambahkan item ${labels.noun} dulu.')
                               : 'Coba kata kunci lain.',
                           action: (ctrl.query.isEmpty && canAddMenu)
                               ? FilledButton.icon(
@@ -552,7 +555,7 @@ class _SearchBarState extends State<_SearchBar> {
         style: BKText.bodyLgN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           isDense: true,
-          hintText: 'Cari menu…',
+          hintText: catalogLabels(context.read<AuthController>().businessCategory).searchHint,
           hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
           prefixIcon: const Icon(
             Icons.search_rounded,

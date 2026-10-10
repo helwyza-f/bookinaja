@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, MoreHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,6 +78,9 @@ export function MobileNav({
   const items = useMemo<AdminNavItem[]>(() => {
     const source = mode === "settings" ? [] : operationalNavItems;
     return source.filter((item) => {
+      // Nav harian saja (mirror desktop F2 + bottom-nav mobile Flutter): item
+      // sekunder (katalog, analitik, biaya) hidup di hub /admin/more.
+      if (item.secondary) return false;
       // Mode-aware: sembunyikan item yang tak relevan dgn app_mode tenant.
       if (item.modes && !item.modes.includes(appMode)) return false;
       // Kasir A (walk-in/customer): ikut toggle "Walk-in / customer" di Mode
@@ -184,6 +187,22 @@ export function MobileNav({
                   </Link>
                 );
               })}
+              {mode === "operational" ? (
+                <Link
+                  href="/admin/more"
+                  prefetch={false}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors",
+                    pathname === "/admin/more" || pathname.startsWith("/admin/more/")
+                      ? activeItemClass
+                      : idleItemClass,
+                  )}
+                >
+                  <MoreHorizontal className="h-4 w-4 shrink-0" />
+                  <div className="min-w-0 flex-1 truncate font-medium">Lainnya</div>
+                </Link>
+              ) : null}
             </nav>
 
             {userData?.role === "owner" ? (
@@ -191,6 +210,9 @@ export function MobileNav({
                 <div className="space-y-1">
                   {workspaceUtilityNavItems
                     .filter((item) => !simpleOwnerMode || simpleOwnerUtilityNavKeys.includes(item.key))
+                    // F2: pintu Settings & item yang kini ada di hub /admin/more
+                    // (Profil bisnis, Page Builder, Refer) tak diulang di bawah.
+                    .filter((item) => !item.lainnya && item.key !== "settings")
                     .map((item) => {
                     const active =
                       item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`));

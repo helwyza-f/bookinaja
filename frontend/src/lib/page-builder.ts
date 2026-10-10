@@ -1,3 +1,5 @@
+import { isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
+
 export type BuilderSectionType =
   | "hero"
   | "highlights"
@@ -207,6 +209,25 @@ const FALLBACK_ASSETS: Record<string, FallbackAsset> = {
   },
 };
 
+// Fallback F&B (cafe/resto/dll) — framing menu, bukan booking.
+const FNB_FALLBACK: FallbackAsset = {
+  banner:
+    "https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=2070",
+  tagline: "Menu favorit, tinggal pesan.",
+  copy: "Lihat menu kami dan pesan dengan mudah.",
+  features: ["Menu lengkap", "Harga jelas", "Pesan praktis", "Layanan ramah"],
+};
+
+// Fallback katalog-only (bengkel/cuci motor/retail — tak terima pesanan online):
+// netral, TANPA framing booking/menu yang menyesatkan.
+const CATALOG_FALLBACK: FallbackAsset = {
+  banner:
+    "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?q=80&w=2070",
+  tagline: "Katalog & layanan kami.",
+  copy: "Lihat daftar produk & layanan kami. Hubungi atau datang langsung.",
+  features: ["Layanan lengkap", "Harga jelas", "Pelayanan cepat", "Kualitas terjaga"],
+};
+
 // Section default individual — sumber komposisi mode-aware. Blok commerce
 // (catalog untuk booking, menu untuk F&B) dipilih per app_mode di
 // defaultPageBuilderConfig. Lihat docs/landing-menu-section-spec.md.
@@ -216,9 +237,9 @@ const HERO_SECTION: BuilderSection = {
   label: "Hero",
   enabled: true,
   variant: "immersive",
-  props: {
-    description: "Kelola tampilan halaman publik yang lebih sesuai dengan karakter bisnis kamu.",
-  },
+  // Tanpa default description: biar hero jatuh ke about_us tenant (customer-facing),
+  // bukan copy admin. Owner bisa isi "Deskripsi hero" di Page Builder.
+  props: {},
 };
 
 const HIGHLIGHTS_SECTION: BuilderSection = {
@@ -250,9 +271,10 @@ const MENU_SECTION: BuilderSection = {
   label: "Menu",
   enabled: true,
   variant: "grouped", // grouped (per kategori) | list | grid
+  // Tanpa default title/description: biar jatuh ke default ADAPTIF per kategori
+  // di renderer (F&B "Menu/Pilih menu favoritmu"; non-F&B "Katalog/..."). Owner
+  // tetap bisa override lewat Page Builder.
   props: {
-    title: "Menu",
-    description: "Pilih menu favoritmu.",
     show_unavailable: true, // tampilkan item Habis (badge) atau sembunyikan
     show_prices: true,
     order_hint: "app", // Fase 1: "app" | "none" — cara pesan (banner)
@@ -462,8 +484,19 @@ export function normalizeBookingFormConfig(input?: Partial<BookingFormConfig> | 
 }
 
 export function enrichBuilderProfile(profile: BuilderProfile): BuilderProfile {
-  const fallback =
-    FALLBACK_ASSETS[profile.business_category || "gaming_hub"] || FALLBACK_ASSETS.gaming_hub;
+  // Fallback adaptif jenis bisnis (bukan selalu gaming_hub):
+  //  • F&B → framing menu
+  //  • kategori ber-aset khusus (gaming/creative/sport/social) → asetnya
+  //  • bisa self-order lain → default seating (gaming_hub)
+  //  • katalog-only (bengkel/cuci/retail) → netral, tanpa framing booking
+  const cat = profile.business_category || "";
+  const fallback = isFnbCategory(cat)
+    ? FNB_FALLBACK
+    : FALLBACK_ASSETS[cat]
+      ? FALLBACK_ASSETS[cat]
+      : offersSelfOrder(cat)
+        ? FALLBACK_ASSETS.gaming_hub
+        : CATALOG_FALLBACK;
 
   return {
     ...profile,

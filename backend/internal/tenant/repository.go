@@ -1184,7 +1184,11 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
             promo_starts_at=:promo_starts_at, promo_ends_at=:promo_ends_at,
             receipt_title=:receipt_title, receipt_subtitle=:receipt_subtitle, receipt_footer=:receipt_footer,
             receipt_whatsapp_text=:receipt_whatsapp_text, receipt_template=:receipt_template,
-            receipt_show_addons=:receipt_show_addons, receipt_channel=:receipt_channel,
+            receipt_show_addons=:receipt_show_addons,
+            self_order_enabled=:self_order_enabled,
+            receipt_show_title=:receipt_show_title, receipt_show_subtitle=:receipt_show_subtitle,
+            receipt_show_address=:receipt_show_address, receipt_show_footer=:receipt_show_footer,
+            receipt_channel=:receipt_channel,
             receipt_logo_url=:receipt_logo_url, receipt_address=:receipt_address,
             receipt_paper_size=:receipt_paper_size, receipt_header_align=:receipt_header_align,
             receipt_footer_align=:receipt_footer_align,
@@ -1535,6 +1539,7 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 		TenantSlug           string         `db:"tenant_slug"`
 		TenantLogoURL        string         `db:"tenant_logo_url"`
 		BusinessCategory     string         `db:"business_category"`
+		SelfOrderEnabled     *bool          `db:"self_order_enabled"`
 		TenantPlan           string         `db:"tenant_plan"`
 		TenantStatus         string         `db:"tenant_status"`
 		TenantPeriodEnd      *time.Time     `db:"tenant_period_end"`
@@ -1556,6 +1561,7 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 			t.slug AS tenant_slug,
 			COALESCE(t.logo_url, '') AS tenant_logo_url,
 			t.business_category,
+			t.self_order_enabled,
 			t.plan AS tenant_plan,
 			t.subscription_status AS tenant_status,
 			t.subscription_current_period_end AS tenant_period_end
@@ -1608,6 +1614,8 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 			Slug:             item.TenantSlug,
 			LogoURL:          item.TenantLogoURL,
 			BusinessCategory: item.BusinessCategory,
+			SelfOrderEnabled: item.SelfOrderEnabled,
+			OffersSelfOrder:  EffectiveSelfOrder(item.BusinessCategory, item.SelfOrderEnabled),
 			Plan:             item.TenantPlan,
 			Status:           item.TenantStatus,
 			PeriodEnd:        item.TenantPeriodEnd,
@@ -2069,6 +2077,21 @@ func (r *Repository) HasActivePaymentMethod(ctx context.Context, tenantID uuid.U
 }
 
 // SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in),
+// SetSelfOrderEnabled menyetel override kapabilitas self-order (nil = ikut
+// default kategori). Bust cache profil tenant (dibaca bootstrap & gate UI).
+func (r *Repository) SetSelfOrderEnabled(ctx context.Context, tenantID uuid.UUID, enabled *bool) error {
+	if _, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET self_order_enabled = $2, updated_at = NOW() WHERE id = $1`,
+		tenantID, enabled,
+	); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.rdb.Del(ctx, r.getProfileByIDCacheKey(tenantID.String()))
+	}
+	return nil
+}
+
 // terpisah dari is_published (booking). Bust cache feed publik.
 func (r *Repository) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) error {
 	if _, err := r.db.ExecContext(ctx,

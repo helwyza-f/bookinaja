@@ -182,12 +182,33 @@ class _DetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.watch<BookingDetailController>();
+    final auth = context.watch<AuthController>();
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
         backgroundColor: BK.bg, elevation: 0,
         title: Text('#${fallback.code}', style: BKText.titleSm),
         actions: [
+          // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 —
+          // jarang dipakai & tak perlu dominan. Hanya booking terminal + izin.
+          if (c.detail != null && c.detail!.isFinal && auth.can(Perm.bookingsDelete))
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (v) {
+                if (v == 'delete') _confirmDelete(context);
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'delete',
+                  enabled: !c.acting,
+                  child: Row(children: const [
+                    Icon(Icons.delete_outline, size: 18, color: BK.crit),
+                    SizedBox(width: 10),
+                    Text('Hapus dari laporan', style: TextStyle(color: BK.crit)),
+                  ]),
+                ),
+              ],
+            ),
           if (c.acting) const Padding(padding: EdgeInsets.only(right: 16), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))),
         ],
       ),
@@ -199,6 +220,51 @@ class _DetailView extends StatelessWidget {
           action: FilledButton(style: FilledButton.styleFrom(backgroundColor: BK.accent), onPressed: c.load, child: const Text('Coba lagi')),
         ),
         data: (d) => _body(context, d),
+      ),
+      // CTA nota di bawah — Cetak selalu tersedia utk reprint (tak tergantung
+      // status lunas); Kirim WhatsApp jadi CTA kedua bila nota layak dikirim
+      // (sudah lunas). Keduanya butuh izin receipts.send.
+      bottomNavigationBar: _receiptBar(context, c, auth),
+    );
+  }
+
+  Widget? _receiptBar(BuildContext context, BookingDetailController c, AuthController auth) {
+    final d = c.detail;
+    if (d == null || !auth.can(Perm.receiptsSend)) return null;
+    final canSend = d.canSendReceipt;
+    final printBtn = FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: BK.accentSoft, foregroundColor: BK.accent, elevation: 0, minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 28)),
+      onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
+      icon: const Icon(Icons.print_outlined, size: 18),
+      label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
+    );
+    final waBtn = FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: BK.liveSoft, foregroundColor: BK.live, elevation: 0, minimumSize: const Size.fromHeight(48)),
+      onPressed: c.acting ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'),
+      icon: const Icon(Icons.chat_rounded, size: 18),
+      label: Text('Kirim WhatsApp', style: BKText.titleSm.copyWith(color: BK.live)),
+    );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: canSend
+                  ? Row(children: [
+                      Expanded(child: printBtn),
+                      const SizedBox(width: 10),
+                      Expanded(child: waBtn),
+                    ])
+                  // Satu tombol: ukur selebar konten & taruh di tengah (bukan
+                  // full-width yang tampak melebar/tak rata di portrait).
+                  : printBtn,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -354,10 +420,8 @@ class _DetailView extends StatelessWidget {
               _catalogButtons(context, d, disabled),
             if (!d.isFinal && d.canReschedule && auth.can(Perm.bookingsUpdate))
               _primary('Jadwalkan ulang', BK.accent, disabled ? null : () => _rescheduleSheet(context, d), outline: true),
-            if (d.canSendReceipt && auth.can(Perm.receiptsSend))
-              _primary('Kirim nota (WhatsApp)', BK.ink, disabled ? null : () => _run(context, c.sendReceipt, 'Nota dikirim'), outline: true),
-            if (d.canSendReceipt && auth.can(Perm.receiptsSend))
-              _primary('Cetak nota', BK.ink, disabled ? null : () => printBookingReceiptManual(context, d), outline: true),
+            // Cetak nota (thermal) & Kirim WhatsApp dipindah ke CTA bawah
+            // (_receiptBar) — selalu tersedia utk reprint, tak memenuhi body.
             if (!d.isFinal && d.canMarkNoShow && auth.can(Perm.bookingsCancel))
               _primary('Tandai tidak hadir', BK.crit, disabled ? null : () => _confirmNoShow(context), outline: true),
             if (!d.isFinal && d.canOverrideDeposit && auth.can(Perm.bookingsUpdate)) _overrideLink(context, disabled),
@@ -455,19 +519,8 @@ class _DetailView extends StatelessWidget {
           ),
           const Padding(padding: EdgeInsets.only(top: 4), child: Text('Hanya untuk booking yang belum dimulai.', textAlign: TextAlign.center, style: BKText.smallN)),
         ],
-        // Hapus dari laporan — hanya booking terminal (selesai/batal/no-show) &
-        // butuh permission bookings.delete (owner-only default). Soft-delete:
-        // hilang dari SEMUA laporan, tak bisa dibalikkan dari app.
-        if (d.isFinal && auth.can(Perm.bookingsDelete)) ...[
-          const SizedBox(height: 18),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: BK.crit, side: const BorderSide(color: BK.crit), padding: const EdgeInsets.symmetric(vertical: 14)),
-            onPressed: disabled ? null : () => _confirmDelete(context),
-            icon: const Icon(Icons.delete_outline, size: 18),
-            label: const Text('Hapus dari laporan'),
-          ),
-          const Padding(padding: EdgeInsets.only(top: 4), child: Text('Menghapus dari laporan & riwayat secara permanen. Tak bisa dibalikkan.', textAlign: TextAlign.center, style: BKText.smallN)),
-        ],
+        // "Hapus dari laporan" dipindah ke menu titik-3 di AppBar (aksi
+        // destruktif jarang, tak perlu dominan di body).
     ];
 
     // Layar review/aksi → satu panel lebih rapi hierarkinya (dua panel memecah

@@ -23,7 +23,10 @@ android {
     namespace = "id.bookinaja.app"
     // permission_handler_android (terbaru) butuh compileSdk 37; platform
     // android-37.0 terpasang. Override karena flutter.compileSdkVersion masih 36.
+    // API 37 hanya rilis sebagai minor-versioned (android-37.0) — AGP 9 wajib
+    // ditunjuk minor-nya, else task desugar cari hash 'android-37' yang tak ada.
     compileSdk = 37
+    compileSdkMinor = 0
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
