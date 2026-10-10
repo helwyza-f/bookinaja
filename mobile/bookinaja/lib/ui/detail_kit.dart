@@ -323,16 +323,23 @@ class _DetailTimelineState extends State<DetailTimeline> {
         const SizedBox(width: 14),
         Expanded(
           child: Padding(
-            padding: EdgeInsets.only(top: 2, bottom: last ? 0 : 18),
+            padding: EdgeInsets.only(bottom: last ? 0 : 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Text(e.title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800))),
-                if (e.time != null) Text(e.time!, style: BKText.hintN),
-              ]),
-              if (e.subtitle != null && e.subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(e.subtitle!, style: BKText.captionN),
-              ],
+              // Baris judul dibuat setinggi node (36) & di-center vertikal, jadi
+              // judul selalu sejajar dgn titik timeline — baik entri 1 baris
+              // (tanpa subtitle) maupun yg bersubtitle, tanpa tampak "naik".
+              SizedBox(
+                height: 36,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  Expanded(child: Text(e.title, style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800))),
+                  if (e.time != null) Text(e.time!, style: BKText.hintN),
+                ]),
+              ),
+              if (e.subtitle != null && e.subtitle!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(e.subtitle!, style: BKText.captionN),
+                ),
             ]),
           ),
         ),

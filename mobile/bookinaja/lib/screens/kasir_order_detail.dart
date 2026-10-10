@@ -181,23 +181,19 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Row(children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BK.accentSoft,
-                        foregroundColor: BK.accent,
-                        elevation: 0,
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                      onPressed: _acting ? null : () => _reprint(order),
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
-                    ),
-                  ),
-                ]),
+              // Tombol tunggal: ukur selebar konten & taruh di tengah (bukan
+              // full-width yg bikin label tampak mepet kanan di portrait).
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accentSoft,
+                  foregroundColor: BK.accent,
+                  elevation: 0,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                ),
+                onPressed: _acting ? null : () => _reprint(order),
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
               ),
             ],
           ),

@@ -233,7 +233,7 @@ class _DetailView extends StatelessWidget {
     if (d == null || !auth.can(Perm.receiptsSend)) return null;
     final canSend = d.canSendReceipt;
     final printBtn = FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: BK.accentSoft, foregroundColor: BK.accent, elevation: 0, minimumSize: const Size.fromHeight(48)),
+      style: FilledButton.styleFrom(backgroundColor: BK.accentSoft, foregroundColor: BK.accent, elevation: 0, minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 28)),
       onPressed: c.acting ? null : () => printBookingReceiptManual(context, d),
       icon: const Icon(Icons.print_outlined, size: 18),
       label: Text('Cetak nota', style: BKText.titleSm.copyWith(color: BK.accent)),
@@ -259,7 +259,9 @@ class _DetailView extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(child: waBtn),
                     ])
-                  : Row(children: [Expanded(child: printBtn)]),
+                  // Satu tombol: ukur selebar konten & taruh di tengah (bukan
+                  // full-width yang tampak melebar/tak rata di portrait).
+                  : printBtn,
             ),
           ],
         ),
