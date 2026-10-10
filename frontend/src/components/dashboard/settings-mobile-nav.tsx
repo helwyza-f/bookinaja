@@ -18,7 +18,7 @@ type SettingsMobileNavProps = {
 export function SettingsMobileNav({ tenantName, role }: SettingsMobileNavProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const { user, appMode, tenantCategory } = useAdminSession();
+  const { user, appMode, offersSelfOrder } = useAdminSession();
 
   return (
     <div className="sticky top-4 z-30 lg:hidden">
@@ -46,7 +46,7 @@ export function SettingsMobileNav({ tenantName, role }: SettingsMobileNavProps) 
 
         <div className="px-4 pb-4 pt-3">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {settingsNavItems.filter((item) => (!item.modes || item.modes.includes(appMode)) && navItemAllowedForCategory(item, tenantCategory) && getAdminRouteGate(item.href, user).visible).map((item) => {
+            {settingsNavItems.filter((item) => (!item.modes || item.modes.includes(appMode)) && navItemAllowedForCategory(item, offersSelfOrder) && getAdminRouteGate(item.href, user).visible).map((item) => {
               const gate = getAdminRouteGate(item.href, user);
               const active =
                 pathname === item.href || pathname.startsWith(`${item.href}/`);

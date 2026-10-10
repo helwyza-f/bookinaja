@@ -3357,6 +3357,23 @@ func (s *Service) DineInPublishReadiness(ctx context.Context, tenantID uuid.UUID
 // SetFnbPublished mengubah opt-in discoverability "Makan di tempat" (dine-in).
 // Saat mengaktifkan, wajib lolos readiness (blocking kosong). Menonaktifkan selalu
 // diizinkan. Mengembalikan reasons blocking bila ditolak.
+// SetSelfOrderEnabled menyetel override kapabilitas self-order tenant.
+// nil = ikut default kategori. Bila dimatikan (efektif false) sementara
+// "Terima pesanan" (fnb_published) menyala, matikan juga agar konsisten —
+// percuma tampil bisa-pesan kalau UI self-order disembunyikan.
+func (s *Service) SetSelfOrderEnabled(ctx context.Context, tenantID uuid.UUID, enabled *bool) error {
+	if err := s.repo.SetSelfOrderEnabled(ctx, tenantID, enabled); err != nil {
+		return err
+	}
+	curr, err := s.repo.GetByID(ctx, tenantID)
+	if err == nil && curr != nil {
+		if !EffectiveSelfOrder(curr.BusinessCategory, enabled) && curr.FnbPublished {
+			_ = s.repo.SetFnbPublished(ctx, tenantID, false)
+		}
+	}
+	return nil
+}
+
 func (s *Service) SetFnbPublished(ctx context.Context, tenantID uuid.UUID, published bool) ([]string, error) {
 	if published {
 		ready, blocking, _, err := s.DineInPublishReadiness(ctx, tenantID)
@@ -3738,7 +3755,6 @@ func (s *Service) UpdatePaymentMethods(ctx context.Context, actorUserID uuid.UUI
 
 	return items, nil
 }
-
 
 func (s *Service) GetReferralSummary(ctx context.Context, id uuid.UUID) (map[string]any, error) {
 	tenant, err := s.repo.GetByID(ctx, id)

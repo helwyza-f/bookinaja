@@ -923,6 +923,34 @@ func (h *Handler) UnpublishTenant(c *gin.Context) {
 
 // SetFnbPublished mengubah opt-in "Makan di tempat" (dine-in discovery). Body:
 // {"published": true|false}. Terpisah dari publish/unpublish booking.
+// SetSelfOrderEnabled menyetel override kapabilitas self-order tenant.
+// Body: {"enabled": true|false|null}. null = ikut default kategori.
+// PUT /admin/self-order
+func (h *Handler) SetSelfOrderEnabled(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, err := uuid.Parse(tIDRaw.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID tenant tidak valid"})
+		return
+	}
+	var req struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Input tidak valid"})
+		return
+	}
+	if err := h.service.SetSelfOrderEnabled(c.Request.Context(), tID, req.Enabled); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memperbarui pengaturan self-order"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Pengaturan self-order diperbarui"})
+}
+
 func (h *Handler) SetFnbPublished(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {

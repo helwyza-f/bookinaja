@@ -38,6 +38,9 @@ type AdminSessionContextValue = {
   tenantName: string;
   tenantSlug?: string;
   tenantCategory?: string;
+  // Kapabilitas self-order efektif (default true) + override mentah (toggle).
+  offersSelfOrder?: boolean;
+  selfOrderEnabled?: boolean | null;
   growthVisible: boolean;
   fnbMode?: "integrated" | "standalone" | "off";
   appMode: AppMode;

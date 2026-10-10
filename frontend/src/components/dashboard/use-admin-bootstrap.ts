@@ -33,6 +33,8 @@ type AdminBootstrapResponse = {
     slug?: string;
     logo_url?: string;
     business_category?: string;
+    offers_self_order?: boolean;
+    self_order_enabled?: boolean | null;
     plan?: string;
     status?: string;
     period_end?: string | null;
@@ -72,6 +74,11 @@ type AdminBootstrapState = {
   user: AdminSessionUser | null;
   tenantName: string;
   tenantCategory: string;
+  // Kapabilitas self-order EFEKTIF (override tenant + default kategori, dihitung
+  // backend). Gate nav & halaman self-order. Default true agar tak mengunci.
+  offersSelfOrder: boolean;
+  // Override self-order mentah (null = ikut default kategori) — nilai toggle.
+  selfOrderEnabled: boolean | null;
   tenantSlug: string;
   growthVisible: boolean;
   fnbMode: "integrated" | "standalone" | "off";
@@ -91,6 +98,8 @@ const initialState: AdminBootstrapState = {
   user: null,
   tenantName: "HUB",
   tenantCategory: "",
+  offersSelfOrder: true,
+  selfOrderEnabled: null,
   tenantSlug: "",
   growthVisible: false,
   fnbMode: "integrated",
@@ -148,6 +157,11 @@ export function useAdminBootstrap() {
         user,
         tenantName: bootstrap.tenant?.name || tenantParam || "HUB",
         tenantCategory: bootstrap.tenant?.business_category || "",
+        offersSelfOrder: bootstrap.tenant?.offers_self_order !== false,
+        selfOrderEnabled:
+          typeof bootstrap.tenant?.self_order_enabled === "boolean"
+            ? bootstrap.tenant.self_order_enabled
+            : null,
         tenantSlug: resolvedTenantSlug,
         growthVisible: Boolean(bootstrap.features?.enable_discovery_posts),
         fnbMode:

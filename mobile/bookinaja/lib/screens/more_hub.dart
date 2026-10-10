@@ -97,10 +97,11 @@ class MoreHubScreen extends StatelessWidget {
         ),
     ];
 
-    // OPERASIONAL — cara terima order sehari-hari (self-order). Hanya untuk
-    // bisnis ber-tempat-duduk (F&B atau booking seating); no-seating (cuci motor,
-    // retail) disembunyikan. Label fitur netral utk non-F&B ("Pesan Mandiri").
-    final selfOrder = offersSelfOrder(auth.businessCategory);
+    // OPERASIONAL — cara terima order sehari-hari (self-order). "Terima pesanan"
+    // selalu tampil untuk bisnis ber-kasir sbg pintu OPT-IN self-order (termasuk
+    // non-default spt bengkel/retail). QR hanya muncul saat self-order aktif
+    // (efektif). Label fitur netral utk non-F&B ("Pesan Mandiri").
+    final selfOrder = auth.offersSelfOrder;
     final boardLabel = selfOrderBoardLabel(auth.businessCategory);
     final spotCap = selfOrderSpotCap(auth.businessCategory);
     final operasional = <Widget>[
@@ -112,12 +113,12 @@ class MoreHubScreen extends StatelessWidget {
           'QR self-order',
           () => go(const TablesAdminScreen()),
         ),
-      if (selfOrder && auth.can(Perm.settingsContent) && auth.kasirEnabled)
+      if (auth.can(Perm.settingsContent) && auth.kasirEnabled)
         _tile(
           context,
           Icons.room_service_outlined,
           'Terima pesanan customer',
-          'Tayang & self-order vs pure kasir',
+          selfOrder ? 'Tayang & self-order vs pure kasir' : 'Aktifkan self-order (pesan online)',
           () => go(const DineInPublishScreen()),
         ),
     ];

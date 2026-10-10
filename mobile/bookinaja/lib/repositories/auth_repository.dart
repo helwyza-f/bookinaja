@@ -155,6 +155,14 @@ class BootstrapResult {
   /// `tenant.business_category`. Menyetir istilah katalog (Menu vs Produk).
   final String businessCategory;
 
+  /// Kapabilitas self-order EFEKTIF (sudah memperhitungkan override tenant +
+  /// default kategori). Dari `tenant.offers_self_order`. Dipakai gate UI.
+  final bool offersSelfOrder;
+
+  /// Override self-order mentah (null = ikut default kategori). Dari
+  /// `tenant.self_order_enabled`. Dipakai untuk nilai toggle di pengaturan.
+  final bool? selfOrderEnabled;
+
   const BootstrapResult({
     required this.appMode,
     required this.grace,
@@ -163,6 +171,8 @@ class BootstrapResult {
     this.role = '',
     this.permissionKeys = const [],
     this.businessCategory = '',
+    this.offersSelfOrder = true,
+    this.selfOrderEnabled,
   });
 }
 
@@ -275,6 +285,12 @@ class AuthRepository {
     return '${ws['slug'] ?? ''}';
   }
 
+  /// Set override kapabilitas self-order tenant. [enabled]=null → ikut default
+  /// kategori; true/false → override manual. PUT /admin/tenant/self-order.
+  Future<void> setSelfOrderEnabled(bool? enabled) async {
+    await _api.put('/admin/tenant/self-order', body: {'enabled': enabled});
+  }
+
   /// Langkah 3 — pilih workspace: set konteks tenant untuk request admin.
   Future<void> selectWorkspace(Workspace w) async {
     _api.setTenant(w.slug); // token account tetap dipakai
@@ -329,6 +345,10 @@ class AuthRepository {
             ? (user['permission_keys'] as List).map((e) => '$e').toList()
             : const [],
         businessCategory: '${tenant['business_category'] ?? ''}'.toLowerCase(),
+        // offers_self_order = efektif (backend sudah hitung default kategori +
+        // override). Absen (backend lama) → default true agar tak mengunci.
+        offersSelfOrder: tenant['offers_self_order'] == null ? true : tenant['offers_self_order'] == true,
+        selfOrderEnabled: tenant['self_order_enabled'] is bool ? tenant['self_order_enabled'] as bool : null,
       );
     } catch (_) {
       // Backend lama / offline → jangan menghukum tenant: app penuh & tanpa grace.

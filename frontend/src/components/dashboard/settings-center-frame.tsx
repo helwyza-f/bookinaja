@@ -10,16 +10,16 @@ import { getAdminRouteGate } from "@/lib/admin-access";
 
 export function SettingsCenterFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, tenantCategory } = useAdminSession();
+  const { user, offersSelfOrder } = useAdminSession();
 
   const primaryItems = useMemo(
     () =>
       settingsNavItems.filter(
         (item) =>
-          navItemAllowedForCategory(item, tenantCategory) &&
+          navItemAllowedForCategory(item, offersSelfOrder) &&
           getAdminRouteGate(item.href, user).visible,
       ),
-    [user, tenantCategory],
+    [user, offersSelfOrder],
   );
   const primaryHrefs = useMemo(() => primaryItems.map((item) => item.href), [primaryItems]);
   const activeItem = useMemo(

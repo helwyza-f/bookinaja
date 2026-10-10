@@ -20,7 +20,6 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import {
-  offersSelfOrder,
   selfOrderBoardLabel,
   selfOrderSpot,
   selfOrderSpotCap,
@@ -79,22 +78,24 @@ const apexTableUrl = (token: string): string => {
 };
 
 export default function TablesAdminPage() {
-  const { tenantCategory } = useAdminSession();
-  if (!offersSelfOrder(tenantCategory)) {
+  const { offersSelfOrder: selfOrderOn } = useAdminSession();
+  // Self-order belum aktif → arahkan ke pengaturan untuk mengaktifkannya dulu
+  // (opt-in), bukan "tak tersedia" permanen.
+  if (selfOrderOn === false) {
     return (
       <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-500/10 text-slate-500">
           <Store className="h-7 w-7" />
         </span>
-        <h1 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">Tak tersedia untuk bisnismu</h1>
+        <h1 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">Self-order belum aktif</h1>
         <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-          QR self-order cocok untuk bisnis dengan tempat duduk (makan di tempat, gaming, studio, dll).
+          Aktifkan fitur self-order dulu untuk membuat QR pemesanan di meja/titik.
         </p>
         <Link
-          href="/admin/kasir"
+          href="/admin/settings/terima-pesanan"
           className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
         >
-          Buka Kasir
+          Aktifkan self-order
           <ArrowRight className="h-4 w-4" />
         </Link>
       </main>

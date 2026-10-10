@@ -32,7 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppMode } from "@/components/dashboard/use-admin-bootstrap";
-import { catalogLabels, offersSelfOrder } from "@/lib/category-taxonomy";
+import { catalogLabels } from "@/lib/category-taxonomy";
 
 export type AdminNavItem = {
   label: string;
@@ -333,11 +333,12 @@ export function navLabel(item: AdminNavItem, tenantCategory?: string): string {
   return item.label;
 }
 
-// Item self-order (requiresSelfOrder) hanya untuk bisnis ber-tempat-duduk —
-// disembunyikan dari no-seating (cuci motor, retail) di semua renderer nav.
+// Item self-order (requiresSelfOrder) hanya tampil bila tenant mengaktifkan
+// self-order (efektif: override tenant + default kategori, dihitung backend).
+// Default true agar tak mengunci saat flag belum termuat.
 export function navItemAllowedForCategory(
   item: Pick<AdminNavItem, "requiresSelfOrder">,
-  tenantCategory?: string,
+  offersSelfOrderEffective: boolean = true,
 ): boolean {
-  return !item.requiresSelfOrder || offersSelfOrder(tenantCategory);
+  return !item.requiresSelfOrder || offersSelfOrderEffective;
 }

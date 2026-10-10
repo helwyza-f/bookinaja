@@ -454,11 +454,16 @@ type AdminBootstrapUser struct {
 }
 
 type AdminBootstrapTenant struct {
-	ID               uuid.UUID  `json:"id"`
-	Name             string     `json:"name"`
-	Slug             string     `json:"slug"`
-	LogoURL          string     `json:"logo_url"`
-	BusinessCategory string     `json:"business_category"`
+	ID               uuid.UUID `json:"id"`
+	Name             string    `json:"name"`
+	Slug             string    `json:"slug"`
+	LogoURL          string    `json:"logo_url"`
+	BusinessCategory string    `json:"business_category"`
+	// SelfOrderEnabled: override opt-in mentah (NULL = ikut default kategori).
+	// OffersSelfOrder: nilai EFEKTIF (sudah memperhitungkan default kategori) —
+	// klien pakai ini untuk gate UI self-order.
+	SelfOrderEnabled *bool      `json:"self_order_enabled"`
+	OffersSelfOrder  bool       `json:"offers_self_order"`
 	Plan             string     `json:"plan"`
 	Status           string     `json:"status"`
 	PeriodEnd        *time.Time `json:"period_end,omitempty"`
@@ -675,12 +680,15 @@ type Tenant struct {
 	BusinessAge string `db:"business_age" json:"business_age"`
 
 	// --- RECEIPT & PRINTER SETTINGS ---
-	ReceiptTitle        string     `db:"receipt_title" json:"receipt_title"`
-	ReceiptSubtitle     string     `db:"receipt_subtitle" json:"receipt_subtitle"`
-	ReceiptFooter       string     `db:"receipt_footer" json:"receipt_footer"`
-	ReceiptWhatsAppText string     `db:"receipt_whatsapp_text" json:"receipt_whatsapp_text"`
-	ReceiptTemplate     string     `db:"receipt_template" json:"receipt_template"`
-	ReceiptShowAddons   bool       `db:"receipt_show_addons" json:"receipt_show_addons"`
+	ReceiptTitle        string `db:"receipt_title" json:"receipt_title"`
+	ReceiptSubtitle     string `db:"receipt_subtitle" json:"receipt_subtitle"`
+	ReceiptFooter       string `db:"receipt_footer" json:"receipt_footer"`
+	ReceiptWhatsAppText string `db:"receipt_whatsapp_text" json:"receipt_whatsapp_text"`
+	ReceiptTemplate     string `db:"receipt_template" json:"receipt_template"`
+	ReceiptShowAddons   bool   `db:"receipt_show_addons" json:"receipt_show_addons"`
+	// SelfOrderEnabled: opt-in self-order eksplisit. NULL = ikuti default kategori
+	// (OffersSelfOrderCategory). Lihat EffectiveSelfOrder.
+	SelfOrderEnabled    *bool      `db:"self_order_enabled" json:"self_order_enabled"`
 	ReceiptShowTitle    bool       `db:"receipt_show_title" json:"receipt_show_title"`
 	ReceiptShowSubtitle bool       `db:"receipt_show_subtitle" json:"receipt_show_subtitle"`
 	ReceiptShowAddress  bool       `db:"receipt_show_address" json:"receipt_show_address"`
@@ -1136,19 +1144,19 @@ type TenantDirectoryItem struct {
 	Longitude        *float64  `db:"longitude" json:"longitude,omitempty"`
 	// Wilayah manusiawi untuk kartu Jelajah (biar customer scan lokasi tanpa buka
 	// profil). city/province dari Informasi Usaha (migrasi 000094), district 000121.
-	District         string    `db:"district" json:"district"`
-	City             string    `db:"city" json:"city"`
-	Province         string    `db:"province" json:"province"`
-	Tagline          string    `db:"tagline" json:"tagline"`
-	Slogan           string    `db:"slogan" json:"slogan"`
-	AboutUs          string    `db:"about_us" json:"about_us"`
-	PrimaryColor     string    `db:"primary_color" json:"primary_color"`
-	LogoURL          string    `db:"logo_url" json:"logo_url"`
-	BannerURL        string    `db:"banner_url" json:"banner_url"`
-	OpenTime         string    `db:"open_time" json:"open_time"`
-	CloseTime        string    `db:"close_time" json:"close_time"`
-	Is24h            bool      `db:"is_24h" json:"is_24h"`
-	ResourceCount    int       `db:"resource_count" json:"resource_count"`
+	District      string `db:"district" json:"district"`
+	City          string `db:"city" json:"city"`
+	Province      string `db:"province" json:"province"`
+	Tagline       string `db:"tagline" json:"tagline"`
+	Slogan        string `db:"slogan" json:"slogan"`
+	AboutUs       string `db:"about_us" json:"about_us"`
+	PrimaryColor  string `db:"primary_color" json:"primary_color"`
+	LogoURL       string `db:"logo_url" json:"logo_url"`
+	BannerURL     string `db:"banner_url" json:"banner_url"`
+	OpenTime      string `db:"open_time" json:"open_time"`
+	CloseTime     string `db:"close_time" json:"close_time"`
+	Is24h         bool   `db:"is_24h" json:"is_24h"`
+	ResourceCount int    `db:"resource_count" json:"resource_count"`
 	// Segmen Discover (feed gabungan): app_mode + flag jenis penawaran agar
 	// kartu bisa ditandai (Booking / Makan / keduanya) & dirutекан ke mode benar.
 	AppMode       string `db:"app_mode" json:"app_mode"`

@@ -60,6 +60,8 @@ export default function DashboardInternalLayout({
     user,
     tenantName,
     tenantCategory,
+    offersSelfOrder,
+    selfOrderEnabled,
     tenantSlug,
     growthVisible,
     fnbMode,
@@ -112,6 +114,8 @@ export default function DashboardInternalLayout({
       tenantName,
       tenantSlug,
       tenantCategory,
+      offersSelfOrder,
+      selfOrderEnabled,
       growthVisible,
       fnbMode,
       appMode,
@@ -122,7 +126,7 @@ export default function DashboardInternalLayout({
       workspaces,
       trialInfo,
     }),
-    [appMode, kasirEnabled, currentWorkspace, fnbMode, growthVisible, tenantCategory, tenantName, tenantSlug, trialInfo, user, workspaces],
+    [appMode, kasirEnabled, currentWorkspace, fnbMode, growthVisible, offersSelfOrder, selfOrderEnabled, tenantCategory, tenantName, tenantSlug, trialInfo, user, workspaces],
   );
 
   if (status === "loading") {

@@ -97,7 +97,7 @@ class _View extends StatelessWidget {
     final kasirEnabled = context.read<AuthController>().kasirEnabled;
     final posOnly = !context.read<AuthController>().bookingEnabled;
     // Self-order hanya untuk bisnis ber-tempat-duduk (no-seating disembunyikan).
-    final selfOrder = offersSelfOrder(context.read<AuthController>().businessCategory);
+    final selfOrder = context.read<AuthController>().offersSelfOrder;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),

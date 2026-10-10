@@ -348,7 +348,7 @@ class _SetupStatusCardState extends State<_SetupStatusCard> {
 
     // Next-best-action pos_only: kasir siap tapi belum terima order customer.
     // Hanya untuk bisnis ber-tempat-duduk (self-order) — no-seating tak ditawari.
-    final offersSelf = offersSelfOrder(context.read<AuthController>().businessCategory);
+    final offersSelf = context.read<AuthController>().offersSelfOrder;
     if (offersSelf && kasirSetupDone && !_fnbPublished) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 18),
