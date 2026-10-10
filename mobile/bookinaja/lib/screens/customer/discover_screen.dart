@@ -969,6 +969,12 @@ IconData _catIcon(String key) {
       return Icons.bakery_dining_rounded;
     case 'kedai_minuman':
       return Icons.local_drink_rounded;
+    case 'catering':
+      return Icons.set_meal_rounded;
+    case 'warung_kopi':
+      return Icons.emoji_food_beverage_rounded;
+    case 'food_truck':
+      return Icons.local_shipping_rounded;
     default:
       return Icons.storefront_rounded;
   }
@@ -997,6 +1003,12 @@ String _catShortLabel(String key) {
       return 'Bakery';
     case 'kedai_minuman':
       return 'Minuman';
+    case 'catering':
+      return 'Katering';
+    case 'warung_kopi':
+      return 'Warkop';
+    case 'food_truck':
+      return 'Food Truck';
     default:
       return key
           .replaceAll('_', ' ')

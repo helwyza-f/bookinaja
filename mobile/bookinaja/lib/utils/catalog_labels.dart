@@ -15,6 +15,9 @@ const _makan = {
   'fast_food',
   'bakery',
   'kedai_minuman',
+  'catering',
+  'warung_kopi',
+  'food_truck',
 };
 
 /// True bila slug kategori memang F&B (keanggotaan murni; kosong = false).

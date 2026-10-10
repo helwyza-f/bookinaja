@@ -9,6 +9,7 @@ import {
   Sandwich,
   Sofa,
   Store,
+  Truck,
   Utensils,
   UtensilsCrossed,
   type LucideIcon,
@@ -33,6 +34,9 @@ const SHORT_LABELS: Record<string, string> = {
   fast_food: "Cepat Saji",
   bakery: "Bakery",
   kedai_minuman: "Minuman",
+  catering: "Katering",
+  warung_kopi: "Warkop",
+  food_truck: "Food Truck",
 };
 
 // Ikon per kategori (mirror _catIcon mobile, dipetakan ke lucide).
@@ -47,6 +51,9 @@ const ICONS: Record<string, LucideIcon> = {
   fast_food: Sandwich,
   bakery: Croissant,
   kedai_minuman: CupSoda,
+  catering: Utensils,
+  warung_kopi: Coffee,
+  food_truck: Truck,
 };
 
 // Kategori F&B kanonik (mirror _catIsMakan mobile).
@@ -57,6 +64,9 @@ const MAKAN = new Set([
   "fast_food",
   "bakery",
   "kedai_minuman",
+  "catering",
+  "warung_kopi",
+  "food_truck",
 ]);
 
 function titleCase(value: string): string {

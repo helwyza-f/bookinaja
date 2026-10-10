@@ -42,6 +42,9 @@ var CanonicalCategories = []BizCategory{
 	{Key: "fast_food", Label: "Cepat Saji", Model: CategoryModelFnb, Icon: "🍔"},
 	{Key: "bakery", Label: "Bakery & Dessert", Model: CategoryModelFnb, Icon: "🧁"},
 	{Key: "kedai_minuman", Label: "Kedai Minuman / Boba", Model: CategoryModelFnb, Icon: "🧋"},
+	{Key: "catering", Label: "Katering", Model: CategoryModelFnb, Icon: "🍱"},
+	{Key: "warung_kopi", Label: "Warung Kopi / Angkringan", Model: CategoryModelFnb, Icon: "🍵"},
+	{Key: "food_truck", Label: "Food Truck", Model: CategoryModelFnb, Icon: "🚚"},
 }
 
 // canonicalByKey mempercepat lookup.

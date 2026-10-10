@@ -1921,7 +1921,7 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 	case "social_space":
 		defaultColor = "#4f46e5"
 		defaultFeatures = pq.StringArray{"Reservasi ruangan lebih rapi", "Paket durasi lebih fleksibel", "Customer repeat lebih mudah", "Landing bisnis siap dipakai"}
-	case "cafe", "restaurant", "rumah_makan", "fast_food", "bakery", "kedai_minuman":
+	case "cafe", "restaurant", "rumah_makan", "fast_food", "bakery", "kedai_minuman", "catering", "warung_kopi", "food_truck":
 		defaultColor = "#f5730a"
 		defaultFeatures = pq.StringArray{"Menu digital siap pakai", "Self-order di meja (QR)", "Pesanan langsung ke kasir", "Pembayaran lebih tertata"}
 	default:
