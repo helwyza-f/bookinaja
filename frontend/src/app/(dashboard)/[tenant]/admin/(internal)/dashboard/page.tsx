@@ -51,11 +51,7 @@ import {
   DEVICE_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
-import {
-  DashboardLeaderboardPanel,
-  DashboardLineChartPanel,
-  DashboardPanel,
-} from "@/components/dashboard/analytics-kit";
+import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 
 type ResourceRow = {
   id: string;
@@ -181,8 +177,6 @@ const normalizeBookings = (payload: unknown): BookingRow[] => {
   }
   return [];
 };
-
-const WEEKDAY_SHORT = new Intl.DateTimeFormat("id-ID", { weekday: "short" });
 
 const formatIDR = (value?: number) =>
   new Intl.NumberFormat("id-ID").format(Number(value || 0));
@@ -452,140 +446,25 @@ export default function DashboardPage() {
     };
   }, [actionFeed, bookings, resources, sessions, subscription]);
 
-  const weeklyRevenuePoints = useMemo(() => {
-    const now = new Date();
-    return Array.from({ length: 7 }).map((_, index) => {
-      const date = new Date(now);
-      date.setDate(now.getDate() - (6 - index));
-      const key = format(date, "yyyy-MM-dd");
-      const revenue = bookings.reduce((sum, booking) => {
-        const rawDate = booking.start_time || booking.created_at;
-        const bookingDate = parseSafeDate(rawDate);
-        if (!bookingDate || format(bookingDate, "yyyy-MM-dd") !== key)
-          return sum;
-        return sum + getBookingTotal(booking);
-      }, 0);
-      const addonRevenue = bookings.reduce((sum, booking) => {
-        const rawDate = booking.start_time || booking.created_at;
-        const bookingDate = parseSafeDate(rawDate);
-        if (!bookingDate || format(bookingDate, "yyyy-MM-dd") !== key)
-          return sum;
-        return sum + Number(booking.total_fnb || 0);
-      }, 0);
-      const resourceRevenue = Math.max(revenue - addonRevenue, 0);
-      const sessionsCount = sessions.filter((session) => {
-        const dateValue = parseSafeDate(
-          session.start_time || session.created_at,
-        );
-        return dateValue ? format(dateValue, "yyyy-MM-dd") === key : false;
-      }).length;
-
-      return {
-        label: WEEKDAY_SHORT.format(date),
-        primary: revenue,
-        secondary: resourceRevenue,
-        meta: `${sessionsCount} sesi`,
-      };
-    });
-  }, [bookings, sessions]);
-
-  const topBookings = useMemo(
-    () =>
-      [...bookings]
-        .sort(
-          (a, b) =>
-            (parseSafeDate(b.start_time || b.created_at)?.getTime() || 0) -
-            (parseSafeDate(a.start_time || a.created_at)?.getTime() || 0),
-        )
-        .slice(0, 6),
-    [bookings],
-  );
-
-  const resourceStats = useMemo(() => {
-    const todayKey = format(new Date(), "yyyy-MM-dd");
-    const resourceMap = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        bookingsToday: number;
-        revenueToday: number;
-        lastBookingAt: string | null;
-        status?: string;
-      }
-    >();
-
-    resources.forEach((resource) => {
-      resourceMap.set(resource.name, {
-        id: resource.id,
-        name: resource.name,
-        bookingsToday: 0,
-        revenueToday: 0,
-        lastBookingAt: null,
-        status: resource.status,
-      });
-    });
-
-    bookings.forEach((booking) => {
-      const bookingDate = parseSafeDate(
-        booking.start_time || booking.created_at,
+  // Agenda "Berikutnya" (mirror dash.upcoming mobile) — booking yang jam
+  // mulainya masih di depan & belum selesai/batal, diurutkan paling dekat dulu.
+  const upcomingBookings = useMemo(() => {
+    const nowMs = Date.now();
+    return bookings
+      .filter((booking) => {
+        const start = parseSafeDate(booking.start_time);
+        if (!start) return false;
+        const status = String(booking.status || "").toLowerCase();
+        if (["completed", "cancelled", "canceled", "no_show"].includes(status))
+          return false;
+        return start.getTime() >= nowMs;
+      })
+      .sort(
+        (a, b) =>
+          (parseSafeDate(a.start_time)?.getTime() || 0) -
+          (parseSafeDate(b.start_time)?.getTime() || 0),
       );
-      if (!bookingDate || format(bookingDate, "yyyy-MM-dd") !== todayKey)
-        return;
-
-      const key = booking.resource_name || "Unknown";
-      const current = resourceMap.get(key) || {
-        id: key,
-        name: key,
-        bookingsToday: 0,
-        revenueToday: 0,
-        lastBookingAt: null,
-      };
-
-      current.bookingsToday += 1;
-      current.revenueToday += getBookingTotal(booking);
-      const existingLast = current.lastBookingAt
-        ? new Date(current.lastBookingAt).getTime()
-        : 0;
-      if (!current.lastBookingAt || bookingDate.getTime() > existingLast) {
-        current.lastBookingAt = bookingDate.toISOString();
-      }
-
-      resourceMap.set(key, current);
-    });
-
-    return Array.from(resourceMap.values()).sort((a, b) => {
-      if (b.revenueToday !== a.revenueToday)
-        return b.revenueToday - a.revenueToday;
-      return b.bookingsToday - a.bookingsToday;
-    });
-  }, [bookings, resources]);
-
-  const weeklySummary = useMemo(() => {
-    const totalRevenue = weeklyRevenuePoints.reduce(
-      (sum, point) => sum + point.primary,
-      0,
-    );
-    const activeDays = weeklyRevenuePoints.filter(
-      (point) => point.primary > 0,
-    ).length;
-    const peakPoint = weeklyRevenuePoints.reduce(
-      (best, point) => (point.primary > best.primary ? point : best),
-      weeklyRevenuePoints[0] || {
-        label: "-",
-        primary: 0,
-        secondary: 0,
-        meta: "",
-      },
-    );
-
-    return {
-      totalRevenue,
-      activeDays,
-      peakLabel: peakPoint?.label || "-",
-      peakRevenue: peakPoint?.primary || 0,
-    };
-  }, [weeklyRevenuePoints]);
+  }, [bookings]);
 
   const greetingName = useMemo(() => {
     const raw = String(sessionUser?.name || "").trim();
@@ -711,6 +590,8 @@ export default function DashboardPage() {
     // jadi headline hero, jadi tak diulang sebagai tile.
     const bookingEnabled = appMode !== "pos_only";
 
+    // Trio statistik mobile (hero dashboard.dart): Booking / Berlangsung /
+    // Akan datang. Dipakai saat booking aktif.
     if (bookingEnabled && canReadBookings) {
       items.push({
         label: "Booking hari ini",
@@ -720,15 +601,21 @@ export default function DashboardPage() {
         tone: "emerald",
       });
       items.push({
-        label: "Sesi aktif",
+        label: "Berlangsung",
         value: metrics.activeSessions.toString(),
         hint: `${metrics.occupiedPercent}% okupansi`,
         icon: Clock3,
         tone: "cyan",
       });
-    }
-
-    if (canManagePos) {
+      items.push({
+        label: "Akan datang",
+        value: upcomingBookings.length.toString(),
+        hint: "Agenda berikutnya",
+        icon: CalendarClock,
+        tone: "indigo",
+      });
+    } else if (canManagePos) {
+      // Mode kasir-saja: tak ada booking → tampilkan antrian & customer.
       items.push({
         label: "Butuh tindakan",
         value: String(metrics.actionRequiredCount),
@@ -774,25 +661,8 @@ export default function DashboardPage() {
     metrics.todayBookings,
     metrics.totalResources,
     metrics.verificationCount,
+    upcomingBookings.length,
   ]);
-
-  const recentTransactionRows = useMemo(
-    () =>
-      topBookings.slice(0, 4).map((booking) => {
-        const bookedAt = parseSafeDate(
-          booking.start_time || booking.created_at,
-        );
-        return {
-          id: booking.id,
-          customerName: booking.customer_name || "Guest",
-          resourceName: booking.resource_name || "Tanpa resource",
-          total: `Rp ${formatIDR(getBookingTotal(booking))}`,
-          detailTime: bookedAt ? format(bookedAt, "dd MMM • HH:mm") : "-",
-          status: String(booking.status || "pending"),
-        };
-      }),
-    [topBookings],
-  );
 
   const onboardingSteps = useMemo<OnboardingStep[]>(() => {
     if (!ownerOnly || !onboardingSummary?.steps?.length) return [];
@@ -869,46 +739,6 @@ export default function DashboardPage() {
         icon: LucideIcon;
       }>);
 
-  const resourceRows = useMemo(() => {
-    const maxRevenue = Math.max(
-      ...resourceStats.map((item) => item.revenueToday),
-      1,
-    );
-    return resourceStats.slice(0, 8).map((resource) => ({
-      id: resource.id,
-      title: resource.name,
-      subtitle: `${resource.status || "resource"} • ${resource.bookingsToday} booking`,
-      value: ownerOnly ? `Rp ${formatIDR(resource.revenueToday)}` : "Live",
-      meta: resource.lastBookingAt
-        ? format(parseSafeDate(resource.lastBookingAt) || new Date(), "HH:mm")
-        : "-",
-      progress: (resource.revenueToday / maxRevenue) * 100,
-    }));
-  }, [ownerOnly, resourceStats]);
-
-  const bookingRows = useMemo(() => {
-    const maxTotal = Math.max(
-      ...topBookings.map((item) => getBookingTotal(item)),
-      1,
-    );
-    return topBookings.map((booking) => ({
-      id: booking.id,
-      title: booking.customer_name || "Guest",
-      subtitle: `${booking.resource_name || "-"} • ${
-        parseSafeDate(booking.start_time || booking.created_at)
-          ? format(
-              parseSafeDate(booking.start_time || booking.created_at) ||
-                new Date(),
-              "dd MMM HH:mm",
-            )
-          : "-"
-      }`,
-      value: ownerOnly ? `Rp ${formatIDR(getBookingTotal(booking))}` : "Live",
-      meta: String(booking.status || "active").toUpperCase(),
-      progress: (getBookingTotal(booking) / maxTotal) * 100,
-    }));
-  }, [ownerOnly, topBookings]);
-
   return (
     <div className="space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
       {ownerOnly ? <PaymentSetupNudge /> : null}
@@ -950,7 +780,7 @@ export default function DashboardPage() {
                     />
                   </div>
                   <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                    Pendapatan hari ini
+                    Omzet hari ini
                     {revenueComparison.yesterdayRevenue > 0
                       ? ` · kemarin Rp ${formatIDR(revenueComparison.yesterdayRevenue)}`
                       : ""}
@@ -1248,71 +1078,56 @@ export default function DashboardPage() {
             </section>
           ) : null}
 
-          {ownerOnly ? (
-            <section
-              className={cn(
-                "grid gap-3",
-                bookingEnabled ? "xl:grid-cols-[1.5fr_0.85fr]" : "",
-              )}
+          {/* BERIKUTNYA — agenda booking mendatang (mirror section "Berikutnya"
+              dashboard mobile). Panel analitik (tren, leaderboard, transaksi
+              terbaru) sengaja tak ditaruh di sini: pindah ke Analitik/Laporan
+              agar dashboard seringkas mobile. */}
+          {bookingEnabled && canReadBookings ? (
+            <DashboardPanel
+              eyebrow="Agenda"
+              title="Berikutnya"
+              description="Booking mendatang yang sudah terjadwal."
             >
-              <DashboardLineChartPanel
-                eyebrow="7 hari"
-                title="Tren pendapatan"
-                description={`Pendapatan harian minggu ini · total Rp ${formatIDR(weeklySummary.totalRevenue)} · puncak ${weeklySummary.peakLabel}.`}
-                points={weeklyRevenuePoints}
-                primaryLabel="Pendapatan"
-                secondaryLabel="Transaksi utama"
-                formatValue={(value) => `Rp ${formatIDR(value)}`}
-              />
-
-              {bookingEnabled ? (
-              <DashboardPanel
-                eyebrow="Transaksi"
-                title="Transaksi terbaru"
-                description="Booking terakhir yang masuk."
-              >
-                <div className="space-y-2.5">
-                  {recentTransactionRows.length ? (
-                    recentTransactionRows.map((transaction) => (
+              {upcomingBookings.length ? (
+                <div className="space-y-2">
+                  {upcomingBookings.slice(0, 6).map((booking) => {
+                    const start = parseSafeDate(booking.start_time);
+                    return (
                       <Link
-                        key={transaction.id}
-                        href={`/admin/bookings/${transaction.id}`}
+                        key={booking.id}
+                        href={`/admin/bookings/${booking.id}`}
                         prefetch={false}
-                        className="group block rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
+                        className="group flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-900/60"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                              {transaction.customerName}
-                            </div>
-                            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                              {transaction.resourceName}
-                            </div>
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/12 dark:text-sky-300">
+                          <CalendarClock className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                            {booking.customer_name || "Guest"}
                           </div>
-                          <div className="shrink-0 text-right">
-                            <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                              {transaction.total}
-                            </div>
-                            <div className="mt-0.5 text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                              {transaction.status}
-                            </div>
+                          <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                            {booking.resource_name || "-"}
                           </div>
                         </div>
-                        <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--admin-line-soft)] pt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span>{transaction.detailTime}</span>
-                          <span className="inline-flex items-center gap-1 font-medium text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                            Detail
-                            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                          </span>
+                        <div className="shrink-0 text-right">
+                          <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                            {start ? format(start, "HH:mm") : "-"}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                            {start ? format(start, "dd MMM") : ""}
+                          </div>
                         </div>
                       </Link>
-                    ))
-                  ) : (
-                    <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
-                      Belum ada transaksi terbaru.
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
+                  Belum ada agenda berikutnya. Booking mendatang akan tampil di sini.
+                </div>
+              )}
+              {upcomingBookings.length ? (
                 <div className="flex justify-end">
                   <Button asChild variant="outline">
                     <Link href="/admin/bookings" prefetch={false}>
@@ -1321,37 +1136,8 @@ export default function DashboardPage() {
                     </Link>
                   </Button>
                 </div>
-              </DashboardPanel>
               ) : null}
-            </section>
-          ) : null}
-
-          {bookingEnabled ? (
-          <section className="grid gap-3 xl:grid-cols-[1fr_1fr]">
-            <DashboardLeaderboardPanel
-              eyebrow="Resource"
-              title="Resource paling aktif hari ini"
-              description="Siapa yang paling aktif hari ini."
-              rows={resourceRows}
-              emptyText={
-                canManageResources
-                  ? "Belum ada resource aktif hari ini."
-                  : "Akses resource belum diberikan untuk akun ini."
-              }
-            />
-
-            <DashboardLeaderboardPanel
-              eyebrow="Booking"
-              title="Booking terbaru"
-              description="Aktivitas booking terbaru."
-              rows={bookingRows}
-              emptyText={
-                canReadBookings
-                  ? "Belum ada booking terbaru."
-                  : "Akses booking belum diberikan untuk akun ini."
-              }
-            />
-          </section>
+            </DashboardPanel>
           ) : null}
 
           {!ownerOnly && quickActions.length === 0 ? (
