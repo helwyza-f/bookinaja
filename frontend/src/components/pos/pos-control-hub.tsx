@@ -185,6 +185,15 @@ export type POSSalesOrderItem = {
   subtotal: number;
 };
 
+export type POSSalesOrderEvent = {
+  id: string;
+  event_type: string;
+  description: string;
+  amount?: number;
+  method_code?: string;
+  created_at: string;
+};
+
 export type POSSalesOrderDetail = {
   id: string;
   resource_id: string;
@@ -195,6 +204,9 @@ export type POSSalesOrderDetail = {
   payment_status?: string;
   subtotal?: number;
   discount_amount?: number;
+  pricing_rule_discount?: number;
+  promo_code?: string | null;
+  reward_redeemed_at?: string | null;
   grand_total?: number;
   paid_amount?: number;
   balance_due?: number;
@@ -205,6 +217,7 @@ export type POSSalesOrderDetail = {
   payment_methods?: POSPaymentMethod[];
   payment_attempts?: POSPaymentAttempt[];
   items?: POSSalesOrderItem[];
+  events?: POSSalesOrderEvent[];
 };
 
 export type POSControlAction =
@@ -1944,6 +1957,7 @@ function DirectSaleControlHub({
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("midtrans");
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
+  const [promoInput, setPromoInput] = useState("");
   const { midtransReady, waitForSnap } = useMidtransSnap();
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
@@ -1982,6 +1996,12 @@ function DirectSaleControlHub({
   const canMarkPending = canWriteBookings && status === "open" && itemCount > 0;
   const canProcessPayment = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue > 0;
   const showPaymentSection = Boolean(canProcessPayment || hasPendingPaymentReview || canClose);
+  const discountAmount = Number(order.discount_amount || 0);
+  const promoCode = order.promo_code || "";
+  const hasReward = Boolean(order.reward_redeemed_at);
+  const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
+  const events = order.events || [];
+  const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || discountAmount > 0;
 
   useEffect(() => {
     if (selectablePaymentMethods.length === 0) return;
@@ -2015,6 +2035,51 @@ function DirectSaleControlHub({
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Checkout transaksi gagal");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyPromo = async () => {
+    const code = promoInput.trim();
+    if (!code) return;
+    try {
+      setBusy(true);
+      await api.post(`/sales-orders/${order.id}/apply-promo`, { code });
+      await onRefresh("sales_order", order.id);
+      toast.success("Promo diterapkan");
+      setPromoInput("");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Kode promo tidak valid");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemovePromo = async () => {
+    try {
+      setBusy(true);
+      await api.delete(`/sales-orders/${order.id}/promo`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Promo dilepas");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal melepas promo");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemoveReward = async () => {
+    try {
+      setBusy(true);
+      await api.delete(`/sales-orders/${order.id}/reward`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Reward dilepas");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal melepas reward");
     } finally {
       setBusy(false);
     }
@@ -2203,6 +2268,55 @@ function DirectSaleControlHub({
           </div>
         </div>
 
+        {showPromoSection ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-sm font-semibold text-slate-950 dark:text-white">Promo &amp; diskon</div>
+            {promoCode ? (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Promo {promoCode}</p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
+                </div>
+                {canEditPromo ? (
+                  <Button variant="ghost" onClick={() => void handleRemovePromo()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                    Lepas
+                  </Button>
+                ) : null}
+              </div>
+            ) : hasReward ? (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Reward membership</p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
+                </div>
+                {canEditPromo ? (
+                  <Button variant="ghost" onClick={() => void handleRemoveReward()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                    Lepas
+                  </Button>
+                ) : null}
+              </div>
+            ) : canEditPromo ? (
+              <div className="mt-3 flex items-center gap-2">
+                <input
+                  value={promoInput}
+                  onChange={(event) => setPromoInput(event.target.value)}
+                  placeholder="Kode promo"
+                  className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                />
+                <Button
+                  onClick={() => void handleApplyPromo()}
+                  disabled={busy || !promoInput.trim()}
+                  className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                >
+                  Terapkan
+                </Button>
+              </div>
+            ) : discountAmount > 0 ? (
+              <div className="mt-3 text-sm text-emerald-600 dark:text-emerald-300">Diskon -Rp{formatIDR(discountAmount)}</div>
+            ) : null}
+          </div>
+        ) : null}
+
         {showPaymentSection ? (
           <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
             <div className="border-b border-slate-100 px-4 py-3 dark:border-white/5">
@@ -2267,6 +2381,26 @@ function DirectSaleControlHub({
                   Tagihan sudah lunas. Tutup transaksi untuk mengeluarkannya dari daftar.
                 </div>
               ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {events.length > 0 ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-sm font-semibold text-slate-950 dark:text-white">Aktivitas</div>
+            <div className="mt-3 space-y-3">
+              {events.map((ev) => (
+                <div key={ev.id} className="flex gap-3">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--bookinaja-500)]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-slate-900 dark:text-white">{ev.description || ev.event_type}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {formatTenantTime(ev.created_at, "Asia/Jakarta", "dd MMM HH:mm")}
+                      {Number(ev.amount || 0) > 0 ? ` · Rp${formatIDR(Number(ev.amount))}` : ""}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         ) : null}
