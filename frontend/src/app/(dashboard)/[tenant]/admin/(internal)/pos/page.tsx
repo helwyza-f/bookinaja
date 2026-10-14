@@ -621,8 +621,11 @@ export default function POSPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const activeId = searchParams.get("active");
-  const { user: adminUser, kasirEnabled } = useAdminSession();
+  const { user: adminUser, kasirEnabled, appMode } = useAdminSession();
   const tenantId = adminUser?.tenant_id || "";
+  // Mode-aware: di pos_only tak ada booking/sesi, jadi lane & istilah booking
+  // (Ledger booking, "Sedang berjalan", "Siap mulai", "unit") disembunyikan.
+  const isPosOnly = appMode === "pos_only";
 
   const [actions, setActions] = useState<POSFeedItem[]>([]);
   const [menuItems, setMenuItems] = useState<FnBMenuItem[]>([]);
@@ -1006,13 +1009,15 @@ export default function POSPage() {
             Pesanan
           </Badge>
           <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
-            <Button
-              variant="ghost"
-              onClick={() => router.push("/admin/bookings")}
-              className="h-8 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
-            >
-              Ledger booking
-            </Button>
+            {!isPosOnly ? (
+              <Button
+                variant="ghost"
+                onClick={() => router.push("/admin/bookings")}
+                className="h-8 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
+              >
+                Ledger booking
+              </Button>
+            ) : null}
         </div>
 
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-end">
@@ -1021,7 +1026,11 @@ export default function POSPage() {
             <input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Cari customer, WA, atau unit..."
+              placeholder={
+                isPosOnly
+                  ? "Cari customer, WA, atau no. order..."
+                  : "Cari customer, WA, atau unit..."
+              }
               className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[var(--bookinaja-500)] focus:ring-4 focus:ring-[color:rgba(59,130,246,0.14)] dark:border-white/10 dark:bg-white/5 dark:text-white"
             />
           </div>
@@ -1162,25 +1171,29 @@ export default function POSPage() {
         )
       ) : (
       <>
-      <div className="grid gap-2.5 md:grid-cols-3 xl:grid-cols-3">
+      <div className={cn("grid gap-2.5", isPosOnly ? "md:grid-cols-1" : "md:grid-cols-3 xl:grid-cols-3")}>
         <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Prioritas sekarang</div>
+          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Perlu tindakan</div>
           <div className="mt-1.5 text-lg font-semibold text-orange-600 md:text-xl">
             {operationalLanes.priority.length}
           </div>
         </Card>
-        <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Sedang berjalan</div>
-          <div className="mt-1.5 text-lg font-semibold text-emerald-600 md:text-xl">
-            {operationalLanes.active.length}
-          </div>
-        </Card>
-        <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Siap mulai</div>
-          <div className="mt-1.5 text-lg font-semibold text-[var(--bookinaja-600)] md:text-xl">
-            {operationalLanes.upcoming.length}
-          </div>
-        </Card>
+        {!isPosOnly ? (
+          <>
+            <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
+              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Sedang berjalan</div>
+              <div className="mt-1.5 text-lg font-semibold text-emerald-600 md:text-xl">
+                {operationalLanes.active.length}
+              </div>
+            </Card>
+            <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
+              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Siap mulai</div>
+              <div className="mt-1.5 text-lg font-semibold text-[var(--bookinaja-600)] md:text-xl">
+                {operationalLanes.upcoming.length}
+              </div>
+            </Card>
+          </>
+        ) : null}
       </div>
 
       {!canReadPos ? (
@@ -1217,12 +1230,14 @@ export default function POSPage() {
             Tidak ada transaksi untuk action desk
           </h3>
           <p className="text-sm text-slate-500">
-            Yang tampil di sini hanya booking atau transaksi POS yang masih perlu ditindak.
+            {isPosOnly
+              ? "Transaksi POS yang masih perlu ditindak akan muncul di sini."
+              : "Yang tampil di sini hanya booking atau transaksi POS yang masih perlu ditindak."}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="grid gap-3 lg:grid-cols-3">
+          <div className={cn("grid gap-3", isPosOnly ? "lg:grid-cols-1" : "lg:grid-cols-3")}>
             <ActionLane
               variant="column"
               accent="amber"
@@ -1236,32 +1251,36 @@ export default function POSPage() {
               emptyTitle="Tidak ada prioritas"
               emptyDescription=""
             />
-            <ActionLane
-              variant="column"
-              accent="emerald"
-              title="Sedang berjalan"
-              description=""
-              badge={`${operationalLanes.active.length}`}
-              items={operationalLanes.active}
-              now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle="Belum ada sesi aktif"
-              emptyDescription=""
-            />
-            <ActionLane
-              variant="column"
-              accent="blue"
-              title="Siap mulai"
-              description=""
-              badge={`${operationalLanes.upcoming.length}`}
-              items={operationalLanes.upcoming}
-              now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle="Tidak ada booking dekat"
-              emptyDescription=""
-            />
+            {!isPosOnly ? (
+              <>
+                <ActionLane
+                  variant="column"
+                  accent="emerald"
+                  title="Sedang berjalan"
+                  description=""
+                  badge={`${operationalLanes.active.length}`}
+                  items={operationalLanes.active}
+                  now={now}
+                  selectedKey={selectedKey}
+                  onOpen={(item) => void openActionDetail(item)}
+                  emptyTitle="Belum ada sesi aktif"
+                  emptyDescription=""
+                />
+                <ActionLane
+                  variant="column"
+                  accent="blue"
+                  title="Siap mulai"
+                  description=""
+                  badge={`${operationalLanes.upcoming.length}`}
+                  items={operationalLanes.upcoming}
+                  now={now}
+                  selectedKey={selectedKey}
+                  onOpen={(item) => void openActionDetail(item)}
+                  emptyTitle="Tidak ada booking dekat"
+                  emptyDescription=""
+                />
+              </>
+            ) : null}
           </div>
           {operationalLanes.backlog.length > 0 ? (
             <ActionLane
