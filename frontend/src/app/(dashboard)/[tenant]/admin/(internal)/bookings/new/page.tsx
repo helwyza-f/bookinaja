@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { ManualBookingSkeleton } from "@/components/dashboard/booking-manual-skeleton";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
+import { CustomerPickerDialog } from "@/components/booking/customer-picker-dialog";
 import {
   Popover,
   PopoverContent,
@@ -28,6 +29,7 @@ import {
   CalendarIcon,
   Clock,
   User,
+  Users,
   Phone,
   Loader2,
   ChevronRight,
@@ -141,6 +143,7 @@ export default function NewManualBookingPage() {
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
@@ -869,6 +872,14 @@ export default function NewManualBookingPage() {
                   />
                 </div>
                 <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => setCustomerPickerOpen(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--bookinaja-300)] bg-[var(--bookinaja-50)] px-3 py-2.5 text-sm font-semibold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)] dark:hover:bg-white/10"
+                  >
+                    <Users className="h-4 w-4" />
+                    Pilih dari daftar pelanggan
+                  </button>
                   <div className="relative group">
                     <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
                     <Input
@@ -1045,6 +1056,16 @@ export default function NewManualBookingPage() {
           </div>
         </div>
       </div>
+
+      <CustomerPickerDialog
+        open={customerPickerOpen}
+        onOpenChange={setCustomerPickerOpen}
+        onSelect={(c) => {
+          setCustName((c.name || "").toUpperCase());
+          setCustPhone((c.phone || "").replace(/\D/g, ""));
+          setIsReturning(true);
+        }}
+      />
     </div>
   );
 }
