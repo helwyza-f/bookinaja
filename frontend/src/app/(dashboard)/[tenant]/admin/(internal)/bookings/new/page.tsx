@@ -38,6 +38,7 @@ import {
   Box,
   ShieldCheck,
   Smartphone,
+  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -145,6 +146,7 @@ export default function NewManualBookingPage() {
   const [custPhone, setCustPhone] = useState("");
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
+  const [showCustomTime, setShowCustomTime] = useState(false);
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
@@ -374,6 +376,17 @@ export default function NewManualBookingPage() {
     if (bookingMode !== "walkin") return "";
     return resolveRecommendedWalkInSlot(availableSlots, date, tenantNow);
   }, [availableSlots, bookingMode, date, tenantNow]);
+
+  // Slot "Mulai sekarang" (walk-in) — paritas mobile: slot terdekat ≤ jam
+  // berjalan untuk hari ini, atau slot pertama bila bukan hari ini / belum lewat.
+  const startNowSlot = useMemo(
+    () => resolveRecommendedWalkInSlot(availableSlots, tenantToday, tenantNow) || availableSlots[0] || "",
+    [availableSlots, tenantToday, tenantNow],
+  );
+  // selectedTime di luar grid (mis. jam custom) → tampilkan sebagai chip terpisah.
+  const isCustomTime = Boolean(
+    selectedTime && !availableSlots.includes(selectedTime),
+  );
 
   // Slot untuk <SlotPicker> — startMin mentah (overnight ≥24j direkonstruksi dari
   // urutan string) + status available/past mengikuti aturan grid lama.
@@ -776,16 +789,79 @@ export default function NewManualBookingPage() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 <div className="order-1 lg:col-span-8">
                   {!isInterday ? (
-                    <SlotPicker
-                      slots={pickerSlots}
-                      selected={selectedTime || null}
-                      spanMinutes={
-                        selectedItem
-                          ? (selectedItem.unit_duration || 60) * durationValue
-                          : 0
-                      }
-                      onSelect={handleTimeSelection}
-                    />
+                    <div className="space-y-3">
+                      {/* Walk-in: Mulai sekarang + Jam custom (paritas mobile) */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={!startNowSlot}
+                          onClick={() => {
+                            setShowCustomTime(false);
+                            setDate(tenantToday);
+                            handleTimeSelection(startNowSlot);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bookinaja-300)] bg-[var(--bookinaja-50)] px-3.5 py-1.5 text-xs font-semibold text-[var(--bookinaja-700)] transition hover:bg-[var(--bookinaja-100)] disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-[var(--bookinaja-300)]"
+                        >
+                          <Zap className="h-3.5 w-3.5" /> Mulai sekarang
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomTime((v) => !v)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
+                            showCustomTime || isCustomTime
+                              ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+                              : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300",
+                          )}
+                        >
+                          <Clock className="h-3.5 w-3.5" /> Jam custom
+                        </button>
+                        {isCustomTime ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bookinaja-600)] px-3 py-1.5 text-xs font-semibold text-white">
+                            Mulai {selectedTime}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedTime("");
+                                setShowCustomTime(false);
+                              }}
+                              className="rounded-full p-0.5 hover:bg-white/20"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ) : null}
+                      </div>
+                      {showCustomTime ? (
+                        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/5">
+                          <Clock className="h-4 w-4 text-[var(--bookinaja-600)]" />
+                          <Input
+                            type="time"
+                            value={isCustomTime ? selectedTime : ""}
+                            onChange={(e) => {
+                              if (e.target.value) handleTimeSelection(e.target.value);
+                            }}
+                            className="h-9 w-auto rounded-lg text-sm"
+                          />
+                          <span className="text-xs text-slate-400">
+                            Jam mulai bebas (walk-in)
+                          </span>
+                        </div>
+                      ) : null}
+                      <SlotPicker
+                        slots={pickerSlots}
+                        selected={isCustomTime ? null : selectedTime || null}
+                        spanMinutes={
+                          selectedItem
+                            ? (selectedItem.unit_duration || 60) * durationValue
+                            : 0
+                        }
+                        onSelect={(t) => {
+                          setShowCustomTime(false);
+                          handleTimeSelection(t);
+                        }}
+                      />
+                    </div>
                   ) : (
                       <div className="flex h-full items-center gap-4 rounded-lg border border-blue-500/10 bg-blue-500/5 p-4 md:gap-5 md:p-6">
                       <ShieldCheck className="h-9 w-9 shrink-0 text-blue-500" />
