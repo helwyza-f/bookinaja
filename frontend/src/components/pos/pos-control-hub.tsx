@@ -146,6 +146,15 @@ type POSPaymentAttempt = {
   rejected_at?: string;
 };
 
+export type POSBookingEvent = {
+  id: string;
+  event_type: string;
+  title?: string;
+  description?: string;
+  actor_name?: string;
+  created_at: string;
+};
+
 export type POSSessionDetail = ExtendSession & {
   id: string;
   controller_features?: {
@@ -173,6 +182,7 @@ export type POSSessionDetail = ExtendSession & {
   payment_attempts?: POSPaymentAttempt[];
   options?: POSLineItem[];
   orders?: POSOrderItem[];
+  events?: POSBookingEvent[];
 };
 
 export type POSSalesOrderItem = {
@@ -661,6 +671,7 @@ function TimedBookingControlHubInner({
   const activePaymentLabel = activePaymentScope === "settlement" ? "Pelunasan" : "DP";
   const activePaymentAmount = activePaymentScope === "deposit" ? depositAmount : balanceDue;
   const bookingStatusLabel = getBookingStatusLabel(sessionStatus);
+  const bookingEvents = session.events || [];
   const paymentStatusLabel = getPaymentStatusLabel(paymentStatus, balanceDue);
   const scopePendingAttempt = pendingPaymentAttempts.find(
     (item) => item.payment_scope === activePaymentScope,
@@ -1794,6 +1805,28 @@ function TimedBookingControlHubInner({
                 </DropdownMenu>
               ) : null}
             </div>
+          ) : null}
+
+          {bookingEvents.length > 0 ? (
+            <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">Aktivitas</div>
+              <div className="mt-3 space-y-3">
+                {bookingEvents.map((ev) => (
+                  <div key={ev.id} className="flex gap-3">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--bookinaja-500)]" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-slate-900 dark:text-white">
+                        {ev.title || ev.description || ev.event_type}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {formatTenantTime(ev.created_at, sessionTimezone, "dd MMM HH:mm")}
+                        {ev.actor_name ? ` · ${ev.actor_name}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           ) : null}
         </div>
       </div>
