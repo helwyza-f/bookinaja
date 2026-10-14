@@ -2413,7 +2413,7 @@ function DirectSaleControlHub({
 
         {pendingPaymentAttempts.length > 0 ? (
           <div className="space-y-3">
-            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-600 dark:text-amber-300">
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]">
               Perlu verifikasi
             </div>
             {pendingPaymentAttempts.map((attempt) => (

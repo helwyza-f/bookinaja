@@ -47,8 +47,10 @@ export function getPaymentStatusLabel(status: string, balanceDue: number) {
 }
 
 // Warna semantik BK (disalin dari mobile theme.dart) agar chip identik.
+// Catatan: state "menunggu" tak lagi oranye — disatukan ke biru brand Bookinaja
+// (lihat theme.dart: oranye sudah dipensiunkan). Hijau=lunas, merah=gagal/batal.
+const BK_ACCENT = "#2F6BFF";
 const BK_LIVE = "#12B76A";
-const BK_PEND = "#F5A524";
 const BK_CRIT = "#F04438";
 const BK_INK3 = "#8A93A8";
 
@@ -75,7 +77,7 @@ export function getSalesOrderStatusColor(status: string) {
   switch (status) {
     case "open":
     case "pending_payment":
-      return BK_PEND;
+      return BK_ACCENT;
     case "paid":
     case "completed":
       return BK_LIVE;
@@ -118,7 +120,7 @@ export function getKasirPayColor(status: string) {
     case "paid":
       return BK_LIVE;
     case "partial_paid":
-      return BK_PEND;
+      return BK_ACCENT;
     case "failed":
     case "cancelled":
       return BK_CRIT;

@@ -783,9 +783,15 @@ export default function POSPage() {
               POS Action
             </p>
             <h1 className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-              {selectedAction?.data.resource_name ||
-                selectedAction?.data.customer_name ||
-                "Memuat transaksi..."}
+              {isSheetLoading
+                ? "Memuat transaksi..."
+                : selectedAction?.kind === "sales_order"
+                  ? selectedAction.data.order_number ||
+                    selectedAction.data.resource_name ||
+                    "Transaksi kasir"
+                  : selectedAction?.data.resource_name ||
+                    selectedAction?.data.customer_name ||
+                    "Transaksi"}
             </h1>
           </div>
         </div>
