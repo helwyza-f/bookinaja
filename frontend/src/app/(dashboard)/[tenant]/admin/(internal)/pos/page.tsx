@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +12,7 @@ import {
   AlertTriangle,
   ChevronLeft,
   ShoppingCart,
+  ClipboardList,
   Wallet,
   Plus,
   History,
@@ -815,7 +815,7 @@ export default function POSPage() {
   }
 
   return (
-    <div className="mx-auto max-w-360 space-y-3 px-3 pb-20 pt-3 font-plus-jakarta">
+    <div className="mx-auto max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta sm:px-4">
       <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0f0f17]">
         <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
@@ -967,25 +967,25 @@ export default function POSPage() {
         )
       ) : (
       <>
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <Card className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-            <ShoppingCart className="h-4 w-4" />
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+            <ClipboardList className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Perlu tindakan</div>
-            <div className="text-lg font-bold text-slate-950 dark:text-white">{operationalLanes.priority.length}</div>
+            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Perlu tindakan</div>
+            <div className="text-base font-bold leading-tight text-slate-950 dark:text-white">{operationalLanes.priority.length}</div>
           </div>
-        </Card>
-        <Card className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+        </div>
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
             <Wallet className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Belum tertagih</div>
-            <div className="truncate text-lg font-bold text-slate-950 dark:text-white">Rp{new Intl.NumberFormat("id-ID").format(outstandingTotal)}</div>
+            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Belum tertagih</div>
+            <div className="truncate text-base font-bold leading-tight text-slate-950 dark:text-white">Rp{new Intl.NumberFormat("id-ID").format(outstandingTotal)}</div>
           </div>
-        </Card>
+        </div>
       </div>
 
       {!canReadPos ? (
