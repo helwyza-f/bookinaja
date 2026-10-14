@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Plus,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -67,11 +68,14 @@ import {
   formatIDR,
   getBookingStatusLabel,
   getPaymentStatusLabel,
-  getPaymentStatusColor,
   getSalesOrderStatusLabel,
   getSalesOrderStatusColor,
+  getKasirPayLabel,
+  getKasirPayColor,
+  getKasirMethodLabel,
   formatTenantTime,
 } from "./pos-format";
+import { KasirPaymentSheet } from "./kasir-payment-sheet";
 
 type POSLineItem = {
   id?: string;
@@ -278,13 +282,22 @@ function useMidtransSnap() {
   return { midtransReady, waitForSnap: snapWait };
 }
 
-// Chip status ala DetailHeroChip mobile: pil abu dengan titik warna opsional.
-function DetailChip({ label, dot }: { label: string; dot?: string }) {
+// Chip status ala DetailHeroChip mobile: pil abu dengan titik warna / ikon opsional.
+function DetailChip({
+  label,
+  dot,
+  icon: Icon,
+}: {
+  label: string;
+  dot?: string;
+  icon?: LucideIcon;
+}) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
       {dot ? (
         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} />
       ) : null}
+      {Icon ? <Icon className="h-3 w-3 shrink-0 text-slate-500 dark:text-slate-400" /> : null}
       {label}
     </span>
   );
@@ -2024,14 +2037,11 @@ function DirectSaleControlHub({
   const { user: adminUser } = useAdminSession();
   const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings | null>(null);
   const [busy, setBusy] = useState(false);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("midtrans");
-  const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [promoInput, setPromoInput] = useState("");
   // Paritas mobile: "Bayar & tutup" buka sheet metode bayar; "Tambah item" buka katalog.
   const [payOpen, setPayOpen] = useState(false);
   const [addItemsOpen, setAddItemsOpen] = useState(false);
-  const { midtransReady, waitForSnap } = useMidtransSnap();
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
   const balanceDue = Number(order.balance_due || 0);
@@ -2041,9 +2051,9 @@ function DirectSaleControlHub({
   // Paritas mobile: header = no. order + waktu; chip status, status bayar & metode.
   const orderStatusLabel = getSalesOrderStatusLabel(status);
   const orderStatusDot = getSalesOrderStatusColor(status);
-  const paymentStatusLabel = getPaymentStatusLabel(paymentStatus, balanceDue);
-  const paymentStatusDot = getPaymentStatusColor(paymentStatus, balanceDue);
-  const methodLabel = order.payment_method_label || order.payment_method || "";
+  const paymentStatusLabel = getKasirPayLabel(paymentStatus);
+  const paymentStatusDot = getKasirPayColor(paymentStatus);
+  const methodLabel = getKasirMethodLabel(order.payment_method || "", order.payment_method_label || "");
   const resolvedOrderItems = useMemo(
     () =>
       (order.items || []).map((item) => ({
@@ -2065,11 +2075,6 @@ function DirectSaleControlHub({
   );
   const hasMixedResources = resourceNames.length > 1;
   const itemCount = resolvedOrderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const paymentMethods = (order.payment_methods || []).filter((item) => item.is_active !== false);
-  const selectablePaymentMethods = useMemo(
-    () => paymentMethods.filter((item) => canSettleCash || item.code !== "cash"),
-    [paymentMethods, canSettleCash],
-  );
   const pendingPaymentAttempts = (order.payment_attempts || []).filter(
     (item) => item.status === "submitted" || item.status === "awaiting_verification",
   );
@@ -2093,32 +2098,12 @@ function DirectSaleControlHub({
   const isPrepaidSettled = !isTerminal && balanceDue <= 0;
 
   useEffect(() => {
-    if (selectablePaymentMethods.length === 0) return;
-    if (!selectablePaymentMethods.find((item) => item.code === selectedPaymentMethod)) {
-      setSelectedPaymentMethod(selectablePaymentMethods[0].code);
-    }
-  }, [selectablePaymentMethods, selectedPaymentMethod]);
-
-  useEffect(() => {
     if (!canUseReceiptActions) return;
     api
       .get("/admin/receipt-settings")
       .then((res) => setReceiptSettings(res.data || null))
       .catch(() => setReceiptSettings(null));
   }, [canUseReceiptActions]);
-
-  const selectedPaymentMethodDetail =
-    selectablePaymentMethods.find((item) => item.code === selectedPaymentMethod) ||
-    selectablePaymentMethods[0];
-  const paymentDisabledReason = pendingPaymentAttempts.length > 0
-    ? "Selesaikan review pembayaran manual yang sedang antre terlebih dulu."
-    : !canProcessPayment
-      ? "Transaksi ini belum butuh aksi pembayaran."
-      : selectablePaymentMethods.length === 0
-        ? "Belum ada metode pembayaran aktif untuk tenant ini."
-        : selectedPaymentMethodDetail?.verification_type === "auto" && !midtransReady
-          ? "Gateway pembayaran belum siap dimuat."
-          : "";
 
   const handleMarkPending = async () => {
     try {
@@ -2179,63 +2164,6 @@ function DirectSaleControlHub({
       toast.error(err.response?.data?.error || "Gagal melepas reward");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const handleProceedPayment = async () => {
-    if (!selectedPaymentMethodDetail || !canProcessPayment) return;
-    try {
-      setPaymentProcessing(true);
-      if (selectedPaymentMethodDetail.code === "cash") {
-        await api.post(`/sales-orders/${order.id}/settle-cash`, {
-          payment_method: "cash",
-          notes: order.notes || "",
-        });
-        toast.success("Pembayaran cash berhasil dicatat");
-        setPayOpen(false);
-        await onRefresh("sales_order", order.id);
-        return;
-      }
-
-      if (selectedPaymentMethodDetail.verification_type === "auto") {
-        const snap = await waitForSnap();
-        if (!snap) {
-          toast.error("Gateway belum siap");
-          return;
-        }
-        const res = await api.post(`/sales-orders/${order.id}/payment-checkout`, {
-          method: selectedPaymentMethodDetail.code,
-        });
-        if (!res.data?.snap_token && res.data?.redirect_url) {
-          window.location.assign(res.data.redirect_url);
-          return;
-        }
-        setPayOpen(false);
-        snap.pay(res.data.snap_token, {
-          onSuccess: () => {
-            toast.success("Pelunasan berhasil");
-            void onRefresh("sales_order", order.id);
-          },
-          onPending: () => toast.message("Pembayaran menunggu konfirmasi"),
-          onError: () => toast.error("Pembayaran gagal"),
-          onClose: () => void onRefresh("sales_order", order.id),
-        });
-        return;
-      }
-
-      const res = await api.post(`/sales-orders/${order.id}/manual-payment`, {
-        method: selectedPaymentMethodDetail.code,
-        note: "",
-        proof_url: "",
-      });
-      toast.success(`Transaksi manual dibuat (${res.data.reference})`);
-      setPayOpen(false);
-      await onRefresh("sales_order", order.id);
-    } catch (error) {
-      const err = error as { response?: { data?: { error?: string } } };
-      toast.error(err.response?.data?.error || "Gagal memproses pembayaran");
-    } finally {
-      setPaymentProcessing(false);
     }
   };
 
@@ -2342,7 +2270,7 @@ function DirectSaleControlHub({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <DetailChip label={orderStatusLabel} dot={orderStatusDot} />
               <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
-              {methodLabel ? <DetailChip label={methodLabel} /> : null}
+              <DetailChip label={methodLabel} icon={Wallet} />
             </div>
           </div>
 
@@ -2568,7 +2496,7 @@ function DirectSaleControlHub({
                 <Button
                   variant="outline"
                   onClick={() => setAddItemsOpen(true)}
-                  disabled={busy || paymentProcessing}
+                  disabled={busy}
                   className="h-12 flex-1 rounded-xl border-[var(--bookinaja-300)] text-sm font-semibold text-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-50)] dark:border-white/15 dark:text-white dark:hover:bg-white/10"
                 >
                   <Plus className="mr-1.5 h-5 w-5" /> Tambah item
@@ -2578,7 +2506,7 @@ function DirectSaleControlHub({
                 canClose ? (
                   <Button
                     onClick={() => void handleCloseOrder()}
-                    disabled={busy || paymentProcessing}
+                    disabled={busy}
                     className="h-12 flex-1 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700"
                   >
                     <CheckCircle2 className="mr-1.5 h-5 w-5" />
@@ -2588,7 +2516,7 @@ function DirectSaleControlHub({
               ) : canProcessPayment ? (
                 <Button
                   onClick={() => setPayOpen(true)}
-                  disabled={busy || paymentProcessing || hasPendingPaymentReview}
+                  disabled={busy || hasPendingPaymentReview}
                   className="h-12 flex-1 rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
                 >
                   <ReceiptText className="mr-1.5 h-5 w-5" /> Bayar &amp; tutup
@@ -2599,41 +2527,16 @@ function DirectSaleControlHub({
         </div>
       ) : null}
 
-      {/* Sheet metode bayar (dibuka dari "Bayar & tutup") — paritas mobile. */}
-      <Dialog open={payOpen} onOpenChange={setPayOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Bayar &amp; tutup</DialogTitle>
-            <DialogDescription>
-              Sisa tagihan Rp{formatIDR(balanceDue)} · pilih metode pembayaran.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <PaymentMethodSelector
-              methods={selectablePaymentMethods}
-              selectedCode={selectedPaymentMethodDetail?.code}
-              onSelect={setSelectedPaymentMethod}
-            />
-            <PaymentMethodDetails method={selectedPaymentMethodDetail} />
-            {paymentDisabledReason ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">{paymentDisabledReason}</p>
-            ) : null}
-            <Button
-              onClick={() => void handleProceedPayment()}
-              disabled={Boolean(paymentDisabledReason || paymentProcessing || !selectedPaymentMethodDetail)}
-              className="h-12 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-            >
-              {paymentProcessing
-                ? "Memproses..."
-                : selectedPaymentMethodDetail?.code === "cash"
-                  ? "Terima cash & tutup"
-                  : selectedPaymentMethodDetail?.verification_type === "auto"
-                    ? "Lanjut ke gateway"
-                    : "Buat pembayaran manual"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Sheet pembayaran kasir (dibuka dari "Bayar & tutup") — paritas mobile. */}
+      <KasirPaymentSheet
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        orderId={order.id}
+        total={balanceDue}
+        methods={order.payment_methods || []}
+        canSettleCash={canSettleCash}
+        onDone={() => onRefresh("sales_order", order.id)}
+      />
 
       {/* Katalog tambah item ke order kasir (POST /sales-orders/:id/items). */}
       <FnBCatalogDialog
