@@ -8,7 +8,6 @@ import {
   Package,
   Info,
   X,
-  User,
   MessageCircle,
   Printer,
   ReceiptText,
@@ -21,6 +20,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Plus,
+  CalendarDays,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -304,6 +304,30 @@ function DetailChip({
       {Icon ? <Icon className="h-3 w-3 shrink-0 text-white/90" /> : null}
       {label}
     </span>
+  );
+}
+
+// Tile kaca di hero untuk pasangan label→nilai (mis. Tanggal / Jam) — paritas
+// DetailHeroTile mobile.
+function HeroTile({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-w-0 flex-1 rounded-lg bg-white/15 px-3 py-2">
+      <div className="flex items-center gap-1.5">
+        <Icon className="h-3 w-3 shrink-0 text-white/70" />
+        <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-white/70">
+          {label}
+        </span>
+      </div>
+      <div className="mt-0.5 truncate text-sm font-bold text-white">{value}</div>
+    </div>
   );
 }
 
@@ -643,6 +667,7 @@ function TimedBookingControlHubInner({
   const sessionTimezone = session.timezone || "Asia/Jakarta";
   const sessionStartLabel = formatTenantTime(session.start_time, sessionTimezone, "HH:mm");
   const sessionEndLabel = formatTenantTime(session.end_time, sessionTimezone, "HH:mm");
+  const sessionDateLabel = formatTenantTime(session.start_time, sessionTimezone, "dd MMM yyyy");
   const sessionStatus = String(session.status || "").toLowerCase();
   const paymentStatus = String(session.payment_status || "").toLowerCase();
   const balanceDue = Number(session.balance_due || 0);
@@ -1134,107 +1159,72 @@ function TimedBookingControlHubInner({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
-      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-white/10 dark:bg-slate-950">
+      {/* Hero gradient biru brand — paritas DetailHero mobile: chip status, nama
+          pelanggan besar, unit·telp subjudul, tile Tanggal/Jam, footer countdown. */}
+      <div className="shrink-0 bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/30">
-              <User className="h-4 w-4" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <DetailChip
+                label={bookingStatusLabel}
+                dot={
+                  sessionStatus === "completed"
+                    ? "#12B76A"
+                    : sessionStatus === "cancelled"
+                      ? "#F04438"
+                      : "#2F6BFF"
+                }
+              />
+              <DetailChip
+                label={paymentStatusLabel}
+                dot={isOutstanding ? "#2F6BFF" : "#12B76A"}
+              />
             </div>
-            <div className="min-w-0">
-              <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                <Badge className="rounded-full border-none bg-blue-600 px-2.5 py-0.5 text-[11px] text-white">
-                  Booking
-                </Badge>
-                <Badge className="rounded-full border-none bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                  {bookingStatusLabel}
-                </Badge>
-                <Badge className="rounded-full border-none bg-blue-50 px-2.5 py-0.5 text-[11px] text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                  {paymentStatusLabel}
-                </Badge>
-              </div>
-              <h2 className="truncate pr-2 text-[15px] font-semibold leading-tight text-slate-950 dark:text-white">
-                {session.customer_name || "Customer"}
-              </h2>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <p className="truncate pr-1 font-medium text-blue-600 dark:text-blue-300">
-                  {session.resource_name || "Unit"}
-                </p>
-                <span className="h-1 w-1 rounded-full bg-slate-300" />
-                <span className="font-mono">{sessionStartLabel} - {sessionEndLabel}</span>
-                {isOutstanding ? (
-                  <>
-                    <span className="h-1 w-1 rounded-full bg-slate-300" />
-                    <span className="font-semibold text-amber-600">Belum lunas</span>
-                  </>
-                ) : null}
-              </div>
+            <h2 className="mt-3 truncate text-xl font-extrabold tracking-tight text-white">
+              {session.customer_name || "Customer"}
+            </h2>
+            <p className="mt-0.5 truncate text-xs font-medium text-white/70">
+              {session.resource_name || "Unit"}
+              {session.customer_phone ? ` · ${session.customer_phone}` : ""}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <HeroTile icon={CalendarDays} label="Tanggal" value={sessionDateLabel} />
+              <HeroTile
+                icon={Clock3}
+                label="Jam"
+                value={`${sessionStartLabel} - ${sessionEndLabel}`}
+              />
             </div>
-          </div>
-
-          <div className="flex shrink-0 items-start gap-2">
             {countdownMeta ? (
               <div
                 className={cn(
-                  "flex min-w-[74px] flex-col items-end rounded-xl border px-2.5 py-1.5 text-right transition-all",
-                  countdownMeta.tone === "red"
-                    ? "border-red-200 bg-red-50"
-                    : countdownMeta.tone === "amber"
-                    ? "border-amber-200 bg-amber-50"
-                    : countdownMeta.tone === "blue"
-                    ? "border-blue-200 bg-blue-50"
-                    : countdownMeta.tone === "emerald"
-                    ? "border-emerald-200 bg-emerald-50"
-                    : "border-slate-200 bg-slate-50",
+                  "mt-2 flex items-center justify-between gap-3 rounded-lg px-3 py-2",
+                  countdownMeta.tone === "red" ? "bg-rose-500/25" : "bg-white/15",
                 )}
               >
-                <span
-                  className={cn(
-                    "text-[9px] font-semibold uppercase tracking-[0.12em]",
-                    countdownMeta.tone === "red"
-                      ? "text-red-700"
-                      : countdownMeta.tone === "amber"
-                      ? "text-amber-700"
-                      : countdownMeta.tone === "blue"
-                      ? "text-blue-700"
-                      : countdownMeta.tone === "emerald"
-                      ? "text-emerald-700"
-                      : "text-slate-500",
-                  )}
-                >
+                <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/70">
                   {countdownMeta.label}
                 </span>
-                <span
-                  className={cn(
-                    "mt-0.5 text-sm font-semibold leading-none sm:text-[0.95rem]",
-                    countdownMeta.tone === "red"
-                      ? "text-red-700"
-                      : countdownMeta.tone === "amber"
-                      ? "text-amber-700"
-                      : countdownMeta.tone === "blue"
-                      ? "text-blue-700"
-                      : countdownMeta.tone === "emerald"
-                      ? "text-emerald-700"
-                      : "text-slate-900 dark:text-white",
-                  )}
-                >
-                  {countdownMeta.value}
-                </span>
-                <span className="mt-0.5 text-[9px] font-medium text-slate-500 dark:text-slate-400">
-                  {countdownMeta.hint}
-                </span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-sm font-bold text-white">{countdownMeta.value}</span>
+                  <span className="text-[10px] font-medium text-white/60">
+                    {countdownMeta.hint}
+                  </span>
+                </div>
               </div>
             ) : null}
-            {onClose && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onClose}
-                className="h-9 w-9 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            )}
           </div>
+
+          {onClose && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              className="h-9 w-9 shrink-0 rounded-xl text-white/80 hover:bg-white/15 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
 
