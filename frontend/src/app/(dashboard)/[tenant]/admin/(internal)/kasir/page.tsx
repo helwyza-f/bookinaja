@@ -523,7 +523,7 @@ export default function KasirPage() {
         <CashStaleBanner cash={cash} />
         <div className="flex items-center gap-2 px-3 py-2 md:px-5">
           <Link
-            href="/admin/kasir/pesanan"
+            href="/admin/pos"
             className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-500 transition hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
           >
             <ReceiptText className="h-3.5 w-3.5" /> Pesanan
