@@ -10,7 +10,6 @@ import {
   Gauge,
   Hourglass,
   ReceiptText,
-  RefreshCcw,
   Scale,
   Trash2,
   TrendingUp,
@@ -58,7 +57,7 @@ export default function ReportsIndexPage() {
   const [revenue, setRevenue] = useState({ total: 0, paid: 0, outstanding: 0, entries: 0 });
   const [expense, setExpense] = useState({ total: 0 });
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -225,15 +224,6 @@ export default function ReportsIndexPage() {
             onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
             className="rounded-xl"
           />
-          <button
-            type="button"
-            onClick={load}
-            disabled={refreshing}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-          >
-            <RefreshCcw className={cn("h-4 w-4", refreshing && "animate-spin")} />
-            Muat ulang
-          </button>
         </div>
       </header>
 

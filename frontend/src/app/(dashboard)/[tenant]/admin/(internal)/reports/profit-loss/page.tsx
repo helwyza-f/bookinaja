@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ export default function ProfitLossReportPage() {
   const [revenue, setRevenue] = useState({ total: 0, paid: 0 });
   const [expense, setExpense] = useState({ total: 0 });
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -104,10 +104,6 @@ export default function ProfitLossReportPage() {
             onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
             className="rounded-xl"
           />
-          <Button variant="outline" className="gap-2 rounded-xl" disabled={refreshing} onClick={load}>
-            <RefreshCcw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-            Muat ulang
-          </Button>
         </div>
       </header>
 

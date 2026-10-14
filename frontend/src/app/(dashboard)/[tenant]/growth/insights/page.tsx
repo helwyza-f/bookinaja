@@ -1,14 +1,13 @@
 "use client";
 
-import { BarChart3, Eye, MousePointerClick, RefreshCw, TrendingUp } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BarChart3, Eye, MousePointerClick, TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FeedIdeaCard, InspirationRail } from "../_components/marketplace-cards";
 import { useGrowthWorkspace } from "../_lib/use-growth-workspace";
 
 export default function GrowthInsightsPage() {
-  const { marketplaceSamples, growthHealth, posts, loading, reload } = useGrowthWorkspace();
+  const { marketplaceSamples, growthHealth, posts, loading } = useGrowthWorkspace();
 
   if (loading) {
     return <InsightsSkeleton />;
@@ -51,10 +50,6 @@ export default function GrowthInsightsPage() {
             Lihat apakah tampilan bisnis kamu cukup kuat untuk menghasilkan tayangan dan klik.
           </p>
         </div>
-        <Button variant="outline" className="h-11 rounded-xl" onClick={() => void reload()}>
-          <RefreshCw className="mr-2 h-4 w-4" />
-          Refresh
-        </Button>
       </section>
 
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

@@ -11,7 +11,6 @@ import {
   Loader2,
   Search,
   X,
-  RefreshCw,
   ArrowRight,
   ReceiptText,
   UserPlus,
@@ -529,14 +528,6 @@ export default function KasirPage() {
             <ReceiptText className="h-3.5 w-3.5" /> Pesanan
           </Link>
           <CashSessionButton cash={cash} />
-          <button
-            type="button"
-            onClick={load}
-            className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            aria-label="Refresh"
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-          </button>
         </div>
       </div>
 

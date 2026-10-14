@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   History,
   PackagePlus,
-  RefreshCw,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -238,9 +237,6 @@ export default function InventoryPage() {
       <PageHeader
         right={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" onClick={() => loadCore()} title="Muat ulang">
-              <RefreshCw className="h-4 w-4" />
-            </Button>
             {canSettings && (
               <Button variant="outline" size="icon" onClick={() => setShowSettings(true)} title="Setelan">
                 <Settings2 className="h-4 w-4" />

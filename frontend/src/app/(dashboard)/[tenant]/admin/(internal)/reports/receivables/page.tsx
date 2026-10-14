@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ const formatIDR = (value?: number) =>
 export default function ReceivablesReportPage() {
   const [rows, setRows] = useState<AgingRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -80,10 +80,6 @@ export default function ReceivablesReportPage() {
             dibuat. Semakin tua, semakin berisiko.
           </p>
         </div>
-        <Button variant="outline" className="gap-2 rounded-xl" disabled={refreshing} onClick={load}>
-          <RefreshCcw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-          Muat ulang
-        </Button>
       </header>
 
       <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950">

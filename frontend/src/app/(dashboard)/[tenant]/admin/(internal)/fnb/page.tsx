@@ -17,7 +17,6 @@ import {
   Utensils,
   Coffee,
   Search,
-  RefreshCw,
   BadgeCheck,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -199,15 +198,6 @@ export default function FnbManagementPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 self-start xl:self-center">
-              <Button
-                variant="outline"
-                onClick={fetchMenu}
-                disabled={loading}
-                className="h-9 rounded-lg border-slate-200 px-3 text-sm dark:border-white/15 dark:bg-white/[0.03]"
-              >
-                <RefreshCw className={cn("mr-2 h-4 w-4", loading && "animate-spin")} />
-                Muat ulang
-              </Button>
               <Button
                 onClick={() => {
                   setEditingItem(null);

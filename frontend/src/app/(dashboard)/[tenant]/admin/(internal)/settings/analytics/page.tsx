@@ -10,7 +10,6 @@ import {
   CalendarClock,
   Clock3,
   LineChart,
-  RefreshCcw,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -230,7 +229,7 @@ export default function SettingsAnalyticsPage() {
   const [subscription, setSubscription] = useState<SubscriptionRow | null>(null);
   const [sourceHealth, setSourceHealth] = useState<SourceHealth[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const [lastSync, setLastSync] = useState("");
   const hasLoadedRef = useRef(false);
   const refreshTimerRef = useRef<number | null>(null);
@@ -625,8 +624,6 @@ export default function SettingsAnalyticsPage() {
   return (
     <div className="space-y-3 p-4 pb-20 sm:p-4">
       <AnalyticsHero
-        onRefresh={() => void fetchAnalytics("background")}
-        refreshing={refreshing}
         realtimeConnected={realtimeConnected}
         realtimeStatus={realtimeStatus}
         currentPlanLabel={currentPlanLabel}
@@ -793,8 +790,6 @@ export default function SettingsAnalyticsPage() {
 }
 
 function AnalyticsHero({
-  onRefresh,
-  refreshing,
   realtimeConnected,
   realtimeStatus,
   currentPlanLabel,
@@ -802,8 +797,6 @@ function AnalyticsHero({
   lastSync,
   totalRevenue,
 }: {
-  onRefresh: () => void;
-  refreshing: boolean;
   realtimeConnected: boolean;
   realtimeStatus: "idle" | "connecting" | "connected" | "reconnecting";
   currentPlanLabel: string;
@@ -828,10 +821,6 @@ function AnalyticsHero({
             Pantau pemasukan, pengeluaran, dan performa tenant.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={onRefresh} variant="outline" className="h-9 rounded-xl px-3">
-              <RefreshCcw className={refreshing ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
-              Refresh
-            </Button>
             <Button asChild className="h-9 rounded-xl bg-slate-950 px-3 text-white hover:bg-slate-800">
               <Link href="/admin/dashboard">
                 <LineChart className="mr-2 h-4 w-4" />

@@ -4,7 +4,7 @@
 // Mirror `rekap_kas_screen.dart` mobile. GET /admin/cash/sessions?month=YYYY-MM.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -125,14 +125,6 @@ export default function CashSessionsPage() {
             Riwayat sesi kas — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-          aria-label="Refresh"
-        >
-          <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-        </button>
       </header>
 
       {/* Bar bulan */}

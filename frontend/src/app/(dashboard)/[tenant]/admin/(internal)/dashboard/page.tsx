@@ -16,7 +16,6 @@ import {
   Clock3,
   ImagePlus,
   Monitor,
-  RefreshCcw,
   Sparkles,
   Store,
   Timer,
@@ -864,16 +863,6 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() => void fetchDashboard("background")}
-              variant="outline"
-              className="h-9 rounded-xl px-3 text-sm"
-            >
-              <RefreshCcw
-                className={cn("mr-2 h-4 w-4", refreshing && "animate-spin")}
-              />
-              Refresh
-            </Button>
             {quickActions.map((action) => (
               <Button
                 key={action.href}

@@ -11,7 +11,6 @@ import {
   ChevronRight,
   User as UserIcon,
   Search,
-  RefreshCw,
   Timer,
   AlertTriangle,
   ChevronLeft,
@@ -1035,15 +1034,6 @@ export default function POSPage() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              onClick={fetchData}
-              disabled={loading}
-              className="h-10 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
-            >
-              <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} />
-              Refresh
-            </Button>
             {/* IA F4: "Order baru" = alur buat order (Kasir), mirror tombol
                 tengah bottom-nav mobile. Board ini = daftar Pesanan. */}
             {kasirEnabled ? (
@@ -1102,15 +1092,6 @@ export default function POSPage() {
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 Transaksi kasir yang sudah final.
               </p>
-              <Button
-                variant="ghost"
-                onClick={() => void loadHistory()}
-                disabled={historyLoading}
-                className="h-9 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
-              >
-                <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", historyLoading && "animate-spin")} />
-                Refresh
-              </Button>
             </div>
             {historyLoading ? (
               <div className="flex justify-center py-16">
