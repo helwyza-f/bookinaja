@@ -21,6 +21,7 @@ import {
   ExternalLink,
   Plus,
   CalendarDays,
+  Pencil,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -191,6 +192,9 @@ export type POSSessionDetail = ExtendSession & {
   options?: POSLineItem[];
   orders?: POSOrderItem[];
   events?: POSBookingEvent[];
+  internal_note?: string | null;
+  pricing_rule_discount?: number;
+  pricing_rule_snapshot?: { name?: string; delta?: number }[] | null;
 };
 
 export type POSSalesOrderItem = {
@@ -647,6 +651,9 @@ function TimedBookingControlHubInner({
   const [overrideDepositReason, setOverrideDepositReason] = useState(
     "Booking dijalankan tanpa DP.",
   );
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
   const { midtransReady, waitForSnap } = useMidtransSnap();
 
   useEffect(() => {
@@ -699,6 +706,15 @@ function TimedBookingControlHubInner({
       String(item.status || "").toLowerCase(),
     ),
   );
+  // Catatan internal & aturan harga fleksibel — paritas section mobile.
+  const internalNote = String(session.internal_note || "").trim();
+  const pricingRuleDiscount = Number(session.pricing_rule_discount || 0);
+  const pricingRuleNames = (Array.isArray(session.pricing_rule_snapshot)
+    ? session.pricing_rule_snapshot
+    : [])
+    .map((rule) => String(rule?.name || "").trim())
+    .filter(Boolean)
+    .join(" • ");
   const depositAmount = Number(session.deposit_amount || 0);
   const hasDepositOverride = Boolean(session.deposit_override_active);
   const hasPaidDp =
@@ -834,6 +850,28 @@ function TimedBookingControlHubInner({
       toast.error(err.response?.data?.error || "Gagal memperbarui status sesi");
     } finally {
       setPaymentProcessing(false);
+    }
+  };
+
+  const openNoteDialog = () => {
+    setNoteDraft(internalNote);
+    setNoteDialogOpen(true);
+  };
+
+  const handleSaveNote = async () => {
+    try {
+      setNoteSaving(true);
+      await api.put(`/bookings/${session.id}/note`, {
+        note: String(noteDraft || "").trim(),
+      });
+      toast.success("Catatan disimpan");
+      setNoteDialogOpen(false);
+      await onRefresh(session.id);
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal menyimpan catatan");
+    } finally {
+      setNoteSaving(false);
     }
   };
 
@@ -1850,6 +1888,36 @@ function TimedBookingControlHubInner({
             </div>
           ) : null}
 
+          {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
+          <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                Catatan internal
+              </div>
+              {canWriteBookings ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={openNoteDialog}
+                  className="h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              ) : null}
+            </div>
+            <p
+              className={cn(
+                "mt-2 text-sm leading-relaxed",
+                internalNote
+                  ? "text-slate-700 dark:text-slate-200"
+                  : "italic text-slate-400 dark:text-slate-500",
+              )}
+            >
+              {internalNote ||
+                "Belum ada catatan. Pakai ini untuk komunikasi antar-shift (mis. permintaan khusus customer)."}
+            </p>
+          </section>
+
           {historyPaymentAttempts.length > 0 ? (
             <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
               <div className="text-sm font-semibold text-slate-950 dark:text-white">
@@ -1898,6 +1966,32 @@ function TimedBookingControlHubInner({
             </section>
           ) : null}
 
+          {/* Aturan harga fleksibel (happy hour / peak) — snapshot saat booking
+              dibuat, paritas section "Aturan harga" mobile. */}
+          {pricingRuleDiscount !== 0 && pricingRuleNames ? (
+            <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                Aturan harga
+              </div>
+              <div className="mt-2 flex items-start justify-between gap-3">
+                <p className="min-w-0 text-sm text-slate-700 dark:text-slate-200">
+                  {pricingRuleNames}
+                </p>
+                <p
+                  className={cn(
+                    "shrink-0 text-sm font-semibold",
+                    pricingRuleDiscount < 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-slate-900 dark:text-white",
+                  )}
+                >
+                  {pricingRuleDiscount < 0 ? "− " : "+ "}
+                  Rp{formatIDR(Math.abs(pricingRuleDiscount))}
+                </p>
+              </div>
+            </section>
+          ) : null}
+
           {bookingEvents.length > 0 ? (
             <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
               <div className="flex items-center justify-between">
@@ -1931,6 +2025,44 @@ function TimedBookingControlHubInner({
       </div>
 
       {/* DIALOGS */}
+      <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
+        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-3xl p-0">
+          <DialogHeader className="px-6 pt-6">
+            <DialogTitle>Catatan internal</DialogTitle>
+            <DialogDescription>
+              Catatan ini hanya terlihat oleh tim, bukan customer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="px-6 py-5">
+            <textarea
+              value={noteDraft}
+              onChange={(event) => setNoteDraft(event.target.value)}
+              className="min-h-[120px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              placeholder="Contoh: Customer minta meja dekat jendela."
+            />
+          </div>
+          <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-2xl"
+              onClick={() => setNoteDialogOpen(false)}
+              disabled={noteSaving}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700"
+              onClick={() => void handleSaveNote()}
+              disabled={noteSaving}
+            >
+              {noteSaving ? "Menyimpan..." : "Simpan catatan"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={recordDepositDialogOpen} onOpenChange={setRecordDepositDialogOpen}>
         <DialogContent
           className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
