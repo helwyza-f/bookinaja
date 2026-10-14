@@ -66,6 +66,9 @@ import {
   formatIDR,
   getBookingStatusLabel,
   getPaymentStatusLabel,
+  getPaymentStatusColor,
+  getSalesOrderStatusLabel,
+  getSalesOrderStatusColor,
   formatTenantTime,
 } from "./pos-format";
 
@@ -207,11 +210,13 @@ export type POSSalesOrderEvent = {
 export type POSSalesOrderDetail = {
   id: string;
   resource_id: string;
+  order_number?: string;
   resource_name?: string;
   customer_name?: string;
   customer_phone?: string;
   status?: string;
   payment_status?: string;
+  payment_method_label?: string;
   subtotal?: number;
   discount_amount?: number;
   pricing_rule_discount?: number;
@@ -270,6 +275,18 @@ function useMidtransSnap() {
   }, [adminUser?.tenant_id]);
 
   return { midtransReady, waitForSnap: snapWait };
+}
+
+// Chip status ala DetailHeroChip mobile: pil abu dengan titik warna opsional.
+function DetailChip({ label, dot }: { label: string; dot?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+      {dot ? (
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} />
+      ) : null}
+      {label}
+    </span>
+  );
 }
 
 function getPaymentMethodIcon(code?: string) {
@@ -1369,29 +1386,32 @@ function TimedBookingControlHubInner({
                   </div>
                 </div>
               ) : !shouldKeepBookingPreStartSimple ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Layanan</div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{groupedServices.length}</div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Tambahan</div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                      {(enableAddons ? groupedAddons.length : 0) + (enableFnb ? groupedFnb.length : 0)}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total billing</div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
+                    <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
                       Rp{formatIDR(Number(session.grand_total || 0))}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {isCompletedSettled ? "Dibayar" : "Sisa tagihan"}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
+                    <div className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                      Rp{formatIDR(Number(session.paid_amount || 0))}
                     </div>
-                    <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(isCompletedSettled ? Number(session.grand_total || 0) : balanceDue)}
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {balanceDue > 0 ? "Sisa" : "Status"}
+                    </div>
+                    <div
+                      className={cn(
+                        "mt-1 text-sm font-semibold",
+                        balanceDue > 0
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-emerald-600 dark:text-emerald-400",
+                      )}
+                    >
+                      {balanceDue > 0 ? `Rp${formatIDR(balanceDue)}` : "Lunas"}
                     </div>
                   </div>
                 </div>
@@ -1809,7 +1829,15 @@ function TimedBookingControlHubInner({
 
           {bookingEvents.length > 0 ? (
             <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
-              <div className="text-sm font-semibold text-slate-950 dark:text-white">Aktivitas</div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Riwayat</div>
+                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Jejak status dan aktivitas pesanan
+                  </div>
+                </div>
+                <span className="text-xs font-medium text-slate-400">{bookingEvents.length}</span>
+              </div>
               <div className="mt-3 space-y-3">
                 {bookingEvents.map((ev) => (
                   <div key={ev.id} className="flex gap-3">
@@ -1999,6 +2027,15 @@ function DirectSaleControlHub({
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
   const balanceDue = Number(order.balance_due || 0);
+  const paidAmount = Number(order.paid_amount || 0);
+  const grandTotal = Number(order.grand_total || 0);
+  const hasBalance = balanceDue > 0;
+  // Paritas mobile: header = no. order + waktu; chip status, status bayar & metode.
+  const orderStatusLabel = getSalesOrderStatusLabel(status);
+  const orderStatusDot = getSalesOrderStatusColor(status);
+  const paymentStatusLabel = getPaymentStatusLabel(paymentStatus, balanceDue);
+  const paymentStatusDot = getPaymentStatusColor(paymentStatus, balanceDue);
+  const methodLabel = order.payment_method_label || order.payment_method || "";
   const resolvedOrderItems = useMemo(
     () =>
       (order.items || []).map((item) => ({
@@ -2260,9 +2297,6 @@ function DirectSaleControlHub({
               <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] text-white">
                 Kasir
               </Badge>
-              <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                {order.status || "open"}
-              </Badge>
               {hasMixedResources ? (
                 <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
                   {resourceNames.length} resource
@@ -2270,13 +2304,18 @@ function DirectSaleControlHub({
               ) : null}
             </div>
             <h2 className="mt-3 truncate text-base font-semibold text-slate-950 dark:text-white">
-              {hasMixedResources
-                ? "Transaksi multi-resource"
-                : order.resource_name || "Transaksi kasir"}
+              {order.order_number || order.resource_name || "Transaksi kasir"}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {order.customer_name || "Walk-in order"} · {paymentStatus || "unpaid"}
+              {order.created_at
+                ? formatTenantTime(order.created_at, "Asia/Jakarta", "dd/MM/yyyy HH:mm")
+                : order.customer_name || "Walk-in order"}
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <DetailChip label={orderStatusLabel} dot={orderStatusDot} />
+              <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
+              {methodLabel ? <DetailChip label={methodLabel} /> : null}
+            </div>
           </div>
 
           {onClose && (
@@ -2293,15 +2332,32 @@ function DirectSaleControlHub({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total item</div>
-            <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{itemCount}</div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
+            <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
+              Rp{formatIDR(grandTotal)}
+            </div>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Sisa tagihan</div>
-            <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-              Rp{formatIDR(balanceDue)}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
+            <div className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              Rp{formatIDR(paidAmount)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {hasBalance ? "Sisa" : "Status"}
+            </div>
+            <div
+              className={cn(
+                "mt-1 text-sm font-semibold",
+                hasBalance
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-emerald-600 dark:text-emerald-400",
+              )}
+            >
+              {hasBalance ? `Rp${formatIDR(balanceDue)}` : "Lunas"}
             </div>
           </div>
         </div>
@@ -2309,11 +2365,11 @@ function DirectSaleControlHub({
         <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5">
             <div>
-              <div className="text-sm font-semibold text-slate-950 dark:text-white">Line items</div>
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">Item transaksi</div>
               <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {hasMixedResources
                   ? "Setiap item menampilkan resource asalnya."
-                  : "Item yang masuk ke transaksi ini."}
+                  : `${resolvedOrderItems.length} item unik`}
               </div>
             </div>
           </div>
@@ -2469,7 +2525,15 @@ function DirectSaleControlHub({
 
         {events.length > 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="text-sm font-semibold text-slate-950 dark:text-white">Aktivitas</div>
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-sm font-semibold text-slate-950 dark:text-white">Riwayat</div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Jejak status dan aktivitas pesanan
+                </div>
+              </div>
+              <span className="text-xs font-medium text-slate-400">{events.length}</span>
+            </div>
             <div className="mt-3 space-y-3">
               {events.map((ev) => (
                 <div key={ev.id} className="flex gap-3">
