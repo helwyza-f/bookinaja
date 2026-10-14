@@ -213,6 +213,16 @@ export default function DashboardPage() {
   const [onboardingSummary, setOnboardingSummary] =
     useState<OnboardingSummaryResponse | null>(null);
   const [customersCount, setCustomersCount] = useState(0);
+  // Omzet hari ini mengikuti laporan revenue (sales_orders: booking + POS +
+  // self-order), BUKAN sekadar turunan /bookings — supaya sinkron dgn beranda
+  // mobile untuk tenant pos_only/self-order yang penjualannya lewat kasir.
+  const [revenueToday, setRevenueToday] = useState<{
+    total: number;
+    paid: number;
+    outstanding: number;
+    entries: number;
+    prevTotal: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -264,12 +274,23 @@ export default function DashboardPage() {
         const allowCustomers = hasPermission(scope, "customers.read");
         const allowPos = ownerOnly || hasPermission(scope, "pos.read");
 
+        const ymd = (d: Date) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+            d.getDate(),
+          ).padStart(2, "0")}`;
+        const todayStr = ymd(new Date());
+        const yesterdayDate = new Date();
+        yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+        const yesterdayStr = ymd(yesterdayDate);
+        const allowDashboardSummary = allowPos || allowBookings;
+
         const [
           resourcesRes,
           sessionsRes,
           bookingsRes,
           customersRes,
           actionFeedRes,
+          revenueSummaryRes,
         ] = await Promise.allSettled([
           allowResources
             ? api.get("/admin/resources/summary")
@@ -281,6 +302,16 @@ export default function DashboardPage() {
           allowCustomers ? api.get("/customers/count") : Promise.resolve(null),
           allowPos
             ? api.get("/pos/action-feed?window_minutes=360&limit=80")
+            : Promise.resolve(null),
+          allowDashboardSummary
+            ? api.get("/admin/dashboard/summary", {
+                params: {
+                  from: todayStr,
+                  to: todayStr,
+                  prev_from: yesterdayStr,
+                  prev_to: yesterdayStr,
+                },
+              })
             : Promise.resolve(null),
         ]);
 
@@ -309,6 +340,26 @@ export default function DashboardPage() {
             ? actionFeedRes.value?.data?.items || []
             : [],
         );
+        if (
+          revenueSummaryRes.status === "fulfilled" &&
+          revenueSummaryRes.value?.data?.revenue
+        ) {
+          const rev = revenueSummaryRes.value.data.revenue as Record<
+            string,
+            unknown
+          >;
+          const prev = (rev.prev_summary as Record<string, unknown>) || {};
+          setRevenueToday({
+            total: Number(rev.total || 0),
+            paid: Number(rev.paid || 0),
+            outstanding: Number(rev.outstanding || 0),
+            entries: Number(rev.entries || 0),
+            prevTotal: Number(prev.total || 0),
+          });
+        } else if (revenueSummaryRes.status === "fulfilled") {
+          // Permission tak mengizinkan / tenant tanpa data → biarkan fallback.
+          setRevenueToday(null);
+        }
         setLoadError(false);
 
         if (ownerOnly) {
@@ -419,11 +470,15 @@ export default function DashboardPage() {
     const todayBookings = bookings.filter((booking) =>
       isSameDay(booking.start_time || booking.created_at, today),
     ).length;
-    const todayRevenue = bookings
-      .filter((booking) =>
-        isSameDay(booking.start_time || booking.created_at, today),
-      )
-      .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
+    // Sumber kebenaran omzet = laporan revenue (booking + POS + self-order).
+    // Fallback ke turunan /bookings hanya bila summary belum termuat.
+    const todayRevenue =
+      revenueToday?.total ??
+      bookings
+        .filter((booking) =>
+          isSameDay(booking.start_time || booking.created_at, today),
+        )
+        .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
     const actionRequiredCount = actionFeed.length;
     const verificationCount = actionFeed.filter(
       (item) =>
@@ -444,7 +499,7 @@ export default function DashboardPage() {
       plan: subscription?.plan || "-",
       status: subscription?.status || "-",
     };
-  }, [actionFeed, bookings, resources, sessions, subscription]);
+  }, [actionFeed, bookings, resources, sessions, subscription, revenueToday]);
 
   // Agenda "Berikutnya" (mirror dash.upcoming mobile) — booking yang jam
   // mulainya masih di depan & belum selesai/batal, diurutkan paling dekat dulu.
@@ -481,19 +536,23 @@ export default function DashboardPage() {
   }, []);
 
   const revenueComparison = useMemo(() => {
+    // Pembanding "kemarin" ikut sumber yang sama (prev_summary dari laporan
+    // revenue); fallback ke turunan /bookings bila summary belum termuat.
     const today = new Date();
     const yesterday = new Date();
     yesterday.setDate(today.getDate() - 1);
-    const yesterdayRevenue = bookings
-      .filter((booking) =>
-        isSameDay(booking.start_time || booking.created_at, yesterday),
-      )
-      .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
+    const yesterdayRevenue =
+      revenueToday?.prevTotal ??
+      bookings
+        .filter((booking) =>
+          isSameDay(booking.start_time || booking.created_at, yesterday),
+        )
+        .reduce((sum, booking) => sum + getBookingTotal(booking), 0);
     const delta = metrics.todayRevenue - yesterdayRevenue;
     const percent =
       yesterdayRevenue > 0 ? Math.round((delta / yesterdayRevenue) * 100) : null;
     return { yesterdayRevenue, delta, percent };
-  }, [bookings, metrics.todayRevenue]);
+  }, [bookings, metrics.todayRevenue, revenueToday]);
 
   const liveSessions = useMemo(() => {
     const now = Date.now();
