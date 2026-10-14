@@ -28,7 +28,6 @@ import {
   ArrowUpRight,
   LayoutGrid,
   List,
-  User,
   Wallet,
   Clock,
   Layers,
@@ -142,6 +141,21 @@ function CompactMetricCard({
   );
 }
 
+// Avatar inisial customer — paritas kartu booking mobile (accentSoft + accent).
+function AvatarInitial({ name, className }: { name?: string; className?: string }) {
+  const initial = (name || "").trim().charAt(0).toUpperCase() || "?";
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] font-bold text-[var(--bookinaja-600)] dark:bg-[var(--bookinaja-500)]/15 dark:text-[var(--bookinaja-300)]",
+        className,
+      )}
+    >
+      {initial}
+    </div>
+  );
+}
+
 const isOperationallyActive = (booking: BookingRow) => {
   const status = String(booking.status || "").toLowerCase();
   const paymentStatus = String(booking.payment_status || "").toLowerCase();
@@ -157,10 +171,10 @@ const isOperationallyActive = (booking: BookingRow) => {
 const getBookingStatusMeta = (booking: BookingRow) => {
   const paymentStatus = String(booking.payment_status || "").toLowerCase();
   if (isOperationallyActive(booking) && booking.status === "completed") {
-    return { label: "Perlu Pelunasan", className: "bg-amber-500 text-white" };
+    return { label: "Perlu Pelunasan", className: "bg-[var(--bookinaja-600)] text-white" };
   }
   if (paymentStatus === "awaiting_verification") {
-    return { label: "Menunggu Verifikasi", className: "bg-amber-500 text-white" };
+    return { label: "Menunggu Verifikasi", className: "bg-[var(--bookinaja-600)] text-white" };
   }
   if (booking.status === "active" || booking.status === "ongoing") {
     return { label: "Aktif", className: "bg-emerald-500 text-white" };
@@ -323,7 +337,7 @@ export default function BookingsPage() {
     if (status === "awaiting_verification") {
       return {
         label: "Menunggu Verifikasi Admin",
-        className: "bg-amber-500 text-white",
+        className: "bg-[var(--bookinaja-600)] text-white",
       };
     }
     if (status === "settled" || (status === "paid" && balanceDue === 0)) {
@@ -335,7 +349,7 @@ export default function BookingsPage() {
     if (status === "pending") {
       return {
         label: hasDepositOverride ? "Tanpa DP" : depositAmount > 0 ? "Menunggu DP" : "Bayar Nanti",
-        className: hasDepositOverride ? "bg-amber-500 text-white" : "bg-orange-500 text-white",
+        className: "bg-[var(--bookinaja-600)] text-white",
       };
     }
     if (status === "expired") {
@@ -547,7 +561,7 @@ export default function BookingsPage() {
               value={String(stats.needsSettlement)}
               hint="Saldo"
               icon={Clock}
-              tone="amber"
+              tone="indigo"
             />
             <CompactMetricCard
               label="Resource"
@@ -946,9 +960,7 @@ export default function BookingsPage() {
                         >
                           <TableCell className="w-[35%] pl-8 py-5">
                             <div className="flex items-center gap-4">
-                              <div className="flex h-12 w-12 items-center justify-center rounded-[1rem] bg-slate-50 text-slate-400 shadow-sm transition-all group-hover:bg-blue-600 group-hover:text-white dark:bg-white/[0.04]">
-                                <User size={20} />
-                              </div>
+                              <AvatarInitial name={b.customer_name} className="h-12 w-12 text-lg" />
                               <div className="flex flex-col">
                                 <span className="font-semibold text-base text-slate-900 dark:text-white">
                                   {b.customer_name}
@@ -1043,7 +1055,7 @@ export default function BookingsPage() {
                       <div
                         className={cn(
                           "absolute left-0 top-0 h-1.5 w-full",
-                          b.status === "completed" ? "bg-amber-500" : "bg-emerald-500",
+                          b.status === "completed" ? "bg-[var(--bookinaja-600)]" : "bg-emerald-500",
                         )}
                       />
                     )}
@@ -1108,9 +1120,7 @@ export default function BookingsPage() {
                         </span>
                       </div>
                       <div className="flex items-end justify-end">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-50 text-slate-400 dark:bg-white/[0.04]">
-                          <User size={16} />
-                        </div>
+                        <AvatarInitial name={b.customer_name} className="h-10 w-10 text-sm" />
                       </div>
                     </div>
                   </Card>
