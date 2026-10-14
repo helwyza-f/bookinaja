@@ -9,7 +9,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Phone,
   Utensils,
   Package,
   Receipt,
@@ -23,6 +22,7 @@ import {
   Printer,
   ExternalLink,
   ImageIcon,
+  Pencil,
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -171,6 +171,8 @@ type BookingDetail = {
   internal_note?: string;
   reschedule_count?: number;
   no_show_at?: string;
+  pricing_rule_discount?: number;
+  pricing_rule_snapshot?: { name?: string; delta?: number }[] | null;
 };
 
 function patchBookingDetailFromEvent(
@@ -678,6 +680,21 @@ export default function BookingDetailPage() {
   const hasDepositOverride = Boolean(booking?.deposit_override_active);
   const sessionStatusMeta = adminSessionStatusMeta(status);
   const paymentStatusMeta = adminPaymentStatusMeta(paymentStatus, booking?.balance_due, hasDepositOverride);
+  const isFinalBooking = status === "completed" || status === "cancelled";
+  const internalNote = String(booking?.internal_note || "").trim();
+  const pricingRuleDiscount = Number(booking?.pricing_rule_discount || 0);
+  const pricingRuleNames = (Array.isArray(booking?.pricing_rule_snapshot)
+    ? booking.pricing_rule_snapshot
+    : [])
+    .map((rule) => String(rule?.name || "").trim())
+    .filter(Boolean)
+    .join(" • ");
+  // Riwayat pembayaran — attempt final (diverifikasi / ditolak), paritas mobile.
+  const historyPaymentAttempts = (booking?.payment_attempts || []).filter((item) =>
+    ["verified", "approved", "settled", "paid", "rejected", "failed"].includes(
+      String(item.status || "").toLowerCase(),
+    ),
+  );
   const countdownData = useMemo(() => {
     if (!booking) return null;
     const start = parseISO(booking.start_time);
@@ -1070,10 +1087,10 @@ export default function BookingDetailPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
-            History booking
+            Jejak aktivitas
           </p>
           <h2 className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-            Timeline aktivitas
+            Timeline
           </h2>
         </div>
         <Badge variant="outline" className="w-fit rounded-full">
@@ -1397,37 +1414,24 @@ export default function BookingDetailPage() {
     );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 px-3 pb-20 pt-3 font-plus-jakarta md:space-y-5 md:px-4 lg:px-6 animate-in fade-in duration-500">
-      <div className="space-y-4 xl:grid xl:grid-cols-12 xl:items-stretch xl:gap-6 xl:space-y-0">
-        <Button
-          variant="ghost"
-          onClick={() => router.push("/admin/bookings")}
-          className="h-auto justify-start self-start px-0 text-[10px] font-black uppercase tracking-[0.24em] text-slate-400 xl:hidden"
-        >
-          <ArrowLeft className="mr-2 h-3.5 w-3.5" />
-          Kembali ke daftar
-        </Button>
+    <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-24 pt-3 font-plus-jakarta md:px-4 animate-in fade-in duration-500">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <Button
+            variant="ghost"
+            onClick={() => router.push("/admin/bookings")}
+            className="h-auto justify-start px-0 text-[10px] font-black uppercase tracking-[0.24em] text-slate-400"
+          >
+            <ArrowLeft className="mr-2 h-3.5 w-3.5" />
+            Kembali ke daftar
+          </Button>
+          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+        </div>
 
-        <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] xl:col-span-8 xl:h-full xl:p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--bookinaja-600)]">
-                Booking Detail
-              </p>
-              <h1 className="mt-2 text-xl font-semibold tracking-tight text-slate-950 dark:text-white xl:text-[1.75rem]">
-                {booking.resource_name || "Booking"}
-              </h1>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {booking.customer_name || "-"}
-              </p>
-              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                Ref {(booking.access_token || "").slice(0, 10) || "-"}
-              </p>
-            </div>
-            <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
+        {/* Hero gradient biru brand — paritas DetailHero mobile: chip status,
+            nama pelanggan, unit·telp, tile Tanggal/Jam, footer countdown. */}
+        <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge className={cn("border-none", sessionStatusMeta.className)}>
               Sesi: {sessionStatusMeta.label}
             </Badge>
@@ -1435,49 +1439,86 @@ export default function BookingDetailPage() {
               Bayar: {paymentStatusMeta.label}
             </Badge>
             {hasDepositOverride ? (
-              <Badge className="border-none bg-amber-500 text-white">
-                Override DP Aktif
-              </Badge>
+              <Badge className="border-none bg-amber-500 text-white">Tanpa DP</Badge>
             ) : null}
             {refreshing ? (
-              <Badge className="border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300">
-                Refresh
-              </Badge>
+              <Badge className="border-none bg-white/20 text-white">Refresh</Badge>
             ) : null}
           </div>
-
-          {hasDepositOverride ? (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-amber-100">
-              <p className="font-semibold">Sesi boleh dimulai tanpa DP.</p>
-              <p className="mt-1 text-xs leading-5 text-amber-800/90 dark:text-amber-100/80">
-                {booking?.deposit_override_reason || "Override aktif sampai DP benar-benar dicatat."}
-                {booking?.deposit_override_by ? ` Disetujui oleh ${booking.deposit_override_by}.` : ""}
-              </p>
+          <h1 className="mt-3 truncate text-xl font-extrabold tracking-tight text-white">
+            {booking.customer_name || "Customer"}
+          </h1>
+          <p className="mt-0.5 truncate text-xs font-medium text-white/70">
+            {booking.resource_name || "Unit"}
+            {booking.customer_phone ? ` · ${booking.customer_phone}` : ""}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-white/10 px-3 py-2">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60">
+                Tanggal
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-white">
+                <Calendar className="h-3.5 w-3.5" />
+                {formatShortDate(booking.start_time)}
+              </div>
             </div>
-          ) : null}
-
-          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4 xl:mt-5 xl:gap-3">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Tanggal</div>
-              <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">{formatShortDate(booking.start_time)}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Jam</div>
-              <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">{formatShortTime(booking.start_time)} - {formatShortTime(booking.end_time)}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
-              <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">Rp {formatIDR(booking.grand_total || 0)}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Sisa</div>
-              <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">Rp {formatIDR(booking.balance_due || 0)}</p>
+            <div className="rounded-xl bg-white/10 px-3 py-2">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60">
+                Jam
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-white">
+                <Clock className="h-3.5 w-3.5" />
+                {formatShortTime(booking.start_time)} - {formatShortTime(booking.end_time)}
+              </div>
             </div>
           </div>
-        </Card>
+          {countdownData ? (
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-white/15 px-3 py-2">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70">
+                {countdownData.label}
+              </span>
+              <span className="font-mono text-sm font-bold text-white">
+                {countdownData.value}
+              </span>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Status final (selesai / dibatalkan) */}
+        {isFinalBooking ? (
+          <div
+            className={cn(
+              "rounded-2xl border px-4 py-3 text-sm",
+              status === "completed"
+                ? "border-slate-200 bg-slate-50 text-slate-800 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-100"
+                : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/20 dark:bg-rose-950/20 dark:text-rose-100",
+            )}
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <CheckCircle2 className="h-4 w-4" />
+              {status === "completed" ? "Booking selesai" : "Booking dibatalkan"}
+            </div>
+            {status === "completed" && Number(booking.balance_due || 0) > 0 ? (
+              <p className="mt-1 text-xs">
+                Masih ada sisa tagihan Rp{formatIDR(Number(booking.balance_due || 0))} — lunasi di bawah.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Override DP banner */}
+        {hasDepositOverride ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-amber-100">
+            <p className="font-semibold">Sesi boleh dimulai tanpa DP.</p>
+            <p className="mt-1 text-xs leading-5 text-amber-800/90 dark:text-amber-100/80">
+              {booking?.deposit_override_reason || "Override aktif sampai DP benar-benar dicatat."}
+              {booking?.deposit_override_by ? ` Disetujui oleh ${booking.deposit_override_by}.` : ""}
+            </p>
+          </div>
+        ) : null}
 
         {(pendingTransactionsSection || hasAdminControls) && (
-          <div className="xl:col-span-4 xl:flex xl:h-full xl:flex-col xl:gap-4">
+          <div className="space-y-3">
           {pendingTransactionsSection}
 
           {hasAdminControls && (
@@ -1600,7 +1641,7 @@ export default function BookingDetailPage() {
               {secondaryActions.length > 0 ? (
                 <div className="space-y-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                    Aksi pendukung
+                    Aksi lain
                   </p>
                   <div className="grid grid-cols-1 gap-3">
                     {secondaryActions.map((action) =>
@@ -1666,124 +1707,145 @@ export default function BookingDetailPage() {
         )}
       </div>
 
-      <Card className="hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/15 dark:bg-[#0f0f17] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-slate-950 dark:text-white">Timeline booking</h2>
-            <p className="text-sm text-slate-500">Event tercatat dari customer, admin, payment, dan sistem.</p>
+      {/* 2. KONTEN (satu-scroll ala mobile) */}
+      <div className="space-y-3">
+        {/* Ringkasan pembayaran (Total / Dibayar / Belum dibayar|Lunas) */}
+        <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-slate-950 dark:text-white">
+              Ringkasan pembayaran
+            </p>
+            <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] px-3 py-1 text-[10px] font-semibold uppercase text-white">
+              {booking.payment_status || "pending"}
+            </Badge>
           </div>
-          <Badge variant="outline" className="w-fit rounded-full">
-            {booking.events?.length || 0} event
-          </Badge>
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {(booking.events || []).length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">
-              Timeline belum tersedia untuk booking lama.
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total</div>
+              <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
+                Rp{formatIDR(booking.grand_total || 0)}
+              </p>
             </div>
-          ) : (
-            (booking.events || []).map((event) => (
-              <div key={event.id} className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-950 dark:text-white">{event.title || event.event_type}</div>
-                    <div className="mt-1 text-xs leading-5 text-slate-500">{event.description || event.event_type}</div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                      <span>{actorLabel(event)}</span>
-                      {event.actor_email ? (
-                        <span className="hidden sm:inline text-slate-300 dark:text-slate-500">• {event.actor_email}</span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <Badge className="shrink-0 rounded-full border-none bg-slate-100 text-xs text-slate-600 dark:bg-white/10 dark:text-slate-200">
-                    {event.actor_type}
-                  </Badge>
-                </div>
-                <div className="mt-2 text-xs text-slate-400">
-                  {event.created_at ? format(new Date(event.created_at), "dd MMM yyyy, HH:mm", { locale: localeID }) : "-"}
-                </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Dibayar</div>
+              <p className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                Rp{formatIDR(booking.paid_amount || 0)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {Number(booking.balance_due || 0) > 0 ? "Belum dibayar" : "Status"}
               </div>
-            ))
-          )}
-        </div>
-      </Card>
+              <p
+                className={cn(
+                  "mt-1 text-sm font-semibold",
+                  Number(booking.balance_due || 0) > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-emerald-600 dark:text-emerald-400",
+                )}
+              >
+                {Number(booking.balance_due || 0) > 0
+                  ? `Rp${formatIDR(booking.balance_due || 0)}`
+                  : "Lunas"}
+              </p>
+            </div>
+          </div>
+          {!isPaymentSettled ? (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-medium leading-relaxed text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
+              Booking belum lunas. Gunakan aksi pembayaran di atas untuk mencatat pelunasan via Midtrans, transfer, atau tunai.
+            </div>
+          ) : null}
+        </Card>
 
-      {/* 2. MAIN CONTENT GRID */}
-      <div className="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-12 items-start">
-        <Card className="order-1 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] xl:col-span-4 xl:order-2 xl:p-5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
-              <div className="space-y-5">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] leading-none text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-                    Customer
-                  </p>
-                  <h2 className="text-lg font-semibold text-slate-950 dark:text-white truncate md:text-xl">
-                    {booking.customer_name}
-                  </h2>
-                  <div className="mt-2 flex items-center gap-2 text-xs font-medium text-slate-500 md:text-sm">
-                    <Phone className="w-3.5 h-3.5 text-emerald-500" />{" "}
-                    {booking.customer_phone}
-                  </div>
-                </div>
+        {/* Catatan internal — paritas _notesCard mobile (komunikasi antar-shift). */}
+        <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-950 dark:text-white">
+              Catatan internal
+            </p>
+            {canEditNote ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={openNoteDialog}
+                className="h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            ) : null}
+          </div>
+          <p
+            className={cn(
+              "mt-2 text-sm leading-relaxed",
+              internalNote
+                ? "text-slate-700 dark:text-slate-200"
+                : "italic text-slate-400 dark:text-slate-500",
+            )}
+          >
+            {internalNote ||
+              "Belum ada catatan. Pakai ini untuk komunikasi antar-shift (mis. permintaan khusus customer)."}
+          </p>
+        </Card>
 
-                <div className="space-y-3 border-t border-slate-100 pt-5 dark:border-white/5">
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.18em] leading-none">
-                    Resource
-                  </p>
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950 text-white dark:bg-slate-800">
-                      <Package size={16} />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold leading-none tracking-tight text-slate-950 dark:text-white md:text-base">
-                        {booking.resource_name}
+        {/* Riwayat pembayaran — attempt final (terverifikasi / ditolak). */}
+        {historyPaymentAttempts.length > 0 ? (
+          <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+            <p className="text-sm font-semibold text-slate-950 dark:text-white">
+              Riwayat pembayaran
+            </p>
+            <div className="mt-3 divide-y divide-slate-100 dark:divide-white/5">
+              {historyPaymentAttempts.map((attempt) => {
+                const rejected = ["rejected", "failed"].includes(
+                  String(attempt.status || "").toLowerCase(),
+                );
+                const when = attempt.verified_at || attempt.submitted_at;
+                const note = [
+                  attempt.payer_note,
+                  attempt.admin_note ? `Catatan: ${attempt.admin_note}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <div key={attempt.id} className="flex items-start justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        {attempt.method_label}
+                        {attempt.reference_code ? ` · Ref ${attempt.reference_code}` : ""}
                       </p>
-                      <span className="mt-1 block text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--bookinaja-500)] dark:text-[var(--bookinaja-200)]">
-                        Aktif
-                      </span>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {when
+                          ? format(new Date(when), "dd MMM, HH:mm", { locale: localeID })
+                          : ""}
+                        {note ? ` · ${note}` : ""}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                        Rp{formatIDR(Number(attempt.amount || 0))}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-[11px] font-semibold",
+                          rejected
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-emerald-600 dark:text-emerald-400",
+                        )}
+                      >
+                        {rejected ? "Ditolak" : "Terverifikasi"}
+                      </p>
                     </div>
                   </div>
-                </div>
-              </div>
-
-              <div className="space-y-5 md:border-l md:border-slate-100 md:pl-6 md:dark:border-white/5">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] leading-none text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-                    Timeline
-                  </p>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white md:text-base">
-                    <Calendar className="w-4 h-4 text-slate-300" />
-                    {format(new Date(booking.start_time), "dd MMMM yyyy", {
-                      locale: localeID,
-                    })}
-                  </div>
-                  <div className="flex items-center gap-2 text-base font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)] md:text-lg">
-                    <Clock className="w-4 h-4 opacity-40" />
-                    {format(new Date(booking.start_time), "HH:mm")} -{" "}
-                    {format(new Date(booking.end_time), "HH:mm")}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-slate-100 pt-5 dark:border-white/5">
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                      Token
-                    </p>
-                    <p className="break-all font-mono text-[10px] font-medium uppercase tracking-tight text-slate-600 dark:text-slate-500">
-                      {(booking.access_token || "").slice(0, 15)}...
-                    </p>
-                  </div>
-                  <ShieldCheck className="h-5 w-5 text-[var(--bookinaja-300)] dark:text-[var(--bookinaja-800)]" />
-                </div>
-              </div>
+                );
+              })}
             </div>
           </Card>
+        ) : null}
 
           <Card className="order-2 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:space-y-6 md:p-6 dark:border-white/10 dark:bg-[#0f0f17] xl:col-span-8 xl:order-1">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
-                  Ringkasan Booking
+                  Rincian pesanan
                 </p>
               </div>
               <Badge variant="secondary" className="rounded-full px-3">
@@ -1868,7 +1930,7 @@ export default function BookingDetailPage() {
               <div className="border-t border-slate-100 pt-5 dark:border-white/10">
                 <div className="flex items-center gap-2 text-slate-950 dark:text-white">
                   <Utensils className="h-4 w-4 text-orange-500" />
-                  <p className="text-sm font-semibold">Pesanan F&amp;B</p>
+                  <p className="text-sm font-semibold">Pesanan Menu</p>
                 </div>
                 {groupedOrders.length > 0 ? (
                   <div className="mt-3 space-y-3">
@@ -1953,69 +2015,32 @@ export default function BookingDetailPage() {
             </div>
           </Card>
 
-          <Card className="order-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0b1220] dark:text-white xl:col-span-4 xl:order-4 xl:p-5">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                    Payment Summary
-                  </p>
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-300">
-                    Ikuti status pembayaran dan pilih aksi pelunasan saat siap.
-                  </p>
-                </div>
-                <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] px-3 py-1 text-[10px] font-semibold uppercase text-white">
-                  {booking.payment_status || "pending"}
-                </Badge>
+          {/* Aturan harga fleksibel (happy hour / peak) — snapshot booking. */}
+          {pricingRuleDiscount !== 0 && pricingRuleNames ? (
+            <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+              <p className="text-sm font-semibold text-slate-950 dark:text-white">
+                Aturan harga
+              </p>
+              <div className="mt-2 flex items-start justify-between gap-3">
+                <p className="min-w-0 text-sm text-slate-700 dark:text-slate-200">
+                  {pricingRuleNames}
+                </p>
+                <p
+                  className={cn(
+                    "shrink-0 text-sm font-semibold",
+                    pricingRuleDiscount < 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-slate-900 dark:text-white",
+                  )}
+                >
+                  {pricingRuleDiscount < 0 ? "− " : "+ "}
+                  Rp{formatIDR(Math.abs(pricingRuleDiscount))}
+                </p>
               </div>
+            </Card>
+          ) : null}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
-                {hasPromo ? (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-400/10 dark:bg-amber-400/10">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-200/80">
-                      Promo
-                    </p>
-                    <p className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-200">
-                      -Rp{formatIDR(booking.discount_amount || 0)}
-                    </p>
-                  </div>
-                ) : null}
-                <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                    Total
-                  </p>
-                  <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">
-                    Rp{formatIDR(booking.grand_total || 0)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 p-3 dark:border-emerald-400/10 dark:bg-emerald-400/10">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-200/80">
-                    Dibayar
-                  </p>
-                  <p className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                    Rp{formatIDR(booking.paid_amount || 0)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[var(--bookinaja-200)]/60 bg-[var(--bookinaja-50)]/90 p-3 dark:border-[var(--bookinaja-400)]/20 dark:bg-[var(--bookinaja-500)]/10">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]/80">
-                    Sisa
-                  </p>
-                  <p className="mt-2 text-sm font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                    Rp{formatIDR(booking.balance_due || 0)}
-                  </p>
-                </div>
-              </div>
-
-              {!isPaymentSettled && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] font-medium leading-relaxed text-amber-800 md:p-4 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
-                  Booking belum lunas. Gunakan aksi pembayaran yang tersedia
-                  untuk mencatat pelunasan via Midtrans, transfer, atau tunai.
-                </div>
-              )}
-            </div>
-          </Card>
-
-          <div className="order-4 xl:order-3 xl:col-span-8">
+          <div>
             {timelineSection}
           </div>
           <Dialog open={recordDepositDialogOpen} onOpenChange={setRecordDepositDialogOpen}>
