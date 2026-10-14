@@ -1945,14 +1945,18 @@ function DirectSaleControlHub({
   onRefresh,
   canWriteBookings,
   canSettleCash,
+  canUseReceiptActions,
   onClose,
 }: {
   order: POSSalesOrderDetail;
   onRefresh: (kind: "booking" | "sales_order", id: string) => Promise<void>;
   canWriteBookings: boolean;
   canSettleCash: boolean;
+  canUseReceiptActions: boolean;
   onClose?: () => void;
 }) {
+  const { user: adminUser } = useAdminSession();
+  const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("midtrans");
   const [paymentProcessing, setPaymentProcessing] = useState(false);
@@ -2002,6 +2006,9 @@ function DirectSaleControlHub({
   const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
   const events = order.events || [];
   const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || discountAmount > 0;
+  const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
+  const isSettled = balanceDue <= 0 && ["completed", "closed", "paid"].includes(status);
+  const showReceiptCta = isSettled && canUseReceiptActions;
 
   useEffect(() => {
     if (selectablePaymentMethods.length === 0) return;
@@ -2009,6 +2016,14 @@ function DirectSaleControlHub({
       setSelectedPaymentMethod(selectablePaymentMethods[0].code);
     }
   }, [selectablePaymentMethods, selectedPaymentMethod]);
+
+  useEffect(() => {
+    if (!canUseReceiptActions) return;
+    api
+      .get("/admin/receipt-settings")
+      .then((res) => setReceiptSettings(res.data || null))
+      .catch(() => setReceiptSettings(null));
+  }, [canUseReceiptActions]);
 
   const selectedPaymentMethodDetail =
     selectablePaymentMethods.find((item) => item.code === selectedPaymentMethod) ||
@@ -2166,6 +2181,40 @@ function DirectSaleControlHub({
       toast.error(err.response?.data?.error || "Gagal menutup transaksi");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handlePrintReceipt = async () => {
+    if (!canUseReceipt) {
+      toast.message("Fitur nota belum aktif", {
+        description: "Aktifkan entitlement nota di plan tenant ini atau ubah plan tenant.",
+      });
+      return;
+    }
+    try {
+      await printReceiptBluetooth(receiptSettings, {
+        id: order.id,
+        customer_name: order.customer_name,
+        customer_phone: order.customer_phone,
+        resource_name: order.resource_name || "Transaksi kasir",
+        cashier_name: adminUser?.name || "Admin",
+        receipt_kind: "pos",
+        grand_total: Number(order.grand_total || 0),
+        paid_amount: Number(order.paid_amount || 0),
+        balance_due: balanceDue,
+        payment_status: order.payment_status,
+        payment_method: order.payment_method,
+        orders: resolvedOrderItems.map((item) => ({
+          item_name: item.item_name,
+          quantity: Number(item.quantity || 0),
+          subtotal: Number(item.subtotal || 0),
+          price_at_purchase: Number(item.unit_price || 0),
+        })),
+      });
+      toast.success("Nota dikirim ke printer Bluetooth");
+    } catch (error) {
+      const err = error as Error;
+      toast.error(err.message || "Gagal cetak ke printer Bluetooth");
     }
   };
 
@@ -2417,6 +2466,16 @@ function DirectSaleControlHub({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {showReceiptCta ? (
+                <Button
+                  variant="outline"
+                  onClick={() => void handlePrintReceipt()}
+                  disabled={!canUseReceipt}
+                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
+                >
+                  <Printer size={14} className="mr-2" /> Cetak nota
+                </Button>
+              ) : null}
               {canMarkPending ? (
                 <Button
                   variant="outline"
@@ -2464,6 +2523,7 @@ export function POSControlHub({
         onRefresh={onRefresh}
         canWriteBookings={canWriteBookings}
         canSettleCash={canSettleCash}
+        canUseReceiptActions={canUseReceiptActions}
         onClose={onClose}
       />
     );
