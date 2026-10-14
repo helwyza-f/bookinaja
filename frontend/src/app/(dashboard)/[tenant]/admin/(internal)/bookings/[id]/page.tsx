@@ -252,6 +252,22 @@ function formatShortTime(value?: string | null) {
   return format(parsed, "HH:mm");
 }
 
+// Parsing & saran nominal uang tunai — paritas _ManualPaySheet mobile.
+function parseThousands(value: string) {
+  return Number(String(value).replace(/[^\d]/g, "")) || 0;
+}
+
+function quickCashAmounts(total: number) {
+  const out = new Set<number>([total]);
+  for (const step of [5000, 10000, 20000, 50000, 100000]) {
+    const rounded = Math.ceil(total / step) * step;
+    if (rounded > total) out.add(rounded);
+  }
+  return Array.from(out)
+    .sort((a, b) => a - b)
+    .slice(0, 4);
+}
+
 function adminSessionStatusMeta(status?: string) {
   const normalized = String(status || "").toLowerCase();
   if (normalized === "active" || normalized === "ongoing") {
@@ -671,6 +687,7 @@ export default function BookingDetailPage() {
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
+  const [depositCash, setDepositCash] = useState("");
   const hasPendingManualVerification = pendingManualAttempts.length > 0;
   const isPaymentSettled =
     booking?.payment_status === "settled" ||
@@ -2043,41 +2060,157 @@ export default function BookingDetailPage() {
           <div>
             {timelineSection}
           </div>
-          <Dialog open={recordDepositDialogOpen} onOpenChange={setRecordDepositDialogOpen}>
+          {/* Sheet catat pembayaran (DP) — paritas _ManualPaySheet mobile:
+              total tagihan, metode (tunai), uang diterima + kembalian, catatan. */}
+          <Dialog
+            open={recordDepositDialogOpen}
+            onOpenChange={(open) => {
+              setRecordDepositDialogOpen(open);
+              if (!open) setDepositCash("");
+            }}
+          >
             <DialogContent
               className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
               onOpenAutoFocus={(event) => event.preventDefault()}
             >
-              <DialogHeader className="border-b border-slate-200 px-6 py-5 text-left">
-                <DialogTitle>Catat DP masuk</DialogTitle>
+              <DialogHeader className="border-b border-slate-200 px-6 py-5 text-left dark:border-white/10">
+                <DialogTitle>Catat DP</DialogTitle>
                 <DialogDescription>
-                  Pakai ini jika DP{" "}
-                  <span className="font-semibold text-slate-900">Rp{formatIDR(Number(booking?.deposit_amount || 0))}</span>{" "}
-                  sudah benar-benar diterima.
+                  Catat DP yang sudah benar-benar diterima. Setelah dicatat, booking tidak lagi menunggu DP.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-4 px-6 py-5">
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                  Setelah dicatat, booking tidak lagi menunggu DP.
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-900">Catatan admin</label>
-                  <textarea
-                    value={recordDepositNotes}
-                    onChange={(event) => setRecordDepositNotes(event.target.value)}
-                    className="min-h-[96px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                    placeholder="Contoh: DP diterima tunai oleh admin shift pagi."
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
-                <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setRecordDepositDialogOpen(false)} disabled={updating}>
-                  Batal
-                </Button>
-                <Button type="button" className="rounded-2xl bg-blue-600 text-white hover:bg-blue-700" onClick={() => void handleRecordDeposit()} disabled={updating}>
-                  {updating ? "Memproses..." : "Catat DP"}
-                </Button>
-              </div>
+              {(() => {
+                const amount = Number(booking?.deposit_amount || 0);
+                const received = parseThousands(depositCash);
+                const change = received - amount;
+                const cashShort = received > 0 && change < 0;
+                return (
+                  <>
+                    <div className="space-y-4 px-6 py-5">
+                      {/* Total tagihan */}
+                      <div className="rounded-2xl bg-[var(--bookinaja-50)] px-4 py-4 dark:bg-[var(--bookinaja-500)]/10">
+                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          Total DP
+                        </p>
+                        <p className="mt-0.5 text-2xl font-extrabold text-slate-950 dark:text-white">
+                          Rp{formatIDR(amount)}
+                        </p>
+                      </div>
+
+                      {/* Metode pembayaran (tunai — sesuai handler record-deposit) */}
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                          Metode pembayaran
+                        </p>
+                        <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] px-4 py-3 dark:bg-white/5">
+                          <Receipt className="h-5 w-5 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                          <p className="flex-1 text-sm font-semibold text-[var(--bookinaja-700)] dark:text-white">
+                            Tunai (cash)
+                          </p>
+                          <CheckCircle2 className="h-5 w-5 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                        </div>
+                      </div>
+
+                      {/* Uang diterima + kembalian (opsional, display-only) */}
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Uang diterima (opsional)
+                        </label>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                            Rp
+                          </span>
+                          <input
+                            inputMode="numeric"
+                            value={depositCash}
+                            onChange={(event) =>
+                              setDepositCash(
+                                parseThousands(event.target.value) > 0
+                                  ? formatIDR(parseThousands(event.target.value))
+                                  : "",
+                              )
+                            }
+                            placeholder="Ketik jumlah uang"
+                            className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-4 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {quickCashAmounts(amount).map((value) => {
+                            const on = received === value;
+                            return (
+                              <button
+                                key={value}
+                                type="button"
+                                onClick={() =>
+                                  setDepositCash(on ? "" : formatIDR(value))
+                                }
+                                className={cn(
+                                  "rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition",
+                                  on
+                                    ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+                                    : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300",
+                                )}
+                              >
+                                Rp{formatIDR(value)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {received > 0 ? (
+                          <div
+                            className={cn(
+                              "flex items-center justify-between rounded-2xl border px-4 py-3",
+                              change >= 0
+                                ? "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5"
+                                : "border-rose-300 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-950/20",
+                            )}
+                          >
+                            <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                              {change >= 0 ? "Kembalian" : "Uang kurang"}
+                            </span>
+                            <span
+                              className={cn(
+                                "text-lg font-bold",
+                                change >= 0
+                                  ? "text-slate-950 dark:text-white"
+                                  : "text-rose-600 dark:text-rose-400",
+                              )}
+                            >
+                              Rp{formatIDR(Math.abs(change))}
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {/* Catatan admin */}
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Catatan admin (opsional)
+                        </label>
+                        <textarea
+                          value={recordDepositNotes}
+                          onChange={(event) => setRecordDepositNotes(event.target.value)}
+                          className="min-h-[80px] w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                          placeholder="Contoh: DP diterima tunai oleh admin shift pagi."
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
+                      <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setRecordDepositDialogOpen(false)} disabled={updating}>
+                        Batal
+                      </Button>
+                      <Button
+                        type="button"
+                        className="rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
+                        onClick={() => void handleRecordDeposit()}
+                        disabled={updating || cashShort}
+                      >
+                        {updating ? "Memproses..." : "Catat pembayaran"}
+                      </Button>
+                    </div>
+                  </>
+                );
+              })()}
             </DialogContent>
           </Dialog>
           <Dialog open={overrideDepositDialogOpen} onOpenChange={setOverrideDepositDialogOpen}>
