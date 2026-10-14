@@ -20,6 +20,7 @@ import {
   Clock3,
   CheckCircle2,
   ExternalLink,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -2003,16 +2004,20 @@ function TimedBookingControlHubInner({
 
 function DirectSaleControlHub({
   order,
+  menuItems,
   onRefresh,
   canWriteBookings,
   canSettleCash,
+  canManageFnb,
   canUseReceiptActions,
   onClose,
 }: {
   order: POSSalesOrderDetail;
+  menuItems: FnBMenuItem[];
   onRefresh: (kind: "booking" | "sales_order", id: string) => Promise<void>;
   canWriteBookings: boolean;
   canSettleCash: boolean;
+  canManageFnb: boolean;
   canUseReceiptActions: boolean;
   onClose?: () => void;
 }) {
@@ -2023,6 +2028,9 @@ function DirectSaleControlHub({
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [promoInput, setPromoInput] = useState("");
+  // Paritas mobile: "Bayar & tutup" buka sheet metode bayar; "Tambah item" buka katalog.
+  const [payOpen, setPayOpen] = useState(false);
+  const [addItemsOpen, setAddItemsOpen] = useState(false);
   const { midtransReady, waitForSnap } = useMidtransSnap();
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
@@ -2069,7 +2077,6 @@ function DirectSaleControlHub({
   const canClose = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue <= 0;
   const canMarkPending = canWriteBookings && status === "open" && itemCount > 0;
   const canProcessPayment = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue > 0;
-  const showPaymentSection = Boolean(canProcessPayment || hasPendingPaymentReview || canClose);
   const discountAmount = Number(order.discount_amount || 0);
   const promoCode = order.promo_code || "";
   const hasReward = Boolean(order.reward_redeemed_at);
@@ -2079,6 +2086,11 @@ function DirectSaleControlHub({
   const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
   const isSettled = balanceDue <= 0 && ["completed", "closed", "paid"].includes(status);
   const showReceiptCta = isSettled && canUseReceiptActions;
+  // Paritas mobile bottom bar: order masih terbuka → bisa tambah item; bon
+  // prabayar (lunas tapi masih terbuka) → aksi utama "Tutup bon".
+  const isTerminal = ["completed", "closed", "cancelled"].includes(status);
+  const canAddItems = canManageFnb && !isTerminal;
+  const isPrepaidSettled = !isTerminal && balanceDue <= 0;
 
   useEffect(() => {
     if (selectablePaymentMethods.length === 0) return;
@@ -2180,6 +2192,7 @@ function DirectSaleControlHub({
           notes: order.notes || "",
         });
         toast.success("Pembayaran cash berhasil dicatat");
+        setPayOpen(false);
         await onRefresh("sales_order", order.id);
         return;
       }
@@ -2197,6 +2210,7 @@ function DirectSaleControlHub({
           window.location.assign(res.data.redirect_url);
           return;
         }
+        setPayOpen(false);
         snap.pay(res.data.snap_token, {
           onSuccess: () => {
             toast.success("Pelunasan berhasil");
@@ -2215,6 +2229,7 @@ function DirectSaleControlHub({
         proof_url: "",
       });
       toast.success(`Transaksi manual dibuat (${res.data.reference})`);
+      setPayOpen(false);
       await onRefresh("sales_order", order.id);
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
@@ -2238,6 +2253,19 @@ function DirectSaleControlHub({
     } finally {
       setProcessingAttemptId(null);
     }
+  };
+
+  const handleAddItems = async (cartItems: FnBCartItem[]) => {
+    for (const item of cartItems) {
+      await api.post(`/sales-orders/${order.id}/items`, {
+        item_name: item.name,
+        item_type: "fnb",
+        quantity: item.quantity,
+        unit_price: item.price,
+      });
+    }
+    await onRefresh("sales_order", order.id);
+    toast.success("Item ditambahkan");
   };
 
   const handleCloseOrder = async () => {
@@ -2455,71 +2483,28 @@ function DirectSaleControlHub({
           </div>
         ) : null}
 
-        {showPaymentSection ? (
-          <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="border-b border-slate-100 px-4 py-3 dark:border-white/5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Pembayaran</div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Cash, gateway, atau manual review.
-                  </div>
-                </div>
-                <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                  Rp{formatIDR(balanceDue)}
-                </Badge>
-              </div>
+        {pendingPaymentAttempts.length > 0 ? (
+          <div className="space-y-3">
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-600 dark:text-amber-300">
+              Perlu verifikasi
             </div>
+            {pendingPaymentAttempts.map((attempt) => (
+              <PendingPaymentAttemptCard
+                key={attempt.id}
+                attempt={attempt}
+                processing={processingAttemptId === attempt.id}
+                onDecision={(approve) => void handleVerifyAttempt(attempt.id, approve)}
+              />
+            ))}
+          </div>
+        ) : null}
 
-            <div className="space-y-4 p-4">
-              {pendingPaymentAttempts.length > 0 ? (
-                <div className="space-y-3">
-                  {pendingPaymentAttempts.map((attempt) => (
-                    <PendingPaymentAttemptCard
-                      key={attempt.id}
-                      attempt={attempt}
-                      processing={processingAttemptId === attempt.id}
-                      onDecision={(approve) => void handleVerifyAttempt(attempt.id, approve)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-
-              {hasPendingPaymentReview ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-4 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
-                  Ada pembayaran manual yang sedang menunggu review admin. Selesaikan verifikasi atau penolakan dulu sebelum membuka metode pembayaran lain.
-                </div>
-              ) : canProcessPayment ? (
-                <div className="space-y-4">
-                  <PaymentMethodSelector
-                    methods={selectablePaymentMethods}
-                    selectedCode={selectedPaymentMethodDetail?.code}
-                    onSelect={setSelectedPaymentMethod}
-                  />
-                  <PaymentMethodDetails method={selectedPaymentMethodDetail} />
-                  {paymentDisabledReason ? (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{paymentDisabledReason}</p>
-                  ) : null}
-                  <Button
-                    onClick={() => void handleProceedPayment()}
-                    disabled={Boolean(paymentDisabledReason || paymentProcessing || !selectedPaymentMethodDetail)}
-                    className="h-12 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                  >
-                    {paymentProcessing
-                      ? "Memproses..."
-                      : selectedPaymentMethodDetail?.code === "cash"
-                        ? "Terima cash & tutup"
-                        : selectedPaymentMethodDetail?.verification_type === "auto"
-                          ? "Lanjut ke gateway"
-                          : "Buat pembayaran manual"}
-                  </Button>
-                </div>
-              ) : canClose ? (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100">
-                  Tagihan sudah lunas. Tutup transaksi untuk mengeluarkannya dari daftar.
-                </div>
-              ) : null}
-            </div>
+        {isPrepaidSettled && !hasPendingPaymentReview && itemCount > 0 ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3.5 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Pembayaran sudah masuk, tapi bon masih terbuka untuk tambah item. Tutup bon setelah selesai.
+            </span>
           </div>
         ) : null}
 
@@ -2551,51 +2536,112 @@ function DirectSaleControlHub({
           </div>
         ) : null}
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white shadow-sm dark:border-white/10 dark:bg-[#0f172a]">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                Total transaksi
-              </p>
-              <p className="mt-1 text-2xl font-semibold">
-                <span className="mr-1 text-base text-blue-400">Rp</span>
-                {formatIDR(Number(order.grand_total || 0))}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {showReceiptCta ? (
-                <Button
-                  variant="outline"
-                  onClick={() => void handlePrintReceipt()}
-                  disabled={!canUseReceipt}
-                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
-                >
-                  <Printer size={14} className="mr-2" /> Cetak nota
-                </Button>
-              ) : null}
+      </div>
+
+      {/* Bottom action bar ala mobile: Tambah item + Bayar & tutup / Tutup bon. */}
+      {showReceiptCta || canAddItems || canProcessPayment || canClose ? (
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950">
+          {showReceiptCta ? (
+            <Button
+              variant="outline"
+              onClick={() => void handlePrintReceipt()}
+              disabled={!canUseReceipt}
+              className="h-12 w-full rounded-xl border-[var(--bookinaja-200)] bg-[var(--bookinaja-50)] text-sm font-semibold text-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-100)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+            >
+              <Printer className="mr-2 h-4 w-4" /> Cetak nota
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2.5">
               {canMarkPending ? (
                 <Button
                   variant="outline"
+                  size="icon"
                   onClick={() => void handleMarkPending()}
                   disabled={busy}
-                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
+                  title="Tandai pending"
+                  className="h-12 w-12 shrink-0 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
                 >
-                  Tandai pending
+                  <Clock3 className="h-5 w-5" />
                 </Button>
               ) : null}
-              {canClose ? (
+              {canAddItems ? (
                 <Button
-                  onClick={() => void handleCloseOrder()}
+                  variant="outline"
+                  onClick={() => setAddItemsOpen(true)}
                   disabled={busy || paymentProcessing}
-                  className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                  className="h-12 flex-1 rounded-xl border-[var(--bookinaja-300)] text-sm font-semibold text-[var(--bookinaja-700)] hover:bg-[var(--bookinaja-50)] dark:border-white/15 dark:text-white dark:hover:bg-white/10"
                 >
-                  {busy ? "Memproses..." : "Tutup transaksi"}
+                  <Plus className="mr-1.5 h-5 w-5" /> Tambah item
+                </Button>
+              ) : null}
+              {isPrepaidSettled ? (
+                canClose ? (
+                  <Button
+                    onClick={() => void handleCloseOrder()}
+                    disabled={busy || paymentProcessing}
+                    className="h-12 flex-1 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <CheckCircle2 className="mr-1.5 h-5 w-5" />
+                    {busy ? "Memproses..." : "Tutup bon"}
+                  </Button>
+                ) : null
+              ) : canProcessPayment ? (
+                <Button
+                  onClick={() => setPayOpen(true)}
+                  disabled={busy || paymentProcessing || hasPendingPaymentReview}
+                  className="h-12 flex-1 rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                >
+                  <ReceiptText className="mr-1.5 h-5 w-5" /> Bayar &amp; tutup
                 </Button>
               ) : null}
             </div>
-          </div>
+          )}
         </div>
-      </div>
+      ) : null}
+
+      {/* Sheet metode bayar (dibuka dari "Bayar & tutup") — paritas mobile. */}
+      <Dialog open={payOpen} onOpenChange={setPayOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bayar &amp; tutup</DialogTitle>
+            <DialogDescription>
+              Sisa tagihan Rp{formatIDR(balanceDue)} · pilih metode pembayaran.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <PaymentMethodSelector
+              methods={selectablePaymentMethods}
+              selectedCode={selectedPaymentMethodDetail?.code}
+              onSelect={setSelectedPaymentMethod}
+            />
+            <PaymentMethodDetails method={selectedPaymentMethodDetail} />
+            {paymentDisabledReason ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">{paymentDisabledReason}</p>
+            ) : null}
+            <Button
+              onClick={() => void handleProceedPayment()}
+              disabled={Boolean(paymentDisabledReason || paymentProcessing || !selectedPaymentMethodDetail)}
+              className="h-12 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+            >
+              {paymentProcessing
+                ? "Memproses..."
+                : selectedPaymentMethodDetail?.code === "cash"
+                  ? "Terima cash & tutup"
+                  : selectedPaymentMethodDetail?.verification_type === "auto"
+                    ? "Lanjut ke gateway"
+                    : "Buat pembayaran manual"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Katalog tambah item ke order kasir (POST /sales-orders/:id/items). */}
+      <FnBCatalogDialog
+        open={addItemsOpen}
+        onOpenChange={setAddItemsOpen}
+        menuItems={menuItems}
+        onConfirmOrder={handleAddItems}
+      />
     </div>
   );
 }
@@ -2617,9 +2663,11 @@ export function POSControlHub({
     return (
       <DirectSaleControlHub
         order={action.data}
+        menuItems={menuItems}
         onRefresh={onRefresh}
         canWriteBookings={canWriteBookings}
         canSettleCash={canSettleCash}
+        canManageFnb={canManageFnb}
         canUseReceiptActions={canUseReceiptActions}
         onClose={onClose}
       />
