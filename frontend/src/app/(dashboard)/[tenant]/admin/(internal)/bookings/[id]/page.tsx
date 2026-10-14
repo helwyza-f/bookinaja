@@ -23,6 +23,9 @@ import {
   ExternalLink,
   ImageIcon,
   Pencil,
+  Landmark,
+  QrCode,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
@@ -117,6 +120,8 @@ type BookingPaymentMethod = {
   display_name: string;
   verification_type: string;
   instructions?: string;
+  metadata?: Record<string, string>;
+  is_active?: boolean;
 };
 
 type BookingPaymentAttempt = {
@@ -266,6 +271,17 @@ function quickCashAmounts(total: number) {
   return Array.from(out)
     .sort((a, b) => a - b)
     .slice(0, 4);
+}
+
+// Ikon per metode bayar — paritas _methodIcon mobile.
+function paymentMethodIcon(code?: string): LucideIcon {
+  const normalized = String(code || "").toLowerCase();
+  if (normalized === "cash") return Wallet;
+  if (normalized.includes("qris") || normalized.includes("qr")) return QrCode;
+  if (normalized.includes("bank") || normalized.includes("transfer") || normalized.includes("va")) {
+    return Landmark;
+  }
+  return CreditCard;
 }
 
 function adminSessionStatusMeta(status?: string) {
@@ -688,6 +704,9 @@ export default function BookingDetailPage() {
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [depositCash, setDepositCash] = useState("");
+  const [settleSheetOpen, setSettleSheetOpen] = useState(false);
+  const [settleMethod, setSettleMethod] = useState("");
+  const [settleCash, setSettleCash] = useState("");
   const hasPendingManualVerification = pendingManualAttempts.length > 0;
   const isPaymentSettled =
     booking?.payment_status === "settled" ||
@@ -712,6 +731,12 @@ export default function BookingDetailPage() {
       String(item.status || "").toLowerCase(),
     ),
   );
+  // Metode pelunasan (sheet) — paritas sheet bayar mobile.
+  const settleMethods = (booking?.payment_methods || []).filter(
+    (item) => item.is_active !== false,
+  );
+  const selectedSettleDetail =
+    settleMethods.find((item) => item.code === settleMethod) || null;
   const countdownData = useMemo(() => {
     if (!booking) return null;
     const start = parseISO(booking.start_time);
@@ -960,7 +985,7 @@ export default function BookingDetailPage() {
       title: "Pelunasan",
       description: "Selesaikan tagihan.",
       icon: CreditCard,
-      onClick: () => router.push(`/admin/bookings/${booking.id}/payment`),
+      onClick: () => openSettleSheet(),
       disabled: updating || !canSettleCash,
       tone: "dark",
     });
@@ -1290,6 +1315,47 @@ export default function BookingDetailPage() {
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Gagal mencatat DP");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const openSettleSheet = () => {
+    setSettleMethod(
+      (settleMethods.find((item) => item.code === "cash") || settleMethods[0])?.code || "",
+    );
+    setSettleCash("");
+    setSettleSheetOpen(true);
+  };
+
+  // Pelunasan via sheet — paritas sheet bayar mobile. Cash → settle-cash;
+  // manual (transfer/QRIS) → manual-payment (scope settlement) lalu verifikasi
+  // di section "Perlu verifikasi"; gateway (auto) → halaman /payment (Snap).
+  const handleSettlePayment = async () => {
+    if (!booking || !selectedSettleDetail) return;
+    if (selectedSettleDetail.verification_type === "auto") {
+      router.push(`/admin/bookings/${booking.id}/payment`);
+      return;
+    }
+    setUpdating(true);
+    try {
+      if (selectedSettleDetail.code === "cash") {
+        await api.post(`/bookings/${booking.id}/settle-cash`);
+        toast.success("Pelunasan cash berhasil");
+      } else {
+        const res = await api.post(`/bookings/${booking.id}/manual-payment`, {
+          booking_id: booking.id,
+          scope: "settlement",
+          method: selectedSettleDetail.code,
+        });
+        toast.success(`Transaksi manual dibuat (${res.data?.reference || ""})`);
+      }
+      setSettleSheetOpen(false);
+      setSettleCash("");
+      fetchDetail();
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal memproses pelunasan");
     } finally {
       setUpdating(false);
     }
@@ -2329,6 +2395,252 @@ export default function BookingDetailPage() {
                   {updating ? "Memproses..." : "Simpan"}
                 </Button>
               </div>
+            </DialogContent>
+          </Dialog>
+
+          {/* Sheet Pelunasan — paritas sheet bayar mobile: Total tagihan, metode
+              (Tunai dulu), uang diterima + kembalian (cash), detail metode, CTA. */}
+          <Dialog
+            open={settleSheetOpen}
+            onOpenChange={(open) => {
+              setSettleSheetOpen(open);
+              if (!open) setSettleCash("");
+            }}
+          >
+            <DialogContent
+              className="overflow-hidden rounded-3xl p-0 sm:max-w-lg"
+              onOpenAutoFocus={(event) => event.preventDefault()}
+            >
+              <DialogHeader className="border-b border-slate-200 px-6 py-5 text-left dark:border-white/10">
+                <DialogTitle>Lunasi pembayaran</DialogTitle>
+                <DialogDescription>
+                  Pilih metode untuk menyelesaikan sisa tagihan booking.
+                </DialogDescription>
+              </DialogHeader>
+              {(() => {
+                const amount = Number(booking?.balance_due || 0);
+                const isCash = selectedSettleDetail?.code === "cash";
+                const isAuto = selectedSettleDetail?.verification_type === "auto";
+                const received = parseThousands(settleCash);
+                const change = received - amount;
+                const cashShort = isCash && received > 0 && change < 0;
+                // Urutkan: Tunai dulu, lalu metode lain (paritas mobile).
+                const orderedMethods = [...settleMethods].sort((a, b) =>
+                  a.code === "cash" ? -1 : b.code === "cash" ? 1 : 0,
+                );
+                return (
+                  <>
+                    <div className="space-y-4 px-6 py-5">
+                      {/* Total tagihan */}
+                      <div className="rounded-2xl bg-[var(--bookinaja-50)] px-4 py-4 dark:bg-[var(--bookinaja-500)]/10">
+                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          Sisa tagihan
+                        </p>
+                        <p className="mt-0.5 text-2xl font-extrabold text-slate-950 dark:text-white">
+                          Rp{formatIDR(amount)}
+                        </p>
+                      </div>
+
+                      {/* Metode pembayaran */}
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                          Metode pembayaran
+                        </p>
+                        {orderedMethods.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-4 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                            Belum ada metode pembayaran aktif untuk tenant ini.
+                          </div>
+                        ) : (
+                          orderedMethods.map((method) => {
+                            const Icon = paymentMethodIcon(method.code);
+                            const on = settleMethod === method.code;
+                            const auto = method.verification_type === "auto";
+                            return (
+                              <button
+                                key={method.code}
+                                type="button"
+                                onClick={() => setSettleMethod(method.code)}
+                                className={cn(
+                                  "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition",
+                                  on
+                                    ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-white/5"
+                                    : "border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5",
+                                )}
+                              >
+                                <Icon
+                                  className={cn(
+                                    "h-5 w-5 shrink-0",
+                                    on
+                                      ? "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]"
+                                      : "text-slate-400",
+                                  )}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    className={cn(
+                                      "truncate text-sm font-semibold",
+                                      on
+                                        ? "text-[var(--bookinaja-700)] dark:text-white"
+                                        : "text-slate-900 dark:text-white",
+                                    )}
+                                  >
+                                    {method.code === "cash" ? "Tunai (cash)" : method.display_name}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-400">
+                                    {method.code === "cash"
+                                      ? "Bayar langsung di tempat"
+                                      : auto
+                                        ? "Gateway online · otomatis"
+                                        : "Bukti · menunggu verifikasi"}
+                                  </p>
+                                </div>
+                                {on ? (
+                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-300)]" />
+                                ) : null}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {/* Tunai: uang diterima + kembalian (display-only) */}
+                      {isCash ? (
+                        <div className="space-y-2">
+                          <label className="text-sm font-semibold text-slate-900 dark:text-white">
+                            Uang diterima (opsional)
+                          </label>
+                          <div className="relative">
+                            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                              Rp
+                            </span>
+                            <input
+                              inputMode="numeric"
+                              value={settleCash}
+                              onChange={(event) =>
+                                setSettleCash(
+                                  parseThousands(event.target.value) > 0
+                                    ? formatIDR(parseThousands(event.target.value))
+                                    : "",
+                                )
+                              }
+                              placeholder="Ketik jumlah uang"
+                              className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-4 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                            />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {quickCashAmounts(amount).map((value) => {
+                              const on = received === value;
+                              return (
+                                <button
+                                  key={value}
+                                  type="button"
+                                  onClick={() => setSettleCash(on ? "" : formatIDR(value))}
+                                  className={cn(
+                                    "rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition",
+                                    on
+                                      ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-white/10 dark:text-white"
+                                      : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300",
+                                  )}
+                                >
+                                  Rp{formatIDR(value)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {received > 0 ? (
+                            <div
+                              className={cn(
+                                "flex items-center justify-between rounded-2xl border px-4 py-3",
+                                change >= 0
+                                  ? "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5"
+                                  : "border-rose-300 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-950/20",
+                              )}
+                            >
+                              <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                                {change >= 0 ? "Kembalian" : "Uang kurang"}
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-lg font-bold",
+                                  change >= 0
+                                    ? "text-slate-950 dark:text-white"
+                                    : "text-rose-600 dark:text-rose-400",
+                                )}
+                              >
+                                Rp{formatIDR(Math.abs(change))}
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {/* Detail metode non-tunai (bank / QRIS / instruksi) */}
+                      {selectedSettleDetail && !isCash ? (
+                        <div className="space-y-3">
+                          {selectedSettleDetail.code === "bank_transfer" ? (
+                            <div className="grid gap-2 sm:grid-cols-3">
+                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+                                <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">Bank</p>
+                                <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
+                                  {selectedSettleDetail.metadata?.bank_name || "-"}
+                                </p>
+                              </div>
+                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+                                <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">No. Rekening</p>
+                                <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
+                                  {selectedSettleDetail.metadata?.account_number || "-"}
+                                </p>
+                              </div>
+                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+                                <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">Atas Nama</p>
+                                <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
+                                  {selectedSettleDetail.metadata?.account_name || "-"}
+                                </p>
+                              </div>
+                            </div>
+                          ) : null}
+                          {selectedSettleDetail.code === "qris_static" &&
+                          selectedSettleDetail.metadata?.qr_image_url ? (
+                            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={selectedSettleDetail.metadata.qr_image_url}
+                                alt="QRIS statis"
+                                className="mx-auto aspect-square w-48 object-contain"
+                              />
+                            </div>
+                          ) : null}
+                          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                            {isAuto
+                              ? "Pembayaran online lewat gateway. Lanjut ke halaman pembayaran untuk menyelesaikan."
+                              : selectedSettleDetail.instructions ||
+                                "Transaksi manual akan dibuat lalu menunggu verifikasi admin."}
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4 dark:border-white/10">
+                      <Button type="button" variant="outline" className="rounded-2xl" onClick={() => setSettleSheetOpen(false)} disabled={updating}>
+                        Batal
+                      </Button>
+                      <Button
+                        type="button"
+                        className="rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
+                        onClick={() => void handleSettlePayment()}
+                        disabled={updating || cashShort || !selectedSettleDetail}
+                      >
+                        {updating
+                          ? "Memproses..."
+                          : isAuto
+                            ? "Lanjut ke gateway"
+                            : isCash
+                              ? "Lunasi pembayaran"
+                              : "Buat transaksi manual"}
+                      </Button>
+                    </div>
+                  </>
+                );
+              })()}
             </DialogContent>
           </Dialog>
       </div>
