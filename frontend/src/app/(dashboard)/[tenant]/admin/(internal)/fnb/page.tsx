@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 // Halaman Menu/Katalog admin web — KELOLA KATALOG SAJA (mirror mobile
 // fnb_menu_screen.dart). Jualan pindah ke Kasir (/admin/kasir) & POS booking
-// (/admin/pos); daftar transaksi ke Pesanan (/admin/kasir/pesanan) & Laporan.
+// (/admin/pos); daftar transaksi ke Pesanan (/admin/pos) & Laporan.
 // Istilah adaptif jenis bisnis via catalogLabels (Menu vs Produk/Katalog).
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";

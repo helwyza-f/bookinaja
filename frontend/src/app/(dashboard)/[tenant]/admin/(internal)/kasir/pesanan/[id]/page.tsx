@@ -295,7 +295,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4 pb-28 md:p-6">
       <Link
-        href="/admin/kasir/pesanan"
+        href="/admin/pos"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
       >
         <ArrowLeft className="h-4 w-4" /> Pesanan
