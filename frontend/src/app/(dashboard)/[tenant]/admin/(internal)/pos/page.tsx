@@ -6,15 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Clock,
   MonitorPlay,
   ChevronRight,
   User as UserIcon,
   Search,
-  Timer,
   AlertTriangle,
   ChevronLeft,
   ShoppingCart,
+  Wallet,
   Plus,
   History,
   ReceiptText,
@@ -284,51 +283,6 @@ function getStatusMeta(item: POSFeedItem, now: Date) {
   };
 }
 
-function getActionHint(item: POSFeedItem, now: Date) {
-  if (isSalesOrderItem(item)) return item.action_label || "Buka transaksi";
-  const paymentStatus = String(item.payment_status || "").toLowerCase();
-  const hasDepositOverride = Boolean(item.deposit_override_active);
-  if (paymentStatus === "awaiting_verification") return "Review bukti bayar";
-  if (
-    ["pending", "confirmed"].includes(String(item.status || "").toLowerCase()) &&
-    ["pending", "partial_paid", "unpaid", "failed", "expired"].includes(paymentStatus)
-  ) {
-    return hasDepositOverride ? "Bayar penuh di akhir" : "Tuntaskan pembayaran";
-  }
-  if (needsBookingSettlement(item)) return "Tutup tagihan booking";
-  if (isActiveBooking(item)) return "Buka kontrol sesi";
-  if (isUpcomingBooking(item, now)) return "Review booking sebelum mulai";
-  return item.action_label || "Lihat detail";
-}
-
-function getRelativeWindow(item: POSFeedItem, now: Date) {
-  if (isSalesOrderItem(item)) {
-    const status = String(item.status || "").toLowerCase();
-    const paymentStatus = String(item.payment_status || "").toLowerCase();
-    if (paymentStatus === "awaiting_verification") return "Review admin";
-    if (status === "pending_payment") return "Tunggu pembayaran";
-    if (status === "paid") return "Siap ditutup";
-    return "Order langsung";
-  }
-
-  if (isActiveBooking(item) && item.end_time) {
-    const remaining = differenceInMinutes(new Date(item.end_time), now);
-    if (remaining <= 0) return "Waktu habis";
-    if (remaining < 60) return `${remaining} menit lagi`;
-    return `${Math.floor(remaining / 60)}j ${remaining % 60}m lagi`;
-  }
-
-  if (item.scheduled_at) {
-    if (Boolean(item.deposit_override_active)) return "Tanpa DP";
-    const untilStart = differenceInMinutes(new Date(item.scheduled_at), now);
-    if (untilStart <= 0) return "Siap ditangani";
-    if (untilStart < 60) return `${untilStart} menit lagi`;
-    return `${Math.floor(untilStart / 60)}j ${untilStart % 60}m lagi`;
-  }
-
-  return "Perlu aksi";
-}
-
 function requiresVerification(item: POSFeedItem) {
   return (
     String(item.payment_status || "").toLowerCase() === "awaiting_verification"
@@ -339,124 +293,6 @@ function isOpenSalesOrder(item: POSFeedItem) {
   if (!isSalesOrderItem(item)) return false;
   const status = String(item.status || "").toLowerCase();
   return status !== "completed" && status !== "closed" && status !== "cancelled";
-}
-
-function EmptyLane({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center dark:border-white/10 dark:bg-[#0f0f17]">
-      <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-        {title}
-      </div>
-      <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        {description}
-      </div>
-    </div>
-  );
-}
-
-function ActionLane({
-  title,
-  description,
-  badge,
-  items,
-  now,
-  selectedKey,
-  onOpen,
-  emptyTitle,
-  emptyDescription,
-  variant = "stack",
-  accent = "slate",
-}: {
-  title: string;
-  description: string;
-  badge: string;
-  items: POSFeedItem[];
-  now: Date;
-  selectedKey: string | null;
-  onOpen: (item: POSFeedItem) => void;
-  emptyTitle: string;
-  emptyDescription: string;
-  variant?: "stack" | "column";
-  accent?: "amber" | "emerald" | "blue" | "slate";
-}) {
-  const dot =
-    accent === "amber"
-      ? "bg-amber-500"
-      : accent === "emerald"
-        ? "bg-emerald-500"
-        : accent === "blue"
-          ? "bg-[var(--bookinaja-500)]"
-          : "bg-slate-400";
-
-  if (variant === "column") {
-    return (
-      <section className="flex min-h-[120px] flex-col rounded-2xl border border-slate-200 bg-slate-50/60 dark:border-white/10 dark:bg-white/[0.02]">
-        <div className="flex items-center gap-2 border-b border-slate-200/70 px-3.5 py-3 dark:border-white/10">
-          <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />
-          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">{title}</h2>
-          <span className="ml-auto rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
-            {items.length}
-          </span>
-        </div>
-        <div className="flex flex-1 flex-col gap-2.5 p-3">
-          {items.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 px-3 py-8 text-center text-xs text-slate-400 dark:border-white/10">
-              {emptyTitle || "Kosong"}
-            </div>
-          ) : (
-            items.map((item) => (
-              <ActionCard
-                key={`${item.kind}:${item.id}`}
-                item={item}
-                now={now}
-                isSelected={selectedKey === `${item.kind}:${item.id}`}
-                onOpen={() => onOpen(item)}
-              />
-            ))
-          )}
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-            {title}
-          </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {description}
-          </p>
-        </div>
-        <Badge className="rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-          {badge}
-        </Badge>
-      </div>
-      {items.length === 0 ? (
-        <EmptyLane title={emptyTitle} description={emptyDescription} />
-      ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {items.map((item) => (
-            <ActionCard
-              key={`${item.kind}:${item.id}`}
-              item={item}
-              now={now}
-              isSelected={selectedKey === `${item.kind}:${item.id}`}
-              onOpen={() => onOpen(item)}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
 }
 
 function compareActionItems(a: POSFeedItem, b: POSFeedItem) {
@@ -471,7 +307,9 @@ function compareActionItems(a: POSFeedItem, b: POSFeedItem) {
   return new Date(aDate).getTime() - new Date(bDate).getTime();
 }
 
-function ActionCard({
+// Kartu order ringkas — satu baris, mirror `_OpenOrderCard` beranda Pesanan
+// mobile: avatar kanal, no/nama + pill status, meta, total + sisa, chevron.
+function OrderRow({
   item,
   now,
   isSelected,
@@ -482,106 +320,64 @@ function ActionCard({
   isSelected: boolean;
   onOpen: () => void;
 }) {
-  const statusMeta = getStatusMeta(item, now);
   const isSales = isSalesOrderItem(item);
-  const startLabel = item.scheduled_at
+  const statusMeta = getStatusMeta(item, now);
+  const total = getItemTotal(item);
+  const balance = Number(item.balance_due || 0);
+  const timeLabel = item.scheduled_at
     ? formatTenantTime(item.scheduled_at, "Asia/Jakarta", "HH:mm")
-    : "Langsung";
-  const endLabel = item.end_time
-    ? formatTenantTime(item.end_time, "Asia/Jakarta", "HH:mm")
-    : "Kasir";
-  const amountLabel = isSales
-    ? Number(item.balance_due || 0) > 0
-      ? Number(item.balance_due || 0)
-      : getItemTotal(item)
-    : needsBookingSettlement(item)
-    ? Number(item.balance_due || 0)
-    : getItemTotal(item);
+    : "";
+  const channelLabel = item.resource_name || (isSales ? "Counter POS" : "Unit");
+  const meta = [channelLabel, timeLabel].filter(Boolean).join(" · ");
 
   return (
     <button
       type="button"
       onClick={onOpen}
       className={cn(
-        "group w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] hover:bg-slate-50 dark:bg-[#0f0f17] dark:hover:bg-white/[0.03]",
-        statusMeta.toneClass,
-        isSelected && "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.18)]",
+        "group flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-sm transition-colors hover:border-[var(--bookinaja-300)] hover:bg-slate-50 dark:border-white/10 dark:bg-[#0f0f17] dark:hover:bg-white/[0.03]",
+        isSelected &&
+          "border-[var(--bookinaja-400)] ring-2 ring-[color:rgba(59,130,246,0.18)]",
       )}
     >
-      <div className={cn("h-1 w-full", statusMeta.lineClass)} />
-      <div className="space-y-4 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/80 text-slate-700 shadow-sm dark:bg-white/10 dark:text-white">
-                {isSales ? <ShoppingCart className="h-4 w-4" /> : <UserIcon className="h-4 w-4" />}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-                    {item.customer_name || (isSales ? "Walk-in order" : "Customer")}
-                  </p>
-                  <Badge
-                    className={cn(
-                      "shrink-0 rounded-full border-none text-[10px] font-semibold",
-                      isSales
-                        ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
-                        : "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200",
-                    )}
-                  >
-                    {isSales ? "Direct sale" : "Booking timed"}
-                  </Badge>
-                </div>
-                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                  {item.resource_name || (isSales ? "Counter POS" : "Unit")}
-                </p>
-              </div>
-            </div>
-          </div>
-          <Badge className={cn("rounded-full border-none text-[10px] font-semibold", statusMeta.className)}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+        {isSales ? (
+          <ShoppingCart className="h-5 w-5" />
+        ) : (
+          <UserIcon className="h-5 w-5" />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <p className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+            {item.customer_name || (isSales ? "Walk-in order" : "Customer")}
+          </p>
+          <Badge
+            className={cn(
+              "shrink-0 rounded-full border-none text-[10px] font-semibold",
+              statusMeta.className,
+            )}
+          >
             {statusMeta.label}
           </Badge>
         </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-lg bg-white/80 px-3 py-2 dark:bg-white/5">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {isSales ? "Mode" : "Waktu"}
-            </p>
-            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
-              <Clock className="h-3.5 w-3.5 text-[var(--bookinaja-600)]" />
-              {isSales ? "Direct sale" : `${startLabel} - ${endLabel}`}
-            </p>
-          </div>
-          <div className="rounded-lg bg-white/80 px-3 py-2 dark:bg-white/5">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Kondisi
-            </p>
-            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
-              <Timer className="h-3.5 w-3.5 text-[var(--bookinaja-600)]" />
-              {getRelativeWindow(item, now)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-slate-200/70 pt-3 dark:border-white/10">
-          <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {Number(item.balance_due || 0) > 0 ? "Sisa tagihan" : "Nilai transaksi"}
-            </p>
-            <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-              Rp{new Intl.NumberFormat("id-ID").format(amountLabel)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Aksi</p>
-            <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              {getActionHint(item, now)}
-              <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </div>
-          </div>
+        {meta ? (
+          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+            {meta}
+          </p>
+        ) : null}
+        <div className="mt-1.5 flex items-center gap-2">
+          <span className="text-sm font-bold tabular-nums text-slate-950 dark:text-white">
+            Rp{new Intl.NumberFormat("id-ID").format(total)}
+          </span>
+          {balance > 0 ? (
+            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+              Sisa Rp{new Intl.NumberFormat("id-ID").format(balance)}
+            </span>
+          ) : null}
         </div>
       </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
     </button>
   );
 }
@@ -945,6 +741,25 @@ export default function POSPage() {
     return { priority, active, upcoming, backlog };
   }, [filteredActions, now]);
 
+  // Daftar datar (mirror beranda Pesanan mobile): urut prioritas → berjalan →
+  // siap → lainnya, tanpa papan 3-kolom. Satu sumber untuk list & summary.
+  const orderedActions = useMemo(
+    () => [
+      ...operationalLanes.priority,
+      ...operationalLanes.active,
+      ...operationalLanes.upcoming,
+      ...operationalLanes.backlog,
+    ],
+    [operationalLanes],
+  );
+  const outstandingTotal = useMemo(
+    () =>
+      orderedActions.reduce(
+        (sum, item) => sum + Math.max(0, Number(item.balance_due || 0)),
+        0,
+      ),
+    [orderedActions],
+  );
 
   const closeDetail = () => {
     setSelectedAction(null);
@@ -1152,29 +967,25 @@ export default function POSPage() {
         )
       ) : (
       <>
-      <div className={cn("grid gap-2.5", isPosOnly ? "md:grid-cols-1" : "md:grid-cols-3 xl:grid-cols-3")}>
-        <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Perlu tindakan</div>
-          <div className="mt-1.5 text-lg font-semibold text-orange-600 md:text-xl">
-            {operationalLanes.priority.length}
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <Card className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+            <ShoppingCart className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Perlu tindakan</div>
+            <div className="text-lg font-bold text-slate-950 dark:text-white">{operationalLanes.priority.length}</div>
           </div>
         </Card>
-        {!isPosOnly ? (
-          <>
-            <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Sedang berjalan</div>
-              <div className="mt-1.5 text-lg font-semibold text-emerald-600 md:text-xl">
-                {operationalLanes.active.length}
-              </div>
-            </Card>
-            <Card className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17] md:p-3.5">
-              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Siap mulai</div>
-              <div className="mt-1.5 text-lg font-semibold text-[var(--bookinaja-600)] md:text-xl">
-                {operationalLanes.upcoming.length}
-              </div>
-            </Card>
-          </>
-        ) : null}
+        <Card className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[color:rgba(59,130,246,0.10)] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
+            <Wallet className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Belum tertagih</div>
+            <div className="truncate text-lg font-bold text-slate-950 dark:text-white">Rp{new Intl.NumberFormat("id-ID").format(outstandingTotal)}</div>
+          </div>
+        </Card>
       </div>
 
       {!canReadPos ? (
@@ -1188,94 +999,34 @@ export default function POSPage() {
           </p>
         </div>
       ) : loading ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {[...Array(9)].map((_, i) => (
-            <Card
-              key={i}
-              className="h-52 overflow-hidden rounded-xl border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950"
-            >
-              <Skeleton className="h-1 w-full" />
-              <div className="space-y-4 p-4">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-16 w-full rounded-lg" />
-                <Skeleton className="h-14 w-full rounded-lg" />
-                <Skeleton className="h-8 w-24 rounded-lg" />
-              </div>
-            </Card>
+        <div className="space-y-2.5">
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} className="h-[72px] w-full rounded-xl" />
           ))}
         </div>
-      ) : filteredActions.length === 0 ? (
+      ) : orderedActions.length === 0 ? (
         <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 bg-white text-center shadow-sm dark:border-white/10 dark:bg-[#0f0f17]">
           <MonitorPlay size={34} className="text-slate-300" />
           <h3 className="text-base font-semibold text-slate-700 dark:text-slate-200">
-            Tidak ada transaksi untuk action desk
+            Tidak ada pesanan aktif
           </h3>
-          <p className="text-sm text-slate-500">
+          <p className="max-w-sm text-sm text-slate-500">
             {isPosOnly
               ? "Transaksi POS yang masih perlu ditindak akan muncul di sini."
-              : "Yang tampil di sini hanya booking atau transaksi POS yang masih perlu ditindak."}
+              : "Booking atau transaksi POS yang masih perlu ditindak akan muncul di sini."}
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className={cn("grid gap-3", isPosOnly ? "lg:grid-cols-1" : "lg:grid-cols-3")}>
-            <ActionLane
-              variant="column"
-              accent="amber"
-              title="Perlu tindakan"
-              description=""
-              badge={`${operationalLanes.priority.length}`}
-              items={operationalLanes.priority}
+        <div className="space-y-2.5">
+          {orderedActions.map((item) => (
+            <OrderRow
+              key={`${item.kind}:${item.id}`}
+              item={item}
               now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle="Tidak ada prioritas"
-              emptyDescription=""
+              isSelected={selectedKey === `${item.kind}:${item.id}`}
+              onOpen={() => void openActionDetail(item)}
             />
-            {!isPosOnly ? (
-              <>
-                <ActionLane
-                  variant="column"
-                  accent="emerald"
-                  title="Sedang berjalan"
-                  description=""
-                  badge={`${operationalLanes.active.length}`}
-                  items={operationalLanes.active}
-                  now={now}
-                  selectedKey={selectedKey}
-                  onOpen={(item) => void openActionDetail(item)}
-                  emptyTitle="Belum ada sesi aktif"
-                  emptyDescription=""
-                />
-                <ActionLane
-                  variant="column"
-                  accent="blue"
-                  title="Siap mulai"
-                  description=""
-                  badge={`${operationalLanes.upcoming.length}`}
-                  items={operationalLanes.upcoming}
-                  now={now}
-                  selectedKey={selectedKey}
-                  onOpen={(item) => void openActionDetail(item)}
-                  emptyTitle="Tidak ada booking dekat"
-                  emptyDescription=""
-                />
-              </>
-            ) : null}
-          </div>
-          {operationalLanes.backlog.length > 0 ? (
-            <ActionLane
-              title="Lainnya"
-              description="Transaksi yang masih perlu dipantau tapi bukan lane utama operasional."
-              badge={`${operationalLanes.backlog.length} item`}
-              items={operationalLanes.backlog}
-              now={now}
-              selectedKey={selectedKey}
-              onOpen={(item) => void openActionDetail(item)}
-              emptyTitle=""
-              emptyDescription=""
-            />
-          ) : null}
+          ))}
         </div>
       )}
       </>
