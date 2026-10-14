@@ -340,7 +340,7 @@ export default function ReportsIndexPage() {
         Laporan
       </p>
 
-      <section className="space-y-2">
+      <section className="space-y-3">
         {reportMenus.map((item) => {
           const Icon = item.icon;
           return (
