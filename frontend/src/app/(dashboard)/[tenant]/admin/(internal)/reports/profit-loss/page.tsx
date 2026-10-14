@@ -71,41 +71,34 @@ export default function ProfitLossReportPage() {
   ];
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-950 md:flex-row md:items-end md:justify-between">
-        <div>
-          <Button asChild variant="ghost" className="-ml-3 mb-2 gap-2 rounded-xl">
-            <Link href="/admin/reports">
-              <ArrowLeft className="h-4 w-4" />
-              Laporan
-            </Link>
-          </Button>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-            Laporan
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-            Laba rugi
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Ringkasan omzet dikurangi pengeluaran untuk periode terpilih.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="date"
-            value={range.from}
-            onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
-            className="rounded-xl"
-          />
-          <span className="text-sm text-slate-400">—</span>
-          <Input
-            type="date"
-            value={range.to}
-            onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
-            className="rounded-xl"
-          />
-        </div>
-      </header>
+    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
+      <Button asChild variant="ghost" className="-ml-2 gap-2 rounded-xl text-slate-500">
+        <Link href="/admin/reports">
+          <ArrowLeft className="h-4 w-4" />
+          Laporan
+        </Link>
+      </Button>
+      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+        <h1 className="text-xl font-extrabold tracking-tight text-white">Laba rugi</h1>
+        <p className="mt-1 max-w-2xl text-xs leading-5 text-white/70">
+          Ringkasan omzet dikurangi pengeluaran untuk periode terpilih.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="date"
+          value={range.from}
+          onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
+          className="h-9 w-auto rounded-lg text-xs"
+        />
+        <span className="text-sm text-slate-400">—</span>
+        <Input
+          type="date"
+          value={range.to}
+          onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
+          className="h-9 w-auto rounded-lg text-xs"
+        />
+      </div>
 
       <Card
         className={cn(

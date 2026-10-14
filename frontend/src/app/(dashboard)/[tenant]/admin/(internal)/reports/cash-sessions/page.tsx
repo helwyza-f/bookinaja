@@ -4,7 +4,7 @@
 // Mirror `rekap_kas_screen.dart` mobile. GET /admin/cash/sessions?month=YYYY-MM.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Wallet } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -116,16 +116,19 @@ export default function CashSessionsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-            Rekap Kas &amp; Shift
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Riwayat sesi kas — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.
-          </p>
-        </div>
-      </header>
+      <Link
+        href="/admin/reports"
+        className="-ml-1 inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Laporan
+      </Link>
+      <div className="rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+        <h1 className="text-xl font-extrabold tracking-tight text-white">Rekap Kas &amp; Shift</h1>
+        <p className="mt-1 text-xs leading-5 text-white/70">
+          Riwayat sesi kas — modal awal, penjualan, kas masuk/keluar, dan selisih tutup buku.
+        </p>
+      </div>
 
       {/* Bar bulan */}
       <div className="flex items-center gap-2">
