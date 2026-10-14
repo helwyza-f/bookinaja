@@ -282,7 +282,8 @@ function useMidtransSnap() {
   return { midtransReady, waitForSnap: snapWait };
 }
 
-// Chip status ala DetailHeroChip mobile: pil abu dengan titik warna / ikon opsional.
+// Chip hero ala DetailHeroChip mobile: pil putih transparan di atas gradient
+// biru, dengan titik warna ber-glow atau ikon.
 function DetailChip({
   label,
   dot,
@@ -293,11 +294,14 @@ function DetailChip({
   icon?: LucideIcon;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
       {dot ? (
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} />
+        <span
+          className="h-[7px] w-[7px] shrink-0 rounded-full"
+          style={{ backgroundColor: dot, boxShadow: `0 0 4px 1px ${dot}80` }}
+        />
       ) : null}
-      {Icon ? <Icon className="h-3 w-3 shrink-0 text-slate-500 dark:text-slate-400" /> : null}
+      {Icon ? <Icon className="h-3 w-3 shrink-0 text-white/90" /> : null}
       {label}
     </span>
   );
@@ -2246,32 +2250,27 @@ function DirectSaleControlHub({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
-      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 dark:border-white/10 dark:bg-slate-950">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Badge className="rounded-full border-none bg-[var(--bookinaja-600)] text-white">
-                Kasir
-              </Badge>
+      {/* Hero gradient biru brand — paritas DetailHero mobile: chip status di
+          atas, no. order besar putih, waktu sebagai subjudul. */}
+      <div className="shrink-0 bg-gradient-to-br from-[#1C47C9] to-[#12224A] px-4 py-4 shadow-[0_10px_24px_-12px_rgba(13,21,38,0.6)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <DetailChip label={orderStatusLabel} dot={orderStatusDot} />
+              <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
+              <DetailChip label={methodLabel} icon={Wallet} />
               {hasMixedResources ? (
-                <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
-                  {resourceNames.length} resource
-                </Badge>
+                <DetailChip label={`${resourceNames.length} resource`} />
               ) : null}
             </div>
-            <h2 className="mt-3 truncate text-base font-semibold text-slate-950 dark:text-white">
+            <h2 className="mt-3 truncate text-xl font-extrabold tracking-tight text-white">
               {order.order_number || order.resource_name || "Transaksi kasir"}
             </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs font-medium text-white/70">
               {order.created_at
                 ? formatTenantTime(order.created_at, "Asia/Jakarta", "dd/MM/yyyy HH:mm")
                 : order.customer_name || "Walk-in order"}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <DetailChip label={orderStatusLabel} dot={orderStatusDot} />
-              <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
-              <DetailChip label={methodLabel} icon={Wallet} />
-            </div>
           </div>
 
           {onClose && (
@@ -2279,7 +2278,7 @@ function DirectSaleControlHub({
               variant="ghost"
               size="icon"
               onClick={onClose}
-              className="h-9 w-9 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-white/10 dark:hover:text-white"
+              className="h-9 w-9 shrink-0 rounded-xl text-white/80 hover:bg-white/15 hover:text-white"
             >
               <X className="h-4 w-4" />
             </Button>
