@@ -1944,7 +1944,6 @@ function DirectSaleControlHub({
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("midtrans");
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
-  const [activeStep, setActiveStep] = useState<"summary" | "payment">("summary");
   const { midtransReady, waitForSnap } = useMidtransSnap();
   const status = String(order.status || "").toLowerCase();
   const paymentStatus = String(order.payment_status || "").toLowerCase();
@@ -1970,7 +1969,6 @@ function DirectSaleControlHub({
   );
   const hasMixedResources = resourceNames.length > 1;
   const itemCount = resolvedOrderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const previewOrderItems = resolvedOrderItems.slice(0, 3);
   const paymentMethods = (order.payment_methods || []).filter((item) => item.is_active !== false);
   const selectablePaymentMethods = useMemo(
     () => paymentMethods.filter((item) => canSettleCash || item.code !== "cash"),
@@ -1983,7 +1981,7 @@ function DirectSaleControlHub({
   const canClose = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue <= 0;
   const canMarkPending = canWriteBookings && status === "open" && itemCount > 0;
   const canProcessPayment = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue > 0;
-  const canOpenPaymentStep = Boolean(canProcessPayment || pendingPaymentAttempts.length > 0);
+  const showPaymentSection = Boolean(canProcessPayment || hasPendingPaymentReview || canClose);
 
   useEffect(() => {
     if (selectablePaymentMethods.length === 0) return;
@@ -1991,12 +1989,6 @@ function DirectSaleControlHub({
       setSelectedPaymentMethod(selectablePaymentMethods[0].code);
     }
   }, [selectablePaymentMethods, selectedPaymentMethod]);
-
-  useEffect(() => {
-    if (hasPendingPaymentReview && activeStep !== "payment") {
-      setActiveStep("payment");
-    }
-  }, [activeStep, hasPendingPaymentReview]);
 
   const selectedPaymentMethodDetail =
     selectablePaymentMethods.find((item) => item.code === selectedPaymentMethod) ||
@@ -2136,8 +2128,7 @@ function DirectSaleControlHub({
                 : order.resource_name || "Transaksi kasir"}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {order.customer_name || "Walk-in order"} · {paymentStatus || "unpaid"} ·{" "}
-              {activeStep === "payment" ? "Tahap 2: Pembayaran" : "Tahap 1: Ringkasan"}
+              {order.customer_name || "Walk-in order"} · {paymentStatus || "unpaid"}
             </p>
           </div>
 
@@ -2155,139 +2146,71 @@ function DirectSaleControlHub({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-        {activeStep === "payment" ? (
-          <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 dark:border-blue-500/20 dark:bg-blue-500/[0.08]">
-            <div className="flex items-start gap-3">
-              <ReceiptText className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-950 dark:text-white">Ringkasan transaksi</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Review item dan nominal akhir, lalu lanjutkan ke metode pembayaran.
-                </p>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Total item</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">{itemCount}</p>
-                  </div>
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Resource</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">{resourceNames.length}</p>
-                  </div>
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Total transaksi</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(Number(order.grand_total || 0))}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Sisa tagihan</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                      Rp{formatIDR(balanceDue)}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 rounded-xl border border-white/70 bg-white/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Preview item</p>
-                    {resolvedOrderItems.length > previewOrderItems.length ? (
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        +{resolvedOrderItems.length - previewOrderItems.length} item lagi
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    {previewOrderItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]"
-                      >
-                        <div className="min-w-0">
-                          {hasMixedResources ? (
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-                              {item.resource_name}
-                            </p>
-                          ) : null}
-                          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.item_name}</p>
-                        </div>
-                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          Rp{formatIDR(Number(item.subtotal || 0))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total item</div>
+            <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{itemCount}</div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Sisa tagihan</div>
+            <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
+              Rp{formatIDR(balanceDue)}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5">
+            <div>
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">Line items</div>
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {hasMixedResources
+                  ? "Setiap item menampilkan resource asalnya."
+                  : "Item yang masuk ke transaksi ini."}
               </div>
             </div>
           </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total item</div>
-                <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{itemCount}</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Sisa tagihan</div>
-                <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">
-                  Rp{formatIDR(balanceDue)}
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5">
-                <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Line items</div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {hasMixedResources
-                      ? "Setiap item menampilkan resource asalnya."
-                      : "Item yang masuk ke transaksi ini."}
+          <div className="space-y-2 p-4">
+            {resolvedOrderItems.length > 0 ? (
+              resolvedOrderItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 px-3 py-3 dark:bg-white/[0.03]"
+                >
+                  <div className="min-w-0">
+                    {hasMixedResources ? (
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+                        {item.resource_name}
+                      </p>
+                    ) : null}
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {item.item_name}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {item.quantity}x @ Rp{formatIDR(Number(item.unit_price || 0))}
+                    </p>
+                  </div>
+                  <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                    Rp{formatIDR(Number(item.subtotal || 0))}
                   </div>
                 </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 px-3 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                Belum ada item di transaksi ini.
               </div>
-              <div className="space-y-2 p-4">
-                {resolvedOrderItems.length > 0 ? (
-                  resolvedOrderItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 px-3 py-3 dark:bg-white/[0.03]"
-                    >
-                      <div className="min-w-0">
-                        {hasMixedResources ? (
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-                            {item.resource_name}
-                          </p>
-                        ) : null}
-                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                          {item.item_name}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {item.quantity}x @ Rp{formatIDR(Number(item.unit_price || 0))}
-                        </p>
-                      </div>
-                      <div className="text-sm font-semibold text-slate-950 dark:text-white">
-                        Rp{formatIDR(Number(item.subtotal || 0))}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 px-3 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    Belum ada item di transaksi ini.
-                  </div>
-                )}
-              </div>
-            </div>
-          </>
-        )}
+            )}
+          </div>
+        </div>
 
-        {activeStep === "payment" ? (
+        {showPaymentSection ? (
           <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
             <div className="border-b border-slate-100 px-4 py-3 dark:border-white/5">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Kontrol pembayaran</div>
+                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Pembayaran</div>
                   <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Transaksi ini memakai flow yang sama: cash, gateway, atau manual review.
+                    Cash, gateway, atau manual review.
                   </div>
                 </div>
                 <Badge className="rounded-full border-none bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200">
@@ -2322,70 +2245,28 @@ function DirectSaleControlHub({
                     onSelect={setSelectedPaymentMethod}
                   />
                   <PaymentMethodDetails method={selectedPaymentMethodDetail} />
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-4 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="flex flex-col gap-4">
-                      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-start">
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                            Langkah berikutnya
-                          </p>
-                          <p className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                            {selectedPaymentMethodDetail?.code === "cash"
-                              ? "Terima pembayaran cash"
-                              : selectedPaymentMethodDetail?.verification_type === "auto"
-                                ? "Buka gateway pembayaran"
-                                : "Buat pembayaran manual"}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {paymentDisabledReason || "Setelah lunas, transaksi bisa langsung ditutup dari drawer ini."}
-                          </p>
-                        </div>
-                        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:text-right dark:border-white/10 dark:bg-white/[0.04]">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                            Sisa tagihan
-                          </p>
-                          <p className="mt-1 text-2xl font-black leading-none text-slate-950 dark:text-white">
-                            Rp{formatIDR(balanceDue)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px]">
-                        <Button
-                          onClick={() => void handleProceedPayment()}
-                          disabled={Boolean(paymentDisabledReason || paymentProcessing || !selectedPaymentMethodDetail)}
-                          className="h-11 flex-1 rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
-                        >
-                          {paymentProcessing
-                            ? "Memproses..."
-                            : selectedPaymentMethodDetail?.code === "cash"
-                              ? "Terima cash"
-                              : selectedPaymentMethodDetail?.verification_type === "auto"
-                                ? "Lanjut ke gateway"
-                                : "Buat pembayaran manual"}
-                        </Button>
-                        {canMarkPending ? (
-                          <Button
-                            variant="outline"
-                            onClick={() => void handleMarkPending()}
-                            disabled={busy}
-                            className="h-11 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-950 dark:border-white/10 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/[0.03] dark:hover:text-white"
-                          >
-                            Tandai pending
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
+                  {paymentDisabledReason ? (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{paymentDisabledReason}</p>
+                  ) : null}
+                  <Button
+                    onClick={() => void handleProceedPayment()}
+                    disabled={Boolean(paymentDisabledReason || paymentProcessing || !selectedPaymentMethodDetail)}
+                    className="h-12 w-full rounded-xl bg-[var(--bookinaja-600)] text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                  >
+                    {paymentProcessing
+                      ? "Memproses..."
+                      : selectedPaymentMethodDetail?.code === "cash"
+                        ? "Terima cash & tutup"
+                        : selectedPaymentMethodDetail?.verification_type === "auto"
+                          ? "Lanjut ke gateway"
+                          : "Buat pembayaran manual"}
+                  </Button>
                 </div>
               ) : canClose ? (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100">
-                  Tagihan sudah lunas. Tutup transaksi untuk mengeluarkannya dari action desk.
+                  Tagihan sudah lunas. Tutup transaksi untuk mengeluarkannya dari daftar.
                 </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
-                  Tambah item atau review status transaksi dari panel ini.
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -2402,48 +2283,23 @@ function DirectSaleControlHub({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {activeStep === "payment" ? (
-                <Button
-                  variant="outline"
-                  onClick={() => setActiveStep("summary")}
-                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
-                >
-                  Kembali
-                </Button>
-              ) : null}
-              {activeStep === "summary" && canMarkPending ? (
+              {canMarkPending ? (
                 <Button
                   variant="outline"
                   onClick={() => void handleMarkPending()}
-                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
                   disabled={busy}
+                  className="h-11 rounded-xl border-white/10 bg-white/10 px-3 text-white hover:bg-white/15 hover:text-white"
                 >
                   Tandai pending
                 </Button>
               ) : null}
-              {activeStep === "summary" ? (
+              {canClose ? (
                 <Button
-                  onClick={() => {
-                    if (canOpenPaymentStep) {
-                      setActiveStep("payment");
-                      return;
-                    }
-                    if (canClose) {
-                      void handleCloseOrder();
-                    }
-                  }}
-                  disabled={Boolean(
-                    busy || paymentProcessing || (!canOpenPaymentStep && !canClose),
-                  )}
+                  onClick={() => void handleCloseOrder()}
+                  disabled={busy || paymentProcessing}
                   className="h-11 rounded-xl bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
                 >
-                  {busy || paymentProcessing
-                    ? "Memproses..."
-                    : canOpenPaymentStep
-                      ? hasPendingPaymentReview
-                        ? "Review pembayaran"
-                        : "Lanjutkan ke pembayaran"
-                      : "Tutup transaksi"}
+                  {busy ? "Memproses..." : "Tutup transaksi"}
                 </Button>
               ) : null}
             </div>
