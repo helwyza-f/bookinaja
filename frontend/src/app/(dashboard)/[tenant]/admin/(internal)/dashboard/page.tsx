@@ -167,6 +167,13 @@ type ActionFeedRow = {
   priority?: number;
 };
 
+type RecentTxnRow = {
+  ref: string;
+  customer: string;
+  total: number;
+  tanggal: string;
+};
+
 const normalizeBookings = (payload: unknown): BookingRow[] => {
   if (Array.isArray(payload)) return payload as BookingRow[];
   if (payload && typeof payload === "object" && "items" in payload) {
@@ -199,7 +206,13 @@ const isSameDay = (date: string | undefined, target: Date) => {
 
 export default function DashboardPage() {
   const searchParams = useSearchParams();
-  const { user: sessionUser, appMode } = useAdminSession();
+  const {
+    user: sessionUser,
+    appMode,
+    tenantName,
+    currentWorkspace,
+    trialInfo,
+  } = useAdminSession();
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
@@ -210,6 +223,9 @@ export default function DashboardPage() {
   const [onboardingSummary, setOnboardingSummary] =
     useState<OnboardingSummaryResponse | null>(null);
   const [customersCount, setCustomersCount] = useState(0);
+  // Transaksi kasir terakhir (mode pos_only) — paritas section "TRANSAKSI
+  // TERAKHIR" home kasir mobile. Sumber: /reports/transactions (hari ini).
+  const [recentTxns, setRecentTxns] = useState<RecentTxnRow[]>([]);
   // Omzet hari ini mengikuti laporan revenue (sales_orders: booking + POS +
   // self-order), BUKAN sekadar turunan /bookings — supaya sinkron dgn beranda
   // mobile untuk tenant pos_only/self-order yang penjualannya lewat kasir.
@@ -270,6 +286,10 @@ export default function DashboardPage() {
         const allowResources = hasPermission(scope, "resources.read");
         const allowCustomers = hasPermission(scope, "customers.read");
         const allowPos = ownerOnly || hasPermission(scope, "pos.read");
+        const allowReports = ownerOnly || hasPermission(scope, "reports.read");
+        // Transaksi terakhir hanya relevan di home kasir (pos_only) & butuh izin
+        // laporan — selaras home kasir mobile.
+        const allowRecentTxns = appMode === "pos_only" && allowReports;
 
         const ymd = (d: Date) =>
           `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
@@ -288,6 +308,7 @@ export default function DashboardPage() {
           customersRes,
           actionFeedRes,
           revenueSummaryRes,
+          recentTxnsRes,
         ] = await Promise.allSettled([
           allowResources
             ? api.get("/admin/resources/summary")
@@ -307,6 +328,17 @@ export default function DashboardPage() {
                   to: todayStr,
                   prev_from: yesterdayStr,
                   prev_to: yesterdayStr,
+                },
+              })
+            : Promise.resolve(null),
+          allowRecentTxns
+            ? api.get("/reports/transactions", {
+                params: {
+                  from: todayStr,
+                  to: todayStr,
+                  status: "paid",
+                  page: 1,
+                  page_size: 8,
                 },
               })
             : Promise.resolve(null),
@@ -335,6 +367,18 @@ export default function DashboardPage() {
         setActionFeed(
           actionFeedRes.status === "fulfilled"
             ? actionFeedRes.value?.data?.items || []
+            : [],
+        );
+        setRecentTxns(
+          recentTxnsRes.status === "fulfilled" && recentTxnsRes.value
+            ? ((recentTxnsRes.value.data?.items || []) as Record<string, unknown>[])
+                .map((row) => ({
+                  ref: String(row.ref || row.nomor || "-"),
+                  customer: String(row.customer || row.pelanggan || "Tanpa nama"),
+                  total: Number(row.total || 0),
+                  tanggal: String(row.tanggal || ""),
+                }))
+                .slice(0, 8)
             : [],
         );
         if (
@@ -401,7 +445,7 @@ export default function DashboardPage() {
         }
       }
     },
-    [ownerOnly, permissions, role],
+    [appMode, ownerOnly, permissions, role],
   );
 
   useEffect(() => {
@@ -531,6 +575,35 @@ export default function DashboardPage() {
     if (hour < 19) return "Selamat sore";
     return "Selamat malam";
   }, []);
+
+  // Subjudul header (paritas "workspace · tanggal" mobile).
+  const workspaceName = String(currentWorkspace?.name || tenantName || "").trim();
+  const todayLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString("id-ID", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+      }),
+    [],
+  );
+
+  // Chip trial/grace di header — hanya owner (billing area owner), paritas chip
+  // trial/grace di _Header mobile.
+  const trialChip = useMemo<{ label: string; tone: "grace" | "trial" } | null>(() => {
+    if (!ownerOnly || !trialInfo) return null;
+    if (trialInfo.graceActive) {
+      return { label: "Langganan berakhir", tone: "grace" };
+    }
+    const days = trialInfo.daysLeft;
+    if (typeof days === "number" && days <= 7) {
+      return {
+        label: days <= 0 ? "Trial · hari ini" : `Trial · ${days} hari`,
+        tone: "trial",
+      };
+    }
+    return null;
+  }, [ownerOnly, trialInfo]);
 
   const revenueComparison = useMemo(() => {
     // Pembanding "kemarin" ikut sumber yang sama (prev_summary dari laporan
@@ -810,7 +883,8 @@ export default function DashboardPage() {
           steps={PRODUCT_TOUR_STEPS}
         />
       ) : null}
-      {/* Header: sapaan + nama + status realtime (paritas _Header mobile). */}
+      {/* Header: sapaan + nama + workspace·tanggal + status realtime
+          (paritas _Header mobile). */}
       <div className="flex items-start justify-between gap-3 px-0.5">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-slate-400 dark:text-slate-500">
@@ -819,8 +893,31 @@ export default function DashboardPage() {
           <h1 className="truncate text-2xl font-semibold leading-tight tracking-tight text-slate-950 dark:text-white">
             {greetingName}
           </h1>
+          {workspaceName ? (
+            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+              <Store className="h-3 w-3" />
+              <span className="truncate">
+                {workspaceName} · {todayLabel}
+              </span>
+            </div>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {trialChip ? (
+            <Link
+              href="/admin/settings/billing/subscribe"
+              prefetch={false}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                trialChip.tone === "grace"
+                  ? "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200"
+                  : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200",
+              )}
+            >
+              <Clock3 className="h-3 w-3" />
+              {trialChip.label}
+            </Link>
+          ) : null}
           <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
           <span className="hidden text-[11px] font-medium text-slate-400 dark:text-slate-500 sm:inline">
             {refreshing ? "Menyegarkan…" : `Sinkron ${lastSyncAt || "--:--"}`}
@@ -1148,6 +1245,63 @@ export default function DashboardPage() {
                   <Button asChild variant="outline">
                     <Link href="/admin/pos" prefetch={false}>
                       Buka POS
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : null}
+            </DashboardPanel>
+          ) : null}
+
+          {/* Transaksi terakhir — paritas section "TRANSAKSI TERAKHIR" home
+              kasir mobile (hanya pos_only). */}
+          {appMode === "pos_only" && canManagePos ? (
+            <DashboardPanel
+              eyebrow="Kasir"
+              title="Transaksi terakhir"
+              description="Transaksi kasir yang sudah lunas hari ini."
+            >
+              {recentTxns.length ? (
+                <div className="space-y-2">
+                  {recentTxns.map((txn) => (
+                    <div
+                      key={txn.ref}
+                      className="flex items-center gap-3 rounded-xl border border-[var(--admin-line-soft)] bg-[var(--admin-surface-soft)] px-3 py-2.5"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-300">
+                        <Banknote className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                          {txn.customer}
+                        </div>
+                        <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                          {txn.ref}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-sm font-semibold text-slate-950 dark:text-white">
+                          Rp {formatIDR(txn.total)}
+                        </div>
+                        {txn.tanggal ? (
+                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                            {txn.tanggal}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
+                  Belum ada transaksi. Transaksi kasir hari ini akan tampil di sini.
+                </div>
+              )}
+              {recentTxns.length ? (
+                <div className="flex justify-end">
+                  <Button asChild variant="outline">
+                    <Link href="/admin/reports/transactions" prefetch={false}>
+                      Lihat semua transaksi
                       <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
