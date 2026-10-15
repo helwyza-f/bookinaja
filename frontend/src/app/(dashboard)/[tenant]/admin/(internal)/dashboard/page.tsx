@@ -17,7 +17,6 @@ import {
   Sparkles,
   Store,
   Timer,
-  Users,
   Wallet,
   X,
   Zap,
@@ -148,16 +147,6 @@ const PRODUCT_TOUR_STEPS: TourStep[] = [
   },
 ];
 
-type MetricTone = "indigo" | "emerald" | "amber" | "cyan" | "slate";
-
-type CompactMetric = {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: LucideIcon;
-  tone: MetricTone;
-};
-
 type ActionFeedRow = {
   id: string;
   kind?: string;
@@ -184,6 +173,20 @@ const normalizeBookings = (payload: unknown): BookingRow[] => {
 
 const formatIDR = (value?: number) =>
   new Intl.NumberFormat("id-ID").format(Number(value || 0));
+
+// Rupiah ringkas untuk tile stat hero (mis. "Rp3,1jt", "Rp45rb") — paritas
+// _rpShort mobile agar angka tak terpotong di panel sempit.
+const formatRpShort = (value?: number) => {
+  const v = Number(value || 0);
+  if (v >= 1_000_000) {
+    const j = v / 1_000_000;
+    return `Rp${(j >= 10 ? Math.round(j) : Math.round(j * 10) / 10)
+      .toString()
+      .replace(".", ",")}jt`;
+  }
+  if (v >= 1000) return `Rp${Math.round(v / 1000)}rb`;
+  return `Rp${v}`;
+};
 
 const parseSafeDate = (value?: string) => {
   if (!value) return null;
@@ -222,7 +225,6 @@ export default function DashboardPage() {
   );
   const [onboardingSummary, setOnboardingSummary] =
     useState<OnboardingSummaryResponse | null>(null);
-  const [customersCount, setCustomersCount] = useState(0);
   // Transaksi kasir terakhir (mode pos_only) — paritas section "TRANSAKSI
   // TERAKHIR" home kasir mobile. Sumber: /reports/transactions (hari ini).
   const [recentTxns, setRecentTxns] = useState<RecentTxnRow[]>([]);
@@ -258,12 +260,6 @@ export default function DashboardPage() {
   const canReadBookings =
     ownerOnly ||
     hasPermission({ role, permission_keys: permissions }, "bookings.read");
-  const canManageResources =
-    ownerOnly ||
-    hasPermission({ role, permission_keys: permissions }, "resources.read");
-  const canReadCustomers =
-    ownerOnly ||
-    hasPermission({ role, permission_keys: permissions }, "customers.read");
   const canManageExpenses =
     ownerOnly ||
     hasPermission({ role, permission_keys: permissions }, "expenses.read");
@@ -284,7 +280,6 @@ export default function DashboardPage() {
         const scope = { role, permission_keys: permissions };
         const allowBookings = hasPermission(scope, "bookings.read");
         const allowResources = hasPermission(scope, "resources.read");
-        const allowCustomers = hasPermission(scope, "customers.read");
         const allowPos = ownerOnly || hasPermission(scope, "pos.read");
         const allowReports = ownerOnly || hasPermission(scope, "reports.read");
         // Transaksi terakhir hanya relevan di home kasir (pos_only) & butuh izin
@@ -305,7 +300,6 @@ export default function DashboardPage() {
           resourcesRes,
           sessionsRes,
           bookingsRes,
-          customersRes,
           actionFeedRes,
           revenueSummaryRes,
           recentTxnsRes,
@@ -317,7 +311,6 @@ export default function DashboardPage() {
             ? api.get("/bookings/pos/active")
             : Promise.resolve(null),
           allowBookings ? api.get("/bookings") : Promise.resolve(null),
-          allowCustomers ? api.get("/customers/count") : Promise.resolve(null),
           allowPos
             ? api.get("/pos/action-feed?window_minutes=360&limit=80")
             : Promise.resolve(null),
@@ -358,11 +351,6 @@ export default function DashboardPage() {
           bookingsRes.status === "fulfilled"
             ? normalizeBookings(bookingsRes.value?.data)
             : [],
-        );
-        setCustomersCount(
-          customersRes.status === "fulfilled"
-            ? Number(customersRes.value?.data?.count || 0)
-            : 0,
         );
         setActionFeed(
           actionFeedRes.status === "fulfilled"
@@ -718,86 +706,48 @@ export default function DashboardPage() {
     [actionQueue],
   );
 
-  const glanceStats = useMemo<CompactMetric[]>(() => {
-    const items: CompactMetric[] = [];
-    // Mode-aware: tenant pos_only tak punya booking → jangan tampilkan tile
-    // "Booking hari ini"/"Sesi aktif" (angka tak relevan). Revenue harian sudah
-    // jadi headline hero, jadi tak diulang sebagai tile.
-    const bookingEnabled = appMode !== "pos_only";
-
-    // Trio statistik mobile (hero dashboard.dart): Booking / Berlangsung /
-    // Akan datang. Dipakai saat booking aktif.
+  // Trio stat hero — persis mobile (dashboard.dart): booking → Booking /
+  // Berlangsung / Akan datang; kasir (pos_only) → Transaksi / Diterima /
+  // Piutang. TANPA tile "Customer" (mobile hero tak punya).
+  const heroStats = useMemo<{ label: string; value: string }[]>(() => {
     if (bookingEnabled && canReadBookings) {
-      items.push({
-        label: "Booking hari ini",
-        value: metrics.todayBookings.toString(),
-        hint: "Hari ini",
-        icon: CalendarClock,
-        tone: "emerald",
-      });
-      items.push({
-        label: "Berlangsung",
-        value: metrics.activeSessions.toString(),
-        hint: `${metrics.occupiedPercent}% okupansi`,
-        icon: Clock3,
-        tone: "cyan",
-      });
-      items.push({
-        label: "Akan datang",
-        value: upcomingBookings.length.toString(),
-        hint: "Agenda berikutnya",
-        icon: CalendarClock,
-        tone: "indigo",
-      });
-    } else if (canManagePos) {
-      // Mode kasir-saja: tak ada booking → tampilkan antrian & customer.
-      items.push({
-        label: "Butuh tindakan",
-        value: String(metrics.actionRequiredCount),
-        hint:
-          metrics.verificationCount > 0
-            ? `${metrics.verificationCount} verifikasi`
-            : "Perlu dicek",
-        icon: Sparkles,
-        tone: "amber",
-      });
-    } else if (canManageResources) {
-      items.push({
-        label: "Resource siap",
-        value: String(metrics.availableResources),
-        hint: `${metrics.totalResources} total`,
-        icon: Monitor,
-        tone: "amber",
-      });
+      return [
+        { label: "Booking", value: String(metrics.todayBookings) },
+        { label: "Berlangsung", value: String(metrics.activeSessions) },
+        { label: "Akan datang", value: String(upcomingBookings.length) },
+      ];
     }
-
-    if (canReadCustomers) {
-      items.push({
-        label: "Customer",
-        value: customersCount.toString(),
-        hint: "Tersimpan",
-        icon: Users,
-        tone: "slate",
-      });
+    if (canManagePos) {
+      return [
+        { label: "Transaksi", value: revenueToday ? String(revenueToday.entries) : "—" },
+        { label: "Diterima", value: revenueToday ? formatRpShort(revenueToday.paid) : "—" },
+        { label: "Piutang", value: revenueToday ? formatRpShort(revenueToday.outstanding) : "—" },
+      ];
     }
-
-    return items.slice(0, 4);
+    return [];
   }, [
-    appMode,
+    bookingEnabled,
     canManagePos,
-    canManageResources,
     canReadBookings,
-    canReadCustomers,
-    metrics.actionRequiredCount,
-    customersCount,
     metrics.activeSessions,
-    metrics.availableResources,
-    metrics.occupiedPercent,
     metrics.todayBookings,
-    metrics.totalResources,
-    metrics.verificationCount,
+    revenueToday,
     upcomingBookings.length,
   ]);
+
+  // Badge hero — booking: "N perlu aksi"/"Semua beres"; kasir: "N struk"
+  // (jumlah transaksi hari ini), paritas mobile.
+  const heroBadge = useMemo<{ label: string; ok: boolean } | null>(() => {
+    if (!bookingEnabled && canManagePos) {
+      return { label: `${revenueToday?.entries ?? 0} struk`, ok: true };
+    }
+    if (bookingEnabled && canReadBookings) {
+      return heroNeedsAction > 0
+        ? { label: `${heroNeedsAction} perlu aksi`, ok: false }
+        : { label: "Semua beres", ok: true };
+    }
+    return null;
+  }, [bookingEnabled, canManagePos, canReadBookings, heroNeedsAction, revenueToday]);
 
   const onboardingSteps = useMemo<OnboardingStep[]>(() => {
     if (!ownerOnly || !onboardingSummary?.steps?.length) return [];
@@ -981,36 +931,23 @@ export default function DashboardPage() {
               </>
             )}
           </div>
-          {!loading ? (
-            <span
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white",
-              )}
-            >
+          {!loading && heroBadge ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white">
               <span
                 className={cn(
                   "h-1.5 w-1.5 rounded-full",
-                  heroNeedsAction > 0 ? "bg-amber-300" : "bg-emerald-300",
+                  heroBadge.ok ? "bg-emerald-300" : "bg-amber-300",
                 )}
               />
-              {heroNeedsAction > 0 ? `${heroNeedsAction} perlu aksi` : "Semua beres"}
+              {heroBadge.label}
             </span>
           ) : null}
         </div>
 
         {/* Panel stat trio (glass) — paritas _HeroStatPanel mobile. */}
-        {glanceStats.length ? (
-          <div
-            className={cn(
-              "mt-4 grid overflow-hidden rounded-xl border border-white/16 bg-white/10",
-              glanceStats.length >= 3
-                ? "grid-cols-3"
-                : glanceStats.length === 2
-                  ? "grid-cols-2"
-                  : "grid-cols-1",
-            )}
-          >
-            {glanceStats.slice(0, 3).map((stat, index) => (
+        {heroStats.length ? (
+          <div className="mt-4 grid grid-cols-3 overflow-hidden rounded-xl border border-white/16 bg-white/10">
+            {heroStats.map((stat, index) => (
               <div
                 key={stat.label}
                 className={cn(
