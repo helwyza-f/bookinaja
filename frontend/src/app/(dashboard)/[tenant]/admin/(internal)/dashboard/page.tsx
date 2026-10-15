@@ -6,9 +6,7 @@ import { format } from "date-fns";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
   Banknote,
   Building2,
   CalendarClock,
@@ -641,6 +639,12 @@ export default function DashboardPage() {
     overtimeSessions,
   ]);
 
+  // Total "perlu aksi" untuk badge hero (paritas needsActionTotal mobile).
+  const heroNeedsAction = useMemo(
+    () => actionQueue.reduce((sum, item) => sum + (Number(item.value) || 0), 0),
+    [actionQueue],
+  );
+
   const glanceStats = useMemo<CompactMetric[]>(() => {
     const items: CompactMetric[] = [];
     // Mode-aware: tenant pos_only tak punya booking → jangan tampilkan tile
@@ -798,7 +802,7 @@ export default function DashboardPage() {
       }>);
 
   return (
-    <div className="space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
+    <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-20 pt-3 font-plus-jakarta md:px-5">
       {ownerOnly ? <PaymentSetupNudge /> : null}
       {ownerOnly ? (
         <ProductTour
@@ -806,69 +810,146 @@ export default function DashboardPage() {
           steps={PRODUCT_TOUR_STEPS}
         />
       ) : null}
-      <section className="overflow-hidden rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-surface)] shadow-[var(--admin-shadow-soft)]">
-        <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-medium uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                {ownerOnly ? "Owner" : "Staff"}
-              </Badge>
-              <RealtimePill
-                connected={realtimeConnected}
-                status={realtimeStatus}
-              />
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                {refreshing ? "Menyegarkan…" : `Sinkron ${lastSyncAt || "--:--"}`}
-              </span>
-            </div>
+      {/* Header: sapaan + nama + status realtime (paritas _Header mobile). */}
+      <div className="flex items-start justify-between gap-3 px-0.5">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-slate-400 dark:text-slate-500">
+            {greetingTime},
+          </p>
+          <h1 className="truncate text-2xl font-semibold leading-tight tracking-tight text-slate-950 dark:text-white">
+            {greetingName}
+          </h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <RealtimePill connected={realtimeConnected} status={realtimeStatus} />
+          <span className="hidden text-[11px] font-medium text-slate-400 dark:text-slate-500 sm:inline">
+            {refreshing ? "Menyegarkan…" : `Sinkron ${lastSyncAt || "--:--"}`}
+          </span>
+        </div>
+      </div>
 
-            <div className="space-y-1">
-              <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                {greetingTime}, {greetingName}.
-              </p>
-              {ownerOnly ? (
-                <>
-                  <div className="flex flex-wrap items-end gap-3">
-                    <h1 className="text-3xl font-semibold leading-none tracking-tight text-slate-950 dark:text-white sm:text-[2.4rem]">
-                      Rp {formatIDR(metrics.todayRevenue)}
-                    </h1>
-                    <DeltaBadge
-                      delta={revenueComparison.delta}
-                      percent={revenueComparison.percent}
-                    />
-                  </div>
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                    Omzet hari ini
-                    {revenueComparison.yesterdayRevenue > 0
-                      ? ` · kemarin Rp ${formatIDR(revenueComparison.yesterdayRevenue)}`
-                      : ""}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-end gap-2">
-                    <h1 className="text-3xl font-semibold leading-none tracking-tight text-slate-950 dark:text-white sm:text-[2.4rem]">
-                      {metrics.activeSessions}
-                    </h1>
-                    <span className="pb-1 text-base font-medium text-slate-500 dark:text-slate-400">
-                      sesi aktif
+      {/* Hero gradient omzet (paritas _HeroShell mobile): label + angka besar,
+          badge perlu-aksi, panel stat trio. */}
+      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_28px_-14px_rgba(13,21,38,0.7)] sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
+              {ownerOnly ? "Omzet hari ini" : "Kondisi lantai"}
+            </p>
+            {ownerOnly ? (
+              <>
+                {loading ? (
+                  <Skeleton className="mt-2 h-9 w-44 rounded-md bg-white/20" />
+                ) : (
+                  <h2 className="mt-2 text-3xl font-extrabold leading-none tracking-tight text-white sm:text-[2.3rem]">
+                    Rp {formatIDR(metrics.todayRevenue)}
+                  </h2>
+                )}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {Number(revenueComparison.percent || 0) !== 0 ? (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        revenueComparison.delta >= 0
+                          ? "bg-emerald-400/20 text-emerald-100"
+                          : "bg-rose-400/20 text-rose-100",
+                      )}
+                    >
+                      {revenueComparison.delta >= 0 ? "▲" : "▼"}
+                      {Math.abs(Number(revenueComparison.percent || 0))}% vs kemarin
                     </span>
+                  ) : null}
+                  <span className="text-[12px] text-white/70">
+                    {revenueComparison.yesterdayRevenue > 0
+                      ? `Kemarin Rp ${formatIDR(revenueComparison.yesterdayRevenue)}`
+                      : "Omzet hari ini"}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                {loading ? (
+                  <Skeleton className="mt-2 h-9 w-24 rounded-md bg-white/20" />
+                ) : (
+                  <div className="mt-2 flex items-end gap-2">
+                    <h2 className="text-3xl font-extrabold leading-none tracking-tight text-white sm:text-[2.3rem]">
+                      {metrics.activeSessions}
+                    </h2>
+                    <span className="pb-1 text-sm font-medium text-white/70">sesi aktif</span>
                   </div>
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                    Kondisi lantai hari ini · okupansi {metrics.occupiedPercent}%
-                  </p>
-                </>
-              )}
-            </div>
+                )}
+                <p className="mt-2 text-[12px] text-white/70">
+                  Okupansi {metrics.occupiedPercent}% hari ini
+                </p>
+              </>
+            )}
           </div>
+          {!loading ? (
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  heroNeedsAction > 0 ? "bg-amber-300" : "bg-emerald-300",
+                )}
+              />
+              {heroNeedsAction > 0 ? `${heroNeedsAction} perlu aksi` : "Semua beres"}
+            </span>
+          ) : null}
+        </div>
 
+        {/* Panel stat trio (glass) — paritas _HeroStatPanel mobile. */}
+        {glanceStats.length ? (
+          <div
+            className={cn(
+              "mt-4 grid overflow-hidden rounded-xl border border-white/16 bg-white/10",
+              glanceStats.length >= 3
+                ? "grid-cols-3"
+                : glanceStats.length === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-1",
+            )}
+          >
+            {glanceStats.slice(0, 3).map((stat, index) => (
+              <div
+                key={stat.label}
+                className={cn(
+                  "px-3 py-3 text-center",
+                  index > 0 ? "border-l border-white/16" : "",
+                )}
+              >
+                {loading ? (
+                  <Skeleton className="mx-auto h-5 w-10 rounded bg-white/20" />
+                ) : (
+                  <div className="text-base font-black leading-none text-white">
+                    {stat.value}
+                  </div>
+                )}
+                <div className="mt-1.5 truncate text-[10px] font-semibold text-white/70">
+                  {stat.label}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      {/* Aksi cepat (paritas section "AKSI CEPAT" mobile) — hanya saat ada. */}
+      {quickActions.length ? (
+        <section className="space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+            Aksi cepat
+          </p>
           <div className="flex flex-wrap gap-2">
             {quickActions.map((action) => (
               <Button
                 key={action.href}
                 asChild
                 variant="outline"
-                className="h-9 rounded-xl px-3 text-sm"
+                className="h-10 rounded-xl px-3.5 text-sm"
               >
                 <Link href={action.href} prefetch={false}>
                   <action.icon className="mr-2 h-4 w-4" />
@@ -877,53 +958,8 @@ export default function DashboardPage() {
               </Button>
             ))}
           </div>
-        </div>
-
-        {/* KPI mode-aware selalu tampil (walau 0) — kerangka dashboard tak
-            pernah kosong; onboarding checklist muncul terpisah di bawah. */}
-        {glanceStats.length ? (
-          <div
-            className={cn(
-              "grid gap-px border-t border-[var(--admin-line)] bg-[var(--admin-line)]",
-              // Kolom ikut jumlah tile agar tak ada sel kosong (mis. pos_only 2
-              // tile tak menyisakan blok abu di kanan).
-              glanceStats.length >= 4
-                ? "grid-cols-2 sm:grid-cols-4"
-                : glanceStats.length === 3
-                  ? "grid-cols-3"
-                  : "grid-cols-2",
-            )}
-          >
-            {glanceStats.map((stat) => (
-              <div
-                key={stat.label}
-                className="bg-[var(--admin-surface)] px-4 py-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-                    {stat.label}
-                  </span>
-                  <stat.icon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-                </div>
-                {loading ? (
-                  <Skeleton className="mt-2 h-6 w-16 rounded-md" />
-                ) : (
-                  <>
-                    <div className="mt-1.5 text-xl font-semibold text-slate-950 dark:text-white">
-                      {stat.value}
-                    </div>
-                    {stat.hint ? (
-                      <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                        {stat.hint}
-                      </div>
-                    ) : null}
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
 
 
       {ownerOnly && showOnboarding && onboardingSteps.length ? (
@@ -1066,64 +1102,58 @@ export default function DashboardPage() {
         />
       ) : (
         <>
+          {/* Perlu ditindak — paritas section "PERLU DITINDAK / BUTUH PERHATIAN"
+              mobile (prioritas paling atas). */}
           {(bookingEnabled && canReadBookings) || canManagePos ? (
-            <section
-              className={cn(
-                "grid gap-3",
-                bookingEnabled && canReadBookings
-                  ? "xl:grid-cols-[1.55fr_0.85fr]"
-                  : "",
-              )}
+            <DashboardPanel
+              eyebrow="Prioritas"
+              title="Perlu ditindak"
+              description="Yang sebaiknya dituntaskan lebih dulu."
             >
-              {bookingEnabled && canReadBookings ? (
-              <DashboardPanel
-                eyebrow="Live"
-                title="Sedang berjalan"
-                description="Sesi yang aktif di lantai sekarang."
-              >
-                {liveSessions.length ? (
-                  <div className="space-y-2">
-                    {liveSessions.slice(0, 6).map((session) => (
-                      <LiveSessionRow key={session.id} session={session} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
-                    Belum ada sesi aktif. Mulai sesi dari POS saat customer datang.
-                  </div>
-                )}
-                {canManagePos && liveSessions.length ? (
-                  <div className="flex justify-end">
-                    <Button asChild variant="outline">
-                      <Link href="/admin/pos" prefetch={false}>
-                        Buka POS
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </div>
-                ) : null}
-              </DashboardPanel>
-              ) : null}
+              {actionQueue.length ? (
+                <div className="space-y-2.5">
+                  {actionQueue.map((item) => (
+                    <ActionQueueItem key={item.label} item={item} />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  <CheckCircle2 className="h-5 w-5 shrink-0" />
+                  Tidak ada yang mendesak. Operasional aman terkendali.
+                </div>
+              )}
+            </DashboardPanel>
+          ) : null}
 
-              <DashboardPanel
-                eyebrow="Prioritas"
-                title="Perlu tindakan"
-                description="Yang sebaiknya dituntaskan lebih dulu."
-              >
-                {actionQueue.length ? (
-                  <div className="space-y-2.5">
-                    {actionQueue.map((item) => (
-                      <ActionQueueItem key={item.label} item={item} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
-                    <CheckCircle2 className="h-5 w-5 shrink-0" />
-                    Tidak ada yang mendesak. Operasional aman terkendali.
-                  </div>
-                )}
-              </DashboardPanel>
-            </section>
+          {/* Sesi aktif — paritas section "SESI AKTIF" mobile. */}
+          {bookingEnabled && canReadBookings ? (
+            <DashboardPanel
+              eyebrow="Operasional"
+              title="Sesi aktif"
+              description="Sesi yang berjalan di lantai sekarang."
+            >
+              {liveSessions.length ? (
+                <div className="space-y-2">
+                  {liveSessions.slice(0, 6).map((session) => (
+                    <LiveSessionRow key={session.id} session={session} />
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
+                  Belum ada sesi aktif. Mulai sesi dari POS saat customer datang.
+                </div>
+              )}
+              {canManagePos && liveSessions.length ? (
+                <div className="flex justify-end">
+                  <Button asChild variant="outline">
+                    <Link href="/admin/pos" prefetch={false}>
+                      Buka POS
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : null}
+            </DashboardPanel>
           ) : null}
 
           {/* BERIKUTNYA — agenda booking mendatang (mirror section "Berikutnya"
@@ -1206,39 +1236,6 @@ export default function DashboardPage() {
   );
 }
 
-function DeltaBadge({
-  delta,
-  percent,
-}: {
-  delta: number;
-  percent: number | null;
-}) {
-  if (percent === null) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-        Belum ada acuan
-      </span>
-    );
-  }
-  const up = delta >= 0;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
-        up
-          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-200"
-          : "bg-rose-50 text-rose-700 dark:bg-rose-500/12 dark:text-rose-200",
-      )}
-    >
-      {up ? (
-        <ArrowUpRight className="h-3.5 w-3.5" />
-      ) : (
-        <ArrowDownRight className="h-3.5 w-3.5" />
-      )}
-      {Math.abs(percent)}% vs kemarin
-    </span>
-  );
-}
 
 function LiveSessionRow({
   session,
