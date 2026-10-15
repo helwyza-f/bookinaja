@@ -120,7 +120,7 @@ export default function AdminMoreHubPage() {
   })).filter((bucket) => bucket.items.length > 0);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-16">
+    <div className="mx-auto max-w-2xl space-y-6 px-3 pb-16 pt-1 md:px-4">
       <section>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
           Lainnya
