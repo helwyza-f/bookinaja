@@ -103,12 +103,12 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
   { label: "Laporan", icon: ReceiptText, href: "/admin/reports", group: "finance" },
   // --- "Lainnya" (collapsible) — dipakai sesekali, bukan tiap menit ---
-  { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"], secondary: true },
-  { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true },
-  { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true },
-  { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true },
-  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance", secondary: true },
-  { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true },
+  { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"], secondary: true, hint: "Unit yang bisa dibooking" },
+  { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Kelola item & harga jual" },
+  { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Lacak stok, terima barang & opname" },
+  { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true, hint: "Profil & histori pelanggan" },
+  { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance", secondary: true, hint: "Jam & hari sibuk, retensi pelanggan" },
+  { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true, hint: "Catat biaya operasional" },
 ];
 
 export const simpleOwnerOperationalNavHrefs = [
