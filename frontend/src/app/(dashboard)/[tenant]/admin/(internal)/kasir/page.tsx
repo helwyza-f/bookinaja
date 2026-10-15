@@ -12,7 +12,6 @@ import {
   Search,
   X,
   ArrowRight,
-  ReceiptText,
   UserPlus,
   User,
   Tag,
@@ -79,6 +78,8 @@ export default function KasirPage() {
     ? hasTenantFeature(user as Parameters<typeof hasTenantFeature>[0], "membership_reward_redeem_enabled")
     : false;
   const cash = useCashSession();
+  // Bar aksi atas hanya perlu saat ada kontrol kas (sesi kas aktif / stale).
+  const showActionBar = cash.sessionEnabled || Boolean(cash.session?.stale);
   const [menuItems, setMenuItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -514,21 +515,26 @@ export default function KasirPage() {
 
   return (
     <div className="font-plus-jakarta">
-      {/* Bar aksi slim (tanpa judul/appbar — layar fokus katalog). */}
+      {/* Bar aksi slim — hanya muncul bila ada kontrol kas (sesi kas aktif /
+          banner stale). Tombol "Pesanan" dihapus: sudah ada di nav samping. */}
       <div
         ref={headerRef}
-        className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95"
+        className={cn(
+          "sticky top-0 z-20",
+          showActionBar &&
+            "border-b border-slate-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#0b0b12]/95",
+        )}
       >
-        <CashStaleBanner cash={cash} />
-        <div className="flex items-center gap-2 px-3 py-2 md:px-5">
-          <Link
-            href="/admin/pos"
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-500 transition hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
-          >
-            <ReceiptText className="h-3.5 w-3.5" /> Pesanan
-          </Link>
-          <CashSessionButton cash={cash} />
-        </div>
+        {showActionBar ? (
+          <>
+            <CashStaleBanner cash={cash} />
+            {cash.sessionEnabled ? (
+              <div className="flex items-center gap-2 px-3 py-2 md:px-5">
+                <CashSessionButton cash={cash} />
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_360px]">
@@ -1253,7 +1259,6 @@ function CartBody({
             {saving ? "Memproses…" : `Bayar ${total > 0 ? formatIDR(total) : ""}`}
           </button>
         </div>
-        <p className="mt-2 text-center text-[11px] text-slate-400">Masuk {book} — terpisah dari booking.</p>
       </div>
     </>
   );
