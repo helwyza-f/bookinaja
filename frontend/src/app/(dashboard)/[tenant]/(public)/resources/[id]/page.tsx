@@ -115,7 +115,8 @@ function minutesToClock(total: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-function getOperatingWindow(open?: string, close?: string) {
+function getOperatingWindow(open?: string, close?: string, is24h?: boolean) {
+  if (is24h) return { openMinutes: 0, closeMinutes: 24 * 60 };
   const openMinutes = clockToMinutes(open || "08:00");
   let closeMinutes = clockToMinutes(close || "22:00");
   if (closeMinutes <= openMinutes) closeMinutes = 24 * 60; // toko lewat tengah malam
@@ -206,6 +207,13 @@ export default function ResourceDetailPage() {
   const [peekBusy, setPeekBusy] = useState<BusyInterval[]>([]);
   const [peekIntervalMin, setPeekIntervalMin] = useState<number>(0); // 0 = Auto
   const [peekLoading, setPeekLoading] = useState(false);
+  // Window operasional per-tanggal dari server (jadwal per-hari + hari libur).
+  const [peekWindow, setPeekWindow] = useState<{
+    open?: string;
+    close?: string;
+    is24h: boolean;
+    isClosed: boolean;
+  }>({ is24h: false, isClosed: false });
 
   const peekDays = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(new Date(), i)),
@@ -233,6 +241,12 @@ export default function ResourceDetailPage() {
         setPeekBusy(busy);
         const iv = Number(res.data?.slot_interval_minutes);
         setPeekIntervalMin(Number.isFinite(iv) && iv >= 0 ? iv : 0);
+        setPeekWindow({
+          open: typeof res.data?.open_time === "string" ? res.data.open_time : undefined,
+          close: typeof res.data?.close_time === "string" ? res.data.close_time : undefined,
+          is24h: res.data?.is_24h === true,
+          isClosed: res.data?.is_closed === true,
+        });
       } catch {
         if (alive) setPeekBusy([]);
       } finally {
@@ -247,6 +261,7 @@ export default function ResourceDetailPage() {
 
   const peekSlots = useMemo<PeekSlot[]>(() => {
     if (isDirectSale) return [];
+    if (peekWindow.isClosed) return []; // hari libur / weekday tutup
     // Window = durasi 1 sesi (dicek overlap & harus muat sebelum tutup).
     // Stride jam-mulai TERPISAH = interval per resource (default 30m) → slot
     // fleksibel (mis. 10:15) selama muat & tak bentrok. Selaras dg flow booking.
@@ -255,9 +270,11 @@ export default function ResourceDetailPage() {
       : 60;
     // Step efektif: interval per resource, tak pernah lebih kasar dari durasi sesi.
     const startStep = effectiveStartStep(peekIntervalMin, window);
+    // Window per-tanggal dari server (jadwal per-hari + libur); fallback profil.
     const { openMinutes, closeMinutes } = getOperatingWindow(
-      profile?.open_time,
-      profile?.close_time,
+      peekWindow.open ?? profile?.open_time,
+      peekWindow.close ?? profile?.close_time,
+      peekWindow.is24h,
     );
     const now = new Date();
     const isToday = isSameDay(peekDate, now);
@@ -273,7 +290,7 @@ export default function ResourceDetailPage() {
       slots.push({ time: minutesToClock(start), available: !overlapsBusy && !inPast });
     }
     return slots;
-  }, [isDirectSale, bestPrice, profile?.open_time, profile?.close_time, peekBusy, peekDate, peekIntervalMin]);
+  }, [isDirectSale, bestPrice, profile?.open_time, profile?.close_time, peekWindow, peekBusy, peekDate, peekIntervalMin]);
 
   const peekAvailableCount = useMemo(
     () => peekSlots.filter((s) => s.available).length,
@@ -284,14 +301,16 @@ export default function ResourceDetailPage() {
   // overnight ≥24j) + flag past agar slot lewat diringkas jadi pil.
   const peekPickerSlots = useMemo<PickerSlot[]>(() => {
     if (isDirectSale) return [];
+    if (peekWindow.isClosed) return []; // hari libur / weekday tutup
     const window =
       bestPrice?.unit_duration && bestPrice.unit_duration > 0
         ? bestPrice.unit_duration
         : 60;
     const startStep = effectiveStartStep(peekIntervalMin, window);
     const { openMinutes, closeMinutes } = getOperatingWindow(
-      profile?.open_time,
-      profile?.close_time,
+      peekWindow.open ?? profile?.open_time,
+      peekWindow.close ?? profile?.close_time,
+      peekWindow.is24h,
     );
     const now = new Date();
     const isToday = isSameDay(peekDate, now);
@@ -320,6 +339,7 @@ export default function ResourceDetailPage() {
     bestPrice,
     profile?.open_time,
     profile?.close_time,
+    peekWindow,
     peekBusy,
     peekDate,
     peekIntervalMin,

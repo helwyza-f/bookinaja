@@ -328,6 +328,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.PUT("/profile", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateProfile)
 					// Syarat Layanan & Kebijakan Privasi tenant (endpoint khusus; profil GET sudah memuat nilainya).
 					delegAdmin.PUT("/legal", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateLegal)
+					// Jam operasional per-hari + pengecualian tanggal (hari libur).
+					delegAdmin.GET("/operating-hours", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetOperatingHours)
+					delegAdmin.PUT("/operating-hours", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdateOperatingHours)
+					delegAdmin.POST("/operating-hours/overrides", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpsertOperatingHoursOverride)
+					delegAdmin.DELETE("/operating-hours/overrides/:date", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.DeleteOperatingHoursOverride)
 					delegAdmin.GET("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetPageBuilder)
 					delegAdmin.PUT("/page-builder", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UpdatePageBuilder)
 					delegAdmin.GET("/tenant/identity", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.GetTenantIdentity)

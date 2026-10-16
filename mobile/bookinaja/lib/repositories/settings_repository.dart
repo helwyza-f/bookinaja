@@ -231,6 +231,40 @@ class SettingsRepository {
     });
   }
 
+  // --- Jam operasional per-hari + hari libur ---
+
+  /// GET /admin/operating-hours → {weekly:[7], overrides:[...]}.
+  Future<({List<Map<String, dynamic>> weekly, List<Map<String, dynamic>> overrides})>
+  getOperatingHours() async {
+    final res = await _api.get('/admin/operating-hours');
+    final map = res is Map ? res : const {};
+    List<Map<String, dynamic>> pick(String key) {
+      final list = map[key];
+      if (list is! List) return <Map<String, dynamic>>[];
+      return list
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+
+    return (weekly: pick('weekly'), overrides: pick('overrides'));
+  }
+
+  /// PUT /admin/operating-hours — ganti jadwal mingguan (7 hari 0..6).
+  Future<void> saveWeeklyHours(List<Map<String, dynamic>> weekly) async {
+    await _api.put('/admin/operating-hours', body: {'weekly': weekly});
+  }
+
+  /// POST /admin/operating-hours/overrides — simpan/timpa pengecualian tanggal.
+  Future<void> saveDateOverride(Map<String, dynamic> override) async {
+    await _api.post('/admin/operating-hours/overrides', body: override);
+  }
+
+  /// DELETE /admin/operating-hours/overrides/:date.
+  Future<void> deleteDateOverride(String date) async {
+    await _api.delete('/admin/operating-hours/overrides/$date');
+  }
+
   // --- Page builder (landing) ---
 
   /// GET /admin/page-builder → {profile, page{version,sections[]}, theme,

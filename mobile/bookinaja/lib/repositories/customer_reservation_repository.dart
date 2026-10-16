@@ -82,7 +82,17 @@ class CustomerReservationRepository {
   static List _asList(dynamic v) => v is List ? v : const [];
 
   /// GET /guest/availability/:resource_id?date=YYYY-MM-DD → busy slots.
-  Future<({List<BusySlot> busy, int intervalMin})> availability(String resourceId, DateTime date) async {
+  Future<
+    ({
+      List<BusySlot> busy,
+      int intervalMin,
+      String openTime,
+      String closeTime,
+      bool is24h,
+      bool isClosed,
+    })
+  >
+  availability(String resourceId, DateTime date) async {
     final d = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final res = await _api.get('/guest/availability/$resourceId?date=$d');
     final map = res is Map ? res : const {};
@@ -90,7 +100,20 @@ class CustomerReservationRepository {
     final busy = slots.whereType<Map>().map((e) => BusySlot.fromJson(Map<String, dynamic>.from(e))).toList();
     // 0 = Auto (step ikut durasi paket di sisi engine); jangan dikoersi ke 30.
     final interval = (map['slot_interval_minutes'] is num) ? (map['slot_interval_minutes'] as num).toInt() : 0;
-    return (busy: busy, intervalMin: interval < 0 ? 0 : interval);
+    // Window operasional per-tanggal (jadwal per-hari + hari libur). Kosong =
+    // fallback ke jam global tenant di sisi controller.
+    final openTime = (map['open_time'] is String) ? map['open_time'] as String : '';
+    final closeTime = (map['close_time'] is String) ? map['close_time'] as String : '';
+    final is24h = map['is_24h'] == true;
+    final isClosed = map['is_closed'] == true;
+    return (
+      busy: busy,
+      intervalMin: interval < 0 ? 0 : interval,
+      openTime: openTime,
+      closeTime: closeTime,
+      is24h: is24h,
+      isClosed: isClosed,
+    );
   }
 
   /// POST /public/promos/preview — validasi kode promo untuk booking.

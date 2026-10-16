@@ -39,6 +39,10 @@ class CustomerBookingController extends ChangeNotifier {
 
   int _openMin = 8 * 60;
   int _closeMin = 22 * 60;
+  // Tenant tutup pada tanggal terpilih (hari libur / weekday tutup). Diisi dari
+  // endpoint availability per-tanggal; bila true → tak ada slot.
+  bool _dayClosed = false;
+  bool get isClosedDay => _dayClosed;
 
   TenantPackage? pkg;
   DateTime date = DateTime.now();
@@ -157,7 +161,7 @@ class CustomerBookingController extends ChangeNotifier {
 
   /// Slot mulai (per 1 unit) + status. Dihitung lewat slot-engine bersama.
   List<DaySlot> get slots {
-    if (pkg == null) return const [];
+    if (pkg == null || _dayClosed) return const [];
     return buildDaySlots(
       openMin: _openMin,
       closeMin: _closeMin,
@@ -283,6 +287,18 @@ class CustomerBookingController extends ChangeNotifier {
       final res = await _repo.availability(resource.id, date);
       _busy = res.busy;
       _slotIntervalMin = res.intervalMin;
+      _dayClosed = res.isClosed;
+      // Window per-tanggal dari server (jadwal per-hari + hari libur). Bila
+      // server tak mengirim (klien/endpoint lama), pertahankan window global.
+      if (res.openTime.isNotEmpty || res.closeTime.isNotEmpty || res.is24h) {
+        final window = operatingWindow(
+          res.openTime,
+          res.closeTime,
+          is24h: res.is24h,
+        );
+        _openMin = window.open;
+        _closeMin = window.close;
+      }
     } catch (_) {
       _busy = const [];
     }

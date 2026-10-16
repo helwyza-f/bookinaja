@@ -1280,6 +1280,82 @@ func (h *Handler) UpdateLegal(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Syarat & kebijakan privasi diperbarui"})
 }
 
+// GetOperatingHours — jadwal mingguan + pengecualian tanggal mendatang.
+func (h *Handler) GetOperatingHours(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, _ := uuid.Parse(tIDRaw.(string))
+	payload, err := h.service.GetOperatingHours(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, payload)
+}
+
+// UpdateOperatingHours — ganti jadwal mingguan (7 hari 0..6).
+func (h *Handler) UpdateOperatingHours(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, _ := uuid.Parse(tIDRaw.(string))
+	actorID, _ := uuid.Parse(c.GetString("userID"))
+	var req struct {
+		Weekly []WeeklyHour `json:"weekly"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format data tidak valid"})
+		return
+	}
+	if err := h.service.UpdateWeeklyHours(c.Request.Context(), actorID, tID, req.Weekly); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Jam operasional diperbarui"})
+}
+
+// UpsertOperatingHoursOverride — simpan/timpa pengecualian satu tanggal.
+func (h *Handler) UpsertOperatingHoursOverride(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, _ := uuid.Parse(tIDRaw.(string))
+	actorID, _ := uuid.Parse(c.GetString("userID"))
+	var req DateOverride
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format data tidak valid"})
+		return
+	}
+	if err := h.service.UpsertDateOverride(c.Request.Context(), actorID, tID, req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Pengecualian tanggal disimpan"})
+}
+
+// DeleteOperatingHoursOverride — hapus pengecualian satu tanggal (param :date = YYYY-MM-DD).
+func (h *Handler) DeleteOperatingHoursOverride(c *gin.Context) {
+	tIDRaw, exists := c.Get("tenantID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	tID, _ := uuid.Parse(tIDRaw.(string))
+	actorID, _ := uuid.Parse(c.GetString("userID"))
+	if err := h.service.DeleteDateOverride(c.Request.Context(), actorID, tID, c.Param("date")); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Pengecualian tanggal dihapus"})
+}
+
 func (h *Handler) UpdatePaymentMethods(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
 	if !exists {

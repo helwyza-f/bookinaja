@@ -1582,12 +1582,23 @@ func effectiveWindow(openTime, closeTime string, is24h bool) (int, int) {
 	return openMin, closeMin
 }
 
-func (s *Service) validateStartAlignment(ctx context.Context, tenantID uuid.UUID, intervalMin, unitMinutes int, localStart time.Time) error {
-	openTime, closeTime, is24h := "09:00", "22:00", false
+// operatingWindowForDate mengambil jam operasional efektif tenant untuk satu
+// tanggal lokal (menghormati jadwal per-hari + hari libur). Fallback ke default
+// 09:00–22:00 bila repo/DB tak tersedia. isClosed=true → tenant tutup tanggal itu.
+func (s *Service) operatingWindowForDate(ctx context.Context, tenantID uuid.UUID, localDate time.Time) (openTime, closeTime string, is24h, isClosed bool) {
+	openTime, closeTime, is24h = "09:00", "22:00", false
 	if s != nil && s.repo != nil {
-		if dbOpen, dbClose, db24, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
-			openTime, closeTime, is24h = dbOpen, dbClose, db24
+		if o, c, h, closed, err := s.repo.GetOperatingWindowForDate(ctx, tenantID, localDate); err == nil {
+			return o, c, h, closed
 		}
+	}
+	return openTime, closeTime, is24h, false
+}
+
+func (s *Service) validateStartAlignment(ctx context.Context, tenantID uuid.UUID, intervalMin, unitMinutes int, localStart time.Time) error {
+	openTime, closeTime, is24h, isClosed := s.operatingWindowForDate(ctx, tenantID, localStart)
+	if isClosed {
+		return errors.New("TENANT TUTUP PADA HARI INI")
 	}
 	openMin, closeMin := effectiveWindow(openTime, closeTime, is24h)
 	step := effectiveSlotStep(intervalMin, unitMinutes)
@@ -1649,6 +1660,27 @@ func (s *Service) GetAvailability(ctx context.Context, resourceID string, date t
 	return busySlots, nil
 }
 
+// GetResourceOperatingWindow mengembalikan jam operasional efektif unit pada
+// satu tanggal (menghormati jadwal per-hari + hari libur tenant). Dipakai
+// endpoint availability publik agar klien menghitung slot per-tanggal.
+func (s *Service) GetResourceOperatingWindow(ctx context.Context, resourceID string, date time.Time) (openTime, closeTime string, is24h, isClosed bool, err error) {
+	rID, perr := uuid.Parse(resourceID)
+	if perr != nil {
+		return "", "", false, false, errors.New("ID UNIT TIDAK VALID")
+	}
+	location := locationForTimezone("Asia/Jakarta")
+	var tenantID uuid.UUID
+	if s != nil && s.resourceRepo != nil {
+		if resDetail, resErr := s.resourceRepo.GetOneWithItems(ctx, rID); resErr == nil {
+			tenantID = resDetail.TenantID
+			location = locationForTimezone(s.resolveTenantTimezone(ctx, tenantID))
+		}
+	}
+	localDate := date.In(location)
+	o, c, h, closed := s.operatingWindowForDate(ctx, tenantID, localDate)
+	return o, c, h, closed, nil
+}
+
 func (s *Service) validateBookingSchedule(ctx context.Context, tenantID uuid.UUID, localStart, localEnd time.Time, priceUnit string, isManualWalkIn bool) error {
 	if !isManualWalkIn && localStart.Before(time.Now().In(localStart.Location()).Add(-1*time.Minute)) {
 		return errors.New("WAKTU BOOKING SUDAH LEWAT")
@@ -1658,11 +1690,9 @@ func (s *Service) validateBookingSchedule(ctx context.Context, tenantID uuid.UUI
 		return errors.New("JADWAL DI LUAR JAM OPERASIONAL")
 	}
 
-	openTime, closeTime, is24h := "09:00", "22:00", false
-	if s != nil && s.repo != nil {
-		if dbOpen, dbClose, db24, err := s.repo.GetTenantOperatingHours(ctx, tenantID); err == nil {
-			openTime, closeTime, is24h = dbOpen, dbClose, db24
-		}
+	openTime, closeTime, is24h, isClosed := s.operatingWindowForDate(ctx, tenantID, localStart)
+	if isClosed {
+		return errors.New("TENANT TUTUP PADA HARI INI")
 	}
 	// Buka 24 jam → tak ada batas jam (termasuk booking melintasi tengah malam).
 	if is24h {
@@ -1888,6 +1918,7 @@ type BookingAvailability struct {
 	OpenTime    string              `json:"open_time"`
 	CloseTime   string              `json:"close_time"`
 	Is24h       bool                `json:"is_24h"`
+	IsClosed    bool                `json:"is_closed"`
 }
 
 func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingID, tenantID, customerID string, date time.Time) (*BookingAvailability, error) {
@@ -1907,18 +1938,16 @@ func (s *Service) GetCustomerAvailabilityByBooking(ctx context.Context, bookingI
 			filtered = append(filtered, b)
 		}
 	}
-	openTime, closeTime, is24h := "09:00", "22:00", false
-	if s.repo != nil {
-		if o, c, h, e := s.repo.GetTenantOperatingHours(ctx, detail.TenantID); e == nil {
-			openTime, closeTime, is24h = o, c, h
-		}
-	}
+	// Window per-tanggal: honor jadwal per-hari + hari libur untuk tanggal picker.
+	localDate := date.In(locationForTimezone(s.resolveTenantTimezone(ctx, detail.TenantID)))
+	openTime, closeTime, is24h, isClosed := s.operatingWindowForDate(ctx, detail.TenantID, localDate)
 	return &BookingAvailability{
 		Busy:        filtered,
 		IntervalMin: s.GetResourceSlotInterval(ctx, detail.ResourceID.String()),
 		OpenTime:    openTime,
 		CloseTime:   closeTime,
 		Is24h:       is24h,
+		IsClosed:    isClosed,
 	}, nil
 }
 

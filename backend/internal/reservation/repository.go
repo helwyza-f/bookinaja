@@ -280,6 +280,54 @@ func (r *Repository) GetTenantOperatingHours(ctx context.Context, tenantID uuid.
 	return row.OpenTime, row.CloseTime, row.Is24h, err
 }
 
+// GetOperatingWindowForDate mengembalikan jam operasional EFEKTIF untuk satu
+// tanggal lokal tenant. Prioritas resolusi: tenant_date_overrides (tanggal
+// spesifik) > tenant_weekly_hours (per hari) > kolom lama tenants (fallback).
+// weekday: 0=Minggu .. 6=Sabtu (ikut time.Weekday). isClosed=true berarti
+// tutup pada tanggal itu (open/close diabaikan).
+func (r *Repository) GetOperatingWindowForDate(ctx context.Context, tenantID uuid.UUID, localDate time.Time) (openTime, closeTime string, is24h, isClosed bool, err error) {
+	weekday := int(localDate.Weekday())
+	onDate := localDate.Format("2006-01-02")
+	var row struct {
+		OpenTime  string `db:"open_time"`
+		CloseTime string `db:"close_time"`
+		Is24h     bool   `db:"is_24h"`
+		IsClosed  bool   `db:"is_closed"`
+	}
+	queryErr := r.db.GetContext(ctx, &row, `
+		WITH base AS (
+			SELECT
+				COALESCE(NULLIF(BTRIM(open_time), ''), '09:00') AS open_time,
+				COALESCE(NULLIF(BTRIM(close_time), ''), '22:00') AS close_time,
+				COALESCE(is_24h, FALSE) AS is_24h
+			FROM tenants WHERE id = $1 LIMIT 1
+		),
+		wk AS (
+			SELECT is_closed, is_24h,
+				to_char(open_time, 'HH24:MI') AS open_time,
+				to_char(close_time, 'HH24:MI') AS close_time
+			FROM tenant_weekly_hours WHERE tenant_id = $1 AND weekday = $2 LIMIT 1
+		),
+		ov AS (
+			SELECT is_closed, is_24h,
+				to_char(open_time, 'HH24:MI') AS open_time,
+				to_char(close_time, 'HH24:MI') AS close_time
+			FROM tenant_date_overrides WHERE tenant_id = $1 AND on_date = $3 LIMIT 1
+		)
+		SELECT
+			COALESCE(ov.is_closed, wk.is_closed, FALSE) AS is_closed,
+			COALESCE(ov.is_24h, wk.is_24h, base.is_24h) AS is_24h,
+			COALESCE(ov.open_time, wk.open_time, base.open_time) AS open_time,
+			COALESCE(ov.close_time, wk.close_time, base.close_time) AS close_time
+		FROM base
+		LEFT JOIN wk ON TRUE
+		LEFT JOIN ov ON TRUE`, tenantID, weekday, onDate)
+	if queryErr != nil {
+		return "", "", false, false, queryErr
+	}
+	return row.OpenTime, row.CloseTime, row.Is24h, row.IsClosed, nil
+}
+
 func (r *Repository) GetTenantIDByBookingID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	var tID uuid.UUID
 	err := r.db.GetContext(ctx, &tID, `SELECT tenant_id FROM bookings WHERE id = $1 LIMIT 1`, id)

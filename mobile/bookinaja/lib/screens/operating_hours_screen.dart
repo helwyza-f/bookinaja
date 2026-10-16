@@ -29,6 +29,12 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
   String _timezone = '';
   Map<String, dynamic> _profile = {};
 
+  // Jadwal per-hari (0=Minggu..6=Sabtu) + pengecualian tanggal (hari libur).
+  static const _dayLabels = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  List<Map<String, dynamic>> _weekly = [];
+  List<Map<String, dynamic>> _overrides = [];
+  bool _savingWeekly = false;
+
   @override
   void initState() {
     super.initState();
@@ -41,13 +47,17 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
       _error = null;
     });
     try {
-      final p = await context.read<SettingsRepository>().getProfile();
+      final repo = context.read<SettingsRepository>();
+      final p = await repo.getProfile();
+      final hours = await repo.getOperatingHours();
       setState(() {
         _profile = p;
         _is24h = p['is_24h'] == true;
         _open = '${p['open_time'] ?? ''}';
         _close = '${p['close_time'] ?? ''}';
         _timezone = '${p['timezone'] ?? ''}';
+        _weekly = hours.weekly.length == 7 ? hours.weekly : _defaultWeekly();
+        _overrides = hours.overrides;
         _loading = false;
       });
     } catch (e) {
@@ -90,6 +100,90 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
         _close = hm;
       }
     });
+  }
+
+  List<Map<String, dynamic>> _defaultWeekly() => List.generate(
+        7,
+        (d) => {
+          'weekday': d,
+          'is_closed': false,
+          'is_24h': false,
+          'open_time': '09:00',
+          'close_time': '22:00',
+        },
+      );
+
+  Future<void> _pickDayTime(int weekday, bool open) async {
+    final day = _weekly.firstWhere((w) => w['weekday'] == weekday);
+    final curStr = '${(open ? day['open_time'] : day['close_time']) ?? ''}';
+    final cur = _min(curStr) ?? (open ? 9 * 60 : 22 * 60);
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: cur ~/ 60, minute: cur % 60),
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null) return;
+    final hm = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() {
+      day[open ? 'open_time' : 'close_time'] = hm;
+    });
+  }
+
+  Future<void> _saveWeekly() async {
+    setState(() => _savingWeekly = true);
+    try {
+      await context.read<SettingsRepository>().saveWeeklyHours(_weekly);
+      if (!mounted) return;
+      BkToast.success(context, 'Jadwal per hari disimpan');
+    } catch (e) {
+      if (!mounted) return;
+      BkToast.error(context, 'Gagal menyimpan jadwal', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _savingWeekly = false);
+    }
+  }
+
+  Future<void> _addOverride() async {
+    final repo = context.read<SettingsRepository>();
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: now,
+      lastDate: DateTime(now.year + 2),
+    );
+    if (picked == null) return;
+    final d = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    try {
+      await repo.saveDateOverride({
+        'on_date': d,
+        'is_closed': true,
+        'is_24h': false,
+        'open_time': '',
+        'close_time': '',
+        'note': '',
+      });
+      if (!mounted) return;
+      BkToast.success(context, 'Tanggal libur ditambah');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      BkToast.error(context, 'Gagal menambah tanggal', subtitle: '$e');
+    }
+  }
+
+  Future<void> _removeOverride(String date) async {
+    try {
+      await context.read<SettingsRepository>().deleteDateOverride(date);
+      if (!mounted) return;
+      setState(() => _overrides.removeWhere((o) => '${o['on_date']}' == date));
+    } catch (e) {
+      if (!mounted) return;
+      BkToast.error(context, 'Gagal menghapus tanggal', subtitle: '$e');
+    }
   }
 
   Future<void> _save() async {
@@ -199,9 +293,125 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
                             : const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
+                    const SizedBox(height: 28),
+                    const Divider(height: 1),
+                    const SizedBox(height: 20),
+                    ..._perDaySection(),
+                    const SizedBox(height: 24),
+                    ..._holidaySection(),
                   ],
                 ),
     );
+  }
+
+  List<Widget> _perDaySection() {
+    return [
+      Text('JADWAL PER HARI', style: BKText.label),
+      const SizedBox(height: 4),
+      Text('Jam berbeda tiap hari, atau tandai hari tutup. Menggantikan jam tunggal di atas untuk perhitungan slot.',
+          style: BKText.captionN),
+      const SizedBox(height: 10),
+      ..._weekly.map((day) {
+        final weekday = (day['weekday'] as num).toInt();
+        final closed = day['is_closed'] == true;
+        final is24 = day['is_24h'] == true;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: BKCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(_dayLabels[weekday], style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+                ),
+                Text(closed ? 'Tutup' : 'Buka', style: BKText.captionN),
+                Switch(
+                  value: !closed,
+                  activeThumbColor: BK.accent,
+                  onChanged: (v) => setState(() => day['is_closed'] = !v),
+                ),
+              ]),
+              if (!closed) ...[
+                Row(children: [
+                  Text('24 jam', style: BKText.captionN),
+                  const SizedBox(width: 6),
+                  Switch(
+                    value: is24,
+                    activeThumbColor: BK.accent,
+                    onChanged: (v) => setState(() => day['is_24h'] = v),
+                  ),
+                ]),
+                if (!is24)
+                  Row(children: [
+                    Expanded(child: _timeField('Buka', '${day['open_time'] ?? ''}', () => _pickDayTime(weekday, true))),
+                    const SizedBox(width: 10),
+                    Expanded(child: _timeField('Tutup', '${day['close_time'] ?? ''}', () => _pickDayTime(weekday, false))),
+                  ]),
+              ],
+            ]),
+          ),
+        );
+      }),
+      const SizedBox(height: 4),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
+          onPressed: _savingWeekly ? null : _saveWeekly,
+          child: _savingWeekly
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Text('Simpan jadwal per hari', style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _holidaySection() {
+    return [
+      Text('TANGGAL LIBUR / KHUSUS', style: BKText.label),
+      const SizedBox(height: 4),
+      Text('Pengecualian tanggal tertentu (libur nasional, event). Menimpa jadwal per hari.',
+          style: BKText.captionN),
+      const SizedBox(height: 10),
+      ..._overrides.map((o) {
+        final date = '${o['on_date'] ?? ''}';
+        final closed = o['is_closed'] == true;
+        final is24 = o['is_24h'] == true;
+        final note = '${o['note'] ?? ''}';
+        final desc = closed
+            ? 'Tutup'
+            : is24
+                ? '24 jam'
+                : '${o['open_time'] ?? ''} – ${o['close_time'] ?? ''}';
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: BKCard(
+            child: Row(children: [
+              const Icon(Icons.event_busy, size: 18, color: BK.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(date, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+                  Text(note.isEmpty ? desc : '$desc · $note', style: BKText.captionN),
+                ]),
+              ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: BK.ink3),
+                onPressed: () => _removeOverride(date),
+              ),
+            ]),
+          ),
+        );
+      }),
+      const SizedBox(height: 4),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: _addOverride,
+          icon: const Icon(Icons.add),
+          label: const Text('Tambah tanggal libur'),
+        ),
+      ),
+    ];
   }
 
   Widget _timeField(String label, String value, VoidCallback onTap) {

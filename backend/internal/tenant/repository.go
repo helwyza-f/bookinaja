@@ -1146,6 +1146,113 @@ func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms,
 	return nil
 }
 
+// GetWeeklyHours mengembalikan 7 baris jadwal mingguan (0=Minggu..6=Sabtu).
+// Bila tenant belum punya baris (data lama), diturunkan dari kolom tenants.
+func (r *Repository) GetWeeklyHours(ctx context.Context, tenantID uuid.UUID) ([]WeeklyHour, error) {
+	var rows []WeeklyHour
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT weekday, is_closed, is_24h,
+			COALESCE(to_char(open_time, 'HH24:MI'), '') AS open_time,
+			COALESCE(to_char(close_time, 'HH24:MI'), '') AS close_time
+		FROM tenant_weekly_hours
+		WHERE tenant_id = $1
+		ORDER BY weekday`, tenantID); err != nil {
+		return nil, err
+	}
+	if len(rows) == 7 {
+		return rows, nil
+	}
+	// Fallback: isi dari kolom lama tenants untuk hari yang belum ada.
+	var base struct {
+		OpenTime  string `db:"open_time"`
+		CloseTime string `db:"close_time"`
+		Is24h     bool   `db:"is_24h"`
+	}
+	_ = r.db.GetContext(ctx, &base, `
+		SELECT COALESCE(NULLIF(BTRIM(open_time), ''), '09:00') AS open_time,
+			COALESCE(NULLIF(BTRIM(close_time), ''), '22:00') AS close_time,
+			COALESCE(is_24h, FALSE) AS is_24h
+		FROM tenants WHERE id = $1 LIMIT 1`, tenantID)
+	byDay := make(map[int]WeeklyHour, len(rows))
+	for _, w := range rows {
+		byDay[w.Weekday] = w
+	}
+	out := make([]WeeklyHour, 0, 7)
+	for d := 0; d < 7; d++ {
+		if w, ok := byDay[d]; ok {
+			out = append(out, w)
+			continue
+		}
+		out = append(out, WeeklyHour{
+			Weekday: d, IsClosed: false, Is24h: base.Is24h,
+			OpenTime: base.OpenTime, CloseTime: base.CloseTime,
+		})
+	}
+	return out, nil
+}
+
+// ReplaceWeeklyHours meng-upsert jadwal mingguan dalam satu transaksi.
+func (r *Repository) ReplaceWeeklyHours(ctx context.Context, tenantID uuid.UUID, hours []WeeklyHour) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, h := range hours {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO tenant_weekly_hours (tenant_id, weekday, is_closed, is_24h, open_time, close_time, updated_at)
+			VALUES ($1, $2, $3, $4, NULLIF($5, '')::time, NULLIF($6, '')::time, NOW())
+			ON CONFLICT (tenant_id, weekday) DO UPDATE SET
+				is_closed = EXCLUDED.is_closed,
+				is_24h = EXCLUDED.is_24h,
+				open_time = EXCLUDED.open_time,
+				close_time = EXCLUDED.close_time,
+				updated_at = NOW()`,
+			tenantID, h.Weekday, h.IsClosed, h.Is24h, h.OpenTime, h.CloseTime); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ListDateOverrides mengembalikan pengecualian tanggal mulai hari ini (lokal server DB).
+func (r *Repository) ListDateOverrides(ctx context.Context, tenantID uuid.UUID) ([]DateOverride, error) {
+	var rows []DateOverride
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT to_char(on_date, 'YYYY-MM-DD') AS on_date, is_closed, is_24h,
+			COALESCE(to_char(open_time, 'HH24:MI'), '') AS open_time,
+			COALESCE(to_char(close_time, 'HH24:MI'), '') AS close_time,
+			COALESCE(note, '') AS note
+		FROM tenant_date_overrides
+		WHERE tenant_id = $1 AND on_date >= CURRENT_DATE
+		ORDER BY on_date`, tenantID)
+	return rows, err
+}
+
+// UpsertDateOverride menyimpan/menimpa satu pengecualian tanggal.
+func (r *Repository) UpsertDateOverride(ctx context.Context, tenantID uuid.UUID, o DateOverride) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO tenant_date_overrides (tenant_id, on_date, is_closed, is_24h, open_time, close_time, note, updated_at)
+		VALUES ($1, $2::date, $3, $4, NULLIF($5, '')::time, NULLIF($6, '')::time, $7, NOW())
+		ON CONFLICT (tenant_id, on_date) DO UPDATE SET
+			is_closed = EXCLUDED.is_closed,
+			is_24h = EXCLUDED.is_24h,
+			open_time = EXCLUDED.open_time,
+			close_time = EXCLUDED.close_time,
+			note = EXCLUDED.note,
+			updated_at = NOW()`,
+		tenantID, o.OnDate, o.IsClosed, o.Is24h, o.OpenTime, o.CloseTime, o.Note)
+	return err
+}
+
+// DeleteDateOverride menghapus satu pengecualian tanggal.
+func (r *Repository) DeleteDateOverride(ctx context.Context, tenantID uuid.UUID, onDate string) error {
+	_, err := r.db.ExecContext(ctx, `
+		DELETE FROM tenant_date_overrides WHERE tenant_id = $1 AND on_date = $2::date`,
+		tenantID, onDate)
+	return err
+}
+
 func (r *Repository) seedDefaultStaffRolesTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) error {
 	defaults := defaultStaffRoles()
 	for _, role := range defaults {
