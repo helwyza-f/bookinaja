@@ -1215,6 +1215,22 @@ func (r *Repository) ReplaceWeeklyHours(ctx context.Context, tenantID uuid.UUID,
 	return tx.Commit()
 }
 
+// WeeklyHoursEnabled = true bila tenant punya baris jadwal per-hari (mode
+// per-hari aktif). Tanpa baris → tenant memakai jam tetap global.
+func (r *Repository) WeeklyHoursEnabled(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var exists bool
+	err := r.db.GetContext(ctx, &exists,
+		`SELECT EXISTS(SELECT 1 FROM tenant_weekly_hours WHERE tenant_id = $1)`, tenantID)
+	return exists, err
+}
+
+// DeleteWeeklyHours menghapus seluruh jadwal per-hari → kembali ke jam global.
+func (r *Repository) DeleteWeeklyHours(ctx context.Context, tenantID uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM tenant_weekly_hours WHERE tenant_id = $1`, tenantID)
+	return err
+}
+
 // ListDateOverrides mengembalikan pengecualian tanggal mulai hari ini (lokal server DB).
 func (r *Repository) ListDateOverrides(ctx context.Context, tenantID uuid.UUID) ([]DateOverride, error) {
 	var rows []DateOverride

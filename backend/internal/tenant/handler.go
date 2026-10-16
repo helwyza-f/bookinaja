@@ -1306,13 +1306,14 @@ func (h *Handler) UpdateOperatingHours(c *gin.Context) {
 	tID, _ := uuid.Parse(tIDRaw.(string))
 	actorID, _ := uuid.Parse(c.GetString("userID"))
 	var req struct {
-		Weekly []WeeklyHour `json:"weekly"`
+		PerDayEnabled bool         `json:"per_day_enabled"`
+		Weekly        []WeeklyHour `json:"weekly"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Format data tidak valid"})
 		return
 	}
-	if err := h.service.UpdateWeeklyHours(c.Request.Context(), actorID, tID, req.Weekly); err != nil {
+	if err := h.service.UpdateWeeklyHours(c.Request.Context(), actorID, tID, req.PerDayEnabled, req.Weekly); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

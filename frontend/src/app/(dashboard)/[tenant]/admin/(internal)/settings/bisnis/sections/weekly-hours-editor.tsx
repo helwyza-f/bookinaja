@@ -29,7 +29,7 @@ type DateOverride = {
   note: string;
 };
 
-type Payload = { weekly: WeeklyHour[]; overrides: DateOverride[] };
+type Payload = { per_day_enabled?: boolean; weekly: WeeklyHour[]; overrides: DateOverride[] };
 
 function defaultWeekly(): WeeklyHour[] {
   return Array.from({ length: 7 }, (_, weekday) => ({
@@ -42,6 +42,7 @@ function defaultWeekly(): WeeklyHour[] {
 }
 
 export function WeeklyHoursEditor() {
+  const [perDay, setPerDay] = useState(false);
   const [weekly, setWeekly] = useState<WeeklyHour[]>(defaultWeekly());
   const [overrides, setOverrides] = useState<DateOverride[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,6 +61,7 @@ export function WeeklyHoursEditor() {
     try {
       const res = await api.get<Payload>("/admin/operating-hours");
       const w = res.data?.weekly;
+      setPerDay(res.data?.per_day_enabled === true);
       setWeekly(Array.isArray(w) && w.length === 7 ? w : defaultWeekly());
       setOverrides(Array.isArray(res.data?.overrides) ? res.data.overrides : []);
     } catch {
@@ -80,8 +82,8 @@ export function WeeklyHoursEditor() {
   const saveWeekly = async () => {
     setSavingWeekly(true);
     try {
-      await api.put("/admin/operating-hours", { weekly });
-      toast.success("Jam operasional per-hari disimpan");
+      await api.put("/admin/operating-hours", { per_day_enabled: perDay, weekly });
+      toast.success(perDay ? "Jadwal per hari disimpan" : "Kembali ke jam tetap");
       await load();
     } catch (err) {
       const msg =
@@ -139,7 +141,21 @@ export function WeeklyHoursEditor() {
 
   return (
     <div className="space-y-6">
-      {/* Jadwal mingguan per hari */}
+      {/* Mode: jam tetap (default) vs jadwal per hari */}
+      <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+        <div>
+          <p className="text-sm font-semibold text-slate-950 dark:text-white">Atur jam berbeda tiap hari</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {perDay
+              ? "Jadwal per hari aktif — menggantikan jam tetap di atas untuk perhitungan slot."
+              : "Nonaktif — tenant memakai jam tetap di atas untuk semua hari."}
+          </p>
+        </div>
+        <Switch checked={perDay} onCheckedChange={setPerDay} />
+      </div>
+
+      {/* Jadwal mingguan per hari (hanya saat mode per-hari aktif) */}
+      {perDay && (
       <div>
         <p className="text-sm font-semibold text-slate-950 dark:text-white">Jadwal per hari</p>
         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -190,11 +206,13 @@ export function WeeklyHoursEditor() {
             </div>
           ))}
         </div>
-        <div className="mt-4">
-          <Button onClick={() => void saveWeekly()} disabled={savingWeekly}>
-            {savingWeekly ? "Menyimpan…" : "Simpan jadwal mingguan"}
-          </Button>
-        </div>
+      </div>
+      )}
+
+      <div>
+        <Button onClick={() => void saveWeekly()} disabled={savingWeekly}>
+          {savingWeekly ? "Menyimpan…" : perDay ? "Simpan jadwal per hari" : "Simpan (pakai jam tetap)"}
+        </Button>
       </div>
 
       {/* Tanggal libur / khusus */}

@@ -233,8 +233,14 @@ class SettingsRepository {
 
   // --- Jam operasional per-hari + hari libur ---
 
-  /// GET /admin/operating-hours → {weekly:[7], overrides:[...]}.
-  Future<({List<Map<String, dynamic>> weekly, List<Map<String, dynamic>> overrides})>
+  /// GET /admin/operating-hours → {per_day_enabled, weekly:[7], overrides:[...]}.
+  Future<
+    ({
+      bool perDayEnabled,
+      List<Map<String, dynamic>> weekly,
+      List<Map<String, dynamic>> overrides,
+    })
+  >
   getOperatingHours() async {
     final res = await _api.get('/admin/operating-hours');
     final map = res is Map ? res : const {};
@@ -247,12 +253,20 @@ class SettingsRepository {
           .toList();
     }
 
-    return (weekly: pick('weekly'), overrides: pick('overrides'));
+    return (
+      perDayEnabled: map['per_day_enabled'] == true,
+      weekly: pick('weekly'),
+      overrides: pick('overrides'),
+    );
   }
 
-  /// PUT /admin/operating-hours — ganti jadwal mingguan (7 hari 0..6).
-  Future<void> saveWeeklyHours(List<Map<String, dynamic>> weekly) async {
-    await _api.put('/admin/operating-hours', body: {'weekly': weekly});
+  /// PUT /admin/operating-hours — aktifkan/nonaktifkan jadwal per-hari.
+  /// enabled=false → hapus jadwal per-hari (kembali ke jam tetap global).
+  Future<void> saveWeeklyHours(bool enabled, List<Map<String, dynamic>> weekly) async {
+    await _api.put('/admin/operating-hours', body: {
+      'per_day_enabled': enabled,
+      'weekly': weekly,
+    });
   }
 
   /// POST /admin/operating-hours/overrides — simpan/timpa pengecualian tanggal.

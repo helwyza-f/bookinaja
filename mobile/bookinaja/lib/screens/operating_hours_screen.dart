@@ -31,6 +31,7 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
 
   // Jadwal per-hari (0=Minggu..6=Sabtu) + pengecualian tanggal (hari libur).
   static const _dayLabels = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  bool _perDay = false;
   List<Map<String, dynamic>> _weekly = [];
   List<Map<String, dynamic>> _overrides = [];
   bool _savingWeekly = false;
@@ -56,6 +57,7 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
         _open = '${p['open_time'] ?? ''}';
         _close = '${p['close_time'] ?? ''}';
         _timezone = '${p['timezone'] ?? ''}';
+        _perDay = hours.perDayEnabled;
         _weekly = hours.weekly.length == 7 ? hours.weekly : _defaultWeekly();
         _overrides = hours.overrides;
         _loading = false;
@@ -135,9 +137,9 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
   Future<void> _saveWeekly() async {
     setState(() => _savingWeekly = true);
     try {
-      await context.read<SettingsRepository>().saveWeeklyHours(_weekly);
+      await context.read<SettingsRepository>().saveWeeklyHours(_perDay, _weekly);
       if (!mounted) return;
-      BkToast.success(context, 'Jadwal per hari disimpan');
+      BkToast.success(context, _perDay ? 'Jadwal per hari disimpan' : 'Kembali ke jam tetap');
     } catch (e) {
       if (!mounted) return;
       BkToast.error(context, 'Gagal menyimpan jadwal', subtitle: '$e');
@@ -306,11 +308,29 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
 
   List<Widget> _perDaySection() {
     return [
-      Text('JADWAL PER HARI', style: BKText.label),
-      const SizedBox(height: 4),
-      Text('Jam berbeda tiap hari, atau tandai hari tutup. Menggantikan jam tunggal di atas untuk perhitungan slot.',
-          style: BKText.captionN),
-      const SizedBox(height: 10),
+      BKCard(
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Atur jam berbeda tiap hari', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(
+                _perDay
+                    ? 'Aktif — menggantikan jam tetap di atas untuk perhitungan slot.'
+                    : 'Nonaktif — pakai jam tetap di atas untuk semua hari.',
+                style: BKText.captionN,
+              ),
+            ]),
+          ),
+          Switch(value: _perDay, activeThumbColor: BK.accent, onChanged: (v) => setState(() => _perDay = v)),
+        ]),
+      ),
+      if (_perDay) ...[
+        const SizedBox(height: 14),
+        Text('JADWAL PER HARI', style: BKText.label),
+        const SizedBox(height: 4),
+        Text('Jam berbeda tiap hari, atau tandai hari tutup.', style: BKText.captionN),
+        const SizedBox(height: 10),
       ..._weekly.map((day) {
         final weekday = (day['weekday'] as num).toInt();
         final closed = day['is_closed'] == true;
@@ -351,7 +371,8 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
           ),
         );
       }),
-      const SizedBox(height: 4),
+      ],
+      const SizedBox(height: 10),
       SizedBox(
         width: double.infinity,
         child: FilledButton(
@@ -359,7 +380,8 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
           onPressed: _savingWeekly ? null : _saveWeekly,
           child: _savingWeekly
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Text('Simpan jadwal per hari', style: TextStyle(fontWeight: FontWeight.w800)),
+              : Text(_perDay ? 'Simpan jadwal per hari' : 'Simpan (pakai jam tetap)',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
       ),
     ];

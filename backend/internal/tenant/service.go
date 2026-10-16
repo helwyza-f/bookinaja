@@ -4114,7 +4114,11 @@ func (s *Service) GetOperatingHours(ctx context.Context, tenantID uuid.UUID) (Op
 	if overrides == nil {
 		overrides = []DateOverride{}
 	}
-	return OperatingHoursPayload{Weekly: weekly, Overrides: overrides}, nil
+	enabled, err := s.repo.WeeklyHoursEnabled(ctx, tenantID)
+	if err != nil {
+		return OperatingHoursPayload{}, err
+	}
+	return OperatingHoursPayload{PerDayEnabled: enabled, Weekly: weekly, Overrides: overrides}, nil
 }
 
 var hhmmRe = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
@@ -4125,8 +4129,20 @@ func validHHMM(v string) bool {
 	return v == "" || hhmmRe.MatchString(v)
 }
 
-// UpdateWeeklyHours menormalkan & menyimpan jadwal mingguan (harus 7 hari 0..6).
-func (s *Service) UpdateWeeklyHours(ctx context.Context, actorUserID, tenantID uuid.UUID, hours []WeeklyHour) error {
+// UpdateWeeklyHours menyimpan jadwal mingguan bila enabled=true (harus 7 hari
+// 0..6); enabled=false → hapus semua baris → tenant kembali ke jam tetap global.
+func (s *Service) UpdateWeeklyHours(ctx context.Context, actorUserID, tenantID uuid.UUID, enabled bool, hours []WeeklyHour) error {
+	if !enabled {
+		if err := s.repo.DeleteWeeklyHours(ctx, tenantID); err != nil {
+			return err
+		}
+		_ = s.repo.CreateAuditLog(ctx, AuditLog{
+			ID: uuid.New(), TenantID: tenantID, ActorUserID: &actorUserID,
+			Action: "disable_weekly_hours", ResourceType: "tenant", ResourceID: &tenantID,
+			CreatedAt: time.Now().UTC(),
+		})
+		return nil
+	}
 	seen := make(map[int]bool, 7)
 	norm := make([]WeeklyHour, 0, 7)
 	for _, h := range hours {

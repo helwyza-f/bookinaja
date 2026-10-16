@@ -554,9 +554,12 @@ type DateOverride struct {
 }
 
 // OperatingHoursPayload — gabungan jadwal mingguan + pengecualian tanggal mendatang.
+// PerDayEnabled=false → tenant memakai jam tetap global; Weekly saat itu hanya
+// pratinjau turunan dari jam global (belum tersimpan).
 type OperatingHoursPayload struct {
-	Weekly    []WeeklyHour   `json:"weekly"`
-	Overrides []DateOverride `json:"overrides"`
+	PerDayEnabled bool           `json:"per_day_enabled"`
+	Weekly        []WeeklyHour   `json:"weekly"`
+	Overrides     []DateOverride `json:"overrides"`
 }
 
 type TenantDiscoveryProfileSettings struct {
