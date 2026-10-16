@@ -315,6 +315,15 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						members.GET("/:customerId", cfg.ReservationHandler.GetMemberStatus)
 						members.DELETE("/:customerId", cfg.ReservationHandler.UnsetMember)
 					}
+
+					// Promo BOGO (beli 1 gratis 1 lintas-booking).
+					bogoPromos := delegAdmin.Group("/bogo-promos", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
+					{
+						bogoPromos.GET("", cfg.ReservationHandler.ListBogoPromos)
+						bogoPromos.POST("", cfg.ReservationHandler.CreateBogoPromo)
+						bogoPromos.PUT("/:id", cfg.ReservationHandler.UpdateBogoPromo)
+						bogoPromos.DELETE("/:id", cfg.ReservationHandler.DeleteBogoPromo)
+					}
 					delegAdmin.GET("/payment-setup/status", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetPaymentSetupStatus)
 					delegAdmin.POST("/payment-setup/snooze", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SnoozePaymentSetup)
 					delegAdmin.GET("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetSelfOrderPaymentTiming)

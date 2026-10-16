@@ -25,6 +25,7 @@ import 'resources_screen.dart';
 import 'staff_access_screen.dart';
 import 'staff_account_screen.dart';
 import 'pricing_rules_screen.dart';
+import 'bogo_promos_screen.dart';
 import 'crm_segments_screen.dart';
 import 'membership_settings_screen.dart';
 import 'promo_settings_screen.dart';
@@ -161,6 +162,15 @@ class MoreHubScreen extends StatelessWidget {
           'Aturan harga',
           'Happy hour / peak per jam & hari',
           () => go(const PricingRulesScreen()),
+          proFeatures: const ['pricing_rules_flexible'],
+        ),
+      if (auth.bookingEnabled && auth.can(Perm.settingsContent))
+        _tile(
+          context,
+          Icons.card_giftcard_outlined,
+          'Promo BOGO',
+          'Beli 1 gratis 1 di jam sama',
+          () => go(const BogoPromosScreen()),
           proFeatures: const ['pricing_rules_flexible'],
         ),
       // "Kasir / Direct sale" (buat order) TIDAK ditaruh di sini — sudah jadi

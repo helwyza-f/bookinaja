@@ -112,6 +112,10 @@ type BookingPreviewResult struct {
 	BaseSubtotal        float64           `json:"base_subtotal"`
 	PricingRuleDiscount float64           `json:"pricing_rule_discount"`
 	AppliedPricingRules []pricing.Applied `json:"applied_pricing_rules,omitempty"`
+	// Promo BOGO (beli 1 gratis 1 lintas-booking). BogoFree = lapangan ini gratis
+	// karena melengkapi pasangan di slot sama; BogoPromoName = nama promo pemicu.
+	BogoFree      bool   `json:"bogo_free"`
+	BogoPromoName string `json:"bogo_promo_name,omitempty"`
 }
 
 type OrderItem struct {

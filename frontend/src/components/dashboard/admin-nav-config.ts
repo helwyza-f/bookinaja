@@ -271,6 +271,15 @@ export const settingsNavItems: AdminNavItem[] = [
     modes: ["booking_only", "booking_pos"],
   },
   {
+    // Promo BOGO (beli 1 gratis 1 di jam sama) — hanya relevan untuk booking.
+    label: "Promo BOGO",
+    href: "/admin/settings/bogo-promos",
+    icon: Gift,
+    hint: "Beli 1 gratis 1 di jam sama",
+    group: "sell",
+    modes: ["booking_only", "booking_pos"],
+  },
+  {
     label: "Umpan balik",
     href: "/admin/settings/feedback",
     icon: MessageSquare,

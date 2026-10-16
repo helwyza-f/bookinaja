@@ -4,6 +4,7 @@ import '../models/cancellation_policy.dart';
 import '../models/payment_gateway.dart';
 import '../models/payment_method.dart';
 import '../models/pricing_rule.dart';
+import '../models/bogo_promo.dart';
 import '../models/promo.dart';
 import '../models/receipt_settings.dart';
 import '../models/staff.dart';
@@ -636,4 +637,29 @@ class SettingsRepository {
 
   Future<void> deletePricingRule(String id) =>
       _api.delete('/admin/pricing-rules/$id');
+
+  // --- Promo BOGO (beli 1 gratis 1 lintas-booking, Pro) ---
+  // Melempar ApiException(403) bila plan tak berhak → caller tampilkan paywall.
+
+  Future<List<BogoPromo>> bogoPromos() async {
+    final res = await _api.get('/admin/bogo-promos');
+    final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return items
+        .whereType<Map>()
+        .map((e) => BogoPromo.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<BogoPromo> createBogoPromo(BogoPromo promo) async {
+    final res = await _api.post('/admin/bogo-promos', body: promo.toInput());
+    return BogoPromo.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<BogoPromo> updateBogoPromo(String id, BogoPromo promo) async {
+    final res = await _api.put('/admin/bogo-promos/$id', body: promo.toInput());
+    return BogoPromo.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<void> deleteBogoPromo(String id) =>
+      _api.delete('/admin/bogo-promos/$id');
 }

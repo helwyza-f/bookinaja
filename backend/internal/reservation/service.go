@@ -403,6 +403,23 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	pricingRuleDiscount := effBase - baseLine
 	grandTotal := effBase + addOnTotal
 
+	// Promo BOGO (beli 1 gratis 1 lintas-booking). Preview: resolve customer via
+	// nomor HP untuk menghitung pasangan di slot sama; gratis → nolkan harga
+	// lapangan (effBase), add-on tetap ditagih.
+	bogoFree := false
+	var bogoPromoName string
+	if custID, ok := s.repo.CustomerIDByPhone(ctx, tID, req.CustomerPhone); ok {
+		bogoFree, bogoPromoName = s.bogoFreeForBooking(ctx, tID, custID, start, end, localStart)
+	}
+	if bogoFree {
+		grandTotal -= effBase
+		pricingRuleDiscount -= effBase
+		appliedRules = append(appliedRules, pricing.Applied{Name: bogoPromoName, Delta: -effBase})
+		if grandTotal < 0 {
+			grandTotal = 0
+		}
+	}
+
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0
 	if s.promoService != nil && strings.TrimSpace(req.PromoCode) != "" {
@@ -445,6 +462,8 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		BaseSubtotal:        baseLine,
 		PricingRuleDiscount: pricingRuleDiscount,
 		AppliedPricingRules: appliedRules,
+		BogoFree:            bogoFree,
+		BogoPromoName:       bogoPromoName,
 	}, nil
 }
 
@@ -559,6 +578,20 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine, isMember)
 	pricingRuleDiscount := effBase - baseLine
 	grandTotal := effBase + addOnTotal
+
+	// Promo BOGO (beli 1 gratis 1 lintas-booking). Booking ini melengkapi pasangan
+	// di slot sama milik customer yang sama → lapangan GRATIS (nolkan effBase).
+	// Masuk snapshot pricing agar nota/laporan konsisten. Add-on tetap ditagih.
+	bogoFree, bogoPromoName := s.bogoFreeForBooking(ctx, tID, cust.ID, start, end, localStart)
+	if bogoFree {
+		grandTotal -= effBase
+		pricingRuleDiscount -= effBase
+		appliedRules = append(appliedRules, pricing.Applied{Name: bogoPromoName, Delta: -effBase})
+		if grandTotal < 0 {
+			grandTotal = 0
+		}
+	}
+
 	var pricingRuleSnapshot JSONB
 	if len(appliedRules) > 0 {
 		if raw, mErr := json.Marshal(appliedRules); mErr == nil {
