@@ -34,7 +34,6 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
   bool _perDay = false;
   List<Map<String, dynamic>> _weekly = [];
   List<Map<String, dynamic>> _overrides = [];
-  bool _savingWeekly = false;
 
   @override
   void initState() {
@@ -134,20 +133,6 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
     });
   }
 
-  Future<void> _saveWeekly() async {
-    setState(() => _savingWeekly = true);
-    try {
-      await context.read<SettingsRepository>().saveWeeklyHours(_perDay, _weekly);
-      if (!mounted) return;
-      BkToast.success(context, _perDay ? 'Jadwal per hari disimpan' : 'Kembali ke jam tetap');
-    } catch (e) {
-      if (!mounted) return;
-      BkToast.error(context, 'Gagal menyimpan jadwal', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _savingWeekly = false);
-    }
-  }
-
   Future<void> _addOverride() async {
     final repo = context.read<SettingsRepository>();
     final now = DateTime.now();
@@ -188,16 +173,20 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
     }
   }
 
-  Future<void> _save() async {
+  // Simpan sekali: jam tetap global + status/jadwal per-hari (opt-in).
+  Future<void> _saveAll() async {
     setState(() => _saving = true);
     try {
+      final repo = context.read<SettingsRepository>();
       final profile = Map<String, dynamic>.from(_profile);
       profile['is_24h'] = _is24h;
       // Saat 24 jam, jam buka/tutup tak dipakai — tetap kirim yg ada agar tak
       // menghapus nilai lama (biar mudah kembali ke jam tetap).
       profile['open_time'] = _open;
       profile['close_time'] = _close;
-      await context.read<SettingsRepository>().saveProfile(profile);
+      await repo.saveProfile(profile);
+      // per_day=false → backend hapus jadwal per-hari (kembali ke jam tetap).
+      await repo.saveWeeklyHours(_perDay, _weekly);
       if (!mounted) return;
       BkToast.success(context, 'Jam operasional disimpan');
       Navigator.of(context).pop();
@@ -284,12 +273,17 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
                         Text('Zona waktu: $_timezone', style: BKText.captionN),
                       ]),
                     ],
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+                    const Divider(height: 1),
+                    const SizedBox(height: 20),
+                    ..._perDaySection(),
+                    const SizedBox(height: 20),
+                    // Satu tombol simpan untuk jam tetap + status/jadwal per-hari.
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
-                        onPressed: _saving ? null : _save,
+                        onPressed: _saving ? null : _saveAll,
                         child: _saving
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                             : const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -298,8 +292,6 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
                     const SizedBox(height: 28),
                     const Divider(height: 1),
                     const SizedBox(height: 20),
-                    ..._perDaySection(),
-                    const SizedBox(height: 24),
                     ..._holidaySection(),
                   ],
                 ),
@@ -372,18 +364,6 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
         );
       }),
       ],
-      const SizedBox(height: 10),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
-          onPressed: _savingWeekly ? null : _saveWeekly,
-          child: _savingWeekly
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(_perDay ? 'Simpan jadwal per hari' : 'Simpan (pakai jam tetap)',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-        ),
-      ),
     ];
   }
 
