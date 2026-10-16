@@ -396,7 +396,10 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 
 	// Aturan harga fleksibel (Pro): hanya pada harga baris DASAR (bukan add-on),
 	// SEBELUM promo. Dorman bila plan tak berhak (harga kembali base).
-	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine)
+	// Preview: resolve status member via nomor HP (opsional) agar harga member
+	// tampil sebelum commit; tanpa nomor → harga non-member.
+	isMember := s.repo.IsMemberByPhone(ctx, tID, req.CustomerPhone)
+	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine, isMember)
 	pricingRuleDiscount := effBase - baseLine
 	grandTotal := effBase + addOnTotal
 
@@ -552,7 +555,8 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	// Aturan harga fleksibel (Pro) — hanya pada harga baris DASAR (bukan add-on),
 	// SEBELUM promo. Dorman bila plan tak berhak. Snapshot disimpan agar nota/
 	// laporan/refund konsisten walau aturan diubah kemudian.
-	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine)
+	isMember := s.repo.IsMember(ctx, tID, cust.ID)
+	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine, isMember)
 	pricingRuleDiscount := effBase - baseLine
 	grandTotal := effBase + addOnTotal
 	var pricingRuleSnapshot JSONB

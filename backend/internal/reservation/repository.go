@@ -328,6 +328,34 @@ func (r *Repository) GetOperatingWindowForDate(ctx context.Context, tenantID uui
 	return row.OpenTime, row.CloseTime, row.Is24h, row.IsClosed, nil
 }
 
+// IsMember melaporkan apakah customer adalah anggota aktif tenant (untuk harga
+// member). Penanda per-tenant eksplisit di tenant_members (bukan kartu stempel).
+func (r *Repository) IsMember(ctx context.Context, tenantID, customerID uuid.UUID) bool {
+	if customerID == uuid.Nil {
+		return false
+	}
+	var ok bool
+	err := r.db.GetContext(ctx, &ok,
+		`SELECT EXISTS(SELECT 1 FROM tenant_members
+		   WHERE tenant_id = $1 AND customer_id = $2 AND is_active = TRUE)`, tenantID, customerID)
+	return err == nil && ok
+}
+
+// IsMemberByPhone sama dgn IsMember tapi via nomor HP (dipakai preview tanpa
+// membuat customer). Mengembalikan false bila nomor kosong/tak dikenal.
+func (r *Repository) IsMemberByPhone(ctx context.Context, tenantID uuid.UUID, phone string) bool {
+	phone = strings.TrimSpace(phone)
+	if phone == "" {
+		return false
+	}
+	var ok bool
+	err := r.db.GetContext(ctx, &ok,
+		`SELECT EXISTS(SELECT 1 FROM tenant_members m
+		   JOIN customers c ON c.id = m.customer_id
+		   WHERE m.tenant_id = $1 AND c.phone = $2 AND m.is_active = TRUE)`, tenantID, phone)
+	return err == nil && ok
+}
+
 func (r *Repository) GetTenantIDByBookingID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	var tID uuid.UUID
 	err := r.db.GetContext(ctx, &tID, `SELECT tenant_id FROM bookings WHERE id = $1 LIMIT 1`, id)

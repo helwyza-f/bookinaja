@@ -88,11 +88,12 @@ type CreateBookingReq struct {
 // PreviewBookingReq — permintaan hitung harga+DP tanpa membuat booking.
 // Dipakai app customer untuk menampilkan "bayar sekarang (DP)" sebelum commit.
 type PreviewBookingReq struct {
-	ResourceID string   `json:"resource_id" binding:"required"`
-	ItemIDs    []string `json:"item_ids"`
-	StartTime  string   `json:"start_time"`
-	Duration   int      `json:"duration" binding:"required,min=1"`
-	PromoCode  string   `json:"promo_code"`
+	ResourceID    string   `json:"resource_id" binding:"required"`
+	ItemIDs       []string `json:"item_ids"`
+	StartTime     string   `json:"start_time"`
+	Duration      int      `json:"duration" binding:"required,min=1"`
+	PromoCode     string   `json:"promo_code"`
+	CustomerPhone string   `json:"customer_phone"` // opsional: resolve harga member
 }
 
 // BookingPreviewResult — hasil hitung server-authoritative untuk satu pilihan.

@@ -1590,7 +1590,9 @@ func (r *Repository) computeOrderPricingTx(ctx context.Context, tx *sqlx.Tx, ord
 	}
 	localStart := head.CreatedAt.In(loc)
 	// resourceID nil → hanya aturan scope 'all' yang berlaku untuk item menu POS.
-	eff, applied := pricing.Apply(rules, uuid.Nil, localStart, base)
+	// POS v1: harga member belum dipakai di kasir → isMember=false (aturan
+	// ber-audience 'member' dilewati). Harga member fokus di booking.
+	eff, applied := pricing.Apply(rules, uuid.Nil, localStart, base, false)
 	delta := eff - base
 	if len(applied) == 0 || delta == 0 {
 		return 0, nil, configSnapshot, base, nil
@@ -1637,7 +1639,7 @@ func (r *Repository) PreviewPricing(ctx context.Context, tenantID uuid.UUID, bas
 		return base, nil
 	}
 	loc := r.resolveTenantLocation(ctx, tenantID)
-	return r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base)
+	return r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base, false)
 }
 
 // resolveTenantLocation memuat zona waktu tenant untuk evaluasi jam aturan harga.

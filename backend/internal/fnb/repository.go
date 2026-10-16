@@ -309,7 +309,7 @@ func (r *Repository) CreateOrder(ctx context.Context, tenantID uuid.UUID, create
 	var ruleSnapshot pricing.JSONB
 	if r.pricing != nil && base > 0 {
 		loc := r.resolveTenantLocation(ctx, tenantID)
-		eff, applied := r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base)
+		eff, applied := r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base, false)
 		if len(applied) > 0 && eff != base {
 			ruleDelta = eff - base
 			if raw, mErr := json.Marshal(applied); mErr == nil {
