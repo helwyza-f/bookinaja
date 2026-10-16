@@ -125,7 +125,10 @@ func (r *Repository) ListActiveBogoPromos(ctx context.Context, tenantID uuid.UUI
 	return out, err
 }
 
-// CustomerIDByPhone — id customer tenant via nomor HP (preview BOGO tanpa commit).
+// CustomerIDByPhone — id customer via nomor HP (preview BOGO tanpa commit).
+// Pelanggan hasil registrasi booking bersifat GLOBAL (customers.tenant_id NULL)
+// dan terhubung ke tenant lewat bookings; sebagian lain per-tenant. Jadi cocokkan
+// nomor dengan baris milik tenant ini ATAU global, utamakan yang per-tenant.
 // (uuid.Nil, false) bila kosong/tak dikenal.
 func (r *Repository) CustomerIDByPhone(ctx context.Context, tenantID uuid.UUID, phone string) (uuid.UUID, bool) {
 	phone = strings.TrimSpace(phone)
@@ -134,7 +137,10 @@ func (r *Repository) CustomerIDByPhone(ctx context.Context, tenantID uuid.UUID, 
 	}
 	var id uuid.UUID
 	if err := r.db.GetContext(ctx, &id,
-		`SELECT id FROM customers WHERE tenant_id = $1 AND phone = $2 LIMIT 1`,
+		`SELECT id FROM customers
+		 WHERE phone = $2 AND (tenant_id = $1 OR tenant_id IS NULL)
+		 ORDER BY (tenant_id = $1) DESC NULLS LAST
+		 LIMIT 1`,
 		tenantID, phone); err != nil {
 		return uuid.Nil, false
 	}
