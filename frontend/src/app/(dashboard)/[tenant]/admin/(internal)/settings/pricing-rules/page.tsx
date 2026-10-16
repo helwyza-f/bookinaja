@@ -45,6 +45,7 @@ type PricingRule = {
   end_minute: number;
   effect_type: "percent" | "amount";
   effect_value: number; // + naik, - turun
+  audience?: "all" | "member"; // 'member' = hanya untuk anggota tenant
 };
 
 type ResourceItem = { id: string; name: string; status?: string };
@@ -151,6 +152,7 @@ export default function PricingRulesPage() {
         end_minute: r.end_minute,
         effect_type: r.effect_type,
         effect_value: r.effect_value,
+        audience: r.audience ?? "all",
       });
       setRules((cur) =>
         cur.map((x) => (x.id === r.id ? { ...x, active: !x.active } : x)),
@@ -265,7 +267,8 @@ export default function PricingRulesPage() {
                   </div>
                   <div className="text-xs text-slate-400">
                     {r.scope === "resource" ? "Unit tertentu" : "Semua unit"} ·
-                    Prioritas {r.priority}
+                    {r.audience === "member" ? " Khusus member ·" : ""} Prioritas{" "}
+                    {r.priority}
                   </div>
                 </button>
                 <Switch
@@ -320,6 +323,7 @@ function RuleFormDialog({
   const [priority, setPriority] = useState("0");
   const [scope, setScope] = useState<"all" | "resource">("all");
   const [resourceId, setResourceId] = useState<string | null>(null);
+  const [audience, setAudience] = useState<"all" | "member">("all");
   const [discount, setDiscount] = useState(true); // turunkan / naikkan
   const [type, setType] = useState<"percent" | "amount">("percent");
   const [value, setValue] = useState("");
@@ -336,6 +340,7 @@ function RuleFormDialog({
     setPriority(String(e?.priority ?? 0));
     setScope(e?.scope ?? "all");
     setResourceId(e?.resource_id ?? null);
+    setAudience(e?.audience ?? "all");
     setDiscount(e ? e.effect_value < 0 : true);
     setType(e?.effect_type ?? "percent");
     setValue(e ? String(Math.abs(e.effect_value)) : "");
@@ -369,6 +374,7 @@ function RuleFormDialog({
       end_minute: endMinute,
       effect_type: type,
       effect_value: discount ? -v : v,
+      audience,
     };
     setSaving(true);
     try {
@@ -433,6 +439,22 @@ function RuleFormDialog({
                 </SelectContent>
               </Select>
             )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Berlaku untuk siapa</Label>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              &quot;Khusus member&quot; hanya berlaku untuk pelanggan yang
+              ditandai sebagai member tenant.
+            </p>
+            <div className="flex gap-2">
+              <SegBtn on={audience === "all"} onClick={() => setAudience("all")}>
+                Semua pelanggan
+              </SegBtn>
+              <SegBtn on={audience === "member"} onClick={() => setAudience("member")}>
+                Khusus member
+              </SegBtn>
+            </div>
           </div>
 
           <div className="space-y-1.5">

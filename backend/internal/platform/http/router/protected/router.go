@@ -306,6 +306,15 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						pricingRules.PUT("/:id", cfg.ReservationHandler.UpdatePricingRule)
 						pricingRules.DELETE("/:id", cfg.ReservationHandler.DeletePricingRule)
 					}
+
+					// Penanda member per-tenant (untuk aturan harga ber-audience 'member').
+					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
+					{
+						members.GET("", cfg.ReservationHandler.ListMembers)
+						members.POST("", cfg.ReservationHandler.SetMember)
+						members.GET("/:customerId", cfg.ReservationHandler.GetMemberStatus)
+						members.DELETE("/:customerId", cfg.ReservationHandler.UnsetMember)
+					}
 					delegAdmin.GET("/payment-setup/status", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetPaymentSetupStatus)
 					delegAdmin.POST("/payment-setup/snooze", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SnoozePaymentSetup)
 					delegAdmin.GET("/tenant/self-order-timing", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetSelfOrderPaymentTiming)

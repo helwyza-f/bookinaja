@@ -45,6 +45,23 @@ class CustomersRepository {
     return CustomerMembershipInfo.fromJson(Map<String, dynamic>.from(res));
   }
 
+  /// Status member harga per-tenant (fitur Pro, BEDA dari kartu stempel).
+  /// GET /admin/members/:id → {is_member}. Lempar ApiException(403) bila terkunci.
+  Future<bool> pricingMemberStatus(String id) async {
+    final res = await _api.get('/admin/members/$id');
+    return res is Map && res['is_member'] == true;
+  }
+
+  /// Tandai customer sebagai member harga. POST /admin/members {customer_id}.
+  Future<void> setPricingMember(String id) async {
+    await _api.post('/admin/members', body: {'customer_id': id});
+  }
+
+  /// Lepas status member harga. DELETE /admin/members/:id.
+  Future<void> unsetPricingMember(String id) async {
+    await _api.delete('/admin/members/$id');
+  }
+
   /// Tambah customer manual (CRM owner). POST /customers → customer terbuat.
   Future<Customer> create(Customer c) async {
     final res = await _api.post('/customers', body: c.toInput());

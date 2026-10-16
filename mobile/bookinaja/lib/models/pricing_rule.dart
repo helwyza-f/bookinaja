@@ -12,6 +12,7 @@ class PricingRule {
   final int endMinute;
   final String effectType; // percent | amount
   final double effectValue; // + naik, - turun
+  final String audience; // all | member
 
   const PricingRule({
     this.id = '',
@@ -25,6 +26,7 @@ class PricingRule {
     this.endMinute = 1440,
     this.effectType = 'percent',
     this.effectValue = 0,
+    this.audience = 'all',
   });
 
   factory PricingRule.fromJson(Map<String, dynamic> j) => PricingRule(
@@ -41,6 +43,7 @@ class PricingRule {
     endMinute: (j['end_minute'] as num?)?.toInt() ?? 1440,
     effectType: '${j['effect_type'] ?? 'percent'}',
     effectValue: (j['effect_value'] as num?)?.toDouble() ?? 0,
+    audience: '${j['audience'] ?? 'all'}',
   );
 
   Map<String, dynamic> toInput() => {
@@ -54,6 +57,7 @@ class PricingRule {
     'end_minute': endMinute,
     'effect_type': effectType,
     'effect_value': effectValue,
+    'audience': audience,
   };
 
   PricingRule copyWith({
@@ -66,6 +70,7 @@ class PricingRule {
     int? endMinute,
     String? effectType,
     double? effectValue,
+    String? audience,
   }) => PricingRule(
     id: id,
     name: name ?? this.name,
@@ -78,6 +83,7 @@ class PricingRule {
     endMinute: endMinute ?? this.endMinute,
     effectType: effectType ?? this.effectType,
     effectValue: effectValue ?? this.effectValue,
+    audience: audience ?? this.audience,
   );
 
   /// Ringkasan efek utk kartu, mis. "-20%" atau "+Rp10.000".

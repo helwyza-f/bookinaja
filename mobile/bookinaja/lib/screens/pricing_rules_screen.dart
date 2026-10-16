@@ -212,7 +212,7 @@ class _PricingRulesState extends State<PricingRulesScreen> {
                   const SizedBox(height: 4),
                   Text(r.scheduleLabel, style: BKText.captionN),
                   Text(
-                    '${r.scope == 'resource' ? 'Unit tertentu' : 'Semua unit'} · Prioritas ${r.priority}',
+                    '${r.scope == 'resource' ? 'Unit tertentu' : 'Semua unit'}${r.audience == 'member' ? ' · Khusus member' : ''} · Prioritas ${r.priority}',
                     style: BKText.captionN,
                   ),
                 ],
@@ -294,6 +294,7 @@ class _RuleFormState extends State<_RuleForm> {
   List<ResourceListItem> _resources = const [];
   late String _scope;
   String? _resourceId;
+  String _audience = 'all'; // all | member
 
   bool get _isEdit => widget.existing != null;
 
@@ -319,6 +320,7 @@ class _RuleFormState extends State<_RuleForm> {
     }
     _scope = e?.scope ?? 'all';
     _resourceId = e?.resourceId;
+    _audience = e?.audience ?? 'all';
     _loadResources();
   }
 
@@ -406,6 +408,7 @@ class _RuleFormState extends State<_RuleForm> {
       endMinute: _endMinute,
       effectType: _type,
       effectValue: _discount ? -v : v,
+      audience: _audience,
     );
     try {
       final repo = context.read<SettingsRepository>();
@@ -498,6 +501,28 @@ class _RuleFormState extends State<_RuleForm> {
                   onChanged: (id) => setState(() => _resourceId = id),
                 ),
             ],
+            const SizedBox(height: 18),
+            _label('Berlaku untuk siapa'),
+            Text(
+              '"Khusus member" hanya berlaku untuk pelanggan yang ditandai sebagai member tenant.',
+              style: BKText.captionN,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _seg(
+                  'Semua pelanggan',
+                  _audience == 'all',
+                  () => setState(() => _audience = 'all'),
+                ),
+                const SizedBox(width: 8),
+                _seg(
+                  'Khusus member',
+                  _audience == 'member',
+                  () => setState(() => _audience = 'member'),
+                ),
+              ],
+            ),
             const SizedBox(height: 18),
             _label('Prioritas'),
             Text(
