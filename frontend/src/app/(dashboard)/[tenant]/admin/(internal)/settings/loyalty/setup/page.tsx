@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { Award, Check, Lock, ArrowLeft } from "lucide-react";
+import { Award, Check, Gift, Lock, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -184,6 +184,14 @@ export default function LoyaltySetupPage() {
         </div>
       ) : (
         <>
+          <div>
+            <div className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Tipe program
+            </div>
+            <p className="mb-2.5 text-xs text-slate-500 dark:text-slate-400">
+              Satu tenant = satu tipe kartu loyalti.
+            </p>
+          </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {KINDS.map((k) => {
               const selected = kind === k.kind;
@@ -225,6 +233,42 @@ export default function LoyaltySetupPage() {
           </div>
 
           {kind === "stamp" ? (
+            <>
+              {/* Pratinjau kartu ter-brand yang live mengikuti input */}
+              <div className="rounded-2xl bg-[var(--bookinaja-500)] p-5 text-white">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
+                    <Gift className="h-4 w-4" />
+                  </div>
+                  <span className="flex-1 truncate text-sm font-bold">
+                    {name.trim() || "Kartu Loyalti"}
+                  </span>
+                  <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
+                    Pratinjau
+                  </span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {Array.from({ length: Math.min(Math.max(stamp.target, 1), 12) }).map((_, i) => (
+                    <div
+                      key={i}
+                      className={cn(
+                        "flex h-6 w-6 items-center justify-center rounded-full border text-[10px]",
+                        i < 2 ? "border-white bg-white text-[var(--bookinaja-600)]" : "border-white/40 text-white/50",
+                      )}
+                    >
+                      {i < 2 ? <Check className="h-3 w-3" /> : i + 1}
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3 text-xs text-white/90">
+                  Kumpulkan {stamp.target} stempel → {stamp.reward_label || "hadiah"}
+                </div>
+              </div>
+
+              <div className="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Pengaturan
+              </div>
+
             <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#0f0f17]">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -317,32 +361,11 @@ export default function LoyaltySetupPage() {
                 />
               </div>
 
-              <div className="rounded-xl border border-dashed border-slate-200 p-4 dark:border-white/10">
-                <div className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Pratinjau</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {Array.from({ length: Math.min(Math.max(stamp.target, 1), 12) }).map((_, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "flex h-6 w-6 items-center justify-center rounded-full border text-[10px]",
-                        i < 2
-                          ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-500)] text-white"
-                          : "border-slate-300 text-slate-300 dark:border-white/20",
-                      )}
-                    >
-                      {i < 2 ? <Check className="h-3 w-3" /> : i + 1}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  Kumpulkan {stamp.target} stempel → {stamp.reward_label || "hadiah"}
-                </div>
-              </div>
-
               <Button onClick={() => void save()} disabled={saving || featureLocked} className="w-full">
                 {saving ? "Menyimpan…" : "Simpan"}
               </Button>
             </div>
+            </>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-white/15">
               <Lock className="mx-auto h-8 w-8 text-slate-400" />
