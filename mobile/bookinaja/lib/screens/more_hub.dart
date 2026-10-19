@@ -27,7 +27,7 @@ import 'staff_account_screen.dart';
 import 'pricing_rules_screen.dart';
 import 'bogo_promos_screen.dart';
 import 'crm_segments_screen.dart';
-import 'membership_settings_screen.dart';
+import 'loyalty_settings_screen.dart';
 import 'promo_settings_screen.dart';
 import 'advanced_settings_screen.dart';
 import 'cash_drawer_settings_screen.dart';
@@ -135,14 +135,14 @@ class MoreHubScreen extends StatelessWidget {
           'Diskon & kode promo',
           () => go(const PromoSettingsScreen()),
         ),
-      // Kartu stempel / membership (Loyalty Fase 2, Pro+).
+      // Program Loyalti terpadu (greenfield, menggantikan Kartu Stempel; Pro+).
       if (auth.can(Perm.customersRead))
         _tile(
           context,
-          Icons.card_giftcard_outlined,
-          'Kartu Stempel',
-          'Beli sekian, gratis satu — reward member',
-          () => go(const MembershipSettingsScreen()),
+          Icons.workspace_premium_outlined,
+          'Program Loyalti',
+          'Kartu loyalti pelanggan — pilih tipe (stempel dst.)',
+          () => go(const LoyaltySettingsScreen()),
           proFeatures: const ['membership_enabled'],
         ),
       // CRM Retensi — segmentasi pelanggan (Loyalty Fase 3, Pro+).

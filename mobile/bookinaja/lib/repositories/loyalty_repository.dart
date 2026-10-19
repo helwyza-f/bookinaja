@@ -23,6 +23,218 @@ class LoyaltyRepository {
         .map((e) => StampEvent.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
   }
+
+  /// Kartu loyalti pelanggan lintas tenant (modul loyalti terpadu, DTO seragam).
+  Future<List<LoyaltyCardView>> cards() async {
+    final res = await _api.get('/user/me/loyalty/cards');
+    final items = (res is Map ? res['items'] : null) as List? ?? const [];
+    return items
+        .map((e) => LoyaltyCardView.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  // --- Admin: Program Loyalti terpadu (greenfield) -------------------------
+
+  /// Program loyalti tenant (null bila belum diset).
+  Future<LoyaltyProgram?> getProgram() async {
+    final res = await _api.get('/admin/loyalty/program');
+    if (res is! Map || res.isEmpty) return null;
+    return LoyaltyProgram.fromJson(Map<String, dynamic>.from(res));
+  }
+
+  /// Simpan/ubah program loyalti tenant.
+  Future<LoyaltyProgram> updateProgram(LoyaltyProgram p) async {
+    final res = await _api.put('/admin/loyalty/program', body: p.toUpsertJson());
+    return LoyaltyProgram.fromJson(
+        res is Map ? Map<String, dynamic>.from(res) : p.toUpsertJson());
+  }
+
+  /// Kasir: pratinjau kartu via token QR (read-only) sebelum aksi.
+  Future<LoyaltyLookup> lookupCard(String token) async {
+    final res = await _api.get('/admin/loyalty/card?token=$token');
+    final m = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+    return LoyaltyLookup(
+      card: LoyaltyCardView.fromJson(
+          (m['card'] is Map) ? Map<String, dynamic>.from(m['card'] as Map) : {}),
+      redeemable: m['redeemable'] == true,
+    );
+  }
+
+  /// Kasir: jalankan aksi scan (redeem | earn). Mengembalikan state kartu baru.
+  Future<LoyaltyScanResult> scan(String token, String action) async {
+    final res = await _api.post('/admin/loyalty/scan',
+        body: {'card_token': token, 'action': action});
+    final m = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+    return LoyaltyScanResult(
+      card: LoyaltyCardView.fromJson(
+          (m['card'] is Map) ? Map<String, dynamic>.from(m['card'] as Map) : {}),
+      message: '${m['message'] ?? 'Berhasil'}',
+      rewardLabel: '${m['reward_label'] ?? ''}',
+    );
+  }
+}
+
+/// Pratinjau kartu kasir (state + aksi tersedia).
+class LoyaltyLookup {
+  final LoyaltyCardView card;
+  final bool redeemable;
+  const LoyaltyLookup({required this.card, required this.redeemable});
+}
+
+/// Hasil aksi scan kasir.
+class LoyaltyScanResult {
+  final LoyaltyCardView card;
+  final String message;
+  final String rewardLabel;
+  const LoyaltyScanResult(
+      {required this.card, required this.message, this.rewardLabel = ''});
+}
+
+/// DTO seragam kartu loyalti (render per-kind). Cermin backend CardView.
+class LoyaltyCardView {
+  final String kind;
+  final String tenantId;
+  final String tenantName;
+  final String primaryValue;
+  final String primaryLabel;
+  final String secondary;
+  final double? progressCurrent;
+  final double? progressTarget;
+  final bool rewardReady;
+  final String rewardLabel;
+  final String qrToken;
+  final String cardholder;
+
+  const LoyaltyCardView({
+    this.kind = 'stamp',
+    this.tenantId = '',
+    this.tenantName = '',
+    this.primaryValue = '0',
+    this.primaryLabel = '',
+    this.secondary = '',
+    this.progressCurrent,
+    this.progressTarget,
+    this.rewardReady = false,
+    this.rewardLabel = '',
+    this.qrToken = '',
+    this.cardholder = '',
+  });
+
+  factory LoyaltyCardView.fromJson(Map<String, dynamic> j) {
+    final primary = (j['primary'] is Map)
+        ? Map<String, dynamic>.from(j['primary'] as Map)
+        : const <String, dynamic>{};
+    final prog = (j['progress'] is Map)
+        ? Map<String, dynamic>.from(j['progress'] as Map)
+        : null;
+    return LoyaltyCardView(
+      kind: '${j['kind'] ?? 'stamp'}',
+      tenantId: '${j['tenant_id'] ?? ''}',
+      tenantName: '${j['tenant_name'] ?? ''}',
+      primaryValue: '${primary['value'] ?? '0'}',
+      primaryLabel: '${primary['label'] ?? ''}',
+      secondary: '${j['secondary'] ?? ''}',
+      progressCurrent: (prog?['current'] as num?)?.toDouble(),
+      progressTarget: (prog?['target'] as num?)?.toDouble(),
+      rewardReady: j['reward_ready'] == true,
+      rewardLabel: '${j['reward_label'] ?? ''}',
+      qrToken: '${j['qr_token'] ?? ''}',
+      cardholder: '${j['cardholder'] ?? ''}',
+    );
+  }
+}
+
+/// Tipe (kind) loyalti + status ketersediaan (Fase 0: hanya stamp aktif).
+class LoyaltyKindInfo {
+  final String kind;
+  final String label;
+  final String blurb;
+  final bool available;
+  const LoyaltyKindInfo(this.kind, this.label, this.blurb, this.available);
+}
+
+const loyaltyKinds = <LoyaltyKindInfo>[
+  LoyaltyKindInfo('stamp', 'Stempel', 'Kumpulkan stempel, tukar hadiah.', true),
+  LoyaltyKindInfo('points', 'Poin', 'Poin dari belanja, tukar diskon.', false),
+  LoyaltyKindInfo('tier', 'Tier', 'Level status + benefit.', false),
+  LoyaltyKindInfo('coupon', 'Kupon', 'Voucher personal di kartu.', false),
+  LoyaltyKindInfo('visit_pack', 'Paket kunjungan', 'Beli N sesi di muka.', false),
+  LoyaltyKindInfo('balance', 'Saldo', 'Dompet prabayar (top-up).', false),
+  LoyaltyKindInfo('membership', 'Membership', 'Langganan berkala + perks.', false),
+];
+
+/// Program loyalti tenant (Fase 0: config khusus stamp).
+class LoyaltyProgram {
+  final String kind;
+  final bool active;
+  final String name;
+  final String brandColor;
+  // config stamp
+  final int target;
+  final String trigger; // booking | sale | amount
+  final int minAmount;
+  final String rewardLabel;
+
+  const LoyaltyProgram({
+    this.kind = 'stamp',
+    this.active = false,
+    this.name = 'Kartu Loyalti',
+    this.brandColor = '',
+    this.target = 10,
+    this.trigger = 'booking',
+    this.minAmount = 50000,
+    this.rewardLabel = '',
+  });
+
+  factory LoyaltyProgram.fromJson(Map<String, dynamic> j) {
+    final cfg = (j['config'] is Map)
+        ? Map<String, dynamic>.from(j['config'] as Map)
+        : const <String, dynamic>{};
+    return LoyaltyProgram(
+      kind: '${j['kind'] ?? 'stamp'}',
+      active: j['active'] == true,
+      name: '${j['name'] ?? 'Kartu Loyalti'}',
+      brandColor: '${j['brand_color'] ?? ''}',
+      target: (cfg['target'] as num?)?.round() ?? 10,
+      trigger: '${cfg['trigger'] ?? 'booking'}',
+      minAmount: (cfg['min_amount'] as num?)?.round() ?? 50000,
+      rewardLabel: '${cfg['reward_label'] ?? ''}',
+    );
+  }
+
+  Map<String, dynamic> toUpsertJson() => {
+        'kind': kind,
+        'active': active,
+        'name': name,
+        'brand_color': brandColor,
+        'config': {
+          'target': target,
+          'trigger': trigger,
+          'min_amount': trigger == 'amount' ? minAmount : 0,
+          'reward_label': rewardLabel,
+        },
+      };
+
+  LoyaltyProgram copyWith({
+    String? kind,
+    bool? active,
+    String? name,
+    String? brandColor,
+    int? target,
+    String? trigger,
+    int? minAmount,
+    String? rewardLabel,
+  }) =>
+      LoyaltyProgram(
+        kind: kind ?? this.kind,
+        active: active ?? this.active,
+        name: name ?? this.name,
+        brandColor: brandColor ?? this.brandColor,
+        target: target ?? this.target,
+        trigger: trigger ?? this.trigger,
+        minAmount: minAmount ?? this.minAmount,
+        rewardLabel: rewardLabel ?? this.rewardLabel,
+      );
 }
 
 /// Kartu stempel satu tenant untuk app pelanggan.

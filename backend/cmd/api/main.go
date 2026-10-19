@@ -21,6 +21,7 @@ import (
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/leads"
+	"github.com/helwiza/backend/internal/loyalty"
 	"github.com/helwiza/backend/internal/membership"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
@@ -125,11 +126,15 @@ func main() {
 	salesRepo.SetStockHook(inventoryRepo)  // potong/kembali stok saat lunas/hapus
 	salesRepo.SetLoyaltyHook(customerRepo) // accrue/reverse CRM stats pelanggan (Fase 1 loyalty)
 	membershipRepo := membership.NewRepository(db)
-	salesRepo.SetMembershipHook(membershipRepo) // progress kartu stempel saat lunas/batal (Fase 2)
+	// Program Loyalti terpadu (greenfield) menggantikan kartu stempel lama sebagai
+	// penerima hook earn booking/sale. No-op bila tenant belum punya loyalty_program
+	// aktif, jadi aman dipasang walau tenant lama belum dikonfigurasi.
+	loyaltyRepo := loyalty.NewRepository(db)
+	salesRepo.SetMembershipHook(loyaltyRepo) // accrue/reverse kartu loyalti saat lunas/batal
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
-	reservationRepo.SetStockHook(inventoryRepo)       // potong/kembali stok F&B booking
-	reservationRepo.SetMembershipHook(membershipRepo) // progress kartu stempel dari booking (Fase 2)
+	reservationRepo.SetStockHook(inventoryRepo)    // potong/kembali stok F&B booking
+	reservationRepo.SetMembershipHook(loyaltyRepo) // accrue/reverse kartu loyalti dari booking
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)
@@ -215,6 +220,7 @@ func main() {
 	tablesHdl := tables.NewHandler(tablesSvc)
 	promoHdl := promo.NewHandler(promoSvc)
 	membershipHdl := membership.NewHandler(membership.NewService(membershipRepo, db))
+	loyaltyHdl := loyalty.NewHandler(loyalty.NewService(loyaltyRepo))
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
 	platformHdl.SetRealtime(realtimeHub)
@@ -301,6 +307,7 @@ func main() {
 		FnbHandler:            fnbHdl,
 		PromoHandler:          promoHdl,
 		MembershipHandler:     membershipHdl,
+		LoyaltyHandler:        loyaltyHdl,
 		ExpenseHandler:        expenseHdl,
 		CashHandler:           cashHdl,
 		InventoryHandler:      inventoryHdl,

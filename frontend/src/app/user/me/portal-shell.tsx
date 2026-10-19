@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Moon, ReceiptText, Sun, User } from "lucide-react";
+import { Award, Compass, Moon, ReceiptText, Sun, User } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +31,12 @@ const NAV: NavItem[] = [
       p.startsWith("/user/me/history") ||
       p.startsWith("/user/me/bookings") ||
       p.startsWith("/user/me/orders"),
+  },
+  {
+    href: "/user/me/loyalty",
+    label: "Kartu",
+    icon: Award,
+    match: (p) => p.startsWith("/user/me/loyalty"),
   },
   {
     href: "/user/me/settings",
@@ -116,6 +122,7 @@ function resolveHeaderMeta(pathname: string) {
   if (pathname.startsWith("/user/me/bookings/")) return { eyebrow: "Customer", title: "Detail Booking" };
   if (pathname.startsWith("/user/me/active")) return { eyebrow: "Customer", title: "Aktivitas" };
   if (pathname.startsWith("/user/me/history")) return { eyebrow: "Customer", title: "Aktivitas" };
+  if (pathname.startsWith("/user/me/loyalty")) return { eyebrow: "Customer", title: "Kartu Loyalti" };
   if (pathname.startsWith("/user/me/settings")) return { eyebrow: "Customer", title: "Profil" };
   return { eyebrow: "Customer", title: "Jelajah" };
 }

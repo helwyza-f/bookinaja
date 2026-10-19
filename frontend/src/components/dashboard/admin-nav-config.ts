@@ -20,6 +20,7 @@ import {
   Sparkles,
   Users,
   UsersRound,
+  Award,
   Banknote,
   Utensils,
   Wallet,
@@ -107,6 +108,7 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Kelola item & harga jual" },
   { label: "Stok", icon: Boxes, href: "/admin/inventory", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Lacak stok, terima barang & opname" },
   { label: "Customers", icon: Users, href: "/admin/customers", group: "manage", secondary: true, hint: "Profil & histori pelanggan" },
+  { label: "Scan Loyalti", icon: QrCode, href: "/admin/loyalty/scan", group: "manage", secondary: true, hint: "Tambah stempel / tebus hadiah pelanggan" },
   { label: "Analitik", icon: BarChart3, href: "/admin/analytics", group: "finance", secondary: true, hint: "Jam & hari sibuk, retensi pelanggan" },
   { label: "Pengeluaran", icon: Banknote, href: "/admin/expenses", group: "finance", secondary: true, hint: "Catat biaya operasional" },
 ];
@@ -278,6 +280,15 @@ export const settingsNavItems: AdminNavItem[] = [
     hint: "Beli 1 gratis 1 di jam sama",
     group: "sell",
     modes: ["booking_only", "booking_pos"],
+  },
+  {
+    // Program Loyalti terpadu (greenfield, menggantikan kartu stempel). Satu
+    // tipe per tenant; Fase 0 = Stempel. Relevan untuk semua mode.
+    label: "Program Loyalti",
+    href: "/admin/settings/loyalty",
+    icon: Award,
+    hint: "Kartu loyalti pelanggan (stempel)",
+    group: "manage",
   },
   {
     label: "Umpan balik",

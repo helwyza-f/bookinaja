@@ -214,6 +214,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				user.GET("/me/memberships", cfg.MembershipHandler.MyMemberships)
 				user.GET("/me/memberships/:id/history", cfg.MembershipHandler.MyMembershipHistory)
 			}
+			// Program Loyalti terpadu — kartu pelanggan lintas tenant.
+			if cfg.LoyaltyHandler != nil {
+				user.GET("/me/loyalty/cards", cfg.LoyaltyHandler.MyCards)
+				user.GET("/me/loyalty/card", cfg.LoyaltyHandler.MyCardAtTenant)
+			}
 			// Ubah jadwal booking oleh customer.
 			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)
 		}
@@ -583,6 +588,21 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					mem.GET("/membership/members", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.ListMembers)
 					mem.GET("/membership/members/:id", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.MemberDetail)
 					mem.GET("/membership/customer/:customerId", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.MembershipHandler.CustomerSummary)
+				}
+			}
+
+			// Program Loyalti terpadu (greenfield, menggantikan kartu stempel).
+			// Di-gate fitur plan Pro+ (FeatureMembershipEnabled).
+			if cfg.LoyaltyHandler != nil {
+				loy := adminArea.Group("/admin/loyalty")
+				loy.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled))
+				{
+					loy.GET("/program", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.GetProgram)
+					loy.PUT("/program", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.LoyaltyHandler.UpsertProgram)
+					loy.GET("/card", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.LookupCard)
+					loy.GET("/cards", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.ListCards)
+					loy.GET("/cards/:id/ledger", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CardLedger)
+					loy.POST("/scan", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Scan)
 				}
 			}
 

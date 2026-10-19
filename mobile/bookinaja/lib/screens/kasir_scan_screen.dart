@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:provider/provider.dart';
 
+import '../repositories/loyalty_repository.dart';
 import '../theme.dart';
+import '../ui/toast.dart';
 
 import 'kasir_order_detail.dart';
 import 'customer/dinein_menu_screen.dart';
@@ -38,6 +41,12 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
     for (final b in capture.barcodes) {
       final raw = b.rawValue?.trim() ?? '';
       if (raw.isEmpty) continue;
+      // Kartu loyalti: token berawalan `lc_`.
+      if (raw.startsWith('lc_')) {
+        _handled = true;
+        _openLoyalty(raw);
+        return;
+      }
       final orderId = _orderIdFrom(raw);
       if (orderId != null) {
         _handled = true;
@@ -59,6 +68,32 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
         return;
       }
     }
+  }
+
+  /// Kartu loyalti: lookup state, lalu tampilkan sheet aksi (tebus/tambah).
+  Future<void> _openLoyalty(String token) async {
+    final repo = context.read<LoyaltyRepository>();
+    LoyaltyLookup lookup;
+    try {
+      lookup = await repo.lookupCard(token);
+    } catch (e) {
+      if (!mounted) return;
+      BkToast.error(context, 'Kartu tidak dikenal',
+          subtitle: '$e'.replaceFirst('Exception: ', ''));
+      _handled = false; // izinkan scan ulang
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BK.bg,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _LoyaltySheet(token: token, lookup: lookup, repo: repo),
+    );
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   /// Ambil UUID order dari QR: `bookinaja://order/<id>`,
@@ -181,7 +216,7 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
             right: 24,
             bottom: 40,
             child: Text(
-              'Arahkan ke QR "Tunjukkan ke kasir" pada layar customer.',
+              'Arahkan ke QR pesanan atau kartu loyalti customer.',
               textAlign: TextAlign.center,
               style: BKText.bodyMdN.copyWith(
                 color: Colors.white.withValues(alpha: 0.9),
@@ -190,6 +225,148 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Sheet aksi kartu loyalti di sisi kasir: tampilkan state kartu + tombol
+/// "Tebus hadiah" (bila siap) dan "+1 stempel".
+class _LoyaltySheet extends StatefulWidget {
+  const _LoyaltySheet(
+      {required this.token, required this.lookup, required this.repo});
+  final String token;
+  final LoyaltyLookup lookup;
+  final LoyaltyRepository repo;
+
+  @override
+  State<_LoyaltySheet> createState() => _LoyaltySheetState();
+}
+
+class _LoyaltySheetState extends State<_LoyaltySheet> {
+  late LoyaltyCardView _card = widget.lookup.card;
+  late bool _redeemable = widget.lookup.redeemable;
+  bool _busy = false;
+
+  Future<void> _act(String action) async {
+    setState(() => _busy = true);
+    try {
+      final res = await widget.repo.scan(widget.token, action);
+      if (!mounted) return;
+      setState(() {
+        _card = res.card;
+        _redeemable = res.card.rewardReady;
+      });
+      BkToast.success(context, res.message,
+          subtitle: action == 'redeem' && res.rewardLabel.isNotEmpty
+              ? 'Hadiah: ${res.rewardLabel}'
+              : null);
+    } catch (e) {
+      if (mounted) {
+        BkToast.error(context, 'Gagal',
+            subtitle: '$e'.replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = (_card.progressTarget ?? 1).round().clamp(1, 1 << 30);
+    final filled = (_card.progressCurrent ?? 0).round().clamp(0, total);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: BK.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(_card.cardholder.isEmpty ? 'Kartu Loyalti' : _card.cardholder,
+                style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text('${_card.primaryValue} ${_card.secondary} ${_card.primaryLabel.toLowerCase()}'.trim(),
+                style: BKText.bodyMdN.copyWith(color: BK.ink2)),
+            const SizedBox(height: 14),
+            if (_card.kind == 'stamp')
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  for (int i = 0; i < (total > 20 ? 20 : total); i++)
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < filled ? BK.accent : BK.card2,
+                        border: Border.all(
+                            color: i < filled ? BK.accent : BK.line, width: 1.4),
+                      ),
+                      child: i < filled
+                          ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                          : null,
+                    ),
+                ],
+              ),
+            if (_redeemable) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BK.live.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                  border: Border.all(color: BK.live.withValues(alpha: 0.4)),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                        _card.rewardLabel.isEmpty
+                            ? 'Hadiah siap ditebus'
+                            : 'Hadiah siap: ${_card.rewardLabel}',
+                        style: BKText.bodyStrong.copyWith(color: BK.ink)),
+                  ),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 18),
+            if (_redeemable)
+              BKButton.primary(
+                _busy ? 'Memproses...' : 'Tebus hadiah',
+                expand: true,
+                size: BKSize.lg,
+                loading: _busy,
+                onPressed: () => _act('redeem'),
+              ),
+            if (_redeemable) const SizedBox(height: 10),
+            BKButton.secondary(
+              '+1 stempel',
+              expand: true,
+              size: BKSize.lg,
+              onPressed: _busy ? null : () => _act('earn'),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
+                child: Text('Tutup', style: BKText.bodyMdN.copyWith(color: BK.ink2)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

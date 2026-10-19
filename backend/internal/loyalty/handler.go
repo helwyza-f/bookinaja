@@ -1,0 +1,215 @@
+package loyalty
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+type Handler struct {
+	service *Service
+}
+
+func NewHandler(service *Service) *Handler { return &Handler{service: service} }
+
+func tenantUUIDFromContext(c *gin.Context) (uuid.UUID, bool) {
+	raw, exists := c.Get("tenantID")
+	if !exists {
+		return uuid.Nil, false
+	}
+	switch v := raw.(type) {
+	case uuid.UUID:
+		return v, true
+	case string:
+		id, err := uuid.Parse(strings.TrimSpace(v))
+		if err != nil {
+			return uuid.Nil, false
+		}
+		return id, true
+	default:
+		return uuid.Nil, false
+	}
+}
+
+func customerUUIDFromContext(c *gin.Context) (uuid.UUID, bool) {
+	raw, ok := c.Get("customerID")
+	if !ok {
+		return uuid.Nil, false
+	}
+	s, ok := raw.(string)
+	if !ok {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(strings.TrimSpace(s))
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// GET /admin/loyalty/program
+func (h *Handler) GetProgram(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	p, err := h.service.GetProgram(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil program"})
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+// PUT /admin/loyalty/program
+func (h *Handler) UpsertProgram(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	var req UpsertProgramReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	p, err := h.service.UpsertProgram(c.Request.Context(), tenantID, req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+// GET /admin/loyalty/cards
+func (h *Handler) ListCards(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	offset, _ := strconv.Atoi(c.Query("offset"))
+	rows, err := h.service.ListCards(c.Request.Context(), tenantID, limit, offset)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil kartu"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": rows})
+}
+
+// GET /admin/loyalty/cards/:id/ledger
+func (h *Handler) CardLedger(c *gin.Context) {
+	if _, ok := tenantUUIDFromContext(c); !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	cardID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id kartu tidak valid"})
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	items, err := h.service.LedgerForCard(c.Request.Context(), cardID, limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil riwayat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// GET /admin/loyalty/card?token= — pratinjau kartu kasir (read-only).
+func (h *Handler) LookupCard(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	token := strings.TrimSpace(c.Query("token"))
+	if token == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "token wajib"})
+		return
+	}
+	res, err := h.service.LookupByToken(c.Request.Context(), tenantID, token)
+	if err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, ErrCardNotFound) {
+			status = http.StatusNotFound
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// POST /admin/loyalty/scan
+func (h *Handler) Scan(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	var req struct {
+		CardToken string `json:"card_token"`
+		Action    string `json:"action"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.CardToken) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	res, err := h.service.Scan(c.Request.Context(), tenantID, strings.TrimSpace(req.CardToken), req.Action, c.GetString("userID"))
+	if err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, ErrCardNotFound) {
+			status = http.StatusNotFound
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// GET /user/me/loyalty/cards — kartu loyalti pelanggan lintas tenant.
+func (h *Handler) MyCards(c *gin.Context) {
+	customerID, ok := customerUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	rows, err := h.service.MyCards(c.Request.Context(), customerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil kartu"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": rows})
+}
+
+// GET /user/me/loyalty/card?tenant_id= — satu kartu pelanggan di tenant tsb.
+// Membuat kartu bila belum ada (lazy) selama tenant punya program aktif.
+func (h *Handler) MyCardAtTenant(c *gin.Context) {
+	customerID, ok := customerUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Query("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	view, err := h.service.CardViewForCustomer(c.Request.Context(), tenantID, customerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil kartu"})
+		return
+	}
+	if view == nil {
+		c.JSON(http.StatusOK, nil)
+		return
+	}
+	c.JSON(http.StatusOK, view)
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/inventory"
 	"github.com/helwiza/backend/internal/leads"
+	"github.com/helwiza/backend/internal/loyalty"
 	"github.com/helwiza/backend/internal/membership"
 	"github.com/helwiza/backend/internal/notification"
 	"github.com/helwiza/backend/internal/paymentgateway"
@@ -60,4 +61,5 @@ type Config struct {
 	NotificationHandler   *notification.Handler
 	ReviewHandler         *review.Handler
 	MembershipHandler     *membership.Handler
+	LoyaltyHandler        *loyalty.Handler
 }

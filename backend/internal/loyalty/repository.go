@@ -1,0 +1,635 @@
+package loyalty
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+
+	"github.com/helwiza/backend/internal/platform/access"
+)
+
+// Repository mengakses skema loyalty (programs/cards/ledger).
+type Repository struct {
+	db *sqlx.DB
+}
+
+func NewRepository(db *sqlx.DB) *Repository { return &Repository{db: db} }
+
+var (
+	// ErrNoActiveProgram = tenant tak punya program loyalti aktif.
+	ErrNoActiveProgram = errors.New("program loyalti tidak aktif")
+	// ErrCardNotFound = token kartu tidak dikenal untuk tenant ini.
+	ErrCardNotFound = errors.New("kartu tidak ditemukan")
+	// ErrNotRedeemable = kartu belum memenuhi syarat tebus hadiah.
+	ErrNotRedeemable = errors.New("hadiah belum bisa ditebus")
+)
+
+// loyaltyEnabledTx = plan tenant saat ini mengizinkan loyalti? Otoritatif via
+// matrix plan runtime; earn & kartu otomatis berhenti saat tenant turun plan.
+// (Berbagi flag dengan stempel lama: membership_enabled, Pro+.)
+func loyaltyEnabledTx(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID) (bool, error) {
+	var snap struct {
+		Plan      string     `db:"plan"`
+		Status    string     `db:"subscription_status"`
+		PeriodEnd *time.Time `db:"subscription_current_period_end"`
+	}
+	err := sqlx.GetContext(ctx, q, &snap, `
+		SELECT plan, subscription_status, subscription_current_period_end
+		FROM tenants WHERE id = $1 LIMIT 1`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return access.HasFeature(snap.Plan, snap.Status, access.FeatureMembershipEnabled, snap.PeriodEnd), nil
+}
+
+// ---------------------------------------------------------------------------
+// Program (settings per tenant)
+// ---------------------------------------------------------------------------
+
+// GetProgram mengembalikan program tenant (nil bila belum ada).
+func (r *Repository) GetProgram(ctx context.Context, tenantID uuid.UUID) (*Program, error) {
+	var p Program
+	err := r.db.GetContext(ctx, &p, `SELECT * FROM loyalty_programs WHERE tenant_id = $1`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// UpsertProgram membuat/memperbarui program tenant. Mengganti kind → reset
+// state semua kartu (counter/target/tier/status) tapi menyimpan ledger sbg riwayat.
+func (r *Repository) UpsertProgram(ctx context.Context, p *Program) (*Program, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var prevKind string
+	err = tx.GetContext(ctx, &prevKind, `SELECT kind FROM loyalty_programs WHERE tenant_id = $1`, p.TenantID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+
+	var out Program
+	err = tx.GetContext(ctx, &out, `
+		INSERT INTO loyalty_programs (tenant_id, kind, active, name, brand_color, config)
+		VALUES ($1,$2,$3,$4,$5,$6)
+		ON CONFLICT (tenant_id) DO UPDATE SET
+			kind = EXCLUDED.kind,
+			active = EXCLUDED.active,
+			name = EXCLUDED.name,
+			brand_color = EXCLUDED.brand_color,
+			config = EXCLUDED.config,
+			updated_at = NOW()
+		RETURNING *`,
+		p.TenantID, p.Kind, p.Active, p.Name, p.BrandColor, p.Config)
+	if err != nil {
+		return nil, err
+	}
+
+	// Ganti tipe → reset progress kartu (riwayat ledger tetap).
+	if prevKind != "" && prevKind != p.Kind {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards
+			SET counter = 0, target = NULL, tier_label = NULL, status = NULL, valid_until = NULL, updated_at = NOW()
+			WHERE program_id = $1`, out.ID); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// activeProgramTx mengembalikan program aktif yang plan-nya mengizinkan (nil bila
+// tak ada / nonaktif / plan tak mengizinkan / kind belum diimplementasikan).
+func (r *Repository) activeProgramTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (*Program, error) {
+	enabled, err := loyaltyEnabledTx(ctx, tx, tenantID)
+	if err != nil || !enabled {
+		return nil, err
+	}
+	var p Program
+	err = tx.GetContext(ctx, &p, `
+		SELECT * FROM loyalty_programs WHERE tenant_id = $1 AND active = TRUE`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !IsImplemented(p.Kind) {
+		return nil, nil
+	}
+	return &p, nil
+}
+
+// ---------------------------------------------------------------------------
+// Card (lazy ensure)
+// ---------------------------------------------------------------------------
+
+// ensureCardTx mengembalikan kartu (tenant, customer), membuat bila belum ada.
+func (r *Repository) ensureCardTx(ctx context.Context, tx *sqlx.Tx, prog *Program, customerID uuid.UUID) (*Card, error) {
+	var card Card
+	err := tx.GetContext(ctx, &card, `
+		SELECT * FROM loyalty_cards WHERE tenant_id = $1 AND customer_id = $2`, prog.TenantID, customerID)
+	if err == nil {
+		return &card, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	token := newCardToken()
+	err = tx.GetContext(ctx, &card, `
+		INSERT INTO loyalty_cards (tenant_id, customer_id, program_id, card_token)
+		VALUES ($1,$2,$3,$4)
+		ON CONFLICT (tenant_id, customer_id) DO UPDATE SET updated_at = NOW()
+		RETURNING *`, prog.TenantID, customerID, prog.ID, token)
+	if err != nil {
+		return nil, err
+	}
+	return &card, nil
+}
+
+// CardFor mengembalikan kartu (tenant, customer) + membuat bila belum ada,
+// hanya bila tenant punya program aktif.
+func (r *Repository) CardFor(ctx context.Context, tenantID, customerID uuid.UUID) (*Program, *Card, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	prog, err := r.activeProgramTx(ctx, tx, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if prog == nil {
+		return nil, nil, nil
+	}
+	card, err := r.ensureCardTx(ctx, tx, prog, customerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	return prog, card, nil
+}
+
+// ---------------------------------------------------------------------------
+// Earn hook (dipanggil dlm tx settle booking/sale). Idempoten via ledger key.
+// ---------------------------------------------------------------------------
+
+// EarnBookingTx memenuhi reservation.MembershipHook: earn dari booking eligible.
+func (r *Repository) EarnBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var bk struct {
+		CustomerID    *uuid.UUID `db:"customer_id"`
+		TenantID      uuid.UUID  `db:"tenant_id"`
+		Status        string     `db:"status"`
+		PaymentStatus string     `db:"payment_status"`
+	}
+	err := tx.GetContext(ctx, &bk, `
+		SELECT customer_id, tenant_id, status, COALESCE(payment_status,'') AS payment_status
+		FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bk.CustomerID == nil || *bk.CustomerID == uuid.Nil {
+		return nil
+	}
+	if bk.Status != "completed" || (bk.PaymentStatus != "settled" && bk.PaymentStatus != "paid") {
+		return nil
+	}
+	return r.earnTx(ctx, tx, bk.TenantID, *bk.CustomerID, EarnEvent{Source: "booking"}, ReasonEarnBooking, "booking", &bookingID)
+}
+
+// ReverseBookingTx membalik accrual bila booking yang sudah earn dibatalkan.
+func (r *Repository) ReverseBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var tenantID uuid.UUID
+	err := tx.GetContext(ctx, &tenantID, `SELECT tenant_id FROM bookings WHERE id = $1`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return r.reverseTx(ctx, tx, tenantID, "booking", bookingID)
+}
+
+// EarnOrderTx memenuhi sales.MembershipHook: earn dari sales order lunas.
+func (r *Repository) EarnOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var ord struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		TenantID   uuid.UUID  `db:"tenant_id"`
+		Total      float64    `db:"grand_total"`
+	}
+	err := tx.GetContext(ctx, &ord, `
+		SELECT customer_id, tenant_id, COALESCE(grand_total,0) AS grand_total
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
+		return nil
+	}
+	return r.earnTx(ctx, tx, ord.TenantID, *ord.CustomerID, EarnEvent{Source: "sale", Amount: int64(ord.Total)}, ReasonEarnSale, "sale", &orderID)
+}
+
+// ReverseOrderTx membalik accrual bila order yang sudah earn dibatalkan/dihapus.
+func (r *Repository) ReverseOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var ord struct {
+		TenantID uuid.UUID `db:"tenant_id"`
+	}
+	err := tx.GetContext(ctx, &ord, `SELECT tenant_id FROM sales_orders WHERE id = $1`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return r.reverseTx(ctx, tx, ord.TenantID, "sale", orderID)
+}
+
+// earnTx = inti accrual. No-op bila tak ada program aktif / event tak memenuhi.
+// Idempoten via idempotency_key = "<reason>:<refID>".
+func (r *Repository) earnTx(ctx context.Context, tx *sqlx.Tx, tenantID, customerID uuid.UUID, ev EarnEvent, reason, refType string, refID *uuid.UUID) error {
+	prog, err := r.activeProgramTx(ctx, tx, tenantID)
+	if err != nil || prog == nil {
+		return err
+	}
+	delta, unit, ok := Accrue(prog, ev)
+	if !ok || delta == 0 {
+		return nil
+	}
+	card, err := r.ensureCardTx(ctx, tx, prog, customerID)
+	if err != nil {
+		return err
+	}
+	key := idemKey(reason, refID)
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, tenantID, customerID, delta, unit, reason, &refType, refID, &actor, &key)
+	if err != nil || !inserted {
+		return err
+	}
+	return r.bumpCounterTx(ctx, tx, card.ID, prog, delta)
+}
+
+// reverseTx membalik accrual earn dari sebuah sumber (idempoten via key reverse).
+func (r *Repository) reverseTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID, refType string, refID uuid.UUID) error {
+	var earned struct {
+		CardID     uuid.UUID `db:"card_id"`
+		CustomerID uuid.UUID `db:"customer_id"`
+		Delta      float64   `db:"delta"`
+		Unit       string    `db:"unit"`
+	}
+	reason := earnReasonForRef(refType)
+	err := tx.GetContext(ctx, &earned, `
+		SELECT card_id, customer_id, delta, unit FROM loyalty_ledger
+		WHERE tenant_id = $1 AND ref_type = $2 AND ref_id = $3 AND reason = $4`,
+		tenantID, refType, refID, reason)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // tak pernah earn → tak ada yang dibalik
+	}
+	if err != nil {
+		return err
+	}
+	key := "reverse:" + refType + ":" + refID.String()
+	actor := "system"
+	rt := refType
+	inserted, err := r.insertLedgerTx(ctx, tx, earned.CardID, tenantID, earned.CustomerID, -earned.Delta, earned.Unit, ReasonReverse, &rt, &refID, &actor, &key)
+	if err != nil || !inserted {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE loyalty_cards SET counter = GREATEST(counter - $2, 0), updated_at = NOW() WHERE id = $1`,
+		earned.CardID, earned.Delta)
+	return err
+}
+
+// bumpCounterTx menambah counter kartu + set target (utk stamp tampilan x/target).
+func (r *Repository) bumpCounterTx(ctx context.Context, tx *sqlx.Tx, cardID uuid.UUID, prog *Program, delta float64) error {
+	var target *float64
+	if prog.Kind == KindStamp {
+		cfg := ParseStampConfig(prog.Config)
+		t := float64(cfg.Target)
+		target = &t
+	}
+	_, err := tx.ExecContext(ctx, `
+		UPDATE loyalty_cards SET counter = counter + $2, target = COALESCE($3, target), updated_at = NOW()
+		WHERE id = $1`, cardID, delta, target)
+	return err
+}
+
+// ---------------------------------------------------------------------------
+// Redeem (scan kasir)
+// ---------------------------------------------------------------------------
+
+// RedeemResult = hasil tebus hadiah (untuk toast kasir & notif customer).
+type RedeemResult struct {
+	Card        *Card  `json:"card"`
+	Program     *Program `json:"program"`
+	RewardLabel string `json:"reward_label"`
+}
+
+// RedeemReward menebus hadiah pada kartu (scan kasir). Validasi kelayakan,
+// potong counter, catat ledger. staffID untuk jejak actor.
+func (r *Repository) RedeemReward(ctx context.Context, tenantID uuid.UUID, cardToken, staffID string) (*RedeemResult, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var card Card
+	err = tx.GetContext(ctx, &card, `
+		SELECT * FROM loyalty_cards WHERE tenant_id = $1 AND card_token = $2 FOR UPDATE`, tenantID, cardToken)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrCardNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	prog, err := r.activeProgramTx(ctx, tx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if prog == nil {
+		return nil, ErrNoActiveProgram
+	}
+	delta, unit, ok := RedeemDelta(prog, &card)
+	if !ok {
+		return nil, ErrNotRedeemable
+	}
+	actor := "staff:" + staffID
+	if _, err := r.insertLedgerTx(ctx, tx, card.ID, tenantID, card.CustomerID, delta, unit, ReasonRedeemReward, nil, nil, &actor, nil); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE loyalty_cards SET counter = counter + $2, updated_at = NOW() WHERE id = $1`, card.ID, delta); err != nil {
+		return nil, err
+	}
+	card.Counter += delta
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	label := ""
+	if prog.Kind == KindStamp {
+		label = ParseStampConfig(prog.Config).RewardLabel
+	}
+	return &RedeemResult{Card: &card, Program: prog, RewardLabel: label}, nil
+}
+
+// EarnManual menambah accrual manual dari kasir (mis. tombol "+1 stempel").
+func (r *Repository) EarnManual(ctx context.Context, tenantID uuid.UUID, cardToken, staffID string) (*Card, *Program, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	var card Card
+	err = tx.GetContext(ctx, &card, `
+		SELECT * FROM loyalty_cards WHERE tenant_id = $1 AND card_token = $2 FOR UPDATE`, tenantID, cardToken)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, ErrCardNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	prog, err := r.activeProgramTx(ctx, tx, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if prog == nil {
+		return nil, nil, ErrNoActiveProgram
+	}
+	// Manual hanya untuk kind berbasis counter sederhana (stamp).
+	unit := UnitStamp
+	delta := 1.0
+	actor := "staff:" + staffID
+	if _, err := r.insertLedgerTx(ctx, tx, card.ID, tenantID, card.CustomerID, delta, unit, ReasonEarnManual, nil, nil, &actor, nil); err != nil {
+		return nil, nil, err
+	}
+	if err := r.bumpCounterTx(ctx, tx, card.ID, prog, delta); err != nil {
+		return nil, nil, err
+	}
+	card.Counter += delta
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	return &card, prog, nil
+}
+
+// ---------------------------------------------------------------------------
+// sales.MembershipHook — reward redeem-at-checkout. Loyalty Fase 0 menebus
+// hadiah lewat SCAN kasir (bukan di dalam order POS), jadi jalur checkout ini
+// dinonaktifkan. Points-redeem-at-checkout menyusul (Fase 1b).
+// ---------------------------------------------------------------------------
+
+// PrepareRewardForOrder: loyalti tak menebus di dalam order POS (pakai scan).
+func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
+	return 0, uuid.Nil, errors.New("tebus hadiah loyalti dilakukan lewat scan kartu, bukan di order")
+}
+
+// ReserveRewardTx: no-op (tak ada reserve di jalur loyalti Fase 0).
+func (r *Repository) ReserveRewardTx(ctx context.Context, tx *sqlx.Tx, membershipID, orderID uuid.UUID) error {
+	return nil
+}
+
+// RedeemOrderTx: no-op (reward tak ditebus via order).
+func (r *Repository) RedeemOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	return nil
+}
+
+// ReleaseRewardTx: no-op.
+func (r *Repository) ReleaseRewardTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Ledger helper
+// ---------------------------------------------------------------------------
+
+// insertLedgerTx menyisipkan satu mutasi. Bila idempotency_key diisi & bentrok,
+// mengembalikan false (sudah pernah dicatat). Key nil = selalu insert.
+func (r *Repository) insertLedgerTx(ctx context.Context, tx *sqlx.Tx, cardID, tenantID, customerID uuid.UUID, delta float64, unit, reason string, refType *string, refID *uuid.UUID, actor, idemKey *string) (bool, error) {
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO loyalty_ledger (tenant_id, card_id, customer_id, delta, unit, reason, ref_type, ref_id, actor, idempotency_key)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		ON CONFLICT (idempotency_key) DO NOTHING`,
+		tenantID, cardID, customerID, delta, unit, reason, refType, refID, actor, idemKey)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// ---------------------------------------------------------------------------
+// Read APIs
+// ---------------------------------------------------------------------------
+
+// CardRow = kartu + nama pelanggan untuk daftar admin.
+type CardRow struct {
+	Card
+	CustomerName  string `db:"customer_name" json:"customer_name"`
+	CustomerPhone string `db:"customer_phone" json:"customer_phone"`
+}
+
+// ListCards mengembalikan pemegang kartu tenant (terbaru dulu).
+func (r *Repository) ListCards(ctx context.Context, tenantID uuid.UUID, limit, offset int) ([]CardRow, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	rows := []CardRow{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT lc.*, c.name AS customer_name, c.phone AS customer_phone
+		FROM loyalty_cards lc
+		JOIN customers c ON c.id = lc.customer_id
+		WHERE lc.tenant_id = $1
+		ORDER BY lc.updated_at DESC
+		LIMIT $2 OFFSET $3`, tenantID, limit, offset)
+	return rows, err
+}
+
+// LedgerForCard mengembalikan riwayat mutasi satu kartu (terbaru dulu).
+func (r *Repository) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit int) ([]LedgerEntry, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows := []LedgerEntry{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT * FROM loyalty_ledger WHERE card_id = $1 ORDER BY created_at DESC LIMIT $2`, cardID, limit)
+	return rows, err
+}
+
+// CustomerCardRow = kartu + konteks tenant/program utk app pelanggan (lintas tenant).
+type CustomerCardRow struct {
+	Card
+	Kind       string `db:"kind"`
+	BrandColor string `db:"brand_color"`
+	ProgramCfg JSONRaw `db:"config"`
+	TenantName string `db:"tenant_name"`
+	// snapshot plan (gate, tak diserialisasi).
+	Plan      string     `db:"plan"`
+	PlanStat  string     `db:"subscription_status"`
+	PlanUntil *time.Time `db:"subscription_current_period_end"`
+}
+
+// ListByCustomer mengembalikan kartu loyalti pelanggan di semua tenant (program
+// aktif & plan mengizinkan).
+func (r *Repository) ListByCustomer(ctx context.Context, customerID uuid.UUID) ([]CustomerCardRow, error) {
+	all := []CustomerCardRow{}
+	err := r.db.SelectContext(ctx, &all, `
+		SELECT lc.*, p.kind, p.brand_color, p.config, t.name AS tenant_name,
+			t.plan, t.subscription_status, t.subscription_current_period_end
+		FROM loyalty_cards lc
+		JOIN loyalty_programs p ON p.id = lc.program_id
+		JOIN tenants t ON t.id = lc.tenant_id
+		WHERE lc.customer_id = $1 AND p.active = TRUE
+		ORDER BY lc.updated_at DESC`, customerID)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]CustomerCardRow, 0, len(all))
+	for _, row := range all {
+		if !IsImplemented(row.Kind) {
+			continue
+		}
+		if access.HasFeature(row.Plan, row.PlanStat, access.FeatureMembershipEnabled, row.PlanUntil) {
+			rows = append(rows, row)
+		}
+	}
+	return rows, nil
+}
+
+// CardByTenant mengembalikan kartu pelanggan di satu tenant + program (utk DTO).
+func (r *Repository) CardByTenant(ctx context.Context, tenantID, customerID uuid.UUID) (*Program, *Card, error) {
+	return r.CardFor(ctx, tenantID, customerID)
+}
+
+// CardByToken mencari kartu via token QR di satu tenant (read-only, untuk
+// pratinjau kasir sebelum aksi). Mengembalikan program aktif + kartu.
+func (r *Repository) CardByToken(ctx context.Context, tenantID uuid.UUID, cardToken string) (*Program, *Card, error) {
+	var card Card
+	err := r.db.GetContext(ctx, &card, `
+		SELECT * FROM loyalty_cards WHERE tenant_id = $1 AND card_token = $2`, tenantID, cardToken)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, ErrCardNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	prog, err := r.GetProgram(ctx, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if prog == nil {
+		return nil, nil, ErrNoActiveProgram
+	}
+	return prog, &card, nil
+}
+
+// TenantName mengembalikan nama tenant (untuk render kartu).
+func (r *Repository) TenantName(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	var name string
+	err := r.db.GetContext(ctx, &name, `SELECT name FROM tenants WHERE id = $1`, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+// CustomerName mengembalikan nama pelanggan (untuk render kartu).
+func (r *Repository) CustomerName(ctx context.Context, customerID uuid.UUID) (string, error) {
+	var name string
+	err := r.db.GetContext(ctx, &name, `SELECT COALESCE(name,'') FROM customers WHERE id = $1`, customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+// ---------------------------------------------------------------------------
+// util
+// ---------------------------------------------------------------------------
+
+func newCardToken() string {
+	return "lc_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+}
+
+func idemKey(reason string, refID *uuid.UUID) string {
+	if refID == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s:%s", reason, refID.String())
+}
+
+func earnReasonForRef(refType string) string {
+	switch refType {
+	case "booking":
+		return ReasonEarnBooking
+	case "sale":
+		return ReasonEarnSale
+	}
+	return ""
+}

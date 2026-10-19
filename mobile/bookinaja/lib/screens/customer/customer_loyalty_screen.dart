@@ -6,7 +6,7 @@ import '../../ui/skeletons.dart';
 import '../../ui/mascot.dart';
 import '../../state/auth_controller.dart';
 import '../../repositories/loyalty_repository.dart';
-import 'stamp_card_detail_screen.dart';
+import 'loyalty_card_detail_screen.dart';
 
 /// Ringkasan loyalitas customer: tier saat ini, kartu stempel lintas-tenant, dan
 /// penjelasan tingkatan. (Poin global lama diparkir — tak ditampilkan, D1b.)
@@ -18,10 +18,9 @@ class CustomerLoyaltyScreen extends StatefulWidget {
 }
 
 class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
-  List<StampCard> _cards = [];
+  List<LoyaltyCardView> _cards = [];
   bool _loadingCards = true;
   String _query = '';
-  bool _showOld = false; // tampilkan kartu lama tak aktif?
 
   @override
   void initState() {
@@ -31,7 +30,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
 
   Future<void> _loadCards() async {
     try {
-      final items = await context.read<LoyaltyRepository>().memberships();
+      final items = await context.read<LoyaltyRepository>().cards();
       if (!mounted) return;
       setState(() {
         _cards = items;
@@ -141,11 +140,8 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
     final q = _query.trim().toLowerCase();
     final filtered = _cards.where((c) {
       if (q.isEmpty) return true;
-      return c.tenantName.toLowerCase().contains(q) ||
-          c.programName.toLowerCase().contains(q);
+      return c.tenantName.toLowerCase().contains(q);
     }).toList();
-    final active = filtered.where((c) => c.isActive).toList();
-    final old = filtered.where((c) => !c.isActive).toList();
 
     return [
       // Cari muncul saat kartu banyak.
@@ -169,43 +165,21 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
             ),
           ),
         ),
-      if (active.isEmpty && old.isEmpty)
+      if (filtered.isEmpty)
         Text('Tak ada bisnis yang cocok.',
             style: BKText.bodyMdN.copyWith(color: BK.ink3)),
-      for (final card in active) _stampCard(card),
-      // Kartu lama (tak aktif > 6 bln) disembunyikan di balik toggle.
-      if (old.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        InkWell(
-          onTap: () => setState(() => _showOld = !_showOld),
-          borderRadius: BorderRadius.circular(BK.rSm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            child: Row(children: [
-              Icon(_showOld ? Icons.expand_less : Icons.expand_more,
-                  size: 20, color: BK.ink2),
-              const SizedBox(width: 6),
-              Text(_showOld
-                  ? 'Sembunyikan kartu lama'
-                  : '${old.length} kartu lama tak aktif',
-                  style: BKText.captionN.copyWith(fontWeight: FontWeight.w700)),
-            ]),
-          ),
-        ),
-        if (_showOld) for (final card in old) _stampCard(card, dim: true),
-      ],
+      for (final card in filtered) _stampCard(card),
     ];
   }
 
-  Widget _stampCard(StampCard card, {bool dim = false}) {
-    final total = card.threshold > 0 ? card.threshold : 1;
-    final filled = card.progress.clamp(0, total);
-    final ready = card.rewardAvailable > 0;
+  Widget _stampCard(LoyaltyCardView card) {
+    final total = (card.progressTarget ?? 1).round().clamp(1, 1 << 30);
+    final filled = (card.progressCurrent ?? 0).round().clamp(0, total);
+    final ready = card.rewardReady;
     final content = Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        // Reward siap → menonjol (border + latar hijau lembut).
         color: ready ? BK.live.withValues(alpha: 0.06) : BK.card,
         borderRadius: BorderRadius.circular(BK.rSm),
         border: Border.all(color: ready ? BK.live : BK.line, width: ready ? 1.5 : 1),
@@ -220,7 +194,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
                 const SizedBox(width: 6),
               ],
               Expanded(
-                child: Text(card.tenantName.isEmpty ? card.programName : card.tenantName,
+                child: Text(card.tenantName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
@@ -232,7 +206,7 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
                     color: BK.live.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(BK.rSm),
                   ),
-                  child: Text('${card.rewardAvailable} reward siap',
+                  child: Text('Hadiah siap',
                       style: BKText.captionN
                           .copyWith(color: BK.live, fontWeight: FontWeight.w800)),
                 )
@@ -241,41 +215,39 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (int i = 0; i < total; i++)
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < filled ? BK.accent : BK.card2,
-                    border: Border.all(
-                        color: i < filled ? BK.accent : BK.line, width: 1.4),
+          if (card.kind == 'stamp')
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (int i = 0; i < (total > 20 ? 20 : total); i++)
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i < filled ? BK.accent : BK.card2,
+                      border: Border.all(
+                          color: i < filled ? BK.accent : BK.line, width: 1.4),
+                    ),
+                    child: i < filled
+                        ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                        : null,
                   ),
-                  child: i < filled
-                      ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-                      : null,
-                ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: 8),
-          Text('$filled / $total stempel — ketuk untuk detail',
+          Text('$filled / $total stempel — ketuk untuk QR & detail',
               style: BKText.captionN),
         ],
       ),
     );
-    final tappable = InkWell(
+    return InkWell(
       borderRadius: BorderRadius.circular(BK.rSm),
-      onTap: card.membershipId.isEmpty
-          ? null
-          : () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => StampCardDetailScreen(card: card))),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => LoyaltyCardDetailScreen(card: card))),
       child: content,
     );
-    return dim ? Opacity(opacity: 0.6, child: tappable) : tappable;
   }
 
   Widget _tierRow(_TierInfo t, {required bool isActive}) => Container(
