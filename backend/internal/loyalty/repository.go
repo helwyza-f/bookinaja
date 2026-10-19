@@ -511,6 +511,54 @@ func (r *Repository) ListCards(ctx context.Context, tenantID uuid.UUID, limit, o
 	return rows, err
 }
 
+// Stats = ringkasan metrik program untuk dashboard admin.
+type Stats struct {
+	Cardholders   int `db:"cardholders" json:"cardholders"`
+	StampsMonth   int `db:"stamps_month" json:"stamps_month"`
+	RedeemedTotal int `db:"redeemed_total" json:"redeemed_total"`
+}
+
+// Summary mengembalikan metrik ringkas tenant (pemegang kartu, accrual bulan
+// berjalan, total tebus hadiah).
+func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID) (*Stats, error) {
+	var s Stats
+	err := r.db.GetContext(ctx, &s, `
+		SELECT
+			(SELECT COUNT(*) FROM loyalty_cards WHERE tenant_id = $1) AS cardholders,
+			(SELECT COALESCE(SUM(delta),0) FROM loyalty_ledger
+			   WHERE tenant_id = $1 AND delta > 0
+			     AND reason IN ('earn_booking','earn_sale','earn_manual')
+			     AND created_at >= date_trunc('month', now())) AS stamps_month,
+			(SELECT COUNT(*) FROM loyalty_ledger
+			   WHERE tenant_id = $1 AND reason = 'redeem_reward') AS redeemed_total`,
+		tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// ActivityRow = satu baris aktivitas terbaru (ledger + nama pelanggan).
+type ActivityRow struct {
+	LedgerEntry
+	CustomerName string `db:"customer_name" json:"customer_name"`
+}
+
+// RecentActivity mengembalikan mutasi terbaru tenant (lintas kartu) + nama.
+func (r *Repository) RecentActivity(ctx context.Context, tenantID uuid.UUID, limit int) ([]ActivityRow, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 8
+	}
+	rows := []ActivityRow{}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT l.*, COALESCE(c.name,'') AS customer_name
+		FROM loyalty_ledger l
+		JOIN customers c ON c.id = l.customer_id
+		WHERE l.tenant_id = $1
+		ORDER BY l.created_at DESC LIMIT $2`, tenantID, limit)
+	return rows, err
+}
+
 // LedgerForCard mengembalikan riwayat mutasi satu kartu (terbaru dulu).
 func (r *Repository) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit int) ([]LedgerEntry, error) {
 	if limit <= 0 || limit > 200 {

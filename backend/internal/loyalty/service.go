@@ -56,6 +56,36 @@ func (s *Service) UpsertProgram(ctx context.Context, tenantID uuid.UUID, req Ups
 	})
 }
 
+// DashboardView = data layar dashboard admin: program + metrik + aktivitas.
+type DashboardView struct {
+	Program *Program      `json:"program"`
+	Stats   *Stats        `json:"stats"`
+	Recent  []ActivityRow `json:"recent"`
+}
+
+// Dashboard menyusun data dashboard (program bisa nil bila belum diset).
+func (s *Service) Dashboard(ctx context.Context, tenantID uuid.UUID) (*DashboardView, error) {
+	prog, err := s.repo.GetProgram(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	out := &DashboardView{Program: prog, Stats: &Stats{}, Recent: []ActivityRow{}}
+	if prog == nil {
+		return out, nil
+	}
+	stats, err := s.repo.Summary(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	recent, err := s.repo.RecentActivity(ctx, tenantID, 8)
+	if err != nil {
+		return nil, err
+	}
+	out.Stats = stats
+	out.Recent = recent
+	return out, nil
+}
+
 // ListCards mengembalikan pemegang kartu tenant.
 func (s *Service) ListCards(ctx context.Context, tenantID uuid.UUID, limit, offset int) ([]CardRow, error) {
 	return s.repo.ListCards(ctx, tenantID, limit, offset)

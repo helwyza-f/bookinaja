@@ -42,6 +42,13 @@ class LoyaltyRepository {
     return LoyaltyProgram.fromJson(Map<String, dynamic>.from(res));
   }
 
+  /// Dashboard admin: program + metrik + aktivitas terbaru.
+  Future<LoyaltyDashboard> dashboard() async {
+    final res = await _api.get('/admin/loyalty/dashboard');
+    final m = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+    return LoyaltyDashboard.fromJson(m);
+  }
+
   /// Simpan/ubah program loyalti tenant.
   Future<LoyaltyProgram> updateProgram(LoyaltyProgram p) async {
     final res = await _api.put('/admin/loyalty/program', body: p.toUpsertJson());
@@ -141,6 +148,74 @@ class LoyaltyCardView {
       qrToken: '${j['qr_token'] ?? ''}',
       cardholder: '${j['cardholder'] ?? ''}',
     );
+  }
+}
+
+/// Dashboard admin loyalti: program + metrik + aktivitas.
+class LoyaltyDashboard {
+  final LoyaltyProgram? program;
+  final int cardholders;
+  final int stampsMonth;
+  final int redeemedTotal;
+  final List<LoyaltyActivity> recent;
+
+  const LoyaltyDashboard({
+    this.program,
+    this.cardholders = 0,
+    this.stampsMonth = 0,
+    this.redeemedTotal = 0,
+    this.recent = const [],
+  });
+
+  factory LoyaltyDashboard.fromJson(Map<String, dynamic> j) {
+    final prog = (j['program'] is Map)
+        ? LoyaltyProgram.fromJson(Map<String, dynamic>.from(j['program'] as Map))
+        : null;
+    final stats = (j['stats'] is Map)
+        ? Map<String, dynamic>.from(j['stats'] as Map)
+        : const <String, dynamic>{};
+    final rec = (j['recent'] is List) ? j['recent'] as List : const [];
+    return LoyaltyDashboard(
+      program: prog,
+      cardholders: (stats['cardholders'] as num?)?.round() ?? 0,
+      stampsMonth: (stats['stamps_month'] as num?)?.round() ?? 0,
+      redeemedTotal: (stats['redeemed_total'] as num?)?.round() ?? 0,
+      recent: rec
+          .map((e) => LoyaltyActivity.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
+  }
+}
+
+/// Satu baris aktivitas terbaru (ledger + nama pelanggan).
+class LoyaltyActivity {
+  final String customerName;
+  final double delta;
+  final String reason;
+  final DateTime? at;
+
+  const LoyaltyActivity(
+      {this.customerName = '', this.delta = 0, this.reason = '', this.at});
+
+  factory LoyaltyActivity.fromJson(Map<String, dynamic> j) => LoyaltyActivity(
+        customerName: '${j['customer_name'] ?? ''}',
+        delta: (j['delta'] as num?)?.toDouble() ?? 0,
+        reason: '${j['reason'] ?? ''}',
+        at: j['created_at'] != null
+            ? DateTime.tryParse('${j['created_at']}')?.toLocal()
+            : null,
+      );
+
+  String get label {
+    final who = customerName.isEmpty ? 'Pelanggan' : customerName;
+    switch (reason) {
+      case 'redeem_reward':
+        return '$who — tebus hadiah';
+      case 'reverse':
+        return '$who — stempel dibatalkan';
+      default:
+        return '$who — +${delta.round()} stempel';
+    }
   }
 }
 

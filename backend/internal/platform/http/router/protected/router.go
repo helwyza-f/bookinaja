@@ -597,6 +597,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				loy := adminArea.Group("/admin/loyalty")
 				loy.Use(middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled))
 				{
+					loy.GET("/dashboard", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Dashboard)
 					loy.GET("/program", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.GetProgram)
 					loy.PUT("/program", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.LoyaltyHandler.UpsertProgram)
 					loy.GET("/card", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.LookupCard)

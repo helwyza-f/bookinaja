@@ -1,18 +1,16 @@
 "use client";
 
-// Program Loyalti terpadu (greenfield, menggantikan kartu stempel). Satu tenant
-// = satu tipe. Pemilih tipe (7) dengan info singkat; tipe yang belum tersedia
-// tampil "segera hadir" & nonaktif. Fase 0: tipe Stempel jalan penuh.
-// Kontrak: GET/PUT /admin/loyalty/program. Gated Pro (membership_enabled).
+// Dashboard Program Loyalti (layar pertama menu). Dua keadaan:
+// - Belum ada program → empty-state ajakan + galeri tipe + CTA "Pilih tipe".
+// - Program aktif → pratinjau kartu + metrik + aksi cepat + aktivitas terbaru.
+// Pemilih tipe + form config ada di /settings/loyalty/setup.
+// Kontrak: GET /admin/loyalty/dashboard. Gated Pro (membership_enabled).
 
 import { useEffect, useMemo, useState } from "react";
-import { Award, Check, Lock } from "lucide-react";
-import { toast } from "sonner";
+import { useRouter, useParams } from "next/navigation";
+import { Award, Check, Edit, Gift, Lock, Plus, QrCode, Users } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { analyzeTenantFeatureAccess, type TenantFeatureKey } from "@/lib/plan-access";
@@ -20,57 +18,61 @@ import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
 
 const FEATURE: TenantFeatureKey[] = ["membership_enabled"];
 
-type LoyaltyKind =
-  | "stamp"
-  | "points"
-  | "tier"
-  | "coupon"
-  | "visit_pack"
-  | "balance"
-  | "membership";
-
-type KindInfo = {
-  kind: LoyaltyKind;
-  label: string;
-  blurb: string;
-  available: boolean;
-};
-
-// Urutan & info singkat tiap tipe (dari docs/loyalty-program-spec.md §4).
-const KINDS: KindInfo[] = [
-  { kind: "stamp", label: "Stempel", blurb: "Kumpulkan stempel, tukar hadiah.", available: true },
-  { kind: "points", label: "Poin", blurb: "Poin dari belanja, tukar diskon.", available: false },
-  { kind: "tier", label: "Tier", blurb: "Level status (Silver/Gold) + benefit.", available: false },
-  { kind: "coupon", label: "Kupon", blurb: "Voucher personal di kartu.", available: false },
-  { kind: "visit_pack", label: "Paket kunjungan", blurb: "Beli N sesi di muka.", available: false },
-  { kind: "balance", label: "Saldo", blurb: "Dompet prabayar (top-up).", available: false },
-  { kind: "membership", label: "Membership", blurb: "Langganan berkala + perks.", available: false },
-];
-
-type StampConfig = {
-  target: number;
-  trigger: "booking" | "sale" | "amount";
-  min_amount: number;
-  reward_label: string;
-};
-
 type Program = {
-  id?: string;
-  kind: LoyaltyKind;
+  kind: string;
   active: boolean;
   name: string;
-  brand_color: string;
-  config: StampConfig;
+  config: { target?: number; reward_label?: string };
+};
+type Stats = { cardholders: number; stamps_month: number; redeemed_total: number };
+type Activity = {
+  id: string;
+  customer_name: string;
+  delta: number;
+  reason: string;
+  created_at: string;
+};
+type Dashboard = { program: Program | null; stats: Stats; recent: Activity[] };
+
+const KIND_LABELS: Record<string, string> = {
+  stamp: "Stempel",
+  points: "Poin",
+  tier: "Tier",
+  coupon: "Kupon",
+  visit_pack: "Paket kunjungan",
+  balance: "Saldo",
+  membership: "Membership",
 };
 
-const DEFAULT_STAMP: StampConfig = {
-  target: 10,
-  trigger: "booking",
-  min_amount: 50000,
-  reward_label: "",
-};
+const GALLERY = [
+  { kind: "stamp", label: "Stempel", blurb: "Kumpulkan, tukar hadiah", available: true },
+  { kind: "points", label: "Poin", blurb: "Segera hadir", available: false },
+  { kind: "tier", label: "Tier", blurb: "Segera hadir", available: false },
+  { kind: "coupon", label: "Kupon", blurb: "Segera hadir", available: false },
+];
 
-export default function LoyaltyProgramPage() {
+function activityLabel(a: Activity): { text: string; icon: typeof Plus; cls: string } {
+  if (a.reason === "redeem_reward")
+    return { text: `${a.customer_name || "Pelanggan"} — tebus hadiah`, icon: Gift, cls: "text-emerald-600 dark:text-emerald-400" };
+  if (a.reason === "reverse")
+    return { text: `${a.customer_name || "Pelanggan"} — stempel dibatalkan`, icon: Plus, cls: "text-slate-400" };
+  return { text: `${a.customer_name || "Pelanggan"} — +${Math.round(a.delta)} stempel`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
+}
+
+function timeAgo(iso: string): string {
+  const d = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(d / 60000);
+  if (m < 1) return "baru";
+  if (m < 60) return `${m} mnt`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} jam`;
+  return `${Math.floor(h / 24)} hr`;
+}
+
+export default function LoyaltyDashboardPage() {
+  const router = useRouter();
+  const params = useParams();
+  const tenant = String(params?.tenant ?? "");
   const { user } = useAdminSession();
   const planGate = useMemo(
     () => analyzeTenantFeatureAccess(user || {}, { anyFeatures: FEATURE }),
@@ -78,77 +80,37 @@ export default function LoyaltyProgramPage() {
   );
   const featureLocked = planGate.state !== "available";
 
+  const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [kind, setKind] = useState<LoyaltyKind>("stamp");
-  const [active, setActive] = useState(false);
-  const [name, setName] = useState("");
-  const [stamp, setStamp] = useState<StampConfig>(DEFAULT_STAMP);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      if (featureLocked) return;
-      const res = await api.get("/admin/loyalty/program");
-      const p: Program | null = res.data || null;
-      if (p) {
-        setKind(p.kind);
-        setActive(p.active);
-        setName(p.name || "");
-        if (p.kind === "stamp" && p.config) {
-          setStamp({ ...DEFAULT_STAMP, ...p.config });
-        }
-      }
-    } catch {
-      toast.error("Gagal memuat program loyalti");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let alive = true;
+    (async () => {
+      try {
+        if (featureLocked) {
+          setData({ program: null, stats: { cardholders: 0, stamps_month: 0, redeemed_total: 0 }, recent: [] });
+          return;
+        }
+        const res = await api.get("/admin/loyalty/dashboard");
+        if (alive) setData(res.data);
+      } catch {
+        if (alive) setData({ program: null, stats: { cardholders: 0, stamps_month: 0, redeemed_total: 0 }, recent: [] });
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
   }, [featureLocked]);
 
-  const save = async () => {
-    if (kind !== "stamp") {
-      toast.warning("Tipe ini belum tersedia (segera hadir).");
-      return;
-    }
-    if (active && !stamp.reward_label.trim()) {
-      toast.warning("Isi label hadiah sebelum mengaktifkan.");
-      return;
-    }
-    if (stamp.target < 2 || stamp.target > 100) {
-      toast.warning("Target stempel harus 2–100.");
-      return;
-    }
-    const payload = {
-      kind,
-      active,
-      name: name.trim() || "Kartu Loyalti",
-      brand_color: "",
-      config: {
-        target: stamp.target,
-        trigger: stamp.trigger,
-        min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
-        reward_label: stamp.reward_label.trim(),
-      },
-    };
-    setSaving(true);
-    try {
-      await api.put("/admin/loyalty/program", payload);
-      toast.success("Tersimpan.");
-    } catch (err) {
-      const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        "Gagal menyimpan";
-      toast.error(msg);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const goSetup = () => router.push(`/${tenant}/admin/settings/loyalty/setup`);
+  const goScan = () => router.push(`/${tenant}/admin/loyalty/scan`);
+
+  const program = data?.program ?? null;
+  const stats = data?.stats;
+  const target = program?.config?.target ?? 10;
+  const dots = Math.min(Math.max(target, 1), 10);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-16">
@@ -159,223 +121,187 @@ export default function LoyaltyProgramPage() {
         requirement={{ anyFeatures: FEATURE }}
       />
 
-      <div>
+      <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
           Program Loyalti
         </h1>
-        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          Pilih satu tipe kartu loyalti untuk bisnismu. Satu tenant = satu tipe.
-        </p>
+        {program && (
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-[11px] font-bold",
+              program.active
+                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300",
+            )}
+          >
+            {program.active ? "Aktif" : "Nonaktif"}
+          </span>
+        )}
       </div>
 
       {loading ? (
         <div className="space-y-3">
           {[0, 1].map((i) => (
-            <div
-              key={i}
-              className="h-24 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5"
-            />
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
           ))}
         </div>
-      ) : (
+      ) : !program ? (
+        // ---- Keadaan A: belum ada program ----
         <>
-          {/* Pemilih tipe */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {KINDS.map((k) => {
-              const selected = kind === k.kind;
-              return (
+          <div className="rounded-2xl bg-[var(--bookinaja-50)] p-6 text-center dark:bg-[var(--bookinaja-500)]/10">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white dark:bg-[#0f0f17]">
+              <Award className="h-6 w-6 text-[var(--bookinaja-500)]" />
+            </div>
+            <div className="text-base font-bold text-slate-950 dark:text-white">
+              Buat pelanggan balik lagi
+            </div>
+            <p className="mx-auto mt-1 max-w-sm text-sm text-slate-600 dark:text-slate-300">
+              Kartu loyalti bikin pelanggan mengumpulkan progres dan datang lagi untuk hadiahnya.
+            </p>
+            <Button onClick={goSetup} disabled={featureLocked} className="mt-4 w-full sm:w-auto">
+              <Plus className="mr-1.5 h-4 w-4" />
+              Pilih tipe program
+            </Button>
+          </div>
+
+          <div>
+            <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Tipe tersedia
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {GALLERY.map((k) => (
                 <button
                   key={k.kind}
                   type="button"
                   disabled={featureLocked || !k.available}
-                  onClick={() => k.available && setKind(k.kind)}
+                  onClick={goSetup}
                   className={cn(
-                    "relative flex flex-col items-start gap-1 rounded-2xl border p-3 text-left transition",
-                    selected
+                    "flex flex-col items-start gap-1 rounded-2xl border p-3 text-left transition",
+                    k.available
                       ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] dark:bg-[var(--bookinaja-500)]/10"
-                      : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]",
-                    (!k.available || featureLocked) && "opacity-60",
+                      : "border-slate-200 opacity-60 dark:border-white/10",
                   )}
                 >
                   <div className="flex w-full items-center justify-between">
-                    <span className="text-sm font-bold text-slate-950 dark:text-white">
-                      {k.label}
-                    </span>
-                    {selected ? (
+                    <span className="text-sm font-bold text-slate-950 dark:text-white">{k.label}</span>
+                    {k.available ? (
                       <Check className="h-4 w-4 text-[var(--bookinaja-500)]" />
-                    ) : !k.available ? (
+                    ) : (
                       <Lock className="h-3.5 w-3.5 text-slate-400" />
-                    ) : null}
+                    )}
                   </div>
-                  <span className="text-xs leading-snug text-slate-500 dark:text-slate-400">
-                    {k.blurb}
-                  </span>
-                  {!k.available && (
-                    <span className="mt-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-white/10 dark:text-slate-300">
-                      Segera hadir
-                    </span>
-                  )}
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{k.blurb}</span>
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
-
-          {/* Konfigurasi Stempel */}
-          {kind === "stamp" && (
-            <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#0f0f17]">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] dark:bg-[var(--bookinaja-500)]/15">
-                    <Award className="h-5 w-5 text-[var(--bookinaja-500)]" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-slate-950 dark:text-white">
-                      Kartu Stempel
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      Aktifkan agar pelanggan mulai mengumpulkan stempel.
-                    </div>
-                  </div>
-                </div>
-                <Switch
-                  checked={active}
-                  disabled={featureLocked}
-                  onCheckedChange={setActive}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Nama kartu</Label>
-                <Input
-                  value={name}
-                  disabled={featureLocked}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="mis. Kartu Loyalti Kopi Senja"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Cara dapat stempel</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { v: "booking", l: "Per booking" },
-                      { v: "sale", l: "Per transaksi" },
-                      { v: "amount", l: "Per nominal" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.v}
-                      type="button"
-                      disabled={featureLocked}
-                      onClick={() => setStamp((s) => ({ ...s, trigger: opt.v }))}
+        </>
+      ) : (
+        // ---- Keadaan B: program aktif ----
+        <>
+          <div
+            className={cn(
+              "rounded-2xl border bg-white p-5 dark:bg-[#0f0f17]",
+              program.active ? "border-emerald-300 dark:border-emerald-500/30" : "border-slate-200 dark:border-white/10",
+            )}
+          >
+            <div className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-[var(--bookinaja-500)]" />
+              <span className="text-sm font-bold text-slate-950 dark:text-white">
+                {program.name || "Kartu Loyalti"}
+              </span>
+              <span className="ml-auto text-xs text-slate-400">{KIND_LABELS[program.kind] ?? program.kind}</span>
+            </div>
+            {program.kind === "stamp" && (
+              <>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {Array.from({ length: dots }).map((_, i) => (
+                    <div
+                      key={i}
                       className={cn(
-                        "rounded-lg border py-2 text-xs font-bold transition",
-                        stamp.trigger === opt.v
+                        "flex h-6 w-6 items-center justify-center rounded-full border text-[10px]",
+                        i < 2
                           ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-500)] text-white"
-                          : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300",
+                          : "border-slate-300 text-slate-300 dark:border-white/20",
                       )}
                     >
-                      {opt.l}
-                    </button>
+                      {i < 2 ? <Check className="h-3 w-3" /> : i + 1}
+                    </div>
                   ))}
                 </div>
-              </div>
-
-              {stamp.trigger === "amount" && (
-                <div className="space-y-1.5">
-                  <Label>Nominal per stempel (Rp)</Label>
-                  <Input
-                    type="number"
-                    min={1000}
-                    value={stamp.min_amount}
-                    disabled={featureLocked}
-                    onChange={(e) =>
-                      setStamp((s) => ({ ...s, min_amount: Number(e.target.value) || 0 }))
-                    }
-                  />
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Tiap kelipatan nominal ini memberi 1 stempel.
-                  </p>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <Label>Stempel untuk 1 hadiah</Label>
-                <Input
-                  type="number"
-                  min={2}
-                  max={100}
-                  value={stamp.target}
-                  disabled={featureLocked}
-                  onChange={(e) =>
-                    setStamp((s) => ({ ...s, target: Number(e.target.value) || 0 }))
-                  }
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Hadiah saat penuh</Label>
-                <Input
-                  value={stamp.reward_label}
-                  disabled={featureLocked}
-                  onChange={(e) =>
-                    setStamp((s) => ({ ...s, reward_label: e.target.value }))
-                  }
-                  placeholder="mis. Gratis 1 jam / Kopi gratis"
-                />
-              </div>
-
-              {/* Preview deret stempel */}
-              <div className="rounded-xl border border-dashed border-slate-200 p-4 dark:border-white/10">
-                <div className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Pratinjau
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {Array.from({ length: Math.min(Math.max(stamp.target, 1), 12) }).map(
-                    (_, i) => (
-                      <div
-                        key={i}
-                        className={cn(
-                          "flex h-6 w-6 items-center justify-center rounded-full border text-[10px]",
-                          i < 2
-                            ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-500)] text-white"
-                            : "border-slate-300 text-slate-300 dark:border-white/20",
-                        )}
-                      >
-                        {i < 2 ? <Check className="h-3 w-3" /> : i + 1}
-                      </div>
-                    ),
-                  )}
-                </div>
                 <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  Kumpulkan {stamp.target} stempel → {stamp.reward_label || "hadiah"}
+                  {target} stempel → {program.config?.reward_label || "hadiah"}
                 </div>
-              </div>
+              </>
+            )}
+          </div>
 
-              <Button
-                onClick={() => void save()}
-                disabled={saving || featureLocked}
-                className="w-full"
-              >
-                {saving ? "Menyimpan…" : "Simpan"}
-              </Button>
-            </div>
-          )}
-
-          {kind !== "stamp" && (
-            <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-white/15">
-              <Lock className="mx-auto h-8 w-8 text-slate-400" />
-              <div className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
-                Segera hadir
+          <div className="grid grid-cols-3 gap-2.5">
+            {[
+              { label: "Pemegang", value: stats?.cardholders ?? 0 },
+              { label: "Stempel/bln", value: stats?.stamps_month ?? 0 },
+              { label: "Ditebus", value: stats?.redeemed_total ?? 0 },
+            ].map((s) => (
+              <div key={s.label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/[0.03]">
+                <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
+                <div className="text-xl font-semibold text-slate-950 dark:text-white">{s.value}</div>
               </div>
-              <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500 dark:text-slate-400">
-                Tipe ini sedang disiapkan. Untuk saat ini, pakai tipe Stempel.
-              </p>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <QuickAction icon={Edit} label="Edit" onClick={goSetup} />
+            <QuickAction icon={QrCode} label="Scan" onClick={goScan} />
+            <QuickAction icon={Users} label="Kartu" onClick={() => router.push(`/${tenant}/admin/loyalty/scan`)} />
+          </div>
+
+          <div>
+            <div className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Aktivitas terbaru
             </div>
-          )}
+            {(!data?.recent || data.recent.length === 0) ? (
+              <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-sm text-slate-400 dark:border-white/10">
+                Belum ada aktivitas.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-white/5">
+                {data.recent.map((a) => {
+                  const meta = activityLabel(a);
+                  const Icon = meta.icon;
+                  return (
+                    <div key={a.id} className="flex items-center gap-3 py-2.5">
+                      <Icon className={cn("h-4 w-4 shrink-0", meta.cls)} />
+                      <span className="flex-1 text-sm text-slate-800 dark:text-slate-200">{meta.text}</span>
+                      <span className="text-xs text-slate-400">{timeAgo(a.created_at)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+function QuickAction({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: typeof Edit;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-14 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </button>
   );
 }

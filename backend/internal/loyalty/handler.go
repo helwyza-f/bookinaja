@@ -86,6 +86,21 @@ func (h *Handler) UpsertProgram(c *gin.Context) {
 	c.JSON(http.StatusOK, p)
 }
 
+// GET /admin/loyalty/dashboard — program + metrik + aktivitas terbaru.
+func (h *Handler) Dashboard(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	res, err := h.service.Dashboard(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil dashboard"})
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // GET /admin/loyalty/cards
 func (h *Handler) ListCards(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)

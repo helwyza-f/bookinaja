@@ -3,15 +3,15 @@ import 'package:provider/provider.dart';
 
 import '../repositories/loyalty_repository.dart';
 import '../theme.dart';
-import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import '../ui/skeletons.dart';
-import '../ui/toast.dart';
-import '../utils/money_input.dart';
+import 'kasir_scan_screen.dart';
+import 'loyalty_setup_screen.dart';
 
-/// Setelan Program Loyalti terpadu (greenfield, menggantikan Kartu Stempel).
-/// Satu tenant = satu tipe. Pemilih tipe (7) dengan info singkat; tipe yang
-/// belum tersedia tampil "segera hadir" & nonaktif. Fase 0: tipe Stempel penuh.
+/// Dashboard Program Loyalti (layar pertama menu). Dua keadaan:
+/// - Belum ada program → ajakan + galeri tipe + CTA "Pilih tipe program".
+/// - Program aktif → pratinjau kartu + metrik + aksi cepat + aktivitas terbaru.
+/// Pemilih tipe + form config ada di LoyaltySetupScreen.
 class LoyaltySettingsScreen extends StatefulWidget {
   const LoyaltySettingsScreen({super.key});
 
@@ -20,13 +20,8 @@ class LoyaltySettingsScreen extends StatefulWidget {
 }
 
 class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
-  LoyaltyProgram _p = const LoyaltyProgram();
+  LoyaltyDashboard? _data;
   bool _loading = true;
-  bool _busy = false;
-  String? _error;
-  final _nameCtrl = TextEditingController();
-  final _rewardCtrl = TextEditingController();
-  final _amountCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -34,75 +29,40 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _rewardCtrl.dispose();
-    _amountCtrl.dispose();
-    super.dispose();
-  }
-
   Future<void> _load() async {
+    setState(() => _loading = true);
     try {
-      final p = await context.read<LoyaltyRepository>().getProgram();
+      final d = await context.read<LoyaltyRepository>().dashboard();
       if (!mounted) return;
       setState(() {
-        _p = p ?? const LoyaltyProgram();
-        _nameCtrl.text = _p.name == 'Kartu Loyalti' ? '' : _p.name;
-        _rewardCtrl.text = _p.rewardLabel;
-        _amountCtrl.text = _p.minAmount > 0 ? rupiah(_p.minAmount) : '';
+        _data = d;
         _loading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = '$e'.replaceFirst('Exception: ', '');
+        _data = const LoyaltyDashboard();
         _loading = false;
       });
     }
   }
 
-  Future<void> _save() async {
-    if (_p.kind != 'stamp') {
-      BkToast.info(context, 'Segera hadir',
-          subtitle: 'Tipe ini belum tersedia. Pakai Stempel dulu.');
-      return;
-    }
-    if (_p.active && _rewardCtrl.text.trim().isEmpty) {
-      BkToast.info(context, 'Label hadiah wajib',
-          subtitle: 'Isi hadiah saat kartu penuh sebelum mengaktifkan.');
-      return;
-    }
-    if (_p.target < 2 || _p.target > 100) {
-      BkToast.info(context, 'Target tidak valid',
-          subtitle: 'Target stempel harus 2–100.');
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final amount =
-          int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      final next = _p.copyWith(
-        name: _nameCtrl.text.trim().isEmpty ? 'Kartu Loyalti' : _nameCtrl.text.trim(),
-        rewardLabel: _rewardCtrl.text.trim(),
-        minAmount: amount,
-      );
-      final saved = await context.read<LoyaltyRepository>().updateProgram(next);
-      if (!mounted) return;
-      setState(() => _p = saved);
-      BkToast.success(context, 'Tersimpan');
-    } catch (e) {
-      if (mounted) {
-        BkToast.error(context, 'Gagal menyimpan',
-            subtitle: '$e'.replaceFirst('Exception: ', ''));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<void> _openSetup() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const LoyaltySetupScreen()),
+    );
+    if (changed == true) _load();
+  }
+
+  void _openScan() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const KasirScanScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final prog = _data?.program;
     return TabletCentered(
       background: BK.bg,
       child: Scaffold(
@@ -113,335 +73,295 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
           scrolledUnderElevation: 0,
           elevation: 0,
           title: Text('Program Loyalti', style: BKText.title),
+          actions: [
+            if (prog != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: prog.active
+                          ? BK.live.withValues(alpha: 0.14)
+                          : BK.line.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(BK.rPill),
+                    ),
+                    child: Text(prog.active ? 'Aktif' : 'Nonaktif',
+                        style: BKText.captionN.copyWith(
+                          color: prog.active ? BK.live : BK.ink3,
+                          fontWeight: FontWeight.w800,
+                        )),
+                  ),
+                ),
+              ),
+          ],
         ),
         body: _loading
             ? const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: BKSettingsSkeleton())
-            : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Mascot(pose: MascotPose.error, size: 84, tint: BK.accent),
-                        const SizedBox(height: 12),
-                        Text(_error!,
-                            textAlign: TextAlign.center,
-                            style: BKText.bodyN.copyWith(color: BK.ink2)),
-                      ]),
-                    ),
-                  )
-                : _form(),
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: prog == null ? _emptyState() : _activeDashboard(prog),
+              ),
       ),
     );
   }
 
-  Widget _form() {
-    return Stack(children: [
-      ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-        children: [
-          Text('Pilih satu tipe kartu loyalti. Satu tenant = satu tipe.',
-              style: BKText.hintN),
-          const SizedBox(height: 14),
-          _kindPicker(),
-          const SizedBox(height: 20),
-          if (_p.kind == 'stamp') _stampForm() else _comingSoon(),
-        ],
-      ),
-      Positioned(
-        bottom: 0,
-        left: 0,
-        right: 0,
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                BK.bg.withValues(alpha: 0),
-                BK.bg.withValues(alpha: 0.95),
-                BK.bg,
-              ],
-            ),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-          child: BKButton.primary(
-            _busy ? 'Menyimpan...' : 'Simpan Perubahan',
-            expand: true,
-            size: BKSize.lg,
-            loading: _busy,
-            onPressed: _p.kind == 'stamp' ? _save : null,
-          ),
-        ),
-      ),
-    ]);
-  }
-
-  Widget _kindPicker() {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+  // ---- Keadaan A: belum ada program ----
+  Widget _emptyState() {
+    const gallery = [
+      ['Stempel', 'Kumpulkan, tukar hadiah', true],
+      ['Poin', 'Segera hadir', false],
+      ['Tier', 'Segera hadir', false],
+      ['Kupon', 'Segera hadir', false],
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
       children: [
-        for (final k in loyaltyKinds)
-          _KindCard(
-            info: k,
-            selected: _p.kind == k.kind,
-            onTap: k.available
-                ? () => setState(() => _p = _p.copyWith(kind: k.kind))
-                : null,
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: BK.accentSoft,
+            borderRadius: BorderRadius.circular(BK.rLg),
           ),
+          child: Column(children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(color: BK.card, shape: BoxShape.circle),
+              child: const Icon(Icons.workspace_premium_rounded, color: BK.accent, size: 26),
+            ),
+            const SizedBox(height: 12),
+            Text('Buat pelanggan balik lagi',
+                textAlign: TextAlign.center,
+                style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(
+                'Kartu loyalti bikin pelanggan mengumpulkan progres dan datang lagi untuk hadiahnya.',
+                textAlign: TextAlign.center,
+                style: BKText.bodyMdN.copyWith(color: BK.ink2, height: 1.5)),
+            const SizedBox(height: 16),
+            BKButton.primary('Pilih tipe program',
+                expand: true, size: BKSize.lg, onPressed: _openSetup),
+          ]),
+        ),
+        const SizedBox(height: 22),
+        Text('Tipe tersedia', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final g in gallery)
+              _galleryCard(g[0] as String, g[1] as String, g[2] as bool),
+          ],
+        ),
       ],
     );
   }
 
-  Widget _comingSoon() {
-    return BKCard(
-      child: Column(children: [
-        Icon(Icons.lock_outline_rounded, size: 34, color: BK.ink3),
-        const SizedBox(height: 10),
-        Text('Segera hadir', style: BKText.bodyStrong),
-        const SizedBox(height: 4),
-        Text('Tipe ini sedang disiapkan. Untuk saat ini, pakai tipe Stempel.',
-            textAlign: TextAlign.center, style: BKText.hintN),
-      ]),
-    );
-  }
-
-  Widget _stampForm() {
-    return BKCard(
-      padding: EdgeInsets.zero,
-      child: Column(children: [
-        // Aktifkan
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Aktifkan Kartu Stempel', style: BKText.bodyStrong),
-                  const SizedBox(height: 2),
-                  Text('Pelanggan mulai kumpulkan stempel & terima hadiah.',
-                      style: BKText.hintN),
-                ],
-              ),
-            ),
-            Switch(
-              value: _p.active,
-              activeThumbColor: BK.accent,
-              onChanged:
-                  _busy ? null : (v) => setState(() => _p = _p.copyWith(active: v)),
-            ),
-          ]),
-        ),
-        const Divider(height: 1, color: BK.line),
-        _field('Nama kartu', _nameCtrl, 'mis. Kartu Loyalti Kopi Senja'),
-        const Divider(height: 1, color: BK.line),
-        _triggerRow(),
-        if (_p.trigger == 'amount') ...[
-          const Divider(height: 1, color: BK.line),
-          _amountField(),
-        ],
-        const Divider(height: 1, color: BK.line),
-        _targetRow(),
-        const Divider(height: 1, color: BK.line),
-        _field('Hadiah saat penuh', _rewardCtrl, 'mis. Gratis 1 jam / Kopi gratis',
-            onChanged: (_) => setState(() {})),
-      ]),
-    );
-  }
-
-  Widget _field(String label, TextEditingController ctrl, String hint,
-      {ValueChanged<String>? onChanged}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: BKText.bodyStrong),
-          const SizedBox(height: 8),
-          TextField(
-            controller: ctrl,
-            enabled: !_busy,
-            onChanged: onChanged,
-            decoration: _dec(hint),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _amountField() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Nominal per stempel (Rp)', style: BKText.bodyStrong),
-          const SizedBox(height: 2),
-          Text('Tiap kelipatan nominal ini memberi 1 stempel.', style: BKText.hintN),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _amountCtrl,
-            keyboardType: TextInputType.number,
-            inputFormatters: [ThousandsInputFormatter()],
-            enabled: !_busy,
-            decoration: _dec('mis. 50000', prefix: 'Rp '),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _triggerRow() {
-    const opts = [
-      ['booking', 'Per booking'],
-      ['sale', 'Per transaksi'],
-      ['amount', 'Per nominal'],
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Cara dapat stempel', style: BKText.bodyStrong),
-          const SizedBox(height: 10),
-          SegmentedButton<String>(
-            style: ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              minimumSize:
-                  WidgetStateProperty.all(const Size(double.infinity, 36)),
-            ),
-            segments: [
-              for (final o in opts)
-                ButtonSegment(value: o[0], label: Text(o[1])),
-            ],
-            selected: {_p.trigger},
-            onSelectionChanged: _busy
-                ? null
-                : (s) => setState(() => _p = _p.copyWith(trigger: s.first)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _targetRow() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Stempel untuk 1 hadiah', style: BKText.bodyStrong),
-              const SizedBox(height: 2),
-              Text('Jumlah stempel untuk menebus 1 hadiah.', style: BKText.hintN),
-            ],
-          ),
-        ),
-        IconButton(
-          onPressed: (_busy || _p.target <= 2)
-              ? null
-              : () => setState(() => _p = _p.copyWith(target: _p.target - 1)),
-          icon: const Icon(Icons.remove_circle_outline_rounded),
-          color: BK.accent,
-        ),
-        Text('${_p.target}',
-            style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: BK.accent)),
-        IconButton(
-          onPressed: (_busy || _p.target >= 100)
-              ? null
-              : () => setState(() => _p = _p.copyWith(target: _p.target + 1)),
-          icon: const Icon(Icons.add_circle_outline_rounded),
-          color: BK.accent,
-        ),
-      ]),
-    );
-  }
-
-  InputDecoration _dec(String hint, {String? prefix}) => InputDecoration(
-        hintText: hint,
-        hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-        isDense: true,
-        filled: true,
-        fillColor: BK.card2,
-        prefixText: prefix,
-        contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.rSm),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.rSm),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.rSm),
-          borderSide: const BorderSide(color: BK.accent, width: 1.4),
-        ),
-      );
-}
-
-class _KindCard extends StatelessWidget {
-  const _KindCard({required this.info, required this.selected, this.onTap});
-  final LoyaltyKindInfo info;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _galleryCard(String label, String blurb, bool available) {
     final w = (MediaQuery.of(context).size.width.clamp(0, 560) - 32 - 10) / 2;
     return Opacity(
-      opacity: info.available ? 1 : 0.6,
+      opacity: available ? 1 : 0.6,
       child: InkWell(
-        onTap: onTap,
+        onTap: available ? _openSetup : null,
         borderRadius: BorderRadius.circular(BK.r16),
         child: Container(
           width: w,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: selected ? BK.accentSoft : BK.card2,
+            color: available ? BK.accentSoft : BK.card2,
             borderRadius: BorderRadius.circular(BK.r16),
-            border: Border.all(
-                color: selected ? BK.accent : BK.line,
-                width: selected ? 1.5 : 1),
+            border: Border.all(color: available ? BK.accent : BK.line),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: BKText.bodyStrong),
+                  const SizedBox(height: 3),
+                  Text(blurb, style: BKText.captionN.copyWith(color: BK.ink3)),
+                ],
+              ),
+            ),
+            Icon(available ? Icons.check_circle_rounded : Icons.lock_outline_rounded,
+                size: available ? 18 : 15,
+                color: available ? BK.accent : BK.ink3),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  // ---- Keadaan B: program aktif ----
+  Widget _activeDashboard(LoyaltyProgram prog) {
+    final d = _data!;
+    final target = prog.target;
+    final dots = target.clamp(1, 10);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+      children: [
+        // Pratinjau kartu
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.rLg),
+            border: Border.all(color: prog.active ? BK.live : BK.line),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
+                const Icon(Icons.workspace_premium_rounded, size: 20, color: BK.accent),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(info.label,
-                      style: BKText.bodyStrong,
+                  child: Text(prog.name.isEmpty ? 'Kartu Loyalti' : prog.name,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 ),
-                if (selected)
-                  const Icon(Icons.check_circle_rounded, size: 18, color: BK.accent)
-                else if (!info.available)
-                  Icon(Icons.lock_outline_rounded, size: 15, color: BK.ink3),
+                Text('Stempel', style: BKText.captionN.copyWith(color: BK.ink3)),
               ]),
-              const SizedBox(height: 4),
-              Text(info.blurb, style: BKText.captionN.copyWith(color: BK.ink3)),
-              if (!info.available) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: BK.line.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(BK.rPill),
-                  ),
-                  child: Text('Segera hadir',
-                      style: BKText.captionN
-                          .copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
-                ),
-              ],
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  for (int i = 0; i < dots; i++)
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < 2 ? BK.accent : BK.card2,
+                        border: Border.all(color: i < 2 ? BK.accent : BK.line, width: 1.3),
+                      ),
+                      child: i < 2
+                          ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                          : null,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text('$target stempel → ${prog.rewardLabel.isEmpty ? 'hadiah' : prog.rewardLabel}',
+                  style: BKText.captionN.copyWith(color: BK.ink2)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Metrik
+        Row(children: [
+          _stat('Pemegang', '${d.cardholders}'),
+          const SizedBox(width: 10),
+          _stat('Stempel/bln', '${d.stampsMonth}'),
+          const SizedBox(width: 10),
+          _stat('Ditebus', '${d.redeemedTotal}'),
+        ]),
+        const SizedBox(height: 14),
+        // Aksi cepat
+        Row(children: [
+          _action(Icons.edit_rounded, 'Edit program', _openSetup),
+          const SizedBox(width: 10),
+          _action(Icons.qr_code_scanner_rounded, 'Scan kartu', _openScan),
+        ]),
+        const SizedBox(height: 22),
+        Text('Aktivitas terbaru', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        if (d.recent.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(BK.rSm),
+              border: Border.all(color: BK.line),
+            ),
+            child: Center(
+                child: Text('Belum ada aktivitas.',
+                    style: BKText.bodyMdN.copyWith(color: BK.ink3))),
+          )
+        else
+          for (final a in d.recent) _activityRow(a),
+      ],
+    );
+  }
+
+  Widget _stat(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: BK.card2,
+          borderRadius: BorderRadius.circular(BK.rSm),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: BKText.captionN.copyWith(color: BK.ink3)),
+            const SizedBox(height: 4),
+            Text(value,
+                style: BKText.h2.copyWith(fontWeight: FontWeight.w900, color: BK.ink)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _action(IconData icon, String label, VoidCallback onTap) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: BK.line),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: BK.accent),
+              const SizedBox(height: 3),
+              Text(label, style: BKText.captionN.copyWith(fontWeight: FontWeight.w700)),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _activityRow(LoyaltyActivity a) {
+    final isRedeem = a.reason == 'redeem_reward';
+    final isReverse = a.reason == 'reverse';
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: BK.line)),
+      ),
+      child: Row(children: [
+        Icon(
+          isRedeem ? Icons.card_giftcard_rounded : Icons.add_rounded,
+          size: 18,
+          color: isRedeem ? BK.live : (isReverse ? BK.ink3 : BK.accent),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(a.label, style: BKText.bodyMdN)),
+        Text(_timeAgo(a.at), style: BKText.captionN.copyWith(color: BK.ink3)),
+      ]),
+    );
+  }
+
+  String _timeAgo(DateTime? at) {
+    if (at == null) return '';
+    final m = DateTime.now().difference(at).inMinutes;
+    if (m < 1) return 'baru';
+    if (m < 60) return '$m mnt';
+    final h = m ~/ 60;
+    if (h < 24) return '$h jam';
+    return '${h ~/ 24} hr';
   }
 }
