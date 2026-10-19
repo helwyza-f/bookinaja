@@ -364,3 +364,45 @@ func (h *Handler) DeleteBogoPromo(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
+
+// ── Publik: daftar promo BOGO aktif (untuk badge di sisi customer) ───────────
+
+// PublicBogoPromo — subset aman-publik dari BogoPromo (tanpa id/tenant).
+type PublicBogoPromo struct {
+	Name        string        `json:"name"`
+	Days        pq.Int64Array `json:"days"`
+	StartMinute int           `json:"start_minute"`
+	EndMinute   int           `json:"end_minute"`
+	BuyQty      int           `json:"buy_qty"`
+	GetQty      int           `json:"get_qty"`
+}
+
+func (s *Service) PublicActiveBogoPromos(ctx context.Context, tenantID uuid.UUID) ([]PublicBogoPromo, error) {
+	promos, err := s.repo.ListActiveBogoPromos(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PublicBogoPromo, 0, len(promos))
+	for i := range promos {
+		p := &promos[i]
+		out = append(out, PublicBogoPromo{
+			Name: p.Name, Days: p.Days, StartMinute: p.StartMinute,
+			EndMinute: p.EndMinute, BuyQty: p.BuyQty, GetQty: p.GetQty,
+		})
+	}
+	return out, nil
+}
+
+func (h *Handler) PublicListActiveBogo(c *gin.Context) {
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Query("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	items, err := h.service.PublicActiveBogoPromos(c.Request.Context(), tenantID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil promo BOGO"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}

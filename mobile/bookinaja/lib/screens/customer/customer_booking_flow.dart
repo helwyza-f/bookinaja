@@ -55,6 +55,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   bool _initDone =
       false; // build pertama → jangan auto-scroll walau paket pre-selected
 
+  // Label promo BOGO aktif (badge "Beli 1 gratis 1 di jam sama"); kosong = tak ada.
+  List<String> _bogoLabels = const [];
+
   // Dipanggil tiap build (post-frame): scroll ke section yang baru muncul.
   void _autoScroll(CustomerBookingController c) {
     if (!_initDone) {
@@ -92,6 +95,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       initialDate: widget.initialDate,
       initialStartMin: widget.initialStartMinutes,
     );
+    // Nomor HP customer login → harga member & pasangan BOGO tampil di preview.
+    _c.customerPhone = context.read<AuthController>().customer?.phone ?? '';
+    _loadBogoBadge();
     // Funnel TTFV: mulai menyusun booking (build start).
     AnalyticsService.instance.log('booking_build_start', {
       'tenant': widget.tenant.slug,
@@ -344,6 +350,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     tenantId: c.tenant.id,
                     margin: const EdgeInsets.only(bottom: 14),
                   ),
+                if (_bogoLabels.isNotEmpty) _bogoBadge(_bogoLabels.first),
                 _label('PAKET'),
                 if (c.packages.isEmpty)
                   Padding(
@@ -1136,6 +1143,38 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     ],
   );
 
+  Future<void> _loadBogoBadge() async {
+    if (widget.tenant.id.isEmpty) return;
+    final labels = await context
+        .read<CustomerReservationRepository>()
+        .activeBogoLabels(widget.tenant.id);
+    if (mounted) setState(() => _bogoLabels = labels);
+  }
+
+  Widget _bogoBadge(String label) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.liveSoft,
+          borderRadius: BorderRadius.circular(BK.rSm),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: BKText.bodySm.copyWith(
+                  color: BK.live,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _summary(CustomerBookingController c) => BKCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1157,6 +1196,33 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             c.preview!.appliedRules.map((r) => r.name).join(' • '),
             '${c.preview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(c.preview!.ruleDiscount.abs())}',
             valueColor: c.preview!.ruleDiscount < 0 ? BK.live : BK.ink2,
+          ),
+        ],
+        if (c.preview?.bogoFree ?? false) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: BK.liveSoft,
+              borderRadius: BorderRadius.circular(BK.rSm),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.card_giftcard_rounded, size: 18, color: BK.live),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    c.preview!.bogoPromoName.trim().isEmpty
+                        ? 'Lapangan ini GRATIS (promo beli 1 gratis 1)'
+                        : 'Lapangan ini GRATIS — ${c.preview!.bogoPromoName}',
+                    style: BKText.bodySm.copyWith(
+                      color: BK.live,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
         if (c.pricingRuleSeen && (c.previewing || c.previewFailed)) ...[

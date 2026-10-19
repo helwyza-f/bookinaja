@@ -35,6 +35,10 @@ class CustomerBookingController extends ChangeNotifier {
   final TenantProfile tenant;
   final TenantResource resource;
 
+  // Nomor HP customer login (bila ada) → dikirim ke preview agar harga member &
+  // pasangan BOGO ter-resolve sebelum konfirmasi. Diisi dari layar.
+  String customerPhone = '';
+
   List<TenantPackage> get packages => resource.bookablePackages;
 
   int _openMin = 8 * 60;
@@ -267,6 +271,7 @@ class CustomerBookingController extends ChangeNotifier {
         startLocal: _startLocal(),
         durationUnits: duration,
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
+        customerPhone: customerPhone,
       );
       if (version == _previewVersion) {
         preview = res;

@@ -25,6 +25,10 @@ class BookingPreview {
   final int baseSubtotal;
   final int ruleDiscount;
   final List<AppliedPricingRule> appliedRules;
+  // Promo BOGO (beli 1 gratis 1): lapangan ini gratis karena melengkapi pasangan
+  // di jam sama milik customer yang sama.
+  final bool bogoFree;
+  final String bogoPromoName;
 
   const BookingPreview({
     this.grandTotal = 0,
@@ -38,6 +42,8 @@ class BookingPreview {
     this.baseSubtotal = 0,
     this.ruleDiscount = 0,
     this.appliedRules = const [],
+    this.bogoFree = false,
+    this.bogoPromoName = '',
   });
 
   /// Perlu bayar DP di muka (bukan lunas & bukan bayar-di-tempat)?
@@ -60,6 +66,8 @@ class BookingPreview {
         baseSubtotal: _money(j['base_subtotal']),
         ruleDiscount: _money(j['pricing_rule_discount']),
         appliedRules: AppliedPricingRule.listFrom(j['applied_pricing_rules']),
+        bogoFree: j['bogo_free'] == true,
+        bogoPromoName: '${j['bogo_promo_name'] ?? ''}',
       );
 }
 
@@ -167,6 +175,24 @@ class CustomerReservationRepository {
     }).toList();
   }
 
+  /// GET /public/bogo-promos?tenant_id= — label promo BOGO aktif tenant (badge).
+  /// Best-effort; kembalikan kosong bila gagal.
+  Future<List<String>> activeBogoLabels(String tenantId) async {
+    try {
+      final res = await _api.get('/public/bogo-promos?tenant_id=$tenantId');
+      final items = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+      return items.whereType<Map>().map((e) {
+        final b = (e['buy_qty'] as num?)?.toInt() ?? 1;
+        final g = (e['get_qty'] as num?)?.toInt() ?? 1;
+        return (b == 1 && g == 1)
+            ? 'Beli 1 gratis 1 di jam sama'
+            : 'Beli $b gratis $g di jam sama';
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// POST /public/bookings/preview — total + DP server-authoritative untuk
   /// pilihan saat ini (tanpa membuat booking).
   Future<BookingPreview> preview({
@@ -175,6 +201,7 @@ class CustomerReservationRepository {
     required DateTime startLocal,
     required int durationUnits,
     String promoCode = '',
+    String customerPhone = '',
   }) async {
     final res = await _api.post('/public/bookings/preview', body: {
       'resource_id': resourceId,
@@ -182,6 +209,8 @@ class CustomerReservationRepository {
       'start_time': _isoWallClock(startLocal),
       'duration': durationUnits,
       'promo_code': promoCode,
+      // Nomor HP customer login → resolve harga member & pasangan BOGO di preview.
+      if (customerPhone.trim().isNotEmpty) 'customer_phone': customerPhone.trim(),
     });
     return BookingPreview.fromJson(Map<String, dynamic>.from(res as Map));
   }

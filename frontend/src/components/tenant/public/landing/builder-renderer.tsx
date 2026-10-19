@@ -15,6 +15,7 @@ import { ResourceCard } from "./resource-card";
 import { MenuSectionBody } from "./menu-section";
 import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
 import { ActivePricingBanner } from "./active-pricing-banner";
+import { ActiveBogoBadge } from "./active-bogo-badge";
 import { getLandingPresetTone } from "./theme-preset";
 import { catalogLabels, isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
@@ -239,6 +240,10 @@ export function LandingBuilderRenderer({
                   <ActivePricingBanner
                     tenantId={normalizedProfile.id}
                     primaryColor={theme.primary_color}
+                  />
+                  <ActiveBogoBadge
+                    tenantId={normalizedProfile.id}
+                    className="mt-3"
                   />
                 </div>,
               );
