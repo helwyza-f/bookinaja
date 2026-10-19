@@ -143,12 +143,20 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
       ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         children: [
-          Text('Pilih satu tipe kartu loyalti. Satu tenant = satu tipe.',
-              style: BKText.hintN),
-          const SizedBox(height: 14),
+          _sectionHeader('Tipe program'),
+          const SizedBox(height: 4),
+          Text('Satu tenant = satu tipe kartu loyalti.', style: BKText.hintN),
+          const SizedBox(height: 12),
           _kindPicker(),
-          const SizedBox(height: 20),
-          if (_p.kind == 'stamp') _stampForm() else _comingSoon(),
+          const SizedBox(height: 22),
+          if (_p.kind == 'stamp') ...[
+            _previewCard(),
+            const SizedBox(height: 16),
+            _sectionHeader('Pengaturan'),
+            const SizedBox(height: 12),
+            _stampForm(),
+          ] else
+            _comingSoon(),
         ],
       ),
       Positioned(
@@ -197,6 +205,100 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
     );
   }
 
+  Widget _sectionHeader(String title) {
+    return Text(title,
+        style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800));
+  }
+
+  /// Pratinjau kartu stempel ter-brand yang hidup mengikuti input.
+  Widget _previewCard() {
+    final total = _p.target.clamp(1, 12);
+    final reward = _rewardCtrl.text.trim();
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(BK.rLg),
+        gradient: const LinearGradient(
+          colors: BK.accentGradient,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: const Icon(Icons.card_giftcard_rounded,
+                  color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _nameCtrl.text.trim().isEmpty
+                    ? 'Kartu Loyalti'
+                    : _nameCtrl.text.trim(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BKText.bodyStrong.copyWith(
+                    color: Colors.white, fontWeight: FontWeight.w800),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(BK.rPill),
+              ),
+              child: Text('Pratinjau',
+                  style: BKText.captionN.copyWith(
+                      color: Colors.white, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (int i = 0; i < total; i++)
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < 2
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.14),
+                    border: Border.all(
+                        color: Colors.white
+                            .withValues(alpha: i < 2 ? 0.9 : 0.4),
+                        width: 1.6),
+                  ),
+                  child: i < 2
+                      ? const Icon(Icons.check_rounded, size: 14, color: BK.accent)
+                      : (i == total - 1
+                          ? const Icon(Icons.card_giftcard_rounded,
+                              size: 13, color: Colors.white)
+                          : null),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+              'Kumpulkan ${_p.target} stempel → ${reward.isEmpty ? 'hadiah' : reward}',
+              style: BKText.captionN.copyWith(
+                  color: Colors.white, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
   Widget _comingSoon() {
     return BKCard(
       child: Column(children: [
@@ -238,7 +340,8 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
           ]),
         ),
         const Divider(height: 1, color: BK.line),
-        _field('Nama kartu', _nameCtrl, 'mis. Kartu Loyalti Kopi Senja'),
+        _field('Nama kartu', _nameCtrl, 'mis. Kartu Loyalti Kopi Senja',
+            onChanged: (_) => setState(() {})),
         const Divider(height: 1, color: BK.line),
         _triggerRow(),
         if (_p.trigger == 'amount') ...[
@@ -309,20 +412,40 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         children: [
           Text('Cara dapat stempel', style: BKText.bodyStrong),
           const SizedBox(height: 10),
-          SegmentedButton<String>(
-            style: ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              minimumSize:
-                  WidgetStateProperty.all(const Size(double.infinity, 36)),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: BK.card2,
+              borderRadius: BorderRadius.circular(BK.r10),
             ),
-            segments: [
-              for (final o in opts)
-                ButtonSegment(value: o[0], label: Text(o[1])),
-            ],
-            selected: {_p.trigger},
-            onSelectionChanged: _busy
-                ? null
-                : (s) => setState(() => _p = _p.copyWith(trigger: s.first)),
+            child: Row(
+              children: [
+                for (final o in opts)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _busy
+                          ? null
+                          : () => setState(() => _p = _p.copyWith(trigger: o[0])),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _p.trigger == o[0] ? BK.accent : Colors.transparent,
+                          borderRadius: BorderRadius.circular(BK.rSm),
+                        ),
+                        child: Text(
+                          o[1],
+                          style: BKText.captionN.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: _p.trigger == o[0] ? Colors.white : BK.ink2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
