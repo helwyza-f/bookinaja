@@ -5,7 +5,7 @@
 // tipe lain "segera hadir". Kontrak: GET/PUT /admin/loyalty/program.
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Award, Check, Gift, Lock, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -72,8 +72,6 @@ const DEFAULT_POINTS: PointsConfig = { earn_per_amount: 10000, earn_points: 1, r
 
 export default function LoyaltySetupPage() {
   const router = useRouter();
-  const params = useParams();
-  const tenant = String(params?.tenant ?? "");
   const { user } = useAdminSession();
   const planGate = useMemo(
     () => analyzeTenantFeatureAccess(user || {}, { anyFeatures: FEATURE }),
@@ -166,7 +164,7 @@ export default function LoyaltySetupPage() {
     try {
       await api.put("/admin/loyalty/program", payload);
       toast.success("Tersimpan.");
-      router.push(`/${tenant}/admin/settings/loyalty`);
+      router.push(`/admin/settings/loyalty`);
     } catch (err) {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
@@ -188,7 +186,7 @@ export default function LoyaltySetupPage() {
 
       <button
         type="button"
-        onClick={() => router.push(`/${tenant}/admin/settings/loyalty`)}
+        onClick={() => router.push(`/admin/settings/loyalty`)}
         className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
       >
         <ArrowLeft className="h-4 w-4" />

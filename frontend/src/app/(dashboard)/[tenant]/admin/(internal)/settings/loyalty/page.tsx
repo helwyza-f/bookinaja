@@ -7,7 +7,7 @@
 // Kontrak: GET /admin/loyalty/dashboard. Gated Pro (membership_enabled).
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Award, Check, Edit, Gift, Lock, Plus, QrCode, Users } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -72,8 +72,6 @@ function timeAgo(iso: string): string {
 
 export default function LoyaltyDashboardPage() {
   const router = useRouter();
-  const params = useParams();
-  const tenant = String(params?.tenant ?? "");
   const { user } = useAdminSession();
   const planGate = useMemo(
     () => analyzeTenantFeatureAccess(user || {}, { anyFeatures: FEATURE }),
@@ -105,8 +103,8 @@ export default function LoyaltyDashboardPage() {
     };
   }, [featureLocked]);
 
-  const goSetup = () => router.push(`/${tenant}/admin/settings/loyalty/setup`);
-  const goScan = () => router.push(`/${tenant}/admin/loyalty/scan`);
+  const goSetup = () => router.push(`/admin/settings/loyalty/setup`);
+  const goScan = () => router.push(`/admin/loyalty/scan`);
 
   const program = data?.program ?? null;
   const stats = data?.stats;
@@ -259,7 +257,7 @@ export default function LoyaltyDashboardPage() {
           <div className="grid grid-cols-3 gap-2.5">
             <QuickAction icon={Edit} label="Edit" onClick={goSetup} />
             <QuickAction icon={QrCode} label="Scan" onClick={goScan} />
-            <QuickAction icon={Users} label="Kartu" onClick={() => router.push(`/${tenant}/admin/loyalty/scan`)} />
+            <QuickAction icon={Users} label="Kartu" onClick={() => router.push(`/admin/loyalty/scan`)} />
           </div>
 
           <div>
