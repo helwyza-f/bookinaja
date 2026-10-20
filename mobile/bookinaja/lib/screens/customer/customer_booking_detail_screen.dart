@@ -651,24 +651,9 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: _hasOutstanding(d) ? BK.pendSoft : BK.accentSoft,
-                borderRadius: BorderRadius.circular(BK.rSm),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_hasOutstanding(d)) ...[
-                    const Icon(Icons.info_outline_rounded, size: 16, color: BK.gold),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: Text(_paymentHint(d),
-                        style: BKText.captionN.copyWith(
-                            color: _hasOutstanding(d) ? BK.ink2 : BK.accent, height: 1.45)),
-                  ),
-                ],
-              ),
+              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: Text(_paymentHint(d),
+                  style: BKText.captionN.copyWith(color: BK.accent, height: 1.45)),
             ),
           ],
         ),
@@ -856,7 +841,12 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     final needsSettle = d.paymentStatus == 'partial_paid' && d.balanceDue > 0;
     final canPay = d.statusRaw != 'cancelled' && !d.hasPendingVerification && (needsUpfront || needsSettle);
     final canCancel = d.canCustomerCancel;
-    if (!canPay && !canCancel) return null;
+    if (!canPay && !canCancel) {
+      // Tak ada aksi bayar online, tapi masih ada sisa tagihan (bayar di tempat)
+      // → sticky info-bar di bawah biar customer sadar (bukan tombol).
+      if (_hasOutstanding(d)) return _outstandingBar(d);
+      return null;
+    }
 
     return _bar([
       if (canCancel)
@@ -914,6 +904,36 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   Widget _bar(List<Widget> children) => SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(children: children),
+      );
+
+  // Sticky info-bar: ada sisa tagihan tapi dibayar di tempat (tanpa aksi online).
+  Widget _outstandingBar(BookingDetail d) => Container(
+        decoration: const BoxDecoration(
+          color: BK.pendSoft,
+          border: Border(top: BorderSide(color: BK.pend)),
+        ),
+        child: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline_rounded, size: 20, color: BK.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Belum lunas · Sisa Rp${rupiah(d.balanceDue)}',
+                        style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 1),
+                    Text('Bayar langsung di tempat/kasir saat datang.',
+                        style: BKText.captionN.copyWith(color: BK.ink2)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       );
 
   Widget _primaryBtn({required IconData icon, required String label, required VoidCallback onPressed}) =>
