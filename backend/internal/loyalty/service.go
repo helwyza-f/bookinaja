@@ -253,6 +253,42 @@ func (s *Service) Flush(ctx context.Context, tenantID, customerID uuid.UUID) {
 	}
 }
 
+// WALine mengembalikan satu baris ringkas progres loyalti untuk ditempel ke pesan
+// WhatsApp (struk pembayaran) — menjangkau customer tanpa app. "" bila tenant tak
+// punya program aktif / customer belum punya kartu. Read-only (tak menandai notif).
+func (s *Service) WALine(ctx context.Context, tenantID, customerID uuid.UUID) string {
+	if tenantID == uuid.Nil || customerID == uuid.Nil {
+		return ""
+	}
+	prog, err := s.repo.GetProgram(ctx, tenantID)
+	if err != nil || prog == nil || !prog.Active || prog.Kind != KindStamp {
+		return ""
+	}
+	card, err := s.repo.GetCard(ctx, tenantID, customerID)
+	if err != nil || card == nil {
+		return ""
+	}
+	cfg := ParseStampConfig(prog.Config)
+	reward := cfg.RewardLabel
+	if reward == "" {
+		reward = "hadiah"
+	}
+	counter := int(card.Counter)
+	target := cfg.Target
+	tenantName, _ := s.repo.TenantName(ctx, tenantID)
+	if tenantName == "" {
+		tenantName = "sini"
+	}
+	if counter >= target {
+		return fmt.Sprintf("🎉 Kartu stempelmu di %s sudah penuh! Tunjukkan kartu loyalti di app untuk tukar %s.", tenantName, reward)
+	}
+	if counter <= 0 {
+		return ""
+	}
+	remaining := target - counter
+	return fmt.Sprintf("🎟️ Loyalti %s: %d/%d stempel — %d lagi menuju %s. Sampai jumpa lagi!", tenantName, counter, target, remaining, reward)
+}
+
 func isKnownKind(kind string) bool {
 	switch kind {
 	case KindStamp, KindPoints, KindTier, KindCoupon, KindBalance, KindVisitPack, KindMembership:

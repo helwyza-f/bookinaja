@@ -42,6 +42,8 @@ type Service struct {
 // setelah booking lunas/selesai. Diimplementasi loyalty.Service. Best-effort.
 type loyaltyFlusher interface {
 	Flush(ctx context.Context, tenantID, customerID uuid.UUID)
+	// WALine: baris progres loyalti untuk ditempel ke struk WhatsApp (no-app).
+	WALine(ctx context.Context, tenantID, customerID uuid.UUID) string
 }
 
 // customerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
@@ -1352,6 +1354,13 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 	}
 
 	msg := waPaymentReceivedMessage(detail.CustomerName, "pelunasan cash", detail.ID.String(), detail.ResourceName, detail.GrandTotal, detail.DepositAmount, detail.PaidAmount, detail.BalanceDue, bookingVerifyURL(tenantSlug, detail.AccessToken.String()))
+	// Awareness loyalti via WhatsApp (menjangkau customer tanpa app). Earn sudah
+	// terbit di SettlePaymentCash, jadi WALine membaca state kartu terbaru.
+	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
+		if line := s.loyaltyFlusher.WALine(ctx, detail.TenantID, detail.CustomerID); line != "" {
+			msg += "\n\n" + line
+		}
+	}
 	_, _ = fonnte.SendMessage(detail.CustomerPhone, msg)
 	return nil
 }
