@@ -85,6 +85,12 @@ class CustomerBookingController extends ChangeNotifier {
 
   bool get hasDeposit => preview?.hasDeposit ?? false;
 
+  /// Mode pembayaran dari preview: none (bayar nanti) | partial (DP) | full.
+  String get paymentMode => preview?.paymentMode.toLowerCase() ?? '';
+
+  /// Perlu bayar di muka sekarang (DP/lunas)? Mode "none" = bayar di tempat.
+  bool get payNow => paymentMode == 'partial' || paymentMode == 'full';
+
   // Paket customer di sini semuanya berbasis jam/sesi (interday belum didukung
   // di alur mobile — resource interday tetap bisa dibooking lewat web).
   int get unitMinutes {

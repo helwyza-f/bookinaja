@@ -216,7 +216,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     ],
                     _summary(c),
                     const SizedBox(height: 12),
-                    _slotLockNote(),
+                    _slotLockNote(c),
                   ],
                 ),
               ),
@@ -233,7 +233,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
               ),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(
-                'Lanjut ke pembayaran · Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}',
+                c.payNow
+                    ? 'Lanjut ke pembayaran · Rp${rupiah(c.hasDeposit ? (c.amountDueNow ?? 0) : c.displayTotal)}'
+                    : 'Buat booking · bayar di tempat',
                 style: BKText.bodyLg.copyWith(
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
@@ -1011,27 +1013,35 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   }
 
   /// Info: slot belum terkunci sampai DP dibayar (aturan first-confirmed-wins).
-  Widget _slotLockNote() => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: BK.pendSoft,
-      borderRadius: BorderRadius.circular(BK.rSm),
-      border: Border.all(color: BK.pend.withValues(alpha: 0.35)),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.lock_clock_outlined, size: 18, color: BK.gold),
-        SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
-            style: BKText.captionN.copyWith(color: BK.ink2, height: 1.5),
+  Widget _slotLockNote(CustomerBookingController c) {
+    // Bayar nanti (mode none): booking langsung terkonfirmasi, tanpa batas bayar.
+    final payLater = !c.payNow;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: payLater ? BK.liveSoft : BK.pendSoft,
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(
+            color: (payLater ? BK.live : BK.pend).withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(payLater ? Icons.check_circle_outline_rounded : Icons.lock_clock_outlined,
+              size: 18, color: payLater ? BK.live : BK.gold),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              payLater
+                  ? 'Booking langsung terkonfirmasi. Tidak ada uang muka — bayar di tempat saat datang.'
+                  : 'Setelah booking dibuat, slot dikunci untukmu selama 15 menit. Selesaikan pembayaran sebelum batas itu, atau slot otomatis dilepas untuk orang lain.',
+              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.5),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _promoRow(CustomerBookingController c) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
