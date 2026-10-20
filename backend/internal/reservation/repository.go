@@ -46,11 +46,23 @@ type MembershipHook interface {
 	ReverseBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
 }
 
+// PointsRedeemHook = kait tukar poin loyalti → diskon booking (Fase 1b). Diimplement
+// oleh loyalty.Repository; nil = no-op. PreparePointsRedeem menghitung poin & diskon
+// saat buat booking (disimpan sbg kuantitas); RedeemBookingPointsTx menulis ledger
+// negatif saat booking completed+lunas; ReleaseBookingPointsTx mengembalikan poin
+// saat booking dibatalkan/no-show setelah redeem.
+type PointsRedeemHook interface {
+	PreparePointsRedeem(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (pointsUsed, rpDiscount int64, err error)
+	RedeemBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+	ReleaseBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
+}
+
 type Repository struct {
 	db         *sqlx.DB
 	rdb        *redis.Client
 	stock      StockHook
 	membership MembershipHook
+	points     PointsRedeemHook
 }
 
 // SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
@@ -59,11 +71,23 @@ func (r *Repository) SetStockHook(h StockHook) { r.stock = h }
 // SetMembershipHook memasang kait kartu stempel/membership (Fase 2).
 func (r *Repository) SetMembershipHook(h MembershipHook) { r.membership = h }
 
+// SetPointsRedeemHook memasang kait tukar poin loyalti di booking (Fase 1b).
+func (r *Repository) SetPointsRedeemHook(h PointsRedeemHook) { r.points = h }
+
+// PreparePointsRedeem meneruskan ke hook loyalti (dipakai service saat buat booking).
+// Mengembalikan 0,0 tanpa error bila hook tak terpasang.
+func (r *Repository) PreparePointsRedeem(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (int64, int64, error) {
+	if r.points == nil {
+		return 0, 0, nil
+	}
+	return r.points.PreparePointsRedeem(ctx, tenantID, customerID, effectiveSubtotal, requestedPoints)
+}
+
 // earnBookingBestEffort menjalankan accrual membership booking di tx terpisah
 // (best-effort: kegagalan tak menggagalkan perubahan status/pembayaran booking).
 // Idempoten via ledger — aman dipanggil dari beberapa titik (completed/settle).
 func (r *Repository) earnBookingBestEffort(ctx context.Context, bookingID uuid.UUID) {
-	if r.membership == nil {
+	if r.membership == nil && r.points == nil {
 		return
 	}
 	tx, err := r.db.BeginTxx(ctx, nil)
@@ -71,15 +95,23 @@ func (r *Repository) earnBookingBestEffort(ctx context.Context, bookingID uuid.U
 		return
 	}
 	defer tx.Rollback()
-	if err := r.membership.EarnBookingTx(ctx, tx, bookingID); err != nil {
-		return
+	if r.membership != nil {
+		if err := r.membership.EarnBookingTx(ctx, tx, bookingID); err != nil {
+			return
+		}
+	}
+	// Tukar poin: potong saldo (ledger negatif) saat booking completed+lunas.
+	if r.points != nil {
+		if err := r.points.RedeemBookingPointsTx(ctx, tx, bookingID); err != nil {
+			return
+		}
 	}
 	_ = tx.Commit()
 }
 
 // reverseBookingBestEffort membalik progress stempel booking (best-effort).
 func (r *Repository) reverseBookingBestEffort(ctx context.Context, bookingID uuid.UUID) {
-	if r.membership == nil {
+	if r.membership == nil && r.points == nil {
 		return
 	}
 	tx, err := r.db.BeginTxx(ctx, nil)
@@ -87,8 +119,16 @@ func (r *Repository) reverseBookingBestEffort(ctx context.Context, bookingID uui
 		return
 	}
 	defer tx.Rollback()
-	if err := r.membership.ReverseBookingTx(ctx, tx, bookingID); err != nil {
-		return
+	if r.membership != nil {
+		if err := r.membership.ReverseBookingTx(ctx, tx, bookingID); err != nil {
+			return
+		}
+	}
+	// Tukar poin: kembalikan poin yang sudah ditebus bila booking batal/no-show.
+	if r.points != nil {
+		if err := r.points.ReleaseBookingPointsTx(ctx, tx, bookingID); err != nil {
+			return
+		}
 	}
 	_ = tx.Commit()
 }
@@ -501,14 +541,14 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 		INSERT INTO bookings (
 			id, tenant_id, customer_id, resource_id, start_time, end_time, access_token,
 			status, promo_id, promo_code, original_grand_total, discount_amount, promo_snapshot,
-			base_subtotal, pricing_rule_discount, pricing_rule_snapshot,
+			base_subtotal, pricing_rule_discount, pricing_rule_snapshot, loyalty_points_used,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
 			session_activated_at, last_status_changed_at, hold_until, created_at
 		)
 		VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
 			:status, :promo_id, :promo_code, :original_grand_total, :discount_amount, :promo_snapshot,
-			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot,
+			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot, :loyalty_points_used,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
 			:session_activated_at, :last_status_changed_at, :hold_until, :created_at
 		)`

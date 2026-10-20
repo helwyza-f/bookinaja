@@ -651,6 +651,23 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
+	// Tukar poin loyalti (Fase 1b) — XOR promo: hanya bila tak pakai promo. Hook
+	// membatasi poin ke saldo customer & ke subtotal (tak buang poin). Diam-diam
+	// no-op bila program bukan tipe poin / saldo kurang → booking tetap jalan.
+	loyaltyPointsUsed := 0
+	if promoID == nil && req.LoyaltyPoints > 0 && grandTotal > 0 {
+		used, disc, perr := s.repo.PreparePointsRedeem(ctx, tID, cust.ID, int64(grandTotal), int64(req.LoyaltyPoints))
+		if perr == nil && used > 0 && disc > 0 {
+			loyaltyPointsUsed = int(used)
+			discountAmount = float64(disc)
+			originalGrandTotal = grandTotal
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
+		}
+	}
+
 	paymentMode, dpPercentage, err := s.repo.ResolveDepositPolicy(ctx, tID, rID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("GAGAL MEMUAT PENGATURAN DP: %w", err)
@@ -696,6 +713,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		BaseSubtotal:        baseLine,
 		PricingRuleDiscount: pricingRuleDiscount,
 		PricingRuleSnapshot: pricingRuleSnapshot,
+		LoyaltyPointsUsed:   loyaltyPointsUsed,
 		GrandTotal:          grandTotal,
 		DepositAmount:       depositAmount,
 		PaidAmount:          paidAmount,

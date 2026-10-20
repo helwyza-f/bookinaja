@@ -559,6 +559,108 @@ func (r *Repository) RedeemPointsTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 	return err
 }
 
+// RedeemBookingPointsTx menebus poin yang di-reserve pada booking (loyalty_points_used)
+// saat booking completed + lunas (sejajar accrual stempel): tulis ledger negatif &
+// potong saldo. Idempoten via idempotency_key + penanda loyalty_points_redeemed_at.
+func (r *Repository) RedeemBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var bk struct {
+		CustomerID    *uuid.UUID `db:"customer_id"`
+		TenantID      uuid.UUID  `db:"tenant_id"`
+		Status        string     `db:"status"`
+		PaymentStatus string     `db:"payment_status"`
+		Points        int        `db:"loyalty_points_used"`
+		RedeemedAt    *time.Time `db:"loyalty_points_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &bk, `
+		SELECT customer_id, tenant_id, status, COALESCE(payment_status,'') AS payment_status,
+		       COALESCE(loyalty_points_used,0) AS loyalty_points_used, loyalty_points_redeemed_at
+		FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bk.Points <= 0 || bk.RedeemedAt != nil || bk.CustomerID == nil || *bk.CustomerID == uuid.Nil {
+		return nil
+	}
+	if bk.Status != "completed" || (bk.PaymentStatus != "settled" && bk.PaymentStatus != "paid") {
+		return nil
+	}
+	prog, err := r.activeProgramTx(ctx, tx, bk.TenantID)
+	if err != nil || prog == nil {
+		return err
+	}
+	card, err := r.ensureCardTx(ctx, tx, prog, *bk.CustomerID)
+	if err != nil {
+		return err
+	}
+	delta := -float64(bk.Points)
+	key := idemKey(ReasonRedeemPoints, &bookingID)
+	refType := "booking"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, bk.TenantID, *bk.CustomerID, delta, UnitPoint, ReasonRedeemPoints, &refType, &bookingID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = GREATEST(counter + $2, 0), updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE bookings SET loyalty_points_redeemed_at = NOW() WHERE id = $1`, bookingID)
+	return err
+}
+
+// ReleaseBookingPointsTx mengembalikan poin yang sudah ditebus bila booking
+// dibatalkan/no-show setelah redeem. Idempoten. No-op bila belum pernah redeem.
+func (r *Repository) ReleaseBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error {
+	var bk struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		TenantID   uuid.UUID  `db:"tenant_id"`
+		Points     int        `db:"loyalty_points_used"`
+		RedeemedAt *time.Time `db:"loyalty_points_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &bk, `
+		SELECT customer_id, tenant_id, COALESCE(loyalty_points_used,0) AS loyalty_points_used,
+		       loyalty_points_redeemed_at
+		FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bk.Points <= 0 || bk.RedeemedAt == nil || bk.CustomerID == nil || *bk.CustomerID == uuid.Nil {
+		return nil
+	}
+	card, err := r.GetCard(ctx, bk.TenantID, *bk.CustomerID)
+	if err != nil || card == nil {
+		return err
+	}
+	delta := float64(bk.Points)
+	key := "reverse:" + ReasonRedeemPoints + ":" + bookingID.String()
+	refType := "booking"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, bk.TenantID, *bk.CustomerID, delta, UnitPoint, ReasonReverse, &refType, &bookingID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = counter + $2, updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE bookings SET loyalty_points_redeemed_at = NULL WHERE id = $1`, bookingID)
+	return err
+}
+
 // ReleasePointsTx mengembalikan poin yang sudah ditebus bila order dibatalkan/
 // dihapus setelah lunas. Idempoten via idempotency_key reverse + penanda yang
 // dibersihkan. No-op bila poin belum pernah ditebus.

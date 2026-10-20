@@ -63,6 +63,11 @@ type Booking struct {
 	BaseSubtotal        float64 `db:"base_subtotal" json:"base_subtotal"`
 	PricingRuleDiscount float64 `db:"pricing_rule_discount" json:"pricing_rule_discount"`
 	PricingRuleSnapshot JSONB   `db:"pricing_rule_snapshot" json:"pricing_rule_snapshot"`
+	// Tukar poin loyalti (kolom baru migrasi 000145; wajib dipetakan krn SELECT *).
+	// LoyaltyPointsUsed = poin ditukar jadi diskon (di DiscountAmount, XOR promo);
+	// LoyaltyPointsRedeemedAt = penanda ledger negatif sudah ditulis saat completed+lunas.
+	LoyaltyPointsUsed       int        `db:"loyalty_points_used" json:"loyalty_points_used"`
+	LoyaltyPointsRedeemedAt *time.Time `db:"loyalty_points_redeemed_at" json:"loyalty_points_redeemed_at,omitempty"`
 }
 
 type BookingOption struct {
@@ -81,7 +86,8 @@ type CreateBookingReq struct {
 	StartTime     string   `json:"start_time" binding:"required"`
 	Duration      int      `json:"duration" binding:"required,min=1"`
 	PromoCode     string   `json:"promo_code"`
-	Status        string   `json:"status"` // Tambahkan ini: opsional (pending, active, confirmed)
+	LoyaltyPoints int      `json:"loyalty_points"` // tukar poin → diskon (XOR promo, Fase 1b)
+	Status        string   `json:"status"`         // Tambahkan ini: opsional (pending, active, confirmed)
 	BookingMode   string   `json:"booking_mode"`
 }
 

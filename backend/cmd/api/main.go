@@ -134,8 +134,9 @@ func main() {
 	salesRepo.SetPointsRedeemHook(loyaltyRepo) // tukar poin → diskon di kasir (Fase 1b)
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
-	reservationRepo.SetStockHook(inventoryRepo)    // potong/kembali stok F&B booking
-	reservationRepo.SetMembershipHook(loyaltyRepo) // accrue/reverse kartu loyalti dari booking
+	reservationRepo.SetStockHook(inventoryRepo)      // potong/kembali stok F&B booking
+	reservationRepo.SetMembershipHook(loyaltyRepo)   // accrue/reverse kartu loyalti dari booking
+	reservationRepo.SetPointsRedeemHook(loyaltyRepo) // tukar poin → diskon booking (Fase 1b)
 	fnbRepo := fnb.NewRepository(db, rdb)
 	promoRepo := promo.NewRepository(db)
 	billingRepo := billing.NewRepository(db, rdb)
