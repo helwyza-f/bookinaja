@@ -17,25 +17,26 @@ import (
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
-	"github.com/helwiza/backend/internal/promo"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/pricing"
+	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/jmoiron/sqlx"
 )
 
 type Service struct {
-	repo         *Repository
-	resourceRepo *resource.Repository
-	billingRepo  *billing.Repository
-	customerSvc  *customer.Service
-	db           *sqlx.DB
-	http         *http.Client
-	realtime     realtimeBroadcaster
-	notifier     StaffNotifier
-	custNotifier CustomerNotifier
-	tables       TableValidator
-	promoSvc     *promo.Service // apply/lepas promo di kasir (opsional; nil = fitur off)
+	repo           *Repository
+	resourceRepo   *resource.Repository
+	billingRepo    *billing.Repository
+	customerSvc    *customer.Service
+	db             *sqlx.DB
+	http           *http.Client
+	realtime       realtimeBroadcaster
+	notifier       StaffNotifier
+	custNotifier   CustomerNotifier
+	loyaltyFlusher LoyaltyFlusher
+	tables         TableValidator
+	promoSvc       *promo.Service // apply/lepas promo di kasir (opsional; nil = fitur off)
 }
 
 // SetPromoService menyuntik service promo untuk apply promo di kasir POS.
@@ -156,6 +157,15 @@ type CustomerNotifier interface {
 
 // SetCustomerNotifier menyuntik notifier inbox+push customer (best-effort; nil).
 func (s *Service) SetCustomerNotifier(n CustomerNotifier) { s.custNotifier = n }
+
+// LoyaltyFlusher mengirim notifikasi awareness loyalti (earn/redeem) ke customer
+// setelah order lunas. Diimplementasi loyalty.Service. Best-effort.
+type LoyaltyFlusher interface {
+	Flush(ctx context.Context, tenantID, customerID uuid.UUID)
+}
+
+// SetLoyaltyFlusher menyuntik pengirim notifikasi awareness loyalti.
+func (s *Service) SetLoyaltyFlusher(f LoyaltyFlusher) { s.loyaltyFlusher = f }
 
 type realtimeBroadcaster interface {
 	Publish(channel string, event platformrealtime.Event) error
@@ -678,7 +688,14 @@ func (s *Service) Checkout(ctx context.Context, tenantID, orderID uuid.UUID, inp
 	if order.Status == "completed" || order.Status == "cancelled" {
 		return errors.New("sales order sudah ditutup")
 	}
-	return s.repo.UpdateCheckout(ctx, tenantID, orderID, normalizePaymentMethod(input.PaymentMethod), strings.TrimSpace(input.Notes))
+	if err := s.repo.UpdateCheckout(ctx, tenantID, orderID, normalizePaymentMethod(input.PaymentMethod), strings.TrimSpace(input.Notes)); err != nil {
+		return err
+	}
+	// Awareness loyalti: order lunas → earn stempel terbit (bila ada program).
+	if s.loyaltyFlusher != nil && order.CustomerID != nil && *order.CustomerID != uuid.Nil {
+		go s.loyaltyFlusher.Flush(context.Background(), tenantID, *order.CustomerID)
+	}
+	return nil
 }
 
 func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UUID, input PaymentCheckoutInput) (PaymentCheckoutRes, error) {

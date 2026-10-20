@@ -3,17 +3,28 @@ package loyalty
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
 )
 
+// customerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
+// notification.Service). Best-effort, opsional.
+type customerNotifier interface {
+	NotifyCustomer(ctx context.Context, customerID uuid.UUID, typ, title, body string, data map[string]string)
+}
+
 // Service membungkus Repository dengan validasi & penyusunan DTO.
 type Service struct {
-	repo *Repository
+	repo     *Repository
+	notifier customerNotifier
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+
+// SetNotifier menyuntik notifier inbox+push customer untuk awareness loyalti.
+func (s *Service) SetNotifier(n customerNotifier) { s.notifier = n }
 
 // GetProgram mengembalikan program tenant (nil bila belum ada).
 func (s *Service) GetProgram(ctx context.Context, tenantID uuid.UUID) (*Program, error) {
@@ -118,6 +129,7 @@ func (s *Service) Scan(ctx context.Context, tenantID uuid.UUID, cardToken, actio
 		if err != nil {
 			return nil, err
 		}
+		go s.Flush(context.Background(), tenantID, res.Card.CustomerID)
 		view := s.viewFor(ctx, res.Program, res.Card)
 		return &ScanResult{Action: action, Card: view, RewardLabel: res.RewardLabel, Message: "Hadiah berhasil ditebus"}, nil
 	case ScanActionEarn:
@@ -125,6 +137,7 @@ func (s *Service) Scan(ctx context.Context, tenantID uuid.UUID, cardToken, actio
 		if err != nil {
 			return nil, err
 		}
+		go s.Flush(context.Background(), tenantID, card.CustomerID)
 		view := s.viewFor(ctx, prog, card)
 		return &ScanResult{Action: action, Card: view, Message: "Stempel ditambahkan"}, nil
 	default:
@@ -188,6 +201,56 @@ func (s *Service) viewFor(ctx context.Context, prog *Program, card *Card) CardVi
 	tenantName, _ := s.repo.TenantName(ctx, prog.TenantID)
 	cardholder, _ := s.repo.CustomerName(ctx, card.CustomerID)
 	return BuildView(prog, card, tenantName, cardholder)
+}
+
+// Flush mengirim notifikasi awareness ke customer untuk earn/redeem yang belum
+// dinotifikasi (idempoten via notified_at). Dipanggil setelah tx settle/earn
+// commit (best-effort, jalankan dalam goroutine oleh pemanggil).
+func (s *Service) Flush(ctx context.Context, tenantID, customerID uuid.UUID) {
+	if s.notifier == nil || tenantID == uuid.Nil || customerID == uuid.Nil {
+		return
+	}
+	earnDelta, redeemed, err := s.repo.MarkNotified(ctx, tenantID, customerID)
+	if err != nil || (earnDelta == 0 && redeemed == 0) {
+		return
+	}
+	prog, _ := s.repo.GetProgram(ctx, tenantID)
+	card, _ := s.repo.GetCard(ctx, tenantID, customerID)
+	tenantName, _ := s.repo.TenantName(ctx, tenantID)
+	if tenantName == "" {
+		tenantName = "bisnis ini"
+	}
+	data := map[string]string{"tenant_id": tenantID.String()}
+
+	reward := ""
+	if prog != nil && prog.Kind == KindStamp {
+		reward = ParseStampConfig(prog.Config).RewardLabel
+	}
+	if reward == "" {
+		reward = "hadiah"
+	}
+
+	// Redeem = momen paling kuat, kabarkan dulu.
+	if redeemed > 0 {
+		s.notifier.NotifyCustomer(ctx, customerID, "loyalty_redeemed", "Hadiah ditukar 🎁",
+			fmt.Sprintf("Hadiah %s berhasil ditukar di %s. Sampai jumpa lagi!", reward, tenantName), data)
+	}
+
+	if earnDelta > 0 && prog != nil && card != nil && prog.Kind == KindStamp {
+		cfg := ParseStampConfig(prog.Config)
+		target := cfg.Target
+		counter := int(card.Counter)
+		n := int(earnDelta)
+		if counter >= target {
+			s.notifier.NotifyCustomer(ctx, customerID, "loyalty_reward_ready", "Kartu stempel penuh 🎉",
+				fmt.Sprintf("Kartu stempelmu di %s sudah penuh! Tukar %s sekarang.", tenantName, reward), data)
+		} else {
+			remaining := target - counter
+			s.notifier.NotifyCustomer(ctx, customerID, "loyalty_earned", "Dapat stempel 🎟️",
+				fmt.Sprintf("Kamu dapat %d stempel di %s! %d/%d — %d lagi menuju %s.",
+					n, tenantName, counter, target, remaining, reward), data)
+		}
+	}
 }
 
 func isKnownKind(kind string) bool {

@@ -615,6 +615,51 @@ func (r *Repository) CardByTenant(ctx context.Context, tenantID, customerID uuid
 	return r.CardFor(ctx, tenantID, customerID)
 }
 
+// GetCard mengembalikan kartu (tenant, customer) read-only (nil bila belum ada).
+func (r *Repository) GetCard(ctx context.Context, tenantID, customerID uuid.UUID) (*Card, error) {
+	var card Card
+	err := r.db.GetContext(ctx, &card, `
+		SELECT * FROM loyalty_cards WHERE tenant_id = $1 AND customer_id = $2`, tenantID, customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &card, nil
+}
+
+// MarkNotified mengambil & menandai (notified_at) baris ledger earn/redeem yang
+// belum dinotifikasi untuk (tenant, customer). Idempoten: baris yang sudah
+// ditandai tak terambil lagi. Mengembalikan total stempel earn & jumlah redeem.
+func (r *Repository) MarkNotified(ctx context.Context, tenantID, customerID uuid.UUID) (earnDelta float64, redeemed int, err error) {
+	rows := []struct {
+		Delta  float64 `db:"delta"`
+		Reason string  `db:"reason"`
+	}{}
+	err = r.db.SelectContext(ctx, &rows, `
+		UPDATE loyalty_ledger SET notified_at = now()
+		WHERE tenant_id = $1 AND customer_id = $2 AND notified_at IS NULL
+		  AND reason IN ($3,$4,$5,$6)
+		RETURNING delta, reason`,
+		tenantID, customerID,
+		ReasonEarnBooking, ReasonEarnSale, ReasonEarnManual, ReasonRedeemReward)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, row := range rows {
+		switch row.Reason {
+		case ReasonRedeemReward:
+			redeemed++
+		default:
+			if row.Delta > 0 {
+				earnDelta += row.Delta
+			}
+		}
+	}
+	return earnDelta, redeemed, nil
+}
+
 // CardByToken mencari kartu via token QR di satu tenant (read-only, untuk
 // pratinjau kasir sebelum aksi). Mengembalikan program aktif + kartu.
 func (r *Repository) CardByToken(ctx context.Context, tenantID uuid.UUID, cardToken string) (*Program, *Card, error) {

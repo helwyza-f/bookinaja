@@ -220,7 +220,8 @@ func main() {
 	tablesHdl := tables.NewHandler(tablesSvc)
 	promoHdl := promo.NewHandler(promoSvc)
 	membershipHdl := membership.NewHandler(membership.NewService(membershipRepo, db))
-	loyaltyHdl := loyalty.NewHandler(loyalty.NewService(loyaltyRepo))
+	loyaltySvc := loyalty.NewService(loyaltyRepo)
+	loyaltyHdl := loyalty.NewHandler(loyaltySvc)
 	billingHdl := billing.NewHandler(billingSvc)
 	platformHdl := platformadmin.NewHandler(platformSvc, platformRepo)
 	platformHdl.SetRealtime(realtimeHub)
@@ -248,6 +249,10 @@ func main() {
 	// Hubungkan notifier "pesanan masuk" → inbox tenant + push staff.
 	salesSvc.SetStaffNotifier(notificationSvc)
 	salesSvc.SetCustomerNotifier(notificationSvc)
+	// Awareness loyalti (earn/redeem → inbox + push customer).
+	loyaltySvc.SetNotifier(notificationSvc)
+	reservationSvc.SetLoyaltyFlusher(loyaltySvc)
+	salesSvc.SetLoyaltyFlusher(loyaltySvc)
 	midtransSvc.SetStaffNotifier(notificationSvc)
 	// Inbox customer di-notify saat pembayaran diterima / booking berubah status.
 	midtransSvc.SetCustomerNotifier(notificationSvc)

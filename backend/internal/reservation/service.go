@@ -34,7 +34,14 @@ type Service struct {
 	realtime        realtimeBroadcaster
 	custNotifier    customerNotifier
 	staffNotifier   staffNotifier
+	loyaltyFlusher  loyaltyFlusher
 	pricing         *pricing.Engine
+}
+
+// loyaltyFlusher mengirim notifikasi awareness loyalti (earn/redeem) ke customer
+// setelah booking lunas/selesai. Diimplementasi loyalty.Service. Best-effort.
+type loyaltyFlusher interface {
+	Flush(ctx context.Context, tenantID, customerID uuid.UUID)
 }
 
 // customerNotifier menyimpan+push notifikasi ke inbox customer (diimplementasi
@@ -53,6 +60,9 @@ func (s *Service) SetCustomerNotifier(n customerNotifier) { s.custNotifier = n }
 
 // SetStaffNotifier menyuntik notifier inbox/push staff.
 func (s *Service) SetStaffNotifier(n staffNotifier) { s.staffNotifier = n }
+
+// SetLoyaltyFlusher menyuntik pengirim notifikasi awareness loyalti.
+func (s *Service) SetLoyaltyFlusher(f loyaltyFlusher) { s.loyaltyFlusher = f }
 
 type deviceAutomation interface {
 	EnqueueSessionStart(ctx context.Context, tenantID, bookingID string) error
@@ -884,6 +894,11 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 		}
 	}
 
+	// Awareness loyalti: earn bisa terbit saat booking selesai (bila sudah lunas).
+	if status == "completed" && s.loyaltyFlusher != nil && booking.CustomerID != uuid.Nil {
+		go s.loyaltyFlusher.Flush(context.Background(), tID, booking.CustomerID)
+	}
+
 	// Booking dibatalkan oleh CUSTOMER → beri tahu staff (slot kembali kosong).
 	if status == "cancelled" && actor.Type == "customer" && s.staffNotifier != nil {
 		data := map[string]string{"type": "booking.cancelled", "booking_id": bID.String()}
@@ -1326,6 +1341,10 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 		"settlement_mode": "cash",
 	})
 	_, _ = s.customerService.AwardBookingPoints(ctx, detail.CustomerID, detail.TenantID, detail.ID, int64(detail.GrandTotal))
+	// Awareness loyalti: pelunasan cash → earn stempel terbit (completed+settled).
+	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
+		go s.loyaltyFlusher.Flush(context.Background(), detail.TenantID, detail.CustomerID)
+	}
 
 	tenantSlug, err := s.repo.GetTenantSlug(ctx, tID)
 	if err != nil {
