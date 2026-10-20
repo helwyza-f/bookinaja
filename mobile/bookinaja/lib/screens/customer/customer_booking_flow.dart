@@ -1369,7 +1369,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     ),
                   )
                 : Text(
-                    'Ke pembayaran',
+                    c.payNow ? 'Ke pembayaran' : 'Lanjut',
                     style: BKText.bodyLg.copyWith(
                       fontWeight: FontWeight.w800,
                       color: c.canSubmit ? Colors.white : BK.ink3,
