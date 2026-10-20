@@ -99,6 +99,7 @@ type PreviewBookingReq struct {
 	StartTime     string   `json:"start_time"`
 	Duration      int      `json:"duration" binding:"required,min=1"`
 	PromoCode     string   `json:"promo_code"`
+	LoyaltyPoints int      `json:"loyalty_points"` // opsional: pratinjau diskon tukar poin (XOR promo)
 	CustomerPhone string   `json:"customer_phone"` // opsional: resolve harga member
 }
 

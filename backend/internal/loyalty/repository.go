@@ -559,6 +559,31 @@ func (r *Repository) RedeemPointsTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 	return err
 }
 
+// PointsDiscountValue menghitung nilai diskon rupiah untuk sejumlah poin pada
+// sebuah subtotal — hanya baca config program (rp_per_point), TANPA cek saldo
+// kartu. Dipakai untuk PRATINJAU (booking preview) agar DP yang ditampilkan
+// akurat; nilai final tetap dibatasi saldo saat create via PreparePointsRedeem.
+// Tak membocorkan saldo (tak menyentuh kartu customer). 0 bila bukan tipe poin.
+func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID, points, effectiveSubtotal int64) (int64, error) {
+	if points <= 0 || effectiveSubtotal <= 0 {
+		return 0, nil
+	}
+	prog, err := r.GetProgram(ctx, tenantID)
+	if err != nil {
+		return 0, err
+	}
+	if prog == nil || !prog.Active || prog.Kind != KindPoints {
+		return 0, nil
+	}
+	cfg := ParsePointsConfig(prog.Config)
+	// balance=points → clamp hanya oleh yang diminta & subtotal (bukan saldo nyata).
+	_, disc, ok := PointsRedeem(cfg, float64(points), points, effectiveSubtotal)
+	if !ok {
+		return 0, nil
+	}
+	return disc, nil
+}
+
 // RedeemBookingPointsTx menebus poin yang di-reserve pada booking (loyalty_points_used)
 // saat booking completed + lunas (sejajar accrual stempel): tulis ledger negatif &
 // potong saldo. Idempoten via idempotency_key + penanda loyalty_points_redeemed_at.

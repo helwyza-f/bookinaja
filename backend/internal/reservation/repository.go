@@ -53,6 +53,7 @@ type MembershipHook interface {
 // saat booking dibatalkan/no-show setelah redeem.
 type PointsRedeemHook interface {
 	PreparePointsRedeem(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (pointsUsed, rpDiscount int64, err error)
+	PointsDiscountValue(ctx context.Context, tenantID uuid.UUID, points, effectiveSubtotal int64) (int64, error)
 	RedeemBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
 	ReleaseBookingPointsTx(ctx context.Context, tx *sqlx.Tx, bookingID uuid.UUID) error
 }
@@ -81,6 +82,15 @@ func (r *Repository) PreparePointsRedeem(ctx context.Context, tenantID, customer
 		return 0, 0, nil
 	}
 	return r.points.PreparePointsRedeem(ctx, tenantID, customerID, effectiveSubtotal, requestedPoints)
+}
+
+// PointsDiscountValue meneruskan ke hook loyalti (dipakai PreviewBooking untuk DP
+// akurat). 0 tanpa error bila hook tak terpasang.
+func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID, points, effectiveSubtotal int64) (int64, error) {
+	if r.points == nil {
+		return 0, nil
+	}
+	return r.points.PointsDiscountValue(ctx, tenantID, points, effectiveSubtotal)
 }
 
 // earnBookingBestEffort menjalankan accrual membership booking di tx terpisah

@@ -452,6 +452,19 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		}
 	}
 
+	// Tukar poin (Fase 1b) — XOR promo: pratinjau diskon agar DP akurat. Hanya baca
+	// config program (rp_per_point), tak cek saldo (final dibatasi saldo saat create).
+	if req.LoyaltyPoints > 0 && discountAmount == 0 && grandTotal > 0 {
+		if disc, derr := s.repo.PointsDiscountValue(ctx, tID, int64(req.LoyaltyPoints), int64(grandTotal)); derr == nil && disc > 0 {
+			originalGrandTotal = grandTotal
+			discountAmount = float64(disc)
+			grandTotal -= float64(disc)
+			if grandTotal < 0 {
+				grandTotal = 0
+			}
+		}
+	}
+
 	paymentMode, dpPercentage, err := s.repo.ResolveDepositPolicy(ctx, tID, rID)
 	if err != nil {
 		return nil, fmt.Errorf("GAGAL MEMUAT PENGATURAN DP: %w", err)

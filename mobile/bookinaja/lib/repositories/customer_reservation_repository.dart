@@ -202,6 +202,7 @@ class CustomerReservationRepository {
     required int durationUnits,
     String promoCode = '',
     String customerPhone = '',
+    int loyaltyPoints = 0,
   }) async {
     final res = await _api.post('/public/bookings/preview', body: {
       'resource_id': resourceId,
@@ -209,6 +210,7 @@ class CustomerReservationRepository {
       'start_time': _isoWallClock(startLocal),
       'duration': durationUnits,
       'promo_code': promoCode,
+      if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
       // Nomor HP customer login → resolve harga member & pasangan BOGO di preview.
       if (customerPhone.trim().isNotEmpty) 'customer_phone': customerPhone.trim(),
     });

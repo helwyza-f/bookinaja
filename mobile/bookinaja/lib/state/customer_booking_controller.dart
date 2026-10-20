@@ -75,15 +75,19 @@ class CustomerBookingController extends ChangeNotifier {
   int pointsToRedeem = 0; // poin yang dipilih customer utk ditukar (0 = tak pakai)
   bool get hasPoints => pointsToRedeem > 0;
 
-  /// Diskon rupiah dari poin terpilih, dibatasi ke subtotal berjalan (preview/est).
+  /// Diskon rupiah dari tukar poin. Saat preview server tersedia & poin terpasang,
+  /// pakai angka server (preview sudah net poin; XOR promo → discountAmount = poin).
+  /// Else estimasi client dibatasi subtotal.
   int get pointsDiscount {
     if (pointsToRedeem <= 0 || rpPerPoint <= 0) return 0;
+    if (preview != null && hasPoints) return preview!.discountAmount;
     final sub = preview?.grandTotal ?? total;
     final disc = pointsToRedeem * rpPerPoint;
     return disc > sub ? sub : disc;
   }
 
-  /// Poin maksimum yang berguna (dibatasi saldo & subtotal / nilai tukar).
+  /// Poin maksimum yang berguna (dibatasi saldo & subtotal / nilai tukar). Hanya
+  /// dihitung saat belum terpasang → preview masih subtotal penuh (pra-poin).
   int get maxRedeemablePoints {
     if (!pointsAvailable || rpPerPoint <= 0) return 0;
     final sub = preview?.grandTotal ?? total;
@@ -103,11 +107,11 @@ class CustomerBookingController extends ChangeNotifier {
   bool previewFailed = false;
   bool pricingRuleSeen = false;
 
-  /// Total yang ditampilkan: pakai server bila tersedia, else estimasi client,
-  /// dikurangi diskon tukar poin (server menerapkan otentik saat create).
+  /// Total yang ditampilkan: pakai server bila tersedia (sudah net promo+poin),
+  /// else estimasi client dikurangi diskon poin.
   int get displayTotal {
-    final base = preview?.grandTotal ?? grandTotal;
-    final t = base - pointsDiscount;
+    if (preview != null) return preview!.grandTotal;
+    final t = grandTotal - pointsDiscount;
     return t < 0 ? 0 : t;
   }
 
@@ -309,6 +313,7 @@ class CustomerBookingController extends ChangeNotifier {
         durationUnits: duration,
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
         customerPhone: customerPhone,
+        loyaltyPoints: hasPoints ? pointsToRedeem : 0,
       );
       if (version == _previewVersion) {
         preview = res;
@@ -433,11 +438,13 @@ class CustomerBookingController extends ChangeNotifier {
       promoCodeApplied = '';
     }
     notifyListeners();
+    _schedulePreview(); // DP + total ikut net poin (server-authoritative)
   }
 
   void clearPoints() {
     pointsToRedeem = 0;
     notifyListeners();
+    _schedulePreview();
   }
 
   /// Buat booking. Kembalikan hasil (id) atau null bila gagal.
