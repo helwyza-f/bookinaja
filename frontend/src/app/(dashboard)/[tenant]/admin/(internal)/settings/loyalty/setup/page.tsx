@@ -38,7 +38,7 @@ type KindInfo = {
 
 const KINDS: KindInfo[] = [
   { kind: "stamp", label: "Stempel", blurb: "Kumpulkan stempel, tukar hadiah.", available: true },
-  { kind: "points", label: "Poin", blurb: "Poin dari belanja, tukar diskon.", available: false },
+  { kind: "points", label: "Poin", blurb: "Poin dari belanja, tukar diskon.", available: true },
   { kind: "tier", label: "Tier", blurb: "Level status (Silver/Gold) + benefit.", available: false },
   { kind: "coupon", label: "Kupon", blurb: "Voucher personal di kartu.", available: false },
   { kind: "visit_pack", label: "Paket kunjungan", blurb: "Beli N sesi di muka.", available: false },
@@ -67,6 +67,9 @@ const DEFAULT_STAMP: StampConfig = {
   reward_label: "",
 };
 
+type PointsConfig = { earn_per_amount: number; earn_points: number };
+const DEFAULT_POINTS: PointsConfig = { earn_per_amount: 10000, earn_points: 1 };
+
 export default function LoyaltySetupPage() {
   const router = useRouter();
   const params = useParams();
@@ -84,6 +87,7 @@ export default function LoyaltySetupPage() {
   const [active, setActive] = useState(false);
   const [name, setName] = useState("");
   const [stamp, setStamp] = useState<StampConfig>(DEFAULT_STAMP);
+  const [points, setPoints] = useState<PointsConfig>(DEFAULT_POINTS);
 
   useEffect(() => {
     let alive = true;
@@ -97,6 +101,8 @@ export default function LoyaltySetupPage() {
           setActive(p.active);
           setName(p.name || "");
           if (p.kind === "stamp" && p.config) setStamp({ ...DEFAULT_STAMP, ...p.config });
+          if (p.kind === "points" && p.config)
+            setPoints({ ...DEFAULT_POINTS, ...(p.config as unknown as PointsConfig) });
         }
       } catch {
         toast.error("Gagal memuat program loyalti");
@@ -110,29 +116,43 @@ export default function LoyaltySetupPage() {
   }, [featureLocked]);
 
   const save = async () => {
-    if (kind !== "stamp") {
+    if (kind !== "stamp" && kind !== "points") {
       toast.warning("Tipe ini belum tersedia (segera hadir).");
       return;
     }
-    if (active && !stamp.reward_label.trim()) {
-      toast.warning("Isi label hadiah sebelum mengaktifkan.");
-      return;
-    }
-    if (stamp.target < 2 || stamp.target > 100) {
-      toast.warning("Target stempel harus 2–100.");
-      return;
+    let config: Record<string, unknown>;
+    if (kind === "stamp") {
+      if (active && !stamp.reward_label.trim()) {
+        toast.warning("Isi label hadiah sebelum mengaktifkan.");
+        return;
+      }
+      if (stamp.target < 2 || stamp.target > 100) {
+        toast.warning("Target stempel harus 2–100.");
+        return;
+      }
+      config = {
+        target: stamp.target,
+        trigger: stamp.trigger,
+        min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
+        reward_label: stamp.reward_label.trim(),
+      };
+    } else {
+      if (points.earn_per_amount < 1000) {
+        toast.warning("Nilai belanja per poin minimal Rp1.000.");
+        return;
+      }
+      if (points.earn_points < 1) {
+        toast.warning("Poin per kelipatan minimal 1.");
+        return;
+      }
+      config = { earn_per_amount: points.earn_per_amount, earn_points: points.earn_points };
     }
     const payload = {
       kind,
       active,
       name: name.trim() || "Kartu Loyalti",
       brand_color: "",
-      config: {
-        target: stamp.target,
-        trigger: stamp.trigger,
-        min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
-        reward_label: stamp.reward_label.trim(),
-      },
+      config,
     };
     setSaving(true);
     try {
@@ -366,6 +386,65 @@ export default function LoyaltySetupPage() {
               </Button>
             </div>
             </>
+          ) : kind === "points" ? (
+            <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#0f0f17]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] dark:bg-[var(--bookinaja-500)]/15">
+                    <Award className="h-5 w-5 text-[var(--bookinaja-500)]" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-slate-950 dark:text-white">Kartu Poin</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      Pelanggan kumpulkan poin dari nilai belanja.
+                    </div>
+                  </div>
+                </div>
+                <Switch checked={active} disabled={featureLocked} onCheckedChange={setActive} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Nama kartu</Label>
+                <Input
+                  value={name}
+                  disabled={featureLocked}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="mis. Poin Kopi Senja"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>Tiap belanja (Rp)</Label>
+                  <Input
+                    type="number"
+                    min={1000}
+                    step={1000}
+                    value={points.earn_per_amount}
+                    disabled={featureLocked}
+                    onChange={(e) => setPoints((p) => ({ ...p, earn_per_amount: Number(e.target.value) || 0 }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Dapat poin</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={points.earn_points}
+                    disabled={featureLocked}
+                    onChange={(e) => setPoints((p) => ({ ...p, earn_points: Number(e.target.value) || 0 }))}
+                  />
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600 dark:bg-white/[0.03] dark:text-slate-300">
+                Tiap belanja Rp{points.earn_per_amount.toLocaleString("id-ID")} pelanggan dapat{" "}
+                {points.earn_points} poin. Penukaran poin jadi diskon menyusul (Fase 1b).
+              </div>
+
+              <Button onClick={() => void save()} disabled={saving || featureLocked} className="w-full">
+                {saving ? "Menyimpan…" : "Simpan"}
+              </Button>
+            </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-white/15">
               <Lock className="mx-auto h-8 w-8 text-slate-400" />

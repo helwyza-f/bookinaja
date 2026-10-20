@@ -190,25 +190,27 @@ export default function LoyaltyScanPage() {
             </div>
           )}
 
-          <div className="flex gap-2">
-            {redeemable && (
+          {card.kind === "stamp" ? (
+            <div className="flex gap-2">
+              {redeemable && (
+                <Button className="flex-1" disabled={acting} onClick={() => void act("redeem")}>
+                  Tebus hadiah
+                </Button>
+              )}
               <Button
+                variant="outline"
                 className="flex-1"
                 disabled={acting}
-                onClick={() => void act("redeem")}
+                onClick={() => void act("earn")}
               >
-                Tebus hadiah
+                +1 stempel
               </Button>
-            )}
-            <Button
-              variant="outline"
-              className="flex-1"
-              disabled={acting}
-              onClick={() => void act("earn")}
-            >
-              +1 stempel
-            </Button>
-          </div>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:bg-white/[0.03] dark:text-slate-300">
+              Poin bertambah otomatis dari transaksi. Penukaran poin di kasir menyusul (Fase 1b).
+            </div>
+          )}
         </div>
       )}
     </div>

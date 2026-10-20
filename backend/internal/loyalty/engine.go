@@ -53,6 +53,32 @@ func ParseStampConfig(raw []byte) StampConfig {
 	return cfg
 }
 
+// PointsConfig = skema config untuk kind=points. Earn: tiap kelipatan
+// `earn_per_amount` rupiah memberi `earn_points` poin. Redeem (Fase 1b) di checkout.
+type PointsConfig struct {
+	EarnPerAmount int64 `json:"earn_per_amount"` // mis. 10000 (tiap Rp10.000)
+	EarnPoints    int   `json:"earn_points"`     // mis. 1 poin
+	RpPerPoint    int64 `json:"rp_per_point"`    // nilai tukar 1 poin (Rp) — dipakai Fase 1b
+}
+
+// ParsePointsConfig membaca config poin dengan default aman.
+func ParsePointsConfig(raw []byte) PointsConfig {
+	cfg := PointsConfig{EarnPerAmount: 10000, EarnPoints: 1, RpPerPoint: 100}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &cfg)
+	}
+	if cfg.EarnPerAmount <= 0 {
+		cfg.EarnPerAmount = 10000
+	}
+	if cfg.EarnPoints <= 0 {
+		cfg.EarnPoints = 1
+	}
+	if cfg.RpPerPoint < 0 {
+		cfg.RpPerPoint = 0
+	}
+	return cfg
+}
+
 // ValidateConfig memastikan config valid untuk kind tsb (dipanggil saat upsert).
 func ValidateConfig(kind string, raw []byte) error {
 	switch kind {
@@ -63,6 +89,15 @@ func ValidateConfig(kind string, raw []byte) error {
 		}
 		if strings.TrimSpace(cfg.RewardLabel) == "" {
 			return fmt.Errorf("label hadiah wajib diisi")
+		}
+		return nil
+	case KindPoints:
+		cfg := ParsePointsConfig(raw)
+		if cfg.EarnPerAmount < 1000 {
+			return fmt.Errorf("nilai belanja per poin minimal Rp1.000")
+		}
+		if cfg.EarnPoints < 1 {
+			return fmt.Errorf("poin per kelipatan minimal 1")
 		}
 		return nil
 	default:
@@ -102,6 +137,17 @@ func Accrue(prog *Program, ev EarnEvent) (delta float64, unit string, ok bool) {
 			}
 			return n, UnitStamp, true
 		}
+	case KindPoints:
+		// Poin dari nilai transaksi (booking/sale lunas), apa pun sumbernya.
+		cfg := ParsePointsConfig(prog.Config)
+		if cfg.EarnPerAmount <= 0 || ev.Amount < cfg.EarnPerAmount {
+			return 0, "", false
+		}
+		pts := math.Floor(float64(ev.Amount)/float64(cfg.EarnPerAmount)) * float64(cfg.EarnPoints)
+		if pts < 1 {
+			return 0, "", false
+		}
+		return pts, UnitPoint, true
 	}
 	return 0, "", false
 }
@@ -159,6 +205,8 @@ func BuildView(prog *Program, card *Card, tenantName, cardholder string) CardVie
 		v.Progress = &Progress{Current: card.Counter, Target: float64(cfg.Target)}
 		v.RewardLabel = cfg.RewardLabel
 		v.RewardReady = card.Counter >= float64(cfg.Target)
+	case KindPoints:
+		v.Primary = ValueLabel{Value: trimFloat(card.Counter), Label: "POIN"}
 	default:
 		v.Primary = ValueLabel{Value: trimFloat(card.Counter), Label: strings.ToUpper(prog.Kind)}
 	}

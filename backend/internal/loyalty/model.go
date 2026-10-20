@@ -27,7 +27,8 @@ const (
 // implemented = kind yang sudah punya logika earn/redeem penuh. Sisanya tampil
 // "segera hadir" di pemilih & tak bisa diaktifkan.
 var implemented = map[string]bool{
-	KindStamp: true,
+	KindStamp:  true,
+	KindPoints: true,
 }
 
 // IsImplemented melaporkan apakah kind sudah berfungsi penuh (bukan "segera hadir").

@@ -200,9 +200,11 @@ func (r *Repository) EarnBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID u
 		TenantID      uuid.UUID  `db:"tenant_id"`
 		Status        string     `db:"status"`
 		PaymentStatus string     `db:"payment_status"`
+		GrandTotal    int64      `db:"grand_total"`
 	}
 	err := tx.GetContext(ctx, &bk, `
-		SELECT customer_id, tenant_id, status, COALESCE(payment_status,'') AS payment_status
+		SELECT customer_id, tenant_id, status, COALESCE(payment_status,'') AS payment_status,
+			COALESCE(grand_total,0) AS grand_total
 		FROM bookings WHERE id = $1 FOR UPDATE`, bookingID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
@@ -216,7 +218,7 @@ func (r *Repository) EarnBookingTx(ctx context.Context, tx *sqlx.Tx, bookingID u
 	if bk.Status != "completed" || (bk.PaymentStatus != "settled" && bk.PaymentStatus != "paid") {
 		return nil
 	}
-	return r.earnTx(ctx, tx, bk.TenantID, *bk.CustomerID, EarnEvent{Source: "booking"}, ReasonEarnBooking, "booking", &bookingID)
+	return r.earnTx(ctx, tx, bk.TenantID, *bk.CustomerID, EarnEvent{Source: "booking", Amount: bk.GrandTotal}, ReasonEarnBooking, "booking", &bookingID)
 }
 
 // ReverseBookingTx membalik accrual bila booking yang sudah earn dibatalkan.
@@ -422,7 +424,10 @@ func (r *Repository) EarnManual(ctx context.Context, tenantID uuid.UUID, cardTok
 	if prog == nil {
 		return nil, nil, ErrNoActiveProgram
 	}
-	// Manual hanya untuk kind berbasis counter sederhana (stamp).
+	// Scan "+1" manual hanya untuk stamp. Poin earn otomatis dari nilai transaksi.
+	if prog.Kind != KindStamp {
+		return nil, nil, errors.New("tambah manual hanya untuk tipe stempel")
+	}
 	unit := UnitStamp
 	delta := 1.0
 	actor := "staff:" + staffID

@@ -222,12 +222,11 @@ func (s *Service) Flush(ctx context.Context, tenantID, customerID uuid.UUID) {
 	}
 	data := map[string]string{"tenant_id": tenantID.String()}
 
-	reward := ""
+	reward := "hadiah"
 	if prog != nil && prog.Kind == KindStamp {
-		reward = ParseStampConfig(prog.Config).RewardLabel
-	}
-	if reward == "" {
-		reward = "hadiah"
+		if rl := ParseStampConfig(prog.Config).RewardLabel; rl != "" {
+			reward = rl
+		}
 	}
 
 	// Redeem = momen paling kuat, kabarkan dulu.
@@ -236,20 +235,25 @@ func (s *Service) Flush(ctx context.Context, tenantID, customerID uuid.UUID) {
 			fmt.Sprintf("Hadiah %s berhasil ditukar di %s. Sampai jumpa lagi!", reward, tenantName), data)
 	}
 
-	if earnDelta > 0 && prog != nil && card != nil && prog.Kind == KindStamp {
+	if earnDelta <= 0 || prog == nil || card == nil {
+		return
+	}
+	n := int(earnDelta)
+	switch prog.Kind {
+	case KindStamp:
 		cfg := ParseStampConfig(prog.Config)
-		target := cfg.Target
 		counter := int(card.Counter)
-		n := int(earnDelta)
-		if counter >= target {
+		if counter >= cfg.Target {
 			s.notifier.NotifyCustomer(ctx, customerID, "loyalty_reward_ready", "Kartu stempel penuh 🎉",
 				fmt.Sprintf("Kartu stempelmu di %s sudah penuh! Tukar %s sekarang.", tenantName, reward), data)
 		} else {
-			remaining := target - counter
 			s.notifier.NotifyCustomer(ctx, customerID, "loyalty_earned", "Dapat stempel 🎟️",
 				fmt.Sprintf("Kamu dapat %d stempel di %s! %d/%d — %d lagi menuju %s.",
-					n, tenantName, counter, target, remaining, reward), data)
+					n, tenantName, counter, cfg.Target, cfg.Target-counter, reward), data)
 		}
+	case KindPoints:
+		s.notifier.NotifyCustomer(ctx, customerID, "loyalty_earned", "Dapat poin ✨",
+			fmt.Sprintf("Kamu dapat %d poin di %s! Total: %d poin.", n, tenantName, int(card.Counter)), data)
 	}
 }
 
@@ -261,32 +265,36 @@ func (s *Service) WALine(ctx context.Context, tenantID, customerID uuid.UUID) st
 		return ""
 	}
 	prog, err := s.repo.GetProgram(ctx, tenantID)
-	if err != nil || prog == nil || !prog.Active || prog.Kind != KindStamp {
+	if err != nil || prog == nil || !prog.Active {
 		return ""
 	}
 	card, err := s.repo.GetCard(ctx, tenantID, customerID)
 	if err != nil || card == nil {
 		return ""
 	}
-	cfg := ParseStampConfig(prog.Config)
-	reward := cfg.RewardLabel
-	if reward == "" {
-		reward = "hadiah"
-	}
 	counter := int(card.Counter)
-	target := cfg.Target
+	if counter <= 0 {
+		return ""
+	}
 	tenantName, _ := s.repo.TenantName(ctx, tenantID)
 	if tenantName == "" {
 		tenantName = "sini"
 	}
-	if counter >= target {
-		return fmt.Sprintf("🎉 Kartu stempelmu di %s sudah penuh! Tunjukkan kartu loyalti di app untuk tukar %s.", tenantName, reward)
+	switch prog.Kind {
+	case KindStamp:
+		cfg := ParseStampConfig(prog.Config)
+		reward := cfg.RewardLabel
+		if reward == "" {
+			reward = "hadiah"
+		}
+		if counter >= cfg.Target {
+			return fmt.Sprintf("🎉 Kartu stempelmu di %s sudah penuh! Tunjukkan kartu loyalti di app untuk tukar %s.", tenantName, reward)
+		}
+		return fmt.Sprintf("🎟️ Loyalti %s: %d/%d stempel — %d lagi menuju %s. Sampai jumpa lagi!", tenantName, counter, cfg.Target, cfg.Target-counter, reward)
+	case KindPoints:
+		return fmt.Sprintf("✨ Loyalti %s: kamu punya %d poin. Kumpulkan terus untuk ditukar hadiah!", tenantName, counter)
 	}
-	if counter <= 0 {
-		return ""
-	}
-	remaining := target - counter
-	return fmt.Sprintf("🎟️ Loyalti %s: %d/%d stempel — %d lagi menuju %s. Sampai jumpa lagi!", tenantName, counter, target, remaining, reward)
+	return ""
 }
 
 func isKnownKind(kind string) bool {

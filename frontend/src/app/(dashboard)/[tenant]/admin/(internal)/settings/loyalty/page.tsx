@@ -22,7 +22,7 @@ type Program = {
   kind: string;
   active: boolean;
   name: string;
-  config: { target?: number; reward_label?: string };
+  config: { target?: number; reward_label?: string; earn_per_amount?: number; earn_points?: number };
 };
 type Stats = { cardholders: number; stamps_month: number; redeemed_total: number };
 type Activity = {
@@ -46,17 +46,18 @@ const KIND_LABELS: Record<string, string> = {
 
 const GALLERY = [
   { kind: "stamp", label: "Stempel", blurb: "Kumpulkan, tukar hadiah", available: true },
-  { kind: "points", label: "Poin", blurb: "Segera hadir", available: false },
+  { kind: "points", label: "Poin", blurb: "Poin dari belanja", available: true },
   { kind: "tier", label: "Tier", blurb: "Segera hadir", available: false },
   { kind: "coupon", label: "Kupon", blurb: "Segera hadir", available: false },
 ];
 
-function activityLabel(a: Activity): { text: string; icon: typeof Plus; cls: string } {
+function activityLabel(a: Activity, unit: string): { text: string; icon: typeof Plus; cls: string } {
+  const who = a.customer_name || "Pelanggan";
   if (a.reason === "redeem_reward")
-    return { text: `${a.customer_name || "Pelanggan"} — tebus hadiah`, icon: Gift, cls: "text-emerald-600 dark:text-emerald-400" };
+    return { text: `${who} — ${unit === "poin" ? "tukar poin" : "tebus hadiah"}`, icon: Gift, cls: "text-emerald-600 dark:text-emerald-400" };
   if (a.reason === "reverse")
-    return { text: `${a.customer_name || "Pelanggan"} — stempel dibatalkan`, icon: Plus, cls: "text-slate-400" };
-  return { text: `${a.customer_name || "Pelanggan"} — +${Math.round(a.delta)} stempel`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
+    return { text: `${who} — ${unit} dibatalkan`, icon: Plus, cls: "text-slate-400" };
+  return { text: `${who} — +${Math.round(a.delta)} ${unit}`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
 }
 
 function timeAgo(iso: string): string {
@@ -234,13 +235,19 @@ export default function LoyaltyDashboardPage() {
                 </div>
               </>
             )}
+            {program.kind === "points" && (
+              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Tiap belanja Rp{(program.config?.earn_per_amount ?? 10000).toLocaleString("id-ID")} →{" "}
+                {program.config?.earn_points ?? 1} poin
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             {[
               { label: "Pemegang", value: stats?.cardholders ?? 0 },
-              { label: "Stempel/bln", value: stats?.stamps_month ?? 0 },
-              { label: "Ditebus", value: stats?.redeemed_total ?? 0 },
+              { label: program.kind === "points" ? "Poin/bln" : "Stempel/bln", value: stats?.stamps_month ?? 0 },
+              { label: program.kind === "points" ? "Ditukar" : "Ditebus", value: stats?.redeemed_total ?? 0 },
             ].map((s) => (
               <div key={s.label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/[0.03]">
                 <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
@@ -266,7 +273,7 @@ export default function LoyaltyDashboardPage() {
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-white/5">
                 {data.recent.map((a) => {
-                  const meta = activityLabel(a);
+                  const meta = activityLabel(a, program.kind === "points" ? "poin" : "stempel");
                   const Icon = meta.icon;
                   return (
                     <div key={a.id} className="flex items-center gap-3 py-2.5">

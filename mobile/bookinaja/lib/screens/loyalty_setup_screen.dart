@@ -27,6 +27,8 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   final _nameCtrl = TextEditingController();
   final _rewardCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
+  final _perAmountCtrl = TextEditingController();
+  final _pointsCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -39,6 +41,8 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
     _nameCtrl.dispose();
     _rewardCtrl.dispose();
     _amountCtrl.dispose();
+    _perAmountCtrl.dispose();
+    _pointsCtrl.dispose();
     super.dispose();
   }
 
@@ -51,6 +55,8 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         _nameCtrl.text = _p.name == 'Kartu Loyalti' ? '' : _p.name;
         _rewardCtrl.text = _p.rewardLabel;
         _amountCtrl.text = _p.minAmount > 0 ? rupiah(_p.minAmount) : '';
+        _perAmountCtrl.text = _p.earnPerAmount > 0 ? rupiah(_p.earnPerAmount) : '';
+        _pointsCtrl.text = '${_p.earnPoints}';
         _loading = false;
       });
     } catch (e) {
@@ -63,30 +69,41 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   }
 
   Future<void> _save() async {
-    if (_p.kind != 'stamp') {
+    if (_p.kind != 'stamp' && _p.kind != 'points') {
       BkToast.info(context, 'Segera hadir',
-          subtitle: 'Tipe ini belum tersedia. Pakai Stempel dulu.');
+          subtitle: 'Tipe ini belum tersedia. Pakai Stempel/Poin dulu.');
       return;
     }
-    if (_p.active && _rewardCtrl.text.trim().isEmpty) {
-      BkToast.info(context, 'Label hadiah wajib',
-          subtitle: 'Isi hadiah saat kartu penuh sebelum mengaktifkan.');
-      return;
-    }
-    if (_p.target < 2 || _p.target > 100) {
-      BkToast.info(context, 'Target tidak valid',
-          subtitle: 'Target stempel harus 2–100.');
-      return;
+    LoyaltyProgram next;
+    final name = _nameCtrl.text.trim().isEmpty ? 'Kartu Loyalti' : _nameCtrl.text.trim();
+    if (_p.kind == 'points') {
+      final per = int.tryParse(_perAmountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      final pts = int.tryParse(_pointsCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      if (per < 1000) {
+        BkToast.info(context, 'Nilai belanja tidak valid',
+            subtitle: 'Nilai belanja per poin minimal Rp1.000.');
+        return;
+      }
+      if (pts < 1) {
+        BkToast.info(context, 'Poin tidak valid', subtitle: 'Poin per kelipatan minimal 1.');
+        return;
+      }
+      next = _p.copyWith(name: name, earnPerAmount: per, earnPoints: pts);
+    } else {
+      if (_p.active && _rewardCtrl.text.trim().isEmpty) {
+        BkToast.info(context, 'Label hadiah wajib',
+            subtitle: 'Isi hadiah saat kartu penuh sebelum mengaktifkan.');
+        return;
+      }
+      if (_p.target < 2 || _p.target > 100) {
+        BkToast.info(context, 'Target tidak valid', subtitle: 'Target stempel harus 2–100.');
+        return;
+      }
+      final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      next = _p.copyWith(name: name, rewardLabel: _rewardCtrl.text.trim(), minAmount: amount);
     }
     setState(() => _busy = true);
     try {
-      final amount =
-          int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      final next = _p.copyWith(
-        name: _nameCtrl.text.trim().isEmpty ? 'Kartu Loyalti' : _nameCtrl.text.trim(),
-        rewardLabel: _rewardCtrl.text.trim(),
-        minAmount: amount,
-      );
       final saved = await context.read<LoyaltyRepository>().updateProgram(next);
       if (!mounted) return;
       setState(() => _p = saved);
@@ -155,6 +172,10 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
             _sectionHeader('Pengaturan'),
             const SizedBox(height: 12),
             _stampForm(),
+          ] else if (_p.kind == 'points') ...[
+            _sectionHeader('Pengaturan'),
+            const SizedBox(height: 12),
+            _pointsForm(),
           ] else
             _comingSoon(),
         ],
@@ -181,7 +202,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
             expand: true,
             size: BKSize.lg,
             loading: _busy,
-            onPressed: _p.kind == 'stamp' ? _save : null,
+            onPressed: (_p.kind == 'stamp' || _p.kind == 'points') ? _save : null,
           ),
         ),
       ),
@@ -296,6 +317,92 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
                   color: Colors.white, fontWeight: FontWeight.w600)),
         ],
       ),
+    );
+  }
+
+  Widget _pointsForm() {
+    return BKCard(
+      padding: EdgeInsets.zero,
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Aktifkan Kartu Poin', style: BKText.bodyStrong),
+                  const SizedBox(height: 2),
+                  Text('Pelanggan kumpulkan poin dari nilai belanja.', style: BKText.hintN),
+                ],
+              ),
+            ),
+            Switch(
+              value: _p.active,
+              activeThumbColor: BK.accent,
+              onChanged: _busy ? null : (v) => setState(() => _p = _p.copyWith(active: v)),
+            ),
+          ]),
+        ),
+        const Divider(height: 1, color: BK.line),
+        _field('Nama kartu', _nameCtrl, 'mis. Poin Kopi Senja'),
+        const Divider(height: 1, color: BK.line),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Tiap belanja (Rp)', style: BKText.bodyStrong),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _perAmountCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [ThousandsInputFormatter()],
+                    enabled: !_busy,
+                    onChanged: (_) => setState(() {}),
+                    decoration: _dec('mis. 10000', prefix: 'Rp '),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 96,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Dapat poin', style: BKText.bodyStrong),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _pointsCtrl,
+                    keyboardType: TextInputType.number,
+                    enabled: !_busy,
+                    onChanged: (_) => setState(() {}),
+                    decoration: _dec('mis. 1'),
+                  ),
+                ],
+              ),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: BK.card2,
+              borderRadius: BorderRadius.circular(BK.rSm),
+            ),
+            child: Text(
+              'Penukaran poin jadi diskon di kasir menyusul (Fase 1b).',
+              style: BKText.captionN.copyWith(color: BK.ink3),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 

@@ -230,7 +230,7 @@ class LoyaltyKindInfo {
 
 const loyaltyKinds = <LoyaltyKindInfo>[
   LoyaltyKindInfo('stamp', 'Stempel', 'Kumpulkan stempel, tukar hadiah.', true),
-  LoyaltyKindInfo('points', 'Poin', 'Poin dari belanja, tukar diskon.', false),
+  LoyaltyKindInfo('points', 'Poin', 'Poin dari belanja, tukar diskon.', true),
   LoyaltyKindInfo('tier', 'Tier', 'Level status + benefit.', false),
   LoyaltyKindInfo('coupon', 'Kupon', 'Voucher personal di kartu.', false),
   LoyaltyKindInfo('visit_pack', 'Paket kunjungan', 'Beli N sesi di muka.', false),
@@ -249,6 +249,9 @@ class LoyaltyProgram {
   final String trigger; // booking | sale | amount
   final int minAmount;
   final String rewardLabel;
+  // config poin
+  final int earnPerAmount; // tiap Rp sekian → earnPoints poin
+  final int earnPoints;
 
   const LoyaltyProgram({
     this.kind = 'stamp',
@@ -259,6 +262,8 @@ class LoyaltyProgram {
     this.trigger = 'booking',
     this.minAmount = 50000,
     this.rewardLabel = '',
+    this.earnPerAmount = 10000,
+    this.earnPoints = 1,
   });
 
   factory LoyaltyProgram.fromJson(Map<String, dynamic> j) {
@@ -274,6 +279,8 @@ class LoyaltyProgram {
       trigger: '${cfg['trigger'] ?? 'booking'}',
       minAmount: (cfg['min_amount'] as num?)?.round() ?? 50000,
       rewardLabel: '${cfg['reward_label'] ?? ''}',
+      earnPerAmount: (cfg['earn_per_amount'] as num?)?.round() ?? 10000,
+      earnPoints: (cfg['earn_points'] as num?)?.round() ?? 1,
     );
   }
 
@@ -282,12 +289,17 @@ class LoyaltyProgram {
         'active': active,
         'name': name,
         'brand_color': brandColor,
-        'config': {
-          'target': target,
-          'trigger': trigger,
-          'min_amount': trigger == 'amount' ? minAmount : 0,
-          'reward_label': rewardLabel,
-        },
+        'config': kind == 'points'
+            ? {
+                'earn_per_amount': earnPerAmount,
+                'earn_points': earnPoints,
+              }
+            : {
+                'target': target,
+                'trigger': trigger,
+                'min_amount': trigger == 'amount' ? minAmount : 0,
+                'reward_label': rewardLabel,
+              },
       };
 
   LoyaltyProgram copyWith({
@@ -299,6 +311,8 @@ class LoyaltyProgram {
     String? trigger,
     int? minAmount,
     String? rewardLabel,
+    int? earnPerAmount,
+    int? earnPoints,
   }) =>
       LoyaltyProgram(
         kind: kind ?? this.kind,
@@ -309,6 +323,8 @@ class LoyaltyProgram {
         trigger: trigger ?? this.trigger,
         minAmount: minAmount ?? this.minAmount,
         rewardLabel: rewardLabel ?? this.rewardLabel,
+        earnPerAmount: earnPerAmount ?? this.earnPerAmount,
+        earnPoints: earnPoints ?? this.earnPoints,
       );
 }
 

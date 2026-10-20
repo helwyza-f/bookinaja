@@ -112,7 +112,7 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
   Widget _emptyState() {
     const gallery = [
       ['Stempel', 'Kumpulkan, tukar hadiah', true],
-      ['Poin', 'Segera hadir', false],
+      ['Poin', 'Poin dari belanja', true],
       ['Tier', 'Segera hadir', false],
       ['Kupon', 'Segera hadir', false],
     ];
@@ -224,31 +224,38 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
                 ),
-                Text('Stempel', style: BKText.captionN.copyWith(color: BK.ink3)),
+                Text(prog.kind == 'points' ? 'Poin' : 'Stempel',
+                    style: BKText.captionN.copyWith(color: BK.ink3)),
               ]),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
-                  for (int i = 0; i < dots; i++)
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i < 2 ? BK.accent : BK.card2,
-                        border: Border.all(color: i < 2 ? BK.accent : BK.line, width: 1.3),
+              if (prog.kind == 'points')
+                Text(
+                    'Tiap belanja Rp${rupiah(prog.earnPerAmount)} → ${prog.earnPoints} poin',
+                    style: BKText.captionN.copyWith(color: BK.ink2))
+              else ...[
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    for (int i = 0; i < dots; i++)
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i < 2 ? BK.accent : BK.card2,
+                          border: Border.all(color: i < 2 ? BK.accent : BK.line, width: 1.3),
+                        ),
+                        child: i < 2
+                            ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                            : null,
                       ),
-                      child: i < 2
-                          ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
-                          : null,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text('$target stempel → ${prog.rewardLabel.isEmpty ? 'hadiah' : prog.rewardLabel}',
-                  style: BKText.captionN.copyWith(color: BK.ink2)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text('$target stempel → ${prog.rewardLabel.isEmpty ? 'hadiah' : prog.rewardLabel}',
+                    style: BKText.captionN.copyWith(color: BK.ink2)),
+              ],
             ],
           ),
         ),
@@ -257,9 +264,9 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
         Row(children: [
           _stat('Pemegang', '${d.cardholders}'),
           const SizedBox(width: 10),
-          _stat('Stempel/bln', '${d.stampsMonth}'),
+          _stat(prog.kind == 'points' ? 'Poin/bln' : 'Stempel/bln', '${d.stampsMonth}'),
           const SizedBox(width: 10),
-          _stat('Ditebus', '${d.redeemedTotal}'),
+          _stat(prog.kind == 'points' ? 'Ditukar' : 'Ditebus', '${d.redeemedTotal}'),
         ]),
         const SizedBox(height: 14),
         // Aksi cepat
@@ -284,7 +291,8 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
                     style: BKText.bodyMdN.copyWith(color: BK.ink3))),
           )
         else
-          for (final a in d.recent) _activityRow(a),
+          for (final a in d.recent)
+            _activityRow(a, prog.kind == 'points' ? 'poin' : 'stempel'),
       ],
     );
   }
@@ -334,9 +342,15 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
     );
   }
 
-  Widget _activityRow(LoyaltyActivity a) {
+  Widget _activityRow(LoyaltyActivity a, String unit) {
     final isRedeem = a.reason == 'redeem_reward';
     final isReverse = a.reason == 'reverse';
+    final who = a.customerName.isEmpty ? 'Pelanggan' : a.customerName;
+    final label = isRedeem
+        ? '$who — ${unit == 'poin' ? 'tukar poin' : 'tebus hadiah'}'
+        : isReverse
+            ? '$who — $unit dibatalkan'
+            : '$who — +${a.delta.round()} $unit';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: const BoxDecoration(
@@ -349,7 +363,7 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
           color: isRedeem ? BK.live : (isReverse ? BK.ink3 : BK.accent),
         ),
         const SizedBox(width: 10),
-        Expanded(child: Text(a.label, style: BKText.bodyMdN)),
+        Expanded(child: Text(label, style: BKText.bodyMdN)),
         Text(_timeAgo(a.at), style: BKText.captionN.copyWith(color: BK.ink3)),
       ]),
     );
