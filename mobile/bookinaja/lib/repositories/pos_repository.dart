@@ -116,6 +116,26 @@ class PosRepository {
     return PosOrder.fromJson(_asMap(res));
   }
 
+  /// Tukar poin loyalti jadi diskon pada order kasir (Fase 1b). Server membatasi
+  /// poin ke saldo & subtotal. POST /sales-orders/:id/apply-points.
+  Future<PosOrder> applyPoints(String orderId, int points) async {
+    final res = await _api.post('/sales-orders/$orderId/apply-points', body: {'points': points});
+    return PosOrder.fromJson(_asMap(res));
+  }
+
+  /// Lepas tukar poin dari order kasir. DELETE /sales-orders/:id/points.
+  Future<PosOrder> removePoints(String orderId) async {
+    final res = await _api.delete('/sales-orders/$orderId/points');
+    return PosOrder.fromJson(_asMap(res));
+  }
+
+  /// Saldo poin pelanggan di tenant (untuk opsi tukar poin di kasir).
+  /// GET /admin/loyalty/points?customer_id=. {available, balance, rp_per_point}.
+  Future<Map<String, dynamic>> pointsBalance(String customerId) async {
+    final res = await _api.get('/admin/loyalty/points?customer_id=${Uri.encodeQueryComponent(customerId)}');
+    return _asMap(res);
+  }
+
   /// Riwayat transaksi kasir terbaru — hanya order walk-in (menu & direct-sale),
   /// dan sembunyikan order 'open' yang belum jadi transaksi.
   Future<List<PosOrder>> listRecentOrders({int limit = 40}) async {

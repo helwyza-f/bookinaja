@@ -546,6 +546,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Tebus reward membership (Fase 2) = gate fitur plan Pro+; lepas selalu boleh.
 				salesOrders.POST("/:id/apply-reward", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipRewardRedeem), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyReward)
 				salesOrders.DELETE("/:id/reward", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemoveReward)
+				// Tukar poin loyalti jadi diskon (Fase 1b) = gate fitur plan Pro+; lepas selalu boleh.
+				salesOrders.POST("/:id/apply-points", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipRewardRedeem), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPoints)
+				salesOrders.DELETE("/:id/points", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePoints)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.SalesHandler.Cancel)
@@ -604,6 +607,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					loy.GET("/cards", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.ListCards)
 					loy.GET("/cards/:id/ledger", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.CardLedger)
 					loy.POST("/scan", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.Scan)
+					loy.GET("/points", middleware.RequirePermission(tenant.PermissionCustomersRead), cfg.LoyaltyHandler.PointsBalance)
 				}
 			}
 

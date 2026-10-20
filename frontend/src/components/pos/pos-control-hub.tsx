@@ -221,6 +221,7 @@ export type POSSalesOrderDetail = {
   resource_id: string;
   order_number?: string;
   resource_name?: string;
+  customer_id?: string | null;
   customer_name?: string;
   customer_phone?: string;
   status?: string;
@@ -231,6 +232,8 @@ export type POSSalesOrderDetail = {
   pricing_rule_discount?: number;
   promo_code?: string | null;
   reward_redeemed_at?: string | null;
+  loyalty_points_used?: number;
+  loyalty_points_redeemed_at?: string | null;
   grand_total?: number;
   paid_amount?: number;
   balance_due?: number;
@@ -2228,6 +2231,9 @@ function DirectSaleControlHub({
   const [busy, setBusy] = useState(false);
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [promoInput, setPromoInput] = useState("");
+  // Tukar poin loyalti (Fase 1b): saldo poin pelanggan terpilih + input jumlah tukar.
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number } | null>(null);
+  const [pointsInput, setPointsInput] = useState("");
   // Paritas mobile: "Bayar & tutup" buka sheet metode bayar; "Tambah item" buka katalog.
   const [payOpen, setPayOpen] = useState(false);
   const [addItemsOpen, setAddItemsOpen] = useState(false);
@@ -2274,9 +2280,11 @@ function DirectSaleControlHub({
   const discountAmount = Number(order.discount_amount || 0);
   const promoCode = order.promo_code || "";
   const hasReward = Boolean(order.reward_redeemed_at);
+  const hasPointsRedeem = Number(order.loyalty_points_used || 0) > 0;
+  const customerId = order.customer_id || "";
   const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
   const events = order.events || [];
-  const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || discountAmount > 0;
+  const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || hasPointsRedeem || discountAmount > 0;
   const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
   const isSettled = balanceDue <= 0 && ["completed", "closed", "paid"].includes(status);
   const showReceiptCta = isSettled && canUseReceiptActions;
@@ -2293,6 +2301,27 @@ function DirectSaleControlHub({
       .then((res) => setReceiptSettings(res.data || null))
       .catch(() => setReceiptSettings(null));
   }, [canUseReceiptActions]);
+
+  // Ambil saldo poin pelanggan untuk opsi tukar poin (Fase 1b). Diam-diam no-op
+  // bila program bukan tipe poin / pelanggan tak punya poin (available=false).
+  useEffect(() => {
+    if (!canEditPromo || !customerId) {
+      setPointsInfo(null);
+      return;
+    }
+    let active = true;
+    api
+      .get(`/admin/loyalty/points`, { params: { customer_id: customerId } })
+      .then((res) => {
+        if (active) setPointsInfo(res.data || null);
+      })
+      .catch(() => {
+        if (active) setPointsInfo(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canEditPromo, customerId, order.id, order.loyalty_points_used, discountAmount]);
 
   const handleMarkPending = async () => {
     try {
@@ -2351,6 +2380,37 @@ function DirectSaleControlHub({
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Gagal melepas reward");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyPoints = async () => {
+    const points = Math.floor(Number(pointsInput));
+    if (!points || points <= 0) return;
+    try {
+      setBusy(true);
+      await api.post(`/sales-orders/${order.id}/apply-points`, { points });
+      await onRefresh("sales_order", order.id);
+      toast.success("Poin ditukar jadi diskon");
+      setPointsInput("");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal menukar poin");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemovePoints = async () => {
+    try {
+      setBusy(true);
+      await api.delete(`/sales-orders/${order.id}/points`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Tukar poin dilepas");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal melepas tukar poin");
     } finally {
       setBusy(false);
     }
@@ -2573,21 +2633,63 @@ function DirectSaleControlHub({
                   </Button>
                 ) : null}
               </div>
+            ) : hasPointsRedeem ? (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    Tukar {Number(order.loyalty_points_used || 0)} poin
+                  </p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
+                </div>
+                {canEditPromo ? (
+                  <Button variant="ghost" onClick={() => void handleRemovePoints()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                    Lepas
+                  </Button>
+                ) : null}
+              </div>
             ) : canEditPromo ? (
-              <div className="mt-3 flex items-center gap-2">
-                <input
-                  value={promoInput}
-                  onChange={(event) => setPromoInput(event.target.value)}
-                  placeholder="Kode promo"
-                  className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                />
-                <Button
-                  onClick={() => void handleApplyPromo()}
-                  disabled={busy || !promoInput.trim()}
-                  className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
-                >
-                  Terapkan
-                </Button>
+              <div className="mt-3 space-y-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={promoInput}
+                    onChange={(event) => setPromoInput(event.target.value)}
+                    placeholder="Kode promo"
+                    className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                  />
+                  <Button
+                    onClick={() => void handleApplyPromo()}
+                    disabled={busy || !promoInput.trim()}
+                    className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                  >
+                    Terapkan
+                  </Button>
+                </div>
+                {pointsInfo?.available ? (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.02]">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Pelanggan punya <span className="font-semibold text-slate-700 dark:text-slate-200">{Number(pointsInfo.balance).toLocaleString("id-ID")} poin</span>
+                      {" "}(Rp{formatIDR(pointsInfo.rp_per_point)}/poin)
+                    </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={pointsInfo.balance}
+                        value={pointsInput}
+                        onChange={(event) => setPointsInput(event.target.value)}
+                        placeholder="Jumlah poin"
+                        className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[var(--bookinaja-500)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                      />
+                      <Button
+                        onClick={() => void handleApplyPoints()}
+                        disabled={busy || !pointsInput || Number(pointsInput) <= 0}
+                        className="h-10 rounded-lg bg-[var(--bookinaja-600)] px-4 text-sm font-semibold text-white hover:bg-[var(--bookinaja-700)]"
+                      >
+                        Tukar poin
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : discountAmount > 0 ? (
               <div className="mt-3 text-sm text-emerald-600 dark:text-emerald-300">Diskon -Rp{formatIDR(discountAmount)}</div>

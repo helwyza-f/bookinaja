@@ -48,6 +48,7 @@ const (
 	ReasonEarnSale     = "earn_sale"
 	ReasonEarnManual   = "earn_manual"
 	ReasonRedeemReward = "redeem_reward"
+	ReasonRedeemPoints = "redeem_points" // tukar poin → diskon checkout (Fase 1b)
 	ReasonReverse      = "reverse"
 )
 
@@ -138,20 +139,20 @@ type LedgerEntry struct {
 
 // CardView = DTO seragam untuk 7 tipe; UI render dari sini (lihat spec §6).
 type CardView struct {
-	Kind       string      `json:"kind"`
-	TenantID   uuid.UUID   `json:"tenant_id"`
-	TenantName string      `json:"tenant_name"`
-	BrandColor string      `json:"brand_color"`
-	Primary    ValueLabel  `json:"primary"`
-	Secondary  string      `json:"secondary,omitempty"`
-	Progress   *Progress   `json:"progress,omitempty"`
-	TierLabel  *string     `json:"tier_label,omitempty"`
-	Status     *string     `json:"status,omitempty"`
-	ValidUntil *time.Time  `json:"valid_until,omitempty"`
+	Kind        string     `json:"kind"`
+	TenantID    uuid.UUID  `json:"tenant_id"`
+	TenantName  string     `json:"tenant_name"`
+	BrandColor  string     `json:"brand_color"`
+	Primary     ValueLabel `json:"primary"`
+	Secondary   string     `json:"secondary,omitempty"`
+	Progress    *Progress  `json:"progress,omitempty"`
+	TierLabel   *string    `json:"tier_label,omitempty"`
+	Status      *string    `json:"status,omitempty"`
+	ValidUntil  *time.Time `json:"valid_until,omitempty"`
 	RewardReady bool       `json:"reward_ready"`
 	RewardLabel string     `json:"reward_label,omitempty"`
-	QRToken    string      `json:"qr_token"`
-	Cardholder string      `json:"cardholder,omitempty"`
+	QRToken     string     `json:"qr_token"`
+	Cardholder  string     `json:"cardholder,omitempty"`
 }
 
 // ValueLabel = angka utama + label kecil pada kartu.

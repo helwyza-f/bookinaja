@@ -67,8 +67,8 @@ const DEFAULT_STAMP: StampConfig = {
   reward_label: "",
 };
 
-type PointsConfig = { earn_per_amount: number; earn_points: number };
-const DEFAULT_POINTS: PointsConfig = { earn_per_amount: 10000, earn_points: 1 };
+type PointsConfig = { earn_per_amount: number; earn_points: number; rp_per_point: number };
+const DEFAULT_POINTS: PointsConfig = { earn_per_amount: 10000, earn_points: 1, rp_per_point: 100 };
 
 export default function LoyaltySetupPage() {
   const router = useRouter();
@@ -145,7 +145,15 @@ export default function LoyaltySetupPage() {
         toast.warning("Poin per kelipatan minimal 1.");
         return;
       }
-      config = { earn_per_amount: points.earn_per_amount, earn_points: points.earn_points };
+      if (points.rp_per_point < 1) {
+        toast.warning("Nilai tukar minimal Rp1 per poin.");
+        return;
+      }
+      config = {
+        earn_per_amount: points.earn_per_amount,
+        earn_points: points.earn_points,
+        rp_per_point: points.rp_per_point,
+      };
     }
     const payload = {
       kind,
@@ -436,9 +444,21 @@ export default function LoyaltySetupPage() {
                   />
                 </div>
               </div>
+              <div className="space-y-1.5">
+                <Label>Nilai tukar 1 poin (Rp)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={points.rp_per_point}
+                  disabled={featureLocked}
+                  onChange={(e) => setPoints((p) => ({ ...p, rp_per_point: Number(e.target.value) || 0 }))}
+                />
+              </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600 dark:bg-white/[0.03] dark:text-slate-300">
                 Tiap belanja Rp{points.earn_per_amount.toLocaleString("id-ID")} pelanggan dapat{" "}
-                {points.earn_points} poin. Penukaran poin jadi diskon menyusul (Fase 1b).
+                {points.earn_points} poin. Di kasir, 1 poin bisa ditukar jadi diskon Rp
+                {points.rp_per_point.toLocaleString("id-ID")}.
               </div>
 
               <Button onClick={() => void save()} disabled={saving || featureLocked} className="w-full">

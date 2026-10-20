@@ -58,6 +58,30 @@ func TestAccruePoints(t *testing.T) {
 	}
 }
 
+func TestPointsRedeem(t *testing.T) {
+	cfg := PointsConfig{EarnPerAmount: 10000, EarnPoints: 1, RpPerPoint: 100}
+	// Normal: 50 poin diminta, saldo cukup, subtotal cukup → 50 poin = Rp5.000.
+	if used, disc, ok := PointsRedeem(cfg, 120, 50, 1_000_000); !ok || used != 50 || disc != 5000 {
+		t.Fatalf("normal = %v %v %v (want 50, 5000, true)", used, disc, ok)
+	}
+	// Dibatasi saldo: minta 200 tapi hanya punya 120 → pakai 120.
+	if used, disc, ok := PointsRedeem(cfg, 120, 200, 1_000_000); !ok || used != 120 || disc != 12000 {
+		t.Fatalf("clamp balance = %v %v %v (want 120, 12000)", used, disc, ok)
+	}
+	// Dibatasi tagihan: subtotal Rp3.000 @ Rp100/poin → maks 30 poin.
+	if used, disc, ok := PointsRedeem(cfg, 120, 100, 3000); !ok || used != 30 || disc != 3000 {
+		t.Fatalf("clamp bill = %v %v %v (want 30, 3000)", used, disc, ok)
+	}
+	// Saldo nol → tak bisa.
+	if _, _, ok := PointsRedeem(cfg, 0, 10, 1_000_000); ok {
+		t.Fatalf("zero balance should not redeem")
+	}
+	// rp_per_point 0 → tak bisa.
+	if _, _, ok := PointsRedeem(PointsConfig{RpPerPoint: 0}, 100, 10, 1_000_000); ok {
+		t.Fatalf("zero rp_per_point should not redeem")
+	}
+}
+
 func TestValidateConfigPoints(t *testing.T) {
 	if err := ValidateConfig(KindPoints, JSONRaw(`{"earn_per_amount":10000,"earn_points":1}`)); err != nil {
 		t.Fatalf("valid points config rejected: %v", err)

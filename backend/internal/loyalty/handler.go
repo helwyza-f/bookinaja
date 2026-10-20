@@ -162,6 +162,26 @@ func (h *Handler) LookupCard(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GET /admin/loyalty/points?customer_id= — saldo poin pelanggan utk tukar di kasir.
+func (h *Handler) PointsBalance(c *gin.Context) {
+	tenantID, ok := tenantUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tenant tidak valid"})
+		return
+	}
+	customerID, err := uuid.Parse(strings.TrimSpace(c.Query("customer_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "customer_id tidak valid"})
+		return
+	}
+	info, err := h.service.PointsBalance(c.Request.Context(), tenantID, customerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil saldo poin"})
+		return
+	}
+	c.JSON(http.StatusOK, info)
+}
+
 // POST /admin/loyalty/scan
 func (h *Handler) Scan(c *gin.Context) {
 	tenantID, ok := tenantUUIDFromContext(c)

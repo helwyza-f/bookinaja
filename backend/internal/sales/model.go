@@ -46,6 +46,12 @@ type Order struct {
 	// promo); RewardRedeemedAt = penanda credit sudah ditebus saat lunas.
 	MembershipID     *uuid.UUID `db:"membership_id" json:"membership_id,omitempty"`
 	RewardRedeemedAt *time.Time `db:"reward_redeemed_at" json:"reward_redeemed_at,omitempty"`
+	// Tukar poin loyalti di kasir (kolom baru migrasi 000144; wajib dipetakan krn
+	// SELECT so.*). LoyaltyPointsUsed = poin dipotong (diskon di DiscountAmount, XOR
+	// promo/reward); LoyaltyPointsRedeemedAt = penanda ledger negatif sudah ditulis
+	// saat lunas.
+	LoyaltyPointsUsed       int        `db:"loyalty_points_used" json:"loyalty_points_used"`
+	LoyaltyPointsRedeemedAt *time.Time `db:"loyalty_points_redeemed_at" json:"loyalty_points_redeemed_at,omitempty"`
 	// Snapshot aturan harga fleksibel (kolom baru; wajib dipetakan karena setiap
 	// SELECT so.*). BaseSubtotal = jumlah baris sebelum aturan; PricingRuleDiscount
 	// = delta aturan (negatif = turun); PricingRuleSnapshot = jejak ([{name,delta}]).

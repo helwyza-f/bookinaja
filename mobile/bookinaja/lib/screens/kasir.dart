@@ -1214,6 +1214,8 @@ class _CartBody extends StatelessWidget {
           if (!empty) _TableRow(ctrl: ctrl),
           if (!empty) _PromoRow(ctrl: ctrl),
           if (!empty && ctrl.hasCustomer && rewardEnabled) _RewardRow(ctrl: ctrl),
+          if (!empty && ctrl.hasCustomer && rewardEnabled && (ctrl.pointsAvailable || ctrl.hasPoints))
+            _PointsRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
           // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal —
           // harga tetap dikonfirmasi saat pesanan dibuat.
@@ -1295,13 +1297,35 @@ class _CartBody extends StatelessWidget {
                 ],
               ),
             ),
+          if (ctrl.hasPoints && ctrl.pointsDiscount > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Tukar ${ctrl.pointsUsed} poin',
+                      style: BKText.captionN.copyWith(color: BK.ink2),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    '− Rp${rupiah(ctrl.pointsDiscount)}',
+                    style: BKText.captionN.copyWith(
+                      color: BK.live,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
             child: Row(
               children: [
                 const Text('Total', style: BKText.bodyMdN),
                 const Spacer(),
-                if (ctrl.hasRuleEffect || ctrl.hasPromo || ctrl.hasReward) ...[
+                if (ctrl.hasRuleEffect || ctrl.hasPromo || ctrl.hasReward || ctrl.hasPoints) ...[
                   Text(
                     'Rp${rupiah(ctrl.cartTotal)}',
                     style: BKText.bodyMdN.copyWith(
@@ -1715,6 +1739,202 @@ class _RewardRow extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Baris tukar poin loyalti di keranjang kasir (Fase 1b). Hanya tampil bila
+/// pelanggan punya saldo poin. Kosong → "Tukar poin"; terpasang → potongan +
+/// tombol lepas. Poin XOR promo/reward.
+class _PointsRow extends StatelessWidget {
+  const _PointsRow({required this.ctrl});
+  final PosController ctrl;
+
+  Future<void> _open(BuildContext context) async {
+    await _showPosPicker<void>(
+      context,
+      builder: (dialog) => _PosPointsSheet(ctrl: ctrl, dialog: dialog),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final has = ctrl.hasPoints;
+    return InkWell(
+      onTap: (has || ctrl.pointsBusy) ? null : () => _open(context),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        alignment: Alignment.centerLeft,
+        child: Row(
+          children: [
+            Icon(
+              has ? Icons.stars_rounded : Icons.stars_outlined,
+              size: 18,
+              color: has ? BK.accent : BK.ink3,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    has ? 'Tukar ${ctrl.pointsUsed} poin' : 'Tukar poin',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(
+                      color: has ? BK.ink : BK.ink2,
+                    ),
+                  ),
+                  if (has && ctrl.pointsDiscount > 0)
+                    Text('− Rp${rupiah(ctrl.pointsDiscount)}',
+                        style: BKText.hintN.copyWith(color: BK.live))
+                  else if (!has && ctrl.pointsBalance > 0)
+                    Text('Saldo ${ctrl.pointsBalance} poin',
+                        style: BKText.hintN.copyWith(color: BK.ink3)),
+                ],
+              ),
+            ),
+            if (ctrl.pointsBusy)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else if (has)
+              IconButton(
+                tooltip: 'Lepas tukar poin',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                onPressed: () => ctrl.clearCartPoints(),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Sheet input jumlah poin yang ditukar. Server membatasi ke saldo & subtotal.
+class _PosPointsSheet extends StatefulWidget {
+  const _PosPointsSheet({required this.ctrl, this.dialog = false});
+  final PosController ctrl;
+  final bool dialog;
+
+  @override
+  State<_PosPointsSheet> createState() => _PosPointsSheetState();
+}
+
+class _PosPointsSheetState extends State<_PosPointsSheet> {
+  late final TextEditingController _ptsCtrl;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Default: tawarkan pakai seluruh saldo (server tetap membatasi ke subtotal).
+    final bal = widget.ctrl.pointsBalance;
+    _ptsCtrl = TextEditingController(text: bal > 0 ? '$bal' : '');
+  }
+
+  @override
+  void dispose() {
+    _ptsCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply() async {
+    final points = int.tryParse(_ptsCtrl.text.trim()) ?? 0;
+    if (points <= 0) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await widget.ctrl.applyCartPoints(points);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _busy = false;
+        _error = widget.ctrl.pointsError ?? 'Gagal menukar poin';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rp = widget.ctrl.pointsRpPerPoint;
+    final bal = widget.ctrl.pointsBalance;
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.bg,
+        borderRadius: widget.dialog
+            ? BorderRadius.circular(BK.r14)
+            : const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        18,
+        16,
+        18,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Tukar poin', style: BKText.title),
+          const SizedBox(height: 4),
+          Text(
+            'Saldo $bal poin • 1 poin = Rp${rupiah(rp)}. Poin yang melebihi tagihan tidak dipotong.',
+            style: BKText.captionN,
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _ptsCtrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _busy ? null : _apply(),
+            decoration: InputDecoration(
+              hintText: 'Jumlah poin',
+              hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
+              isDense: true,
+              filled: true,
+              fillColor: BK.card2,
+              prefixIcon:
+                  const Icon(Icons.stars_outlined, size: 18, color: BK.ink3),
+              contentPadding:
+                  const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.rSm),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.rSm),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.rSm),
+                borderSide: const BorderSide(color: BK.accent, width: 1.4),
+              ),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: BKText.captionN.copyWith(color: BK.crit)),
+          ],
+          const SizedBox(height: 14),
+          BKButton.primary('Tukar poin',
+              expand: true, size: BKSize.lg, loading: _busy, onPressed: _apply),
+        ],
       ),
     );
   }

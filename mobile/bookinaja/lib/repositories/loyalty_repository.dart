@@ -252,6 +252,7 @@ class LoyaltyProgram {
   // config poin
   final int earnPerAmount; // tiap Rp sekian → earnPoints poin
   final int earnPoints;
+  final int rpPerPoint; // nilai tukar 1 poin (Rp) di kasir (Fase 1b)
 
   const LoyaltyProgram({
     this.kind = 'stamp',
@@ -264,6 +265,7 @@ class LoyaltyProgram {
     this.rewardLabel = '',
     this.earnPerAmount = 10000,
     this.earnPoints = 1,
+    this.rpPerPoint = 100,
   });
 
   factory LoyaltyProgram.fromJson(Map<String, dynamic> j) {
@@ -281,6 +283,7 @@ class LoyaltyProgram {
       rewardLabel: '${cfg['reward_label'] ?? ''}',
       earnPerAmount: (cfg['earn_per_amount'] as num?)?.round() ?? 10000,
       earnPoints: (cfg['earn_points'] as num?)?.round() ?? 1,
+      rpPerPoint: (cfg['rp_per_point'] as num?)?.round() ?? 100,
     );
   }
 
@@ -293,6 +296,7 @@ class LoyaltyProgram {
             ? {
                 'earn_per_amount': earnPerAmount,
                 'earn_points': earnPoints,
+                'rp_per_point': rpPerPoint,
               }
             : {
                 'target': target,
@@ -313,6 +317,7 @@ class LoyaltyProgram {
     String? rewardLabel,
     int? earnPerAmount,
     int? earnPoints,
+    int? rpPerPoint,
   }) =>
       LoyaltyProgram(
         kind: kind ?? this.kind,
@@ -325,6 +330,7 @@ class LoyaltyProgram {
         rewardLabel: rewardLabel ?? this.rewardLabel,
         earnPerAmount: earnPerAmount ?? this.earnPerAmount,
         earnPoints: earnPoints ?? this.earnPoints,
+        rpPerPoint: rpPerPoint ?? this.rpPerPoint,
       );
 }
 

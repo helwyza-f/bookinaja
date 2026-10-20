@@ -175,6 +175,39 @@ func (s *Service) CardViewForCustomer(ctx context.Context, tenantID, customerID 
 	return &v, nil
 }
 
+// PointsInfo = ringkasan saldo poin pelanggan di satu tenant untuk kasir (tukar
+// poin di checkout). Available=false bila program bukan tipe poin / tak aktif.
+type PointsInfo struct {
+	Available  bool    `json:"available"`
+	Balance    float64 `json:"balance"`      // saldo poin pelanggan
+	RpPerPoint int64   `json:"rp_per_point"` // nilai tukar 1 poin (rupiah)
+}
+
+// PointsBalance mengembalikan saldo poin pelanggan di tenant (untuk kasir). Hanya
+// terisi bila program aktif bertipe poin & pelanggan punya kartu.
+func (s *Service) PointsBalance(ctx context.Context, tenantID, customerID uuid.UUID) (*PointsInfo, error) {
+	prog, err := s.repo.GetProgram(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	out := &PointsInfo{}
+	if prog == nil || !prog.Active || prog.Kind != KindPoints {
+		return out, nil
+	}
+	cfg := ParsePointsConfig(prog.Config)
+	out.RpPerPoint = cfg.RpPerPoint
+	card, err := s.repo.GetCard(ctx, tenantID, customerID)
+	if err != nil {
+		return nil, err
+	}
+	if card == nil || card.Counter <= 0 || cfg.RpPerPoint < 1 {
+		return out, nil
+	}
+	out.Available = true
+	out.Balance = card.Counter
+	return out, nil
+}
+
 // MyCards menyusun daftar kartu pelanggan lintas tenant (dompet bertumpuk).
 func (s *Service) MyCards(ctx context.Context, customerID uuid.UUID) ([]CardView, error) {
 	rows, err := s.repo.ListByCustomer(ctx, customerID)

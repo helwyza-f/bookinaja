@@ -99,6 +99,9 @@ func ValidateConfig(kind string, raw []byte) error {
 		if cfg.EarnPoints < 1 {
 			return fmt.Errorf("poin per kelipatan minimal 1")
 		}
+		if cfg.RpPerPoint < 1 {
+			return fmt.Errorf("nilai tukar minimal Rp1 per poin")
+		}
 		return nil
 	default:
 		// Kind belum diimplementasikan: ditolak di service (IsImplemented).
@@ -178,6 +181,37 @@ func RedeemDelta(prog *Program, card *Card) (delta float64, unit string, ok bool
 		return -float64(cfg.Target), UnitStamp, true
 	}
 	return 0, "", false
+}
+
+// PointsRedeem menghitung poin yang dipakai & diskon rupiah untuk permintaan
+// tukar poin di checkout (Fase 1b). Murni; tak menyentuh DB. Aturan:
+//   - tak melebihi saldo poin (balance)
+//   - tak melebihi yang diminta (requestedPoints)
+//   - diskon tak melebihi subtotal efektif (effectiveSubtotal) → poin dibatasi
+//     ke floor(subtotal / rp_per_point) agar tak ada poin terbuang sia-sia
+//
+// ok=false bila tidak ada poin yang bisa ditukar (config/saldo/subtotal nol).
+func PointsRedeem(cfg PointsConfig, balance float64, requestedPoints, effectiveSubtotal int64) (pointsUsed, rpDiscount int64, ok bool) {
+	if cfg.RpPerPoint < 1 || effectiveSubtotal <= 0 {
+		return 0, 0, false
+	}
+	bal := int64(math.Floor(balance))
+	want := requestedPoints
+	if want <= 0 || bal <= 0 {
+		return 0, 0, false
+	}
+	if want > bal {
+		want = bal
+	}
+	// Batasi agar diskon tak melewati tagihan (poin yang tak terpakai tak dipotong).
+	maxByBill := effectiveSubtotal / cfg.RpPerPoint
+	if want > maxByBill {
+		want = maxByBill
+	}
+	if want <= 0 {
+		return 0, 0, false
+	}
+	return want, want * cfg.RpPerPoint, true
 }
 
 // ---------------------------------------------------------------------------

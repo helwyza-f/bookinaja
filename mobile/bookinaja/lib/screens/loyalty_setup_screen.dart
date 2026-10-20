@@ -29,6 +29,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   final _amountCtrl = TextEditingController();
   final _perAmountCtrl = TextEditingController();
   final _pointsCtrl = TextEditingController();
+  final _rpPerPointCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -43,6 +44,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
     _amountCtrl.dispose();
     _perAmountCtrl.dispose();
     _pointsCtrl.dispose();
+    _rpPerPointCtrl.dispose();
     super.dispose();
   }
 
@@ -57,6 +59,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         _amountCtrl.text = _p.minAmount > 0 ? rupiah(_p.minAmount) : '';
         _perAmountCtrl.text = _p.earnPerAmount > 0 ? rupiah(_p.earnPerAmount) : '';
         _pointsCtrl.text = '${_p.earnPoints}';
+        _rpPerPointCtrl.text = _p.rpPerPoint > 0 ? rupiah(_p.rpPerPoint) : '';
         _loading = false;
       });
     } catch (e) {
@@ -88,7 +91,13 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         BkToast.info(context, 'Poin tidak valid', subtitle: 'Poin per kelipatan minimal 1.');
         return;
       }
-      next = _p.copyWith(name: name, earnPerAmount: per, earnPoints: pts);
+      final rpp = int.tryParse(_rpPerPointCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      if (rpp < 1) {
+        BkToast.info(context, 'Nilai tukar tidak valid',
+            subtitle: 'Nilai tukar minimal Rp1 per poin.');
+        return;
+      }
+      next = _p.copyWith(name: name, earnPerAmount: per, earnPoints: pts, rpPerPoint: rpp);
     } else {
       if (_p.active && _rewardCtrl.text.trim().isEmpty) {
         BkToast.info(context, 'Label hadiah wajib',
@@ -387,6 +396,25 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
             ),
           ]),
         ),
+        const Divider(height: 1, color: BK.line),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Nilai tukar 1 poin (Rp)', style: BKText.bodyStrong),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _rpPerPointCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [ThousandsInputFormatter()],
+                enabled: !_busy,
+                onChanged: (_) => setState(() {}),
+                decoration: _dec('mis. 100', prefix: 'Rp '),
+              ),
+            ],
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
           child: Container(
@@ -397,7 +425,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
               borderRadius: BorderRadius.circular(BK.rSm),
             ),
             child: Text(
-              'Penukaran poin jadi diskon di kasir menyusul (Fase 1b).',
+              'Di kasir, poin pelanggan bisa ditukar jadi diskon sesuai nilai tukar ini.',
               style: BKText.captionN.copyWith(color: BK.ink3),
             ),
           ),

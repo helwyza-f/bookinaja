@@ -130,7 +130,8 @@ func main() {
 	// penerima hook earn booking/sale. No-op bila tenant belum punya loyalty_program
 	// aktif, jadi aman dipasang walau tenant lama belum dikonfigurasi.
 	loyaltyRepo := loyalty.NewRepository(db)
-	salesRepo.SetMembershipHook(loyaltyRepo) // accrue/reverse kartu loyalti saat lunas/batal
+	salesRepo.SetMembershipHook(loyaltyRepo)   // accrue/reverse kartu loyalti saat lunas/batal
+	salesRepo.SetPointsRedeemHook(loyaltyRepo) // tukar poin → diskon di kasir (Fase 1b)
 	tablesRepo := tables.NewRepository(db)
 	reservationRepo := reservation.NewRepository(db, rdb)
 	reservationRepo.SetStockHook(inventoryRepo)    // potong/kembali stok F&B booking

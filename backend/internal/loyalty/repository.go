@@ -347,9 +347,9 @@ func (r *Repository) bumpCounterTx(ctx context.Context, tx *sqlx.Tx, cardID uuid
 
 // RedeemResult = hasil tebus hadiah (untuk toast kasir & notif customer).
 type RedeemResult struct {
-	Card        *Card  `json:"card"`
+	Card        *Card    `json:"card"`
 	Program     *Program `json:"program"`
-	RewardLabel string `json:"reward_label"`
+	RewardLabel string   `json:"reward_label"`
 }
 
 // RedeemReward menebus hadiah pada kartu (scan kasir). Validasi kelayakan,
@@ -471,6 +471,142 @@ func (r *Repository) ReleaseRewardTx(ctx context.Context, tx *sqlx.Tx, orderID u
 }
 
 // ---------------------------------------------------------------------------
+// sales.PointsRedeemHook — tukar poin → diskon di order POS (Fase 1b).
+// ---------------------------------------------------------------------------
+
+// PreparePointsRedeem memvalidasi & menghitung tebus poin untuk order kasir:
+// berapa poin dipakai dan nilai diskon rupiahnya. Tidak menulis apa pun (reserve
+// hanya menyimpan kuantitas di order; ledger baru ditulis saat order lunas).
+// err bila program bukan tipe poin / tak aktif / tak ada poin yang bisa ditukar.
+func (r *Repository) PreparePointsRedeem(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (pointsUsed, rpDiscount int64, err error) {
+	prog, err := r.GetProgram(ctx, tenantID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if prog == nil || !prog.Active {
+		return 0, 0, ErrNoActiveProgram
+	}
+	if prog.Kind != KindPoints {
+		return 0, 0, errors.New("tukar poin hanya untuk program tipe poin")
+	}
+	card, err := r.GetCard(ctx, tenantID, customerID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if card == nil || card.Counter <= 0 {
+		return 0, 0, errors.New("pelanggan belum punya poin")
+	}
+	cfg := ParsePointsConfig(prog.Config)
+	used, disc, ok := PointsRedeem(cfg, card.Counter, requestedPoints, effectiveSubtotal)
+	if !ok {
+		return 0, 0, errors.New("poin tidak bisa ditukar untuk order ini")
+	}
+	return used, disc, nil
+}
+
+// RedeemPointsTx menebus poin yang di-reserve pada order (loyalty_points_used)
+// saat order lunas: menulis satu ledger negatif & memotong saldo kartu. Idempoten
+// via idempotency_key (reason:orderID) dan penanda loyalty_points_redeemed_at.
+// No-op bila order tak pakai poin / sudah ditebus / pelanggan tak ada.
+func (r *Repository) RedeemPointsTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var ord struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		TenantID   uuid.UUID  `db:"tenant_id"`
+		Points     int        `db:"loyalty_points_used"`
+		RedeemedAt *time.Time `db:"loyalty_points_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &ord, `
+		SELECT customer_id, tenant_id, COALESCE(loyalty_points_used,0) AS loyalty_points_used,
+		       loyalty_points_redeemed_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ord.Points <= 0 || ord.RedeemedAt != nil || ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
+		return nil
+	}
+	prog, err := r.activeProgramTx(ctx, tx, ord.TenantID)
+	if err != nil {
+		return err
+	}
+	if prog == nil {
+		return nil
+	}
+	card, err := r.ensureCardTx(ctx, tx, prog, *ord.CustomerID)
+	if err != nil {
+		return err
+	}
+	delta := -float64(ord.Points)
+	key := idemKey(ReasonRedeemPoints, &orderID)
+	refType := "sale"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, ord.TenantID, *ord.CustomerID, delta, UnitPoint, ReasonRedeemPoints, &refType, &orderID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = GREATEST(counter + $2, 0), updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE sales_orders SET loyalty_points_redeemed_at = NOW() WHERE id = $1`, orderID)
+	return err
+}
+
+// ReleasePointsTx mengembalikan poin yang sudah ditebus bila order dibatalkan/
+// dihapus setelah lunas. Idempoten via idempotency_key reverse + penanda yang
+// dibersihkan. No-op bila poin belum pernah ditebus.
+func (r *Repository) ReleasePointsTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
+	var ord struct {
+		CustomerID *uuid.UUID `db:"customer_id"`
+		TenantID   uuid.UUID  `db:"tenant_id"`
+		Points     int        `db:"loyalty_points_used"`
+		RedeemedAt *time.Time `db:"loyalty_points_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &ord, `
+		SELECT customer_id, tenant_id, COALESCE(loyalty_points_used,0) AS loyalty_points_used,
+		       loyalty_points_redeemed_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ord.Points <= 0 || ord.RedeemedAt == nil || ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
+		return nil
+	}
+	card, err := r.GetCard(ctx, ord.TenantID, *ord.CustomerID)
+	if err != nil || card == nil {
+		return err
+	}
+	delta := float64(ord.Points)
+	key := "reverse:" + ReasonRedeemPoints + ":" + orderID.String()
+	refType := "sale"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, ord.TenantID, *ord.CustomerID, delta, UnitPoint, ReasonReverse, &refType, &orderID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = counter + $2, updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE sales_orders SET loyalty_points_redeemed_at = NULL WHERE id = $1`, orderID)
+	return err
+}
+
+// ---------------------------------------------------------------------------
 // Ledger helper
 // ---------------------------------------------------------------------------
 
@@ -578,10 +714,10 @@ func (r *Repository) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit 
 // CustomerCardRow = kartu + konteks tenant/program utk app pelanggan (lintas tenant).
 type CustomerCardRow struct {
 	Card
-	Kind       string `db:"kind"`
-	BrandColor string `db:"brand_color"`
+	Kind       string  `db:"kind"`
+	BrandColor string  `db:"brand_color"`
 	ProgramCfg JSONRaw `db:"config"`
-	TenantName string `db:"tenant_name"`
+	TenantName string  `db:"tenant_name"`
 	// snapshot plan (gate, tak diserialisasi).
 	Plan      string     `db:"plan"`
 	PlanStat  string     `db:"subscription_status"`

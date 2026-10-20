@@ -189,12 +189,17 @@ class PosController extends ChangeNotifier {
         ? phone.trim()
         : null;
     notifyListeners();
+    // Perbarui saldo poin untuk menawarkan opsi tukar poin (hanya bila id dikenal).
+    unawaited(refreshPointsBalance());
   }
 
   void clearCustomer() {
     customerId = null;
     customerName = null;
     customerPhone = null;
+    pointsAvailable = false;
+    pointsBalance = 0;
+    pointsRpPerPoint = 0;
     notifyListeners();
   }
 
@@ -289,6 +294,20 @@ class PosController extends ChangeNotifier {
   bool rewardBusy = false; // sedang apply/lepas reward
 
   bool get hasReward => rewardApplied;
+
+  // Tukar poin loyalti di keranjang (Fase 1b). Poin XOR promo/reward. Menempel
+  // pada order pending seperti promo/reward; ikut reset saat keranjang berubah.
+  bool pointsApplied = false; // tukar poin terpasang di order pending
+  int pointsUsed = 0; // jumlah poin yang ditukar
+  int pointsDiscount = 0; // nilai potongan dari poin (positif)
+  String? pointsError; // pesan gagal tukar poin terakhir
+  bool pointsBusy = false; // sedang apply/lepas poin
+  // Saldo poin pelanggan terpilih (untuk menawarkan opsi tukar di kasir).
+  bool pointsAvailable = false;
+  int pointsBalance = 0;
+  int pointsRpPerPoint = 0;
+
+  bool get hasPoints => pointsApplied;
 
   /// Jadwalkan refresh harga efektif setelah keranjang berubah (debounce). Preview
   /// lama langsung dibuang agar UI tak menampilkan angka basi selama menunggu.
@@ -526,6 +545,85 @@ class PosController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tukar poin loyalti pada keranjang (butuh pelanggan terpasang). Order pending
+  /// dibuat dulu; poin XOR promo/reward → server melepas keduanya bila ada.
+  Future<bool> applyCartPoints(int points) async {
+    if (_cart.isEmpty) return false;
+    if (points <= 0) return false;
+    if (!hasCustomer) {
+      pointsError = 'Pilih pelanggan dulu untuk menukar poin';
+      notifyListeners();
+      return false;
+    }
+    pointsBusy = true;
+    pointsError = null;
+    notifyListeners();
+    final createdHere = _pendingOrderId == null;
+    try {
+      final id = await _ensureOrder();
+      final order = await _repo.applyPoints(id, points);
+      pointsApplied = true;
+      pointsUsed = order.loyaltyPointsUsed;
+      pointsDiscount = order.discountAmount;
+      // Poin mengalahkan promo & reward (server sudah melepas keduanya).
+      appliedPromoCode = null;
+      promoDiscount = 0;
+      rewardApplied = false;
+      rewardDiscount = 0;
+      _applyOrderPreview(order);
+      return true;
+    } catch (e) {
+      pointsError = '$e'.replaceFirst('Exception: ', '');
+      if (createdHere) _rollbackFreshOrder();
+      return false;
+    } finally {
+      pointsBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Lepas tukar poin dari keranjang.
+  Future<void> clearCartPoints() async {
+    final id = _pendingOrderId;
+    pointsApplied = false;
+    pointsUsed = 0;
+    pointsDiscount = 0;
+    pointsError = null;
+    if (id != null) {
+      try {
+        final order = await _repo.removePoints(id);
+        _applyOrderPreview(order);
+      } catch (_) {
+        _schedulePricePreview();
+      }
+    } else {
+      _schedulePricePreview();
+    }
+    notifyListeners();
+  }
+
+  /// Ambil saldo poin pelanggan terpilih untuk menawarkan opsi tukar poin.
+  /// No-op diam bila tak ada pelanggan / program bukan tipe poin.
+  Future<void> refreshPointsBalance() async {
+    pointsAvailable = false;
+    pointsBalance = 0;
+    pointsRpPerPoint = 0;
+    final cid = customerId;
+    if (cid == null || cid.isEmpty) {
+      notifyListeners();
+      return;
+    }
+    try {
+      final info = await _repo.pointsBalance(cid);
+      pointsAvailable = info['available'] == true;
+      pointsBalance = (info['balance'] is num) ? (info['balance'] as num).round() : 0;
+      pointsRpPerPoint = (info['rp_per_point'] is num) ? (info['rp_per_point'] as num).round() : 0;
+    } catch (_) {
+      pointsAvailable = false;
+    }
+    notifyListeners();
+  }
+
   /// Reset state promo & reward (dipakai saat keranjang berubah / checkout selesai).
   void _resetPromo() {
     appliedPromoCode = null;
@@ -534,6 +632,10 @@ class PosController extends ChangeNotifier {
     rewardApplied = false;
     rewardDiscount = 0;
     rewardError = null;
+    pointsApplied = false;
+    pointsUsed = 0;
+    pointsDiscount = 0;
+    pointsError = null;
   }
 
   /// Batalkan order pending (best-effort) tanpa memblokir UI. Promo (bila ada)

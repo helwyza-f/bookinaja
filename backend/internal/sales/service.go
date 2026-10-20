@@ -66,6 +66,10 @@ func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, c
 	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
 		return nil, errors.New("order sudah pakai reward — lepas reward dulu untuk memakai promo")
 	}
+	// Poin XOR promo: lepas tukar poin dulu bila aktif.
+	if octx.LoyaltyPointsUsed > 0 {
+		return nil, errors.New("order sudah pakai tukar poin — lepas poin dulu untuk memakai promo")
+	}
 	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
 		TenantID:   tenantID,
 		StartTime:  time.Now(),
@@ -113,6 +117,9 @@ func (s *Service) ApplyReward(ctx context.Context, tenantID, orderID uuid.UUID) 
 	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
 		return nil, errors.New("order sudah pakai promo — lepas promo dulu untuk memakai reward")
 	}
+	if octx.LoyaltyPointsUsed > 0 {
+		return nil, errors.New("order sudah pakai tukar poin — lepas poin dulu untuk memakai reward")
+	}
 	if err := s.repo.ApplyReward(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal)); err != nil {
 		return nil, err
 	}
@@ -122,6 +129,44 @@ func (s *Service) ApplyReward(ctx context.Context, tenantID, orderID uuid.UUID) 
 // RemoveReward melepas reward dari order kasir & mengembalikan credit.
 func (s *Service) RemoveReward(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
 	if err := s.repo.RemoveOrderReward(ctx, tenantID, orderID); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
+}
+
+// ApplyPoints menukar poin loyalti pelanggan sebagai diskon pada order kasir yang
+// belum lunas (poin XOR promo/reward). Poin disimpan sbg kuantitas; baru dipotong
+// dari saldo (ledger) saat order lunas, atau dibatalkan bila dilepas.
+func (s *Service) ApplyPoints(ctx context.Context, tenantID, orderID uuid.UUID, points int64) (*Order, error) {
+	if points <= 0 {
+		return nil, errors.New("jumlah poin harus lebih dari 0")
+	}
+	octx, err := s.repo.LoadPromoOrderContext(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
+		octx.Status == "paid" || octx.Status == "cancelled" {
+		return nil, errors.New("order sudah lunas/selesai — poin tak bisa ditukar")
+	}
+	if octx.CustomerID == nil || *octx.CustomerID == uuid.Nil {
+		return nil, errors.New("pilih pelanggan dulu untuk menukar poin")
+	}
+	if octx.PromoID != nil && *octx.PromoID != uuid.Nil {
+		return nil, errors.New("order sudah pakai promo — lepas promo dulu untuk menukar poin")
+	}
+	if octx.MembershipID != nil && *octx.MembershipID != uuid.Nil {
+		return nil, errors.New("order sudah pakai reward — lepas reward dulu untuk menukar poin")
+	}
+	if _, _, err := s.repo.ApplyPoints(ctx, tenantID, orderID, *octx.CustomerID, int64(octx.EffectiveSubtotal), points); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, tenantID, orderID)
+}
+
+// RemovePoints melepas tukar poin dari order kasir.
+func (s *Service) RemovePoints(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	if err := s.repo.RemoveOrderPoints(ctx, tenantID, orderID); err != nil {
 		return nil, err
 	}
 	return s.repo.GetByID(ctx, tenantID, orderID)
