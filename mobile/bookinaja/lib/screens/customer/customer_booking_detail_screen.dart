@@ -424,7 +424,11 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       return 'Pakai tombol di bawah untuk perpanjang durasi atau mengakhiri sesi.';
     }
     if (s == 'completed' && d.balanceDue > 0) {
-      return 'Sesi selesai. Lanjutkan pelunasan lewat tombol pembayaran.';
+      // Bayar online hanya untuk pending/partial_paid; selain itu dilunasi di lokasi.
+      final online = p == 'pending' || p == 'partial_paid' || p == 'failed' || p == 'expired';
+      return online
+          ? 'Sesi selesai. Lanjutkan pelunasan lewat tombol pembayaran.'
+          : 'Sesi selesai. Masih ada sisa tagihan Rp${rupiah(d.balanceDue)} — lunasi di tempat/kasir.';
     }
     if (s == 'completed') {
       return 'Booking selesai dan tidak ada langkah yang tertinggal.';
@@ -647,9 +651,24 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-              child: Text(_paymentHint(d),
-                  style: BKText.captionN.copyWith(color: BK.accent, height: 1.45)),
+              decoration: BoxDecoration(
+                color: _hasOutstanding(d) ? BK.pendSoft : BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_hasOutstanding(d)) ...[
+                    const Icon(Icons.info_outline_rounded, size: 16, color: BK.gold),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(_paymentHint(d),
+                        style: BKText.captionN.copyWith(
+                            color: _hasOutstanding(d) ? BK.ink2 : BK.accent, height: 1.45)),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -674,9 +693,16 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
       case 'pending':
         return 'Selesaikan pembayaran sesuai metode yang dipilih agar booking bisa diproses.';
       default:
+        // Bayar di tempat (mode none) & belum lunas → beri tahu sisa tagihannya.
+        if (d.balanceDue > 0) {
+          return 'Belum lunas. Sisa tagihan Rp${rupiah(d.balanceDue)} — bayar langsung di tempat/kasir saat datang.';
+        }
         return 'Status pembayaran berubah otomatis setelah kamu bayar atau admin memverifikasi.';
     }
   }
+
+  // Belum lunas dgn sisa tagihan → callout menonjol (amber), biar customer sadar.
+  bool _hasOutstanding(BookingDetail d) => !d.isPaymentSettled && d.balanceDue > 0;
 
   // --- Riwayat bukti/percobaan pembayaran ---
   Widget _attemptsCard(BookingDetail d) {
