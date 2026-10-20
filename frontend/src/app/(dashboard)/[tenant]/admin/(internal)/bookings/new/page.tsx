@@ -159,6 +159,12 @@ export default function NewManualBookingPage() {
     final_amount?: number;
   } | null>(null);
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
+  // Tukar poin loyalti (Fase 1b). Poin XOR promo. Saldo diambil saat pelanggan
+  // terdeteksi (butuh customer_id dari validate-customer).
+  const [customerId, setCustomerId] = useState("");
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number } | null>(null);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
+  const [pointsInput, setPointsInput] = useState("");
   // Walk-in mode dihapus — semua booking mengikuti lifecycle terjadwal
   // (pending/DP → aktivasi manual). Tetap useState (tanpa setter) agar tipe
   // union terjaga & percabangan lama type-check, selalu resolve ke "scheduled".
@@ -325,6 +331,9 @@ export default function NewManualBookingPage() {
   useEffect(() => {
     if (custPhone.length < 9) {
       setIsReturning(false);
+      setCustomerId("");
+      setPointsInfo(null);
+      setPointsToRedeem(0);
       return;
     }
     const timer = setTimeout(async () => {
@@ -336,8 +345,24 @@ export default function NewManualBookingPage() {
           setIsReturning(true);
           setCustName(resExist.data.name);
           toast.info(`Pelanggan Terdaftar: ${resExist.data.name}`);
+          const cid = resExist.data.id ? String(resExist.data.id) : "";
+          setCustomerId(cid);
+          // Ambil saldo poin untuk opsi tukar poin (diam-diam no-op bila bukan poin).
+          if (cid) {
+            try {
+              const pres = await api.get(`/admin/loyalty/points`, { params: { customer_id: cid } });
+              setPointsInfo(pres.data || null);
+            } catch {
+              setPointsInfo(null);
+            }
+          } else {
+            setPointsInfo(null);
+          }
         } else {
           setIsReturning(false);
+          setCustomerId("");
+          setPointsInfo(null);
+          setPointsToRedeem(0);
         }
       } catch {
         setIsReturning(false);
@@ -491,11 +516,25 @@ export default function NewManualBookingPage() {
     return selectedItem.price * durationValue + addonsPrice;
   };
 
-  const totalAfterPromo = () =>
-    promoPreview?.valid ? Number(promoPreview.final_amount || 0) : calculateTotal();
+  // Diskon tukar poin (client, dibatasi ke subtotal). Server menerapkan otentik.
+  const maxRedeemablePoints =
+    pointsInfo?.available && pointsInfo.rp_per_point > 0
+      ? Math.min(pointsInfo.balance, Math.floor(calculateTotal() / pointsInfo.rp_per_point))
+      : 0;
+  const pointsDiscount =
+    pointsToRedeem > 0 && pointsInfo
+      ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
+      : 0;
+
+  const totalAfterPromo = () => {
+    if (promoPreview?.valid) return Number(promoPreview.final_amount || 0);
+    return Math.max(calculateTotal() - pointsDiscount, 0);
+  };
 
   useEffect(() => {
     setPromoPreview(null);
+    setPointsToRedeem(0);
+    setPointsInput("");
   }, [selectedResourceId, selectedMainId, effectiveSelectedAddons, selectedTime, date, durationValue]);
 
   const handlePromoPreview = async () => {
@@ -515,6 +554,8 @@ export default function NewManualBookingPage() {
       });
       setPromoPreview(res.data);
       if (res.data?.valid) {
+        setPointsToRedeem(0); // promo XOR poin
+        setPointsInput("");
         toast.success("Promo berhasil diterapkan.");
       } else {
         toast.error(res.data?.message || "Promo tidak berlaku.");
@@ -548,6 +589,7 @@ export default function NewManualBookingPage() {
         duration: durationValue,
         booking_mode: bookingMode,
         promo_code: promoPreview?.valid ? promoCode.trim().toUpperCase() : "",
+        ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
       });
       toast.success(
         bookingMode === "walkin"
@@ -1080,6 +1122,66 @@ export default function NewManualBookingPage() {
                 )}
               </div>
 
+              {/* TUKAR POIN (Fase 1b) — hanya bila pelanggan punya saldo poin & tak pakai promo */}
+              {pointsInfo?.available && !promoPreview?.valid ? (
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold text-slate-400 dark:text-slate-300">
+                    Tukar Poin
+                  </p>
+                  {pointsToRedeem > 0 ? (
+                    <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-200">
+                        Tukar {pointsToRedeem} poin · −Rp{pointsDiscount.toLocaleString()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => { setPointsToRedeem(0); setPointsInput(""); }}
+                        className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-300"
+                      >
+                        Lepas
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+                        <Input
+                          type="number"
+                          min={1}
+                          max={maxRedeemablePoints}
+                          value={pointsInput}
+                          onChange={(e) => setPointsInput(e.target.value)}
+                          placeholder="Jumlah poin"
+                          className="h-10 rounded-lg border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5"
+                        />
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            const n = Math.min(Math.max(Math.floor(Number(pointsInput) || 0), 0), maxRedeemablePoints);
+                            if (n > 0) setPointsToRedeem(n);
+                          }}
+                          disabled={!pointsInput || Number(pointsInput) <= 0}
+                          className="h-10 rounded-lg bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]"
+                        >
+                          Tukar
+                        </Button>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Saldo {pointsInfo.balance.toLocaleString()} poin · 1 poin = Rp{pointsInfo.rp_per_point.toLocaleString()}
+                        {maxRedeemablePoints > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => { setPointsToRedeem(maxRedeemablePoints); setPointsInput(String(maxRedeemablePoints)); }}
+                            className="ml-2 font-medium text-[var(--bookinaja-600)] hover:underline dark:text-[var(--bookinaja-300)]"
+                          >
+                            Pakai maks ({maxRedeemablePoints})
+                          </button>
+                        ) : null}
+                      </p>
+                    </>
+                  )}
+                </div>
+              ) : null}
+
               {/* TOTAL BILL */}
               <div className="relative space-y-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-white/5 dark:bg-white/5 md:p-5">
                 <div className="relative z-10">
@@ -1092,6 +1194,11 @@ export default function NewManualBookingPage() {
                 {promoPreview?.valid && (
                   <p className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
                     Diskon Rp{Number(promoPreview.discount_amount || 0).toLocaleString()}
+                  </p>
+                )}
+                {!promoPreview?.valid && pointsDiscount > 0 && (
+                  <p className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
+                    Tukar poin −Rp{pointsDiscount.toLocaleString()}
                   </p>
                 )}
                 <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">

@@ -92,16 +92,16 @@ class CustomersRepository {
 
   /// Cek pelanggan by nomor (CRM). GET /public/validate-customer?phone=
   /// Balik {name, tier} kalau terdaftar, null kalau baru.
-  Future<({String name, String tier})?> validate(String phone) async {
+  Future<({String id, String name, String tier})?> validate(String phone) async {
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       // Contoh: nomor diawali 0812 dianggap pelanggan lama.
-      if (phone.startsWith('0812')) return (name: 'Sarah Wijaya', tier: 'vip');
+      if (phone.startsWith('0812')) return (id: '', name: 'Sarah Wijaya', tier: 'vip');
       return null;
     }
     final res = await _api.get('/public/validate-customer?phone=${Uri.encodeComponent(phone)}');
     if (res is! Map || res['name'] == null) return null;
-    return (name: '${res['name']}', tier: '${res['tier'] ?? 'reguler'}');
+    return (id: '${res['id'] ?? ''}', name: '${res['name']}', tier: '${res['tier'] ?? 'reguler'}');
   }
 
   /// Cek format/keaktifan nomor WhatsApp. GET /public/validate-phone?phone=

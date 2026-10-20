@@ -30,6 +30,7 @@ class CustomerBookingController extends ChangeNotifier {
     // ganti paket lewat pemilih di atas. (Dulu hanya auto-pilih saat 1 paket →
     // booking dari peek jadi kosong ketika paket >1.)
     if (packages.isNotEmpty) pkg = packages.first;
+    unawaited(_loadPoints());
   }
   final CustomerReservationRepository _repo;
   final TenantProfile tenant;
@@ -65,6 +66,31 @@ class CustomerBookingController extends ChangeNotifier {
   bool checkingPromo = false;
   String promoCodeApplied = '';
 
+  // Tukar poin loyalti (Fase 1b). Poin XOR promo. Saldo diambil sekali saat init
+  // (hanya customer login + program tipe poin). Diskon dihitung client utk tampilan;
+  // server membatasi otentik saat create.
+  bool pointsAvailable = false;
+  int pointsBalance = 0;
+  int rpPerPoint = 0;
+  int pointsToRedeem = 0; // poin yang dipilih customer utk ditukar (0 = tak pakai)
+  bool get hasPoints => pointsToRedeem > 0;
+
+  /// Diskon rupiah dari poin terpilih, dibatasi ke subtotal berjalan (preview/est).
+  int get pointsDiscount {
+    if (pointsToRedeem <= 0 || rpPerPoint <= 0) return 0;
+    final sub = preview?.grandTotal ?? total;
+    final disc = pointsToRedeem * rpPerPoint;
+    return disc > sub ? sub : disc;
+  }
+
+  /// Poin maksimum yang berguna (dibatasi saldo & subtotal / nilai tukar).
+  int get maxRedeemablePoints {
+    if (!pointsAvailable || rpPerPoint <= 0) return 0;
+    final sub = preview?.grandTotal ?? total;
+    final byBill = sub ~/ rpPerPoint;
+    return pointsBalance < byBill ? pointsBalance : byBill;
+  }
+
   bool submitting = false;
   String? submitError;
   Object? submitException;
@@ -77,8 +103,13 @@ class CustomerBookingController extends ChangeNotifier {
   bool previewFailed = false;
   bool pricingRuleSeen = false;
 
-  /// Total yang ditampilkan: pakai server bila tersedia, else estimasi client.
-  int get displayTotal => preview?.grandTotal ?? grandTotal;
+  /// Total yang ditampilkan: pakai server bila tersedia, else estimasi client,
+  /// dikurangi diskon tukar poin (server menerapkan otentik saat create).
+  int get displayTotal {
+    final base = preview?.grandTotal ?? grandTotal;
+    final t = base - pointsDiscount;
+    return t < 0 ? 0 : t;
+  }
 
   /// Nominal yang dibayar sekarang (DP bila ada, else total). Null sebelum preview.
   int? get amountDueNow => preview?.amountDueNow;
@@ -354,6 +385,7 @@ class CustomerBookingController extends ChangeNotifier {
       );
       promo = res;
       promoCodeApplied = res.valid ? trimmed.toUpperCase() : '';
+      if (res.valid) pointsToRedeem = 0; // promo XOR poin
     } catch (_) {
       promo = (
         valid: false,
@@ -372,6 +404,40 @@ class CustomerBookingController extends ChangeNotifier {
   void _resetPromo() {
     promo = null;
     promoCodeApplied = '';
+    pointsToRedeem = 0; // subtotal berubah → tukar poin di-reset (clamp bisa basi)
+  }
+
+  /// Ambil saldo poin customer di tenant ini (sekali saat init). No-op bila
+  /// belum login / program bukan poin.
+  Future<void> _loadPoints() async {
+    try {
+      final info = await _repo.pointsAtTenant(tenant.id);
+      pointsAvailable = info.available;
+      pointsBalance = info.balance;
+      rpPerPoint = info.rpPerPoint;
+      notifyListeners();
+    } catch (_) {
+      // abaikan — opsi tukar poin tak muncul
+    }
+  }
+
+  /// Pilih jumlah poin yang ditukar (clamp ke maksimum berguna). Poin XOR promo.
+  void setPointsToRedeem(int points) {
+    final max = maxRedeemablePoints;
+    var p = points;
+    if (p < 0) p = 0;
+    if (p > max) p = max;
+    pointsToRedeem = p;
+    if (p > 0) {
+      promo = null; // poin XOR promo
+      promoCodeApplied = '';
+    }
+    notifyListeners();
+  }
+
+  void clearPoints() {
+    pointsToRedeem = 0;
+    notifyListeners();
   }
 
   /// Buat booking. Kembalikan hasil (id) atau null bila gagal.
@@ -394,6 +460,7 @@ class CustomerBookingController extends ChangeNotifier {
         startLocal: _startLocal(),
         durationUnits: duration,
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
+        loyaltyPoints: hasPoints ? pointsToRedeem : 0,
       );
       submitting = false;
       notifyListeners();

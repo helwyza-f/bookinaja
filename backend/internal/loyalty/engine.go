@@ -241,6 +241,9 @@ func BuildView(prog *Program, card *Card, tenantName, cardholder string) CardVie
 		v.RewardReady = card.Counter >= float64(cfg.Target)
 	case KindPoints:
 		v.Primary = ValueLabel{Value: trimFloat(card.Counter), Label: "POIN"}
+		cfg := ParsePointsConfig(prog.Config)
+		v.PointsBalance = card.Counter
+		v.RpPerPoint = cfg.RpPerPoint
 	default:
 		v.Primary = ValueLabel{Value: trimFloat(card.Counter), Label: strings.ToUpper(prog.Kind)}
 	}

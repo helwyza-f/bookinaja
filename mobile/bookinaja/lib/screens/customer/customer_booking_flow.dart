@@ -43,6 +43,7 @@ class CustomerBookingFlow extends StatefulWidget {
 class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   late final CustomerBookingController _c;
   final _promo = TextEditingController();
+  final _points = TextEditingController();
   final _dateScroll = ScrollController();
 
   static const double _dateItemExtent = 62 + 8; // lebar chip + separator
@@ -132,6 +133,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   @override
   void dispose() {
     _promo.dispose();
+    _points.dispose();
     _dateScroll.dispose();
     _c.dispose();
     super.dispose();
@@ -393,6 +395,10 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                               ],
                               _label('PROMO (OPSIONAL)'),
                               _promoRow(c),
+                              if (c.pointsAvailable) ...[
+                                _label('TUKAR POIN (OPSIONAL)'),
+                                _pointsRow(c),
+                              ],
                               // RINGKASAN & syarat slot-lock dipindah ke sheet/dialog
                               // konfirmasi (dibuka dari CTA "Ke pembayaran") agar
                               // scroll tak padat & ada gate review sebelum bayar.
@@ -1152,6 +1158,109 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         ),
     ],
   );
+
+  Widget _pointsRow(CustomerBookingController c) {
+    final applied = c.hasPoints;
+    if (applied) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.line),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.stars_rounded, size: 18, color: BK.accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Tukar ${c.pointsToRedeem} poin · −Rp${rupiah(c.pointsDiscount)}',
+                style: BKText.bodyMd.copyWith(color: BK.live, fontWeight: FontWeight.w600),
+              ),
+            ),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.crit,
+                side: const BorderSide(color: BK.line),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              ),
+              onPressed: () {
+                _points.clear();
+                c.clearPoints();
+              },
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _points,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  hintText: 'Jumlah poin',
+                  isDense: true,
+                  filled: true,
+                  fillColor: BK.card,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: const BorderSide(color: BK.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: const BorderSide(color: BK.line),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.accent,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              ),
+              onPressed: () => c.setPointsToRedeem(int.tryParse(_points.text.trim()) ?? 0),
+              child: const Text('Pakai', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Saldo ${c.pointsBalance} poin · 1 poin = Rp${rupiah(c.rpPerPoint)}',
+                  style: BKText.captionN.copyWith(color: BK.ink2),
+                ),
+              ),
+              if (c.maxRedeemablePoints > 0)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    foregroundColor: BK.accent,
+                  ),
+                  onPressed: () {
+                    final max = c.maxRedeemablePoints;
+                    _points.text = '$max';
+                    c.setPointsToRedeem(max);
+                  },
+                  child: Text('Pakai maks (${c.maxRedeemablePoints})', style: BKText.bodyMd),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Future<void> _loadBogoBadge() async {
     if (widget.tenant.id.isEmpty) return;

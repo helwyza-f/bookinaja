@@ -36,7 +36,28 @@ class CreateBookingController extends ChangeNotifier {
   String _tenantId = ''; // untuk preview promo
 
   /// Pelanggan terdeteksi dari nomor WA (CRM). Null kalau baru.
-  ({String name, String tier})? foundCustomer;
+  ({String id, String name, String tier})? foundCustomer;
+
+  // Tukar poin loyalti (Fase 1b). Poin XOR promo. Saldo diambil saat pelanggan
+  // terdeteksi (butuh id). Diskon dihitung client utk tampilan; server otentik.
+  bool pointsAvailable = false;
+  int pointsBalance = 0;
+  int rpPerPoint = 0;
+  int pointsToRedeem = 0;
+  bool get hasPoints => pointsToRedeem > 0;
+
+  int get pointsDiscount {
+    if (pointsToRedeem <= 0 || rpPerPoint <= 0) return 0;
+    final sub = effectiveBase;
+    final disc = pointsToRedeem * rpPerPoint;
+    return disc > sub ? sub : disc;
+  }
+
+  int get maxRedeemablePoints {
+    if (!pointsAvailable || rpPerPoint <= 0) return 0;
+    final byBill = effectiveBase ~/ rpPerPoint;
+    return pointsBalance < byBill ? pointsBalance : byBill;
+  }
 
   // Status validasi nomor WA + apakah pelanggan lama (mengikuti web).
   PhoneStatus phoneStatus = PhoneStatus.idle;
@@ -104,9 +125,13 @@ class CreateBookingController extends ChangeNotifier {
   /// Harga efektif sebelum promo (aturan harga sudah diterapkan bila ada).
   int get effectiveBase => preview?.grandTotal ?? total;
 
-  /// Total setelah promo (kalau ada & valid). Dipakai di ringkasan & submit bar.
-  int get grandTotal =>
-      (promo?.valid ?? false) ? promo!.finalAmount : effectiveBase;
+  /// Total setelah promo (kalau ada & valid) atau setelah tukar poin (XOR promo).
+  /// Dipakai di ringkasan & submit bar.
+  int get grandTotal {
+    if (promo?.valid ?? false) return promo!.finalAmount;
+    final t = effectiveBase - pointsDiscount;
+    return t < 0 ? 0 : t;
+  }
 
   /// Ada efek aturan harga pada pilihan ini?
   bool get hasRuleEffect => preview?.hasRuleEffect ?? false;
@@ -284,10 +309,12 @@ class CreateBookingController extends ChangeNotifier {
         isReturning = true;
         phoneStatus = PhoneStatus.valid;
         notifyListeners();
+        unawaited(_loadPoints(found.id));
         return found.name;
       }
       foundCustomer = null;
       isReturning = false;
+      _clearPointsState();
       final ok = await _customers.validatePhone(trimmed);
       phoneStatus = ok ? PhoneStatus.valid : PhoneStatus.invalid;
     } catch (_) {
@@ -320,6 +347,7 @@ class CreateBookingController extends ChangeNotifier {
       );
       promo = res;
       promoCodeApplied = res.valid ? trimmed.toUpperCase() : '';
+      if (res.valid) pointsToRedeem = 0; // promo XOR poin
     } catch (_) {
       promo = (
         valid: false,
@@ -334,10 +362,52 @@ class CreateBookingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ambil saldo poin pelanggan (admin) utk tawaran tukar poin. No-op bila id kosong.
+  Future<void> _loadPoints(String customerId) async {
+    _clearPointsState();
+    if (customerId.isEmpty) return;
+    try {
+      final info = await _bookings.pointsBalance(customerId);
+      pointsAvailable = info.available;
+      pointsBalance = info.balance;
+      rpPerPoint = info.rpPerPoint;
+      notifyListeners();
+    } catch (_) {
+      // abaikan
+    }
+  }
+
+  void _clearPointsState() {
+    pointsAvailable = false;
+    pointsBalance = 0;
+    rpPerPoint = 0;
+    pointsToRedeem = 0;
+  }
+
+  /// Pilih jumlah poin yang ditukar (clamp ke maksimum berguna). Poin XOR promo.
+  void setPointsToRedeem(int points) {
+    final max = maxRedeemablePoints;
+    var p = points;
+    if (p < 0) p = 0;
+    if (p > max) p = max;
+    pointsToRedeem = p;
+    if (p > 0) {
+      promo = null;
+      promoCodeApplied = '';
+    }
+    notifyListeners();
+  }
+
+  void clearPoints() {
+    pointsToRedeem = 0;
+    notifyListeners();
+  }
+
   // Batalkan promo yang sudah diterapkan (dipanggil saat pilihan berubah).
   void _resetPromo() {
     if (promo != null) promo = null;
     promoCodeApplied = '';
+    pointsToRedeem = 0; // subtotal berubah → tukar poin di-reset
     _schedulePreview();
   }
 
@@ -497,9 +567,11 @@ class CreateBookingController extends ChangeNotifier {
     required String name,
     required String phone,
     String tier = '',
+    String id = '',
   }) {
-    foundCustomer = name.isNotEmpty ? (name: name, tier: tier) : null;
+    foundCustomer = name.isNotEmpty ? (id: id, name: name, tier: tier) : null;
     notifyListeners();
+    if (name.isNotEmpty) unawaited(_loadPoints(id));
   }
 
   /// Muat daftar pelanggan (untuk picker "pilih dari daftar").
@@ -539,6 +611,7 @@ class CreateBookingController extends ChangeNotifier {
         startLocal: startLocal,
         durationUnits: duration,
         promoCode: promoApplied,
+        loyaltyPoints: hasPoints ? pointsToRedeem : 0,
       );
       submitting = false;
       notifyListeners();

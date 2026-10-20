@@ -215,6 +215,22 @@ class CustomerReservationRepository {
     return BookingPreview.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
+  /// Saldo poin customer login di tenant (untuk tukar poin saat booking, Fase 1b).
+  /// available=false bila belum login / program bukan poin / belum ada saldo.
+  Future<({bool available, int balance, int rpPerPoint})> pointsAtTenant(String tenantId) async {
+    try {
+      final res = await _api.get(
+          '/user/me/loyalty/card?tenant_id=${Uri.encodeQueryComponent(tenantId)}');
+      if (res is! Map) return (available: false, balance: 0, rpPerPoint: 0);
+      final kind = '${res['kind'] ?? ''}';
+      final bal = (res['points_balance'] as num?)?.round() ?? 0;
+      final rpp = (res['rp_per_point'] as num?)?.round() ?? 0;
+      return (available: kind == 'points' && bal > 0 && rpp > 0, balance: bal, rpPerPoint: rpp);
+    } catch (_) {
+      return (available: false, balance: 0, rpPerPoint: 0);
+    }
+  }
+
   /// POST `/public/bookings?slug=<tenantSlug>` — buat booking. Tenant di-resolve
   /// dari query slug (TenantIdentifier). Status default backend: pending.
   Future<CreatedBooking> createBooking({
@@ -226,6 +242,7 @@ class CustomerReservationRepository {
     required DateTime startLocal,
     required int durationUnits,
     String promoCode = '',
+    int loyaltyPoints = 0,
   }) async {
     final res = await _api.post('/public/bookings?slug=${Uri.encodeQueryComponent(tenantSlug)}', body: {
       'resource_id': resourceId,
@@ -236,6 +253,7 @@ class CustomerReservationRepository {
       'duration': durationUnits,
       'booking_mode': 'scheduled',
       'promo_code': promoCode,
+      if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
     });
     final map = res is Map ? res : const {};
     final booking = map['booking'] is Map ? map['booking'] as Map : const {};

@@ -54,6 +54,7 @@ class _FlowState extends State<_Flow> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _promo = TextEditingController();
+  final _points = TextEditingController();
   final _scroll = ScrollController();
   String _resQuery = '';
   String _resCat = 'Semua';
@@ -133,6 +134,7 @@ class _FlowState extends State<_Flow> {
     _name.dispose();
     _phone.dispose();
     _promo.dispose();
+    _points.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -165,7 +167,7 @@ class _FlowState extends State<_Flow> {
   Future<void> _pickFromList(CreateBookingController c) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final selected =
-        await showModalBottomSheet<({String name, String phone, String tier})>(
+        await showModalBottomSheet<({String id, String name, String phone, String tier})>(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
@@ -178,6 +180,7 @@ class _FlowState extends State<_Flow> {
       name: selected.name,
       phone: selected.phone,
       tier: selected.tier,
+      id: selected.id,
     );
   }
 
@@ -605,6 +608,10 @@ class _FlowState extends State<_Flow> {
                           !_twoPanel(context)) ...[
                         _label('PROMO (OPSIONAL)'),
                         _promoRow(c),
+                        if (c.pointsAvailable) ...[
+                          _label('TUKAR POIN (OPSIONAL)'),
+                          _pointsRow(c),
+                        ],
 
                         _label('RINGKASAN'),
                         BKCard(
@@ -986,6 +993,109 @@ class _FlowState extends State<_Flow> {
     ],
   );
 
+  // Baris tukar poin loyalti (Fase 1b). Poin XOR promo.
+  Widget _pointsRow(CreateBookingController c) {
+    if (c.hasPoints) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.card,
+          borderRadius: BorderRadius.circular(BK.rSm),
+          border: Border.all(color: BK.line),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.stars_rounded, size: 18, color: BK.accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Tukar ${c.pointsToRedeem} poin · −Rp${rupiah(c.pointsDiscount)}',
+                style: BKText.bodyMd.copyWith(color: BK.live, fontWeight: FontWeight.w600),
+              ),
+            ),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.crit,
+                side: const BorderSide(color: BK.line),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              ),
+              onPressed: () {
+                _points.clear();
+                c.clearPoints();
+              },
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _points,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  hintText: 'Jumlah poin',
+                  isDense: true,
+                  filled: true,
+                  fillColor: BK.card,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: const BorderSide(color: BK.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    borderSide: const BorderSide(color: BK.line),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.accent,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              ),
+              onPressed: () => c.setPointsToRedeem(int.tryParse(_points.text.trim()) ?? 0),
+              child: const Text('Pakai', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Saldo ${c.pointsBalance} poin · 1 poin = Rp${rupiah(c.rpPerPoint)}',
+                  style: BKText.captionN.copyWith(color: BK.ink2),
+                ),
+              ),
+              if (c.maxRedeemablePoints > 0)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    foregroundColor: BK.accent,
+                  ),
+                  onPressed: () {
+                    final max = c.maxRedeemablePoints;
+                    _points.text = '$max';
+                    c.setPointsToRedeem(max);
+                  },
+                  child: Text('Pakai maks (${c.maxRedeemablePoints})', style: BKText.bodyMd),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _submitBar(CreateBookingController c) => SafeArea(
     child: Padding(padding: const EdgeInsets.all(16), child: _submitButton(c)),
   );
@@ -1140,6 +1250,10 @@ class _FlowState extends State<_Flow> {
                     ),
                     const SizedBox(height: 8),
                     _promoRow(c),
+                    if (c.pointsAvailable) ...[
+                      const SizedBox(height: 8),
+                      _pointsRow(c),
+                    ],
                   ],
                 ],
               ),
@@ -1974,6 +2088,7 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
                           subtitle: Text(c.phone),
                           trailing: c.tier.isNotEmpty ? Pill.mut(c.tier) : null,
                           onTap: () => Navigator.pop(context, (
+                            id: c.id,
                             name: c.name,
                             phone: c.phone,
                             tier: c.tier,
