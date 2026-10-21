@@ -75,15 +75,12 @@ class CustomerBookingController extends ChangeNotifier {
   int pointsToRedeem = 0; // poin yang dipilih customer utk ditukar (0 = tak pakai)
   bool get hasPoints => pointsToRedeem > 0;
 
-  /// Diskon rupiah dari tukar poin. Saat preview server tersedia & poin terpasang,
-  /// pakai angka server (preview sudah net poin; XOR promo → discountAmount = poin).
-  /// Else estimasi client dibatasi subtotal.
+  /// Diskon rupiah dari tukar poin = poin × nilai tukar. `pointsToRedeem` sudah
+  /// di-clamp ke saldo & subtotal saat dipilih (setPointsToRedeem), jadi nilai ini
+  /// selalu valid & tersedia seketika (tak menunggu preview server yg debounce).
   int get pointsDiscount {
     if (pointsToRedeem <= 0 || rpPerPoint <= 0) return 0;
-    if (preview != null && hasPoints) return preview!.discountAmount;
-    final sub = preview?.grandTotal ?? total;
-    final disc = pointsToRedeem * rpPerPoint;
-    return disc > sub ? sub : disc;
+    return pointsToRedeem * rpPerPoint;
   }
 
   /// Poin maksimum yang berguna (dibatasi saldo & subtotal / nilai tukar). Hanya
