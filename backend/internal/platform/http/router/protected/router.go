@@ -547,11 +547,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				// Lepas promo selalu boleh (undo tak di-gate) agar tak mengunci koreksi.
 				salesOrders.POST("/:id/apply-promo", middleware.RequireActiveSubscription(cfg.DB), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPromo)
 				salesOrders.DELETE("/:id/promo", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePromo)
-				// Tebus reward membership (Fase 2) = gate fitur plan Pro+; lepas selalu boleh.
-				salesOrders.POST("/:id/apply-reward", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipRewardRedeem), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyReward)
+				// Tebus hadiah stempel jadi diskon = gate fitur loyalti (sama dgn program
+				// loyalti unified, bukan flag reward legacy); lepas selalu boleh.
+				salesOrders.POST("/:id/apply-reward", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyReward)
 				salesOrders.DELETE("/:id/reward", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemoveReward)
-				// Tukar poin loyalti jadi diskon (Fase 1b) = gate fitur plan Pro+; lepas selalu boleh.
-				salesOrders.POST("/:id/apply-points", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipRewardRedeem), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPoints)
+				// Tukar poin loyalti jadi diskon (Fase 1b) = gate fitur loyalti.
+				salesOrders.POST("/:id/apply-points", middleware.RequireAnyTenantFeature(cfg.DB, access.FeatureMembershipEnabled), middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.ApplyPoints)
 				salesOrders.DELETE("/:id/points", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePoints)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)

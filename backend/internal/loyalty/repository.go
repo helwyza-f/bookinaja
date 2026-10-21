@@ -458,24 +458,146 @@ func (r *Repository) EarnManual(ctx context.Context, tenantID uuid.UUID, cardTok
 // dinonaktifkan. Points-redeem-at-checkout menyusul (Fase 1b).
 // ---------------------------------------------------------------------------
 
-// PrepareRewardForOrder: loyalti tak menebus di dalam order POS (pakai scan).
+// PrepareRewardForOrder: tebus hadiah stempel sbg diskon in-order (nilai dari
+// config reward_value), dipakai saat kartu stempel pelanggan sudah penuh. XOR
+// promo/poin. Mengembalikan (diskon, cardID). err bila bukan stempel / belum
+// penuh / nilai hadiah belum diset. Konsumsi stempel ditunda ke lunas
+// (RedeemOrderTx) agar poin/stempel tak hangus bila order batal.
 func (r *Repository) PrepareRewardForOrder(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, uuid.UUID, error) {
-	return 0, uuid.Nil, errors.New("tebus hadiah loyalti dilakukan lewat scan kartu, bukan di order")
+	prog, err := r.GetProgram(ctx, tenantID)
+	if err != nil {
+		return 0, uuid.Nil, err
+	}
+	if prog == nil || !prog.Active || prog.Kind != KindStamp {
+		return 0, uuid.Nil, errors.New("program stempel tidak aktif")
+	}
+	cfg := ParseStampConfig(prog.Config)
+	if cfg.RewardValue <= 0 {
+		return 0, uuid.Nil, errors.New("nilai hadiah belum diset — atur di pengaturan loyalti")
+	}
+	card, err := r.GetCard(ctx, tenantID, customerID)
+	if err != nil {
+		return 0, uuid.Nil, err
+	}
+	if card == nil || card.Counter < float64(cfg.Target) {
+		return 0, uuid.Nil, errors.New("stempel belum penuh untuk tebus hadiah")
+	}
+	disc := cfg.RewardValue
+	if effectiveSubtotal > 0 && disc > effectiveSubtotal {
+		disc = effectiveSubtotal
+	}
+	return disc, card.ID, nil
 }
 
-// ReserveRewardTx: no-op (tak ada reserve di jalur loyalti Fase 0).
+// ReserveRewardTx: no-op. Konsumsi stempel ditunda ke RedeemOrderTx (saat lunas);
+// penanda reward tersimpan di order (membership_id + discount_amount).
 func (r *Repository) ReserveRewardTx(ctx context.Context, tx *sqlx.Tx, membershipID, orderID uuid.UUID) error {
 	return nil
 }
 
-// RedeemOrderTx: no-op (reward tak ditebus via order).
+// RedeemOrderTx menebus hadiah stempel saat order lunas: potong `target` stempel
+// dari kartu + tulis ledger redeem_reward. Idempoten via idempotency_key +
+// reward_redeemed_at. No-op bila order tak pakai reward / sudah ditebus.
 func (r *Repository) RedeemOrderTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
-	return nil
+	var ord struct {
+		CustomerID   *uuid.UUID `db:"customer_id"`
+		TenantID     uuid.UUID  `db:"tenant_id"`
+		MembershipID *uuid.UUID `db:"membership_id"`
+		RedeemedAt   *time.Time `db:"reward_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &ord, `
+		SELECT customer_id, tenant_id, membership_id, reward_redeemed_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ord.MembershipID == nil || ord.RedeemedAt != nil || ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
+		return nil
+	}
+	prog, err := r.activeProgramTx(ctx, tx, ord.TenantID)
+	if err != nil {
+		return err
+	}
+	// Ganti tipe program antara apply & lunas → jangan potong stempel tipe lain.
+	// Tandai selesai (diskon terlanjur diberi) agar tak retry.
+	if prog == nil || prog.Kind != KindStamp {
+		_, err = tx.ExecContext(ctx, `UPDATE sales_orders SET reward_redeemed_at = NOW() WHERE id = $1`, orderID)
+		return err
+	}
+	cfg := ParseStampConfig(prog.Config)
+	card, err := r.ensureCardTx(ctx, tx, prog, *ord.CustomerID)
+	if err != nil {
+		return err
+	}
+	delta := -float64(cfg.Target)
+	key := idemKey(ReasonRedeemReward, &orderID)
+	refType := "sale"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, ord.TenantID, *ord.CustomerID, delta, UnitStamp, ReasonRedeemReward, &refType, &orderID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = GREATEST(counter + $2, 0), updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE sales_orders SET reward_redeemed_at = NOW() WHERE id = $1`, orderID)
+	return err
 }
 
-// ReleaseRewardTx: no-op.
+// ReleaseRewardTx mengembalikan stempel yang sudah ditebus bila order dibatalkan/
+// dihapus setelah lunas. Idempoten via key reverse. No-op bila belum ditebus.
 func (r *Repository) ReleaseRewardTx(ctx context.Context, tx *sqlx.Tx, orderID uuid.UUID) error {
-	return nil
+	var ord struct {
+		CustomerID   *uuid.UUID `db:"customer_id"`
+		TenantID     uuid.UUID  `db:"tenant_id"`
+		MembershipID *uuid.UUID `db:"membership_id"`
+		RedeemedAt   *time.Time `db:"reward_redeemed_at"`
+	}
+	err := tx.GetContext(ctx, &ord, `
+		SELECT customer_id, tenant_id, membership_id, reward_redeemed_at
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if ord.MembershipID == nil || ord.RedeemedAt == nil || ord.CustomerID == nil || *ord.CustomerID == uuid.Nil {
+		return nil
+	}
+	prog, err := r.activeProgramTx(ctx, tx, ord.TenantID)
+	if err != nil || prog == nil || prog.Kind != KindStamp {
+		return err
+	}
+	cfg := ParseStampConfig(prog.Config)
+	card, err := r.GetCard(ctx, ord.TenantID, *ord.CustomerID)
+	if err != nil || card == nil {
+		return err
+	}
+	delta := float64(cfg.Target)
+	key := "reverse:" + ReasonRedeemReward + ":" + orderID.String()
+	refType := "sale"
+	actor := "system"
+	inserted, err := r.insertLedgerTx(ctx, tx, card.ID, ord.TenantID, *ord.CustomerID, delta, UnitStamp, ReasonReverse, &refType, &orderID, &actor, &key)
+	if err != nil {
+		return err
+	}
+	if inserted {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_cards SET counter = counter + $2, updated_at = NOW() WHERE id = $1`,
+			card.ID, delta); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE sales_orders SET reward_redeemed_at = NULL WHERE id = $1`, orderID)
+	return err
 }
 
 // ---------------------------------------------------------------------------

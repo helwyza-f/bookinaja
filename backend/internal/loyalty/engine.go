@@ -22,9 +22,10 @@ type EarnEvent struct {
 // StampConfig = skema config untuk kind=stamp.
 type StampConfig struct {
 	Target      int    `json:"target"`
-	Trigger     string `json:"trigger"`      // "booking" | "sale" | "amount"
-	MinAmount   int64  `json:"min_amount"`   // dipakai bila trigger=amount
-	RewardLabel string `json:"reward_label"` // mis. "Gratis 1 jam"
+	Trigger     string `json:"trigger"`       // "booking" | "sale" | "amount"
+	MinAmount   int64  `json:"min_amount"`    // dipakai bila trigger=amount
+	RewardLabel string `json:"reward_label"`  // mis. "Gratis 1 jam"
+	RewardValue int64  `json:"reward_value"`  // nilai rupiah hadiah → diskon saat tebus (0 = belum diset)
 }
 
 const (
@@ -49,6 +50,9 @@ func ParseStampConfig(raw []byte) StampConfig {
 	}
 	if cfg.Trigger == StampTriggerAmount && cfg.MinAmount <= 0 {
 		cfg.MinAmount = 50000
+	}
+	if cfg.RewardValue < 0 {
+		cfg.RewardValue = 0
 	}
 	return cfg
 }
