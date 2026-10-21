@@ -19,7 +19,6 @@ import '../../repositories/favorites_repository.dart';
 import '../../repositories/reviews_repository.dart';
 import '../../repositories/loyalty_repository.dart';
 import 'customer_loyalty_screen.dart';
-import 'stamp_card_detail_screen.dart';
 import '../../state/notifications_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import 'customer_notifications_screen.dart';
@@ -49,7 +48,7 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   Set<String> _favIds = {};
   Map<String, ({double average, int count})> _ratings = {};
-  List<StampCard> _stamps = const []; // kartu stempel milik customer (loyalty)
+  List<LoyaltyCardView> _loyaltyCards = const []; // kartu loyalti (stempel+poin)
   bool _metaLoaded = false;
   String _category = ''; // '' = semua
   String _query = '';
@@ -520,7 +519,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         });
         children.add(_activitySection(context, active));
       }
-      if (_stamps.isNotEmpty) children.add(_loyaltyStrip(context));
+      if (_loyaltyCards.isNotEmpty) children.add(_loyaltyStrip(context));
     }
     children.add(Padding(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
@@ -544,17 +543,25 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
-  /// Muat kartu stempel (loyalty) milik customer, diurut paling dekat hadiah.
+  /// Muat kartu loyalti (modul terpadu: stempel + poin) milik customer, diurut
+  /// paling relevan: siap-tukar dulu, lalu stempel paling dekat hadiah.
   Future<void> _loadLoyalty() async {
     try {
-      final cards = await context.read<LoyaltyRepository>().memberships();
+      final cards = await context.read<LoyaltyRepository>().cards();
       if (!mounted) return;
+      int rank(LoyaltyCardView c) => c.rewardReady ? 0 : 1;
+      double remaining(LoyaltyCardView c) {
+        if (c.kind == 'stamp' && c.progressTarget != null && c.progressCurrent != null) {
+          return (c.progressTarget! - c.progressCurrent!).clamp(0, c.progressTarget!);
+        }
+        return 1e9; // non-stempel: setelah stempel
+      }
       cards.sort((a, b) {
-        final ra = a.rewardAvailable > 0 ? 0 : 1, rb = b.rewardAvailable > 0 ? 0 : 1;
+        final ra = rank(a), rb = rank(b);
         if (ra != rb) return ra - rb;
-        return (a.threshold - a.progress).compareTo(b.threshold - b.progress);
+        return remaining(a).compareTo(remaining(b));
       });
-      setState(() => _stamps = cards);
+      setState(() => _loyaltyCards = cards);
     } catch (_) {}
   }
 
@@ -585,9 +592,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  /// Strip kartu stempel — koleksi digulung horizontal, diurut paling dekat
-  /// hadiah (yang "siap ditukar" di depan). "Lihat semua" → layar Loyalty.
+  /// Seksi loyalti ringkas — hanya SATU kartu paling relevan (siap-tukar/paling
+  /// dekat hadiah) + chip "+N kartu lain". Seluruh seksi → layar Kartu Loyalti.
+  /// Ringkas & skalabel: tak menumpuk semua kartu di home.
   Widget _loyaltyStrip(BuildContext context) {
+    final top = _loyaltyCards.first;
+    final more = _loyaltyCards.length - 1;
+    void openAll() => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen()),
+        );
     return Padding(
       padding: const EdgeInsets.only(top: 20),
       child: Column(
@@ -597,12 +610,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Row(
               children: [
-                Expanded(child: Text('Kartu stempel', style: BKText.h3.copyWith(fontWeight: FontWeight.w800))),
+                Expanded(child: Text('Kartu Loyalti', style: BKText.h3.copyWith(fontWeight: FontWeight.w800))),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen()),
-                  ),
+                  onTap: openAll,
                   child: Row(children: [
                     Text('Lihat semua', style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
                     const Icon(Icons.chevron_right_rounded, size: 18, color: BK.accent),
@@ -611,38 +622,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ],
             ),
           ),
-          SizedBox(
-            height: 118,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-              physics: const BouncingScrollPhysics(),
-              itemCount: _stamps.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => _stampCardMini(context, _stamps[i]),
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _loyaltyCardFull(context, top, more, openAll),
           ),
         ],
       ),
     );
   }
 
-  /// Kartu stempel mini (untuk strip) — nama tenant + progress + sisa/hadiah.
-  Widget _stampCardMini(BuildContext context, StampCard c) {
-    final rem = (c.threshold - c.progress).clamp(0, c.threshold);
-    final ready = c.rewardAvailable > 0;
-    final pct = c.threshold > 0 ? (c.progress / c.threshold).clamp(0.0, 1.0) : 0.0;
+  /// Kartu loyalti ringkas (satu, full-width) — kind-aware (stempel: progress &
+  /// sisa hadiah; poin: saldo poin). Footer: chip "+N kartu lain" bila ada.
+  Widget _loyaltyCardFull(
+      BuildContext context, LoyaltyCardView c, int more, VoidCallback openAll) {
+    final isPoints = c.kind == 'points';
+    final target = c.progressTarget ?? 0;
+    final current = c.progressCurrent ?? 0;
+    final rem = (target - current).clamp(0, target).toInt();
+    final pct = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
     return InkWell(
       borderRadius: BorderRadius.circular(BK.radius),
-      // Ketuk kartu tenant tertentu → langsung detail stempel tenant itu
-      // (bukan layar Loyalitas umum yg terasa lepas konteks). "Lihat semua"
-      // di header strip tetap membuka ringkasan loyalti.
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => StampCardDetailScreen(card: c)),
-      ),
+      onTap: openAll,
       child: Container(
-        width: 214,
-        padding: const EdgeInsets.all(13),
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), boxShadow: BK.elev1),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,33 +653,58 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           children: [
             Row(children: [
               Container(
-                width: 34, height: 34,
+                width: 36, height: 36,
                 decoration: BoxDecoration(color: BK.goldSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-                child: const Icon(Icons.loyalty_rounded, size: 18, color: BK.gold),
+                child: const Icon(Icons.loyalty_rounded, size: 19, color: BK.gold),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 11),
               Expanded(
-                child: Text(c.tenantName.isNotEmpty ? c.tenantName : c.programName,
+                child: Text(c.tenantName.isNotEmpty ? c.tenantName : 'Kartu Loyalti',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+                    style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+              ),
+              // Ringkasan angka kanan: poin → "N poin"; stempel → "x/target".
+              Text(
+                isPoints
+                    ? '${c.primaryValue} poin'
+                    : '${current.toInt()}/${target.toInt()}',
+                style: BKText.bodySm.copyWith(color: BK.ink2, fontWeight: FontWeight.w700),
               ),
             ]),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(BK.rPill),
-              child: LinearProgressIndicator(
-                value: ready ? 1.0 : pct,
-                minHeight: 6,
-                backgroundColor: BK.card2,
-                valueColor: const AlwaysStoppedAnimation(BK.gold),
+            if (!isPoints) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(BK.rPill),
+                child: LinearProgressIndicator(
+                  value: c.rewardReady ? 1.0 : pct,
+                  minHeight: 6,
+                  backgroundColor: BK.card2,
+                  valueColor: const AlwaysStoppedAnimation(BK.gold),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 8),
             Text(
-              ready ? 'Siap ditukar! 🎉' : (rem > 0 ? '$rem lagi gratis' : 'Kumpulkan stempel'),
+              isPoints
+                  ? (c.primaryValue == '0' ? 'Belanja untuk kumpulkan poin' : 'Tukar poin jadi diskon')
+                  : (c.rewardReady ? 'Siap ditukar! 🎉' : (rem > 0 ? '$rem lagi gratis' : 'Kumpulkan stempel')),
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: BKText.caption.copyWith(color: BK.gold, fontWeight: FontWeight.w800),
             ),
+            if (more > 0) ...[
+              const SizedBox(height: 11),
+              const Divider(height: 1, color: BK.line),
+              const SizedBox(height: 10),
+              Row(children: [
+                Icon(Icons.style_rounded, size: 15, color: BK.ink3),
+                const SizedBox(width: 6),
+                Text('+$more kartu lain',
+                    style: BKText.caption.copyWith(color: BK.ink2, fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text('Lihat semua', style: BKText.caption.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                const Icon(Icons.chevron_right_rounded, size: 15, color: BK.accent),
+              ]),
+            ],
           ],
         ),
       ),
