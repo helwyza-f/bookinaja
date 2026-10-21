@@ -66,7 +66,10 @@ class LoyaltyCardDetailScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('Tunjukkan ke kasir untuk tambah stempel / tebus hadiah',
+              Text(
+                  card.kind == 'points'
+                      ? 'Tunjukkan ke kasir untuk tukar poin jadi diskon'
+                      : 'Tunjukkan ke kasir untuk tambah stempel / tebus hadiah',
                   textAlign: TextAlign.center,
                   style: BKText.captionN.copyWith(color: BK.ink2)),
             ]),

@@ -183,7 +183,10 @@ class _CustomerLoyaltyScreenState extends State<CustomerLoyaltyScreen> {
               ],
             ),
           const SizedBox(height: 8),
-          Text('$filled / $total stempel — ketuk untuk QR & detail',
+          Text(
+              card.kind == 'points'
+                  ? '${card.primaryValue} poin — ketuk untuk QR & detail'
+                  : '$filled / $total stempel — ketuk untuk QR & detail',
               style: BKText.captionN),
         ],
       ),
