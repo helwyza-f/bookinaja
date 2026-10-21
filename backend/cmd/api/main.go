@@ -267,6 +267,8 @@ func main() {
 	// (midtrans). Idempoten & self-gating di reservation → aman dipanggil berkali2.
 	billingSvc.SetBookingAccrualHook(reservationRepo.AccrueBookingRewards)
 	midtransSvc.SetBookingAccrualHook(reservationRepo.AccrueBookingRewards)
+	// Order POS/self-order lunas via gateway (midtrans/xendit) → earn + tukar poin.
+	midtransSvc.SetOrderAccrualHook(salesRepo.AccrueOrderRewards)
 	reservationSvc.SetStaffNotifier(notificationSvc)
 	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
 	// booking kedaluwarsa (dua sisi).

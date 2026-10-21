@@ -134,6 +134,29 @@ func (r *Repository) applyLoyaltyTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 	return nil
 }
 
+// AccrueOrderRewards = entrypoint publik accrual loyalti order POS (earn kartu +
+// tukar poin + tebus reward + finalisasi promo). Idempoten (hook dalam dedupe via
+// ledger/penanda) & self-gating: hanya berefek bila order sudah LUNAS. Dirancang
+// untuk dipanggil dari JALUR PEMBAYARAN mana pun yang melunasi order di luar tx
+// settle internal — khususnya gateway (midtrans/xendit) yang settle via SQL
+// sendiri tanpa lewat applyLoyaltyTx. Aman dipanggil berulang/terlalu sering.
+func (r *Repository) AccrueOrderRewards(ctx context.Context, orderID uuid.UUID) {
+	var settled bool
+	if err := r.db.GetContext(ctx, &settled, `
+		SELECT COALESCE(payment_status,'') IN ('paid','settled') FROM sales_orders WHERE id = $1`, orderID); err != nil || !settled {
+		return
+	}
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return
+	}
+	defer tx.Rollback()
+	if err := r.applyLoyaltyTx(ctx, tx, orderID); err != nil {
+		return
+	}
+	_ = tx.Commit()
+}
+
 // LogAudit menulis entri log aktivitas terpusat (best-effort).
 func (r *Repository) LogAudit(ctx context.Context, tenantID uuid.UUID, actorUserID *uuid.UUID, action, resourceType string, resourceID *uuid.UUID, metadata map[string]any) {
 	audit.Log(ctx, r.db, tenantID, actorUserID, action, resourceType, resourceID, metadata)
