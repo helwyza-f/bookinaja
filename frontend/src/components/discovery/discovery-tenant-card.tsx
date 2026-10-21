@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Flame, MapPin } from "lucide-react";
+import { Flame, Heart, MapPin } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useFavorites } from "@/lib/favorites";
 import { categoryShortLabel } from "@/lib/category-taxonomy";
 import {
   type DiscoveryTenant,
@@ -63,12 +65,14 @@ export function DiscoveryTenantCard({
   onVisible,
   onClick,
   priority = false,
+  showFavorite = false,
 }: {
   tenant: DiscoveryTenant;
   href: string;
   onVisible?: () => void;
   onClick?: () => void;
   priority?: boolean;
+  showFavorite?: boolean;
 }) {
   const trackedRef = useRef(false);
   useEffect(() => {
@@ -76,6 +80,26 @@ export function DiscoveryTenantCard({
     trackedRef.current = true;
     onVisible?.();
   }, [onVisible]);
+
+  const { isFavorite, toggle } = useFavorites();
+  const [busyFav, setBusyFav] = useState(false);
+  const favTenantId = tenant.tenant_id || tenant.id;
+  const faved = isFavorite(favTenantId);
+
+  const onToggleFav = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (busyFav) return;
+    setBusyFav(true);
+    try {
+      const now = await toggle(favTenantId);
+      toast.info(now ? "Ditambahkan ke favorit" : "Dihapus dari favorit");
+    } catch {
+      toast.error("Gagal memperbarui favorit");
+    } finally {
+      setBusyFav(false);
+    }
+  };
 
   const cover = getDiscoveryItemImage(tenant);
   const badge = discoveryTypeLabel(tenant);
@@ -136,6 +160,21 @@ export function DiscoveryTenantCard({
         <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
           {badge}
         </span>
+        {/* Tombol favorit (hati) — opsional, pojok kanan-atas hero */}
+        {showFavorite && (
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label={faved ? "Hapus dari favorit" : "Tambah ke favorit"}
+            onClick={onToggleFav}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") onToggleFav(e as unknown as React.MouseEvent);
+            }}
+            className="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm transition hover:bg-black/60"
+          >
+            <Heart className={cn("h-[18px] w-[18px]", faved && "fill-rose-500 text-rose-500")} />
+          </span>
+        )}
         {/* Promo pill */}
         {tenant.promo_label ? (
           <span className="absolute bottom-2.5 left-2.5 inline-flex max-w-[calc(100%-1.25rem)] items-center gap-1 truncate rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">

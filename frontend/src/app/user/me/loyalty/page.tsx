@@ -1,14 +1,14 @@
 "use client";
 
-// Kartu loyalti pelanggan (modul loyalti terpadu). Dompet bertumpuk: satu kartu
-// per tenant. Tiap kartu menampilkan QR (card_token) untuk ditunjukkan ke kasir,
-// progress stempel, dan status hadiah. Sumber: GET /user/me/loyalty/cards.
+// Kartu loyalti pelanggan (modul loyalti terpadu) — MIRROR app mobile: dompet
+// bertumpuk ringkas (satu kartu per tenant) → ketuk untuk detail (QR + progres +
+// riwayat). Poin tampil ringkas "X poin · ≈ Rp…"; stempel tampil grid dots.
+// Sumber: GET /user/me/loyalty/cards.
 
 import { useEffect, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
-import { Gift } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, Gift, Sparkles } from "lucide-react";
 import api from "@/lib/api";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/customer/customer-kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -22,8 +22,7 @@ type CardView = {
   progress?: { current: number; target: number };
   reward_ready: boolean;
   reward_label?: string;
-  qr_token: string;
-  cardholder?: string;
+  rp_per_point?: number;
 };
 
 export default function LoyaltyCardsPage() {
@@ -52,7 +51,7 @@ export default function LoyaltyCardsPage() {
     return (
       <div className="space-y-3">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-48 w-full rounded-2xl" />
+          <Skeleton key={i} className="h-24 w-full rounded-2xl" />
         ))}
       </div>
     );
@@ -66,55 +65,72 @@ export default function LoyaltyCardsPage() {
 
   return (
     <div className="space-y-4">
-      {cards.map((c) => (
-        <LoyaltyCard key={c.tenant_id} card={c} />
-      ))}
+      <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+        Kumpulkan reward di bisnis yang punya program loyalti — ketuk kartu untuk
+        lihat QR, progres, dan riwayat.
+      </p>
+      <div className="space-y-2.5">
+        {cards.map((c) => (
+          <LoyaltyCardRow key={c.tenant_id} card={c} />
+        ))}
+      </div>
     </div>
   );
 }
 
-function LoyaltyCard({ card }: { card: CardView }) {
-  const target = card.progress?.target ?? 1;
-  const current = card.progress?.current ?? 0;
-  const dots = Math.min(Math.max(Math.round(target), 1), 20);
+function LoyaltyCardRow({ card }: { card: CardView }) {
+  const isPoints = card.kind === "points";
+  const target = Math.max(1, Math.round(card.progress?.target ?? 1));
+  const current = Math.min(target, Math.round(card.progress?.current ?? 0));
+  const dots = Math.min(target, 20);
+  const balance = Number(card.primary?.value) || 0;
+  const valueRp = isPoints ? balance * (card.rp_per_point ?? 0) : 0;
+  const ready = card.reward_ready;
+
   return (
-    <Card
+    <Link
+      href={`/user/me/loyalty/${card.tenant_id}`}
       className={cn(
-        "overflow-hidden",
-        card.reward_ready && "border-emerald-400 dark:border-emerald-500/40",
+        "block rounded-2xl border bg-white p-4 transition-colors hover:border-slate-300 dark:bg-white/[0.02] dark:hover:border-white/20",
+        ready
+          ? "border-emerald-400 dark:border-emerald-500/40"
+          : "border-slate-200 dark:border-white/10",
       )}
     >
-      <CardContent className="space-y-4 p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="truncate text-base font-bold text-slate-950 dark:text-white">
-              {card.tenant_name || "Kartu Loyalti"}
-            </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
-              {card.primary.value}
-              {card.secondary ? ` ${card.secondary}` : ""}{" "}
-              {card.primary.label.toLowerCase()}
-            </div>
-          </div>
-          {card.reward_ready && (
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-              <Gift className="h-3.5 w-3.5" />
-              Hadiah siap
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-col items-center gap-3 rounded-2xl bg-slate-50 p-4 dark:bg-white/[0.03]">
-          <div className="rounded-xl bg-white p-3">
-            <QRCodeSVG value={card.qr_token} size={160} />
-          </div>
-          <div className="text-center text-xs text-slate-500 dark:text-slate-400">
-            Tunjukkan ke kasir untuk tambah stempel / tebus hadiah
+      <div className="flex items-center gap-2">
+        {isPoints && (
+          <Sparkles className="h-4 w-4 shrink-0 text-amber-500" />
+        )}
+        {!isPoints && ready && (
+          <Gift className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
+            {card.tenant_name || "Kartu Loyalti"}
           </div>
         </div>
+        {ready ? (
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <Gift className="h-3.5 w-3.5" />
+            Hadiah siap
+          </span>
+        ) : (
+          <ChevronRight className="h-5 w-5 shrink-0 text-slate-300 dark:text-white/30" />
+        )}
+      </div>
 
-        {card.kind === "stamp" && (
-          <div className="flex flex-wrap gap-1.5">
+      {isPoints ? (
+        <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className="font-semibold text-slate-900 dark:text-slate-200">
+            {balance.toLocaleString("id-ID")} poin
+          </span>
+          {valueRp > 0
+            ? ` · ≈ Rp${valueRp.toLocaleString("id-ID")} buat diskon`
+            : " · belanja untuk mulai kumpulkan"}
+        </div>
+      ) : (
+        <>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {Array.from({ length: dots }).map((_, i) => (
               <div
                 key={i}
@@ -129,15 +145,11 @@ function LoyaltyCard({ card }: { card: CardView }) {
               </div>
             ))}
           </div>
-        )}
-
-        {card.reward_label && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-            <Gift className="h-4 w-4 shrink-0" />
-            Hadiah: {card.reward_label}
+          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            {current} / {target} {card.primary.label.toLowerCase()}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </>
+      )}
+    </Link>
   );
 }
