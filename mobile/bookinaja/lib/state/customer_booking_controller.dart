@@ -72,8 +72,16 @@ class CustomerBookingController extends ChangeNotifier {
   bool pointsAvailable = false;
   int pointsBalance = 0;
   int rpPerPoint = 0;
+  int minRedeemPoints = 0; // ambang minimal poin per penukaran (0 = bebas)
   int pointsToRedeem = 0; // poin yang dipilih customer utk ditukar (0 = tak pakai)
   bool get hasPoints => pointsToRedeem > 0;
+
+  /// Ambang efektif: minimal poin yang valid ditukar sekali (>=1).
+  int get effectiveMinRedeem => minRedeemPoints > 0 ? minRedeemPoints : 1;
+
+  /// Benar bila tukar poin benar-benar bisa dipakai di booking ini — saldo &
+  /// tagihan sama-sama memenuhi ambang minimum. Jadi gate tampilnya seksi tukar.
+  bool get canRedeemPoints => pointsAvailable && maxRedeemablePoints >= effectiveMinRedeem;
 
   /// Diskon rupiah dari tukar poin = poin × nilai tukar. `pointsToRedeem` sudah
   /// di-clamp ke saldo & subtotal saat dipilih (setPointsToRedeem), jadi nilai ini
@@ -417,6 +425,7 @@ class CustomerBookingController extends ChangeNotifier {
       pointsAvailable = info.available;
       pointsBalance = info.balance;
       rpPerPoint = info.rpPerPoint;
+      minRedeemPoints = info.minRedeemPoints;
       notifyListeners();
     } catch (_) {
       // abaikan — opsi tukar poin tak muncul
@@ -429,6 +438,8 @@ class CustomerBookingController extends ChangeNotifier {
     var p = points;
     if (p < 0) p = 0;
     if (p > max) p = max;
+    // Di bawah ambang minimum tidak sah → anggap tak menukar (0).
+    if (p > 0 && p < effectiveMinRedeem) p = 0;
     pointsToRedeem = p;
     if (p > 0) {
       promo = null; // poin XOR promo

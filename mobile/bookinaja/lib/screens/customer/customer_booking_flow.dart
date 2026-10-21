@@ -395,7 +395,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                               ],
                               _label('PROMO (OPSIONAL)'),
                               _promoRow(c),
-                              if (c.pointsAvailable) ...[
+                              if (c.canRedeemPoints) ...[
                                 _label('TUKAR POIN (OPSIONAL)'),
                                 _pointsRow(c),
                               ],
@@ -1161,6 +1161,11 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
 
   /// Terapkan tukar poin + micro-feedback. Toast hanya saat benar-benar terpakai.
   void _applyPoints(CustomerBookingController c, int points) {
+    // Di bawah ambang minimum → beri tahu, jangan diam-diam ter-reset ke 0.
+    if (points > 0 && points < c.effectiveMinRedeem && mounted) {
+      BkToast.error(context, 'Minimal ${c.effectiveMinRedeem} poin per penukaran');
+      return;
+    }
     c.setPointsToRedeem(points);
     if (c.hasPoints && mounted) {
       BkToast.success(context, 'Poin dipakai 🎉',
@@ -1247,7 +1252,8 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
             children: [
               Expanded(
                 child: Text(
-                  'Saldo ${c.pointsBalance} poin · 1 poin = Rp${rupiah(c.rpPerPoint)}',
+                  'Saldo ${c.pointsBalance} poin · 1 poin = Rp${rupiah(c.rpPerPoint)}'
+                  '${c.minRedeemPoints > 0 ? ' · min ${c.minRedeemPoints}' : ''}',
                   style: BKText.captionN.copyWith(color: BK.ink2),
                 ),
               ),

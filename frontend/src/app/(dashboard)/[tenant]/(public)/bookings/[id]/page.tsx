@@ -177,7 +177,7 @@ export default function ResourceBookingDetail() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Tukar poin loyalti (Fase 1b). Hanya untuk customer login (ambil saldo sendiri
   // via /user/me/loyalty/card — hindari bocor saldo lewat nomor HP). Poin XOR promo.
-  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number } | null>(null);
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; min_redeem_points: number } | null>(null);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const [pointsInput, setPointsInput] = useState("");
 
@@ -207,8 +207,13 @@ export default function ResourceBookingDetail() {
       .then((res) => {
         if (cancelled) return;
         const d = res.data;
-        if (d && d.kind === "points" && Number(d.points_balance) > 0 && Number(d.rp_per_point) > 0) {
-          setPointsInfo({ available: true, balance: Number(d.points_balance), rp_per_point: Number(d.rp_per_point) });
+        const bal = Number(d?.points_balance) || 0;
+        const rpp = Number(d?.rp_per_point) || 0;
+        const min = Number(d?.min_redeem_points) || 0;
+        // available hanya bila saldo sudah memenuhi ambang tukar minimum (0 = bebas).
+        const meetsMin = min > 0 ? bal >= min : bal > 0;
+        if (d && d.kind === "points" && rpp > 0 && meetsMin) {
+          setPointsInfo({ available: true, balance: bal, rp_per_point: rpp, min_redeem_points: min });
         } else {
           setPointsInfo(null);
         }
@@ -650,6 +655,10 @@ export default function ResourceBookingDetail() {
     pointsInfo?.available && pointsInfo.rp_per_point > 0
       ? Math.min(pointsInfo.balance, Math.floor(calculateTotal() / pointsInfo.rp_per_point))
       : 0;
+  // Ambang minimal poin per penukaran (0 = bebas → minimal 1 poin berguna).
+  const effectiveMinRedeem = Math.max(1, Number(pointsInfo?.min_redeem_points) || 0);
+  // Tukar poin baru berguna bila saldo & tagihan sama-sama memenuhi ambang.
+  const canRedeemPoints = !!pointsInfo?.available && maxRedeemablePoints >= effectiveMinRedeem;
   const pointsDiscount =
     pointsToRedeem > 0 && pointsInfo
       ? Math.min(pointsToRedeem * pointsInfo.rp_per_point, calculateTotal())
@@ -1335,7 +1344,7 @@ export default function ResourceBookingDetail() {
                   </div>
 
                   {/* TUKAR POIN (Fase 1b) — customer login dgn saldo poin, tak pakai promo */}
-                  {pointsInfo?.available && !promoPreview?.valid ? (
+                  {canRedeemPoints && !promoPreview?.valid ? (
                     <div className="space-y-2">
                       <div className="ml-1 flex items-center gap-2">
                         <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
@@ -1372,6 +1381,10 @@ export default function ResourceBookingDetail() {
                               type="button"
                               onClick={() => {
                                 const n = Math.min(Math.max(Math.floor(Number(pointsInput) || 0), 0), maxRedeemablePoints);
+                                if (n > 0 && n < effectiveMinRedeem) {
+                                  toast.error(`Minimal ${effectiveMinRedeem} poin per penukaran`);
+                                  return;
+                                }
                                 if (n > 0) setPointsToRedeem(n);
                               }}
                               disabled={!pointsInput || Number(pointsInput) <= 0}
@@ -1383,6 +1396,7 @@ export default function ResourceBookingDetail() {
                           </div>
                           <p className={cn("ml-1 text-[11px]", themeVisuals.mutedClass)}>
                             Saldo {pointsInfo.balance.toLocaleString()} poin • 1 poin = Rp{pointsInfo.rp_per_point.toLocaleString()}
+                            {pointsInfo.min_redeem_points > 0 ? ` • min ${pointsInfo.min_redeem_points.toLocaleString()}` : ""}
                             {maxRedeemablePoints > 0 ? (
                               <button
                                 type="button"

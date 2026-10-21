@@ -219,17 +219,28 @@ class CustomerReservationRepository {
 
   /// Saldo poin customer login di tenant (untuk tukar poin saat booking, Fase 1b).
   /// available=false bila belum login / program bukan poin / belum ada saldo.
-  Future<({bool available, int balance, int rpPerPoint})> pointsAtTenant(String tenantId) async {
+  Future<({bool available, int balance, int rpPerPoint, int minRedeemPoints})> pointsAtTenant(
+      String tenantId) async {
     try {
       final res = await _api.get(
           '/user/me/loyalty/card?tenant_id=${Uri.encodeQueryComponent(tenantId)}');
-      if (res is! Map) return (available: false, balance: 0, rpPerPoint: 0);
+      if (res is! Map) {
+        return (available: false, balance: 0, rpPerPoint: 0, minRedeemPoints: 0);
+      }
       final kind = '${res['kind'] ?? ''}';
       final bal = (res['points_balance'] as num?)?.round() ?? 0;
       final rpp = (res['rp_per_point'] as num?)?.round() ?? 0;
-      return (available: kind == 'points' && bal > 0 && rpp > 0, balance: bal, rpPerPoint: rpp);
+      final min = (res['min_redeem_points'] as num?)?.round() ?? 0;
+      // available hanya bila saldo sudah memenuhi ambang tukar minimum (0 = bebas).
+      final meetsMin = min > 0 ? bal >= min : bal > 0;
+      return (
+        available: kind == 'points' && rpp > 0 && meetsMin,
+        balance: bal,
+        rpPerPoint: rpp,
+        minRedeemPoints: min,
+      );
     } catch (_) {
-      return (available: false, balance: 0, rpPerPoint: 0);
+      return (available: false, balance: 0, rpPerPoint: 0, minRedeemPoints: 0);
     }
   }
 
