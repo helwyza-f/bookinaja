@@ -135,6 +135,9 @@ type LedgerEntry struct {
 	Actor          *string    `db:"actor" json:"actor,omitempty"`
 	IdempotencyKey *string    `db:"idempotency_key" json:"-"`
 	CreatedAt      time.Time  `db:"created_at" json:"created_at"`
+	// Penanda awareness (migrasi 000143): wajib dipetakan karena SELECT * pada
+	// loyalty_ledger (RecentActivity/LedgerForCard) di sqlx safe-mode.
+	NotifiedAt *time.Time `db:"notified_at" json:"-"`
 }
 
 // CardView = DTO seragam untuk 7 tipe; UI render dari sini (lihat spec §6).
