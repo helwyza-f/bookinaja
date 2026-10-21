@@ -799,6 +799,7 @@ export default function CustomerBookingDetail() {
           <BookingLoyaltyStrip
             tenantId={String(booking.tenant_id)}
             earned={sessionStatus === "completed" && (paymentStatus === "settled" || paymentStatus === "paid")}
+            grandTotal={Number(booking.grand_total || 0)}
           />
         ) : null}
 
@@ -1572,7 +1573,7 @@ function TicketSkeleton() {
 // Strip progres loyalti inline di detail booking — tampilkan kartu loyalti
 // pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Sumber:
 // GET /user/me/loyalty/card?tenant_id=. Tak muncul bila belum ada program/kartu.
-function BookingLoyaltyStrip({ tenantId, earned }: { tenantId: string; earned: boolean }) {
+function BookingLoyaltyStrip({ tenantId, earned, grandTotal }: { tenantId: string; earned: boolean; grandTotal: number }) {
   const [card, setCard] = useState<{
     kind: string;
     tenant_id: string;
@@ -1580,6 +1581,8 @@ function BookingLoyaltyStrip({ tenantId, earned }: { tenantId: string; earned: b
     progress?: { current: number; target: number };
     reward_ready?: boolean;
     rp_per_point?: number;
+    earn_per_amount?: number;
+    earn_points?: number;
   } | null>(null);
 
   useEffect(() => {
@@ -1605,6 +1608,31 @@ function BookingLoyaltyStrip({ tenantId, earned }: { tenantId: string; earned: b
   const target = Math.max(1, Math.round(card.progress?.target ?? 1));
   const current = Math.min(target, Math.round(card.progress?.current ?? 0));
 
+  // Headline = KONTRIBUSI transaksi ini (bukan saldo total). Poin dari booking =
+  // floor(grand_total / earn_per_amount) × earn_points (persis engine). Saldo total
+  // jadi info sekunder di subtitle agar tak rancu.
+  let headline: string;
+  let sub: string;
+  if (isPoints) {
+    const perAmount = card.earn_per_amount ?? 0;
+    const thisEarn = perAmount > 0 && grandTotal >= perAmount ? Math.floor(grandTotal / perAmount) * (card.earn_points ?? 1) : 0;
+    const saldo = `Saldo loyaltimu: ${balance.toLocaleString("id-ID")} poin${valueRp > 0 ? ` · ≈ Rp${valueRp.toLocaleString("id-ID")}` : ""}`;
+    if (thisEarn > 0) {
+      headline = earned ? `+${thisEarn.toLocaleString("id-ID")} poin dari transaksi ini` : `Akan dapat +${thisEarn.toLocaleString("id-ID")} poin`;
+      sub = saldo;
+    } else {
+      headline = `${balance.toLocaleString("id-ID")} poin`;
+      sub = "Transaksi ini belum menambah poin.";
+    }
+  } else {
+    headline = `${current}/${target} stempel`;
+    sub = card.reward_ready
+      ? "Hadiah siap ditebus 🎁"
+      : earned
+        ? "Kartu loyaltimu bertambah dari transaksi ini."
+        : "Selesaikan & lunasi transaksi untuk menambah stempel.";
+  }
+
   return (
     <a
       href={`/user/me/loyalty/${card.tenant_id}`}
@@ -1617,17 +1645,8 @@ function BookingLoyaltyStrip({ tenantId, earned }: { tenantId: string; earned: b
         <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-600/80 dark:text-amber-300/80">
           Loyalti
         </div>
-        <div className="truncate text-sm font-bold text-amber-800 dark:text-amber-200">
-          {isPoints ? `${balance.toLocaleString("id-ID")} poin` : `${current}/${target} stempel`}
-          {isPoints && valueRp > 0 ? ` · ≈ Rp${valueRp.toLocaleString("id-ID")} diskon` : ""}
-        </div>
-        <div className="text-xs text-amber-600/80 dark:text-amber-200/70">
-          {card.reward_ready
-            ? "Hadiah siap ditebus 🎁"
-            : earned
-              ? "Terima kasih! Kartu loyaltimu bertambah dari transaksi ini."
-              : "Selesaikan & lunasi transaksi untuk menambah loyaltimu."}
-        </div>
+        <div className="truncate text-sm font-bold text-amber-800 dark:text-amber-200">{headline}</div>
+        <div className="text-xs text-amber-600/80 dark:text-amber-200/70">{sub}</div>
       </div>
       <span className="shrink-0 text-amber-500">›</span>
     </a>

@@ -183,6 +183,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   LoyaltyEarnStrip(
                     tenantId: d.tenantId,
                     earned: d.statusRaw == 'completed' && d.isPaymentSettled,
+                    grandTotal: d.grandTotal,
                   ),
                 ],
                 if (d.needsRefund) ...[
@@ -1223,9 +1224,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 /// pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Diambil
 /// dari daftar kartu customer; tak muncul bila belum ada program/kartu.
 class LoyaltyEarnStrip extends StatefulWidget {
-  const LoyaltyEarnStrip({super.key, required this.tenantId, required this.earned});
+  const LoyaltyEarnStrip({super.key, required this.tenantId, required this.earned, this.grandTotal = 0});
   final String tenantId;
   final bool earned;
+  final int grandTotal; // nilai akhir booking → hitung kontribusi poin transaksi ini
 
   @override
   State<LoyaltyEarnStrip> createState() => _LoyaltyEarnStripState();
@@ -1271,14 +1273,35 @@ class _LoyaltyEarnStripState extends State<LoyaltyEarnStrip> {
     final total = (c.progressTarget ?? 1).round().clamp(1, 1 << 30);
     final filled = (c.progressCurrent ?? 0).round().clamp(0, total);
     final valueRp = isPoints ? c.pointsValueRp : 0;
-    final headline = isPoints
-        ? '${c.pointsBalance} poin${valueRp > 0 ? ' · ≈ Rp${rupiah(valueRp)} diskon' : ''}'
-        : '$filled/$total stempel';
-    final sub = c.rewardReady
-        ? 'Hadiah siap ditebus 🎁'
-        : widget.earned
-            ? 'Terima kasih! Kartu loyaltimu bertambah dari transaksi ini.'
-            : 'Selesaikan & lunasi transaksi untuk menambah loyaltimu.';
+
+    // Headline = KONTRIBUSI transaksi ini (bukan saldo total). Poin dari booking =
+    // floor(grand_total / earn_per_amount) × earn_points (persis engine). Saldo
+    // total jadi info sekunder di subtitle agar tak rancu.
+    String headline;
+    String sub;
+    if (isPoints) {
+      final thisEarn = (c.earnPerAmount > 0 && widget.grandTotal >= c.earnPerAmount)
+          ? (widget.grandTotal ~/ c.earnPerAmount) * c.earnPoints
+          : 0;
+      final saldo = 'Saldo loyaltimu: ${c.pointsBalance} poin'
+          '${valueRp > 0 ? ' · ≈ Rp${rupiah(valueRp)}' : ''}';
+      if (thisEarn > 0) {
+        headline = widget.earned
+            ? '+$thisEarn poin dari transaksi ini'
+            : 'Akan dapat +$thisEarn poin';
+        sub = saldo;
+      } else {
+        headline = '${c.pointsBalance} poin';
+        sub = 'Transaksi ini belum menambah poin.';
+      }
+    } else {
+      headline = '$filled/$total stempel';
+      sub = c.rewardReady
+          ? 'Hadiah siap ditebus 🎁'
+          : widget.earned
+              ? 'Kartu loyaltimu bertambah dari transaksi ini.'
+              : 'Selesaikan & lunasi transaksi untuk menambah stempel.';
+    }
     return Material(
       color: BK.gold.withValues(alpha: 0.10),
       borderRadius: BorderRadius.circular(BK.radius),
