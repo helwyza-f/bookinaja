@@ -1214,7 +1214,10 @@ class _CartBody extends StatelessWidget {
           if (!empty) _TableRow(ctrl: ctrl),
           if (!empty) _PromoRow(ctrl: ctrl),
           if (!empty && ctrl.hasCustomer && rewardEnabled) _RewardRow(ctrl: ctrl),
-          if (!empty && ctrl.hasCustomer && rewardEnabled && (ctrl.pointsAvailable || ctrl.hasPoints))
+          // Tukar poin independen dari reward membership: cukup gate pada
+          // ketersediaan poin (backend PointsBalance sudah pastikan program poin
+          // aktif + saldo cukup). rewardEnabled itu flag stempel/reward, bukan poin.
+          if (!empty && ctrl.hasCustomer && (ctrl.pointsAvailable || ctrl.hasPoints))
             _PointsRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
           // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal —
