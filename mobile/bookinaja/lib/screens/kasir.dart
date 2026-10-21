@@ -1215,6 +1215,9 @@ class _CartBody extends StatelessWidget {
           // poin (backend PointsBalance: program poin aktif + saldo cukup).
           if (!empty && ctrl.hasCustomer && (ctrl.pointsAvailable || ctrl.hasPoints))
             _PointsRow(ctrl: ctrl),
+          // Tebus hadiah stempel (program stempel, kartu penuh) → diskon in-order.
+          if (!empty && ctrl.hasCustomer && (ctrl.rewardAvailable || ctrl.hasReward))
+            _RewardRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
           // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal —
           // harga tetap dikonfirmasi saat pesanan dibuat.
@@ -1736,6 +1739,75 @@ class _PointsRow extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
                 onPressed: () => ctrl.clearCartPoints(),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris tebus hadiah stempel (program stempel, kartu penuh) → diskon in-order.
+/// Satu ketuk (tak perlu sheet). Terpasang → potongan + tombol lepas.
+class _RewardRow extends StatelessWidget {
+  const _RewardRow({required this.ctrl});
+  final PosController ctrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = ctrl.hasReward;
+    Future<void> apply() async {
+      final ok = await ctrl.applyCartReward();
+      if (!ok && context.mounted && ctrl.rewardError != null) {
+        BkToast.info(context, 'Gagal tebus hadiah', subtitle: ctrl.rewardError);
+      }
+    }
+
+    return InkWell(
+      onTap: (has || ctrl.rewardBusy) ? null : apply,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        alignment: Alignment.centerLeft,
+        child: Row(
+          children: [
+            Icon(has ? Icons.card_giftcard_rounded : Icons.card_giftcard_outlined,
+                size: 18, color: has ? BK.gold : BK.ink3),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    has
+                        ? 'Hadiah dipakai'
+                        : (ctrl.rewardLabel.isNotEmpty ? 'Tebus: ${ctrl.rewardLabel}' : 'Tebus hadiah'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyStrong.copyWith(color: has ? BK.ink : BK.ink2),
+                  ),
+                  if (has && ctrl.rewardDiscount > 0)
+                    Text('− Rp${rupiah(ctrl.rewardDiscount)}',
+                        style: BKText.hintN.copyWith(color: BK.live))
+                  else if (!has && ctrl.rewardValue > 0)
+                    Text('Kartu penuh · ≈ Rp${rupiah(ctrl.rewardValue)}',
+                        style: BKText.hintN.copyWith(color: BK.gold)),
+                ],
+              ),
+            ),
+            if (ctrl.rewardBusy)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (has)
+              IconButton(
+                tooltip: 'Lepas hadiah',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                onPressed: () => ctrl.clearCartReward(),
               )
             else
               const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),

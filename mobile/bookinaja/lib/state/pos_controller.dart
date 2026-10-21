@@ -306,6 +306,10 @@ class PosController extends ChangeNotifier {
   bool pointsAvailable = false;
   int pointsBalance = 0;
   int pointsRpPerPoint = 0;
+  // Hadiah stempel siap ditebus (program stempel, kartu penuh).
+  bool rewardAvailable = false;
+  int rewardValue = 0;
+  String rewardLabel = '';
 
   bool get hasPoints => pointsApplied;
 
@@ -608,6 +612,9 @@ class PosController extends ChangeNotifier {
     pointsAvailable = false;
     pointsBalance = 0;
     pointsRpPerPoint = 0;
+    rewardAvailable = false;
+    rewardValue = 0;
+    rewardLabel = '';
     final cid = customerId;
     if (cid == null || cid.isEmpty) {
       notifyListeners();
@@ -618,8 +625,12 @@ class PosController extends ChangeNotifier {
       pointsAvailable = info['available'] == true;
       pointsBalance = (info['balance'] is num) ? (info['balance'] as num).round() : 0;
       pointsRpPerPoint = (info['rp_per_point'] is num) ? (info['rp_per_point'] as num).round() : 0;
+      rewardAvailable = info['reward_available'] == true;
+      rewardValue = (info['reward_value'] is num) ? (info['reward_value'] as num).round() : 0;
+      rewardLabel = '${info['reward_label'] ?? ''}';
     } catch (_) {
       pointsAvailable = false;
+      rewardAvailable = false;
     }
     notifyListeners();
   }

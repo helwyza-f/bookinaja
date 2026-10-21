@@ -29,6 +29,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   String? _error;
   final _nameCtrl = TextEditingController();
   final _rewardCtrl = TextEditingController();
+  final _rewardValueCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _perAmountCtrl = TextEditingController();
   final _pointsCtrl = TextEditingController();
@@ -45,6 +46,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _rewardCtrl.dispose();
+    _rewardValueCtrl.dispose();
     _amountCtrl.dispose();
     _perAmountCtrl.dispose();
     _pointsCtrl.dispose();
@@ -62,6 +64,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         _initialKind = p?.kind; // null bila belum ada program tersimpan
         _nameCtrl.text = _p.name == 'Kartu Loyalti' ? '' : _p.name;
         _rewardCtrl.text = _p.rewardLabel;
+        _rewardValueCtrl.text = _p.rewardValue > 0 ? rupiah(_p.rewardValue) : '';
         _amountCtrl.text = _p.minAmount > 0 ? rupiah(_p.minAmount) : '';
         _perAmountCtrl.text = _p.earnPerAmount > 0 ? rupiah(_p.earnPerAmount) : '';
         _pointsCtrl.text = '${_p.earnPoints}';
@@ -118,7 +121,9 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         return;
       }
       final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      next = _p.copyWith(name: name, rewardLabel: _rewardCtrl.text.trim(), minAmount: amount);
+      final rewardVal = int.tryParse(_rewardValueCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      next = _p.copyWith(
+          name: name, rewardLabel: _rewardCtrl.text.trim(), minAmount: amount, rewardValue: rewardVal);
     }
     // Ganti tipe dari program yang sudah ada → reset SEMUA progres kartu
     // pelanggan. Konfirmasi dulu.
@@ -572,12 +577,16 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         const Divider(height: 1, color: BK.line),
         _field('Hadiah saat penuh', _rewardCtrl, 'mis. Gratis 1 jam / Kopi gratis',
             onChanged: (_) => setState(() {})),
+        const Divider(height: 1, color: BK.line),
+        _field('Nilai hadiah (Rp)', _rewardValueCtrl, 'mis. 20.000',
+            money: true,
+            helper: 'Dipakai sbg diskon saat pelanggan tebus hadiah di kasir. Isi 0 kalau hadiah ditangani manual.'),
       ]),
     );
   }
 
   Widget _field(String label, TextEditingController ctrl, String hint,
-      {ValueChanged<String>? onChanged}) {
+      {ValueChanged<String>? onChanged, bool money = false, String? helper}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(
@@ -589,8 +598,14 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
             controller: ctrl,
             enabled: !_busy,
             onChanged: onChanged,
-            decoration: _dec(hint),
+            keyboardType: money ? TextInputType.number : null,
+            inputFormatters: money ? [ThousandsInputFormatter()] : null,
+            decoration: money ? _dec(hint, prefix: 'Rp ') : _dec(hint),
           ),
+          if (helper != null) ...[
+            const SizedBox(height: 6),
+            Text(helper, style: BKText.captionN.copyWith(color: BK.ink3)),
+          ],
         ],
       ),
     );

@@ -318,6 +318,7 @@ class LoyaltyProgram {
   final String trigger; // booking | sale | amount
   final int minAmount;
   final String rewardLabel;
+  final int rewardValue; // nilai rupiah hadiah → diskon saat tebus (0 = manual)
   // config poin
   final int earnPerAmount; // tiap Rp sekian → earnPoints poin
   final int earnPoints;
@@ -333,6 +334,7 @@ class LoyaltyProgram {
     this.trigger = 'booking',
     this.minAmount = 50000,
     this.rewardLabel = '',
+    this.rewardValue = 0,
     this.earnPerAmount = 10000,
     this.earnPoints = 1,
     this.rpPerPoint = 100,
@@ -352,6 +354,7 @@ class LoyaltyProgram {
       trigger: '${cfg['trigger'] ?? 'booking'}',
       minAmount: (cfg['min_amount'] as num?)?.round() ?? 50000,
       rewardLabel: '${cfg['reward_label'] ?? ''}',
+      rewardValue: (cfg['reward_value'] as num?)?.round() ?? 0,
       earnPerAmount: (cfg['earn_per_amount'] as num?)?.round() ?? 10000,
       earnPoints: (cfg['earn_points'] as num?)?.round() ?? 1,
       rpPerPoint: (cfg['rp_per_point'] as num?)?.round() ?? 100,
@@ -376,6 +379,7 @@ class LoyaltyProgram {
                 'trigger': trigger,
                 'min_amount': trigger == 'amount' ? minAmount : 0,
                 'reward_label': rewardLabel,
+                'reward_value': rewardValue,
               },
       };
 
@@ -388,6 +392,7 @@ class LoyaltyProgram {
     String? trigger,
     int? minAmount,
     String? rewardLabel,
+    int? rewardValue,
     int? earnPerAmount,
     int? earnPoints,
     int? rpPerPoint,
@@ -402,6 +407,7 @@ class LoyaltyProgram {
         trigger: trigger ?? this.trigger,
         minAmount: minAmount ?? this.minAmount,
         rewardLabel: rewardLabel ?? this.rewardLabel,
+        rewardValue: rewardValue ?? this.rewardValue,
         earnPerAmount: earnPerAmount ?? this.earnPerAmount,
         earnPoints: earnPoints ?? this.earnPoints,
         rpPerPoint: rpPerPoint ?? this.rpPerPoint,
