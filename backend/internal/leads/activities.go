@@ -2,10 +2,19 @@ package leads
 
 import (
 	"context"
+	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
+
+var validOutreachChannels = map[string]bool{"call": true, "whatsapp": true}
+var validOutreachOutcomes = map[string]bool{
+	"connected": true, "no_answer": true, "busy": true, "callback": true,
+	"interested": true, "not_interested": true, "wrong_number": true,
+}
 
 // LeadActivity adalah satu baris riwayat timeline lead (assign, ubah tahap,
 // catatan, outreach, konversi). Dibaca untuk panel detail lead.
@@ -43,4 +52,46 @@ func (h *Handler) ListActivities(c *gin.Context) {
 		return
 	}
 	c.JSON(200, gin.H{"activities": out})
+}
+
+func (h *Handler) RecordOutreach(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id tidak valid"})
+		return
+	}
+	var req struct {
+		Channel      string  `json:"channel"`
+		Outcome      string  `json:"outcome"`
+		Remark       string  `json:"remark"`
+		NextFollowUp *string `json:"next_follow_up_at"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	req.Channel = strings.ToLower(strings.TrimSpace(req.Channel))
+	req.Outcome = strings.ToLower(strings.TrimSpace(req.Outcome))
+	if !validOutreachChannels[req.Channel] || !validOutreachOutcomes[req.Outcome] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "channel atau hasil kontak tidak valid"})
+		return
+	}
+	var followUp *time.Time
+	if req.NextFollowUp != nil && strings.TrimSpace(*req.NextFollowUp) != "" {
+		parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(*req.NextFollowUp))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "jadwal follow-up tidak valid"})
+			return
+		}
+		followUp = &parsed
+	}
+	if err := h.repo.RecordOutreach(c.Request.Context(), id, req.Channel, req.Outcome, req.Remark, followUp, c.GetString("userEmail")); err != nil {
+		status := http.StatusInternalServerError
+		if err == errNotFound {
+			status = http.StatusNotFound
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "hasil kontak tersimpan"})
 }

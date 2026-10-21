@@ -112,6 +112,10 @@ export type Lead = {
   source_url?: string;
   import_batch_id?: string;
   last_activity_at?: string;
+  last_contacted_at?: string;
+  last_contact_channel?: "call" | "whatsapp" | "";
+  last_contact_outcome?: string;
+  next_follow_up_at?: string;
   created_at: string;
 };
 
@@ -154,6 +158,7 @@ export type LeadFilter = {
   contact_id?: string;
   q?: string;
   stale_days?: number;
+  follow_up?: "due";
   limit?: number;
   offset?: number;
 };
@@ -163,6 +168,7 @@ export type LeadStats = {
   by_city: Record<string, number>;
   total: number;
   stale: number;
+  follow_up_due: number;
 };
 
 export type LeadImportRow = {
@@ -469,6 +475,22 @@ export async function patchLead(
   },
 ): Promise<void> {
   await api.patch(`/platform/leads/${id}`, payload);
+}
+
+export type OutreachOutcome =
+  | "connected" | "no_answer" | "busy" | "callback"
+  | "interested" | "not_interested" | "wrong_number";
+
+export async function recordLeadOutreach(
+  leadId: string,
+  payload: {
+    channel: "call" | "whatsapp";
+    outcome: OutreachOutcome;
+    remark?: string;
+    next_follow_up_at?: string;
+  },
+): Promise<void> {
+  await api.post(`/platform/leads/${leadId}/outreach`, payload);
 }
 
 export async function convertLead(

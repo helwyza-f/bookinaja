@@ -128,6 +128,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				crmArea.POST("/leads", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Create)
 				crmArea.POST("/leads/import", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Import)
 				crmArea.PATCH("/leads/:id", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Patch)
+				crmArea.POST("/leads/:id/outreach", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.RecordOutreach)
 				crmArea.POST("/leads/:id/convert", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Convert)
 				crmArea.GET("/leads/:id/activities", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.ListActivities)
 				crmArea.GET("/crm/pic-members", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.ListPICMembers)
@@ -408,7 +409,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.POST("/account/email/verify/request", cfg.TenantHandler.RequestOwnerEmailVerification)
 					ownerAdmin.DELETE("/account", cfg.TenantHandler.DeleteOwnerAccount)
 					ownerAdmin.GET("/referral-payout-settings", cfg.TenantHandler.GetReferralPayoutSettings)
-						ownerAdmin.POST("/upload", func(c *gin.Context) {
+					ownerAdmin.POST("/upload", func(c *gin.Context) {
 						upload.HandleSingleUpload(c, "tenants")
 					})
 					ownerAdmin.POST("/upload/direct/initiate", func(c *gin.Context) {

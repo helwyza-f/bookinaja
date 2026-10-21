@@ -19,6 +19,7 @@ import {
   patchLead,
   getLeadStats,
   listLeadActivities,
+  recordLeadOutreach,
   LEAD_STAGES,
   LEAD_FITS,
   LEAD_PRIORITIES,
@@ -29,6 +30,7 @@ import {
   type LeadPriority,
   type LeadFilter,
   type LeadActivity,
+  type OutreachOutcome,
 } from "@/lib/wa-crm";
 import { PLATFORM_EMAIL_COOKIE } from "@/lib/api";
 import { listPICMembers, type PICMember } from "@/lib/crm-team";
@@ -108,6 +110,7 @@ function LeadsInner() {
   const [q, setQ] = useState("");
   const [convertTarget, setConvertTarget] = useState<Lead | null>(null);
   const [detailTarget, setDetailTarget] = useState<Lead | null>(null);
+  const [outreachTarget, setOutreachTarget] = useState<{ lead: Lead; channel: "call" | "whatsapp" } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [outreachTpl, setOutreachTpl] = useState(DEFAULT_OUTREACH_TEMPLATE);
@@ -214,7 +217,7 @@ function LeadsInner() {
       return;
     }
     window.open(url, "_blank", "noopener");
-    if (l.stage === "new") patch(l.id, { stage: "contacted" });
+    setOutreachTarget({ lead: l, channel: "whatsapp" });
   }
 
   function startCall(l: Lead) {
@@ -224,8 +227,7 @@ function LeadsInner() {
       return;
     }
     window.location.href = `tel:${phone}`;
-    if (l.stage === "new") patch(l.id, { stage: "contacted" });
-    setDetailTarget(l);
+    setOutreachTarget({ lead: l, channel: "call" });
   }
 
   return (
@@ -299,17 +301,18 @@ function LeadsInner() {
       )}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
-        <StatTile label="Semua lead" value={stats?.total ?? 0} active={!filter.stage && !filter.stale_days} onClick={() => setFilter((f) => ({ ...f, stage: undefined, stale_days: undefined }))} />
-        {LEAD_STAGES.filter((stage) => ["new", "contacted", "demo", "won"].includes(stage.key)).map((s) => <StatTile key={s.key} label={s.label} value={stats?.by_stage?.[s.key] ?? 0} active={filter.stage === s.key} onClick={() => setFilter((f) => ({ ...f, stage: f.stage === s.key ? undefined : s.key, stale_days: undefined }))} />)}
+        <StatTile label="Semua lead" value={stats?.total ?? 0} active={!filter.stage && !filter.stale_days && !filter.follow_up} onClick={() => setFilter((f) => ({ ...f, stage: undefined, stale_days: undefined, follow_up: undefined }))} />
+        {LEAD_STAGES.filter((stage) => ["new", "contacted", "demo"].includes(stage.key)).map((s) => <StatTile key={s.key} label={s.label} value={stats?.by_stage?.[s.key] ?? 0} active={filter.stage === s.key} onClick={() => setFilter((f) => ({ ...f, stage: f.stage === s.key ? undefined : s.key, stale_days: undefined, follow_up: undefined }))} />)}
+        <StatTile label="Follow-up jatuh tempo" value={stats?.follow_up_due ?? 0} tone="warn" active={filter.follow_up === "due"} onClick={() => setFilter((f) => ({ ...f, follow_up: f.follow_up ? undefined : "due", stage: undefined, stale_days: undefined }))} />
         <StatTile
-          label="Perlu follow-up"
+          label="Belum disentuh >7h"
           value={stats?.stale ?? 0}
           tone="warn"
           active={filter.stale_days === 7}
           onClick={() =>
             setFilter((f) => ({
               ...f,
-              stale_days: f.stale_days ? undefined : 7,
+              stale_days: f.stale_days ? undefined : 7, follow_up: undefined,
             }))
           }
         />
@@ -364,7 +367,8 @@ function LeadsInner() {
           filter.priority ||
           filter.app_mode ||
           filter.stage ||
-          filter.stale_days) && (
+          filter.stale_days ||
+          filter.follow_up) && (
           <Button
             variant="ghost"
             size="sm"
@@ -405,9 +409,10 @@ function LeadsInner() {
             </TableHeader>
             <TableBody>
               {leads.map((l) => {
-                const age = daysSince(l.last_activity_at || l.created_at);
+                const age = daysSince(l.last_contacted_at);
+                const staleAge = daysSince(l.last_activity_at || l.created_at);
                 const stale =
-                  !TERMINAL.includes(l.stage) && age !== null && age >= 7;
+                  !TERMINAL.includes(l.stage) && staleAge !== null && staleAge >= 7;
                 return (
                   <TableRow key={l.id}>
                     <TableCell>
@@ -465,11 +470,13 @@ function LeadsInner() {
                         }
                       >
                         {age === null
-                          ? "—"
+                          ? "Belum dihubungi"
                           : age === 0
                             ? "hari ini"
                             : `${age} hari lalu`}
                       </div>
+                      {l.last_contact_outcome && <div className="mt-1 text-[10px] text-muted-foreground">{outcomeLabel(l.last_contact_outcome)}</div>}
+                      {l.next_follow_up_at && <div className="mt-1 text-[10px] font-medium text-primary">Follow-up {formatActivityTime(l.next_follow_up_at)}</div>}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
@@ -539,6 +546,11 @@ function LeadsInner() {
           setDetailTarget(null);
           refresh();
         }}
+      />
+      <OutreachResultDialog
+        target={outreachTarget}
+        onClose={() => setOutreachTarget(null)}
+        onSaved={() => { setOutreachTarget(null); refresh(); }}
       />
     </div>
   );
@@ -738,6 +750,76 @@ function OutreachTemplateDialog({
   );
 }
 
+const OUTREACH_OUTCOMES: { key: OutreachOutcome; label: string }[] = [
+  { key: "connected", label: "Tersambung" },
+  { key: "interested", label: "Tertarik" },
+  { key: "callback", label: "Minta dihubungi lagi" },
+  { key: "no_answer", label: "Tidak diangkat" },
+  { key: "busy", label: "Sibuk" },
+  { key: "not_interested", label: "Tidak tertarik" },
+  { key: "wrong_number", label: "Nomor salah" },
+];
+
+function outcomeLabel(value: string) {
+  return OUTREACH_OUTCOMES.find((item) => item.key === value)?.label ?? value;
+}
+
+function OutreachResultDialog({
+  target,
+  onClose,
+  onSaved,
+}: {
+  target: { lead: Lead; channel: "call" | "whatsapp" } | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [outcome, setOutcome] = useState<OutreachOutcome>("connected");
+  const [remark, setRemark] = useState("");
+  const [followUp, setFollowUp] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!target) return;
+    setOutcome("connected");
+    setRemark("");
+    setFollowUp("");
+  }, [target]);
+
+  async function save() {
+    if (!target) return;
+    setSaving(true);
+    try {
+      await recordLeadOutreach(target.lead.id, {
+        channel: target.channel,
+        outcome,
+        remark: remark.trim(),
+        next_follow_up_at: followUp ? new Date(followUp).toISOString() : undefined,
+      });
+      toast.success("Hasil kontak tersimpan");
+      onSaved();
+    } catch {
+      toast.error("Gagal menyimpan hasil kontak");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <Dialog open={Boolean(target)} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent className="sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle>Catat hasil {target?.channel === "call" ? "telepon" : "WhatsApp"}</DialogTitle>
+        <DialogDescription>{target?.lead.name || target?.lead.phone} · simpan hasil agar riwayat dan follow-up tetap akurat.</DialogDescription>
+      </DialogHeader>
+      <div className="grid gap-4">
+        <FormSelect label="Hasil kontak" value={outcome} options={OUTREACH_OUTCOMES} onChange={(value) => setOutcome(value as OutreachOutcome)} />
+        <div className="grid gap-1"><Label className="text-xs">Remarks singkat</Label><textarea value={remark} onChange={(event) => setRemark(event.target.value)} rows={3} autoFocus placeholder="Contoh: owner tertarik, minta demo fitur kasir…" className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" /></div>
+        <div className="grid gap-1"><Label className="text-xs">Jadwal follow-up (opsional)</Label><Input type="datetime-local" value={followUp} onChange={(event) => setFollowUp(event.target.value)} /></div>
+      </div>
+      <DialogFooter><Button variant="outline" onClick={onClose}>Lewati</Button><Button onClick={save} disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan hasil</Button></DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
 function LeadDetailDialog({
   lead,
   owners,
@@ -805,6 +887,7 @@ function LeadDetailDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
+          {lead?.last_contacted_at && <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm sm:grid-cols-3"><div><div className="text-xs text-muted-foreground">Terakhir dihubungi</div><div className="font-medium">{formatActivityTime(lead.last_contacted_at)}</div></div><div><div className="text-xs text-muted-foreground">Hasil terakhir</div><div className="font-medium">{outcomeLabel(lead.last_contact_outcome || "-")}</div></div><div><div className="text-xs text-muted-foreground">Follow-up</div><div className="font-medium">{lead.next_follow_up_at ? formatActivityTime(lead.next_follow_up_at) : "Belum dijadwalkan"}</div></div></div>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <FormSelect label="Tahap" value={form.stage} options={LEAD_STAGES} onChange={(stage) => setForm((old) => ({ ...old, stage: stage as LeadStage }))} />
             <FormSelect label="Fit" value={form.fit || "__empty__"} options={[{ key: "__empty__", label: "Belum dinilai" }, ...LEAD_FITS]} onChange={(fit) => setForm((old) => ({ ...old, fit: fit === "__empty__" ? "" : fit as LeadFit }))} />
@@ -886,6 +969,14 @@ function activityDetail(activity: LeadActivity) {
       return activity.to_value ? `Ke ${activity.to_value}` : "Dilepas ke pool";
     case "converted":
       return activity.to_value || "Lead dikonversi jadi tenant";
+    case "outreach": {
+      const [outcome, remark, followUpRaw] = activity.to_value.split("|");
+      const channel = activity.from_value === "call" ? "Telepon" : "WhatsApp";
+      const followUp = followUpRaw?.startsWith("followup:")
+        ? ` · Follow-up ${formatActivityTime(followUpRaw.slice(9))}`
+        : "";
+      return `${channel} · ${outcomeLabel(outcome)}${remark ? ` · ${remark}` : ""}${followUp}`;
+    }
     default:
       return activity.to_value;
   }
