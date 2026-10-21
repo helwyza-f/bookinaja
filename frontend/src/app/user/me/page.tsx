@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronRight, Map as MapIcon, Search, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, Search, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
@@ -303,22 +303,6 @@ export default function UserDashboardPage() {
         onChange={setActiveCategory}
       />
 
-      {/* Pintu peta (mirror tombol peta header mobile) */}
-      <Link
-        href="/user/me/explore"
-        className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-white/20"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300">
-          <MapIcon className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-slate-900 dark:text-white">Lihat di peta</span>
-          <span className="block text-xs text-slate-500 dark:text-slate-400">
-            Temukan tempat terdekat di sekitarmu
-          </span>
-        </span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-slate-300 dark:text-white/30" />
-      </Link>
 
       {/* Strip Kartu Loyalti */}
       {loyaltyCards.length > 0 && (

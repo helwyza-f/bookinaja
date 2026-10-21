@@ -893,13 +893,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// diturunkan dari kategori kanonik (booking=biru, makan=oranye).
   Widget _categoryRow(List<String> categories) {
     return SizedBox(
-      height: 94,
+      height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          _catBubble(
-            key: '',
+          _catPill(
             label: 'Semua',
             icon: Icons.apps_rounded,
             makan: false,
@@ -907,8 +906,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             onTap: () => setState(() => _category = ''),
           ),
           for (final cat in categories)
-            _catBubble(
-              key: cat,
+            _catPill(
               label: _catShortLabel(cat),
               icon: _catIcon(cat),
               makan: _catIsMakan(cat),
@@ -920,8 +918,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  Widget _catBubble({
-    required String key,
+  // Pill inline (ikon + label penuh, auto-width) — tak truncate berapa pun panjang
+  // label. Aktif = terisi warna penuh; inaktif = putih + border tipis.
+  Widget _catPill({
     required String label,
     required IconData icon,
     required bool makan,
@@ -933,38 +932,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.only(right: 12),
-        child: SizedBox(
-          width: 62,
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                // v2: inaktif = kartu putih bersih (ikon berwarna), aktif = terisi
-                // penuh warna + glow agar jelas terpilih di latar terang.
-                color: active ? color : BK.card,
-                borderRadius: BorderRadius.circular(BK.r20),
-                boxShadow: active
-                    ? [BoxShadow(color: color.withValues(alpha: 0.32), blurRadius: 16, offset: const Offset(0, 8))]
-                    : BK.elev1,
+        padding: const EdgeInsets.only(right: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? color : BK.card,
+            borderRadius: BorderRadius.circular(BK.rPill),
+            border: active ? null : Border.all(color: BK.line),
+            boxShadow: active
+                ? [BoxShadow(color: color.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 6))]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: active ? Colors.white : color),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: BKText.bodySm.copyWith(
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                  color: active ? Colors.white : BK.ink,
+                ),
               ),
-              child: Icon(icon, size: 24, color: active ? Colors.white : color),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: BKText.caption.copyWith(
-                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                color: active ? color : BK.ink2,
-              ),
-            ),
-          ],
+            ],
           ),
         ),
       ),

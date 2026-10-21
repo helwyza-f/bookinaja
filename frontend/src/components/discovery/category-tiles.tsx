@@ -28,32 +28,23 @@ export function DiscoveryCategoryTiles({
       {categories.map((category) => {
         const Icon = categoryIcon(category);
         const active = activeCategory === category;
+        // Pill inline (ikon + label penuh, auto-width) — tak truncate berapa pun
+        // panjang label, konsisten dengan mobile.
         return (
           <button
             key={category}
             type="button"
             onClick={() => onChange(category)}
-            className="group/tile flex shrink-0 flex-col items-center gap-2"
             aria-pressed={active}
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-all",
+              active
+                ? "bg-blue-600 text-white shadow-[0_8px_18px_-8px_rgba(37,99,235,0.6)]"
+                : "border border-slate-200 bg-white text-slate-700 hover:border-blue-300 dark:border-white/10 dark:bg-[#10141f] dark:text-slate-200",
+            )}
           >
-            <span
-              className={cn(
-                "flex h-14 w-14 items-center justify-center rounded-2xl transition-all",
-                active
-                  ? "bg-blue-600 text-white shadow-[0_10px_22px_-8px_rgba(37,99,235,0.6)]"
-                  : "border border-slate-200 bg-white text-blue-600 group-hover/tile:border-blue-300 group-hover/tile:shadow-sm dark:border-white/10 dark:bg-[#10141f]",
-              )}
-            >
-              <Icon className="h-6 w-6" />
-            </span>
-            <span
-              className={cn(
-                "max-w-[4.5rem] truncate text-xs font-semibold",
-                active ? "text-blue-700 dark:text-blue-300" : "text-slate-600 dark:text-slate-300",
-              )}
-            >
-              {categoryShortLabel(category)}
-            </span>
+            <Icon className={cn("h-4 w-4", active ? "text-white" : "text-blue-600 dark:text-blue-300")} />
+            {categoryShortLabel(category)}
           </button>
         );
       })}
