@@ -111,6 +111,10 @@ class LoyaltyCardView {
   final String rewardLabel;
   final String qrToken;
   final String cardholder;
+  // Konfig poin (kind=points): nilai tukar & cara dapat poin — utk detail gamified.
+  final int rpPerPoint;
+  final int earnPerAmount;
+  final int earnPoints;
 
   const LoyaltyCardView({
     this.kind = 'stamp',
@@ -125,7 +129,16 @@ class LoyaltyCardView {
     this.rewardLabel = '',
     this.qrToken = '',
     this.cardholder = '',
+    this.rpPerPoint = 0,
+    this.earnPerAmount = 0,
+    this.earnPoints = 0,
   });
+
+  /// Saldo poin sebagai angka (kind=points).
+  int get pointsBalance => int.tryParse(primaryValue) ?? 0;
+
+  /// Nilai rupiah saldo poin saat ditukar (balance × rp_per_point).
+  int get pointsValueRp => pointsBalance * rpPerPoint;
 
   factory LoyaltyCardView.fromJson(Map<String, dynamic> j) {
     final primary = (j['primary'] is Map)
@@ -147,6 +160,9 @@ class LoyaltyCardView {
       rewardLabel: '${j['reward_label'] ?? ''}',
       qrToken: '${j['qr_token'] ?? ''}',
       cardholder: '${j['cardholder'] ?? ''}',
+      rpPerPoint: (j['rp_per_point'] as num?)?.round() ?? 0,
+      earnPerAmount: (j['earn_per_amount'] as num?)?.round() ?? 0,
+      earnPoints: (j['earn_points'] as num?)?.round() ?? 0,
     );
   }
 }

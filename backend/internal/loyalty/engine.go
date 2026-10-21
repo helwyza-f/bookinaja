@@ -244,6 +244,8 @@ func BuildView(prog *Program, card *Card, tenantName, cardholder string) CardVie
 		cfg := ParsePointsConfig(prog.Config)
 		v.PointsBalance = card.Counter
 		v.RpPerPoint = cfg.RpPerPoint
+		v.EarnPerAmount = cfg.EarnPerAmount
+		v.EarnPoints = cfg.EarnPoints
 	default:
 		v.Primary = ValueLabel{Value: trimFloat(card.Counter), Label: strings.ToUpper(prog.Kind)}
 	}

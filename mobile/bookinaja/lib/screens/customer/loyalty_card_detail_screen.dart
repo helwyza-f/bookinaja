@@ -5,16 +5,16 @@ import '../../repositories/loyalty_repository.dart';
 import '../../theme.dart';
 
 /// Detail satu kartu loyalti customer: QR untuk ditunjukkan ke kasir (token
-/// kartu), progress stempel, dan status hadiah. Kasir memindai QR ini untuk
-/// menambah stempel / menebus hadiah.
+/// kartu) + ringkasan progres. Poin → tampilan gamified (saldo, nilai rupiah,
+/// cara dapat & tukar); stempel → grid stempel + status hadiah.
 class LoyaltyCardDetailScreen extends StatelessWidget {
   const LoyaltyCardDetailScreen({super.key, required this.card});
   final LoyaltyCardView card;
 
+  bool get _isPoints => card.kind == 'points';
+
   @override
   Widget build(BuildContext context) {
-    final total = (card.progressTarget ?? 1).round().clamp(1, 1 << 30);
-    final filled = (card.progressCurrent ?? 0).round().clamp(0, total);
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -26,103 +26,193 @@ class LoyaltyCardDetailScreen extends StatelessWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: [
-          // Kartu QR
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: BK.card,
-              borderRadius: BorderRadius.circular(BK.radius),
-              border: Border.all(color: card.rewardReady ? BK.live : BK.line, width: card.rewardReady ? 1.5 : 1),
-            ),
-            child: Column(children: [
-              if (card.rewardReady)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: BK.live.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(BK.rPill),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.card_giftcard_rounded, size: 16, color: BK.live),
-                    const SizedBox(width: 6),
-                    Text('Hadiah siap ditebus',
-                        style: BKText.captionN
-                            .copyWith(color: BK.live, fontWeight: FontWeight.w800)),
-                  ]),
-                ),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(BK.rSm),
-                ),
-                child: QrImageView(
-                  data: card.qrToken,
-                  version: QrVersions.auto,
-                  size: 200,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                  card.kind == 'points'
-                      ? 'Tunjukkan ke kasir untuk tukar poin jadi diskon'
-                      : 'Tunjukkan ke kasir untuk tambah stempel / tebus hadiah',
-                  textAlign: TextAlign.center,
-                  style: BKText.captionN.copyWith(color: BK.ink2)),
-            ]),
+        children: _isPoints ? _pointsBody() : _stampBody(),
+      ),
+    );
+  }
+
+  // ---- POIN: gamified -----------------------------------------------------
+  List<Widget> _pointsBody() {
+    final bal = card.pointsBalance;
+    final valueRp = card.pointsValueRp;
+    return [
+      // Hero saldo poin + nilai rupiah.
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [BK.goldSoft, BK.gold],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          const SizedBox(height: 20),
-          // Progress
-          Text('${card.primaryValue}${card.secondary.isNotEmpty ? ' ${card.secondary}' : ''} ${card.primaryLabel.toLowerCase()}',
-              style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          if (card.kind == 'stamp')
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (int i = 0; i < total; i++)
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < filled ? BK.accent : BK.card2,
-                      border: Border.all(
-                          color: i < filled ? BK.accent : BK.line, width: 1.4),
-                    ),
-                    child: i < filled
-                        ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
-                        : (i == total - 1
-                            ? const Icon(Icons.card_giftcard_rounded, size: 15, color: BK.ink3)
-                            : null),
-                  ),
-              ],
-            ),
-          if (card.rewardLabel.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: BK.gold.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(BK.rSm),
-                border: Border.all(color: BK.gold.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(BK.radius),
+          boxShadow: [BoxShadow(color: BK.gold.withValues(alpha: 0.35), blurRadius: 22, offset: const Offset(0, 10))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(BK.rSm)),
+                child: const Icon(Icons.stars_rounded, size: 20, color: BK.ink),
               ),
-              child: Row(children: [
-                const Icon(Icons.redeem_rounded, size: 18, color: BK.gold),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text('Hadiah: ${card.rewardLabel}',
-                      style: BKText.bodyStrong.copyWith(color: BK.ink)),
-                ),
-              ]),
+              const SizedBox(width: 10),
+              Text('Poinmu ✨', style: BKText.bodyStrong.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 16),
+            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Text('$bal', style: BKText.h1.copyWith(color: BK.ink, fontSize: 44, fontWeight: FontWeight.w900, height: 1)),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('poin', style: BKText.bodyLg.copyWith(color: BK.ink, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(BK.rPill)),
+              child: Text(
+                valueRp > 0 ? '≈ Rp${rupiah(valueRp)} buat diskon' : 'Belanja untuk mulai kumpulkan poin',
+                style: BKText.captionN.copyWith(color: BK.ink, fontWeight: FontWeight.w800),
+              ),
             ),
           ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      // Cara kerja (earn + tukar).
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), boxShadow: BK.elev1),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Cara kerja', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          if (card.earnPerAmount > 0)
+            _howRow(Icons.shopping_bag_rounded, 'Dapat poin',
+                'Tiap belanja Rp${rupiah(card.earnPerAmount)} → ${card.earnPoints} poin'),
+          if (card.rpPerPoint > 0) ...[
+            const SizedBox(height: 10),
+            _howRow(Icons.redeem_rounded, 'Tukar poin',
+                '1 poin = Rp${rupiah(card.rpPerPoint)} diskon, dipakai saat bayar'),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 16),
+      // QR untuk kasir.
+      _qrCard('Tunjukkan ke kasir untuk tukar poin jadi diskon'),
+    ];
+  }
+
+  Widget _howRow(IconData icon, String title, String desc) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(
+        width: 34, height: 34,
+        decoration: BoxDecoration(color: BK.goldSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+        child: Icon(icon, size: 18, color: BK.gold),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+          const SizedBox(height: 2),
+          Text(desc, style: BKText.captionN.copyWith(color: BK.ink2)),
+        ]),
+      ),
+    ]);
+  }
+
+  // ---- STEMPEL (tetap) ----------------------------------------------------
+  List<Widget> _stampBody() {
+    final total = (card.progressTarget ?? 1).round().clamp(1, 1 << 30);
+    final filled = (card.progressCurrent ?? 0).round().clamp(0, total);
+    return [
+      _qrCard('Tunjukkan ke kasir untuk tambah stempel / tebus hadiah',
+          rewardReady: card.rewardReady),
+      const SizedBox(height: 20),
+      Text('$filled / $total ${card.primaryLabel.toLowerCase()}',
+          style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (int i = 0; i < total; i++)
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < filled ? BK.accent : BK.card2,
+                border: Border.all(color: i < filled ? BK.accent : BK.line, width: 1.4),
+              ),
+              child: i < filled
+                  ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                  : (i == total - 1
+                      ? const Icon(Icons.card_giftcard_rounded, size: 15, color: BK.ink3)
+                      : null),
+            ),
         ],
       ),
+      if (card.rewardLabel.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: BK.gold.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(BK.rSm),
+            border: Border.all(color: BK.gold.withValues(alpha: 0.4)),
+          ),
+          child: Row(children: [
+            const Icon(Icons.redeem_rounded, size: 18, color: BK.gold),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Hadiah: ${card.rewardLabel}',
+                  style: BKText.bodyStrong.copyWith(color: BK.ink)),
+            ),
+          ]),
+        ),
+      ],
+    ];
+  }
+
+  // ---- QR card (dipakai kedua kind) ---------------------------------------
+  Widget _qrCard(String caption, {bool rewardReady = false}) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.radius),
+        border: Border.all(color: rewardReady ? BK.live : BK.line, width: rewardReady ? 1.5 : 1),
+      ),
+      child: Column(children: [
+        if (rewardReady)
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: BK.live.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(BK.rPill)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.card_giftcard_rounded, size: 16, color: BK.live),
+              const SizedBox(width: 6),
+              Text('Hadiah siap ditebus',
+                  style: BKText.captionN.copyWith(color: BK.live, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.rSm)),
+          child: QrImageView(
+            data: card.qrToken,
+            version: QrVersions.auto,
+            size: 200,
+            backgroundColor: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(caption, textAlign: TextAlign.center, style: BKText.captionN.copyWith(color: BK.ink2)),
+      ]),
     );
   }
 }
