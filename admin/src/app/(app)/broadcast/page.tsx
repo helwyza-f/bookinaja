@@ -20,7 +20,17 @@ const TARGETS: Array<{ value: BroadcastTarget; label: string; hint: string; icon
   { value: "customer", label: "Satu customer", hint: "Pilih berdasarkan nama", icon: UserRound },
 ];
 
-type Destination = "none" | "tenant" | "bookinaja" | "custom";
+type Destination =
+  | "none"
+  | "tenant"
+  | "staff_home"
+  | "staff_bookings"
+  | "staff_operations"
+  | "staff_reports"
+  | "customer_discover"
+  | "customer_activity"
+  | "customer_favorites"
+  | "custom";
 
 export default function BroadcastPage() {
   const { data: tenants, isLoading: loadingTenants } = useSWR("platform-tenants", getPlatformTenants);
@@ -50,7 +60,13 @@ export default function BroadcastPage() {
 
   const link = useMemo(() => {
     if (destination === "tenant" && selectedTenant) return `bookinaja://tenant/${selectedTenant.slug}`;
-    if (destination === "bookinaja") return "https://bookinaja.com";
+    if (destination === "staff_home") return "bookinaja://home";
+    if (destination === "staff_bookings") return "bookinaja://staff/bookings";
+    if (destination === "staff_operations") return "bookinaja://staff/operations";
+    if (destination === "staff_reports") return "bookinaja://staff/reports";
+    if (destination === "customer_discover") return "bookinaja://customer/discover";
+    if (destination === "customer_activity") return "bookinaja://customer/activity";
+    if (destination === "customer_favorites") return "bookinaja://customer/favorites";
     if (destination === "custom") return customUrl.trim();
     return "";
   }, [customUrl, destination, selectedTenant]);
@@ -62,6 +78,7 @@ export default function BroadcastPage() {
       : target === "tenant_customers"
         ? `seluruh customer ${selectedTenant?.name || "tenant terpilih"}`
         : selectedCustomer?.name || "customer terpilih";
+  const staffAudience = target === "all_staff" || target === "tenant_staff";
 
   function chooseTarget(value: BroadcastTarget) {
     setTarget(value);
@@ -180,7 +197,21 @@ export default function BroadcastPage() {
             <Label>3. Saat notifikasi dibuka</Label>
             <Select value={destination} onValueChange={(value) => setDestination(value as Destination)}>
               <SelectTrigger><SelectValue/></SelectTrigger>
-              <SelectContent><SelectItem value="none">Tampilkan detail notifikasi</SelectItem>{selectedTenant && <SelectItem value="tenant">Buka profil {selectedTenant.name}</SelectItem>}<SelectItem value="bookinaja">Buka website Bookinaja</SelectItem><SelectItem value="custom">Buka website lain…</SelectItem></SelectContent>
+              <SelectContent>
+                <SelectItem value="none">Tampilkan detail notifikasi</SelectItem>
+                {staffAudience ? <>
+                  <SelectItem value="staff_home">Buka dashboard</SelectItem>
+                  <SelectItem value="staff_bookings">Buka daftar booking</SelectItem>
+                  <SelectItem value="staff_operations">Buka operasional / POS</SelectItem>
+                  <SelectItem value="staff_reports">Buka laporan</SelectItem>
+                </> : <>
+                  {selectedTenant && <SelectItem value="tenant">Buka profil {selectedTenant.name}</SelectItem>}
+                  <SelectItem value="customer_discover">Buka halaman Jelajah</SelectItem>
+                  <SelectItem value="customer_activity">Buka Aktivitas Saya</SelectItem>
+                  <SelectItem value="customer_favorites">Buka Favorit Saya</SelectItem>
+                </>}
+                <SelectItem value="custom">Buka website lain…</SelectItem>
+              </SelectContent>
             </Select>
             {destination === "custom" && <Input type="url" placeholder="https://contoh.com/halaman" value={customUrl} onChange={(event) => setCustomUrl(event.target.value)}/>}
             <p className="text-xs text-muted-foreground">Link aplikasi dibuat otomatis dari pilihan di atas.</p>

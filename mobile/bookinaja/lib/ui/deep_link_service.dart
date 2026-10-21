@@ -4,16 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../state/auth_controller.dart';
+import '../state/customer_shell_tab.dart';
 import '../models/booking.dart';
+import '../screens/admin_notifications_screen.dart';
 import '../screens/kasir_order_detail.dart';
 import '../screens/booking_detail.dart';
 import '../screens/customer/customer_booking_detail_screen.dart';
+import '../screens/customer/customer_notifications_screen.dart';
 import '../screens/customer/customer_order_detail_screen.dart';
 import '../screens/customer/tenant_profile_screen.dart';
 import '../screens/customer/dinein_menu_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/reset_password_screen.dart';
 import 'nav_key.dart';
+import 'app_shell.dart';
 import 'toast.dart';
 
 /// Router deep-link terpusat — SATU tempat memetakan tautan/notifikasi ke
@@ -70,7 +74,9 @@ class DeepLinkService {
       return;
     }
     final bookingId = '${data['booking_id'] ?? ''}'.trim();
-    if (bookingId.isNotEmpty) handleUri(Uri.parse('bookinaja://booking/$bookingId'));
+    if (bookingId.isNotEmpty) {
+      handleUri(Uri.parse('bookinaja://booking/$bookingId'));
+    }
   }
 
   void handleUri(Uri uri) {
@@ -85,9 +91,66 @@ class DeepLinkService {
     if (segs.isEmpty) return;
     final token = uri.queryParameters['token']?.trim() ?? '';
 
+    // Tujuan generik broadcast. Route ini sengaja role-aware supaya satu
+    // kontrak deep-link tidak pernah mendaratkan customer di layar staff atau
+    // sebaliknya.
+    if (segs.first == 'home') {
+      _openRoot(nav);
+      if (_auth?.workspace != null) {
+        ShellNav.instance.requestTab('Home');
+      } else {
+        CustomerShellTab.go(CustomerShellTab.discover);
+      }
+      return;
+    }
+
+    if (segs.first == 'notifications') {
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => _auth?.workspace != null
+              ? const AdminNotificationsScreen()
+              : const CustomerNotificationsScreen(),
+        ),
+      );
+      return;
+    }
+
+    if (segs.first == 'customer' &&
+        _auth?.workspace == null &&
+        segs.length > 1) {
+      final tab = switch (segs[1]) {
+        'activity' => CustomerShellTab.bookings,
+        'favorites' => CustomerShellTab.favorites,
+        'profile' => CustomerShellTab.profile,
+        _ => CustomerShellTab.discover,
+      };
+      _openRoot(nav);
+      CustomerShellTab.go(tab);
+      return;
+    }
+
+    if (segs.first == 'staff' && _auth?.workspace != null && segs.length > 1) {
+      final labels = switch (segs[1]) {
+        'bookings' => const ['Booking'],
+        'operations' => const ['POS', 'Operasi', 'Pesanan'],
+        'reports' => const ['Laporan'],
+        'more' => const ['Lainnya'],
+        _ => const ['Home'],
+      };
+      _openRoot(nav);
+      final destination = labels.firstWhere(
+        ShellNav.instance.hasTab,
+        orElse: () => 'Home',
+      );
+      ShellNav.instance.requestTab(destination);
+      return;
+    }
+
     // Reset password owner → layar set password baru.
     if (segs.contains('reset-password') && token.isNotEmpty) {
-      nav.push(MaterialPageRoute(builder: (_) => ResetPasswordScreen(token: token)));
+      nav.push(
+        MaterialPageRoute(builder: (_) => ResetPasswordScreen(token: token)),
+      );
       return;
     }
 
@@ -100,16 +163,26 @@ class DeepLinkService {
     // Pesan di Meja: QR meja `bookinaja://table/<qr_token>` → self-order dine-in.
     final ti = segs.indexOf('table');
     if (ti >= 0 && ti + 1 < segs.length) {
-      nav.push(MaterialPageRoute(builder: (_) => DineInMenuScreen(qrToken: segs[ti + 1])));
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => DineInMenuScreen(qrToken: segs[ti + 1]),
+        ),
+      );
       return;
     }
 
     // Tenant landing (pintu utama B2B2C): `bookinaja://tenant/<slug>` atau
     // `.../t/<slug>`. Guest boleh browse & menyusun booking/order — auth digate
     // saat commit (Book / kirim), bukan di sini.
-    final tni = segs.contains('tenant') ? segs.indexOf('tenant') : segs.indexOf('t');
+    final tni = segs.contains('tenant')
+        ? segs.indexOf('tenant')
+        : segs.indexOf('t');
     if (tni >= 0 && tni + 1 < segs.length) {
-      nav.push(MaterialPageRoute(builder: (_) => TenantProfileScreen(slug: segs[tni + 1])));
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => TenantProfileScreen(slug: segs[tni + 1]),
+        ),
+      );
       return;
     }
 
@@ -119,9 +192,17 @@ class DeepLinkService {
     if (oi >= 0 && oi + 1 < segs.length) {
       final id = segs[oi + 1];
       if (_auth?.workspace != null) {
-        nav.push(MaterialPageRoute(builder: (_) => KasirOrderDetailScreen(orderId: id)));
+        nav.push(
+          MaterialPageRoute(
+            builder: (_) => KasirOrderDetailScreen(orderId: id),
+          ),
+        );
       } else {
-        nav.push(MaterialPageRoute(builder: (_) => CustomerOrderDetailScreen(orderId: id)));
+        nav.push(
+          MaterialPageRoute(
+            builder: (_) => CustomerOrderDetailScreen(orderId: id),
+          ),
+        );
       }
       return;
     }
@@ -133,7 +214,9 @@ class DeepLinkService {
     if (bi >= 0 && bi + 1 < segs.length) {
       final id = segs[bi + 1];
       if (_auth?.workspace != null) {
-        nav.push(MaterialPageRoute(builder: (_) => BookingDetailScreen(
+        nav.push(
+          MaterialPageRoute(
+            builder: (_) => BookingDetailScreen(
               booking: Booking(
                 id: id,
                 code: id.length >= 8 ? id.substring(0, 8).toUpperCase() : id,
@@ -144,9 +227,15 @@ class DeepLinkService {
                 total: 0,
                 paid: 0,
               ),
-            )));
+            ),
+          ),
+        );
       } else {
-        nav.push(MaterialPageRoute(builder: (_) => CustomerBookingDetailScreen(bookingId: id)));
+        nav.push(
+          MaterialPageRoute(
+            builder: (_) => CustomerBookingDetailScreen(bookingId: id),
+          ),
+        );
       }
       return;
     }
@@ -159,20 +248,39 @@ class DeepLinkService {
     }
   }
 
-  Future<void> _verifyEmail(NavigatorState nav, String token, {required bool owner}) async {
+  void _openRoot(NavigatorState nav) {
+    nav.popUntil((route) => route.isFirst);
+  }
+
+  Future<void> _verifyEmail(
+    NavigatorState nav,
+    String token, {
+    required bool owner,
+  }) async {
     final auth = _auth;
     if (auth == null) return;
     try {
       await auth.verifyEmailToken(token, owner: owner);
       // context di-fetch fresh dari navigator global (bukan captured) → aman.
       final ctx = navigatorKey.currentContext;
-      // ignore: use_build_context_synchronously
-      if (ctx != null) BkToast.success(ctx, 'Email terverifikasi', subtitle: 'Silakan masuk.');
-      nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => r.isFirst);
+      if (ctx != null && ctx.mounted) {
+        // ignore: use_build_context_synchronously
+        BkToast.success(ctx, 'Email terverifikasi', subtitle: 'Silakan masuk.');
+      }
+      nav.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (r) => r.isFirst,
+      );
     } catch (_) {
       final ctx = navigatorKey.currentContext;
-      // ignore: use_build_context_synchronously
-      if (ctx != null) BkToast.error(ctx, 'Verifikasi gagal', subtitle: 'Link mungkin kedaluwarsa.');
+      if (ctx != null && ctx.mounted) {
+        // ignore: use_build_context_synchronously
+        BkToast.error(
+          ctx,
+          'Verifikasi gagal',
+          subtitle: 'Link mungkin kedaluwarsa.',
+        );
+      }
     }
   }
 
