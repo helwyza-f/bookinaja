@@ -1416,30 +1416,134 @@ func parsePostgresArray(value string) []string {
 }
 
 func (r *Repository) Summary(ctx context.Context) (map[string]any, error) {
-	var totalTenants, activeTenants, totalCustomers, totalTransactions int
-	var revenue float64
-	if err := r.db.GetContext(ctx, &totalTenants, `SELECT COUNT(*) FROM tenants`); err != nil {
+	metrics := map[string]any{}
+	metricRows, err := r.db.QueryxContext(ctx, `
+		WITH operational AS (
+			SELECT tenant_id, created_at, paid_amount::numeric AS paid_amount FROM bookings
+			WHERE deleted_at IS NULL AND status <> 'cancelled'
+			UNION ALL
+			SELECT tenant_id, created_at, paid_amount::numeric FROM sales_orders WHERE status <> 'cancelled'
+		)
+		SELECT
+			(SELECT COUNT(DISTINCT tenant_id) FROM operational WHERE created_at >= NOW()-INTERVAL '7 days') AS active_tenants_7d,
+			(SELECT COUNT(*) FROM tenants WHERE subscription_status='active' AND subscription_current_period_end > NOW()) AS paying_tenants,
+			(SELECT COALESCE(SUM(amount),0) FROM billing_orders WHERE status IN ('settlement','capture','paid') AND created_at >= date_trunc('month', NOW())) AS mrr_month,
+			(SELECT COALESCE(SUM(paid_amount),0) FROM operational WHERE created_at >= NOW()-INTERVAL '30 days') AS gmv_30d,
+			(SELECT COALESCE(SUM(paid_amount),0) FROM operational WHERE created_at >= NOW()-INTERVAL '60 days' AND created_at < NOW()-INTERVAL '30 days') AS previous_gmv_30d`)
+	if err != nil {
 		return nil, err
 	}
-	if err := r.db.GetContext(ctx, &activeTenants, `SELECT COUNT(*) FROM tenants WHERE COALESCE(subscription_status, '') IN ('active', 'trial')`); err != nil {
+	defer metricRows.Close()
+	if metricRows.Next() {
+		if err := metricRows.MapScan(metrics); err != nil {
+			return nil, err
+		}
+		metrics = normalizeRow(metrics)
+	}
+
+	actions := map[string]any{}
+	actionRows, err := r.db.QueryxContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM leads WHERE stage NOT IN ('won','lost') AND next_follow_up_at IS NOT NULL AND next_follow_up_at <= NOW()) AS follow_up_due,
+		(SELECT COUNT(*) FROM tenants WHERE subscription_status='trial' AND subscription_current_period_end BETWEEN NOW() AND NOW()+INTERVAL '3 days') AS trials_ending,
+		(SELECT COUNT(*) FROM tenants t WHERE t.created_at<NOW()-INTERVAL '7 days' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.tenant_id=t.id AND b.created_at>=NOW()-INTERVAL '7 days' AND b.status<>'cancelled') AND NOT EXISTS (SELECT 1 FROM sales_orders so WHERE so.tenant_id=t.id AND so.created_at>=NOW()-INTERVAL '7 days' AND so.status<>'cancelled')) AS inactive_tenants,
+		(SELECT COUNT(*) FROM billing_orders WHERE status IN ('pending','created')) AS pending_payments,
+		(SELECT COUNT(*) FROM referral_withdrawals WHERE status='pending') AS pending_withdrawals`)
+	if err != nil {
 		return nil, err
 	}
-	if err := r.db.GetContext(ctx, &totalCustomers, `SELECT COUNT(*) FROM customers`); err != nil {
+	defer actionRows.Close()
+	if actionRows.Next() {
+		if err := actionRows.MapScan(actions); err != nil {
+			return nil, err
+		}
+		actions = normalizeRow(actions)
+	}
+
+	healthRows, err := r.db.QueryxContext(ctx, `
+		WITH activity AS (
+			SELECT tenant_id, created_at, paid_amount::numeric AS paid_amount, customer_id FROM bookings WHERE deleted_at IS NULL AND status<>'cancelled'
+			UNION ALL SELECT tenant_id, created_at, paid_amount::numeric, customer_id FROM sales_orders WHERE status<>'cancelled'
+		), agg AS (
+			SELECT tenant_id, MAX(created_at) last_activity_at,
+				COUNT(*) FILTER (WHERE created_at>=NOW()-INTERVAL '7 days') transactions_7d,
+				COALESCE(SUM(paid_amount) FILTER (WHERE created_at>=NOW()-INTERVAL '30 days'),0) gmv_30d,
+				COUNT(DISTINCT customer_id) FILTER (WHERE created_at>=NOW()-INTERVAL '30 days') customers_30d
+			FROM activity GROUP BY tenant_id
+		), scored AS (
+			SELECT t.id, t.name, t.slug, t.plan, t.subscription_status,
+				t.subscription_current_period_end, a.last_activity_at,
+				COALESCE(a.transactions_7d,0) transactions_7d,
+				COALESCE(a.gmv_30d,0) gmv_30d,
+				COALESCE(a.customers_30d,0) customers_30d,
+				(CASE WHEN a.last_activity_at>=NOW()-INTERVAL '3 days' THEN 40 WHEN a.last_activity_at>=NOW()-INTERVAL '7 days' THEN 20 ELSE 0 END
+				 + LEAST(COALESCE(a.transactions_7d,0)*3,30)
+				 + LEAST(COALESCE(a.customers_30d,0)*4,20)
+				 + CASE WHEN t.subscription_status IN ('active','trial') AND t.subscription_current_period_end>NOW() THEN 10 ELSE 0 END)::int health_score
+			FROM tenants t LEFT JOIN agg a ON a.tenant_id=t.id
+		)
+		SELECT id::text, name, slug, plan, subscription_status,
+			subscription_current_period_end, last_activity_at, transactions_7d, gmv_30d,
+			customers_30d, health_score,
+			CASE
+				WHEN last_activity_at IS NULL THEN 'not_started'
+				WHEN health_score >= 70 THEN 'healthy'
+				WHEN health_score >= 40 THEN 'attention'
+				ELSE 'inactive'
+			END health
+		FROM scored
+		ORDER BY health_score ASC, last_activity_at ASC NULLS FIRST LIMIT 12`)
+	if err != nil {
 		return nil, err
 	}
-	if err := r.db.GetContext(ctx, &totalTransactions, `SELECT COUNT(*) FROM billing_orders`); err != nil {
+	defer healthRows.Close()
+	tenantHealth := []map[string]any{}
+	for healthRows.Next() {
+		row := map[string]any{}
+		if err := healthRows.MapScan(row); err != nil {
+			return nil, err
+		}
+		tenantHealth = append(tenantHealth, normalizeRow(row))
+	}
+
+	dailyRows, err := r.db.QueryxContext(ctx, `
+		WITH dates AS (SELECT generate_series(CURRENT_DATE-29,CURRENT_DATE,INTERVAL '1 day')::date day), activity AS (
+			SELECT created_at::date day, paid_amount::numeric paid_amount FROM bookings WHERE deleted_at IS NULL AND status<>'cancelled' AND created_at>=CURRENT_DATE-29
+			UNION ALL SELECT created_at::date, paid_amount::numeric FROM sales_orders WHERE status<>'cancelled' AND created_at>=CURRENT_DATE-29
+		), agg AS (SELECT day, COUNT(*) transactions, COALESCE(SUM(paid_amount),0) gmv FROM activity GROUP BY day)
+		SELECT to_char(d.day,'YYYY-MM-DD') date, COALESCE(a.transactions,0) transactions, COALESCE(a.gmv,0) gmv
+		FROM dates d LEFT JOIN agg a ON a.day=d.day ORDER BY d.day`)
+	if err != nil {
 		return nil, err
 	}
-	if err := r.db.GetContext(ctx, &revenue, `SELECT COALESCE(SUM(amount),0) FROM billing_orders WHERE status IN ('settlement','capture','paid')`); err != nil {
+	defer dailyRows.Close()
+	daily := []map[string]any{}
+	for dailyRows.Next() {
+		row := map[string]any{}
+		if err := dailyRows.MapScan(row); err != nil {
+			return nil, err
+		}
+		daily = append(daily, normalizeRow(row))
+	}
+
+	crm := map[string]any{}
+	crmRows, err := r.db.QueryxContext(ctx, `SELECT
+		COUNT(*) FILTER (WHERE stage='new') new_leads,
+		COUNT(*) FILTER (WHERE last_contacted_at::date=CURRENT_DATE) contacted_today,
+		COUNT(*) FILTER (WHERE stage='demo') demos,
+		COUNT(*) FILTER (WHERE stage='won' AND updated_at>=date_trunc('month',NOW())) won_this_month
+		FROM leads`)
+	if err != nil {
 		return nil, err
 	}
-	return map[string]any{
-		"tenants":        totalTenants,
-		"active_tenants": activeTenants,
-		"customers":      totalCustomers,
-		"transactions":   totalTransactions,
-		"revenue":        revenue,
-	}, nil
+	defer crmRows.Close()
+	if crmRows.Next() {
+		if err := crmRows.MapScan(crm); err != nil {
+			return nil, err
+		}
+		crm = normalizeRow(crm)
+	}
+
+	return map[string]any{"kpis": metrics, "actions": actions, "tenant_health": tenantHealth, "daily": daily, "crm": crm}, nil
 }
 
 func (r *Repository) RevenueReport(ctx context.Context, tenantSlug string, start, end *time.Time) (map[string]any, error) {

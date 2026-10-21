@@ -105,7 +105,11 @@ function LeadsInner() {
   );
   const [filter, setFilter] = useState<LeadFilter>(() => {
     const pic = search.get("pic");
-    return pic ? { owner: pic } : {};
+    const followUp = search.get("follow_up");
+    return {
+      ...(pic ? { owner: pic } : {}),
+      ...(followUp === "due" ? { follow_up: "due" as const } : {}),
+    };
   });
   const [q, setQ] = useState("");
   const [convertTarget, setConvertTarget] = useState<Lead | null>(null);

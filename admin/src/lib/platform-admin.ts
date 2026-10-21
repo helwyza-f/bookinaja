@@ -153,6 +153,32 @@ export type TenantDailyActivity = {
   new_customers: number;
 };
 
+export type PlatformOperationalSummary = {
+  kpis: {
+    active_tenants_7d: number;
+    paying_tenants: number;
+    mrr_month: number;
+    gmv_30d: number;
+    previous_gmv_30d: number;
+  };
+  actions: {
+    follow_up_due: number;
+    trials_ending: number;
+    inactive_tenants: number;
+    pending_payments: number;
+    pending_withdrawals: number;
+  };
+  tenant_health: Array<{
+    id: string; name: string; slug: string; plan: string;
+    subscription_status: string; subscription_current_period_end?: string;
+    last_activity_at?: string; transactions_7d: number; gmv_30d: number;
+    customers_30d: number; health_score: number;
+    health: "healthy" | "attention" | "inactive" | "not_started";
+  }>;
+  daily: Array<{ date: string; transactions: number; gmv: number }>;
+  crm: { new_leads: number; contacted_today: number; demos: number; won_this_month: number };
+};
+
 export type PlatformTransaction = {
   db_id?: string;
   id: string;
@@ -375,32 +401,8 @@ async function safeGetPage<T>(url: string, fallback: PaginatedResponse<T>): Prom
 }
 
 export async function getPlatformSummary() {
-  const [tenantsRes, customersRes, transactionsRes] = await Promise.all([
-    getPlatformTenants(),
-    getPlatformCustomers(),
-    getPlatformTransactions(),
-  ]);
-
-  // Guard against non-array API payloads so downstream .length/.reduce never throw.
-  const tenants = Array.isArray(tenantsRes) ? tenantsRes : [];
-  const customers = Array.isArray(customersRes) ? customersRes : [];
-  const transactions = Array.isArray(transactionsRes) ? transactionsRes : [];
-
-  return {
-    tenants,
-    customers,
-    transactions,
-    totals: {
-      tenants: tenants.length,
-      activeTenants: tenants.filter((t) => t.status === "active").length,
-      customers: customers.length,
-      transactions: transactions.length,
-      revenue: transactions.reduce(
-        (sum: number, item: PlatformTransaction) => sum + (item.amount || 0),
-        0,
-      ),
-    },
-  };
+  const res = await api.get("/platform/summary");
+  return (res.data?.data ?? res.data) as PlatformOperationalSummary;
 }
 
 export function getPlatformTenants() {
