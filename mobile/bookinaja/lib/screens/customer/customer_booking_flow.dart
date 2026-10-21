@@ -1159,6 +1159,15 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     ],
   );
 
+  /// Terapkan tukar poin + micro-feedback. Toast hanya saat benar-benar terpakai.
+  void _applyPoints(CustomerBookingController c, int points) {
+    c.setPointsToRedeem(points);
+    if (c.hasPoints && mounted) {
+      BkToast.success(context, 'Poin dipakai 🎉',
+          subtitle: 'Hemat Rp${rupiah(c.pointsDiscount)}');
+    }
+  }
+
   Widget _pointsRow(CustomerBookingController c) {
     final applied = c.hasPoints;
     if (applied) {
@@ -1227,7 +1236,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 backgroundColor: BK.accent,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
               ),
-              onPressed: () => c.setPointsToRedeem(int.tryParse(_points.text.trim()) ?? 0),
+              onPressed: () => _applyPoints(c, int.tryParse(_points.text.trim()) ?? 0),
               child: const Text('Pakai', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
@@ -1251,7 +1260,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   onPressed: () {
                     final max = c.maxRedeemablePoints;
                     _points.text = '$max';
-                    c.setPointsToRedeem(max);
+                    _applyPoints(c, max);
                   },
                   child: Text('Pakai maks (${c.maxRedeemablePoints})', style: BKText.bodyMd),
                 ),
@@ -1358,6 +1367,14 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
           _sumRow(
             'Promo ${c.promo!.label}',
             '− Rp${rupiah(c.promo!.discount)}',
+            valueColor: BK.live,
+          ),
+        ],
+        if (c.hasPoints && c.pointsDiscount > 0) ...[
+          const SizedBox(height: 8),
+          _sumRow(
+            'Diskon poin (${c.pointsToRedeem})',
+            '− Rp${rupiah(c.pointsDiscount)}',
             valueColor: BK.live,
           ),
         ],
