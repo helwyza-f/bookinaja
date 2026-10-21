@@ -662,6 +662,14 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   // Kalimat penjelas status bayar — port paymentStatusMeta.hint di web.
   String _paymentHint(BookingDetail d) {
     if (d.isPaymentSettled) return 'Pembayaran booking sudah masuk di sistem.';
+    // Booking terminal (batal/no-show/kedaluwarsa): tak ada tagihan tersisa untuk
+    // dibayar — jangan ajak bayar.
+    if (d.statusRaw == 'cancelled' || d.statusRaw == 'canceled') {
+      return 'Booking dibatalkan. Tidak ada pembayaran yang perlu diselesaikan.';
+    }
+    if (d.statusRaw == 'no_show' || d.statusRaw == 'expired') {
+      return 'Booking sudah tidak aktif. Tidak ada pembayaran yang perlu diselesaikan.';
+    }
     switch (d.paymentStatus) {
       case 'awaiting_verification':
         return 'Pembayaran manualmu sudah dikirim dan sedang direview admin tenant.';
@@ -687,7 +695,15 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
   }
 
   // Belum lunas dgn sisa tagihan → callout menonjol (amber), biar customer sadar.
-  bool _hasOutstanding(BookingDetail d) => !d.isPaymentSettled && d.balanceDue > 0;
+  // Tak berlaku utk booking terminal (batal/no-show/kedaluwarsa): tak ada lagi
+  // yang perlu dibayar.
+  bool _hasOutstanding(BookingDetail d) =>
+      !d.isPaymentSettled &&
+      d.balanceDue > 0 &&
+      d.statusRaw != 'cancelled' &&
+      d.statusRaw != 'canceled' &&
+      d.statusRaw != 'no_show' &&
+      d.statusRaw != 'expired';
 
   // --- Riwayat bukti/percobaan pembayaran ---
   Widget _attemptsCard(BookingDetail d) {
