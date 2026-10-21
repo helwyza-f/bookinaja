@@ -178,6 +178,9 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
                 style: BKText.captionN.copyWith(color: BK.ink, fontWeight: FontWeight.w800),
               ),
             ),
+            const SizedBox(height: 18),
+            // Tombol tukar → buka QR di bottom sheet (QR tak lagi nongol permanen).
+            _redeemButton(bal),
           ],
         ),
       ),
@@ -199,10 +202,84 @@ class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
           ],
         ]),
       ),
-      const SizedBox(height: 16),
-      // QR untuk kasir.
-      _qrCard('Tunjukkan ke kasir untuk tukar poin jadi diskon'),
     ];
+  }
+
+  // Tombol di hero: buka QR tukar poin. Nonaktif bila poin belum cukup
+  // (di bawah minimum / saldo 0) — threshold dari backend (minRedeemPoints).
+  Widget _redeemButton(int bal) {
+    final min = card.minRedeemPoints;
+    final canRedeem = bal > 0 && bal >= min;
+    final label = canRedeem
+        ? 'Tukar poin'
+        : (bal <= 0 ? 'Belum ada poin' : 'Min. $min poin buat tukar');
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: canRedeem ? BK.ink : Colors.white.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(BK.rSm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BK.rSm),
+          onTap: canRedeem ? () => _showQrSheet(min) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(canRedeem ? Icons.qr_code_rounded : Icons.lock_outline_rounded,
+                  size: 18, color: canRedeem ? Colors.white : BK.ink2),
+              const SizedBox(width: 8),
+              Text(label,
+                  style: BKText.bodyStrong.copyWith(
+                      color: canRedeem ? Colors.white : BK.ink2, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Bottom sheet berisi QR kartu untuk ditunjukkan ke kasir.
+  void _showQrSheet(int min) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BK.card,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.radius)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 40, height: 4,
+              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill)),
+            ),
+            const SizedBox(height: 18),
+            Text('Tukar poin di kasir',
+                style: BKText.h3.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 6),
+            Text(
+              min > 1
+                  ? 'Tunjukkan QR ini ke kasir. Minimal $min poin per penukaran.'
+                  : 'Tunjukkan QR ini ke kasir untuk tukar poin jadi diskon.',
+              textAlign: TextAlign.center,
+              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.45),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: QrImageView(
+                data: card.qrToken,
+                version: QrVersions.auto,
+                size: 220,
+                backgroundColor: Colors.white,
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _howRow(IconData icon, String title, String desc) {

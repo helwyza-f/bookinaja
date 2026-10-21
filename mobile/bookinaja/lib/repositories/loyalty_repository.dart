@@ -125,6 +125,8 @@ class LoyaltyCardView {
   final int rpPerPoint;
   final int earnPerAmount;
   final int earnPoints;
+  // Minimal poin per penukaran (0 = tanpa minimum). Gating tombol tukar + kasir.
+  final int minRedeemPoints;
 
   const LoyaltyCardView({
     this.kind = 'stamp',
@@ -142,6 +144,7 @@ class LoyaltyCardView {
     this.rpPerPoint = 0,
     this.earnPerAmount = 0,
     this.earnPoints = 0,
+    this.minRedeemPoints = 0,
   });
 
   /// Saldo poin sebagai angka (kind=points).
@@ -173,6 +176,7 @@ class LoyaltyCardView {
       rpPerPoint: (j['rp_per_point'] as num?)?.round() ?? 0,
       earnPerAmount: (j['earn_per_amount'] as num?)?.round() ?? 0,
       earnPoints: (j['earn_points'] as num?)?.round() ?? 0,
+      minRedeemPoints: (j['min_redeem_points'] as num?)?.round() ?? 0,
     );
   }
 }
