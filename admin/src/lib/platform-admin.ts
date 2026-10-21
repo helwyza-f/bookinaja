@@ -93,6 +93,53 @@ export type PlatformCustomer = {
   last_visit?: string;
   updated_at?: string;
   created_at?: string;
+  account_status?: string;
+  account_stage?: string;
+  registration_source?: string;
+  phone_verified_at?: string;
+  email_verified_at?: string;
+  last_login_method?: string;
+  last_login_at?: string;
+  profile_completed_at?: string;
+  marketing_opt_in?: boolean;
+  birth_date?: string;
+  gender?: string;
+  city?: string;
+  province?: string;
+  country_code?: string;
+  tenant_count?: number;
+  tenant_names?: string;
+  interests?: string[];
+  bookings_count?: number;
+  orders_count?: number;
+  favorites_count?: number;
+};
+
+export type PlatformCustomerTenant = {
+  id: string;
+  name: string;
+  slug: string;
+  business_category?: string;
+  relationship?: string;
+  last_activity?: string;
+};
+
+export type PlatformCustomerTransaction = {
+  id: string;
+  type: "booking" | "pos";
+  tenant_id: string;
+  tenant_name: string;
+  status: string;
+  payment_status: string;
+  amount: number;
+  paid_amount: number;
+  created_at: string;
+};
+
+export type PlatformCustomer360 = {
+  customer: PlatformCustomer;
+  tenants: PlatformCustomerTenant[];
+  transactions: PlatformCustomerTransaction[];
 };
 
 export type TenantDailyActivity = {
@@ -281,11 +328,6 @@ const mockTenants: PlatformTenant[] = [
     revenue: 28750000,
     last_activity: "18 menit lalu",
   },
-];
-
-const mockCustomers: PlatformCustomer[] = [
-  { id: "cust_001", tenant_slug: "playzone", name: "Fahry", phone: "08xxxx", visits: 16, spend: 2450000, last_booking: "2026-04-17" },
-  { id: "cust_002", tenant_slug: "playzone", name: "Salsa", phone: "08yyyy", visits: 8, spend: 960000, last_booking: "2026-04-16" },
 ];
 
 const mockTransactions: PlatformTransaction[] = [
@@ -540,13 +582,21 @@ export function getPlatformTenantNotificationsPage(tenantId: string, page = 1, p
 }
 
 export function getPlatformCustomers() {
-  return safeGet<PlatformCustomer[]>("/platform/customers", mockCustomers).then((items) =>
+  return safeGet<PlatformCustomer[]>("/platform/customers", []).then((items) =>
     (Array.isArray(items) ? items : []).map((item) => ({
       ...item,
       visits: item.visits ?? item.total_visits ?? 0,
       spend: item.spend ?? item.total_spent ?? 0,
     })),
   );
+}
+
+export function getPlatformCustomerDetail(customerId: string) {
+  return safeGet<PlatformCustomer360>(`/platform/customers/${customerId}`, {
+    customer: { id: customerId, tenant_slug: "", name: "" },
+    tenants: [],
+    transactions: [],
+  });
 }
 
 export function getPlatformTransactions() {

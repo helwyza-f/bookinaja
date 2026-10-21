@@ -79,6 +79,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.GET("/tenants/:tenant_id/balance", cfg.PlatformHandler.TenantBalanceDetail)
 			platformProtected.GET("/tenants/:tenant_id/notif-history", cfg.PlatformHandler.TenantMidtransNotifications)
 			platformProtected.GET("/customers", cfg.PlatformHandler.Customers)
+			platformProtected.GET("/customers/:customer_id", cfg.PlatformHandler.CustomerDetail)
 			platformProtected.GET("/transactions", cfg.PlatformHandler.Transactions)
 			platformProtected.GET("/subscription-payment-config", cfg.PlatformHandler.GetSubscriptionPaymentConfig)
 			platformProtected.PUT("/subscription-payment-config", cfg.PlatformHandler.UpdateSubscriptionPaymentConfig)
