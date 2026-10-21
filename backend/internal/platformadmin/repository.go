@@ -1447,7 +1447,7 @@ func (r *Repository) Summary(ctx context.Context) (map[string]any, error) {
 		(SELECT COUNT(*) FROM tenants WHERE subscription_status='trial' AND subscription_current_period_end BETWEEN NOW() AND NOW()+INTERVAL '3 days') AS trials_ending,
 		(SELECT COUNT(*) FROM tenants t WHERE t.created_at<NOW()-INTERVAL '7 days' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.tenant_id=t.id AND b.created_at>=NOW()-INTERVAL '7 days' AND b.status<>'cancelled') AND NOT EXISTS (SELECT 1 FROM sales_orders so WHERE so.tenant_id=t.id AND so.created_at>=NOW()-INTERVAL '7 days' AND so.status<>'cancelled')) AS inactive_tenants,
 		(SELECT COUNT(*) FROM billing_orders WHERE status IN ('pending','created')) AS pending_payments,
-		(SELECT COUNT(*) FROM referral_withdrawals WHERE status='pending') AS pending_withdrawals`)
+		(SELECT COUNT(*) FROM referral_withdrawal_requests WHERE status='pending') AS pending_withdrawals`)
 	if err != nil {
 		return nil, err
 	}
