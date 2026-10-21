@@ -507,6 +507,9 @@ func (r *Repository) PreparePointsRedeem(ctx context.Context, tenantID, customer
 	cfg := ParsePointsConfig(prog.Config)
 	used, disc, ok := PointsRedeem(cfg, card.Counter, requestedPoints, effectiveSubtotal)
 	if !ok {
+		if cfg.MinRedeemPoints > 1 {
+			return 0, 0, fmt.Errorf("minimal %d poin per penukaran", cfg.MinRedeemPoints)
+		}
 		return 0, 0, errors.New("poin tidak bisa ditukar untuk order ini")
 	}
 	return used, disc, nil

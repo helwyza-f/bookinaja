@@ -191,9 +191,10 @@ func (s *Service) CardViewForCustomer(ctx context.Context, tenantID, customerID 
 // PointsInfo = ringkasan saldo poin pelanggan di satu tenant untuk kasir (tukar
 // poin di checkout). Available=false bila program bukan tipe poin / tak aktif.
 type PointsInfo struct {
-	Available  bool    `json:"available"`
-	Balance    float64 `json:"balance"`      // saldo poin pelanggan
-	RpPerPoint int64   `json:"rp_per_point"` // nilai tukar 1 poin (rupiah)
+	Available       bool    `json:"available"`
+	Balance         float64 `json:"balance"`           // saldo poin pelanggan
+	RpPerPoint      int64   `json:"rp_per_point"`      // nilai tukar 1 poin (rupiah)
+	MinRedeemPoints int64   `json:"min_redeem_points"` // minimal poin per penukaran (0 = bebas)
 }
 
 // PointsBalance mengembalikan saldo poin pelanggan di tenant (untuk kasir). Hanya
@@ -209,11 +210,13 @@ func (s *Service) PointsBalance(ctx context.Context, tenantID, customerID uuid.U
 	}
 	cfg := ParsePointsConfig(prog.Config)
 	out.RpPerPoint = cfg.RpPerPoint
+	out.MinRedeemPoints = cfg.MinRedeemPoints
 	card, err := s.repo.GetCard(ctx, tenantID, customerID)
 	if err != nil {
 		return nil, err
 	}
-	if card == nil || card.Counter <= 0 || cfg.RpPerPoint < 1 {
+	// Belum bisa tukar bila saldo di bawah minimum (kasir tahu dari Available=false).
+	if card == nil || card.Counter <= 0 || cfg.RpPerPoint < 1 || card.Counter < float64(cfg.MinRedeemPoints) {
 		return out, nil
 	}
 	out.Available = true

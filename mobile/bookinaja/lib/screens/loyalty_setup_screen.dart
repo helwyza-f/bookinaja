@@ -30,6 +30,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   final _perAmountCtrl = TextEditingController();
   final _pointsCtrl = TextEditingController();
   final _rpPerPointCtrl = TextEditingController();
+  final _minRedeemCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
     _perAmountCtrl.dispose();
     _pointsCtrl.dispose();
     _rpPerPointCtrl.dispose();
+    _minRedeemCtrl.dispose();
     super.dispose();
   }
 
@@ -60,6 +62,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
         _perAmountCtrl.text = _p.earnPerAmount > 0 ? rupiah(_p.earnPerAmount) : '';
         _pointsCtrl.text = '${_p.earnPoints}';
         _rpPerPointCtrl.text = _p.rpPerPoint > 0 ? rupiah(_p.rpPerPoint) : '';
+        _minRedeemCtrl.text = _p.minRedeemPoints > 0 ? '${_p.minRedeemPoints}' : '';
         _loading = false;
       });
     } catch (e) {
@@ -97,7 +100,9 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
             subtitle: 'Nilai tukar minimal Rp1 per poin.');
         return;
       }
-      next = _p.copyWith(name: name, earnPerAmount: per, earnPoints: pts, rpPerPoint: rpp);
+      final minR = int.tryParse(_minRedeemCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      next = _p.copyWith(
+          name: name, earnPerAmount: per, earnPoints: pts, rpPerPoint: rpp, minRedeemPoints: minR);
     } else {
       if (_p.active && _rewardCtrl.text.trim().isEmpty) {
         BkToast.info(context, 'Label hadiah wajib',
@@ -411,6 +416,22 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
                 enabled: !_busy,
                 onChanged: (_) => setState(() {}),
                 decoration: _dec('mis. 100', prefix: 'Rp '),
+              ),
+              const SizedBox(height: 16),
+              Text('Minimal poin per penukaran', style: BKText.bodyStrong),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _minRedeemCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [ThousandsInputFormatter()],
+                enabled: !_busy,
+                onChanged: (_) => setState(() {}),
+                decoration: _dec('0 = bebas'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Pelanggan baru bisa tukar kalau poinnya sudah cukup. Kosongkan / isi 0 untuk bebas.',
+                style: BKText.captionN.copyWith(color: BK.ink3),
               ),
             ],
           ),

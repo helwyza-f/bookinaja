@@ -67,8 +67,8 @@ const DEFAULT_STAMP: StampConfig = {
   reward_label: "",
 };
 
-type PointsConfig = { earn_per_amount: number; earn_points: number; rp_per_point: number };
-const DEFAULT_POINTS: PointsConfig = { earn_per_amount: 10000, earn_points: 1, rp_per_point: 100 };
+type PointsConfig = { earn_per_amount: number; earn_points: number; rp_per_point: number; min_redeem_points: number };
+const DEFAULT_POINTS: PointsConfig = { earn_per_amount: 10000, earn_points: 1, rp_per_point: 100, min_redeem_points: 0 };
 
 export default function LoyaltySetupPage() {
   const router = useRouter();
@@ -147,10 +147,15 @@ export default function LoyaltySetupPage() {
         toast.warning("Nilai tukar minimal Rp1 per poin.");
         return;
       }
+      if (points.min_redeem_points < 0) {
+        toast.warning("Minimal poin tukar tak boleh negatif.");
+        return;
+      }
       config = {
         earn_per_amount: points.earn_per_amount,
         earn_points: points.earn_points,
         rp_per_point: points.rp_per_point,
+        min_redeem_points: points.min_redeem_points,
       };
     }
     const payload = {
@@ -453,10 +458,27 @@ export default function LoyaltySetupPage() {
                   onChange={(e) => setPoints((p) => ({ ...p, rp_per_point: Number(e.target.value) || 0 }))}
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label>Minimal poin per penukaran</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={points.min_redeem_points}
+                  disabled={featureLocked}
+                  onChange={(e) => setPoints((p) => ({ ...p, min_redeem_points: Number(e.target.value) || 0 }))}
+                />
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Pelanggan baru bisa tukar poin kalau sudah terkumpul minimal segini. Isi 0 untuk bebas (tukar dari 1 poin).
+                </p>
+              </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600 dark:bg-white/[0.03] dark:text-slate-300">
                 Tiap belanja Rp{points.earn_per_amount.toLocaleString("id-ID")} pelanggan dapat{" "}
                 {points.earn_points} poin. Di kasir, 1 poin bisa ditukar jadi diskon Rp
                 {points.rp_per_point.toLocaleString("id-ID")}.
+                {points.min_redeem_points > 0 && (
+                  <> Minimal {points.min_redeem_points.toLocaleString("id-ID")} poin per penukaran.</>
+                )}
               </div>
 
               <Button onClick={() => void save()} disabled={saving || featureLocked} className="w-full">

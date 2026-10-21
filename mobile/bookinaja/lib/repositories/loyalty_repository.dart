@@ -322,6 +322,7 @@ class LoyaltyProgram {
   final int earnPerAmount; // tiap Rp sekian → earnPoints poin
   final int earnPoints;
   final int rpPerPoint; // nilai tukar 1 poin (Rp) di kasir (Fase 1b)
+  final int minRedeemPoints; // minimal poin per penukaran (0 = bebas)
 
   const LoyaltyProgram({
     this.kind = 'stamp',
@@ -335,6 +336,7 @@ class LoyaltyProgram {
     this.earnPerAmount = 10000,
     this.earnPoints = 1,
     this.rpPerPoint = 100,
+    this.minRedeemPoints = 0,
   });
 
   factory LoyaltyProgram.fromJson(Map<String, dynamic> j) {
@@ -353,6 +355,7 @@ class LoyaltyProgram {
       earnPerAmount: (cfg['earn_per_amount'] as num?)?.round() ?? 10000,
       earnPoints: (cfg['earn_points'] as num?)?.round() ?? 1,
       rpPerPoint: (cfg['rp_per_point'] as num?)?.round() ?? 100,
+      minRedeemPoints: (cfg['min_redeem_points'] as num?)?.round() ?? 0,
     );
   }
 
@@ -366,6 +369,7 @@ class LoyaltyProgram {
                 'earn_per_amount': earnPerAmount,
                 'earn_points': earnPoints,
                 'rp_per_point': rpPerPoint,
+                'min_redeem_points': minRedeemPoints,
               }
             : {
                 'target': target,
@@ -387,6 +391,7 @@ class LoyaltyProgram {
     int? earnPerAmount,
     int? earnPoints,
     int? rpPerPoint,
+    int? minRedeemPoints,
   }) =>
       LoyaltyProgram(
         kind: kind ?? this.kind,
@@ -400,6 +405,7 @@ class LoyaltyProgram {
         earnPerAmount: earnPerAmount ?? this.earnPerAmount,
         earnPoints: earnPoints ?? this.earnPoints,
         rpPerPoint: rpPerPoint ?? this.rpPerPoint,
+        minRedeemPoints: minRedeemPoints ?? this.minRedeemPoints,
       );
 }
 

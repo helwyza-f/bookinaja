@@ -56,9 +56,10 @@ func ParseStampConfig(raw []byte) StampConfig {
 // PointsConfig = skema config untuk kind=points. Earn: tiap kelipatan
 // `earn_per_amount` rupiah memberi `earn_points` poin. Redeem (Fase 1b) di checkout.
 type PointsConfig struct {
-	EarnPerAmount int64 `json:"earn_per_amount"` // mis. 10000 (tiap Rp10.000)
-	EarnPoints    int   `json:"earn_points"`     // mis. 1 poin
-	RpPerPoint    int64 `json:"rp_per_point"`    // nilai tukar 1 poin (Rp) — dipakai Fase 1b
+	EarnPerAmount   int64 `json:"earn_per_amount"`   // mis. 10000 (tiap Rp10.000)
+	EarnPoints      int   `json:"earn_points"`       // mis. 1 poin
+	RpPerPoint      int64 `json:"rp_per_point"`      // nilai tukar 1 poin (Rp) — dipakai Fase 1b
+	MinRedeemPoints int64 `json:"min_redeem_points"` // minimal poin per penukaran (0 = bebas)
 }
 
 // ParsePointsConfig membaca config poin dengan default aman.
@@ -75,6 +76,9 @@ func ParsePointsConfig(raw []byte) PointsConfig {
 	}
 	if cfg.RpPerPoint < 0 {
 		cfg.RpPerPoint = 0
+	}
+	if cfg.MinRedeemPoints < 0 {
+		cfg.MinRedeemPoints = 0
 	}
 	return cfg
 }
@@ -211,6 +215,11 @@ func PointsRedeem(cfg PointsConfig, balance float64, requestedPoints, effectiveS
 	if want <= 0 {
 		return 0, 0, false
 	}
+	// Minimal poin per penukaran (tenant-configurable). Bila setelah clamp
+	// (saldo/tagihan) jumlahnya di bawah minimum, tolak — tak bisa separuh minimum.
+	if cfg.MinRedeemPoints > 0 && want < cfg.MinRedeemPoints {
+		return 0, 0, false
+	}
 	return want, want * cfg.RpPerPoint, true
 }
 
@@ -246,6 +255,7 @@ func BuildView(prog *Program, card *Card, tenantName, cardholder string) CardVie
 		v.RpPerPoint = cfg.RpPerPoint
 		v.EarnPerAmount = cfg.EarnPerAmount
 		v.EarnPoints = cfg.EarnPoints
+		v.MinRedeemPoints = cfg.MinRedeemPoints
 	default:
 		v.Primary = ValueLabel{Value: trimFloat(card.Counter), Label: strings.ToUpper(prog.Kind)}
 	}

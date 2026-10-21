@@ -159,10 +159,11 @@ type CardView struct {
 	// Tukar poin (kind=points, Fase 1b): saldo numerik + nilai tukar, dipakai UI
 	// checkout (booking) utk menawarkan tukar poin ke customer login. EarnPerAmount/
 	// EarnPoints menjelaskan cara dapat poin di detail kartu customer.
-	PointsBalance float64 `json:"points_balance,omitempty"`
-	RpPerPoint    int64   `json:"rp_per_point,omitempty"`
-	EarnPerAmount int64   `json:"earn_per_amount,omitempty"`
-	EarnPoints    int     `json:"earn_points,omitempty"`
+	PointsBalance   float64 `json:"points_balance,omitempty"`
+	RpPerPoint      int64   `json:"rp_per_point,omitempty"`
+	EarnPerAmount   int64   `json:"earn_per_amount,omitempty"`
+	EarnPoints      int     `json:"earn_points,omitempty"`
+	MinRedeemPoints int64   `json:"min_redeem_points,omitempty"`
 }
 
 // ValueLabel = angka utama + label kecil pada kartu.
