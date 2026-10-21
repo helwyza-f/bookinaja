@@ -2279,12 +2279,11 @@ function DirectSaleControlHub({
   const canProcessPayment = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue > 0;
   const discountAmount = Number(order.discount_amount || 0);
   const promoCode = order.promo_code || "";
-  const hasReward = Boolean(order.reward_redeemed_at);
   const hasPointsRedeem = Number(order.loyalty_points_used || 0) > 0;
   const customerId = order.customer_id || "";
   const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
   const events = order.events || [];
-  const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || hasPointsRedeem || discountAmount > 0;
+  const showPromoSection = canEditPromo || Boolean(promoCode) || hasPointsRedeem || discountAmount > 0;
   const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
   const isSettled = balanceDue <= 0 && ["completed", "closed", "paid"].includes(status);
   const showReceiptCta = isSettled && canUseReceiptActions;
@@ -2366,20 +2365,6 @@ function DirectSaleControlHub({
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Gagal melepas promo");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleRemoveReward = async () => {
-    try {
-      setBusy(true);
-      await api.delete(`/sales-orders/${order.id}/reward`);
-      await onRefresh("sales_order", order.id);
-      toast.success("Reward dilepas");
-    } catch (error) {
-      const err = error as { response?: { data?: { error?: string } } };
-      toast.error(err.response?.data?.error || "Gagal melepas reward");
     } finally {
       setBusy(false);
     }
@@ -2617,18 +2602,6 @@ function DirectSaleControlHub({
                 </div>
                 {canEditPromo ? (
                   <Button variant="ghost" onClick={() => void handleRemovePromo()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
-                    Lepas
-                  </Button>
-                ) : null}
-              </div>
-            ) : hasReward ? (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Reward membership</p>
-                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
-                </div>
-                {canEditPromo ? (
-                  <Button variant="ghost" onClick={() => void handleRemoveReward()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
                     Lepas
                   </Button>
                 ) : null}

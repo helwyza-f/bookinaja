@@ -1083,9 +1083,6 @@ class _CartBody extends StatelessWidget {
     final ctrl = context.watch<PosController>();
     final lines = ctrl.cart;
     final empty = lines.isEmpty;
-    // Reward membership hanya ditawarkan bila fitur tebus reward aktif di plan —
-    // tak perlu menampilkan tombol yg pasti gagal saat fitur nonaktif.
-    final rewardEnabled = context.read<AuthController>().hasFeature('membership_reward_redeem_enabled');
 
     final list = empty
         ? const Center(
@@ -1213,10 +1210,9 @@ class _CartBody extends StatelessWidget {
           if (!empty) _CustomerRow(ctrl: ctrl),
           if (!empty) _TableRow(ctrl: ctrl),
           if (!empty) _PromoRow(ctrl: ctrl),
-          if (!empty && ctrl.hasCustomer && rewardEnabled) _RewardRow(ctrl: ctrl),
-          // Tukar poin independen dari reward membership: cukup gate pada
-          // ketersediaan poin (backend PointsBalance sudah pastikan program poin
-          // aktif + saldo cukup). rewardEnabled itu flag stempel/reward, bukan poin.
+          // Redemption loyalti di kasir = program unified tenant. "Reward member"
+          // legacy (pra-unified) sudah dicabut. Tukar poin gate pada ketersediaan
+          // poin (backend PointsBalance: program poin aktif + saldo cukup).
           if (!empty && ctrl.hasCustomer && (ctrl.pointsAvailable || ctrl.hasPoints))
             _PointsRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
@@ -1668,80 +1664,6 @@ class _PosPromoSheetState extends State<_PosPromoSheet> {
           BKButton.primary('Terapkan',
               expand: true, size: BKSize.lg, loading: _busy, onPressed: _apply),
         ],
-      ),
-    );
-  }
-}
-
-/// Baris reward membership di keranjang kasir. Hanya tampil bila pelanggan
-/// terpasang (reward butuh pelanggan). Kosong → tombol "Pakai reward member";
-/// terpasang → potongan + tombol lepas. Reward XOR promo.
-class _RewardRow extends StatelessWidget {
-  const _RewardRow({required this.ctrl});
-  final PosController ctrl;
-
-  Future<void> _apply(BuildContext context) async {
-    final ok = await ctrl.applyCartReward();
-    if (!ok && context.mounted && ctrl.rewardError != null) {
-      BkToast.info(context, 'Reward', subtitle: ctrl.rewardError!);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final has = ctrl.hasReward;
-    return InkWell(
-      onTap: (has || ctrl.rewardBusy) ? null : () => _apply(context),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-        alignment: Alignment.centerLeft,
-        child: Row(
-          children: [
-            Icon(
-              has ? Icons.card_giftcard_rounded : Icons.card_giftcard_outlined,
-              size: 18,
-              color: has ? BK.accent : BK.ink3,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    has ? 'Reward member dipakai' : 'Pakai reward member',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BKText.bodyStrong.copyWith(
-                      color: has ? BK.ink : BK.ink2,
-                    ),
-                  ),
-                  if (has && ctrl.rewardDiscount > 0)
-                    Text('− Rp${rupiah(ctrl.rewardDiscount)}',
-                        style: BKText.hintN.copyWith(color: BK.live)),
-                ],
-              ),
-            ),
-            if (ctrl.rewardBusy)
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else if (has)
-              IconButton(
-                tooltip: 'Lepas reward',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
-                onPressed: () => ctrl.clearCartReward(),
-              )
-            else
-              const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
-          ],
-        ),
       ),
     );
   }
