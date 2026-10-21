@@ -42,6 +42,20 @@ const (
 	UnitVisit   = "visit"
 )
 
+// UnitForKind memetakan kind program → unit ledger-nya (utk filter metrik).
+func UnitForKind(kind string) string {
+	switch kind {
+	case KindPoints:
+		return UnitPoint
+	case KindBalance:
+		return UnitBalance
+	case KindVisitPack:
+		return UnitVisit
+	default:
+		return UnitStamp
+	}
+}
+
 // Reason ledger.
 const (
 	ReasonEarnBooking  = "earn_booking"

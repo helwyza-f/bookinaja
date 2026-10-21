@@ -15,6 +15,8 @@ import '../../realtime/realtime_channels.dart';
 import '../../realtime/realtime_client.dart';
 import '../../realtime/realtime_event.dart';
 import '../../repositories/customer_booking_repository.dart';
+import '../../repositories/loyalty_repository.dart';
+import 'loyalty_card_detail_screen.dart';
 import '../../repositories/reviews_repository.dart';
 import '../../models/review.dart';
 import '../../ui/session_widgets.dart';
@@ -176,6 +178,13 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 _hero(d),
+                if (d.tenantId.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  LoyaltyEarnStrip(
+                    tenantId: d.tenantId,
+                    earned: d.statusRaw == 'completed' && d.isPaymentSettled,
+                  ),
+                ],
                 if (d.needsRefund) ...[
                   const SizedBox(height: 12),
                   _refundBanner(d),
@@ -1208,4 +1217,108 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           ],
         ),
       );
+}
+
+/// Strip progres loyalti inline di detail booking: tampilkan kartu loyalti
+/// pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Diambil
+/// dari daftar kartu customer; tak muncul bila belum ada program/kartu.
+class LoyaltyEarnStrip extends StatefulWidget {
+  const LoyaltyEarnStrip({super.key, required this.tenantId, required this.earned});
+  final String tenantId;
+  final bool earned;
+
+  @override
+  State<LoyaltyEarnStrip> createState() => _LoyaltyEarnStripState();
+}
+
+class _LoyaltyEarnStripState extends State<LoyaltyEarnStrip> {
+  LoyaltyCardView? _card;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final cards = await context.read<LoyaltyRepository>().cards();
+      if (!mounted) return;
+      LoyaltyCardView? match;
+      for (final c in cards) {
+        if (c.tenantId == widget.tenantId) {
+          match = c;
+          break;
+        }
+      }
+      setState(() {
+        _card = match;
+        _done = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _done = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _card;
+    if (!_done || c == null || (c.kind != 'points' && c.kind != 'stamp')) {
+      return const SizedBox.shrink();
+    }
+    final isPoints = c.kind == 'points';
+    final total = (c.progressTarget ?? 1).round().clamp(1, 1 << 30);
+    final filled = (c.progressCurrent ?? 0).round().clamp(0, total);
+    final valueRp = isPoints ? c.pointsValueRp : 0;
+    final headline = isPoints
+        ? '${c.pointsBalance} poin${valueRp > 0 ? ' · ≈ Rp${rupiah(valueRp)} diskon' : ''}'
+        : '$filled/$total stempel';
+    final sub = c.rewardReady
+        ? 'Hadiah siap ditebus 🎁'
+        : widget.earned
+            ? 'Terima kasih! Kartu loyaltimu bertambah dari transaksi ini.'
+            : 'Selesaikan & lunasi transaksi untuk menambah loyaltimu.';
+    return Material(
+      color: BK.gold.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(BK.radius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.radius),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => LoyaltyCardDetailScreen(card: c)),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BK.radius),
+            border: Border.all(color: BK.gold.withValues(alpha: 0.35)),
+          ),
+          child: Row(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: BK.gold.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: const Icon(Icons.stars_rounded, size: 20, color: BK.gold),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Loyalti',
+                    style: BKText.micro.copyWith(color: BK.gold, letterSpacing: 0.6)),
+                const SizedBox(height: 2),
+                Text(headline,
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+                const SizedBox(height: 2),
+                Text(sub, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.gold),
+          ]),
+        ),
+      ),
+    );
+  }
 }

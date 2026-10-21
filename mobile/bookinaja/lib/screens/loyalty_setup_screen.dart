@@ -21,6 +21,9 @@ class LoyaltySetupScreen extends StatefulWidget {
 
 class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
   LoyaltyProgram _p = const LoyaltyProgram();
+  // Tipe program tersimpan saat halaman dimuat (null = belum ada program).
+  // Dipakai utk peringatan ganti tipe (reset semua progres kartu pelanggan).
+  String? _initialKind;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -56,6 +59,7 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
       if (!mounted) return;
       setState(() {
         _p = p ?? const LoyaltyProgram();
+        _initialKind = p?.kind; // null bila belum ada program tersimpan
         _nameCtrl.text = _p.name == 'Kartu Loyalti' ? '' : _p.name;
         _rewardCtrl.text = _p.rewardLabel;
         _amountCtrl.text = _p.minAmount > 0 ? rupiah(_p.minAmount) : '';
@@ -116,6 +120,12 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
       final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
       next = _p.copyWith(name: name, rewardLabel: _rewardCtrl.text.trim(), minAmount: amount);
     }
+    // Ganti tipe dari program yang sudah ada → reset SEMUA progres kartu
+    // pelanggan. Konfirmasi dulu.
+    if (_initialKind != null && _initialKind != _p.kind) {
+      final ok = await _confirmSwitch();
+      if (ok != true || !mounted) return;
+    }
     setState(() => _busy = true);
     try {
       final saved = await context.read<LoyaltyRepository>().updateProgram(next);
@@ -132,6 +142,59 @@ class _LoyaltySetupScreenState extends State<LoyaltySetupScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  String _kindLabel(String? kind) {
+    switch (kind) {
+      case 'stamp':
+        return 'Stempel';
+      case 'points':
+        return 'Poin';
+      default:
+        return kind ?? '-';
+    }
+  }
+
+  /// Dialog konfirmasi ganti tipe — reset semua progres kartu pelanggan.
+  Future<bool?> _confirmSwitch() {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: BK.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
+        title: Row(children: [
+          const Icon(Icons.warning_amber_rounded, color: BK.gold, size: 22),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Ganti tipe program?', style: BKText.h3)),
+        ]),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Kamu mengubah tipe dari ${_kindLabel(_initialKind)} ke ${_kindLabel(_p.kind)}.',
+              style: BKText.bodyN.copyWith(color: BK.ink2)),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: BK.gold.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(BK.rSm),
+              border: Border.all(color: BK.gold.withValues(alpha: 0.4)),
+            ),
+            child: Text(
+              'Semua stempel/poin pelanggan yang sedang berjalan akan hangus '
+              '(riwayat tetap tersimpan). Tindakan ini tidak bisa dibatalkan.',
+              style: BKText.captionN.copyWith(color: BK.ink, height: 1.4),
+            ),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.gold),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, ganti & reset'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

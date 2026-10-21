@@ -1,12 +1,11 @@
 "use client";
 
-// Tool kasir loyalti (web): masukkan / tempel token kartu pelanggan (dari QR
-// "lc_…"), lihat status, lalu tambah stempel atau tebus hadiah.
+// Tool kasir loyalti (web): pindai QR kamera ATAU masukkan/tempel token kartu
+// pelanggan ("lc_…"), lihat status, lalu tambah stempel atau tebus hadiah.
 // Kontrak: GET /admin/loyalty/card?token= , POST /admin/loyalty/scan.
-// Catatan: pindai kamera belum tersedia di web — masukkan token manual.
 
 import { useMemo, useState } from "react";
-import { Award, Gift, Search } from "lucide-react";
+import { Award, Camera, Gift, Search } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { analyzeTenantFeatureAccess, type TenantFeatureKey } from "@/lib/plan-access";
 import { PlanFeatureCallout } from "@/components/dashboard/plan-feature-ux";
+import { QrCameraScanner } from "@/components/dashboard/qr-camera-scanner";
 
 const FEATURE: TenantFeatureKey[] = ["membership_enabled"];
 
@@ -45,6 +45,19 @@ export default function LoyaltyScanPage() {
   const [redeemable, setRedeemable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [acting, setActing] = useState(false);
+  const [scanning, setScanning] = useState(false);
+
+  // Hasil pindai kamera: isi token + langsung cek. Abaikan QR non-loyalti.
+  const onScanned = (text: string) => {
+    const tk = text.trim();
+    if (!tk.startsWith("lc_")) {
+      toast.error("QR ini bukan kartu loyalti");
+      return;
+    }
+    setScanning(false);
+    setToken(tk);
+    void lookup(tk);
+  };
 
   const lookup = async (t: string) => {
     const tk = t.trim();
@@ -106,10 +119,24 @@ export default function LoyaltyScanPage() {
           Scan kartu loyalti
         </h1>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          Masukkan token kartu pelanggan (dari QR), lalu tambah stempel atau tebus
-          hadiah.
+          Pindai QR kartu pelanggan dengan kamera, atau masukkan token manual, lalu
+          tambah stempel atau tebus hadiah.
         </p>
       </div>
+
+      {scanning ? (
+        <QrCameraScanner onDetect={onScanned} onClose={() => setScanning(false)} />
+      ) : (
+        <Button
+          variant="outline"
+          className="w-full"
+          disabled={featureLocked}
+          onClick={() => setScanning(true)}
+        >
+          <Camera className="mr-1.5 h-4 w-4" />
+          Pindai dengan kamera
+        </Button>
+      )}
 
       <div className="flex items-end gap-2">
         <div className="flex-1 space-y-1.5">
@@ -208,7 +235,8 @@ export default function LoyaltyScanPage() {
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:bg-white/[0.03] dark:text-slate-300">
-              Poin bertambah otomatis dari transaksi. Penukaran poin di kasir menyusul (Fase 1b).
+              Poin bertambah otomatis dari transaksi. Penukaran poin jadi diskon dilakukan
+              saat pembayaran di kasir (tukar poin di order), bukan dari layar ini.
             </div>
           )}
         </div>

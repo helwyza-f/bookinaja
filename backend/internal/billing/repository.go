@@ -830,6 +830,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(b.grand_total, 0)::numeric AS total,
 				COALESCE(b.paid_amount, 0)::numeric AS paid,
 				COALESCE(b.balance_due, 0)::numeric AS sisa,
+				COALESCE(b.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(b.start_time, b.created_at) AS tanggal
 			FROM bookings b
 			LEFT JOIN customers c ON c.id = b.customer_id
@@ -856,6 +857,7 @@ func (r *Repository) revenueReportBaseSQL() string {
 				COALESCE(so.grand_total, 0)::numeric AS total,
 				COALESCE(so.paid_amount, 0)::numeric AS paid,
 				COALESCE(so.balance_due, 0)::numeric AS sisa,
+				COALESCE(so.loyalty_points_used, 0)::numeric AS loyalty_points,
 				COALESCE(so.completed_at, so.updated_at, so.created_at) AS tanggal
 			FROM sales_orders so
 			LEFT JOIN customers c ON c.id = so.customer_id
@@ -922,7 +924,11 @@ func (r *Repository) revenueSummary(ctx context.Context, base, whereSQL string, 
 			COALESCE(SUM(total) FILTER (WHERE tipe = 'booking'), 0) AS booking_total,
 			COALESCE(SUM(total) FILTER (WHERE tipe = 'pos'), 0) AS pos_total,
 			COALESCE(ROUND(SUM(total) / NULLIF(COUNT(*), 0)), 0) AS avg_order_value,
-			COUNT(DISTINCT customer_id) FILTER (WHERE customer_id IS NOT NULL) AS customers_count
+			COUNT(DISTINCT customer_id) FILTER (WHERE customer_id IS NOT NULL) AS customers_count,
+			COALESCE(SUM(loyalty_points), 0) AS loyalty_points_redeemed,
+			COALESCE(SUM(loyalty_points), 0) * COALESCE(
+				(SELECT (config->>'rp_per_point')::numeric FROM loyalty_programs
+				   WHERE tenant_id = $1 AND kind = 'points' LIMIT 1), 0) AS loyalty_discount
 		FROM report`+whereSQL, args...).MapScan(summary); err != nil {
 		return nil, err
 	}

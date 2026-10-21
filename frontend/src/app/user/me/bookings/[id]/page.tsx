@@ -795,6 +795,13 @@ export default function CustomerBookingDetail() {
 
         {liveNotice ? <NoticeCard tone="amber">{liveNotice}</NoticeCard> : null}
 
+        {booking?.tenant_id ? (
+          <BookingLoyaltyStrip
+            tenantId={String(booking.tenant_id)}
+            earned={sessionStatus === "completed" && (paymentStatus === "settled" || paymentStatus === "paid")}
+          />
+        ) : null}
+
         {shouldShowActivation ? (
           <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <div className="flex items-start justify-between gap-3">
@@ -1559,5 +1566,70 @@ function TicketSkeleton() {
       <Skeleton className="h-48 rounded-[1.5rem]" />
       <Skeleton className="h-56 rounded-[1.5rem]" />
     </div>
+  );
+}
+
+// Strip progres loyalti inline di detail booking — tampilkan kartu loyalti
+// pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Sumber:
+// GET /user/me/loyalty/card?tenant_id=. Tak muncul bila belum ada program/kartu.
+function BookingLoyaltyStrip({ tenantId, earned }: { tenantId: string; earned: boolean }) {
+  const [card, setCard] = useState<{
+    kind: string;
+    tenant_id: string;
+    primary?: { value: string; label: string };
+    progress?: { current: number; target: number };
+    reward_ready?: boolean;
+    rp_per_point?: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await api.get("/user/me/loyalty/card", { params: { tenant_id: tenantId } });
+        if (alive) setCard(res.data || null);
+      } catch {
+        if (alive) setCard(null);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [tenantId]);
+
+  if (!card || (card.kind !== "points" && card.kind !== "stamp")) return null;
+
+  const isPoints = card.kind === "points";
+  const balance = Number(card.primary?.value) || 0;
+  const valueRp = isPoints ? balance * (card.rp_per_point ?? 0) : 0;
+  const target = Math.max(1, Math.round(card.progress?.target ?? 1));
+  const current = Math.min(target, Math.round(card.progress?.current ?? 0));
+
+  return (
+    <a
+      href={`/user/me/loyalty/${card.tenant_id}`}
+      className="flex items-center gap-3 rounded-[1.5rem] border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10"
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-lg dark:bg-amber-500/20">
+        ✨
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-600/80 dark:text-amber-300/80">
+          Loyalti
+        </div>
+        <div className="truncate text-sm font-bold text-amber-800 dark:text-amber-200">
+          {isPoints ? `${balance.toLocaleString("id-ID")} poin` : `${current}/${target} stempel`}
+          {isPoints && valueRp > 0 ? ` · ≈ Rp${valueRp.toLocaleString("id-ID")} diskon` : ""}
+        </div>
+        <div className="text-xs text-amber-600/80 dark:text-amber-200/70">
+          {card.reward_ready
+            ? "Hadiah siap ditebus 🎁"
+            : earned
+              ? "Terima kasih! Kartu loyaltimu bertambah dari transaksi ini."
+              : "Selesaikan & lunasi transaksi untuk menambah loyaltimu."}
+        </div>
+      </div>
+      <span className="shrink-0 text-amber-500">›</span>
+    </a>
   );
 }

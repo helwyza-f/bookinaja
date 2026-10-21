@@ -543,8 +543,13 @@ func (r *Repository) RedeemPointsTx(ctx context.Context, tx *sqlx.Tx, orderID uu
 	if err != nil {
 		return err
 	}
-	if prog == nil {
-		return nil
+	// Program hilang/ganti tipe (bukan poin lagi) antara create & lunas → jangan
+	// tulis baris poin ke kartu tipe lain. Tandai selesai agar tak retry
+	// (diskon terlanjur diberi saat create; saldo poin sudah di-reset saat ganti).
+	if prog == nil || prog.Kind != KindPoints {
+		_, err = tx.ExecContext(ctx, `
+			UPDATE sales_orders SET loyalty_points_redeemed_at = NOW() WHERE id = $1`, orderID)
+		return err
 	}
 	card, err := r.ensureCardTx(ctx, tx, prog, *ord.CustomerID)
 	if err != nil {
@@ -624,7 +629,14 @@ func (r *Repository) RedeemBookingPointsTx(ctx context.Context, tx *sqlx.Tx, boo
 		return nil
 	}
 	prog, err := r.activeProgramTx(ctx, tx, bk.TenantID)
-	if err != nil || prog == nil {
+	if err != nil {
+		return err
+	}
+	// Program hilang/ganti tipe (bukan poin lagi) antara create & settle → jangan
+	// tulis baris poin ke kartu tipe lain. Tandai selesai agar tak retry.
+	if prog == nil || prog.Kind != KindPoints {
+		_, err = tx.ExecContext(ctx, `
+			UPDATE bookings SET loyalty_points_redeemed_at = NOW() WHERE id = $1`, bookingID)
 		return err
 	}
 	card, err := r.ensureCardTx(ctx, tx, prog, *bk.CustomerID)
@@ -798,22 +810,25 @@ type Stats struct {
 }
 
 // Summary mengembalikan metrik ringkas tenant (pemegang kartu, accrual bulan
-// berjalan, total tebus hadiah).
-func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID) (*Stats, error) {
+// berjalan, total tebus) — DIFILTER ke unit tipe program saat ini agar angka tak
+// tercampur saat tenant pernah ganti tipe (mis. stempel lama + poin baru).
+// `unit` = UnitStamp/UnitPoint sesuai kind aktif.
+func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID, unit string) (*Stats, error) {
 	var s Stats
 	err := r.db.GetContext(ctx, &s, `
 		SELECT
 			(SELECT COUNT(*) FROM loyalty_cards WHERE tenant_id = $1) AS cardholders,
 			(SELECT COALESCE(SUM(delta),0) FROM loyalty_ledger
-			   WHERE tenant_id = $1 AND delta > 0
+			   WHERE tenant_id = $1 AND unit = $2 AND delta > 0
 			     AND reason IN ('earn_booking','earn_sale','earn_manual')
 			     AND created_at >= date_trunc('month', now())) AS stamps_month,
 			(SELECT COALESCE(SUM(CASE
 			          WHEN reason = 'redeem_reward' THEN 1      -- stempel: jumlah hadiah ditebus
 			          WHEN reason = 'redeem_points' THEN -delta -- poin: total poin ditukar
 			          ELSE 0 END), 0) FROM loyalty_ledger
-			   WHERE tenant_id = $1 AND reason IN ('redeem_reward','redeem_points')) AS redeemed_total`,
-		tenantID)
+			   WHERE tenant_id = $1 AND unit = $2
+			     AND reason IN ('redeem_reward','redeem_points')) AS redeemed_total`,
+		tenantID, unit)
 	if err != nil {
 		return nil, err
 	}

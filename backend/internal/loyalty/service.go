@@ -84,7 +84,7 @@ func (s *Service) Dashboard(ctx context.Context, tenantID uuid.UUID) (*Dashboard
 	if prog == nil {
 		return out, nil
 	}
-	stats, err := s.repo.Summary(ctx, tenantID)
+	stats, err := s.repo.Summary(ctx, tenantID, UnitForKind(prog.Kind))
 	if err != nil {
 		return nil, err
 	}

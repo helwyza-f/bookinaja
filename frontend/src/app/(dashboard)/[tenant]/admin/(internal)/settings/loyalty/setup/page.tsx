@@ -6,10 +6,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Award, Check, Gift, Lock, ArrowLeft } from "lucide-react";
+import { Award, Check, Gift, Lock, ArrowLeft, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,6 +89,10 @@ export default function LoyaltySetupPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [kind, setKind] = useState<LoyaltyKind>("stamp");
+  // Tipe program yang TERSIMPAN saat halaman dimuat (null = belum ada program).
+  // Dipakai utk mendeteksi ganti tipe → peringatan (reset semua progres kartu).
+  const [initialKind, setInitialKind] = useState<LoyaltyKind | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [active, setActive] = useState(false);
   const [name, setName] = useState("");
   const [stamp, setStamp] = useState<StampConfig>(DEFAULT_STAMP);
@@ -96,6 +107,7 @@ export default function LoyaltySetupPage() {
         const p: Program | null = res.data || null;
         if (p && alive) {
           setKind(p.kind);
+          setInitialKind(p.kind);
           setActive(p.active);
           setName(p.name || "");
           if (p.kind === "stamp" && p.config) setStamp({ ...DEFAULT_STAMP, ...p.config });
@@ -158,6 +170,16 @@ export default function LoyaltySetupPage() {
         min_redeem_points: points.min_redeem_points,
       };
     }
+    // Ganti tipe dari program yang sudah ada → reset SEMUA progres kartu
+    // pelanggan (stempel/poin berjalan hangus). Minta konfirmasi dulu.
+    if (initialKind && initialKind !== kind) {
+      setConfirmOpen(true);
+      return;
+    }
+    await commit(config);
+  };
+
+  const commit = async (config: Record<string, unknown>) => {
     const payload = {
       kind,
       active,
@@ -177,8 +199,25 @@ export default function LoyaltySetupPage() {
       toast.error(msg);
     } finally {
       setSaving(false);
+      setConfirmOpen(false);
     }
   };
+
+  // Bangun ulang config sesuai tipe aktif (dipakai saat konfirmasi ganti tipe).
+  const buildConfig = (): Record<string, unknown> =>
+    kind === "stamp"
+      ? {
+          target: stamp.target,
+          trigger: stamp.trigger,
+          min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
+          reward_label: stamp.reward_label.trim(),
+        }
+      : {
+          earn_per_amount: points.earn_per_amount,
+          earn_points: points.earn_points,
+          rp_per_point: points.rp_per_point,
+          min_redeem_points: points.min_redeem_points,
+        };
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-16">
@@ -496,6 +535,41 @@ export default function LoyaltySetupPage() {
           )}
         </>
       )}
+
+      {/* Konfirmasi ganti tipe — reset semua progres kartu pelanggan */}
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Ganti tipe program?
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+            <p>
+              Kamu mengubah tipe dari{" "}
+              <b>{KINDS.find((k) => k.kind === initialKind)?.label || initialKind}</b> ke{" "}
+              <b>{KINDS.find((k) => k.kind === kind)?.label || kind}</b>.
+            </p>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+              Semua <b>stempel/poin pelanggan yang sedang berjalan akan hangus</b> (riwayat
+              tetap tersimpan). Tindakan ini tidak bisa dibatalkan.
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={saving}>
+              Batal
+            </Button>
+            <Button
+              onClick={() => void commit(buildConfig())}
+              disabled={saving}
+              className="bg-amber-600 hover:bg-amber-700"
+            >
+              {saving ? "Menyimpan…" : "Ya, ganti & reset"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

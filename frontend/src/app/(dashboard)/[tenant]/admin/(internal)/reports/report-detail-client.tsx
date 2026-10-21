@@ -503,9 +503,19 @@ function buildMetrics(kind: ReportKind, rows: Record<string, unknown>[], summary
   const paid = Number(summary.paid || rows.reduce((sum, row) => sum + Number(row.dibayar || row.paid || 0), 0));
   const due = Number(summary.outstanding || rows.reduce((sum, row) => sum + Number(row.sisa || 0), 0));
   const entries = Number(summary.entries || rows.length);
-  return [
+  const metrics = [
     { label: "Jumlah data", value: String(entries) },
     { label: kind === "customers" ? "Total belanja" : "Total nilai", value: formatIDR(total) },
     { label: kind === "expenses" ? "Rata-rata" : "Dibayar / sisa", value: kind === "expenses" ? formatIDR(entries ? total / entries : 0) : `${formatIDR(paid)} / ${formatIDR(due)}` },
   ];
+  // Diskon loyalti (tukar poin) — terpisah dari diskon promo. Hanya tampil bila ada.
+  const loyaltyDiscount = Number(summary.loyalty_discount || 0);
+  const loyaltyPoints = Number(summary.loyalty_points_redeemed || 0);
+  if (loyaltyDiscount > 0 || loyaltyPoints > 0) {
+    metrics.push({
+      label: "Diskon loyalti",
+      value: `${formatIDR(loyaltyDiscount)} · ${loyaltyPoints.toLocaleString("id-ID")} poin`,
+    });
+  }
+  return metrics;
 }
