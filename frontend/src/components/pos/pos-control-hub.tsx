@@ -2718,7 +2718,7 @@ function DirectSaleControlHub({
                       <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
                         Tebus hadiah{pointsInfo.reward_label ? ` · ${pointsInfo.reward_label}` : ""}
                       </span>
-                      <span className="block text-xs text-amber-600 dark:text-amber-300">Kartu stempel penuh — diskon Rp{formatIDR(pointsInfo.reward_value)}</span>
+                      <span className="block text-xs text-amber-600 dark:text-amber-300">Kartu stempel penuh — diskon Rp{formatIDR(pointsInfo.reward_value ?? 0)}</span>
                     </span>
                     <span className="shrink-0 text-sm font-bold text-amber-700 dark:text-amber-300">Tebus</span>
                   </button>
