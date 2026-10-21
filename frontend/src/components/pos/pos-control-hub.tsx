@@ -231,6 +231,7 @@ export type POSSalesOrderDetail = {
   discount_amount?: number;
   pricing_rule_discount?: number;
   promo_code?: string | null;
+  membership_id?: string | null;
   reward_redeemed_at?: string | null;
   loyalty_points_used?: number;
   loyalty_points_redeemed_at?: string | null;
@@ -2232,7 +2233,7 @@ function DirectSaleControlHub({
   const [processingAttemptId, setProcessingAttemptId] = useState<string | null>(null);
   const [promoInput, setPromoInput] = useState("");
   // Tukar poin loyalti (Fase 1b): saldo poin pelanggan terpilih + input jumlah tukar.
-  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number } | null>(null);
+  const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; reward_available?: boolean; reward_value?: number; reward_label?: string } | null>(null);
   const [pointsInput, setPointsInput] = useState("");
   // Paritas mobile: "Bayar & tutup" buka sheet metode bayar; "Tambah item" buka katalog.
   const [payOpen, setPayOpen] = useState(false);
@@ -2279,11 +2280,12 @@ function DirectSaleControlHub({
   const canProcessPayment = canWriteBookings && !["completed", "cancelled"].includes(status) && balanceDue > 0;
   const discountAmount = Number(order.discount_amount || 0);
   const promoCode = order.promo_code || "";
+  const hasReward = Boolean(order.membership_id);
   const hasPointsRedeem = Number(order.loyalty_points_used || 0) > 0;
   const customerId = order.customer_id || "";
   const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
   const events = order.events || [];
-  const showPromoSection = canEditPromo || Boolean(promoCode) || hasPointsRedeem || discountAmount > 0;
+  const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || hasPointsRedeem || discountAmount > 0;
   const canUseReceipt = canUseReceiptActions && isReceiptProEnabled(receiptSettings);
   const isSettled = balanceDue <= 0 && ["completed", "closed", "paid"].includes(status);
   const showReceiptCta = isSettled && canUseReceiptActions;
@@ -2365,6 +2367,34 @@ function DirectSaleControlHub({
     } catch (error) {
       const err = error as { response?: { data?: { error?: string } } };
       toast.error(err.response?.data?.error || "Gagal melepas promo");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyReward = async () => {
+    try {
+      setBusy(true);
+      await api.post(`/sales-orders/${order.id}/apply-reward`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Hadiah ditebus");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal menebus hadiah");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemoveReward = async () => {
+    try {
+      setBusy(true);
+      await api.delete(`/sales-orders/${order.id}/reward`);
+      await onRefresh("sales_order", order.id);
+      toast.success("Hadiah dilepas");
+    } catch (error) {
+      const err = error as { response?: { data?: { error?: string } } };
+      toast.error(err.response?.data?.error || "Gagal melepas hadiah");
     } finally {
       setBusy(false);
     }
@@ -2606,6 +2636,20 @@ function DirectSaleControlHub({
                   </Button>
                 ) : null}
               </div>
+            ) : hasReward ? (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2.5 dark:bg-amber-500/10">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    Hadiah stempel {pointsInfo?.reward_label ? `· ${pointsInfo.reward_label}` : ""}
+                  </p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-300">-Rp{formatIDR(discountAmount)}</p>
+                </div>
+                {canEditPromo ? (
+                  <Button variant="ghost" onClick={() => void handleRemoveReward()} disabled={busy} className="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                    Lepas
+                  </Button>
+                ) : null}
+              </div>
             ) : hasPointsRedeem ? (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.03]">
                 <div className="min-w-0">
@@ -2662,6 +2706,22 @@ function DirectSaleControlHub({
                       </Button>
                     </div>
                   </div>
+                ) : null}
+                {pointsInfo?.reward_available ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleApplyReward()}
+                    disabled={busy}
+                    className="flex w-full items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-left transition hover:border-amber-300 disabled:opacity-60 dark:border-amber-500/20 dark:bg-amber-500/10"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        Tebus hadiah{pointsInfo.reward_label ? ` · ${pointsInfo.reward_label}` : ""}
+                      </span>
+                      <span className="block text-xs text-amber-600 dark:text-amber-300">Kartu stempel penuh — diskon Rp{formatIDR(pointsInfo.reward_value)}</span>
+                    </span>
+                    <span className="shrink-0 text-sm font-bold text-amber-700 dark:text-amber-300">Tebus</span>
+                  </button>
                 ) : null}
               </div>
             ) : discountAmount > 0 ? (

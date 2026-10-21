@@ -195,6 +195,10 @@ type PointsInfo struct {
 	Balance         float64 `json:"balance"`           // saldo poin pelanggan
 	RpPerPoint      int64   `json:"rp_per_point"`      // nilai tukar 1 poin (rupiah)
 	MinRedeemPoints int64   `json:"min_redeem_points"` // minimal poin per penukaran (0 = bebas)
+	// Hadiah stempel (kind=stamp): siap ditebus jadi diskon bila kartu penuh.
+	RewardAvailable bool   `json:"reward_available"`
+	RewardValue     int64  `json:"reward_value"` // nilai diskon rupiah hadiah
+	RewardLabel     string `json:"reward_label"`
 }
 
 // PointsBalance mengembalikan saldo poin pelanggan di tenant (untuk kasir). Hanya
@@ -205,7 +209,27 @@ func (s *Service) PointsBalance(ctx context.Context, tenantID, customerID uuid.U
 		return nil, err
 	}
 	out := &PointsInfo{}
-	if prog == nil || !prog.Active || prog.Kind != KindPoints {
+	if prog == nil || !prog.Active {
+		return out, nil
+	}
+	// Program stempel: hadiah siap ditebus jadi diskon bila kartu penuh & nilai
+	// hadiah sudah diset. (Poin & stempel saling eksklusif — satu program/tenant.)
+	if prog.Kind == KindStamp {
+		scfg := ParseStampConfig(prog.Config)
+		out.RewardValue = scfg.RewardValue
+		out.RewardLabel = scfg.RewardLabel
+		if scfg.RewardValue > 0 {
+			card, err := s.repo.GetCard(ctx, tenantID, customerID)
+			if err != nil {
+				return nil, err
+			}
+			if card != nil && card.Counter >= float64(scfg.Target) {
+				out.RewardAvailable = true
+			}
+		}
+		return out, nil
+	}
+	if prog.Kind != KindPoints {
 		return out, nil
 	}
 	cfg := ParsePointsConfig(prog.Config)

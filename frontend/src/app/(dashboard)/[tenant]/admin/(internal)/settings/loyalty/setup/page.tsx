@@ -58,6 +58,7 @@ type StampConfig = {
   trigger: "booking" | "sale" | "amount";
   min_amount: number;
   reward_label: string;
+  reward_value: number;
 };
 
 type Program = {
@@ -72,6 +73,7 @@ const DEFAULT_STAMP: StampConfig = {
   trigger: "booking",
   min_amount: 50000,
   reward_label: "",
+  reward_value: 0,
 };
 
 type PointsConfig = { earn_per_amount: number; earn_points: number; rp_per_point: number; min_redeem_points: number };
@@ -145,6 +147,7 @@ export default function LoyaltySetupPage() {
         trigger: stamp.trigger,
         min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
         reward_label: stamp.reward_label.trim(),
+        reward_value: Math.max(0, stamp.reward_value || 0),
       };
     } else {
       if (points.earn_per_amount < 1000) {
@@ -211,6 +214,7 @@ export default function LoyaltySetupPage() {
           trigger: stamp.trigger,
           min_amount: stamp.trigger === "amount" ? stamp.min_amount : 0,
           reward_label: stamp.reward_label.trim(),
+          reward_value: Math.max(0, stamp.reward_value || 0),
         }
       : {
           earn_per_amount: points.earn_per_amount,
@@ -429,6 +433,22 @@ export default function LoyaltySetupPage() {
                   onChange={(e) => setStamp((s) => ({ ...s, reward_label: e.target.value }))}
                   placeholder="mis. Gratis 1 jam / Kopi gratis"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Nilai hadiah (Rp)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={stamp.reward_value}
+                  disabled={featureLocked}
+                  onChange={(e) => setStamp((s) => ({ ...s, reward_value: Number(e.target.value) || 0 }))}
+                  placeholder="mis. 20000"
+                />
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Nilai rupiah hadiah ini dipakai sebagai diskon saat pelanggan menebus di kasir. Isi 0 kalau hadiah ditangani manual (lewat scan kartu).
+                </p>
               </div>
 
               <Button onClick={() => void save()} disabled={saving || featureLocked} className="w-full">
