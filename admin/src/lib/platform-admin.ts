@@ -27,6 +27,11 @@ export type PlatformTenant = {
   transactions_count?: number;
   revenue?: number;
   last_activity?: string;
+  created_at?: string;
+  updated_at?: string;
+  owner_registered_at?: string;
+  first_activity_at?: string;
+  last_activity_at?: string;
   discovery_headline?: string;
   discovery_subheadline?: string;
   promo_label?: string;
@@ -87,6 +92,18 @@ export type PlatformCustomer = {
   last_booking?: string;
   last_visit?: string;
   updated_at?: string;
+  created_at?: string;
+};
+
+export type TenantDailyActivity = {
+  date: string;
+  bookings_count: number;
+  pos_orders_count: number;
+  transactions_count: number;
+  booking_revenue: number;
+  pos_revenue: number;
+  revenue: number;
+  new_customers: number;
 };
 
 export type PlatformTransaction = {
@@ -479,6 +496,13 @@ export function getPlatformTenantDetail(tenantId: string) {
 
 export function getPlatformTenantCustomers(tenantId: string) {
   return safeGet<PlatformCustomer[]>(`/platform/tenants/${tenantId}/customers`, []);
+}
+
+export function getPlatformTenantDailyActivity(tenantId: string, days: 30 | 90 = 30) {
+  return safeGet<TenantDailyActivity[]>(
+    `/platform/tenants/${tenantId}/activity/daily?days=${days}`,
+    [],
+  );
 }
 
 export function getPlatformTenantTransactions(tenantId: string) {

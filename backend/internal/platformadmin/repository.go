@@ -737,6 +737,7 @@ func (r *Repository) ListCustomersByTenant(ctx context.Context, tenantID string)
 			COALESCE(c.total_visits, 0) AS visits,
 			COALESCE(c.total_spent, 0) AS spend,
 			c.last_visit,
+			c.created_at,
 			c.updated_at,
 			t.slug AS tenant_slug,
 			t.name AS tenant_name,
@@ -1122,8 +1123,19 @@ func (r *Repository) GetTenantDetail(ctx context.Context, tenantID string) (map[
 			t.open_time,
 			t.close_time,
 			t.created_at,
+			t.updated_at,
 			u.name AS owner_name,
 			u.email AS owner_email,
+			u.created_at AS owner_registered_at,
+			LEAST(
+				(SELECT MIN(b.created_at) FROM bookings b WHERE b.tenant_id = t.id AND b.deleted_at IS NULL),
+				(SELECT MIN(so.created_at) FROM sales_orders so WHERE so.tenant_id = t.id)
+			) AS first_activity_at,
+			GREATEST(
+				(SELECT MAX(COALESCE(b.completed_at, b.session_activated_at, b.created_at)) FROM bookings b WHERE b.tenant_id = t.id AND b.deleted_at IS NULL),
+				(SELECT MAX(so.updated_at) FROM sales_orders so WHERE so.tenant_id = t.id),
+				(SELECT MAX(c.updated_at) FROM customers c WHERE c.tenant_id = t.id)
+			) AS last_activity_at,
 			COALESCE((SELECT COUNT(*) FROM customers c WHERE c.tenant_id = t.id), 0) AS customers_count,
 			COALESCE((SELECT COUNT(*) FROM bookings b WHERE b.tenant_id = t.id), 0) AS bookings_count,
 			COALESCE((SELECT SUM(COALESCE(bo.amount,0)) FROM billing_orders bo WHERE bo.tenant_id = t.id AND bo.status IN ('settlement','capture','paid')), 0) AS subscription_revenue,
@@ -1180,6 +1192,79 @@ func (r *Repository) GetTenantInsights(ctx context.Context, tenantID string) (ma
 		return nil, err
 	}
 	return normalizeRow(row), nil
+}
+
+// GetTenantDailyActivity merangkum aktivitas operasional tenant per hari.
+// Booking dan order POS dihitung sebagai transaksi; revenue memakai nominal
+// yang benar-benar sudah dibayar.
+func (r *Repository) GetTenantDailyActivity(ctx context.Context, tenantID string, days int) ([]map[string]any, error) {
+	if days != 90 {
+		days = 30
+	}
+	rows, err := r.db.QueryxContext(ctx, `
+		WITH tenant_ctx AS (
+			SELECT id, COALESCE(NULLIF(timezone, ''), 'Asia/Jakarta') AS timezone
+			FROM tenants
+			WHERE id::text = $1
+		), dates AS (
+			SELECT generate_series(
+				CURRENT_DATE - ($2::int - 1), CURRENT_DATE, INTERVAL '1 day'
+			)::date AS activity_date
+		), booking_daily AS (
+			SELECT
+				(b.created_at AT TIME ZONE tc.timezone)::date AS activity_date,
+				COUNT(*) FILTER (WHERE b.status <> 'cancelled') AS bookings_count,
+				COALESCE(SUM(b.paid_amount) FILTER (WHERE b.status <> 'cancelled'), 0) AS booking_revenue
+			FROM bookings b
+			JOIN tenant_ctx tc ON tc.id = b.tenant_id
+			WHERE b.deleted_at IS NULL
+			  AND b.created_at >= NOW() - ($2::int * INTERVAL '1 day')
+			GROUP BY 1
+		), pos_daily AS (
+			SELECT
+				(so.created_at AT TIME ZONE tc.timezone)::date AS activity_date,
+				COUNT(*) FILTER (WHERE so.status <> 'cancelled') AS pos_orders_count,
+				COALESCE(SUM(so.paid_amount) FILTER (WHERE so.status <> 'cancelled'), 0) AS pos_revenue
+			FROM sales_orders so
+			JOIN tenant_ctx tc ON tc.id = so.tenant_id
+			WHERE so.created_at >= NOW() - ($2::int * INTERVAL '1 day')
+			GROUP BY 1
+		), customer_daily AS (
+			SELECT
+				(c.created_at AT TIME ZONE tc.timezone)::date AS activity_date,
+				COUNT(*) AS new_customers
+			FROM customers c
+			JOIN tenant_ctx tc ON tc.id = c.tenant_id
+			WHERE c.created_at >= NOW() - ($2::int * INTERVAL '1 day')
+			GROUP BY 1
+		)
+		SELECT
+			to_char(d.activity_date, 'YYYY-MM-DD') AS date,
+			COALESCE(b.bookings_count, 0) AS bookings_count,
+			COALESCE(p.pos_orders_count, 0) AS pos_orders_count,
+			COALESCE(b.bookings_count, 0) + COALESCE(p.pos_orders_count, 0) AS transactions_count,
+			COALESCE(b.booking_revenue, 0) AS booking_revenue,
+			COALESCE(p.pos_revenue, 0) AS pos_revenue,
+			COALESCE(b.booking_revenue, 0) + COALESCE(p.pos_revenue, 0) AS revenue,
+			COALESCE(c.new_customers, 0) AS new_customers
+		FROM dates d
+		LEFT JOIN booking_daily b ON b.activity_date = d.activity_date
+		LEFT JOIN pos_daily p ON p.activity_date = d.activity_date
+		LEFT JOIN customer_daily c ON c.activity_date = d.activity_date
+		ORDER BY d.activity_date DESC`, tenantID, days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]map[string]any, 0, days)
+	for rows.Next() {
+		row := map[string]any{}
+		if err := rows.MapScan(row); err != nil {
+			return nil, err
+		}
+		result = append(result, normalizeRow(row))
+	}
+	return result, rows.Err()
 }
 
 func normalizeRow(row map[string]any) map[string]any {

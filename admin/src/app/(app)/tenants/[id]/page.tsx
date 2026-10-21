@@ -1,12 +1,14 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useMemo, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
-import { ArrowLeft, Building2, Wallet, Receipt, Users } from "lucide-react";
+import { Activity, ArrowLeft, Building2, CalendarDays, Receipt, UserRoundPlus, Users, Wallet } from "lucide-react";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import {
   getPlatformTenantDetail,
+  getPlatformTenantDailyActivity,
   getPlatformTenantCustomers,
   getPlatformTenantTransactionsPage,
   getPlatformTenantNotificationsPage,
@@ -17,7 +19,7 @@ import { StatCard } from "@/components/stat-card";
 import { StatusBadge } from "@/components/status-badge";
 import { appModeLabel } from "@/lib/app-mode";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -44,6 +46,7 @@ export default function TenantDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const [activityDays, setActivityDays] = useState<30 | 90>(30);
   const { data: t, isLoading, mutate } = useSWR(
     id ? ["tenant-detail", id] : null,
     () => getPlatformTenantDetail(id),
@@ -57,7 +60,25 @@ export default function TenantDetailPage({
   const { data: notifs } = useSWR(["tenant-notifs", id], () =>
     getPlatformTenantNotificationsPage(id, 1, 50),
   );
+  const { data: dailyActivity, isLoading: activityLoading } = useSWR(
+    ["tenant-daily-activity", id, activityDays],
+    () => getPlatformTenantDailyActivity(id, activityDays),
+  );
   const [saving, setSaving] = useState(false);
+  const activityRows = Array.isArray(dailyActivity) ? dailyActivity : [];
+  const activitySummary = useMemo(
+    () => activityRows.reduce(
+      (sum, row) => ({
+        transactions: sum.transactions + Number(row.transactions_count || 0),
+        revenue: sum.revenue + Number(row.revenue || 0),
+        customers: sum.customers + Number(row.new_customers || 0),
+        activeDays: sum.activeDays + (Number(row.transactions_count || 0) > 0 ? 1 : 0),
+      }),
+      { transactions: 0, revenue: 0, customers: 0, activeDays: 0 },
+    ),
+    [activityRows],
+  );
+  const chartRows = useMemo(() => [...activityRows].reverse(), [activityRows]);
 
   async function changePlan(plan: string) {
     setSaving(true);
@@ -143,12 +164,96 @@ export default function TenantDetailPage({
         />
       </div>
 
-      <Tabs defaultValue="customers">
+      <Tabs defaultValue="overview">
         <TabsList>
+          <TabsTrigger value="overview">Profil & Aktivitas</TabsTrigger>
           <TabsTrigger value="customers">Pelanggan</TabsTrigger>
           <TabsTrigger value="transactions">Transaksi</TabsTrigger>
           <TabsTrigger value="notifications">Notif Midtrans</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Identitas tenant & owner</CardTitle>
+                <CardDescription>Informasi akun dan bisnis yang terdaftar.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                <TimelineItem label="Nama owner" value={t?.owner_name || "-"} />
+                <TimelineItem label="Email owner" value={t?.owner_email || "-"} />
+                <TimelineItem label="Kategori bisnis" value={t?.business_category || t?.business_type || "-"} />
+                <TimelineItem label="WhatsApp" value={t?.whatsapp_number || "-"} />
+                <TimelineItem label="Alamat" value={t?.address || "-"} />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Riwayat tenant</CardTitle>
+                <CardDescription>Tanggal registrasi dan aktivitas operasional.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                <TimelineItem label="Tenant didaftarkan" value={formatDateTime(t?.created_at)} />
+                <TimelineItem label="Akun owner dibuat" value={formatDateTime(t?.owner_registered_at)} />
+                <TimelineItem label="Transaksi pertama" value={formatDateTime(t?.first_activity_at)} />
+                <TimelineItem label="Aktivitas terakhir" value={formatDateTime(t?.last_activity_at)} />
+              </CardContent>
+            </Card>
+            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-4">
+              <StatCard title={`Transaksi ${activityDays} hari`} value={formatNumber(activitySummary.transactions)} icon={Activity} loading={activityLoading} />
+              <StatCard title={`Omzet diterima ${activityDays} hari`} value={formatIDR(activitySummary.revenue)} icon={Receipt} loading={activityLoading} />
+              <StatCard title="Hari aktif" value={`${activitySummary.activeDays}/${activityDays}`} icon={CalendarDays} loading={activityLoading} />
+              <StatCard title="Customer baru" value={formatNumber(activitySummary.customers)} icon={UserRoundPlus} loading={activityLoading} />
+            </div>
+          </div>
+
+          <Card>
+            <CardHeader className="flex-row items-center justify-between gap-3">
+              <div>
+                <CardTitle>Aktivitas harian</CardTitle>
+                <CardDescription>Gabungan transaksi booking dan POS; omzet berdasarkan nominal yang sudah dibayar.</CardDescription>
+              </div>
+              <Select value={String(activityDays)} onValueChange={(value) => setActivityDays(Number(value) as 30 | 90)}>
+                <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">30 hari</SelectItem>
+                  <SelectItem value="90">90 hari</SelectItem>
+                </SelectContent>
+              </Select>
+            </CardHeader>
+            <CardContent>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartRows} margin={{ left: -18, right: 8 }}>
+                    <defs>
+                      <linearGradient id="tenantActivityFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="var(--primary)" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="date" tickFormatter={(value) => formatDate(value)} minTickGap={32} tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip labelFormatter={(value) => formatDate(String(value))} formatter={(value) => [formatNumber(Number(value)), "Transaksi"]} />
+                    <Area type="monotone" dataKey="transactions_count" name="Transaksi" stroke="var(--primary)" fill="url(#tenantActivityFill)" strokeWidth={2} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="overflow-x-auto p-0">
+              <Table>
+                <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead className="text-right">Booking</TableHead><TableHead className="text-right">POS</TableHead><TableHead className="text-right">Total transaksi</TableHead><TableHead className="text-right">Customer baru</TableHead><TableHead className="text-right">Omzet diterima</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {activityRows.map((row) => <TableRow key={row.date}><TableCell>{formatDate(row.date)}</TableCell><TableCell className="text-right tabular-nums">{formatNumber(row.bookings_count)}</TableCell><TableCell className="text-right tabular-nums">{formatNumber(row.pos_orders_count)}</TableCell><TableCell className="text-right font-medium tabular-nums">{formatNumber(row.transactions_count)}</TableCell><TableCell className="text-right tabular-nums">{formatNumber(row.new_customers)}</TableCell><TableCell className="text-right font-medium tabular-nums">{formatIDR(row.revenue)}</TableCell></TableRow>)}
+                  {!activityLoading && activityRows.length === 0 && <EmptyRow cols={6} />}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         <TabsContent value="customers">
           <Card>
@@ -160,6 +265,7 @@ export default function TenantDetailPage({
                     <TableHead>Kontak</TableHead>
                     <TableHead className="text-right">Kunjungan</TableHead>
                     <TableHead className="text-right">Belanja</TableHead>
+                    <TableHead className="text-right">Terdaftar</TableHead>
                     <TableHead className="text-right">Terakhir</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -176,13 +282,14 @@ export default function TenantDetailPage({
                       <TableCell className="text-right tabular-nums">
                         {formatIDR(c.spend ?? c.total_spent)}
                       </TableCell>
+                      <TableCell className="text-right text-sm text-muted-foreground">{formatDate(c.created_at)}</TableCell>
                       <TableCell className="text-right text-sm text-muted-foreground">
                         {formatDate(c.last_visit || c.last_booking)}
                       </TableCell>
                     </TableRow>
                   ))}
                   {(Array.isArray(customers) ? customers : []).length === 0 && (
-                    <EmptyRow cols={5} />
+                    <EmptyRow cols={6} />
                   )}
                 </TableBody>
               </Table>
@@ -272,6 +379,10 @@ export default function TenantDetailPage({
       </Tabs>
     </div>
   );
+}
+
+function TimelineItem({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-start justify-between gap-4 border-b pb-3 last:border-0 last:pb-0"><span className="text-muted-foreground">{label}</span><span className="text-right font-medium">{value}</span></div>;
 }
 
 function EmptyRow({ cols }: { cols: number }) {

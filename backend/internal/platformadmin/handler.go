@@ -437,6 +437,24 @@ func (h *Handler) TenantCustomers(c *gin.Context) {
 	respondData(c, data)
 }
 
+func (h *Handler) TenantDailyActivity(c *gin.Context) {
+	tenantID := strings.TrimSpace(c.Param("tenant_id"))
+	if tenantID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id wajib diisi"})
+		return
+	}
+	days := 30
+	if parsed, err := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("days", "30"))); err == nil && parsed == 90 {
+		days = 90
+	}
+	data, err := h.repo.GetTenantDailyActivity(c.Request.Context(), tenantID, days)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	respondData(c, data)
+}
+
 func (h *Handler) TenantTransactions(c *gin.Context) {
 	tenantID := strings.TrimSpace(c.Param("tenant_id"))
 	if tenantID == "" {
