@@ -108,6 +108,14 @@ func (r *Repository) UpsertProgram(ctx context.Context, p *Program) (*Program, e
 			WHERE program_id = $1`, out.ID); err != nil {
 			return nil, err
 		}
+		// Bungkam awareness earn lama yang belum dinotifikasi: progres sudah
+		// di-reset & unit-nya beda dari kind baru, jadi mengumumkannya dengan
+		// konteks kind baru akan menyesatkan (mis. "dapat 1 poin, Total: 0").
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE loyalty_ledger SET notified_at = NOW()
+			WHERE tenant_id = $1 AND notified_at IS NULL`, p.TenantID); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
