@@ -332,36 +332,50 @@ export default function UserDashboardPage() {
               Lihat semua
             </Link>
           </div>
-          <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none">
-            {loyaltyCards.slice(0, 6).map((c) => {
-              const isPoints = c.kind === "points";
-              const balance = Number(c.primary?.value) || 0;
-              const valueRp = isPoints ? balance * (c.rp_per_point ?? 0) : 0;
-              const target = Math.max(1, Math.round(c.progress?.target ?? 1));
-              const current = Math.min(target, Math.round(c.progress?.current ?? 0));
-              return (
-                <Link
-                  key={c.tenant_id}
-                  href={`/user/me/loyalty/${c.tenant_id}`}
-                  className="min-w-[200px] flex-none rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100 p-4 dark:border-amber-500/20 dark:from-amber-500/10 dark:to-amber-500/5"
-                >
-                  <div className="truncate text-sm font-bold text-amber-900 dark:text-amber-200">
-                    {c.tenant_name}
+          {(() => {
+            // Pola compact (mirror mobile): satu kartu ringkas teratas + "+N kartu
+            // lain". Gradient penuh disimpan utk halaman detail kartu.
+            const c = loyaltyCards[0];
+            const more = loyaltyCards.length - 1;
+            const isPoints = c.kind === "points";
+            const balance = Number(c.primary?.value) || 0;
+            const valueRp = isPoints ? balance * (c.rp_per_point ?? 0) : 0;
+            const target = Math.max(1, Math.round(c.progress?.target ?? 1));
+            const current = Math.min(target, Math.round(c.progress?.current ?? 0));
+            const sub = c.reward_ready
+              ? "Hadiah siap ditukar 🎁"
+              : isPoints
+                ? valueRp > 0
+                  ? `≈ Rp${valueRp.toLocaleString("id-ID")} buat diskon`
+                  : "Belanja untuk kumpulkan poin"
+                : current >= target
+                  ? "Siap ditukar! 🎉"
+                  : `${target - current} lagi gratis`;
+            return (
+              <Link
+                href={`/user/me/loyalty/${c.tenant_id}`}
+                className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/10 dark:bg-[#10141f]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+                  <Sparkles className="h-[18px] w-[18px]" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-bold text-slate-900 dark:text-white">{c.tenant_name}</span>
+                    <span className="ml-auto shrink-0 text-sm font-bold text-slate-700 dark:text-slate-200">
+                      {isPoints ? `${balance.toLocaleString("id-ID")} poin` : `${current}/${target}`}
+                    </span>
                   </div>
-                  <div className="mt-2 text-lg font-black text-amber-700 dark:text-amber-300">
-                    {isPoints ? `${balance.toLocaleString("id-ID")} poin` : `${current}/${target} stempel`}
-                  </div>
-                  <div className="mt-0.5 text-[11px] font-semibold text-amber-600/80 dark:text-amber-200/70">
-                    {c.reward_ready
-                      ? "Hadiah siap 🎁"
-                      : isPoints && valueRp > 0
-                        ? `≈ Rp${valueRp.toLocaleString("id-ID")} diskon`
-                        : "Ketuk untuk detail"}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                  <div className="truncate text-xs font-semibold text-amber-600 dark:text-amber-300">{sub}</div>
+                </div>
+                {more > 0 ? (
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300">
+                    +{more} lain
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })()}
         </section>
       )}
 

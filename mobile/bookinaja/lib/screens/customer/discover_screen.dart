@@ -686,7 +686,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             const SizedBox(height: 8),
             Text(
               isPoints
-                  ? (c.primaryValue == '0' ? 'Belanja untuk kumpulkan poin' : 'Tukar poin jadi diskon')
+                  ? (c.pointsValueRp > 0
+                      ? '≈ Rp${rupiah(c.pointsValueRp)} buat diskon'
+                      : 'Belanja untuk kumpulkan poin')
                   : (c.rewardReady ? 'Siap ditukar! 🎉' : (rem > 0 ? '$rem lagi gratis' : 'Kumpulkan stempel')),
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: BKText.caption.copyWith(color: BK.gold, fontWeight: FontWeight.w800),
