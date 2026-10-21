@@ -218,6 +218,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.LoyaltyHandler != nil {
 				user.GET("/me/loyalty/cards", cfg.LoyaltyHandler.MyCards)
 				user.GET("/me/loyalty/card", cfg.LoyaltyHandler.MyCardAtTenant)
+				user.GET("/me/loyalty/ledger", cfg.LoyaltyHandler.MyLedger)
 			}
 			// Ubah jadwal booking oleh customer.
 			user.POST("/me/bookings/:id/reschedule", cfg.ReservationHandler.CustomerReschedule)

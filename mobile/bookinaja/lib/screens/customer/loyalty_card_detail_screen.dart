@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../repositories/loyalty_repository.dart';
@@ -6,12 +7,29 @@ import '../../theme.dart';
 
 /// Detail satu kartu loyalti customer: QR untuk ditunjukkan ke kasir (token
 /// kartu) + ringkasan progres. Poin → tampilan gamified (saldo, nilai rupiah,
-/// cara dapat & tukar); stempel → grid stempel + status hadiah.
-class LoyaltyCardDetailScreen extends StatelessWidget {
+/// cara dapat & tukar); stempel → grid stempel + status hadiah. Keduanya
+/// menampilkan Riwayat (ledger) di bawah.
+class LoyaltyCardDetailScreen extends StatefulWidget {
   const LoyaltyCardDetailScreen({super.key, required this.card});
   final LoyaltyCardView card;
 
+  @override
+  State<LoyaltyCardDetailScreen> createState() => _LoyaltyCardDetailScreenState();
+}
+
+class _LoyaltyCardDetailScreenState extends State<LoyaltyCardDetailScreen> {
+  late Future<List<LoyaltyLedgerEntry>> _history;
+
+  LoyaltyCardView get card => widget.card;
   bool get _isPoints => card.kind == 'points';
+
+  @override
+  void initState() {
+    super.initState();
+    _history = card.tenantId.isEmpty
+        ? Future.value(const <LoyaltyLedgerEntry>[])
+        : context.read<LoyaltyRepository>().ledger(card.tenantId);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,10 +44,91 @@ class LoyaltyCardDetailScreen extends StatelessWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: _isPoints ? _pointsBody() : _stampBody(),
+        children: [
+          ...(_isPoints ? _pointsBody() : _stampBody()),
+          const SizedBox(height: 20),
+          _historySection(),
+        ],
       ),
     );
   }
+
+  // ---- RIWAYAT (ledger) ---------------------------------------------------
+  Widget _historySection() {
+    return FutureBuilder<List<LoyaltyLedgerEntry>>(
+      future: _history,
+      builder: (context, snap) {
+        final items = snap.data ?? const <LoyaltyLedgerEntry>[];
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Riwayat', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          if (snap.connectionState == ConnectionState.waiting)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))),
+            )
+          else if (items.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), boxShadow: BK.elev1),
+              child: Text(
+                _isPoints ? 'Belum ada aktivitas poin.' : 'Belum ada aktivitas.',
+                style: BKText.captionN.copyWith(color: BK.ink2),
+              ),
+            )
+          else
+            Container(
+              decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), boxShadow: BK.elev1),
+              child: Column(children: [
+                for (int i = 0; i < items.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: BK.line, indent: 56),
+                  _historyRow(items[i]),
+                ],
+              ]),
+            ),
+        ]);
+      },
+    );
+  }
+
+  Widget _historyRow(LoyaltyLedgerEntry e) {
+    final pos = e.isPositive;
+    final unit = _isPoints ? 'poin' : 'stempel';
+    final amount = '${pos ? '+' : '−'}${e.delta.abs().round()} $unit';
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(children: [
+        Container(
+          width: 32, height: 32,
+          decoration: BoxDecoration(
+            color: (pos ? BK.live : BK.gold).withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(BK.rSm),
+          ),
+          child: Icon(
+            pos ? Icons.add_rounded : Icons.redeem_rounded,
+            size: 18,
+            color: pos ? BK.live : BK.gold,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e.labelFor(_isPoints), style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
+            if (e.at != null) ...[
+              const SizedBox(height: 2),
+              Text(_fmtDate(e.at!), style: BKText.captionN.copyWith(color: BK.ink3)),
+            ],
+          ]),
+        ),
+        Text(amount, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: pos ? BK.live : BK.ink)),
+      ]),
+    );
+  }
+
+  static const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  String _fmtDate(DateTime d) =>
+      '${d.day} ${_mon[d.month - 1]} ${d.year} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   // ---- POIN: gamified -----------------------------------------------------
   List<Widget> _pointsBody() {

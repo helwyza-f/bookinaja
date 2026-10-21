@@ -223,6 +223,10 @@ class BookingDetail {
   final int paidAmount;
   final int balanceDue;
   final int depositAmount;
+  // Tukar poin loyalti (Fase 1b): poin dikunci saat booking, ditarik dari saldo
+  // hanya saat completed+lunas. redeemedAt terisi = sudah ditarik.
+  final int loyaltyPointsUsed;
+  final bool loyaltyPointsRedeemed;
   final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
   final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
   final int unitPrice; // harga per unit paket utama (untuk hitung perpanjangan)
@@ -273,6 +277,8 @@ class BookingDetail {
     required this.paidAmount,
     required this.balanceDue,
     required this.depositAmount,
+    this.loyaltyPointsUsed = 0,
+    this.loyaltyPointsRedeemed = false,
     this.ruleDiscount = 0,
     this.ruleNames = '',
     this.unitPrice = 0,
@@ -307,6 +313,15 @@ class BookingDetail {
   bool get isPaymentSettled => paymentStatus == 'settled' || (paymentStatus == 'paid' && balanceDue == 0);
   bool get hasPendingVerification => attempts.any((a) => a.isPending);
   bool get hasBalance => balanceDue > 0;
+
+  // --- tukar poin loyalti ---
+  bool get isCancelledStatus =>
+      statusRaw == 'cancelled' || statusRaw == 'canceled' || statusRaw == 'no_show' || statusRaw == 'expired';
+  // Poin masih "dikunci": sudah dipakai jadi diskon tapi belum ditarik dari saldo
+  // (penarikan terjadi saat sesi selesai + lunas). Tak berlaku bila booking batal.
+  bool get hasPointsLocked => loyaltyPointsUsed > 0 && !loyaltyPointsRedeemed && !isCancelledStatus;
+  // Poin sudah benar-benar ditarik dari saldo.
+  bool get hasPointsRedeemed => loyaltyPointsUsed > 0 && loyaltyPointsRedeemed;
 
   List<PaymentAttempt> get pendingAttempts => attempts.where((a) => a.isPending).toList();
   // Riwayat pembayaran (sudah diverifikasi/ditolak) — terbaru dulu.
@@ -411,6 +426,9 @@ class BookingDetail {
       paidAmount: paid,
       balanceDue: j['balance_due'] != null ? money(j['balance_due']) : (total - paid).clamp(0, total),
       depositAmount: money(j['deposit_amount']),
+      loyaltyPointsUsed: money(j['loyalty_points_used']),
+      loyaltyPointsRedeemed: j['loyalty_points_redeemed_at'] != null &&
+          '${j['loyalty_points_redeemed_at']}'.isNotEmpty,
       ruleDiscount: money(j['pricing_rule_discount']),
       ruleNames: (j['pricing_rule_snapshot'] is List)
           ? (j['pricing_rule_snapshot'] as List)

@@ -647,6 +647,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
               const SizedBox(height: 8),
               _row(d.depositTerm, 'Rp${rupiah(d.depositAmount)}'),
             ],
+            if (d.hasPointsLocked || d.hasPointsRedeemed) ...[
+              const SizedBox(height: 10),
+              _pointsChip(d),
+            ],
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -658,6 +662,39 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           ],
         ),
       );
+
+  // Info tukar poin: saat dikunci (sudah jadi diskon, belum ditarik dari saldo)
+  // vs sudah ditarik. Menjelaskan ke customer kenapa saldo poin belum berubah.
+  Widget _pointsChip(BookingDetail d) {
+    final locked = d.hasPointsLocked;
+    final n = d.loyaltyPointsUsed;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: BK.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(BK.rSm),
+        border: Border.all(color: BK.gold.withValues(alpha: 0.35)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(locked ? Icons.lock_clock_rounded : Icons.verified_rounded, size: 17, color: BK.gold),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(locked ? '$n poin dikunci untuk booking ini' : '$n poin terpakai',
+                style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 2),
+            Text(
+              locked
+                  ? 'Diskonnya sudah dipakai. Poin ditarik dari saldo saat sesi selesai & lunas; kalau batal, poin kembali utuh.'
+                  : 'Poin sudah ditarik dari saldomu untuk diskon booking ini.',
+              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
 
   // Kalimat penjelas status bayar — port paymentStatusMeta.hint di web.
   String _paymentHint(BookingDetail d) {

@@ -33,6 +33,16 @@ class LoyaltyRepository {
         .toList();
   }
 
+  /// Riwayat poin/stempel pelanggan di satu tenant (earn, tukar, pembatalan).
+  Future<List<LoyaltyLedgerEntry>> ledger(String tenantId) async {
+    final res = await _api.get(
+        '/user/me/loyalty/ledger?tenant_id=${Uri.encodeQueryComponent(tenantId)}');
+    final items = (res is Map ? res['items'] : null) as List? ?? const [];
+    return items
+        .map((e) => LoyaltyLedgerEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
   // --- Admin: Program Loyalti terpadu (greenfield) -------------------------
 
   /// Program loyalti tenant (null bila belum diset).
@@ -164,6 +174,45 @@ class LoyaltyCardView {
       earnPerAmount: (j['earn_per_amount'] as num?)?.round() ?? 0,
       earnPoints: (j['earn_points'] as num?)?.round() ?? 0,
     );
+  }
+}
+
+/// Satu baris riwayat poin/stempel pelanggan (ledger loyalti terpadu).
+class LoyaltyLedgerEntry {
+  final double delta;
+  final String reason;
+  final DateTime? at;
+
+  const LoyaltyLedgerEntry({this.delta = 0, this.reason = '', this.at});
+
+  factory LoyaltyLedgerEntry.fromJson(Map<String, dynamic> j) => LoyaltyLedgerEntry(
+        delta: (j['delta'] as num?)?.toDouble() ?? 0,
+        reason: '${j['reason'] ?? ''}',
+        at: j['created_at'] != null
+            ? DateTime.tryParse('${j['created_at']}')?.toLocal()
+            : null,
+      );
+
+  bool get isPositive => delta >= 0;
+
+  /// Judul baris, ramah customer (poin). Stempel pakai istilah stempel.
+  String labelFor(bool isPoints) {
+    final unit = isPoints ? 'poin' : 'stempel';
+    switch (reason) {
+      case 'earn_booking':
+      case 'earn_sale':
+        return 'Dapat $unit dari transaksi';
+      case 'earn_manual':
+        return 'Dapat $unit dari kasir';
+      case 'redeem_points':
+        return 'Tukar poin jadi diskon';
+      case 'redeem_reward':
+        return 'Tebus hadiah';
+      case 'reverse':
+        return isPositive ? '$unit dikembalikan' : '$unit ditarik (batal)';
+      default:
+        return isPositive ? 'Dapat $unit' : 'Pakai $unit';
+    }
   }
 }
 

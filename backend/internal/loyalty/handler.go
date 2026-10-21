@@ -248,3 +248,28 @@ func (h *Handler) MyCardAtTenant(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, view)
 }
+
+// GET /user/me/loyalty/ledger?tenant_id= — riwayat poin/stempel pelanggan di
+// tenant tsb (earn, tukar, pembatalan). Untuk layar detail kartu customer.
+func (h *Handler) MyLedger(c *gin.Context) {
+	customerID, ok := customerUUIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Query("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	items, err := h.service.MyLedger(c.Request.Context(), tenantID, customerID, limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil riwayat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}

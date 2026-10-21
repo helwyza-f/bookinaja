@@ -107,6 +107,19 @@ func (s *Service) LedgerForCard(ctx context.Context, cardID uuid.UUID, limit int
 	return s.repo.LedgerForCard(ctx, cardID, limit)
 }
 
+// MyLedger = riwayat poin/stempel pelanggan di satu tenant (dari kartunya).
+// Dipakai layar detail kartu customer. Kosong (bukan error) bila belum ada kartu.
+func (s *Service) MyLedger(ctx context.Context, tenantID, customerID uuid.UUID, limit int) ([]LedgerEntry, error) {
+	card, err := s.repo.GetCard(ctx, tenantID, customerID)
+	if err != nil {
+		return nil, err
+	}
+	if card == nil {
+		return []LedgerEntry{}, nil
+	}
+	return s.repo.LedgerForCard(ctx, card.ID, limit)
+}
+
 // ScanAction = aksi scan kasir.
 const (
 	ScanActionRedeem = "redeem"
