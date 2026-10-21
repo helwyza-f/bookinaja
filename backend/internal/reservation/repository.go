@@ -93,6 +93,17 @@ func (r *Repository) PointsDiscountValue(ctx context.Context, tenantID uuid.UUID
 	return r.points.PointsDiscountValue(ctx, tenantID, points, effectiveSubtotal)
 }
 
+// AccrueBookingRewards = entrypoint publik accrual loyalti booking (earn kartu +
+// tukar poin). Idempoten & self-gating: hanya berefek saat booking completed &
+// lunas (settled/paid), dedupe via ledger. Dirancang untuk dipanggil dari JALUR
+// PEMBAYARAN MANA PUN yang bisa membuat booking lunas — reservation (cash settle,
+// status→completed), billing (verifikasi/checkout manual), gateway (midtrans) —
+// supaya earn & redeem tak bergantung pada satu jalur saja. Aman dipanggil
+// berulang / terlalu sering (no-op bila belum completed+lunas atau sudah tercatat).
+func (r *Repository) AccrueBookingRewards(ctx context.Context, bookingID uuid.UUID) {
+	r.earnBookingBestEffort(ctx, bookingID)
+}
+
 // earnBookingBestEffort menjalankan accrual membership booking di tx terpisah
 // (best-effort: kegagalan tak menggagalkan perubahan status/pembayaran booking).
 // Idempoten via ledger — aman dipanggil dari beberapa titik (completed/settle).

@@ -27,6 +27,21 @@ type Service struct {
 	customerCache customerPortalInvalidator
 	notifier      StaffNotifier
 	custNotifier  CustomerNotifier
+	// bookingAccrual = accrual loyalti terpadu (earn + tukar poin) untuk booking.
+	// Idempoten & self-gating di reservation; dipanggil post-commit agar pembayaran
+	// gateway juga memicu earn/redeem, tak cuma jalur manual/cash.
+	bookingAccrual func(ctx context.Context, bookingID uuid.UUID)
+}
+
+// SetBookingAccrualHook menyuntik runner accrual loyalti booking (reservation).
+func (s *Service) SetBookingAccrualHook(fn func(context.Context, uuid.UUID)) {
+	s.bookingAccrual = fn
+}
+
+func (s *Service) accrueBooking(ctx context.Context, bookingID uuid.UUID) {
+	if s.bookingAccrual != nil && bookingID != uuid.Nil {
+		s.bookingAccrual(ctx, bookingID)
+	}
 }
 
 // StaffNotifier mengirim push "pesanan masuk" ke staff tenant (diimplementasi
@@ -200,6 +215,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var notify *BookingNotificationContext
 	var notifyMode string
 	var salesOrderNotify *SalesOrderRealtimeContext
+	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		receivedAt := time.Now().UTC()
@@ -277,6 +293,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			logCommon.BookingID = &bookingID
 			logCommon.TenantID = &bookingInfo.TenantID
 			logCommon.ProcessingStatus = "processed"
+			accrualBookingID = bookingID
 			if isSettlement {
 				if err := s.repo.UpdateBookingSettlementFromMidtrans(ctx, tx, bookingID, newStatus, txIDPtr, bookingMethodPtr, payload); err != nil {
 					logCommon.ProcessingStatus = "failed"
@@ -506,6 +523,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	if err != nil {
 		return err
 	}
+	// Pembayaran booking via gateway diproses → picu accrual loyalti terpadu
+	// (earn + tukar poin). Post-commit; no-op bila booking belum completed+lunas.
+	s.accrueBooking(ctx, accrualBookingID)
 	if notify != nil {
 		eventType := "payment.dp.paid"
 		if notifyMode == "settlement" {

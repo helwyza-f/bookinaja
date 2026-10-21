@@ -262,6 +262,11 @@ func main() {
 	billingSvc.SetCustomerNotifier(notificationSvc)
 	// Notifier staff untuk event baru (perlu verifikasi, booking baru, ulasan).
 	billingSvc.SetStaffNotifier(notificationSvc)
+	// Accrual loyalti booking (earn + tukar poin) dipicu dari SEMUA jalur settle:
+	// reservation (cash/status), billing (verifikasi/checkout manual), gateway
+	// (midtrans). Idempoten & self-gating di reservation → aman dipanggil berkali2.
+	billingSvc.SetBookingAccrualHook(reservationRepo.AccrueBookingRewards)
+	midtransSvc.SetBookingAccrualHook(reservationRepo.AccrueBookingRewards)
 	reservationSvc.SetStaffNotifier(notificationSvc)
 	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
 	// booking kedaluwarsa (dua sisi).

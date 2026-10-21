@@ -35,6 +35,23 @@ type Service struct {
 	realtime      realtimeBroadcaster
 	custNotifier  CustomerNotifier
 	staffNotifier StaffNotifier
+	// bookingAccrual menjalankan accrual loyalti (earn + tukar poin) untuk booking
+	// setelah pembayaran membuatnya lunas. Idempoten & self-gating di sisi
+	// reservation — billing cukup memanggilnya setelah setiap settle (post-commit).
+	bookingAccrual func(ctx context.Context, bookingID uuid.UUID)
+}
+
+// SetBookingAccrualHook menyuntik runner accrual loyalti booking (reservation).
+func (s *Service) SetBookingAccrualHook(fn func(context.Context, uuid.UUID)) {
+	s.bookingAccrual = fn
+}
+
+// accrueBooking memicu accrual loyalti booking (best-effort, no-op bila hook /
+// id kosong). Panggil SETELAH tx settle commit.
+func (s *Service) accrueBooking(ctx context.Context, bookingID uuid.UUID) {
+	if s.bookingAccrual != nil && bookingID != uuid.Nil {
+		s.bookingAccrual(ctx, bookingID)
+	}
 }
 
 // StaffNotifier menyimpan+push notifikasi ke inbox tenant + token staff
@@ -421,6 +438,8 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 	s.repo.InvalidateReservationBookingCache(ctx, bookingID)
 
 	if immediate {
+		// Pembayaran instan diterapkan → picu accrual loyalti (earn + tukar poin).
+		s.accrueBooking(ctx, bookingID)
 		eventType := "payment.dp.paid"
 		if scope == "settlement" {
 			eventType = "payment.settlement.paid"
@@ -486,6 +505,7 @@ func (s *Service) verifyManualBookingPayment(ctx context.Context, tenantID, atte
 	var eventType string
 	var info *BookingNotificationContext
 	var paymentScope string
+	var settledBookingID uuid.UUID // booking yang dibayar (approve) → picu accrual poin
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		attempt, err := s.repo.GetBookingPaymentAttempt(ctx, tx, attemptID, tenantID)
 		if err != nil {
@@ -555,6 +575,7 @@ func (s *Service) verifyManualBookingPayment(ctx context.Context, tenantID, atte
 				return err
 			}
 		}
+		settledBookingID = attempt.BookingID
 
 		status := "verified"
 		if err := s.repo.MarkBookingPaymentAttemptStatus(ctx, tx, attempt.ID, status, nil, &adminNote); err != nil {
@@ -579,6 +600,9 @@ func (s *Service) verifyManualBookingPayment(ctx context.Context, tenantID, atte
 	if err != nil {
 		return err
 	}
+	// Pembayaran disetujui & diterapkan → picu accrual loyalti (earn + tukar poin).
+	// Post-commit agar reservation membaca state booking yang sudah lunas.
+	s.accrueBooking(ctx, settledBookingID)
 	if info != nil {
 		s.repo.InvalidateReservationBookingCache(ctx, info.BookingID)
 	}
