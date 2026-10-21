@@ -53,11 +53,25 @@ const GALLERY = [
 
 function activityLabel(a: Activity, unit: string): { text: string; icon: typeof Plus; cls: string } {
   const who = a.customer_name || "Pelanggan";
-  if (a.reason === "redeem_reward")
-    return { text: `${who} — ${unit === "poin" ? "tukar poin" : "tebus hadiah"}`, icon: Gift, cls: "text-emerald-600 dark:text-emerald-400" };
-  if (a.reason === "reverse")
-    return { text: `${who} — ${unit} dibatalkan`, icon: Plus, cls: "text-slate-400" };
-  return { text: `${who} — +${Math.round(a.delta)} ${unit}`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
+  const pos = a.delta >= 0;
+  const amt = `${pos ? "+" : "−"}${Math.abs(Math.round(a.delta))} ${unit}`;
+  const gold = "text-amber-600 dark:text-amber-400";
+  const green = "text-emerald-600 dark:text-emerald-400";
+  switch (a.reason) {
+    case "redeem_points":
+      return { text: `${who} — tukar ${unit} (${amt})`, icon: Gift, cls: gold };
+    case "redeem_reward":
+      return { text: `${who} — tebus hadiah`, icon: Gift, cls: gold };
+    case "earn_booking":
+    case "earn_sale":
+      return { text: `${who} — dapat ${unit} dari transaksi (${amt})`, icon: Plus, cls: green };
+    case "earn_manual":
+      return { text: `${who} — dapat ${unit} dari kasir (${amt})`, icon: Plus, cls: green };
+    case "reverse":
+      return { text: `${who} — ${pos ? `${unit} dikembalikan` : `${unit} ditarik`} (${amt})`, icon: Plus, cls: pos ? green : "text-slate-400" };
+    default:
+      return { text: `${who} — ${amt}`, icon: Plus, cls: "text-[var(--bookinaja-500)]" };
+  }
 }
 
 function timeAgo(iso: string): string {

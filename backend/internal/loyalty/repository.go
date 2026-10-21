@@ -808,8 +808,11 @@ func (r *Repository) Summary(ctx context.Context, tenantID uuid.UUID) (*Stats, e
 			   WHERE tenant_id = $1 AND delta > 0
 			     AND reason IN ('earn_booking','earn_sale','earn_manual')
 			     AND created_at >= date_trunc('month', now())) AS stamps_month,
-			(SELECT COUNT(*) FROM loyalty_ledger
-			   WHERE tenant_id = $1 AND reason = 'redeem_reward') AS redeemed_total`,
+			(SELECT COALESCE(SUM(CASE
+			          WHEN reason = 'redeem_reward' THEN 1      -- stempel: jumlah hadiah ditebus
+			          WHEN reason = 'redeem_points' THEN -delta -- poin: total poin ditukar
+			          ELSE 0 END), 0) FROM loyalty_ledger
+			   WHERE tenant_id = $1 AND reason IN ('redeem_reward','redeem_points')) AS redeemed_total`,
 		tenantID)
 	if err != nil {
 		return nil, err

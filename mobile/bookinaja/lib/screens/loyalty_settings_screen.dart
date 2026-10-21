@@ -343,30 +343,52 @@ class _LoyaltySettingsScreenState extends State<LoyaltySettingsScreen> {
   }
 
   Widget _activityRow(LoyaltyActivity a, String unit) {
-    final isRedeem = a.reason == 'redeem_reward';
-    final isReverse = a.reason == 'reverse';
+    final pos = a.delta >= 0;
     final who = a.customerName.isEmpty ? 'Pelanggan' : a.customerName;
-    final label = isRedeem
-        ? '$who — ${unit == 'poin' ? 'tukar poin' : 'tebus hadiah'}'
-        : isReverse
-            ? '$who — $unit dibatalkan'
-            : '$who — +${a.delta.round()} $unit';
+    final (action, icon, tint) = _activityMeta(a, unit, pos);
+    final amount = '${pos ? '+' : '−'}${a.delta.abs().round()} $unit';
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: BK.line)),
       ),
       child: Row(children: [
-        Icon(
-          isRedeem ? Icons.card_giftcard_rounded : Icons.add_rounded,
-          size: 18,
-          color: isRedeem ? BK.live : (isReverse ? BK.ink3 : BK.accent),
+        Container(
+          width: 32, height: 32,
+          decoration: BoxDecoration(color: tint.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(BK.rSm)),
+          child: Icon(icon, size: 17, color: tint),
         ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(label, style: BKText.bodyMdN)),
-        Text(_timeAgo(a.at), style: BKText.captionN.copyWith(color: BK.ink3)),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(who, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 1),
+            Text('$action · ${_timeAgo(a.at)}', style: BKText.captionN.copyWith(color: BK.ink3)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Text(amount, style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: pos ? BK.live : BK.ink)),
       ]),
     );
+  }
+
+  // Aksi + ikon + warna per jenis entri ledger (kind-aware poin/stempel).
+  (String, IconData, Color) _activityMeta(LoyaltyActivity a, String unit, bool pos) {
+    switch (a.reason) {
+      case 'redeem_points':
+        return ('Tukar $unit jadi diskon', Icons.redeem_rounded, BK.gold);
+      case 'redeem_reward':
+        return ('Tebus hadiah', Icons.card_giftcard_rounded, BK.gold);
+      case 'earn_booking':
+      case 'earn_sale':
+        return ('Dapat $unit dari transaksi', Icons.shopping_bag_rounded, BK.live);
+      case 'earn_manual':
+        return ('Dapat $unit dari kasir', Icons.add_rounded, BK.live);
+      case 'reverse':
+        return pos ? ('$unit dikembalikan', Icons.undo_rounded, BK.live) : ('$unit ditarik (batal)', Icons.remove_rounded, BK.ink3);
+      default:
+        return pos ? ('Dapat $unit', Icons.add_rounded, BK.live) : ('Pakai $unit', Icons.redeem_rounded, BK.gold);
+    }
   }
 
   String _timeAgo(DateTime? at) {
