@@ -1506,12 +1506,12 @@ func (r *Repository) Summary(ctx context.Context) (map[string]any, error) {
 	}
 
 	dailyRows, err := r.db.QueryxContext(ctx, `
-		WITH dates AS (SELECT generate_series(CURRENT_DATE-29,CURRENT_DATE,INTERVAL '1 day')::date day), activity AS (
-			SELECT created_at::date day, paid_amount::numeric paid_amount FROM bookings WHERE deleted_at IS NULL AND status<>'cancelled' AND created_at>=CURRENT_DATE-29
+		WITH dates AS (SELECT generate_series(CURRENT_DATE-29,CURRENT_DATE,INTERVAL '1 day')::date AS activity_date), activity AS (
+			SELECT created_at::date AS activity_date, paid_amount::numeric paid_amount FROM bookings WHERE deleted_at IS NULL AND status<>'cancelled' AND created_at>=CURRENT_DATE-29
 			UNION ALL SELECT created_at::date, paid_amount::numeric FROM sales_orders WHERE status<>'cancelled' AND created_at>=CURRENT_DATE-29
-		), agg AS (SELECT day, COUNT(*) transactions, COALESCE(SUM(paid_amount),0) gmv FROM activity GROUP BY day)
-		SELECT to_char(d.day,'YYYY-MM-DD') date, COALESCE(a.transactions,0) transactions, COALESCE(a.gmv,0) gmv
-		FROM dates d LEFT JOIN agg a ON a.day=d.day ORDER BY d.day`)
+		), agg AS (SELECT activity_date, COUNT(*) transactions, COALESCE(SUM(paid_amount),0) gmv FROM activity GROUP BY activity_date)
+		SELECT to_char(d.activity_date,'YYYY-MM-DD') date, COALESCE(a.transactions,0) transactions, COALESCE(a.gmv,0) gmv
+		FROM dates d LEFT JOIN agg a ON a.activity_date=d.activity_date ORDER BY d.activity_date`)
 	if err != nil {
 		return nil, err
 	}
